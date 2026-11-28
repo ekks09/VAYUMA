@@ -7,7 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$supported_languages = ['en', 'sw'];
+$supported_languages = ['en', 'sw', 'sheng'];
 if (!isset($_SESSION['vayuma_language']) || !in_array($_SESSION['vayuma_language'], $supported_languages, true)) {
     $_SESSION['vayuma_language'] = 'en';
 }
@@ -89,6 +89,38 @@ $translations = [
   'welcome_intro'=>'Kuunganisha Kilimo. Kuwezesha Kila Mavuno. Kuleta watu na fursa katika mfumo mmoja mahiri wa kilimo.',
   'welcome_title'=>'Mustakabali wa Kilimo Bora Una Anza Hapa.',
   'ecosystem_intro'=>'VAYUMA TRIX AGRITECH INNOVATIONS KENYA inawaleta wakulima, wanunuzi, watumiaji, wasafirishaji, watafiti, maafisa ugani, vyama vya ushirika na washirika wa kifedha pamoja katika mfumo mmoja wa kilimo.'
+ ],
+ 'sheng' => [
+  'language'=>'Lugha', 'english'=>'Kiingereza', 'swahili'=>'Kiswahili',
+  'welcome'=>'Karibu', 'welcome_back'=>'Karibu Tena', 'dashboard'=>'Dashibodi',
+  'home'=>'Nyumbani', 'profile'=>'Wasifu', 'settings'=>'Mipangilio', 'logout'=>'Ondoka',
+  'login'=>'Ingia', 'register'=>'Jisajili', 'create_account'=>'Fungua Akaunti',
+  'save'=>'Hifadhi', 'cancel'=>'Ghairi', 'submit'=>'Wasilisha', 'search'=>'Tafuta',
+  'marketplace'=>'Soko', 'orders'=>'Maagizo', 'payments'=>'Malipo',
+  'notifications'=>'Arifa', 'help'=>'Msaada', 'contact'=>'Wasiliana Nasi',
+  'crop_advice'=>'Ushauri wa Mazao', 'soil_analysis'=>'Uchambuzi wa Udongo',
+  'weather'=>'Mwongozo wa Hali ya Hewa', 'disease_helper'=>'Msaada wa Magonjwa',
+  'livestock'=>'Mifugo', 'farm_planner'=>'Mpangaji wa Kilimo', 'market_prices'=>'Bei za Soko',
+  'ask_ai'=>'Uliza VAYUMA TRIX AI', 'send'=>'Tuma', 'clear_chat'=>'Futa Mazungumzo',
+  'produce'=>'Mazao', 'add_produce'=>'Ongeza Mazao', 'buy'=>'Nunua', 'sell'=>'Uza',
+  'view_produce'=>'Tazama Mazao', 'success'=>'Operesheni imekamilika kikamilifu.',
+  'error'=>'Hitilafu imetokea. Tafadhali jaribu tena.', 'no_results'=>'Hakuna matokeo yaliyopatikana.',
+  'login_intro'=>'Ingia ili kuendelea na safari yako ya kilimo.',
+  'email_phone'=>'Barua pepe au Nambari ya Simu', 'enter_email_phone'=>'Weka barua pepe au nambari ya simu',
+  'password'=>'Nenosiri', 'enter_password'=>'Weka nenosiri lako',
+  'forgot_password'=>'Umesahau nenosiri?', 'sign_in'=>'Ingia',
+  'no_account'=>'Huna akaunti ya VAYUMA TRIX?', 'secure_account'=>'Akaunti yako imelindwa kwa usalama',
+  'invalid_login'=>'Barua pepe/simu au nenosiri si sahihi.', 'fill_required'=>'Tafadhali jaza sehemu zote zinazohitajika.',
+  'complete_profile'=>'Tafadhali kamilisha wasifu wako kwanza.', 'login_failed'=>'Imeshindikana kuingia. Tafadhali jaribu tena.',
+  'tagline'=>'Kuunganisha Kilimo. Kuwezesha Kila Mavuno.',
+  'future_agriculture'=>'Mustakabali wa Kilimo Bora Una Anza Hapa.',
+  'climate_guidance'=>'Mwongozo wa Hali ya Hewa', 'climate_desc'=>'Tazama utabiri na mvua kwa eneo unalochagua.',
+  'soil_intelligence'=>'Taarifa za Udongo', 'soil_desc'=>'Hifadhi vipimo vya udongo na uelewe matokeo kwa usalama.',
+  'ai_guidance'=>'Uliza kuhusu taarifa ulizochagua na huduma za VAYUMA TRIX.',
+  'market_connect'=>'Unganisha na Soko', 'market_desc'=>'Unganisha mazao na wanunuzi waliothibitishwa.',
+  'welcome_intro'=>'Kuunganisha Kilimo. Kuwezesha Kila Mavuno. Kuleta watu na fursa katika mfumo mmoja mahiri wa kilimo.',
+  'welcome_title'=>'Mustakabali wa Kilimo Bora Una Anza Hapa.',
+  'ecosystem_intro'=>'VAYUMA TRIX AGRITECH INNOVATIONS KENYA inawaleta wakulima, wanunuzi, watumiaji, wasafirishaji, watafiti, maafisa ugani, vyama vya ushirika na washirika wa kifedha pamoja katika mfumo mmoja wa kilimo.'
  ]
 ];
 
@@ -115,6 +147,27 @@ $translations['en'] += [
  'member_sign_in' => 'MEMBER SIGN IN', 'password_recovery_unavailable' => 'Password recovery is not available yet.', 'or' => 'OR',
 ];
 $translations['sw'] += [
+ 'auth_tagline' => 'Kuunganisha Kilimo. Kuwezesha Kila Mavuno.',
+ 'register_brand_message' => 'Jukwaa moja kwa kilimo bora, masoko bora na jamii imara za kilimo.',
+ 'register_step' => 'HATUA YA 1 KATI YA 3', 'register_title' => 'Fungua Akaunti Yako',
+ 'register_intro' => 'Jiunge na Mfumo Mahiri wa VAYUMA TRIX.', 'full_name' => 'Jina Kamili',
+ 'enter_full_name' => 'Weka jina lako kamili', 'phone_number' => 'Nambari ya Simu',
+ 'phone_example' => 'mf. 0712345678', 'phone_hint' => 'Tumia nambari ya simu utakayotumia kwa huduma za VAYUMA TRIX.',
+ 'email_address' => 'Barua Pepe', 'optional' => 'Si lazima', 'confirm_password' => 'Thibitisha Nenosiri',
+ 'create_password' => 'Tengeneza nenosiri imara', 'confirm_password_placeholder' => 'Thibitisha nenosiri lako',
+ 'password_hint' => 'Tumia angalau herufi 8.', 'weak_password' => 'Nenosiri dhaifu.',
+ 'moderate_password' => 'Nenosiri la wastani.', 'strong_password' => 'Nenosiri imara.',
+ 'very_strong_password' => 'Nenosiri imara sana.', 'passwords_match' => 'Manenosiri yanalingana.',
+ 'passwords_differ' => 'Manenosiri hayalingani.', 'password_minimum' => 'Nenosiri lazima liwe na angalau herufi 8.',
+ 'show_password' => 'Onyesha nenosiri', 'hide_password' => 'Ficha nenosiri',
+ 'agree_terms' => 'Nakubali', 'terms_of_service' => 'Masharti ya Huduma ya VAYUMA TRIX',
+ 'and' => 'na', 'privacy_policy' => 'Sera ya Faragha', 'continue' => 'Endelea',
+ 'already_account' => 'Tayari una akaunti ya VAYUMA TRIX?', 'login_brand_title' => 'Kukuza fursa, pamoja.',
+ 'login_brand_copy' => 'Mahali pa wakulima, wanunuzi na washirika wa kilimo kujenga mfumo imara wa chakula.',
+ 'market_access' => 'Ufikiaji wa soko', 'farm_insights' => 'Taarifa za kilimo', 'trusted_connections' => 'Mahusiano ya kuaminika',
+ 'member_sign_in' => 'INGIA KAMA MWANACHAMA', 'password_recovery_unavailable' => 'Kurejesha nenosiri hakupatikani kwa sasa.', 'or' => 'AU',
+];
+$translations['sheng'] += [
  'auth_tagline' => 'Kuunganisha Kilimo. Kuwezesha Kila Mavuno.',
  'register_brand_message' => 'Jukwaa moja kwa kilimo bora, masoko bora na jamii imara za kilimo.',
  'register_step' => 'HATUA YA 1 KATI YA 3', 'register_title' => 'Fungua Akaunti Yako',
@@ -201,6 +254,7 @@ function vayuma_language_selector(): void {
         <span><?= htmlspecialchars(t('language'), ENT_QUOTES, 'UTF-8') ?>:</span>
         <a href="<?= htmlspecialchars(vayuma_language_url('en'), ENT_QUOTES, 'UTF-8') ?>" lang="en" hreflang="en" class="<?= $current_language === 'en' ? 'active' : '' ?>"<?= $current_language === 'en' ? ' aria-current="true"' : '' ?>>English</a>
         <a href="<?= htmlspecialchars(vayuma_language_url('sw'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" class="<?= $current_language === 'sw' ? 'active' : '' ?>"<?= $current_language === 'sw' ? ' aria-current="true"' : '' ?>>Kiswahili</a>
+        <a href="<?= htmlspecialchars(vayuma_language_url('sheng'), ENT_QUOTES, 'UTF-8') ?>" lang="sw-KE" hreflang="sheng" class="<?= $current_language === 'sheng' ? 'active' : '' ?>"<?= $current_language === 'sheng' ? ' aria-current="true"' : '' ?>>Sheng</a>
     </nav>
     <script src="assets/js/vayuma-language.js?v=language-2" defer></script>
     <?php
