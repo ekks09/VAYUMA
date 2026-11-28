@@ -1,7 +1,6 @@
 <?php
 session_start();
 require_once __DIR__ . '/includes/language.php';
-require_once __DIR__ . '/includes/predictive_engine.php';
 
 /* Protect page: logged-in farmers only. */
 if (
@@ -78,27 +77,31 @@ function vayumaContainsAny(string $value, array $terms): bool {
     return false;
 }
 
+/*
+ * These are transparent rule-based estimates, not predictions of yield,
+ * profit, live weather, or market demand.
+ */
 $cropRules = [
     [
-        "name" => "Maize", "icon" => "<svg class='va-icon' width='20' height='20' aria-hidden='true'><use href='frontend/images/icons.svg#maize'/></svg>", "base" => 70,
+        "name" => "Maize", "icon" => "🌽", "base" => 70,
         "soils" => ["loam", "clay loam", "silt", "volcanic"],
         "water" => "Moderate",
         "description" => "Often suits well-drained soil when moisture is adequate, particularly during establishment and flowering."
     ],
     [
-        "name" => "Beans", "icon" => "<svg class='va-icon' width='20' height='20' aria-hidden='true'><use href='frontend/images/icons.svg#leaf'/></svg>", "base" => 72,
+        "name" => "Beans", "icon" => "🫘", "base" => 72,
         "soils" => ["loam", "sandy loam", "volcanic"],
         "water" => "Moderate",
         "description" => "Can be useful in mixed or rotational farming. Avoid waterlogged soil and monitor moisture during flowering."
     ],
     [
-        "name" => "Tomatoes", "icon" => "<svg class='va-icon' width='20' height='20' aria-hidden='true'><use href='frontend/images/icons.svg#file'/></svg>", "base" => 65,
+        "name" => "Tomatoes", "icon" => "📋", "base" => 65,
         "soils" => ["loam", "sandy loam", "well-drained", "volcanic"],
         "water" => "High",
         "description" => "Needs reliable watering, good drainage, and regular pest and disease monitoring."
     ],
     [
-        "name" => "Potatoes", "icon" => "<svg class='va-icon' width='20' height='20' aria-hidden='true'><use href='frontend/images/icons.svg#soil'/></svg>", "base" => 65,
+        "name" => "Potatoes", "icon" => "🥔", "base" => 65,
         "soils" => ["loam", "sandy loam", "volcanic"],
         "water" => "Moderate",
         "description" => "Usually does best in suitable cool conditions and loose, well-drained soil."
@@ -157,51 +160,15 @@ foreach ($cropRules as $rule) {
         $suitability = "Check conditions";
     }
 
-    // Real predictive computation (Pillar 4): compute this crop's yield
-    // forecast and market trend via the predictive engine using the farmer's
-    // live records. Defensive — the engine falls back to baselines when no
-    // weather or history is available, so this never throws.
-    $predYield = "Estimated on your farm";
-    $predMarket = "Checking market trend";
-    $predYieldDetail = "";
-    $predMarketDetail = "";
-    try {
-        $engineOut = vayuma_predictive_engine($conn, $user_id, "farmer", $county, $rule["name"], "", []);
-        if (!empty($engineOut["yield_prediction"])) {
-            $y = $engineOut["yield_prediction"];
-            $predYield = (string)($y["headline"] ?? "Estimated on your farm");
-            $predYieldDetail = (string)($y["detail"] ?? "");
-            if (is_array($y["payload"] ?? null)) {
-                $predYield = sprintf("Est. %.1f–%.1f t", (float)$y["payload"]["low_tonnes"], (float)$y["payload"]["high_tonnes"]);
-            }
-        }
-        if (!empty($engineOut["market_price"])) {
-            $m = $engineOut["market_price"];
-            $dir = (string)($m["payload"]["direction"] ?? ($m["headline"] ?? "Stable"));
-            $d7 = isset($m["payload"]["index_7d"]) ? (float)$m["payload"]["index_7d"] : null;
-            $d30 = isset($m["payload"]["index_30d"]) ? (float)$m["payload"]["index_30d"] : null;
-            $predMarket = ucfirst($dir) . " market";
-            if ($d7 !== null && $d30 !== null) {
-                $predMarketDetail = sprintf("7-day index %.1f, 30-day %.1f", $d7, $d30);
-            }
-        }
-    } catch (Throwable $e) {
-        $predYield = "Estimated on your farm";
-        $predMarket = "Checking market trend";
-    }
-
     $crops[] = [
         "name" => $rule["name"],
         "icon" => $rule["icon"],
         "score" => $score,
         "climate" => $suitability,
-        "market" => $predMarket,
+        "market" => "Not checked",
         "water" => $rule["water"],
         "description" => $rule["description"],
-        "reason" => implode("; ", array_slice(array_unique($reasons), 0, 2)),
-        "yield" => $predYield,
-        "yield_detail" => $predYieldDetail,
-        "market_detail" => $predMarketDetail
+        "reason" => implode("; ", array_slice(array_unique($reasons), 0, 2))
     ];
 }
 
@@ -265,7 +232,7 @@ usort($crops, function ($a, $b) {
 
 <header class="header">
 
-    <h1><svg class='va-icon' width='20' height='20' aria-hidden='true'><use href='frontend/images/icons.svg#wheat'/></svg> VAYUMA TRIX</h1>
+    <h1>🌾 VAYUMA TRIX</h1>
 
     <p>Smart Farming Ecosystem</p>
 
@@ -276,17 +243,18 @@ usort($crops, function ($a, $b) {
 
     <div class="page-title">
 
-        <h2><svg class='va-icon' width='20' height='20' aria-hidden='true'><use href='frontend/images/icons.svg#wheat'/></svg> Crop Opportunities</h2>
+        <h2>🌾 Crop Opportunities</h2>
 
         <p>
             Hello <?php echo htmlspecialchars($full_name); ?>.
-            Below are crop-suitability scores together with live yield and market-trend
-            forecasts computed from your saved farm profile and the predictive engine.
+            Explore preliminary crop-suitability estimates based on your saved farm profile.
+            Scores are guidance only; they are not live weather calculations, market prices,
+            guaranteed yields or profit predictions.
         </p>
 
     </div>
 
-    <div class="recommendation va-mb-5" va-mb-5>
+    <div class="recommendation" style="margin-bottom:22px;">
         <strong>Farm profile:</strong>
         <?php
         $profileParts = array_filter([$farmLocation, $subCounty, $county]);
@@ -301,7 +269,7 @@ usort($crops, function ($a, $b) {
     </div>
 
     <?php if ($profileMessage !== ""): ?>
-        <div class="recommendation va-mb-5" va-mb-5>
+        <div class="recommendation" style="margin-bottom:22px;">
             <?php echo htmlspecialchars($profileMessage); ?>
         </div>
     <?php endif; ?>
@@ -327,7 +295,7 @@ usort($crops, function ($a, $b) {
                             </h3>
 
                             <p>
-                                Yield &amp; suitability estimate
+                                Profile-based estimate
                             </p>
 
                         </div>
@@ -359,10 +327,10 @@ usort($crops, function ($a, $b) {
 
                     <div class="info-box">
 
-                        <span>Yield</span>
+                        <span>Climate</span>
 
                         <strong>
-                            <?php echo htmlspecialchars($crop["yield"]); ?>
+                            <?php echo htmlspecialchars($crop["climate"]); ?>
                         </strong>
 
                     </div>
@@ -406,12 +374,6 @@ usort($crops, function ($a, $b) {
 
                     <strong><?php echo htmlspecialchars($crop["climate"]); ?>.</strong>
                     <?php echo htmlspecialchars($crop["reason"]); ?>.
-                    <?php if ($crop["yield_detail"] !== ""): ?>
-                        <?php echo htmlspecialchars($crop["yield_detail"]); ?>.
-                    <?php endif; ?>
-                    <?php if ($crop["market_detail"] !== ""): ?>
-                        Market <?php echo htmlspecialchars($crop["market_detail"]); ?>.
-                    <?php endif; ?>
                     Confirm local growing conditions, suitable seed varieties and buyer prices before investing.
 
                 </div>

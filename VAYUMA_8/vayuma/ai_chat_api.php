@@ -4,10 +4,6 @@ session_start();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-require_once __DIR__ . '/includes/ai_grounding.php';
-require_once __DIR__ . '/includes/predictive_engine.php';
-require_once __DIR__ . '/includes/nvidia_advisor.php';
-
 function respond(int $status, array $data): void
 {
     http_response_code($status);
@@ -57,16 +53,6 @@ if ($action === 'history_delete') {
     unset($_SESSION['ai_saved_conversations'][$id]);
     respond(200,['success'=>true]);
 }
-if ($action === 'proactive') {
-    try {
-        $vayumaDbReadinessProbe = true; require_once __DIR__ . '/config/db.php';
-        if (!isset($conn) || !$conn) respond(503,['success'=>false,'error'=>'AI suggestions unavailable.']);
-        $prompts = vayuma_ai_proactive_suggestions($conn, (int)$_SESSION['user_id']);
-        respond(200,['success'=>true,'suggestions'=>$prompts]);
-    } catch (Throwable $e) {
-        respond(200,['success'=>true,'suggestions'=>[['label'=>'Ask VAYUMA TRIX AI','prompt'=>'Give me a plan for my farm this week.','href'=>'ai_advisor.php']]]);
-    }
-}
 if ($action === 'history_save') {
     $id=$data['id'] ?? null; $turns=$data['turns'] ?? null;
     if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D',$id) || !is_array($turns) || !array_is_list($turns) || count($turns)>20) respond(400,['success'=>false,'error'=>'Unable to save this conversation.']);
@@ -112,7 +98,9 @@ $language = (string)($data['language'] ?? $data['lang'] ?? 'en');
 $mode = $data['mode'] ?? 'general';
 if (!is_string($mode) || !in_array($mode, ['general','agri-pro'], true)) respond(400,['success'=>false,'error'=>'Invalid chat mode.']);
 
-$language = vayuma_ai_normalize_language($language);
+if (!in_array($language, ['en', 'sw'], true)) {
+    $language = 'en';
+}
 
 if ($question === '' || mb_strlen($question) > 8000) {
     respond(400, [
@@ -154,27 +142,6 @@ if (($data['share_soil'] ?? false) === true) {
         if ($soil) { $soil['results']=json_decode($soil['results_json'],true); unset($soil['results_json']); $context['User-entered laboratory report (not independently verified)']=$soil; $contextUsed[]='User-entered laboratory report (not independently verified): '.json_encode($soil, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); }
         else $contextUsed[]='No saved soil report available';
     } catch (Throwable $ignored) { $contextUsed[]='Soil history unavailable'; }
-}
-// Grounded RAG: inject the user's real farm records (detailed on opt-in).
-if (($data['share_farm_records'] ?? false) === true) {
-    try {
-        $vayumaDbReadinessProbe = true; require_once __DIR__ . '/config/db.php';
-        if (isset($conn) && $conn) {
-            $ground = vayuma_ai_ground_farm_records($conn, (int)$_SESSION['user_id'], true);
-            foreach ($ground['context'] as $label => $value) { $context[$label] = $value; }
-            foreach ($ground['context_used'] as $used) { $contextUsed[] = $used; }
-        } else { $contextUsed[] = 'Farm records unavailable'; }
-    } catch (Throwable $e) { $contextUsed[] = 'Farm record grounding unavailable'; }
-} else {
-    // Always include a brief farm summary so the Copilot cites the farmer's own farms.
-    try {
-        $vayumaDbReadinessProbe = true; require_once __DIR__ . '/config/db.php';
-        if (isset($conn) && $conn) {
-            $ground = vayuma_ai_ground_farm_records($conn, (int)$_SESSION['user_id'], false);
-            foreach ($ground['context'] as $label => $value) { $context[$label] = $value; }
-            foreach ($ground['context_used'] as $used) { $contextUsed[] = $used; }
-        }
-    } catch (Throwable $e) { /* brief summary optional */ }
 }
 $config = require __DIR__ . '/config/ai.php';
 $apiKey = trim((string)($config['api_key'] ?? ''));
