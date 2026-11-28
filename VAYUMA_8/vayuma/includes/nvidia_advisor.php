@@ -2,7 +2,7 @@
 /** NVIDIA requests use a fixed host, an output cap and a small curated description of VAYUMA. */
 function vayuma_nvidia_payload(string $model, string $question, string $language, string $evidence, array $history = [], string $role = '', string $mode = 'general'): array
 {
-    $languageInstruction = $language === 'sw' ? 'Answer in clear Kiswahili.' : ($language === 'sheng' ? 'Answer in clear, natural Sheng (Kenyan Swahili-English blend) using familiar farming terms.' : 'Answer in clear English.');
+    $languageInstruction = $language === 'sw' ? 'Answer in clear Kiswahili.' : 'Answer in clear English.';
     require_once __DIR__.'/ai_platform_guide.php';
     $platformGuide = vayuma_ai_guide($question, $language, true);
     require_once __DIR__.'/ai_navigation.php';
@@ -96,12 +96,5 @@ function vayuma_nvidia_minimized_evidence(array $context, string $language): str
             $lines[]=$key.': '.(float)$r['value'].' '.$unit.'.';
         }
     }
-    // Grounded VAYUMA farm records (Pillar 2 RAG) — compact, identity-light.
-    foreach (['Signed-in user active farms (VAYUMA records)', 'Past disease checks', 'Verified produce provenance records', 'Active predictive alerts'] as $key) {
-        $value = $context[$key] ?? null;
-        if (is_array($value) && $value !== []) {
-            $lines[] = str_replace(' (VAYUMA records)', ' (platform records)', $key) . ': ' . mb_substr(implode('; ', array_slice($value, 0, 5)), 0, 300);
-        }
-    }
-    return implode("\n", $lines);
+    return implode("\n",$lines);
 }

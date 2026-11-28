@@ -1,110 +1,210 @@
 <?php
-/**
- * VAYUMA TRIX — Role-Aware Onboarding Flow (Pillar 1).
- * Renders role-specific setup steps tailored to the signed-in stakeholder and
- * tracks completion progress.
- */
 session_start();
-require_once __DIR__ . '/includes/language.php';
-require_once __DIR__ . '/includes/role_routes.php';
-require_once __DIR__ . '/includes/role_onboarding.php';
-require_once __DIR__ . '/includes/csrf.php';
-$simpleShellOnly = true;
-$showSidebarMenu = isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true;
-$dashboardShell = $showSidebarMenu;
-$showNav = false;
-$pageTitle = 'Setup';
-require_once __DIR__ . '/includes/ui_simple.php';
+header('Cache-Control: private, no-store, max-age=0');
+header('X-Robots-Tag: noindex, nofollow');
+require_once __DIR__ . '/includes/onboarding_policy.php';
+require_once __DIR__ . '/includes/farmer_identity.php';
+require_once __DIR__ . '/includes/login_identity.php';
+require_once __DIR__ . '/includes/onboarding_search.php';
+if (($_SESSION['logged_in'] ?? false) !== true || !isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
+$staffId = (int)$_SESSION['user_id'];
+$vayumaDbReadinessProbe = true;
 require_once __DIR__ . '/config/db.php';
-
-if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
-    header('Location: login.php?return_to=onboarding.php');
+require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/onboarding_lock.php';
+// Unlock is scoped to the signed-in account and invalidated if the configured key changes.
+$staffKey = getenv('VAYUMA_STAFF_ONBOARD_KEY');
+$keyFingerprint = is_string($staffKey) && $staffKey !== '' ? hash('sha256', $staffKey) : '';
+unset($staffKey);
+if (($_SESSION['onboarding_unlocked_user_id'] ?? null) !== $staffId || $keyFingerprint === '' || !is_string($_SESSION['onboarding_key_fingerprint'] ?? null) || !hash_equals($keyFingerprint, $_SESSION['onboarding_key_fingerprint'])) {
+    unset($_SESSION['onboarding_unlocked_user_id'], $_SESSION['onboarding_key_fingerprint']);
+    $unlockError = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        if (!vayuma_csrf_valid()) { http_response_code(403); $unlockError = 'Your session expired. Refresh and try again.'; }
+        else {
+            $passphrase = is_string($_POST['passphrase'] ?? null) ? $_POST['passphrase'] : '';
+            try {
+                $result = vayuma_onboarding_unlock_attempt($conn, $staffId, $passphrase);
+                unset($passphrase, $_POST['passphrase']);
+                if ($result === 'ok') {
+                    if (!session_regenerate_id(true)) throw new RuntimeException('Session unavailable');
+                    $_SESSION['onboarding_unlocked_user_id'] = $staffId;
+                    $_SESSION['onboarding_key_fingerprint'] = $keyFingerprint;
+                    header('Location: onboarding.php'); exit;
+                }
+                if ($result === 'limited') { http_response_code(429); $unlockError = 'Too many attempts. Try again after 15 minutes.'; }
+                else { http_response_code(403); $unlockError = 'Passphrase not accepted.'; }
+            } catch (Throwable $e) { unset($passphrase, $_POST['passphrase']); error_log('VAYUMA staff unlock unavailable.'); http_response_code(503); $unlockError = 'Staff access is temporarily unavailable.'; }
+        }
+    }
+    $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    ?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover, interactive-widget=resizes-content"><title>Staff Access | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css"><link rel="stylesheet" href="frontend/css/onboarding.css?v=13"></head><body><?php vayuma_language_selector(); ?><main class="onboard onboard--unlock"><?php require __DIR__ . '/includes/workspace_back.php'; ?><header class="onboard-header"><div><span class="onboard-eyebrow">VAYUMA TRIX · STAFF ACCESS</span><h1>Staff Access</h1><p>For authorized onboarding staff</p></div></header><section class="onboard-card"><h2>Unlock onboarding</h2><p>Enter the staff passphrase to unlock this session. Your existing account remains signed in.</p><?php if ($unlockError): ?><p class="onboard-error" role="alert"><?= $h($unlockError) ?></p><?php endif; ?><form method="post"><?= vayuma_csrf_field() ?><label for="staff-passphrase">Staff passphrase<input id="staff-passphrase" name="passphrase" type="password" autocomplete="off" maxlength="256" required></label><button type="button" class="onboard-show-key" id="onboard-show-key" aria-controls="staff-passphrase" aria-pressed="false" hidden>Show passphrase</button><p><button type="submit">Unlock staff access</button></p></form></section></main><script src="assets/js/onboarding-workspace.js?v=11" defer></script></body></html><?php
     exit;
 }
-
-$userId = (int)$_SESSION['user_id'];
-$role = (string)($_SESSION['role'] ?? '');
-$steps = vayuma_role_onboarding_steps($role);
-$state = vayuma_role_onboarding_state($conn, $userId, $role);
-$completed = $state['completed_steps'] ?? [];
-$skipped = $state['skipped_steps'] ?? [];
-if (!is_array($completed)) $completed = [];
-if (!is_array($skipped)) $skipped = [];
-$percent = vayuma_role_onboarding_percent($state, $steps);
-$isComplete = ($state['status'] ?? '') === 'completed' || $percent >= 100;
-
-$e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
-$onbNotice = (string)($_SESSION['onboarding_notice'] ?? '');
-$onbNoticeType = (string)($_SESSION['onboarding_notice_type'] ?? 'success');
-unset($_SESSION['onboarding_notice'], $_SESSION['onboarding_notice_type']);
-?>
-
-<?php if ($onbNotice !== ''): ?>
-  <div class="va-alert va-alert--<?= $e($onbNoticeType === 'error' ? 'error' : 'success') ?>" role="status"><?= $e($onbNotice) ?></div>
-<?php endif; ?>
-
-<div class="va-section va-mb-6">
-  <h1 class="va-section--title va-text-2xl">Set up your <?= $e($role) ?> workspace</h1>
-  <p class="va-section--sub va-mb-0">Complete the steps below to personalize VAYUMA for how you work. You can skip any step and come back later.</p>
-</div>
-
-<!-- Progress -->
-<div class="va-card va-card--p va-mb-6">
-  <div class="va-d-flex va-justify-between va-items-center va-mb-2">
-    <div class="va-font-semibold va-text-primary">Setup progress</div>
-    <div class="va-font-bold va-text-primary"><?= (int)$percent ?>%</div>
-  </div>
-  <div class="va-progress" role="progressbar" aria-valuenow="<?= (int)$percent ?>" aria-valuemin="0" aria-valuemax="100">
-    <div class="va-progress-bar" style="width: <?= (int)$percent ?>%;"></div>
-  </div>
-  <div class="va-text-xs va-text-muted va-mt-2"><?= $isComplete ? 'Your workspace is set up. You can revisit these steps anytime.' : 'Keep going — each step makes VAYUMA more useful to you.' ?></div>
-</div>
-
-<!-- Steps -->
-<div class="va-d-flex va-col va-gap-3">
-  <?php foreach ($steps as $i => $step): ?>
-    <?php $done = isset($completed[$step['key']]); $skip = isset($skipped[$step['key']]); ?>
-    <div class="va-card va-card--p va-mb-4 <?= $done ? 'va-mk-step--done' : '' ?>">
-      <div class="va-d-flex va-items-start va-gap-3">
-        <div class="va-mk-step-num <?= $done ? 'va-mk-step-num--done' : '' ?>"><?= $done ? '✓' : ($i + 1) ?></div>
-        <div class="va-flex-grow">
-          <h2 class="va-text-base va-font-bold va-text-primary va-mb-1"><?= $e($step['label']) ?><?= $skip ? ' <span class="va-text-xs va-text-muted">(skipped)</span>' : '' ?></h2>
-          <p class="va-text-sm va-text-secondary va-mb-3"><?= $e($step['description']) ?></p>
-          <div class="va-d-flex va-gap-2 va-flex-wrap">
-            <?php if (!$done && !$skip): ?>
-              <a href="<?= $e($step['href']) ?>" class="va-btn va-btn--primary va-btn--sm">Open step</a>
-              <form method="post" action="onboarding_save.php" class="va-inline">
-                <?= vayuma_csrf_field() ?>
-                <input type="hidden" name="action" value="complete">
-                <input type="hidden" name="step" value="<?= $e($step['key']) ?>">
-                <button type="submit" class="va-btn va-btn--outline va-btn--sm">Mark complete</button>
-              </form>
-              <form method="post" action="onboarding_save.php" class="va-inline">
-                <?= vayuma_csrf_field() ?>
-                <input type="hidden" name="action" value="skip">
-                <input type="hidden" name="step" value="<?= $e($step['key']) ?>">
-                <button type="submit" class="va-text-sm va-font-semibold va-text-muted va-cursor-pointer">Skip</button>
-              </form>
-            <?php elseif ($skip): ?>
-              <form method="post" action="onboarding_save.php" class="va-inline">
-                <?= vayuma_csrf_field() ?>
-                <input type="hidden" name="action" value="complete">
-                <input type="hidden" name="step" value="<?= $e($step['key']) ?>">
-                <button type="submit" class="va-btn va-btn--outline va-btn--sm">Mark complete</button>
-              </form>
-            <?php else: ?>
-              <span class="va-badge va-badge--paid va-text-xs">Completed</span>
-              <a href="<?= $e($step['href']) ?>" class="va-text-sm va-font-semibold va-text-primary va-cursor-pointer">Reopen</a>
-            <?php endif; ?>
-          </div>
-        </div>
-      </div>
-    </div>
-  <?php endforeach; ?>
-</div>
-
-<div class="va-d-flex">
-  <a href="<?= $e(vayuma_role_route($role, 'dashboard') ?? 'dashboard.php') ?>" class="va-btn va-btn--primary">Go to my dashboard</a>
-</div>
-
-<?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
+// Staff can lock the portal without signing out of their personal account.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'lock_staff') {
+    if (!vayuma_csrf_valid()) { http_response_code(403); exit('Your session expired. Refresh and try again.'); }
+    unset($_SESSION['onboarding_unlocked_user_id'], $_SESSION['onboarding_key_fingerprint'], $_SESSION['onboarding_claim_code'], $_SESSION['onboarding_claim_name']);
+    header('Location: onboarding.php'); exit;
+}
+$h = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+$sw = $current_language === 'sw';
+$tr = static fn($en, $kiswahili) => $sw ? $kiswahili : $en;
+$roles = ['farmer','consumer','buyer','transport_provider','input_supplier','manufacturer','warehouse_provider','retailer','agribusiness','cooperative','researcher','extension_officer','veterinary_officer','financial_institution','insurance_provider','government_officer','ngo_partner','agricultural_service_provider','strategic_partner'];
+unset($_SESSION['onboarding_claim_code'], $_SESSION['onboarding_claim_name']);
+$error = ''; $notice = (string)($_SESSION['onboarding_notice'] ?? ''); unset($_SESSION['onboarding_notice']);
+$old = []; $searchQuery = ''; $searchTokens = []; $searchActive = false;
+try {
+    $countyResult = $conn->query("SELECT name FROM administrative_units WHERE unit_type='county' ORDER BY name");
+    if (!$countyResult) throw new RuntimeException('Counties unavailable');
+    $counties = [];
+    while ($row = $countyResult->fetch_assoc()) $counties[] = (string)$row['name'];
+    if (!$counties) throw new RuntimeException('Counties unavailable');
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $old = $_POST; unset($old['farmer_id']);
+        if (!vayuma_csrf_valid()) throw new DomainException('Your session expired. Refresh and try again.');
+        if (in_array(($_POST['action'] ?? ''), ['reset_claim', 'update_farmer_id'], true)) {
+            $recordText = $_POST['record_id'] ?? '';
+            if (!is_string($recordText) || !ctype_digit($recordText) || (int)$recordText < 1) throw new DomainException('Choose a valid onboarding record.');
+            $recordId = (int)$recordText;
+            if (($_POST['action'] ?? '') === 'update_farmer_id') {
+                $newId = is_string($_POST['farmer_id'] ?? null) ? trim($_POST['farmer_id']) : '';
+                if (!vayuma_farmer_id_valid($newId)) throw new DomainException('Enter a valid farmer ID number (5 to 20 digits).');
+                $cipher = vayuma_farmer_id_encrypt($newId); unset($newId);
+                $update = $conn->prepare("UPDATE onboarding_records SET farmer_id_ciphertext=?, claim_attempts=0 WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
+                if (!$update) throw new RuntimeException('Record unavailable');
+                $update->bind_param('si', $cipher, $recordId);
+            } else {
+                $update = $conn->prepare("UPDATE onboarding_records SET claim_attempts=0 WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
+                if (!$update) throw new RuntimeException('Record unavailable');
+                $update->bind_param('i', $recordId);
+            }
+            if (!$update->execute()) throw new RuntimeException('Record unavailable');
+            $changed = $update->affected_rows; $update->close();
+            // A reset of an already unlocked record may change no rows; do not
+            // infer that a matching record exists or that a claim succeeded.
+            $_SESSION['onboarding_notice'] = $changed === 1 ? 'Record updated.' : 'No change was made. Check that the record is unclaimed.';
+            header('Location: onboarding.php#records'); exit;
+        }
+        if (($_POST['action'] ?? '') === 'find_record') {
+            $old = [];
+            $searchQuery = trim(is_string($_POST['search_query'] ?? null) ? $_POST['search_query'] : (is_string($_POST['search_phone'] ?? null) ? $_POST['search_phone'] : ''));
+            $searchTokens = vayuma_onboarding_search_tokens($searchQuery);
+            $searchActive = $searchQuery !== '';
+        } else {
+        // The editable county field still accepts only configured counties.
+        $typedCounty = is_string($_POST['county'] ?? null) ? trim($_POST['county']) : '';
+        foreach ($counties as $knownCounty) {
+            if (strcasecmp($typedCounty, $knownCounty) === 0) { $_POST['county'] = $knownCounty; break; }
+        }
+        [$data, $validationError] = vayuma_onboarding_validate($_POST, $counties);
+        if ($validationError !== null) throw new DomainException($validationError);
+        if (!$conn->begin_transaction()) throw new RuntimeException('Transaction unavailable');
+        try {
+            vayuma_onboarding_lock_phone($conn, $data['phone']);
+            // Locking reads use the latest committed data after the shared phone lock.
+            [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($data['phone']);
+            $check = $conn->prepare("SELECT id FROM users WHERE phone_identity=? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 1 FOR UPDATE");
+            $check->bind_param('ssss', $data['phone'], $phone1, $phone2, $phone3); $check->execute(); $account = $check->get_result()->fetch_assoc(); $check->close();
+            $check = $conn->prepare('SELECT r.id, u.full_name AS staff_name FROM onboarding_records r LEFT JOIN users u ON u.id=r.onboarded_by_user_id WHERE r.phone_identity=? LIMIT 1 FOR UPDATE');
+            $check->bind_param('s', $data['phone']); $check->execute(); $existing = $check->get_result()->fetch_assoc(); $check->close();
+            if ($existing) throw new DomainException(($account ? 'An account already uses this phone number. ' : '') . 'This phone number was already recorded by ' . (trim((string)($existing['staff_name'] ?? '')) ?: 'an onboarding staff member') . '.');
+            if ($account) throw new DomainException('An account already uses this phone number. No onboarding record was created.');
+            $cipher = $data['role'] === 'farmer' ? vayuma_farmer_id_encrypt($data['farmer_id']) : null;
+            $stmt = $conn->prepare('INSERT INTO onboarding_records (full_name,phone_identity,county,stakeholder_role,activity,farm_size,farm_size_unit,preferred_language,onboarded_by_user_id,farmer_id_ciphertext,farmer_location) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+            $stmt->bind_param('ssssssssiss', $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $cipher, $data['farmer_location']);
+            if (!$stmt->execute()) throw new RuntimeException('Save failed');
+            $stmt->close();
+            if (!$conn->commit()) throw new RuntimeException('Commit failed');
+            $_SESSION['onboarding_notice'] = 'Record saved. This is not yet a VAYUMA TRIX account.';
+            header('Location: onboarding.php' . ($data['role'] === 'farmer' ? '' : '?view=all') . '#records'); exit;
+        } catch (Throwable $e) { try { $conn->rollback(); } catch (Throwable $ignored) {} throw $e; }
+        }
+    }
+} catch (DomainException $e) { $error = $e->getMessage(); }
+catch (Throwable $e) { error_log('VAYUMA onboarding unavailable.'); http_response_code(503); $error = 'Onboarding is temporarily unavailable. Please try again.'; $counties = $counties ?? []; }
+$requestedView = $_POST['view'] ?? $_GET['view'] ?? '';
+// Legacy 'records' means all stakeholder records. The default is the staff-added farmer list.
+$view = $requestedView === 'farmers' ? 'farmers' : (in_array($requestedView, ['all','records'], true) ? 'all' : 'onboarded');
+$pageInput = $searchActive ? ($_POST['page'] ?? '1') : ($_GET['page'] ?? '1');
+$page = is_string($pageInput) && ctype_digit($pageInput) ? min(max((int)$pageInput, 1), 1000000) : 1;
+$offset = ($page - 1) * 50;
+$rows = []; $more = false; $staffCounts = []; $recordsAvailable = true; $staffCountsAvailable = true;
+try {
+    if ($view === 'farmers') {
+        $sql = "SELECT u.full_name,u.phone,COALESCE(NULLIF(f.county,''),r.county) AS county,COALESCE(NULLIF(f.farm_location,''),r.farmer_location) AS farmer_location,'farmer' AS stakeholder_role,COALESCE(NULLIF(f.main_crops,''),r.activity) AS activity,COALESCE(f.farm_size,r.farm_size) AS farm_size,COALESCE(f.farm_size_unit,r.farm_size_unit) AS farm_size_unit,r.preferred_language,COALESCE(f.farmer_id_ciphertext,r.farmer_id_ciphertext) AS farmer_id_ciphertext FROM users u LEFT JOIN farmer_profiles f ON f.user_id=u.id LEFT JOIN onboarding_records r ON r.claimed_by_user_id=u.id AND r.stakeholder_role='farmer' WHERE LOWER(TRIM(u.role))='farmer' ORDER BY u.id DESC";
+    } else {
+        $sql = 'SELECT r.full_name,r.phone_identity,r.county,r.farmer_location,r.stakeholder_role,r.activity,r.farm_size,r.farm_size_unit,r.preferred_language,r.farmer_id_ciphertext,r.created_at,r.id,r.claimed_by_user_id,u.full_name AS staff_name FROM onboarding_records r LEFT JOIN users u ON u.id=r.onboarded_by_user_id';
+        if ($view === 'onboarded') $sql .= " WHERE r.stakeholder_role='farmer'";
+        $sql .= ' ORDER BY r.id DESC';
+    }
+    if (!$searchActive) $sql .= ' LIMIT 51 OFFSET ?';
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) throw new RuntimeException('Records unavailable');
+    if (!$searchActive) $stmt->bind_param('i', $offset);
+    if (!$stmt->execute()) throw new RuntimeException('Records unavailable');
+    $result = $stmt->get_result();
+    if (!$result) throw new RuntimeException('Records unavailable');
+    $matched = 0;
+    while ($row = $result->fetch_assoc()) {
+        if ($searchActive && !vayuma_onboarding_matches($row, $searchTokens)) continue;
+        if ($searchActive && $matched++ < $offset) continue;
+        $rows[] = $row;
+        if (count($rows) > 50) break;
+    }
+    $stmt->close();
+    $more = count($rows) > 50; if ($more) array_pop($rows);
+    $result = $conn->query('SELECT u.full_name,COUNT(*) AS total FROM onboarding_records r LEFT JOIN users u ON u.id=r.onboarded_by_user_id GROUP BY r.onboarded_by_user_id,u.full_name ORDER BY total DESC');
+    if ($result) while ($row = $result->fetch_assoc()) $staffCounts[] = $row;
+    else { $staffCountsAvailable = false; error_log('VAYUMA onboarding staff report unavailable.'); }
+} catch (Throwable $e) { $recordsAvailable = false; $staffCountsAvailable = false; error_log('VAYUMA onboarding list unavailable.'); if (!$error) { http_response_code(503); $error = 'Onboarding records are temporarily unavailable.'; } }
+$registeredFarmerCount = null; $onboardedFarmerCount = null;
+try {
+    $result = $conn->query("SELECT COUNT(*) AS total FROM users WHERE LOWER(TRIM(role))='farmer'");
+    if (!$result || !($row = $result->fetch_assoc())) throw new RuntimeException('Farmer count unavailable');
+    $registeredFarmerCount = (int)$row['total'];
+} catch (Throwable $e) { error_log('VAYUMA registered farmer count failed: '.$e->getMessage()); }
+try {
+    $result = $conn->query("SELECT COUNT(*) AS total FROM onboarding_records WHERE stakeholder_role='farmer'");
+    if (!$result || !($row = $result->fetch_assoc())) throw new RuntimeException('Onboarding count unavailable');
+    $onboardedFarmerCount = (int)$row['total'];
+} catch (Throwable $e) { error_log('VAYUMA onboarded farmer count failed: '.$e->getMessage()); }
+$val = static fn($key) => is_string($old[$key] ?? null) ? $old[$key] : '';
+?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover, interactive-widget=resizes-content"><title>Onboarding | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css"><link rel="stylesheet" href="frontend/css/onboarding.css?v=13"></head><body>
+<?php vayuma_language_selector(); ?>
+<main class="onboard"><?php $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; ?><header class="onboard-header onboard-header--workspace"><div><span class="onboard-eyebrow">VAYUMA TRIX · STAFF WORKSPACE</span><h1><?= $h($tr('Onboarding workspace','Eneo la usajili')) ?></h1><p><?= $h($tr('For authorized onboarding staff','Kwa wafanyakazi walioidhinishwa')) ?></p></div><details class="onboard-account"><summary aria-label="<?= $h($tr('Staff account options','Chaguo za akaunti')) ?>"><?= $h($tr('Account','Akaunti')) ?> <span aria-hidden="true">⌄</span></summary><div class="onboard-account-menu"><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="lock_staff"><button type="submit"><?= $h($tr('Lock staff access','Funga ufikiaji wa wafanyakazi')) ?></button></form><a href="auth/logout.php"><?= $h($tr('Sign out','Toka')) ?></a></div></details></header>
+<details class="onboard-guidance"><summary><?= $h($tr('Before you begin','Kabla ya kuanza')) ?></summary><p><?= $h($tr('Internet is required to save and download; nothing is queued offline. Collect information only with permission. An onboarding record is not a login account or subscription.','Mtandao unahitajika kuhifadhi na kupakua; hakuna kinachotumwa baadaye bila mtandao. Kusanya taarifa kwa ruhusa pekee. Rekodi si akaunti ya kuingia au usajili.')) ?></p></details><p id="onboard-offline" class="onboard-error" role="status" hidden><?= $h($tr('You appear to be offline. Reconnect before saving or downloading; nothing has been submitted.','Inaonekana huna mtandao. Unganisha kabla ya kuhifadhi au kupakua; hakuna kilichotumwa.')) ?></p>
+<?php if ($notice): ?><p class="onboard-notice" role="status"><?= $h($notice) ?></p><?php endif; ?>
+<?php if ($error): ?><p class="onboard-error" role="alert"><?= $h($error) ?></p><?php endif; ?>
+<nav class="onboard-segments" aria-label="<?= $h($tr('Workspace sections','Sehemu za kazi')) ?>" data-workspace-nav data-post-tab="<?= (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') ? ((($_POST['action'] ?? '') === 'find_record' || in_array(($_POST['action'] ?? ''), ['reset_claim','update_farmer_id'], true)) ? 'records' : 'add-person') : '' ?>"><a href="#add-person"><?= $h($tr('Add Farmer','Ongeza mkulima')) ?></a><a href="#records"><?= $h($tr('Records','Rekodi')) ?></a><a href="#staff-report"><?= $h($tr('Staff Report','Ripoti')) ?></a></nav>
+<section class="onboard-card" id="add-person"><h2><?= $h($tr('Add a person','Ongeza mtu')) ?></h2><p><?= $h($tr('Use the farmer’s correct phone and ID. They will need both to claim their account.','Hifadhi simu na kitambulisho sahihi cha mkulima. Atahitaji vyote kuunganisha akaunti.')) ?></p><form method="post" id="onboarding-form"><?= vayuma_csrf_field() ?><div class="onboard-progress" hidden aria-live="polite" data-first="<?= $h($tr('Step 1 of 2 · Personal details','Hatua ya 1 kati ya 2 · Taarifa binafsi')) ?>" data-second="<?= $h($tr('Step 2 of 2 · Farm details','Hatua ya 2 kati ya 2 · Taarifa za shamba')) ?>"><span class="onboard-progress-text"></span><span class="onboard-progress-track" aria-hidden="true"><span></span></span></div><div class="onboard-grid" data-intake-step="0">
+<label><?= $h($tr('Full name','Jina kamili')) ?><input name="full_name" maxlength="100" required autocomplete="name" value="<?= $h($val('full_name')) ?>"></label>
+<label><?= $h($tr('Phone number','Nambari ya simu')) ?><input name="phone" type="tel" required autocomplete="tel" value="<?= $h($val('phone')) ?>"></label>
+<div class="onboard-county"><label for="onboarding-county"><?= $h($tr('County','Kaunti')) ?></label><input id="onboarding-county" list="county-options" placeholder="<?= $h($tr('Select or type county','Chagua au andika kaunti')) ?>" autocomplete="off" value="<?= $h($val('county')) ?>" disabled hidden><datalist id="county-options"><?php foreach ($counties as $county): ?><option value="<?= $h($county) ?>"><?php endforeach; ?></datalist><select id="county-fallback" name="county" required aria-label="<?= $h($tr('County','Kaunti')) ?>"><option value=""><?= $h($tr('Select county','Chagua kaunti')) ?></option><?php foreach ($counties as $county): ?><option value="<?= $h($county) ?>" <?= $val('county') === $county ? 'selected' : '' ?>><?= $h($county) ?></option><?php endforeach; ?></select><small><?= $h($tr('Choose a county from the suggestions.','Chagua kaunti kutoka kwenye mapendekezo.')) ?></small></div>
+<div class="onboard-category"><label for="onboarding-role"><?= $h($tr('Stakeholder category','Aina ya mdau')) ?></label><select name="role" id="onboarding-role" required><?php foreach ($roles as $role): ?><option value="<?= $h($role) ?>" <?= $val('role') === $role ? 'selected' : '' ?>><?= $h(ucwords(str_replace('_',' ',$role))) ?></option><?php endforeach; ?></select><button id="onboarding-role-details" type="button" hidden><?= $h($tr('Continue to category details','Endelea kwa taarifa za aina')) ?></button></div>
+<label data-farmer-field><?= $h($tr('National ID number','Nambari ya kitambulisho')) ?><input name="farmer_id" type="text" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" autocomplete="off"><small><?= $h($tr('Required for farmers; use digits only','Inahitajika kwa wakulima; tumia tarakimu pekee')) ?></small></label>
+</div><div data-intake-step="1"><div class="onboard-grid">
+<label data-farmer-field><?= $h($tr('Village or farm location','Kijiji au eneo la shamba')) ?><input name="farmer_location" maxlength="255" value="<?= $h($val('farmer_location')) ?>"></label>
+<label data-farmer-field><?= $h($tr('Primary crops or livestock','Mazao au mifugo mikuu')) ?><input name="activity" maxlength="255" value="<?= $h($val('activity')) ?>"><small><?= $h($tr('Required for farmers','Inahitajika kwa wakulima')) ?></small></label>
+<label data-farmer-field><?= $h($tr('Farm size','Ukubwa wa shamba')) ?><input name="farm_size" inputmode="decimal" type="number" min="0.01" max="1000000" step="0.01" value="<?= $h($val('farm_size')) ?>"><small><?= $h($tr('Required for farmers','Inahitajika kwa wakulima')) ?></small></label>
+<label data-farmer-field><?= $h($tr('Size unit','Kipimo cha ukubwa')) ?><select name="farm_size_unit"><option value=""><?= $h($tr('Select unit','Chagua kipimo')) ?></option><option value="acres" <?= $val('farm_size_unit') === 'acres' ? 'selected' : '' ?>>Acres</option><option value="hectares" <?= $val('farm_size_unit') === 'hectares' ? 'selected' : '' ?>>Hectares</option></select></label>
+<label><?= $h($tr('Preferred language','Lugha inayopendelewa')) ?><select name="preferred_language" required><option value="en" <?= $val('preferred_language') === 'en' ? 'selected' : '' ?>>English</option><option value="sw" <?= $val('preferred_language') === 'sw' ? 'selected' : '' ?>>Kiswahili</option></select></label>
+</div><label class="onboard-consent"><input type="checkbox" name="consent" value="yes" required> <?= $h($tr('The person has agreed to VAYUMA TRIX storing these details, including their ID, for onboarding and authorized staff reports.','Mhusika amekubali VAYUMA TRIX ihifadhi taarifa hizi, pamoja na kitambulisho, kwa usajili na ripoti za wafanyakazi walioidhinishwa.')) ?></label></div><div class="onboard-form-actions"><button type="button" class="onboard-step-back" hidden><?= $h($tr('Back','Nyuma')) ?></button><button type="button" class="onboard-step-next" hidden><?= $h($tr('Continue','Endelea')) ?> <span aria-hidden="true">→</span></button><button type="submit" class="onboard-submit"><?= $h($tr('Save onboarding record','Hifadhi rekodi')) ?></button></div></form></section>
+<section class="onboard-card" id="records"><div class="onboard-records-head"><div><span class="onboard-overline"><?= $h($tr('YOUR WORKSPACE','ENEO LA KAZI')) ?></span><h2><?= $h($tr('People and records','Watu na rekodi')) ?></h2></div><form action="farmer_export.php" method="post" class="onboard-export-actions" aria-label="<?= $h($tr('Farmer CSV export','Pakua CSV ya wakulima')) ?>"><?= vayuma_csrf_field() ?><input type="hidden" name="search_query" value="<?= $h($searchQuery) ?>"><button type="submit" name="mode" value="download"><span aria-hidden="true">↓</span> <?= $h($tr('Download farmers CSV','Pakua CSV ya wakulima')) ?></button><button type="submit" name="mode" value="preview" class="onboard-export-preview"><?= $h($tr('Preview','Angalia')) ?></button></form></div><p class="onboard-export-help"><small><?= $h($tr('Download includes registered accounts and unclaimed staff records, not just this list. A search filters all farmer records. To share, use your device’s file sharing after downloading. CSV contains confidential IDs and contacts; share only with authorized people.','Upakuaji unajumuisha akaunti na rekodi za wafanyakazi ambazo hazijaunganishwa, si orodha hii pekee. Utafutaji huchuja rekodi zote za wakulima. Shiriki faili kupitia kifaa chako baada ya kupakua. CSV ina taarifa za siri; shiriki na walioidhinishwa tu.')) ?></small></p><nav class="onboard-tabs" aria-label="<?= $h($tr('Record lists','Orodha za rekodi')) ?>"><a href="onboarding.php#records" <?= $view === 'onboarded' ? 'aria-current="page"' : '' ?>><?= $h($tr('Onboarded farmers','Wakulima waliosajiliwa')) ?></a><a href="onboarding.php?view=farmers#records" <?= $view === 'farmers' ? 'aria-current="page"' : '' ?>><?= $h($tr('Registered accounts','Akaunti za wakulima')) ?></a><a href="onboarding.php?view=all#records" <?= $view === 'all' ? 'aria-current="page"' : '' ?>><?= $h($tr('All categories','Aina zote')) ?></a></nav>
+<p><?= $h($view === 'farmers' ? $tr('Registered farmer accounts, including those without a completed profile.','Akaunti za wakulima, hata kama wasifu haujakamilika.') : ($view === 'onboarded' ? $tr('All staff-onboarded farmers, including claimed and unclaimed records.','Wakulima wote waliosajiliwa na wafanyakazi, waliojipatia akaunti na ambao bado.') : $tr('Staff-added records across all categories.','Rekodi za wafanyakazi katika aina zote.'))) ?></p>
+<form method="post" action="onboarding.php#records" class="onboard-search"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="find_record"><input type="hidden" name="view" value="<?= $h($view) ?>"><label for="search-query" class="onboard-search-label"><?= $h($tr('Search name, phone, county or staff member','Tafuta jina, simu, kaunti au mfanyakazi')) ?></label><div class="onboard-search-row"><div class="onboard-search-input"><input id="search-query" name="search_query" type="search" maxlength="200" autocomplete="off" value="<?= $h($searchQuery) ?>"><a class="onboard-clear" aria-label="<?= $h($tr('Clear search','Futa utafutaji')) ?>" title="<?= $h($tr('Clear search','Futa utafutaji')) ?>" href="onboarding.php?view=<?= $h($view) ?>#records">×</a></div><button type="submit"><?= $h($tr('Search','Tafuta')) ?></button></div></form>
+<p><small><?= $h($tr('Search stays in this request, not the address bar. Records are private to authorized staff.','Utafutaji hauonekani kwenye anwani ya ukurasa. Rekodi ni za wafanyakazi walioidhinishwa tu.')) ?></small></p>
+<div class="onboard-record-actions"><button type="button" id="expand-records" hidden data-expand="<?= $h($tr('Expand all','Fungua zote')) ?>" data-collapse="<?= $h($tr('Collapse all','Funga zote')) ?>"><?= $h($tr('Expand all','Fungua zote')) ?></button></div>
+<?php if ($view !== 'farmers' && (getenv('VAYUMA_ONBOARDING_ENABLED') !== '1' || getenv('VAYUMA_CLAIM_ENABLED') !== '1')): ?><p class="onboard-note"><?= $h($tr('Farmer claiming is currently disabled.','Kuunganisha akaunti za wakulima kumezimwa kwa sasa.')) ?></p><?php endif; ?>
+<?php if ($recordsAvailable && !$rows): ?><div class="onboard-empty"><span aria-hidden="true">⌕</span><p><?= $h($searchActive ? $tr('No records found. Try another name, phone or detail.','Hakuna rekodi. Jaribu jina, simu au taarifa nyingine.') : $tr('No records found. Add a person to get started.','Hakuna rekodi. Ongeza mtu kuanza.')) ?></p></div><?php endif; ?>
+<?php foreach ($rows as $row):
+  $idValue = ''; $idUnavailable = false;
+  if (!empty($row['farmer_id_ciphertext'])) { try { $idValue = vayuma_farmer_id_decrypt($row['farmer_id_ciphertext']); } catch (Throwable $e) { $idUnavailable = true; error_log('VAYUMA onboarding ID unavailable.'); } }
+  $roleLabel = ucwords(str_replace('_',' ',(string)($row['stakeholder_role'] ?? 'farmer')));
+?><article class="onboard-person"><details class="onboard-record"><summary><span class="onboard-person-summary"><strong><?= $h($row['full_name']) ?></strong><span><?= $h($row['phone_identity'] ?? $row['phone'] ?? '—') ?></span><span><?= $h($row['county'] ?: $tr('County not provided','Kaunti haijawekwa')) ?></span><span><?= $h($roleLabel) ?></span></span><span class="onboard-details-label"><?= $h($tr('Details','Taarifa')) ?></span></summary><div class="onboard-detail-grid">
+<div><strong><?= $h($tr('Village or farm location','Kijiji au eneo la shamba')) ?></strong><span><?= $h($row['farmer_location'] ?: '—') ?></span></div><div><strong><?= $h($tr('Primary crops or livestock','Mazao au mifugo mikuu')) ?></strong><span><?= $h($row['activity'] ?: '—') ?></span></div><div><strong><?= $h($tr('Farm size & unit','Ukubwa na kipimo')) ?></strong><span><?= $h(($row['farm_size'] ?? '') !== '' && $row['farm_size'] !== null ? $row['farm_size'].' '.($row['farm_size_unit'] ?? '') : '—') ?></span></div><div><strong><?= $h($tr('Preferred language','Lugha inayopendelewa')) ?></strong><span><?= $h($row['preferred_language'] ?: '—') ?></span></div><div><strong><?= $h($tr('National ID number','Nambari ya kitambulisho')) ?></strong><?php if ($idValue !== ''): ?><span class="onboard-id" data-id="<?= $h($idValue) ?>" data-mask="••••<?= $h(substr($idValue,-4)) ?>">••••<?= $h(substr($idValue,-4)) ?></span><button type="button" class="onboard-id-toggle" aria-pressed="false" data-show="<?= $h($tr('Show ID','Onyesha kitambulisho')) ?>" data-hide="<?= $h($tr('Hide ID','Ficha kitambulisho')) ?>" hidden><?= $h($tr('Show ID','Onyesha kitambulisho')) ?></button><?php else: ?><span><?= $h($idUnavailable ? $tr('Unavailable','Haipatikani') : '—') ?></span><?php endif; ?></div></div>
+<?php if ($view !== 'farmers'): ?><small><?= $h($tr('Recorded by','Ameandika')) ?> <?= $h($row['staff_name'] ?: $tr('Staff member','Mfanyakazi')) ?> · <?= $h($row['created_at']) ?> · <?= $h($row['claimed_by_user_id'] !== null ? $tr('Claimed','Imeunganishwa') : $tr('Not claimed','Haijaunganishwa')) ?></small><?php if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1' && $row['stakeholder_role'] === 'farmer' && $row['claimed_by_user_id'] === null): ?><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="reset_claim"><input type="hidden" name="record_id" value="<?= (int)$row['id'] ?>"><button type="submit"><?= $h($tr('Reset claim attempts','Fungua majaribio ya kuunganisha')) ?></button></form><details><summary><?= $h($tr('Add or correct farmer ID','Ongeza au rekebisha kitambulisho')) ?></summary><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="update_farmer_id"><input type="hidden" name="record_id" value="<?= (int)$row['id'] ?>"><label><?= $h($tr('Farmer ID number','Nambari ya kitambulisho')) ?><input name="farmer_id" type="text" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" autocomplete="off" required></label><button type="submit"><?= $h($tr('Save ID and reset attempts','Hifadhi kitambulisho na ufungue majaribio')) ?></button></form></details><?php endif; ?><?php endif; ?></details></article><?php endforeach; ?>
+<nav class="onboard-pages" aria-label="Pagination"><?php if ($searchActive): ?><?php foreach ([-1,1] as $direction): if (($direction < 0 && $page <= 1) || ($direction > 0 && !$more)) continue; ?><form method="post" action="onboarding.php#records"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="find_record"><input type="hidden" name="view" value="<?= $h($view) ?>"><input type="hidden" name="search_query" value="<?= $h($searchQuery) ?>"><input type="hidden" name="page" value="<?= $page+$direction ?>"><button type="submit"><?= $direction < 0 ? $h($tr('Previous','Iliyotangulia')) : $h($tr('Next','Inayofuata')) ?></button></form><?php endforeach; ?><?php else: ?><?php if ($page > 1): ?><a href="?view=<?= $h($view) ?>&amp;page=<?= $page-1 ?>#records">← <?= $h($tr('Previous','Iliyotangulia')) ?></a><?php endif; ?><?php if ($more): ?><a href="?view=<?= $h($view) ?>&amp;page=<?= $page+1 ?>#records"><?= $h($tr('Next','Inayofuata')) ?> →</a><?php endif; ?><?php endif; ?><span><?= $h($tr('Page','Ukurasa')) ?> <?= $page ?></span></nav></section>
+<section class="onboard-card onboard-report" id="staff-report"><div class="onboard-totals"><div><span>Registered farmer accounts</span><strong><?= $registeredFarmerCount === null ? 'Unavailable' : number_format($registeredFarmerCount) ?></strong></div><div><span>Staff onboarding farmer records</span><strong><?= $onboardedFarmerCount === null ? 'Unavailable' : number_format($onboardedFarmerCount) ?></strong></div></div><p><small>These totals overlap: a claimed record may also be a registered account.</small></p><h2><?= $h($tr('Records by staff','Rekodi kwa mfanyakazi')) ?></h2><p><?= $h($tr('Saved onboarding records attributed to each staff account.','Rekodi zilizohifadhiwa kwa kila akaunti ya mfanyakazi.')) ?></p><?php if (!$staffCountsAvailable): ?><p class="onboard-error" role="status"><?= $h($tr('Staff report is temporarily unavailable.','Ripoti ya wafanyakazi haipatikani kwa sasa.')) ?></p><?php elseif (!$staffCounts): ?><p><?= $h($tr('No records yet. Staff totals will appear after the first record is saved.','Bado hakuna rekodi. Jumla itaonekana rekodi ya kwanza ikihifadhiwa.')) ?></p><?php endif; ?><?php foreach ($staffCounts as $count): ?><p><?= $h($count['full_name'] ?: $tr('Staff member','Mfanyakazi')) ?>: <?= (int)$count['total'] ?></p><?php endforeach; ?></section>
+</main><script src="assets/js/onboarding-workspace.js?v=11" defer></script></body></html>
