@@ -1,7 +1,7 @@
 <?php
 // Navigation icons map to existing VAYUMA symbols; all destinations remain unchanged.
 $farmerIcons = [
-    'Overview'=>'dashboard', 'My Farms'=>'farm', 'Crops & Enterprises'=>'maize',
+    'Overview'=>'dashboard', 'My Farms'=>'farm', 'Farm Calendar'=>'calendar-days', 'Crops & Enterprises'=>'maize',
     'Farm Profile'=>'soil', 'Agricultural Services'=>'agricultural-services',
     'Help & Support'=>'help', 'Profile & Settings'=>'profile',
     'Climate Guidance'=>'weather', 'Soil Analysis'=>'soil',

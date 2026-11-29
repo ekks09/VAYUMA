@@ -27,6 +27,7 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 8. `database/migrations/farms_core.sql` (farms, farm locations, farm crops, farm activities, onboarding progress)
 9. `database/migrations/subscription_commercial_core.sql` (suspended status, trial days, price history, provider events, negotiated agreements, entitlement rules, audit log)
 10. `database/migrations/password_recovery.sql` (optional — password reset)
+11. `database/migrations/agronomy_intelligence_core.sql` (knowledge base, scheduling rules, farm calendar, weather cache, recommendations, notifications — idempotent, includes sourced seed data)
 
 The M-Pesa migration is designed to add the missing callback fields to an existing `payments` table rather than replacing your existing payment records.
 
@@ -46,6 +47,9 @@ Expiry must not depend on users visiting the dashboard. Schedule the lifecycle p
 ```
 # every 5 minutes — expires subscriptions and trials whose deadline passed
 */5 * * * * /usr/bin/php /path/to/vayuma/cron/subscription_tick.php >> /path/to/logs/subscription_tick.log 2>&1
+
+# every 15 minutes — farm calendar lifecycle: due statuses, notifications, weather checks
+*/15 * * * * /usr/bin/php /path/to/vayuma/cron/farm_calendar_tick.php >> /path/to/logs/farm_calendar_tick.log 2>&1
 ```
 
 There is no unauthenticated web endpoint; where cron is unavailable, an administrator can run the same audited check from Admin → Subscriptions & Pricing ("Run lifecycle check now").

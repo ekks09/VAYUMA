@@ -1,0 +1,59 @@
+<?php
+/**
+ * VAYUMA — In-app farm notifications (Step 4).
+ * Deduplicated by design (unique dedupe_key) so processing is safe to rerun.
+ * Architecture is ready for SMS/email/PWA channels, but nothing claims delivery
+ * through a provider that is not configured — only in-app rows are written.
+ */
+
+function vayuma_notification_push($conn, int $userId, string $type, string $title, string $body, string $dedupeKey, ?int $farmId = null, ?int $activityId = null, ?int $recommendationId = null): bool
+{
+    $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change'];
+    if (!in_array($type, $allowed, true) || $userId < 1 || $dedupeKey === '') return false;
+    $stmt = $conn->prepare('INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, title, body, dedupe_key) VALUES (?,?,?,?,?,?,?,?)');
+    if (!$stmt) return false;
+    $stmt->bind_param('iiiissss', $userId, $farmId, $activityId, $recommendationId, $type, $title, $body, $dedupeKey);
+    $created = $stmt->affected_rows === 1;
+    $ok = $stmt->execute() && ($created || $stmt->affected_rows === 1);
+    $stmt->close();
+    return $ok;
+}
+
+function vayuma_notifications_list($conn, int $userId, int $limit = 20, bool $unreadOnly = false): array
+{
+    $sql = 'SELECT * FROM farm_notifications WHERE user_id=?' . ($unreadOnly ? ' AND read_at IS NULL' : '') . ' ORDER BY created_at DESC, id DESC LIMIT ' . max(1, min($limit, 100));
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) return [];
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+    return $rows;
+}
+
+function vayuma_notifications_unread_count($conn, int $userId): int
+{
+    $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_notifications WHERE user_id=? AND read_at IS NULL');
+    if (!$stmt) return 0;
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $n = (int)($stmt->get_result()->fetch_assoc()['n'] ?? 0);
+    $stmt->close();
+    return $n;
+}
+
+function vayuma_notifications_mark_read($conn, int $userId, ?int $notificationId = null): bool
+{
+    if ($notificationId !== null) {
+        $stmt = $conn->prepare('UPDATE farm_notifications SET read_at=NOW() WHERE user_id=? AND id=? AND read_at IS NULL');
+        if (!$stmt) return false;
+        $stmt->bind_param('ii', $userId, $notificationId);
+    } else {
+        $stmt = $conn->prepare('UPDATE farm_notifications SET read_at=NOW() WHERE user_id=? AND read_at IS NULL');
+        if (!$stmt) return false;
+        $stmt->bind_param('i', $userId);
+    }
+    $ok = $stmt->execute();
+    $stmt->close();
+    return $ok;
+}

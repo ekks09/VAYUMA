@@ -296,4 +296,15 @@
     <path d="M19 19a5 5 0 1 1 7 4.6c-1.5.7-2 1.6-2 3.4" fill="none" stroke="#087d42" stroke-width="3" stroke-linecap="round"/>
     <circle cx="24" cy="33" r="2.4" fill="#087d42"/>
   </symbol>
+  <symbol id="va-icon-bell" viewBox="0 0 48 48">
+    <path d="M24 8a11 11 0 0 1 11 11v7l3.5 6.5a2 2 0 0 1-1.8 3H12.3a2 2 0 0 1-1.8-3L14 26v-7A11 11 0 0 1 24 8Z" fill="#e5f5e9" stroke="#087d42" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M19.5 35.5a4.5 4.5 0 0 0 9 0" fill="none" stroke="#087d42" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="va-icon-calendar-days" viewBox="0 0 48 48">
+    <rect x="7" y="10" width="34" height="31" rx="4" fill="#e5f5e9" stroke="#087d42" stroke-width="3"/>
+    <path d="M7 19h34" stroke="#087d42" stroke-width="3"/>
+    <path d="M16 6v7M32 6v7" stroke="#087d42" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="16" cy="27" r="2.2" fill="#087d42"/><circle cx="24" cy="27" r="2.2" fill="#087d42"/><circle cx="32" cy="27" r="2.2" fill="#087d42"/>
+    <circle cx="16" cy="34" r="2.2" fill="#087d42"/><circle cx="24" cy="34" r="2.2" fill="#087d42"/>
+  </symbol>
 </svg>

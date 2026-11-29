@@ -26,6 +26,7 @@ $activePage = basename($_SERVER['PHP_SELF']);
 $navLinks = [
     'Overview' => 'farmer_dashboard.php',
     'My Farms' => 'my_farms.php',
+    'Farm Calendar' => 'calendar.php',
     'Crops & Enterprises' => 'crops_enterprises.php',
     'Farm Profile' => 'farm.php',
     'Agricultural Services' => 'services.php',
@@ -155,6 +156,20 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 </span>
               </div>
               <div class="fw-ent--side">
+                <?php if ($c['crop_category'] !== 'livestock'): ?>
+                <details class="fw-anchor-edit">
+                  <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Change date</summary>
+                  <form method="POST" action="auth/update_farm_crops.php" style="display:grid;gap:6px;margin-top:6px;">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="action" value="anchor">
+                    <input type="hidden" name="farm_id" value="<?= $farmId ?>">
+                    <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
+                    <label style="font-size:12px;"><?= $c['production_type'] === 'perennial' ? 'Establishment date' : 'Planting date' ?></label>
+                    <input type="date" name="anchor_date" value="<?= htmlspecialchars((string)($c['production_type'] === 'perennial' ? ($c['establishment_date'] ?? '') : ($c['planting_date'] ?? '')), ENT_QUOTES, 'UTF-8') ?>" required style="padding:6px;border:1px solid var(--va-border);border-radius:8px;">
+                    <button type="submit" class="va-btn va-btn--primary va-btn--sm">Save &amp; re-plan calendar</button>
+                  </form>
+                </details>
+                <?php endif; ?>
                 <?php if ((int)$c['is_primary'] === 1): ?>
                   <span class="fw-tag">Main</span>
                 <?php else: ?>

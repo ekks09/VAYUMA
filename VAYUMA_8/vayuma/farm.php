@@ -25,6 +25,7 @@ $activePage = basename($_SERVER['PHP_SELF']);
 $navLinks = [
     'Overview' => 'farmer_dashboard.php',
     'My Farms' => 'my_farms.php',
+    'Farm Calendar' => 'calendar.php',
     'Crops & Enterprises' => 'crops_enterprises.php',
     'Farm Profile' => 'farm.php',
     'Agricultural Services' => 'services.php',

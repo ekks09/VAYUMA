@@ -141,6 +141,33 @@ try {
     }
     if (!$stmt->execute()) throw new RuntimeException('Save failed');
     $stmt->close();
+
+    /* Optional exact farm coordinates (Step 4 weather precision). Validated
+     * against Kenya's bounds; a clear checkbox removes stored coordinates. */
+    $latInput = trim((string)($_POST['latitude'] ?? ''));
+    $lonInput = trim((string)($_POST['longitude'] ?? ''));
+    if (isset($_POST['clear_coordinates'])) {
+        $clear = $conn->prepare('UPDATE farm_locations SET latitude=NULL, longitude=NULL WHERE farm_id=?');
+        if ($clear) { $clear->bind_param('i', $farmId); $clear->execute(); $clear->close(); }
+    } elseif ($latInput !== '' && $lonInput !== '') {
+        if (!is_numeric($latInput) || !is_numeric($lonInput)
+            || (float)$latInput < -5.1 || (float)$latInput > 5.7
+            || (float)$lonInput < 33.4 || (float)$lonInput > 42.1) {
+            $conn->rollback();
+            $_SESSION['farm_edit_errors'] = ['latitude' => 'Enter valid Kenya coordinates (latitude between -5.1 and 5.7, longitude between 33.4 and 42.1), or leave them empty.'];
+            $_SESSION['farm_edit_old'] = $old;
+            header('Location: ../farm_edit.php?id=' . $farmId); exit;
+        }
+        $coords = $conn->prepare('UPDATE farm_locations SET latitude=?, longitude=? WHERE farm_id=?');
+        if ($coords) {
+            $lat = round((float)$latInput, 6);
+            $lon = round((float)$lonInput, 6);
+            $coords->bind_param('ddi', $lat, $lon, $farmId);
+            $coords->execute();
+            $coords->close();
+        }
+    }
+
     vayuma_farm_activity_log($conn, $farmId, $userId, 'farm_location_updated', 'Farm location updated for ' . $farmName);
 
     if (!$conn->commit()) throw new RuntimeException('Save failed');

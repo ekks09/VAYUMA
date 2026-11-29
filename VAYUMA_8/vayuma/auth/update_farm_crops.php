@@ -108,6 +108,75 @@ try {
         vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_added', $cropName . ' added on ' . $farm['farm_name']);
         if (!$conn->commit()) throw new RuntimeException('Save failed');
         $_SESSION['crops_flash'] = $cropName . ' saved' . ($isPrimary ? ' as the farm’s main enterprise.' : '.');
+        /* Step 4: generate the deterministic schedule for the new enterprise. */
+        try {
+            require_once __DIR__ . '/../lib/agronomy_scheduler.php';
+            $cropRow = $conn->prepare('SELECT id FROM farm_crops WHERE farm_id=? AND crop_name=? ORDER BY id DESC LIMIT 1');
+            if ($cropRow) {
+                $cropRow->bind_param('is', $farmId, $cropName);
+                $cropRow->execute();
+                $newCropId = (int)($cropRow->get_result()->fetch_assoc()['id'] ?? 0);
+                $cropRow->close();
+                if ($newCropId > 0) {
+                    $schedule = vayuma_schedule_generate($conn, $farmId, $userId, $newCropId, 'Enterprise added', $userId);
+                    if ($schedule['ok'] && $schedule['created'] > 0) {
+                        $_SESSION['crops_flash'] .= ' ' . $schedule['message'];
+                    }
+                    foreach ($schedule['gaps'] as $gap) {
+                        $_SESSION['crops_flash'] .= ' ' . $gap;
+                    }
+                }
+            }
+        } catch (Throwable $scheduleError) {
+            error_log('VAYUMA schedule generation skipped.');
+        }
+        $back($farmId);
+    }
+
+    if ($action === 'anchor') {
+        // Update the planting/establishment date and re-plan future activities.
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        if ($cropId < 1) $back($farmId);
+        $get = $conn->prepare('SELECT * FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
+        $get->bind_param('ii', $cropId, $farmId);
+        $get->execute();
+        $crop = $get->get_result()->fetch_assoc();
+        $get->close();
+        if (!$crop) {
+            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        $isPerennialCrop = $crop['production_type'] === 'perennial';
+        $newDate = vayuma_farm_date_valid($_POST['anchor_date'] ?? '');
+        if ($newDate === null) {
+            $_SESSION['crops_flash'] = 'Enter a valid date to update the schedule anchor.';
+            $back($farmId);
+        }
+        if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+        $oldDate = $isPerennialCrop ? $crop['establishment_date'] : $crop['planting_date'];
+        if ($isPerennialCrop) {
+            $upd = $conn->prepare('UPDATE farm_crops SET establishment_date=? WHERE id=? AND farm_id=?');
+        } else {
+            $upd = $conn->prepare('UPDATE farm_crops SET planting_date=? WHERE id=? AND farm_id=?');
+        }
+        if (!$upd) throw new RuntimeException('Save unavailable');
+        $upd->bind_param('sii', $newDate, $cropId, $farmId);
+        if (!$upd->execute()) throw new RuntimeException('Save failed');
+        $upd->close();
+        vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_updated', $crop['crop_name'] . ' date updated on ' . $farm['farm_name']);
+        if (!$conn->commit()) throw new RuntimeException('Save failed');
+        $_SESSION['crops_flash'] = $crop['crop_name'] . ' date updated.';
+        try {
+            require_once __DIR__ . '/../lib/agronomy_scheduler.php';
+            $schedule = vayuma_schedule_recalculate($conn, $farmId, $userId, $cropId, 'Planting/establishment date changed from ' . ($oldDate ?: 'none') . ' to ' . $newDate, $userId);
+            $_SESSION['crops_flash'] .= ' ' . $schedule['message'];
+            if ($schedule['superseded'] > 0) {
+                $_SESSION['crops_flash'] .= ' ' . $schedule['superseded'] . ' future planned activit' . ($schedule['superseded'] === 1 ? 'y was' : 'ies were') . ' re-planned (completed history kept).';
+            }
+            foreach ($schedule['gaps'] as $gap) $_SESSION['crops_flash'] .= ' ' . $gap;
+        } catch (Throwable $scheduleError) {
+            error_log('VAYUMA schedule recalculation skipped.');
+        }
         $back($farmId);
     }
 

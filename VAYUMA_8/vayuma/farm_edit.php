@@ -165,6 +165,22 @@ $countiesStatic = vayuma_kenya_counties_static();
                 <?php if ($e = $err('village')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
             </div>
 
+            <div class="fs-field">
+                <label for="latitude">Farm coordinates (optional — improves weather accuracy)</label>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <input id="latitude" name="latitude" type="text" inputmode="decimal" maxlength="12" placeholder="Latitude e.g. -1.286" value="<?= htmlspecialchars($val('latitude', $loc['latitude'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" style="max-width:160px;">
+                    <input id="longitude" name="longitude" type="text" inputmode="decimal" maxlength="12" placeholder="Longitude e.g. 36.817" value="<?= htmlspecialchars($val('longitude', $loc['longitude'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" style="max-width:160px;">
+                </div>
+                <p class="fs-hint">Exact coordinates give farm-level weather. Without them, weather uses the county centre and is labelled approximate. <button type="button" id="useMyLocation" class="fs-btn fs-btn--ghost" style="padding:2px 8px;">Use my location</button></p>
+                <?php if ($e = $err('latitude')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+            </div>
+
+            <?php if (($loc['latitude'] ?? null) !== null): ?>
+            <div class="fs-field">
+                <label class="fs-confirm" style="display:flex;gap:8px;align-items:center;font-weight:normal;"><input type="checkbox" name="clear_coordinates" value="1"> Remove saved coordinates</label>
+            </div>
+            <?php endif; ?>
+
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm.php?id=<?= (int)$farm['id'] ?>">Cancel</a>
                 <button type="submit" class="fs-btn fs-btn--primary">Save changes <span aria-hidden="true">✓</span></button>
@@ -174,6 +190,21 @@ $countiesStatic = vayuma_kenya_counties_static();
 </main>
 
 <script src="frontend/js/farm-setup.js?v=1" defer></script>
+<script>
+(function () {
+  var btn = document.getElementById('useMyLocation');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    if (!navigator.geolocation) { btn.textContent = 'Location not supported'; return; }
+    btn.textContent = 'Locating…';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      document.getElementById('latitude').value = pos.coords.latitude.toFixed(6);
+      document.getElementById('longitude').value = pos.coords.longitude.toFixed(6);
+      btn.textContent = 'Coordinates filled';
+    }, function () { btn.textContent = 'Location unavailable'; }, { timeout: 10000, maximumAge: 600000 });
+  });
+})();
+</script>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 </body>
