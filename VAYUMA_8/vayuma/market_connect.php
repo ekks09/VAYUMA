@@ -193,7 +193,7 @@ $navLinks = [
             <?php while ($product = $result->fetch_assoc()): ?>
             <article class="va-card va-card--p va-mb-4" style="cursor:pointer;" onclick="window.location.href='produce_details.php?id=<?= (int)$product['id'] ?>'">
               <?php if (!empty($product['image'])): ?>
-                <img src="<?= vayuma_market_h($product['image']) ?>" alt="<?= vayuma_market_h($product['produce_name']) ?>" style="width:100%;height:200px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-3);background:#edf4ed;">
+                <img src="<?= vayuma_market_h($product['image']) ?>" alt="<?= vayuma_market_h($product['produce_name']) ?>" loading="lazy" decoding="async" style="width:100%;height:200px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-3);background:#edf4ed;">
               <?php else: ?>
                 <div style="width:100%;height:200px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);">
                   <?php

@@ -8,6 +8,7 @@ $simpleShellOnly = true;
 $showSidebarMenu = true;
 $dashboardShell = true;
 $showNav = false;
+$mobileNav = true; // Step 5A: shared role-aware mobile navigation
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
@@ -155,6 +156,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
     </div>
   </div>
 </main>
+
+<?php require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
 

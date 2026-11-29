@@ -64,6 +64,7 @@ $stmt->close();
 
 } catch (Throwable $e) { error_log('Farmer listing metrics unavailable: '.$e->getMessage()); $categoryStats=[]; $totalListings=null; }
 
+$bootSkeleton = 'farmer';
 require_once __DIR__ . '/includes/ui_simple.php';
 
 /* ---------- Workspace data (real records only) ---------- */

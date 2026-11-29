@@ -1,5 +1,5 @@
 /* Only the offline document and explicitly listed public files may be cached. */
-const CACHE = 'vayuma-public-v24';
+const CACHE = 'vayuma-public-v25';
 const ROOT = new URL('./', self.registration.scope);
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
@@ -31,6 +31,7 @@ const PUBLIC_FILES = new Map([
   ['frontend/js/user-menu.js', 'javascript'],
   ['frontend/js/dashboard-sidebar-icons.js', 'javascript'],
   ['frontend/js/feedback.js', 'javascript'],
+  ['frontend/js/shell-feedback.js', 'javascript'],
   ['frontend/js/ai-chat.js', 'javascript'],
   ['assets/js/onboarding-workspace.js', 'javascript'],
   ['frontend/css/onboarding.css', 'text/css'],

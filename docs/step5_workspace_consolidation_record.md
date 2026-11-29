@@ -36,3 +36,14 @@
 ## Deliberately not done
 - No second dashboards/tables/services; no framework introduction; no destructive migrations; no production data changes; nothing pushed to `main`.
 - Remaining stakeholder dashboards (transport, supplier, manufacturer, etc.) keep their working desktop shells and inherit the shared nav map — wiring them is incremental and can follow in a later pass.
+
+## Step 5A follow-up (same branch)
+
+The "later pass" above is done: **all 19 role dashboards now carry the shared navigation** (10 stakeholder stubs via the shared core, strategic partner, consumer, transport, finance). Full record: `docs/step5a_application_shell_loading.md`. Summary of what changed on top of this record:
+
+- Entry points consolidated: `index.php` is a server-side router (the 3-second fake loading timer and decorative bar are gone); `start.php` theme colour corrected to brand green. Entry routing stays role-correct and loop-safe.
+- Branded initial loading experience (all contexts, splash injected by `includes/pwa.php`, removed by real state — DOMContentLoaded/load/pageshow — or a 4s cap; never shown without JavaScript) with per-workspace skeleton variants (`data-va-boot`: farmer / stakeholder / staff / generic) mirroring real page structure.
+- `frontend/js/shell-feedback.js` (wired once via `pwa.php`): duplicate-submission prevention with action-specific labels and bfcache restore, plus honest online/offline banner — no pending-sync claims (none is implemented).
+- `includes/empty_state.php` reusable empty-state component applied to notifications, my orders, Exchange offers, stakeholder requests, directory and transport deliveries; emoji icons replaced with SVG symbols in the marketplace/request surfaces.
+- Service worker `vayuma-public-v25` (precache list gained `shell-feedback.js`); no authenticated HTML caching; offline fallback and onboarding untouched.
+- Tests extended (Parts F–K) and machine-verified via python port: **77/77 PASS**; PHP runtime + `--with-db` phase left for the deployment environment (no PHP/MySQL in this sandbox).

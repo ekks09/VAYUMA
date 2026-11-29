@@ -19,10 +19,12 @@ $showSidebarMenu = $showSidebarMenu ?? false;
 $currentLanguage = $current_language ?? 'en';
 require_once __DIR__ . '/role_routes.php';
 $platformHomeUrl = $platformHomeUrl ?? vayuma_platform_home_route();
+// Step 5A: boot-splash skeleton variant mirrors this page's structure.
+$bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'generic');
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($currentLanguage, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= htmlspecialchars($currentLanguage, ENT_QUOTES, 'UTF-8') ?><?= !empty($bootSkeleton) ? ' data-va-boot="' . htmlspecialchars($bootSkeleton, ENT_QUOTES, 'UTF-8') . '"' : '' ?>">
 <head>
 <?php require __DIR__ . '/pwa.php'; ?>
 <meta charset="UTF-8">

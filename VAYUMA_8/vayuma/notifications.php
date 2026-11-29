@@ -7,6 +7,8 @@
  */
 session_start();
 require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/empty_state.php';
+
 $simpleShellOnly = true;
 $showSidebarMenu = true;
 $dashboardShell = true;
@@ -110,9 +112,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php endif; ?>
 
       <?php if (!$visible): ?>
-        <div class="m-intel-card" style="margin-top:12px;">
-          <p class="va-text-sm va-text-muted" style="margin:0;">No notifications in this category yet. Activity reminders, weather checks and new advisories appear here as the calendar lifecycle runs.</p>
-        </div>
+        <?= vayuma_empty_state('bell', 'No notifications in this category yet', 'Activity reminders, weather checks and new advisories appear here as the calendar lifecycle runs.') ?>
       <?php else: ?>
         <div style="display:grid;gap:10px;margin-top:12px;">
           <?php foreach ($visible as $notification): ?>

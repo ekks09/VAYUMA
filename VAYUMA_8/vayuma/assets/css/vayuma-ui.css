@@ -104,3 +104,55 @@ body:has(.vayuma-ai-fab) main.container { padding-right:96px; }
 @media(max-width:767px) { body:has(.vayuma-ai-fab) main.container { padding-right:52px; } }
 body:has(.vayuma-ai-fab) main.va-profile-page { padding-right:96px; }
 @media(max-width:767px) { body:has(.vayuma-ai-fab) main.va-profile-page { padding-right:52px; } }
+
+/* ===== Step 5A: action feedback, connectivity and empty states ============ */
+
+/* Duplicate-submission guard (frontend/js/shell-feedback.js): the submitting
+   control is disabled and labelled until the server responds. */
+.va-form--busy button[disabled], .va-form--busy input[disabled] { opacity: .7; cursor: progress; }
+
+/* Press feedback — immediate, lightweight navigation feedback without overlays
+   or SPA behaviour. Back/forward keep working; nothing persists after load. */
+.va-btn:active, .m-nav a:active, .m-nav summary:active, .m-more-list a:active,
+.va-dash-sidebar--nav-item:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+  .va-btn:active, .m-nav a:active, .m-nav summary:active, .m-more-list a:active,
+  .va-dash-sidebar--nav-item:active { transform: none; }
+}
+
+/* Connectivity banner — injected by shell-feedback.js, never shown by default.
+   Sits above the mobile bottom nav when one is present. */
+.va-net-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 16px;
+  z-index: 2147482000;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(23, 61, 42, .18);
+}
+.va-net-banner--offline { background: #173D2A; color: #FFFFFF; }
+.va-net-banner--online { background: #0F5132; color: #FFFFFF; }
+.m-has-nav .va-net-banner { bottom: calc(84px + env(safe-area-inset-bottom)); }
+
+/* Reusable empty states (includes/empty_state.php) — explain what is missing,
+   why, and offer the next authorised action. Never invent content. */
+.va-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  padding: 36px 16px;
+  margin: 14px 0;
+  background: #FFFFFF;
+  border: 1px dashed #CBE3D2;
+  border-radius: 14px;
+  color: #69786E;
+}
+.va-empty .va-icon { width: 34px; height: 34px; color: #087D42; opacity: .85; }
+.va-empty h3 { margin: 4px 0 0; font-size: 16px; color: #173D2A; }
+.va-empty p { margin: 0; max-width: 36em; font-size: 14px; }
+.va-empty .va-btn { margin-top: 10px; }

@@ -3,6 +3,8 @@
 session_start();
 require_once __DIR__ . '/includes/role_routes.php';
 require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/empty_state.php';
+
 
 require_once __DIR__ . '/config/db.php';
 
@@ -443,31 +445,7 @@ KSh
 <?php else: ?>
 
 
-<div class="empty">
-
-<div style="font-size:40px;">
-    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-orders"/></svg>
-</div>
-
-<h3>
-    No orders yet
-</h3>
-
-<p>
-    Browse Market Connect and request
-    produce when you find something you need.
-</p>
-
-
-<a
-    class="btn"
-    href="market_connect.php"
->
-    Browse Marketplace
-</a>
-
-
-</div>
+<?= vayuma_empty_state('orders', 'No orders yet', 'Orders you request through Market Connect appear here with their live status.', 'Browse Marketplace', 'market_connect.php') ?>
 
 
 <?php endif; ?>

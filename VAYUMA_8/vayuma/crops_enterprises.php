@@ -167,7 +167,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
                     <label style="font-size:12px;"><?= $c['production_type'] === 'perennial' ? 'Establishment date' : 'Planting date' ?></label>
                     <input type="date" name="anchor_date" value="<?= htmlspecialchars((string)($c['production_type'] === 'perennial' ? ($c['establishment_date'] ?? '') : ($c['planting_date'] ?? '')), ENT_QUOTES, 'UTF-8') ?>" required style="padding:6px;border:1px solid var(--va-border);border-radius:8px;">
-                    <button type="submit" class="va-btn va-btn--primary va-btn--sm">Save &amp; re-plan calendar</button>
+                    <button type="submit" class="va-btn va-btn--primary va-btn--sm" data-busy-label="Re-planning calendar…">Save &amp; re-plan calendar</button>
                   </form>
                 </details>
                 <?php endif; ?>
@@ -261,7 +261,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
                 <div class="fw-actions">
                     <span class="va-text-muted va-text-sm">Duplicate records for the same farm are rejected automatically.</span>
-                    <button type="submit" class="va-btn va-btn--primary">Save enterprise</button>
+                    <button type="submit" class="va-btn va-btn--primary" data-busy-label="Saving enterprise…">Save enterprise</button>
                 </div>
             </form>
         </details>

@@ -32,7 +32,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 ?>
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?> data-va-boot="stakeholder">
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 
 <meta charset="UTF-8">

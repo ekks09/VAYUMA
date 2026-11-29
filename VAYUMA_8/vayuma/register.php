@@ -355,6 +355,7 @@ if ($current_language === 'sw') {
                     <button
                         type="submit"
                         class="register-button"
+                        data-busy-label="Creating account…"
                     >
 
                         <?= htmlspecialchars(t('continue'), ENT_QUOTES, 'UTF-8') ?>

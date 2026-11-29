@@ -2,18 +2,43 @@
 <link rel="manifest" href="manifest.json?v=brand-3">
 <link rel="icon" href="assets/images/brand/favicon.ico?v=brand-2" sizes="any">
 <link rel="stylesheet" href="assets/css/brand.css?v=1">
-<link rel="stylesheet" href="frontend/css/pwa-splash.css?v=1">
+<link rel="stylesheet" href="frontend/css/pwa-splash.css?v=2">
 <script>
-// Only installed apps get the temporary branded loading surface. It cannot
-// block interaction and is removed even when a slow resource never finishes.
+// VAYUMA branded initial loading experience (Step 5A). The surface is added
+// for every context (browser and installed app), paints as soon as the first
+// bytes arrive, and is removed by real application state — document parsed,
+// page loaded, bfcache restore — or a 4s safety cap. Without JavaScript it
+// never appears, so no user can be stuck behind it. It carries no private
+// data and replaces no content; it is pointer-transparent until removed.
 (function () {
-  if (!(navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches))) return;
   var root = document.documentElement;
-  var finish = function () { root.classList.remove('va-pwa-loading'); };
+  if (root.classList.contains('va-pwa-loading')) return;
   root.classList.add('va-pwa-loading');
-  window.addEventListener('load', finish, {once:true});
-  window.addEventListener('pageshow', finish, {once:true});
-  setTimeout(finish, 6000);
+  var variant = root.getAttribute('data-va-boot') || 'generic';
+  var swahili = (root.getAttribute('lang') || '').toLowerCase().indexOf('sw') === 0;
+  var boot = document.createElement('div');
+  boot.id = 'va-boot';
+  boot.className = 'va-boot va-boot--' + variant;
+  boot.setAttribute('aria-hidden', 'true');
+  boot.innerHTML =
+    '<div class="va-boot__brand">' +
+      '<div class="va-boot__mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></div>' +
+      '<div class="va-boot__word">VAYUMA TRIX</div>' +
+      '<div class="va-boot__sub">AGRITECH INNOVATIONS KENYA</div>' +
+      '<div class="va-boot__status">' + (swahili ? 'Inapakia…' : 'Loading…') + '</div>' +
+    '</div>' +
+    '<div class="va-boot__cards"><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div></div>' +
+    '<div class="va-boot__grid2"><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div></div>' +
+    '<div class="va-boot__lines"><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div></div>';
+  root.appendChild(boot);
+  var finish = function () {
+    root.classList.remove('va-pwa-loading');
+    if (boot.parentNode) boot.parentNode.removeChild(boot);
+  };
+  document.addEventListener('DOMContentLoaded', finish, {once: true});
+  window.addEventListener('load', finish, {once: true});
+  window.addEventListener('pageshow', finish, {once: true});
+  setTimeout(finish, 4000);
 })();
 </script>
 <meta name="theme-color" content="#087D42">
@@ -22,9 +47,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="VAYUMA TRIX">
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
-<link rel="stylesheet" href="assets/css/vayuma-ui.css?v=3">
+<link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
 <link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-2">
 <script src="frontend/js/pwa.js?v=install-4" defer></script>
+<script src="frontend/js/shell-feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
 <script src="frontend/js/user-menu.js?v=1" defer></script>
 <script src="frontend/js/feedback.js?v=1" defer></script>

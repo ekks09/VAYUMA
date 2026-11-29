@@ -316,6 +316,7 @@ try {
             <button
                 type="submit"
                 class="submit-button"
+                data-busy-label="Creating listing…"
                 <?= ($categoryLoadError || !$categories) ? 'disabled' : '' ?>
             >
 

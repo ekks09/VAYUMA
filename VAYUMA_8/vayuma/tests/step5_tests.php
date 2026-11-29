@@ -76,6 +76,98 @@ foreach (['farmer_dashboard.php', 'calendar.php', 'my_farms.php', 'farm.php', 'c
 check('staff hub has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', file_get_contents($appRoot . '/admin_dashboard.php')) === 0);
 check('staff hub exposes the knowledge console', strpos(file_get_contents($appRoot . '/admin_dashboard.php'), 'admin_agro_knowledge.php') !== false);
 
+echo "\n== Part F: Step 5A — every role dashboard carries the shared navigation ==\n";
+$stubRoles = ['input_supplier', 'manufacturer', 'warehouse_provider', 'retailer', 'agribusiness',
+              'veterinary_officer', 'insurance_provider', 'government_officer', 'ngo_partner', 'agricultural_service_provider'];
+$coreSrc = file_get_contents($appRoot . '/stakeholder_dashboard_core.php');
+$stubsOk = true;
+foreach ($stubRoles as $stub) {
+    $page = $appRoot . '/' . $stub . '_dashboard.php';
+    $src = is_file($page) ? file_get_contents($page) : '';
+    if (strpos($src, 'stakeholder_dashboard_core.php') === false) { $stubsOk = false; echo "    $stub dashboard does not delegate to the shared core\n"; }
+}
+check('10 stakeholder dashboards render through the shared core (one nav integration)', $stubsOk);
+check('shared core carries the role-aware bottom nav', strpos($coreSrc, 'mobile_bottom_nav.php') !== false);
+check('shared core loads the mobile shell stylesheet', strpos($coreSrc, 'frontend/css/mobile-app.css?v=2') !== false);
+foreach (['transport_dashboard.php', 'finance_dashboard.php', 'stakeholder_dashboard.php'] as $page) {
+    $src = file_get_contents($appRoot . '/' . $page);
+    check("$page carries the shared nav + mobile shell", strpos($src, 'mobile_bottom_nav.php') !== false && strpos($src, 'm-has-nav') !== false);
+}
+foreach (['consumer_dashboard.php'] as $page) {
+    $src = file_get_contents($appRoot . '/' . $page);
+    check("$page carries the shared nav via the ui_simple shell ($mobileNav gate)", strpos($src, 'mobile_bottom_nav.php') !== false && strpos($src, '$mobileNav = true;') !== false);
+}
+
+echo "\n== Part G: Step 5A — entry-point routing (static regression) ==\n";
+$indexSrc = file_get_contents($appRoot . '/index.php');
+check('main index routes server-side via a Location header', strpos($indexSrc, "header('Location: '") !== false);
+check('main index no longer runs a fake loading timer', strpos($indexSrc, 'setTimeout') === false);
+check('main index no longer shows a fake loading bar', strpos($indexSrc, 'loading-bar') === false && strpos($indexSrc, 'Initializing') === false);
+check('main index target is role-correct and loop-safe (platform home route)', strpos($indexSrc, 'vayuma_platform_home_route()') !== false);
+$startSrc = file_get_contents($appRoot . '/start.php');
+check('PWA start URL routes signed-in users to their workspace', strpos($startSrc, 'vayuma_role_route(') !== false);
+check('PWA start URL carries the brand theme colour', strpos($startSrc, '#087D42') !== false);
+check('PWA start URL keeps the standalone onboarding path', strpos($startSrc, 'pwa_welcome.php') !== false);
+check('PWA start URL degrades without JavaScript', strpos($startSrc, '<noscript>') !== false);
+$dashSrc = file_get_contents($appRoot . '/dashboard.php');
+check('role router keeps sessions and sends unknown roles to category selection', strpos($dashSrc, 'header("Location: " . $dashboard)') !== false && strpos($dashSrc, '"Location: role.php"') !== false);
+
+echo "\n== Part H: Step 5A — branded initial loading experience & skeletons ==\n";
+$pwaSrc = file_get_contents($appRoot . '/includes/pwa.php');
+check('boot splash removes on real state (parsed / loaded / bfcache restore)', strpos($pwaSrc, 'DOMContentLoaded') !== false && strpos($pwaSrc, "addEventListener('load'") !== false && strpos($pwaSrc, "addEventListener('pageshow'") !== false);
+check('boot splash has a 4s safety cap so nobody gets stuck', strpos($pwaSrc, 'setTimeout(finish, 4000)') !== false);
+check('boot splash never appears without JavaScript (nothing can block a page)', strpos($pwaSrc, 'classList.add(\'va-pwa-loading\')') !== false);
+check('boot splash reads the page-declared skeleton variant', strpos($pwaSrc, 'data-va-boot') !== false);
+check('no fake loading percentages in the splash markup', strpos($pwaSrc, 'loading-progress') === false);
+$splashSrc = file_get_contents($appRoot . '/frontend/css/pwa-splash.css');
+foreach (['va-boot--farmer', 'va-boot--stakeholder', 'va-boot--staff', 'va-boot--generic'] as $variant) {
+    check("splash skeleton variant $variant defined", strpos($splashSrc, $variant) !== false);
+}
+check('splash respects prefers-reduced-motion', strpos($splashSrc, 'prefers-reduced-motion') !== false);
+check('splash has a dedicated installed-standalone layout', strpos($splashSrc, '@media (display-mode: standalone)') !== false);
+check('splash uses brand colours (off-brand #144e32 removed)', strpos($splashSrc, '#144e32') === false && strpos($splashSrc, '#087D42') !== false);
+check('farmer dashboard declares the farmer-shaped skeleton', strpos(file_get_contents($appRoot . '/farmer_dashboard.php'), "\$bootSkeleton = 'farmer';") !== false);
+check('shared UI shell emits the skeleton variant attribute', strpos(file_get_contents($appRoot . '/includes/ui_simple.php'), 'data-va-boot') !== false);
+check('staff hub declares the staff-shaped skeleton', strpos(file_get_contents($appRoot . '/admin_dashboard.php'), 'data-va-boot="staff"') !== false);
+
+echo "\n== Part I: Step 5A — submission, connectivity and press feedback ==\n";
+$fbSrc = file_get_contents($appRoot . '/frontend/js/shell-feedback.js');
+check('busy-state guard skips fetch-driven forms (defaultPrevented)', strpos($fbSrc, 'e.defaultPrevented') !== false);
+check('submit controls restored on bfcache back-navigation', strpos($fbSrc, "addEventListener('pageshow'") !== false);
+check('connectivity banner only ever reports offline/online (no pending sync claims)', strpos($fbSrc, "'offline');") !== false && strpos($fbSrc, "'online', 2500);") !== false && !preg_match("/,\\s*'(?:pending|reconnecting|syncing|sync)'/", $fbSrc));
+check('feedback layer is wired on every page via the shared head', strpos($pwaSrc, 'shell-feedback.js') !== false);
+$uiSrc = file_get_contents($appRoot . '/assets/css/vayuma-ui.css');
+check('press feedback, connectivity banner and empty states styled', strpos($uiSrc, '.va-btn:active') !== false && strpos($uiSrc, '.va-net-banner--offline') !== false && strpos($uiSrc, '.va-empty') !== false);
+check('login shows an action-specific busy label', strpos(file_get_contents($appRoot . '/login.php'), 'data-busy-label="Signing in') !== false);
+check('registration shows an action-specific busy label', strpos(file_get_contents($appRoot . '/register.php'), 'data-busy-label="Creating account') !== false);
+check('listing creation shows an action-specific busy label', strpos(file_get_contents($appRoot . '/add_produce.php'), 'data-busy-label="Creating listing') !== false);
+
+echo "\n== Part J: Step 5A — reusable empty states ==\n";
+require_once $appRoot . '/includes/empty_state.php';
+$escaped = vayuma_empty_state('bell', '<img src=x onerror=alert(1)>', '&<>"', 'OK', 'p.php');
+check('empty-state component escapes hostile content', strpos($escaped, '<img src=x') === false && strpos($escaped, '&amp;&lt;&gt;&quot;') !== false);
+$plain = vayuma_empty_state('orders', 'T', 'W');
+check('empty-state CTA renders only with label and href', strpos($plain, 'va-btn') === false && strpos(vayuma_empty_state('orders', 'T', 'W', 'C', 'c.php'), 'href="c.php"') !== false);
+foreach (['notifications.php', 'my_orders.php', 'stakeholder_offers.php', 'stakeholder_requests.php', 'stakeholder_directory.php', 'transport_deliveries.php'] as $page) {
+    check("$page uses the shared empty-state component", strpos(file_get_contents($appRoot . '/' . $page), 'vayuma_empty_state(') !== false);
+}
+$emojiPages = ['stakeholder_offers.php', 'stakeholder_requests.php', 'stakeholder_directory.php', 'transport_deliveries.php', 'deliveries.php', 'seller_orders.php'];
+$emojiOk = true;
+foreach ($emojiPages as $page) {
+    if (preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', file_get_contents($appRoot . '/' . $page))) { $emojiOk = false; echo "    $page still contains emoji\n"; }
+}
+check('marketplace and requests surfaces carry no emoji icons', $emojiOk);
+
+echo "\n== Part K: Step 5A — PWA and service worker preservation ==\n";
+$swSrc = file_get_contents($appRoot . '/sw.js');
+check('cache version bumped deliberately (v25)', strpos($swSrc, "vayuma-public-v25") !== false);
+check('navigations always go to network (no authenticated HTML ever cached)', strpos($swSrc, "request.mode === 'navigate'") !== false && strpos($swSrc, 'fetch(request).catch') !== false);
+check('feedback layer precached for offline recovery pages', strpos($swSrc, 'shell-feedback.js') !== false);
+check('offline fallback document still present', is_file($appRoot . '/offline.html'));
+$manifest = json_decode((string) file_get_contents($appRoot . '/manifest.json'), true);
+check('manifest start_url is the PWA router', ($manifest['start_url'] ?? '') === './start.php');
+check('manifest background matches the splash background', ($manifest['background_color'] ?? '') === '#F4F8F5');
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);

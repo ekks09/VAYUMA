@@ -440,12 +440,12 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   <form method="post"><?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="recommendation_accept">
                     <input type="hidden" name="recommendation_id" value="<?= (int)$recommendation['id'] ?>">
-                    <button type="submit" class="va-btn va-btn--primary va-btn--sm">Keep</button>
+                    <button type="submit" class="va-btn va-btn--primary va-btn--sm" data-busy-label="Applying…">Keep</button>
                   </form>
                   <form method="post"><?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="recommendation_dismiss">
                     <input type="hidden" name="recommendation_id" value="<?= (int)$recommendation['id'] ?>">
-                    <button type="submit" class="va-btn va-btn--outline va-btn--sm">Dismiss</button>
+                    <button type="submit" class="va-btn va-btn--outline va-btn--sm" data-busy-label="Dismissing…">Dismiss</button>
                   </form>
                 </div>
               </li>
@@ -519,7 +519,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                         <input type="hidden" name="action" value="schedule_generate">
                         <input type="hidden" name="farm_id" value="<?= (int)$farmItem['id'] ?>">
                         <input type="hidden" name="crop_id" value="<?= (int)$farmCrop['id'] ?>">
-                        <button type="submit" class="va-btn va-btn--outline va-btn--sm">Plan activities</button>
+                        <button type="submit" class="va-btn va-btn--outline va-btn--sm" data-busy-label="Planning…">Plan activities</button>
                       </form>
                     </li>
                   <?php endforeach; ?>
@@ -605,7 +605,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
             </select>
             <label class="sr-only" for="fc-f-q">Search activities</label>
             <input id="fc-f-q" type="search" name="q" value="<?= h($search) ?>" placeholder="Search activities…" maxlength="80">
-            <button type="submit" class="va-btn va-btn--primary va-btn--sm">Apply filters</button>
+            <button type="submit" class="va-btn va-btn--primary va-btn--sm" data-busy-label="Applying filters…">Apply filters</button>
             <a class="va-btn va-btn--outline va-btn--sm" href="<?= h(vayuma_cal_query(['q' => null, 'category' => null, 'status' => null, 'crop' => null, 'farm' => null])) ?>">Clear all</a>
           </form>
             </div>

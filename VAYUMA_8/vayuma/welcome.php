@@ -228,7 +228,7 @@ $year = date('Y');
         <div class="ld-wrap ld-footer-inner">
             <div class="ld-footer-brand">
                 <a class="ld-logo" href="#home" style="color:#fff;">
-                    <img src="assets/images/brand/shield-source.png" alt="">
+                    <img src="assets/images/brand/shield-source.png" alt="" loading="lazy" decoding="async">
                     <span>VAYUMA TRIX<small style="color:#9dc4ab;">AGRITECH INNOVATIONS KENYA</small></span>
                 </a>
                 <p>An agricultural operating platform connecting Kenya's farming, market and institutional ecosystem.</p>
