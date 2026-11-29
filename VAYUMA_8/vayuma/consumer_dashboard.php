@@ -8,6 +8,8 @@ $simpleShellOnly = true;
 $showSidebarMenu = true;
 $dashboardShell = true;
 $showNav = false;
+$mobileNav = true; // Step 5A: shared role-aware mobile navigation
+require_once __DIR__ . '/includes/workspace_components.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
@@ -43,6 +45,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <?php if ($user_id > 0): ?>
     <?php $dashboardIconPartial = 'dashboard_consumer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
     <?php endif; ?>
+    <?= vayuma_workspace_quick_actions_section(vayuma_role_quick_actions('consumer')) ?>
 
     <div class="va-main--content">
       <div class="va-section va-mb-4">
@@ -155,6 +158,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
     </div>
   </div>
 </main>
+
+<?php require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
 

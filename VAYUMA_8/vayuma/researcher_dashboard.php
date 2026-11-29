@@ -32,7 +32,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 ?>
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?> data-va-boot="stakeholder">
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 
 <meta charset="UTF-8">
@@ -51,9 +51,9 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
 
-</head>
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"></head>
 
-<body>
+<body class="m-has-nav">
 <div class="va-dash-layout">
 
 
@@ -135,7 +135,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 <!-- MAIN CONTENT -->
 
-<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?><?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('researcher'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
 
     <div class="va-dash-topbar vy-user-menu__dashboard-header">
@@ -308,5 +308,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 <script src="frontend/js/vayuma-ui.js" defer></script>
 <script src="assets/js/vayuma-language.js" defer></script>
+<?php $activePage = basename($_SERVER['PHP_SELF']); require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
+<script src="frontend/js/mobile-ui.js?v=2" defer></script>
 </body>
 </html>

@@ -24,7 +24,7 @@ if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
 $produce_id = (int) $_GET['id'];
 
 $stmt = $conn->prepare("
-    SELECT p.*, u.full_name AS farmer_name, u.phone AS farmer_phone, u.email AS farmer_email
+    SELECT p.*, u.full_name AS farmer_name
     FROM produce_listings p
     LEFT JOIN users u ON p.farmer_id = u.id
     WHERE p.id = ?
@@ -152,16 +152,21 @@ $navLinks = [
           <div class="va-text-sm va-text-secondary va-mb-1">
             <strong>Name:</strong> <?= h($produce['farmer_name'] ?? 'Farmer') ?>
           </div>
-          <?php if (!empty($produce['farmer_phone'])): ?>
-            <div class="va-text-sm va-text-secondary va-mb-3">
-              <strong>Phone:</strong> <?= h($produce['farmer_phone']) ?>
-            </div>
-            <a href="tel:<?= h($produce['farmer_phone']) ?>" class="va-btn va-btn--success va-btn--sm">📞 Contact Farmer</a>
+          <?php if ((int)($produce['farmer_id'] ?? 0) === $currentUserId): ?>
+            <p class="va-text-sm va-text-secondary" style="margin:6px 0 0;">This is your listing. Buyer requests appear in your Produce Requests queue with the buyer's contact details.</p>
+          <?php else: ?>
+            <p class="va-text-sm va-text-secondary" style="margin:6px 0 0;">
+              Contact happens through VAYUMA produce requests — farmer phone numbers and emails stay private.
+              When you request this produce, the farmer sees your request with your contact details and responds in the marketplace.
+            </p>
+            <?php if ($canPlaceOrder && (int)($produce['farmer_id'] ?? 0) !== $currentUserId && ($produce['status'] ?? '') === 'available'): ?>
+              <a href="#request-produce" class="va-btn va-btn--success va-btn--sm" style="margin-top:10px;">Request this produce →</a>
+            <?php endif; ?>
           <?php endif; ?>
         </div>
 
         <?php if ($currentUserId > 0 && $canPlaceOrder && (int)$produce['farmer_id'] !== $currentUserId && $produce['status'] === 'available'): ?>
-        <div class="va-card va-card--p va-mb-6" style="background:#f8fafc;border-color:#e2e8f0;">
+        <div class="va-card va-card--p va-mb-6" id="request-produce" style="background:#f8fafc;border-color:#e2e8f0;">
           <h3 class="va-font-semibold va-text-primary va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-marketplace"/></svg> Request This Produce</h3>
           <p class="va-text-muted va-text-sm va-mb-3">Enter the quantity you need. Your request will be sent to the farmer for confirmation.</p>
           <form action="place_order.php" method="POST" class="va-d-flex va-gap-3 va-wrap va-mb-4">

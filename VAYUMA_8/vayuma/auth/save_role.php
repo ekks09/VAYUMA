@@ -119,6 +119,11 @@ if ($currentRole !== '' && $currentRole !== $role) {
     header('Location: ../role.php');
     exit;
 }
+/* First-time farmers go straight into guided farm setup; everyone else follows the normal route. */
+if ($role === 'farmer' && $currentRole === '') {
+    header('Location: ../farm_setup.php');
+    exit;
+}
 $next_page = vayuma_role_route($role, 'profile') ?? 'stakeholder_profile.php';
 
 header("Location: ../" . $next_page);

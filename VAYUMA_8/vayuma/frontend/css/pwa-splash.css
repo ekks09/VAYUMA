@@ -1,5 +1,110 @@
-/* A short, non-blocking branded loading surface for installed mode only. */
-html.va-pwa-loading::before{content:"";position:fixed;inset:0;z-index:2147483645;pointer-events:none;background:#144e32 url('../../assets/images/brand/app-icon-192.png') no-repeat center calc(50% - 48px);background-size:112px 112px}
-html.va-pwa-loading::after{content:'VAYUMA TRIX · Loading…';position:fixed;z-index:2147483646;top:calc(50% + 36px);left:0;right:0;text-align:center;pointer-events:none;color:#fff;font:600 15px/1.5 'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:.02em}
+/* VAYUMA — Branded initial loading experience (Step 5A).
+   The splash surface is injected by the inline driver in includes/pwa.php, so
+   pages without JavaScript never see it and nothing can ever get stuck. It
+   paints over the shell while the document streams and is removed when the
+   document is parsed, the page fully loads, on bfcache restores, or at a 4s
+   safety cap — driven by real application state, never by a timer that fakes
+   progress. Brand palette only; restrained animation; no fake percentages. */
 
-html[lang^=sw].va-pwa-loading::after{content:'VAYUMA TRIX · Inapakia…'}
+html.va-pwa-loading { overflow: hidden; }
+
+.va-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: #F4F8F5;
+  color: #173D2A;
+  pointer-events: none; /* cannot block interaction with the page beneath */
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+           max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+}
+.va-boot__brand {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.va-boot__mark {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #087D42;
+  display: grid;
+  place-items: center;
+  color: #FFFFFF;
+}
+.va-boot__mark svg { width: 34px; height: 34px; }
+.va-boot__word {
+  margin-top: 6px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  font-size: 15px;
+  color: #0F5132;
+}
+.va-boot__sub {
+  font-size: 10px;
+  letter-spacing: .22em;
+  color: #69786E;
+}
+.va-boot__status {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #69786E;
+  min-height: 1.5em;
+}
+
+/* Skeleton primitives — mirror the real workspace structure per variant. */
+.va-skel {
+  border-radius: 10px;
+  background: #E5F5E9;
+  position: relative;
+  overflow: hidden;
+}
+.va-skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+  animation: va-boot-shimmer 1.4s infinite;
+}
+@keyframes va-boot-shimmer { to { transform: translateX(100%); } }
+.va-boot__cards,
+.va-boot__grid2,
+.va-boot__lines { width: min(400px, 84vw); }
+
+.va-boot__cards { margin-top: 30px; display: none; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.va-boot__cards .va-skel { height: 64px; }
+.va-boot__grid2 { margin-top: 10px; display: none; grid-template-columns: 1fr 1fr; gap: 10px; }
+.va-boot__grid2 .va-skel { height: 74px; }
+.va-boot__lines { margin-top: 10px; display: none; grid-template-columns: 1fr; gap: 8px; }
+.va-boot__lines .va-skel { height: 14px; }
+.va-boot__lines .va-skel:nth-child(2) { width: 86%; }
+.va-boot__lines .va-skel:nth-child(4) { width: 64%; }
+
+/* Variant structure: farmer = stats + priorities/activity lines;
+   stakeholder = stats + workspace card grid; staff = queue cards + lines;
+   generic = section lines only. */
+.va-boot--farmer .va-boot__cards,
+.va-boot--farmer .va-boot__lines { display: grid; }
+.va-boot--stakeholder .va-boot__cards,
+.va-boot--stakeholder .va-boot__grid2 { display: grid; }
+.va-boot--staff .va-boot__grid2,
+.va-boot--staff .va-boot__lines { display: grid; }
+.va-boot--generic .va-boot__lines { display: grid; }
+
+/* Installed standalone phones: safe areas (above), slightly larger brand,
+   full-width skeletons, no scrolling. Desktop: compact and restrained. */
+@media (display-mode: standalone) {
+  .va-boot__mark { width: 72px; height: 72px; border-radius: 20px; }
+  .va-boot__mark svg { width: 38px; height: 38px; }
+  .va-boot__cards, .va-boot__grid2, .va-boot__lines { width: min(400px, 92vw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.va-pwa-loading { overflow: auto; }
+  .va-skel::after { animation: none; }
+}

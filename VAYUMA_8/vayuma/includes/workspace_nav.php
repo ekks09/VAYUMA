@@ -1,0 +1,99 @@
+<?php
+/**
+ * VAYUMA — Shared role-aware workspace navigation (Step 5 consolidation).
+ *
+ * ONE navigation definition consumed by the mobile bottom navigation
+ * (includes/mobile_bottom_nav.php) and available to any shell. Role decides
+ * visibility; hiding a link here is never authorisation — every destination
+ * still enforces its own server-side role check.
+ *
+ * Structure per role: ['primary' => label=>[href, icon] (exactly 5),
+ *                      'more'    => label=>[href, icon] (secondary services)].
+ * Every href must be a real page in the repository (regression-tested).
+ */
+require_once __DIR__ . '/../includes/role_routes.php';
+
+function vayuma_workspace_nav(string $role): array
+{
+    $role = strtolower(trim($role));
+    $commonTail = [
+        'VAYUMA TRIX AI' => ['feature_access.php?feature=ai', 'ai'],
+        'Subscription' => ['subscription.php', 'subscription'],
+    ];
+
+    switch ($role) {
+        case 'farmer':
+            return [
+                'primary' => [
+                    'Home' => ['farmer_dashboard.php', 'dashboard'],
+                    'My Farms' => ['my_farms.php', 'farm'],
+                    'Calendar' => ['calendar.php', 'calendar-days'],
+                    'Intelligence' => ['intelligence.php', 'ai'],
+                    'Profile' => ['profile.php', 'profile'],
+                ],
+                'more' => [
+                    'Crops & Enterprises' => ['crops_enterprises.php', 'crops'],
+                    'Farm Profile' => ['farm.php', 'soil'],
+                    'Agricultural Services' => ['services.php', 'agricultural-services'],
+                    'Weather' => ['weather.php', 'weather'],
+                    'Notifications' => ['notifications.php', 'bell'],
+                    'Market Connect' => ['market_connect.php', 'marketplace'],
+                    'Climate Guidance' => ['climate.php', 'globe'],
+                    'Soil Analysis' => ['soil_analysis.php', 'soil'],
+                    'Crop Calendar' => ['crop_calendar.php', 'education'],
+                    'Disease Helper' => ['disease_helper.php', 'diseases'],
+                    'Farming Score' => ['farming_score.php', 'target'],
+                    'Help & Support' => ['help_support.php', 'help'],
+                ] + $commonTail,
+            ];
+
+        case 'buyer':
+            return [
+                'primary' => [
+                    'Home' => ['buyer_dashboard.php', 'dashboard'],
+                    'Marketplace' => ['market_connect.php', 'marketplace'],
+                    'My Orders' => ['my_orders.php', 'orders'],
+                    'Deliveries' => ['deliveries.php', 'transport'],
+                    'Profile' => ['profile.php', 'profile'],
+                ],
+                'more' => [
+                    'Recommended' => ['recommended.php', 'target'],
+                    'My Buyer Profile' => ['buyer_profile.php', 'profile'],
+                ] + $commonTail,
+            ];
+
+        case 'extension_officer':
+            return [
+                'primary' => [
+                    'Home' => ['extension_dashboard.php', 'dashboard'],
+                    'Marketplace' => ['market_connect.php', 'marketplace'],
+                    'Requests' => ['stakeholder_requests.php', 'orders'],
+                    'Directory' => ['stakeholder_directory.php', 'globe'],
+                    'Profile' => ['profile.php', 'profile'],
+                ],
+                'more' => [
+                    'Extension Resources' => ['extension_resources.php', 'education'],
+                    'Support Requests' => ['agricultural_support_requests.php', 'help'],
+                    'Exchange' => ['stakeholder_offers.php', 'tag'],
+                ] + $commonTail,
+            ];
+
+        default:
+            /* Cooperative, researcher, and every other stakeholder category:
+             * the shared operational spine. A role can be given its own case
+             * above without touching the shells. */
+            $dashboard = vayuma_role_route($role, 'dashboard') ?: 'dashboard.php';
+            return [
+                'primary' => [
+                    'Home' => [$dashboard, 'dashboard'],
+                    'Marketplace' => ['market_connect.php', 'marketplace'],
+                    'Requests' => ['stakeholder_requests.php', 'orders'],
+                    'Directory' => ['stakeholder_directory.php', 'globe'],
+                    'Profile' => ['profile.php', 'profile'],
+                ],
+                'more' => [
+                    'Exchange' => ['stakeholder_offers.php', 'tag'],
+                ] + $commonTail,
+            ];
+    }
+}

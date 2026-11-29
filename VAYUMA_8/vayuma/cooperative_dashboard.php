@@ -4,6 +4,7 @@ session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/workspace_components.php';
 
 
 /*
@@ -62,7 +63,7 @@ try {
 
 <!DOCTYPE html>
 
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?> data-va-boot="stakeholder">
 
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 
@@ -87,10 +88,10 @@ try {
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
 
-</head>
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"></head>
 
 
-<body>
+<body class="m-has-nav">
 
 
 <div class="va-dash-layout">
@@ -206,7 +207,7 @@ try {
 
 <!-- MAIN -->
 
-<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?><?php $vaQuick = vayuma_role_quick_actions('cooperative'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
 
 
@@ -512,6 +513,8 @@ try {
 
 <script src="frontend/js/vayuma-ui.js" defer></script>
 <script src="assets/js/vayuma-language.js" defer></script>
+<?php $activePage = basename($_SERVER['PHP_SELF']); require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
+<script src="frontend/js/mobile-ui.js?v=2" defer></script>
 </body>
 
 </html>

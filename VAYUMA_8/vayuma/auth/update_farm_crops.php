@@ -1,0 +1,261 @@
+<?php
+/**
+ * VAYUMA — Enterprise (crop/livestock) management handler (Step 2).
+ * Add / remove / set primary on an OWNED farm. Uses the existing controlled
+ * catalogue (no second crop model). Duplicate records for the same farm are
+ * prevented server-side. Removals touch only the enterprise row.
+ */
+session_start();
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
+require_once __DIR__ . '/../includes/farm_workspace.php';
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../crops_enterprises.php'); exit; }
+if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: ../login.php'); exit; }
+if (($_SESSION['role'] ?? '') !== 'farmer') { http_response_code(403); exit('Access denied.'); }
+if (!vayuma_csrf_valid()) {
+    $_SESSION['crops_flash'] = 'Your session expired. Refresh the page and try again.';
+    header('Location: ../crops_enterprises.php'); exit;
+}
+
+$userId = (int)$_SESSION['user_id'];
+$farmId = (int)($_POST['farm_id'] ?? 0);
+$action = (string)($_POST['action'] ?? '');
+$back = static function (int $farmId, string $query = '') {
+    header('Location: ../crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId . ($query !== '' ? '&' . $query : '') : ($query !== '' ? '?' . $query : '')));
+    exit;
+};
+
+try {
+    $farm = vayuma_owned_farm($conn, $farmId, $userId);
+    if (!$farm) {
+        $_SESSION['crops_flash'] = 'That farm was not found on your account.';
+        $back(0);
+    }
+    $farmId = (int)$farm['id'];
+
+    if ($action === 'add') {
+        $catalogueName = trim((string)($_POST['crop_name'] ?? ''));
+        $otherName = trim((string)($_POST['crop_other'] ?? ''));
+        $customType = (string)($_POST['crop_type'] ?? '');
+        $plantationType = trim((string)($_POST['plantation_type'] ?? ''));
+        $establishmentDate = vayuma_farm_date_valid($_POST['establishment_date'] ?? '');
+        $plantingDate = vayuma_farm_date_valid($_POST['planting_date'] ?? '');
+
+        $entry = $catalogueName !== '' ? vayuma_crop_catalogue_entry($catalogueName) : null;
+        $usingCatalogue = $entry !== null;
+        $errors = [];
+        if (!$usingCatalogue && $otherName === '') $errors['crop_name'] = 'Choose an enterprise from the list, or type it under “Other”.';
+
+        if ($usingCatalogue) {
+            $cropName = $entry['name'];
+            $category = $entry['crop_category'];
+            $productionType = $entry['production_type'];
+        } else {
+            $cropName = mb_substr($otherName, 0, 120, 'UTF-8');
+            $category = $customType === 'livestock' ? 'livestock' : 'crop';
+            $productionType = ($customType === 'perennial' || $customType === 'livestock') ? 'perennial' : 'seasonal';
+        }
+        $isPerennialCrop = ($category === 'crop' && $productionType === 'perennial');
+        if ($isPerennialCrop) {
+            if (!in_array($plantationType, vayuma_plantation_type_options(), true)) $errors['plantation_type'] = 'Choose the plantation type.';
+            if ($establishmentDate === null) $errors['establishment_date'] = 'Enter the establishment date (or year).';
+        }
+        if ($errors) {
+            $_SESSION['crops_errors'] = $errors;
+            $_SESSION['crops_old'] = ['crop_name' => $catalogueName, 'crop_other' => $otherName, 'crop_type' => $customType,
+                'plantation_type' => $plantationType, 'establishment_date' => (string)($_POST['establishment_date'] ?? ''),
+                'planting_date' => (string)($_POST['planting_date'] ?? '')];
+            $back($farmId, 'add=1');
+        }
+
+        if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+        // Lock the farm's enterprise rows to make duplicate checks race-safe.
+        $lock = $conn->prepare('SELECT id FROM farm_crops WHERE farm_id=? FOR UPDATE');
+        if (!$lock) throw new RuntimeException('Save unavailable');
+        $lock->bind_param('i', $farmId); $lock->execute(); $lock->close();
+
+        // Duplicate prevention: same enterprise (case-insensitive) on this farm.
+        $dup = $conn->prepare('SELECT id FROM farm_crops WHERE farm_id=? AND LOWER(TRIM(crop_name))=LOWER(?) LIMIT 1');
+        if (!$dup) throw new RuntimeException('Save unavailable');
+        $dup->bind_param('is', $farmId, $cropName);
+        $dup->execute();
+        $exists = (bool)$dup->get_result()->fetch_assoc();
+        $dup->close();
+        if ($exists) {
+            $conn->rollback();
+            $_SESSION['crops_flash'] = '“' . $cropName . '” is already recorded on ' . $farm['farm_name'] . '. Set it as primary below or edit the existing record.';
+            $back($farmId);
+        }
+
+        // First enterprise on a farm becomes its primary record.
+        $count = $conn->prepare('SELECT COUNT(*) AS n FROM farm_crops WHERE farm_id=?');
+        if (!$count) throw new RuntimeException('Save unavailable');
+        $count->bind_param('i', $farmId); $count->execute();
+        $n = (int)($count->get_result()->fetch_assoc()['n'] ?? 0);
+        $count->close();
+        $isPrimary = $n === 0 ? 1 : 0;
+
+        $stmt = $conn->prepare('INSERT INTO farm_crops (farm_id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date) VALUES (?,?,?,?,?,?,?,?)');
+        if (!$stmt) throw new RuntimeException('Save unavailable');
+        $pt = $isPerennialCrop ? $plantationType : null;
+        $ed = $isPerennialCrop ? $establishmentDate : null;
+        $pd = (!$isPerennialCrop && $category === 'crop') ? $plantingDate : null;
+        $stmt->bind_param('isssisss', $farmId, $cropName, $category, $productionType, $isPrimary, $pd, $pt, $ed);
+        if (!$stmt->execute()) throw new RuntimeException('Save failed');
+        $stmt->close();
+        vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_added', $cropName . ' added on ' . $farm['farm_name']);
+        if (!$conn->commit()) throw new RuntimeException('Save failed');
+        $_SESSION['crops_flash'] = $cropName . ' saved' . ($isPrimary ? ' as the farm’s main enterprise.' : '.');
+        /* Step 4: generate the deterministic schedule for the new enterprise. */
+        try {
+            require_once __DIR__ . '/../lib/agronomy_scheduler.php';
+            $cropRow = $conn->prepare('SELECT id FROM farm_crops WHERE farm_id=? AND crop_name=? ORDER BY id DESC LIMIT 1');
+            if ($cropRow) {
+                $cropRow->bind_param('is', $farmId, $cropName);
+                $cropRow->execute();
+                $newCropId = (int)($cropRow->get_result()->fetch_assoc()['id'] ?? 0);
+                $cropRow->close();
+                if ($newCropId > 0) {
+                    $schedule = vayuma_schedule_generate($conn, $farmId, $userId, $newCropId, 'Enterprise added', $userId);
+                    if ($schedule['ok'] && $schedule['created'] > 0) {
+                        $_SESSION['crops_flash'] .= ' ' . $schedule['message'] . ' Open Suggestions for a contextual advisory.';
+                    }
+                    foreach ($schedule['gaps'] as $gap) {
+                        $_SESSION['crops_flash'] .= ' ' . $gap;
+                    }
+                }
+            }
+        } catch (Throwable $scheduleError) {
+            error_log('VAYUMA schedule generation skipped.');
+        }
+        $back($farmId);
+    }
+
+    if ($action === 'anchor') {
+        // Update the planting/establishment date and re-plan future activities.
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        if ($cropId < 1) $back($farmId);
+        $get = $conn->prepare('SELECT * FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
+        $get->bind_param('ii', $cropId, $farmId);
+        $get->execute();
+        $crop = $get->get_result()->fetch_assoc();
+        $get->close();
+        if (!$crop) {
+            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        $isPerennialCrop = $crop['production_type'] === 'perennial';
+        $newDate = vayuma_farm_date_valid($_POST['anchor_date'] ?? '');
+        if ($newDate === null) {
+            $_SESSION['crops_flash'] = 'Enter a valid date to update the schedule anchor.';
+            $back($farmId);
+        }
+        if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+        $oldDate = $isPerennialCrop ? $crop['establishment_date'] : $crop['planting_date'];
+        if ($isPerennialCrop) {
+            $upd = $conn->prepare('UPDATE farm_crops SET establishment_date=? WHERE id=? AND farm_id=?');
+        } else {
+            $upd = $conn->prepare('UPDATE farm_crops SET planting_date=? WHERE id=? AND farm_id=?');
+        }
+        if (!$upd) throw new RuntimeException('Save unavailable');
+        $upd->bind_param('sii', $newDate, $cropId, $farmId);
+        if (!$upd->execute()) throw new RuntimeException('Save failed');
+        $upd->close();
+        vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_updated', $crop['crop_name'] . ' date updated on ' . $farm['farm_name']);
+        if (!$conn->commit()) throw new RuntimeException('Save failed');
+        $_SESSION['crops_flash'] = $crop['crop_name'] . ' date updated.';
+        try {
+            require_once __DIR__ . '/../lib/agronomy_scheduler.php';
+            $schedule = vayuma_schedule_recalculate($conn, $farmId, $userId, $cropId, 'Planting/establishment date changed from ' . ($oldDate ?: 'none') . ' to ' . $newDate, $userId);
+    $_SESSION['crops_flash'] .= ' ' . $schedule['message'] . ' Open Suggestions for a contextual advisory.';
+            if ($schedule['superseded'] > 0) {
+                $_SESSION['crops_flash'] .= ' ' . $schedule['superseded'] . ' future planned activit' . ($schedule['superseded'] === 1 ? 'y was' : 'ies were') . ' re-planned (completed history kept).';
+            }
+            foreach ($schedule['gaps'] as $gap) $_SESSION['crops_flash'] .= ' ' . $gap;
+        } catch (Throwable $scheduleError) {
+            error_log('VAYUMA schedule recalculation skipped.');
+        }
+        $back($farmId);
+    }
+
+    if ($action === 'remove') {
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        if ($cropId < 1) $back($farmId);
+        if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+        // Ownership: the crop must belong to an enterprise row on this owned farm.
+        $get = $conn->prepare('SELECT id, crop_name, is_primary FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
+        if (!$get) throw new RuntimeException('Save unavailable');
+        $get->bind_param('ii', $cropId, $farmId);
+        $get->execute();
+        $crop = $get->get_result()->fetch_assoc();
+        $get->close();
+        if (!$crop) {
+            $conn->rollback();
+            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        $del = $conn->prepare('DELETE FROM farm_crops WHERE id=? AND farm_id=?');
+        if (!$del) throw new RuntimeException('Save unavailable');
+        $del->bind_param('ii', $cropId, $farmId);
+        if (!$del->execute()) throw new RuntimeException('Save failed');
+        $del->close();
+        // Only the enterprise row is removed — no unrelated farm data is touched.
+        if ((int)$crop['is_primary'] === 1) {
+            // Promote the oldest remaining enterprise so the farm keeps a main record.
+            $promote = $conn->prepare('SELECT id, crop_name FROM farm_crops WHERE farm_id=? ORDER BY id ASC LIMIT 1');
+            if ($promote) {
+                $promote->bind_param('i', $farmId); $promote->execute();
+                $next = $promote->get_result()->fetch_assoc(); $promote->close();
+                if ($next) {
+                    $set = $conn->prepare('UPDATE farm_crops SET is_primary=1 WHERE id=? AND farm_id=?');
+                    if ($set) {
+                        $nid = (int)$next['id'];
+                        $set->bind_param('ii', $nid, $farmId); $set->execute(); $set->close();
+                    }
+                }
+            }
+        }
+        vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_removed', $crop['crop_name'] . ' removed from ' . $farm['farm_name']);
+        if (!$conn->commit()) throw new RuntimeException('Save failed');
+        $_SESSION['crops_flash'] = $crop['crop_name'] . ' removed from this farm.';
+        $back($farmId);
+    }
+
+    if ($action === 'set_primary') {
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        if ($cropId < 1) $back($farmId);
+        if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+        $get = $conn->prepare('SELECT crop_name FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
+        if (!$get) throw new RuntimeException('Save unavailable');
+        $get->bind_param('ii', $cropId, $farmId);
+        $get->execute();
+        $crop = $get->get_result()->fetch_assoc();
+        $get->close();
+        if (!$crop) {
+            $conn->rollback();
+            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        $clear = $conn->prepare('UPDATE farm_crops SET is_primary=0 WHERE farm_id=? AND is_primary=1');
+        if (!$clear) throw new RuntimeException('Save unavailable');
+        $clear->bind_param('i', $farmId); $clear->execute(); $clear->close();
+        $set = $conn->prepare('UPDATE farm_crops SET is_primary=1 WHERE id=? AND farm_id=?');
+        if (!$set) throw new RuntimeException('Save unavailable');
+        $set->bind_param('ii', $cropId, $farmId);
+        if (!$set->execute()) throw new RuntimeException('Save failed');
+        $set->close();
+        vayuma_farm_activity_log($conn, $farmId, $userId, 'primary_enterprise_set', $crop['crop_name'] . ' set as main enterprise on ' . $farm['farm_name']);
+        if (!$conn->commit()) throw new RuntimeException('Save failed');
+        $_SESSION['crops_flash'] = $crop['crop_name'] . ' is now the main enterprise.';
+        $back($farmId);
+    }
+
+    $back($farmId);
+} catch (Throwable $e) {
+    try { $conn->rollback(); } catch (Throwable $ignored) {}
+    error_log('VAYUMA enterprise update failed.');
+    $_SESSION['crops_flash'] = 'We could not save that change. Check your connection and try again.';
+    $back($farmId);
+}

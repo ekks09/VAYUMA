@@ -3,6 +3,8 @@
 session_start();
 require_once __DIR__ . '/includes/role_routes.php';
 require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/empty_state.php';
+
 
 require_once __DIR__ . '/config/db.php';
 
@@ -21,7 +23,9 @@ $bankNotice = (string)($_SESSION['bank_notice'] ?? '');
 $bankError = (string)($_SESSION['bank_error'] ?? '');
 $deliveryError = (string)($_SESSION['delivery_error'] ?? '');
 $orderCreated = !empty($_SESSION['order_created']);
-unset($_SESSION['bank_notice'], $_SESSION['bank_error'], $_SESSION['delivery_error'], $_SESSION['order_created']);
+$orderNotice = (string)($_SESSION['order_notice'] ?? '');
+$orderError = (string)($_SESSION['order_error'] ?? '');
+unset($_SESSION['bank_notice'], $_SESSION['bank_error'], $_SESSION['delivery_error'], $_SESSION['order_created'], $_SESSION['order_notice'], $_SESSION['order_error']);
 
 if (!in_array($role, ['buyer','farmer','consumer','cooperative','manufacturer','retailer','agribusiness','input_supplier'], true)) {
     header('Location: dashboard.php');
@@ -169,6 +173,12 @@ $orders = $stmt->get_result();
 
 <?php if ($orderCreated): ?>
 <p class="success" role="status">Your produce request was sent to the farmer.</p>
+<?php endif; ?>
+<?php if ($orderNotice !== ''): ?>
+<p class="success" role="status"><?= htmlspecialchars($orderNotice, ENT_QUOTES, 'UTF-8') ?></p>
+<?php endif; ?>
+<?php if ($orderError !== ''): ?>
+<p class="va-profile-error" role="alert"><?= htmlspecialchars($orderError, ENT_QUOTES, 'UTF-8') ?></p>
 <?php endif; ?>
 <?php if ($bankNotice !== ''): ?>
 <p class="success" role="status"><?= htmlspecialchars($bankNotice, ENT_QUOTES, 'UTF-8') ?></p>
@@ -405,6 +415,12 @@ KSh
     Waiting for seller
 </span>
 
+<form action="auth/cancel_order.php" method="POST" onsubmit="return confirm('Cancel this produce request? The farmer will no longer see it as pending.');">
+    <?= vayuma_csrf_field() ?>
+    <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
+    <button type="submit" class="remove-button" data-busy-label="Cancelling…">Cancel request</button>
+</form>
+
 
 <?php elseif ($status === 'rejected'): ?>
 
@@ -443,31 +459,7 @@ KSh
 <?php else: ?>
 
 
-<div class="empty">
-
-<div style="font-size:40px;">
-    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-orders"/></svg>
-</div>
-
-<h3>
-    No orders yet
-</h3>
-
-<p>
-    Browse Market Connect and request
-    produce when you find something you need.
-</p>
-
-
-<a
-    class="btn"
-    href="market_connect.php"
->
-    Browse Marketplace
-</a>
-
-
-</div>
+<?= vayuma_empty_state('orders', 'No orders yet', 'Orders you request through Market Connect appear here with their live status.', 'Browse Marketplace', 'market_connect.php') ?>
 
 
 <?php endif; ?>

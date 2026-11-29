@@ -33,7 +33,7 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?> data-va-boot="stakeholder">
 <head>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -45,8 +45,8 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="frontend/css/dashboard-shell.css">
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-7">
-</head>
-<body class="va-extension-dashboard">
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"></head>
+<body class="m-has-nav va-extension-dashboard">
 <div class="va-dash-layout">
 <div class="va-sidebar-overlay" id="vaSidebarOverlay"></div>
 <aside class="va-dash-sidebar" id="vaDashSidebar" aria-label="Extension dashboard navigation">
@@ -76,7 +76,7 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
     </div>
   </div>
 </aside>
-<main class="va-dash-main" id="va-main-content"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"], true); ?>
+<main class="va-dash-main" id="va-main-content"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"], true); ?><?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('extension_officer'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
   <header class="va-dash-topbar vy-user-menu__dashboard-header">
     <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation">Menu</button>
     <div class="va-dash-search va-ext-search" aria-label="Search VAYUMA: not available yet"><svg class="va-ext-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=extension-1#va-ext-search"></use></svg><span>Search VAYUMA</span><small>Planned</small></div>
@@ -123,4 +123,6 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
 </div>
 <script src="assets/js/vayuma-language.js" defer></script>
 <script src="frontend/js/vayuma-ui.js" defer></script>
+<?php $activePage = basename($_SERVER['PHP_SELF']); require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
+<script src="frontend/js/mobile-ui.js?v=2" defer></script>
 </body></html>

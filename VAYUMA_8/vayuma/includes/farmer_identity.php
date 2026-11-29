@@ -2,6 +2,11 @@
 /** IDs are confidential. Configure a stable base64-encoded 32-byte secret in
  * VAYUMA_FARMER_ID_KEY, backed up separately from the database. Losing or
  * changing it without re-encryption makes previously saved IDs unreadable. */
+function vayuma_farmer_id_normalize(string $value): string {
+    // Accept IDs typed or pasted with spaces, dashes or other separators
+    // (e.g. "12345678 001", "1234-5678") and keep the digits only.
+    return preg_replace('/[^0-9]/', '', $value);
+}
 function vayuma_farmer_id_valid(string $value): bool {
     return (bool)preg_match('/^[0-9]{5,20}$/D', $value);
 }

@@ -68,6 +68,29 @@ try {
         throw new DomainException('Requested quantity is greater than the available quantity.');
     }
 
+    /* Step 5C: concurrency-safe demand control. The listing row is locked
+       (FOR UPDATE) so simultaneous requests serialise here:
+       1. one open request per buyer per listing;
+       2. pending requests from ALL buyers combined may never exceed the
+          available quantity — two buyers cannot both claim the last stock. */
+    $dupStmt = $conn->prepare("SELECT COUNT(*) AS n FROM orders WHERE produce_listing_id = ? AND buyer_id = ? AND status = 'pending'");
+    $dupStmt->bind_param('ii', $listingId, $buyerId);
+    $dupStmt->execute();
+    $dupRow = $dupStmt->get_result()->fetch_assoc();
+    $dupStmt->close();
+    if ((int)($dupRow['n'] ?? 0) > 0) {
+        throw new DomainException('You already have a pending request for this produce. Wait for the farmer to respond or cancel it from My Orders first.');
+    }
+
+    $sumStmt = $conn->prepare("SELECT COALESCE(SUM(quantity),0) AS pending_total FROM orders WHERE produce_listing_id = ? AND status = 'pending'");
+    $sumStmt->bind_param('i', $listingId);
+    $sumStmt->execute();
+    $sumRow = $sumStmt->get_result()->fetch_assoc();
+    $sumStmt->close();
+    if (((float)($sumRow['pending_total'] ?? 0)) + $quantity > (float)$listing['quantity'] + 0.000001) {
+        throw new DomainException('Most of this produce is already covered by pending requests. Try a smaller quantity or check back later.');
+    }
+
     $total = $quantity * (float)$listing['price_per_unit'];
     $status = 'pending';
     $stmt = $conn->prepare(

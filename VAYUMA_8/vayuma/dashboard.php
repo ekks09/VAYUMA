@@ -13,9 +13,10 @@ $role = strtolower(trim($_SESSION["role"] ?? ""));
 $dashboard = vayuma_role_route($role, 'dashboard');
 
 if ($dashboard === null) {
-    session_unset();
-    session_destroy();
-    header("Location: login.php?error=profile");
+    // No category chosen yet (fresh registration): open category selection.
+    // The session must survive — destroying it here trapped new farmers in a
+    // login loop and the category selection screen never appeared.
+    header("Location: role.php");
     exit;
 }
 

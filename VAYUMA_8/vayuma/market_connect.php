@@ -75,14 +75,36 @@ if ($maxPrice !== '' && is_numeric($maxPrice)) {
 }
 $sql .= " ORDER BY " . $sortSql;
 
+/* Step 5C: real pagination — a COUNT for the true total, then one page of rows
+   from the database. Filters never load the whole marketplace into memory. */
+$countSql = "SELECT COUNT(*) AS n FROM produce_listings pl WHERE pl.status = 'available'" . substr($sql, strpos($sql, "WHERE pl.status = 'available'"), strpos($sql, " ORDER BY") - strpos($sql, "WHERE pl.status = 'available'"));
+$countStmt = $conn->prepare($countSql);
+if ($params) {
+    $countStmt->bind_param($types, ...$params);
+}
+$countStmt->execute();
+$countRow = $countStmt->get_result()->fetch_assoc();
+$countStmt->close();
+$totalListings = (int)($countRow['n'] ?? 0);
+
+$perPage = 20;
+$totalPages = max(1, (int)ceil($totalListings / $perPage));
+$requestPage = (int)($_GET['page'] ?? 1);
+if ($requestPage < 1 || $requestPage > 1000) $requestPage = 1;
+$page = min($requestPage, $totalPages);
+$offset = ($page - 1) * $perPage;
+
+$sql .= " LIMIT ? OFFSET ?";
+$types .= 'ii';
+$params[] = $perPage;
+$params[] = $offset;
+
 $stmt = $conn->prepare($sql);
 if ($params) {
     $stmt->bind_param($types, ...$params);
 }
 $stmt->execute();
 $result = $stmt->get_result();
-
-$totalListings = $result->num_rows;
 
 $catSql = "SELECT COUNT(DISTINCT category) AS total_categories FROM produce_listings WHERE status = 'available'";
 $catResult = $conn->query($catSql);
@@ -142,7 +164,7 @@ $navLinks = [
         <div class="va-stat-card">
           <div class="va-stat-card--header">
             <div><div class="va-stat-card--label">Produce Categories</div></div>
-            <div class="va-stat-card--icon">🥕</div>
+            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></div>
           </div>
           <div class="va-stat-card--value"><?= number_format($totalCategories) ?></div>
           <div class="va-stat-card--sub">categories</div>
@@ -150,7 +172,7 @@ $navLinks = [
       </div>
 
       <div class="va-card va-card--p va-mb-6">
-        <h2 class="va-section--title">🔎 Search VAYUMA Market</h2>
+        <h2 class="va-section--title"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-marketplace"/></svg> Search VAYUMA Market</h2>
         <form method="GET" action="market_connect.php" class="va-d-flex va-gap-2 va-wrap va-mb-4">
           <input type="text" name="search" placeholder="Search maize, beans, tomatoes, location..." value="<?= vayuma_market_h($search) ?>" class="va-input va-w-full" style="max-width:260px;">
           <input type="text" name="location" placeholder="Location" value="<?= vayuma_market_h($location) ?>" class="va-input va-text-sm" style="max-width:140px;">
@@ -180,12 +202,26 @@ $navLinks = [
         </form>
       </div>
 
+      <?php /* Category names resolved ONCE for the page (Step 5C: no per-listing queries). */
+      $marketCatMap = [];
+      $marketCatStmt = $conn->query('SELECT id, name, color_hex FROM produce_categories');
+      if ($marketCatStmt) {
+          while ($marketCatRow = $marketCatStmt->fetch_assoc()) {
+              $marketCatMap[(int)$marketCatRow['id']] = $marketCatRow;
+          }
+          $marketCatStmt->close();
+      }
+      $marketPageParams = $_GET;
+      unset($marketPageParams['page']);
+      $marketPageBase = 'market_connect.php?' . htmlspecialchars(http_build_query($marketPageParams), ENT_QUOTES, 'UTF-8');
+      $marketPageBase = $marketPageBase === 'market_connect.php?' ? 'market_connect.php' : $marketPageBase;
+      ?>
       <div class="va-section va-mb-4">
         <div class="va-d-flex va-justify-between va-items-center va-mb-3">
           <div>
             <h2 class="va-section--title">Fresh Farmer Produce</h2>
           </div>
-          <div class="va-text-muted va-text-sm"><?= number_format($totalListings) ?> listing(s)</div>
+          <div class="va-text-muted va-text-sm"><?= number_format($totalListings) ?> listing(s)<?php if ($totalPages > 1): ?> · page <?= (int)$page ?> of <?= (int)$totalPages ?><?php endif; ?></div>
         </div>
 
         <div class="va-d-grid va-gap-4" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));">
@@ -193,12 +229,12 @@ $navLinks = [
             <?php while ($product = $result->fetch_assoc()): ?>
             <article class="va-card va-card--p va-mb-4" style="cursor:pointer;" onclick="window.location.href='produce_details.php?id=<?= (int)$product['id'] ?>'">
               <?php if (!empty($product['image'])): ?>
-                <img src="<?= vayuma_market_h($product['image']) ?>" alt="<?= vayuma_market_h($product['produce_name']) ?>" style="width:100%;height:200px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-3);background:#edf4ed;">
+                <img src="<?= vayuma_market_h($product['image']) ?>" alt="<?= vayuma_market_h($product['produce_name']) ?>" loading="lazy" decoding="async" style="width:100%;height:200px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-3);background:#edf4ed;">
               <?php else: ?>
                 <div style="width:100%;height:200px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);">
                   <?php
                   $cat = strtolower($product['category'] ?? '');
-                  echo strpos($cat, 'vegetable') !== false ? '🥬' : (strpos($cat, 'fruit') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-apple"/></svg>' : (strpos($cat, 'livestock') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-cattle"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>'));
+                  echo strpos($cat, 'vegetable') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-vegetables"/></svg>' : (strpos($cat, 'fruit') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-apple"/></svg>' : (strpos($cat, 'livestock') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-cattle"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>'));
                   ?>
                 </div>
               <?php endif; ?>
@@ -208,17 +244,9 @@ $navLinks = [
               <?php
               $catBadgeColor = '#087d42';
               $catBadgeLabel = 'Agricultural Produce';
-              if (!empty($product['category_id'])) {
-                  $catBadgeStmt = $conn->prepare('SELECT name, color_hex FROM produce_categories WHERE id = ? LIMIT 1');
-                  $catBadgeId = (int)$product['category_id'];
-                  $catBadgeStmt->bind_param('i', $catBadgeId);
-                  $catBadgeStmt->execute();
-                  $catBadgeRow = $catBadgeStmt->get_result()->fetch_assoc();
-                  $catBadgeStmt->close();
-                  if ($catBadgeRow) {
-                      $catBadgeColor = $catBadgeRow['color_hex'];
-                      $catBadgeLabel = $catBadgeRow['name'];
-                  }
+              if (!empty($product['category_id']) && isset($marketCatMap[(int)$product['category_id']])) {
+                  $catBadgeColor = $marketCatMap[(int)$product['category_id']]['color_hex'];
+                  $catBadgeLabel = $marketCatMap[(int)$product['category_id']]['name'];
               } elseif (!empty($product['category'])) {
                   $catBadgeLabel = $product['category'];
               }
@@ -266,6 +294,14 @@ $navLinks = [
             </div>
           <?php endif; ?>
         </div>
+
+        <?php if ($totalPages > 1): ?>
+        <nav class="va-d-flex va-gap-2 va-items-center va-mt-4" aria-label="Marketplace pages" style="flex-wrap:wrap;">
+          <?php if ($page > 1): ?><a class="va-btn va-btn--outline va-btn--sm" href="<?= $marketPageBase ?><?= strpos($marketPageBase, '?') === false ? '?' : '&amp;' ?>page=<?= $page - 1 ?>" rel="prev">← Previous</a><?php endif; ?>
+          <span class="va-text-sm va-text-muted">Page <?= (int)$page ?> of <?= (int)$totalPages ?></span>
+          <?php if ($page < $totalPages): ?><a class="va-btn va-btn--outline va-btn--sm" href="<?= $marketPageBase ?><?= strpos($marketPageBase, '?') === false ? '?' : '&amp;' ?>page=<?= $page + 1 ?>" rel="next">Next →</a><?php endif; ?>
+        </nav>
+        <?php endif; ?>
       </div>
 
     </div>

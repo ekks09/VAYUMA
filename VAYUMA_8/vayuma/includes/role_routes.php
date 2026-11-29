@@ -34,7 +34,9 @@ function vayuma_role_route(string $role, string $destination): ?string
 function vayuma_platform_home_route(): string
 {
     if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true) {
-        return vayuma_role_route((string)($_SESSION['role'] ?? ''), 'dashboard') ?? 'dashboard.php';
+        // Accounts that have not chosen a category yet go to category selection
+        // (farmer-first) instead of a dashboard that would bounce them back.
+        return vayuma_role_route((string)($_SESSION['role'] ?? ''), 'dashboard') ?? 'role.php';
     }
 
     return 'welcome.php';
