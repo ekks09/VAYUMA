@@ -5,6 +5,7 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . "/config/db.php";
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/role_routes.php';
+require_once __DIR__ . '/includes/workspace_components.php';
 
 if (!isset($_SESSION["user_id"]) || ($_SESSION["logged_in"] ?? false) !== true) {
     header("Location: login.php");
@@ -72,7 +73,7 @@ $full_name = $_SESSION["full_name"] ?? "Member";
 <style>
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=2">
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3">
 </head>
 <body class="m-has-nav">
 <div class="va-dash-layout"><?php
@@ -81,7 +82,7 @@ require __DIR__ . '/includes/dashboard_generic_sidebar.php'; ?>
     <main class="shell va-generic-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
         <header class="top vy-user-menu__stakeholder-header"><button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation">Menu</button><div class="brand">VAYUMA TRIX<small>AGRITECH INNOVATIONS KENYA</small></div><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
         <section class="hero"><small><?php echo htmlspecialchars(strtoupper($role_name), ENT_QUOTES, "UTF-8"); ?> DASHBOARD</small><h1>Welcome, <?php echo htmlspecialchars($full_name, ENT_QUOTES, "UTF-8"); ?> <svg class="va-icon" width="26" height="26" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-<?php echo htmlspecialchars($icon, ENT_QUOTES, "UTF-8"); ?>"/></svg></h1><p><?php echo htmlspecialchars($intro, ENT_QUOTES, "UTF-8"); ?></p></section>
-        <section class="profile"><div><h2><?php echo htmlspecialchars($profile["organization_name"], ENT_QUOTES, "UTF-8"); ?></h2><p><?php echo htmlspecialchars($profile["county"], ENT_QUOTES, "UTF-8"); ?><?php echo $profile["service_focus"] ? " · " . htmlspecialchars($profile["service_focus"], ENT_QUOTES, "UTF-8") : ""; ?></p></div><a class="va-dash-sidebar--nav-item button" href="stakeholder_profile.php?from=stakeholder_dashboard.php">Edit Profile</a></section>
+        <?php $vaQuick = vayuma_role_quick_actions($role); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?><section class="profile"><div><h2><?php echo htmlspecialchars($profile["organization_name"], ENT_QUOTES, "UTF-8"); ?></h2><p><?php echo htmlspecialchars($profile["county"], ENT_QUOTES, "UTF-8"); ?><?php echo $profile["service_focus"] ? " · " . htmlspecialchars($profile["service_focus"], ENT_QUOTES, "UTF-8") : ""; ?></p></div><a class="va-dash-sidebar--nav-item button" href="stakeholder_profile.php?from=stakeholder_dashboard.php">Edit Profile</a></section>
         <h2 class="section-title">Your workspace</h2>
         <section class="grid">
             <article class="card"><h3>Partnership activities</h3><p>Dedicated partnership coordination tools are not available yet.</p><span aria-disabled="true">Planned</span></article>

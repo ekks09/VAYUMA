@@ -4,6 +4,7 @@ session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/workspace_components.php';
 
 
 /*
@@ -87,7 +88,7 @@ try {
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
 
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=2"></head>
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"></head>
 
 
 <body class="m-has-nav">
@@ -206,7 +207,7 @@ try {
 
 <!-- MAIN -->
 
-<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?><?php $vaQuick = vayuma_role_quick_actions('cooperative'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
 
 

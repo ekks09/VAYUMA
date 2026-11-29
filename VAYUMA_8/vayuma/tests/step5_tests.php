@@ -88,7 +88,7 @@ foreach ($stubRoles as $stub) {
 }
 check('10 stakeholder dashboards render through the shared core (one nav integration)', $stubsOk);
 check('shared core carries the role-aware bottom nav', strpos($coreSrc, 'mobile_bottom_nav.php') !== false);
-check('shared core loads the mobile shell stylesheet', strpos($coreSrc, 'frontend/css/mobile-app.css?v=2') !== false);
+check('shared core loads the mobile shell stylesheet', strpos($coreSrc, 'frontend/css/mobile-app.css?v=3') !== false);
 foreach (['transport_dashboard.php', 'finance_dashboard.php', 'stakeholder_dashboard.php'] as $page) {
     $src = file_get_contents($appRoot . '/' . $page);
     check("$page carries the shared nav + mobile shell", strpos($src, 'mobile_bottom_nav.php') !== false && strpos($src, 'm-has-nav') !== false);
@@ -157,6 +157,66 @@ foreach ($emojiPages as $page) {
     if (preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', file_get_contents($appRoot . '/' . $page))) { $emojiOk = false; echo "    $page still contains emoji\n"; }
 }
 check('marketplace and requests surfaces carry no emoji icons', $emojiOk);
+
+
+echo "\n== Part L: Step 5B — shared workspace components and real-data workspaces ==\n";
+$compSrc = file_get_contents($appRoot . '/includes/workspace_components.php');
+foreach (['vayuma_workspace_summary_card', 'vayuma_workspace_quick_actions', 'vayuma_workspace_status_chip',
+          'vayuma_crop_display_status', 'vayuma_farmer_marketplace_summary', 'vayuma_role_quick_actions',
+          'vayuma_transport_summary', 'vayuma_buyer_summary', 'vayuma_workspace_quick_actions_section'] as $fn) {
+    check("workspace component $fn defined", strpos($compSrc, 'function ' . $fn) !== false);
+}
+// Crop statuses derive from real fields only — no invented lifecycle states.
+foreach (['crop_category', 'production_type', 'planting_date', 'establishment_date'] as $field) {
+    check("crop status derivation reads real field $field", strpos($compSrc, "\$crop['" . $field . "']") !== false);
+}
+check('crop status never claims harvest state (no harvest data in the model)', strpos($compSrc, '\'Ready for harvest\'') === false && strpos($compSrc, '\'Harvested\'') === false && strpos($compSrc, '\'label\' => \'Growing\'') !== false && strpos($compSrc, '\'label\' => \'Planned\'') !== false && strpos($compSrc, '\'label\' => \'Established\'') !== false);
+$today = date('Y-m-d');
+$growing = vayuma_crop_display_status(['crop_category' => 'crop', 'production_type' => 'seasonal', 'planting_date' => date('Y-m-d', strtotime('-20 days'))]);
+check('seasonal crop with past planting date derives Growing', $growing['label'] === 'Growing' && $growing['tone'] === 'growing');
+$planned = vayuma_crop_display_status(['crop_category' => 'crop', 'production_type' => 'seasonal', 'planting_date' => date('Y-m-d', strtotime('+10 days'))]);
+check('seasonal crop with future planting date derives Planned', $planned['label'] === 'Planned' && $planned['tone'] === 'planned');
+$noDate = vayuma_crop_display_status(['crop_category' => 'crop', 'production_type' => 'seasonal']);
+check('seasonal crop without planting date derives Planned (never fabricated)', $noDate['label'] === 'Planned');
+$perennial = vayuma_crop_display_status(['crop_category' => 'crop', 'production_type' => 'perennial', 'establishment_date' => date('Y-m-d', strtotime('-800 days'))]);
+check('perennial with establishment date derives Established', $perennial['label'] === 'Established');
+$livestock = vayuma_crop_display_status(['crop_category' => 'livestock']);
+check('livestock enterprise derives Active', $livestock['label'] === 'Active' && $livestock['tone'] === 'neutral');
+// Every role quick-action target resolves to a real page.
+$qaTargetsOk = true;
+foreach ($allRoles as $role) {
+    foreach (vayuma_role_quick_actions($role) as [$qaIcon, $qaLabel, $qaHref]) {
+        $qaFile = strtok($qaHref, '?');
+        if (!is_file($appRoot . '/' . $qaFile)) { $qaTargetsOk = false; echo "    $role quick action missing page $qaFile\n"; }
+        if (strpos($iconSvg, 'id="va-icon-' . $qaIcon . '"') === false) { $qaTargetsOk = false; echo "    $role quick action missing icon $qaIcon\n"; }
+    }
+}
+check('every role quick action resolves to a real page and icon', $qaTargetsOk);
+// Ownership-scoped, prepared, partial-failure-safe summaries.
+check('farmer marketplace summary is farmer-scoped (farmer_id = ?)', strpos($compSrc, 'farmer_id = ?') !== false);
+check('marketplace request count is seller-scoped (seller_id = ?)', strpos($compSrc, 'seller_id = ?') !== false);
+check('buyer summary is buyer-scoped (buyer_id = ?)', strpos($compSrc, 'buyer_id = ?') !== false);
+check('transport summary scopes open jobs to the provider', strpos($compSrc, 'transport_provider_id = ?') !== false);
+check('summaries are partial-failure-safe (try/catch per query)', substr_count($compSrc, 'catch (Throwable') >= 6);
+// Workspace wiring across dashboards.
+$farmerSrc = file_get_contents($appRoot . '/farmer_dashboard.php');
+check('farmer overview carries real marketplace activity', strpos($farmerSrc, 'vayuma_farmer_marketplace_summary') !== false && strpos($farmerSrc, 'vayuma_workspace_summary_card') !== false);
+check('farmer overview carries recent notifications from the account store', strpos($farmerSrc, 'vayuma_notifications_list($conn, $userId, 3)') !== false);
+check('farmer enterprises carry derived status chips', strpos($farmerSrc, 'vayuma_crop_display_status($c)') !== false);
+check('farmer quick actions land on real operations (calendar add form anchor exists)', strpos(file_get_contents($appRoot . '/calendar.php'), 'id="fc-add-h"') !== false);
+foreach (['add_produce.php', 'seller_orders.php', 'my_produce.php', 'market_connect.php', 'notifications.php', 'help_support.php', 'calendar.php'] as $page) {
+    check("farmer quick action target $page exists", is_file($appRoot . '/' . $page));
+}
+$transportSrc = file_get_contents($appRoot . '/transport_dashboard.php');
+check('transport summary shows real open/active counts (no fake earnings)', strpos($transportSrc, 'vayuma_transport_summary') !== false && strpos($transportSrc, 'planned and not available yet') !== false);
+check('buyer summary replaces static stat text with real counts', strpos(file_get_contents($appRoot . '/buyer_dashboard.php'), 'vayuma_buyer_summary') !== false);
+foreach (['stakeholder_dashboard_core.php', 'stakeholder_dashboard.php', 'cooperative_dashboard.php', 'extension_dashboard.php', 'researcher_dashboard.php', 'finance_dashboard.php', 'consumer_dashboard.php', 'transport_dashboard.php'] as $page) {
+    check("$page carries shared quick actions", strpos(file_get_contents($appRoot . '/' . $page), 'vayuma_workspace_quick_actions') !== false);
+}
+check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=3') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
+check('farmer dashboard has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmerSrc) === 0);
+$swSrc2 = file_get_contents($appRoot . '/sw.js');
+check('cache version bumped for workspace assets (v26)', strpos($swSrc2, 'vayuma-public-v26') !== false);
 
 echo "\n== Part K: Step 5A — PWA and service worker preservation ==\n";
 $swSrc = file_get_contents($appRoot . '/sw.js');

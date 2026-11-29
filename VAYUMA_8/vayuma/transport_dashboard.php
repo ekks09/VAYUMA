@@ -39,6 +39,8 @@ if (
 
 
 $full_name = $_SESSION['full_name'] ?? "Transport Provider";
+require_once __DIR__ . '/includes/workspace_components.php';
+$transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
 
 ?>
 
@@ -68,7 +70,7 @@ $full_name = $_SESSION['full_name'] ?? "Transport Provider";
 <style>
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=2">
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3">
 
 </head>
 
@@ -220,7 +222,7 @@ $full_name = $_SESSION['full_name'] ?? "Transport Provider";
             </h3>
 
             <p>
-                Browse available transport requests.
+                <?= $transportSummary['open'] !== null ? (int)$transportSummary['open'] . ' open request' . ((int)$transportSummary['open'] === 1 ? '' : 's') . ' on the network.' : 'Browse available transport requests.' ?>
             </p>
             <a href="transport_deliveries.php">View transport requests →</a>
 
@@ -238,8 +240,9 @@ $full_name = $_SESSION['full_name'] ?? "Transport Provider";
             </h3>
 
             <p>
-                Active delivery tracking is planned and not available yet.
+                <?= $transportSummary['active'] !== null ? (int)$transportSummary['active'] . ' assigned to you and in progress.' : 'Deliveries assigned to you appear here.' ?>
             </p>
+            <a href="transport_deliveries.php">Manage deliveries →</a>
 
         </div>
 
@@ -261,6 +264,8 @@ $full_name = $_SESSION['full_name'] ?? "Transport Provider";
         </div>
 
     </section>
+
+    <?= vayuma_workspace_quick_actions_section(vayuma_role_quick_actions('transport_provider')) ?>
 
 
     <!-- SERVICES -->

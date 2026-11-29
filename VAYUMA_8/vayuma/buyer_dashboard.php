@@ -91,6 +91,9 @@ $stmt->close();
 
 } catch (Throwable $e) { error_log('Buyer orders unavailable: '.$e->getMessage()); $recentOrders=[]; $ordersAvailable=false; }
 
+require_once __DIR__ . '/includes/workspace_components.php';
+$buyerSummary = vayuma_buyer_summary($conn, $user_id);
+
 $mobileNav = true;
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
@@ -140,16 +143,16 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <div><div class="va-stat-card--label">My Orders</div></div>
             <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-orders"/></svg></div>
           </div>
-          <div class="va-stat-card--value">View</div>
-          <div class="va-stat-card--sub">Your purchases</div>
+          <div class="va-stat-card--value"><?= $buyerSummary['pending'] !== null ? (int)$buyerSummary['pending'] : '—' ?></div>
+          <div class="va-stat-card--sub">Orders awaiting seller response</div>
         </div>
         <div class="va-stat-card">
           <div class="va-stat-card--header">
             <div><div class="va-stat-card--label">Deliveries</div></div>
             <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-transport"/></svg></div>
           </div>
-          <div class="va-stat-card--value">View</div>
-          <div class="va-stat-card--sub">Accepted buyer orders; live tracking unavailable</div>
+          <div class="va-stat-card--value"><?= $buyerSummary['deliveries'] !== null ? (int)$buyerSummary['deliveries'] : '—' ?></div>
+          <div class="va-stat-card--sub">Accepted orders to receive; live tracking unavailable</div>
         </div>
         <div class="va-stat-card">
           <div class="va-stat-card--header">

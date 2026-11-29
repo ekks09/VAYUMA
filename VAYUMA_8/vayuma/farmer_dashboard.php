@@ -13,6 +13,7 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
+require_once __DIR__ . '/includes/workspace_components.php';
 
 if (!isset($_SESSION["user_id"]) || $_SESSION["logged_in"] !== true) {
     header("Location: login.php");
@@ -102,6 +103,12 @@ if ($selectedFarm) {
     } catch (Throwable $e) { /* completeness stays partial rather than lying */ }
 }
 $activities = vayuma_recent_farm_activities($conn, $userId, 8);
+$marketSummary = ['listings' => null, 'requests' => null];
+$recentNotifications = [];
+if (!$dbFailed) {
+    $marketSummary = vayuma_farmer_marketplace_summary($conn, $userId);
+    try { $recentNotifications = vayuma_notifications_list($conn, $userId, 3) ?: []; } catch (Throwable $e) { $recentNotifications = []; }
+}
 
 /* Step 5 mobile dashboard: today's priorities, weather snapshot, recommendations preview. */
 require_once __DIR__ . '/lib/agronomy_scheduler.php';
@@ -248,6 +255,23 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       <?php endif; ?>
       <?php endif; ?>
 
+      <?php if (!$dbFailed): ?>
+      <?php /* ---- Recent notifications (real account notifications) ---- */ ?>
+      <div class="m-sec"><h2>Recent notifications</h2><a href="notifications.php">Notification centre →</a></div>
+      <div class="m-priorities">
+        <?php if ($recentNotifications): ?>
+          <?php foreach ($recentNotifications as $rn): ?>
+          <a class="m-priorities--row" href="notifications.php">
+            <span class="m-priorities--num <?= empty($rn['read_at']) ? 'is-due' : 'is-upcoming' ?>"><svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-bell"/></svg></span>
+            <span><strong><?= h(mb_substr((string)$rn['title'], 0, 70)) ?></strong><span><?= h(mb_substr((string)$rn['body'], 0, 110)) ?><?= mb_strlen((string)$rn['body']) > 110 ? '…' : '' ?></span></span>
+          </a>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <p class="va-text-sm va-text-muted" style="margin:0;">No notifications yet — activity reminders, weather checks and advisories appear here as your farm record and calendar run.</p>
+        <?php endif; ?>
+      </div>
+      <?php endif; ?>
+
       <?php if ($dbFailed): ?>
         <div class="fw-errorbox va-mb-6" role="alert">
           We could not load your farm information right now. Check your connection and <a href="farmer_dashboard.php" style="color:inherit;">refresh</a> — your records are safe on the server.
@@ -311,7 +335,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
             <ul class="fw-checklist">
               <?php foreach ($completeness['items'] as $item): ?>
               <li class="<?= $item['done'] ? 'is-done' : 'is-todo' ?>">
-                <span class="fw-dot" aria-hidden="true"><?= $item['done'] ? '✓' : '!' ?></span>
+                <span class="fw-dot" aria-hidden="true"><?= $item['done'] ? '<svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg>' : '!' ?></span>
                 <span><?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?></span>
                 <?php if (!$item['done']): ?><a href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>">Complete →</a><?php endif; ?>
               </li>
@@ -355,6 +379,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           <?php else: ?>
           <div class="fw-entlist">
             <?php $shown = 0; foreach ($crops as $c): if ($shown >= 6) break; $shown++; ?>
+            <?php $cropStatus = vayuma_crop_display_status($c); ?>
             <div class="fw-ent">
               <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-<?= htmlspecialchars(vayuma_enterprise_icon((string)$c['crop_name'], (string)$c['crop_category']), ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
               <div class="fw-ent--body">
@@ -365,7 +390,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
                   <?= !empty($c['establishment_date']) ? ' · established ' . htmlspecialchars((string)$c['establishment_date'], ENT_QUOTES, 'UTF-8') : '' ?>
                 </span>
               </div>
-              <span class="fw-ent--side"><?= (int)$c['is_primary'] === 1 ? '<span class="fw-tag">Main</span>' : '' ?></span>
+              <span class="fw-ent--side"><?= (int)$c['is_primary'] === 1 ? '<span class="fw-tag">Main</span>' : '' ?><?= vayuma_workspace_status_chip($cropStatus['label'], $cropStatus['tone']) ?></span>
             </div>
             <?php endforeach; ?>
             <?php if (count($crops) > 6): ?><a class="fw-more" style="font-size:13px;font-weight:700;color:var(--va-primary);text-decoration:none;" href="crops_enterprises.php?farm_id=<?= $farmId ?>">View all <?= count($crops) ?> enterprises →</a><?php endif; ?>
@@ -382,6 +407,10 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
             <?php if ($farmId > 0): ?><a href="farm_edit.php?id=<?= $farmId ?>"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-soil"/></svg> Update farm details</a><?php endif; ?>
             <a href="crops_enterprises.php<?= $farmId > 0 ? '?farm_id=' . $farmId : '' ?>"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-maize"/></svg> Manage crops &amp; enterprises</a>
             <a href="services.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-agricultural-services"/></svg> Explore agricultural services</a>
+            <?php if ($farmId > 0): ?><a href="crops_enterprises.php?farm_id=<?= $farmId ?>&add=1"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-maize"/></svg> Register a crop</a><?php endif; ?>
+            <?php if ($farmId > 0): ?><a href="calendar.php#fc-add-h"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-calendar-days"/></svg> Record farm activity</a><?php endif; ?>
+            <a href="notifications.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-bell"/></svg> Notifications</a>
+            <a href="help_support.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-help"/></svg> Help &amp; support</a>
           </div>
         </section>
 
@@ -407,6 +436,21 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           </ul>
           <?php endif; ?>
         </section>
+
+        <?php /* ---- Marketplace activity (real produce_listings + orders) ---- */
+        if ($marketSummary['listings'] !== null || $marketSummary['requests'] !== null): ?>
+        <section class="fw-section">
+          <div class="fw-section--head">
+            <div><h2>Marketplace activity</h2><p>Your real listings and buyer requests — nothing estimated.</p></div>
+            <a class="fw-more" href="my_produce.php">Manage listings →</a>
+          </div>
+          <?= vayuma_workspace_summary_row([
+              vayuma_workspace_summary_card('marketplace', 'Active listings', $marketSummary['listings'] !== null ? (string)$marketSummary['listings'] : '—', 'my_produce.php', $marketSummary['listings'] === null ? 'Listings count unavailable right now' : 'Produce currently marked available'),
+              vayuma_workspace_summary_card('orders', 'Buyer requests', $marketSummary['requests'] !== null ? (string)$marketSummary['requests'] : '—', 'seller_orders.php', $marketSummary['requests'] !== null && $marketSummary['requests'] > 0 ? 'Awaiting your acceptance' : 'Produce requests from buyers'),
+          ]) ?>
+          <?= vayuma_workspace_quick_actions([['crops', 'Sell produce', 'add_produce.php'], ['marketplace', 'Browse marketplace', 'market_connect.php']]) ?>
+        </section>
+        <?php endif; ?>
       <?php endif; ?>
 
       <section class="farmer-services-note va-mb-6" aria-label="Service availability">

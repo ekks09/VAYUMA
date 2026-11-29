@@ -51,7 +51,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
 
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=2"></head>
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"></head>
 
 <body class="m-has-nav">
 <div class="va-dash-layout">
@@ -135,7 +135,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 <!-- MAIN CONTENT -->
 
-<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?><?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('researcher'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
 
     <div class="va-dash-topbar vy-user-menu__dashboard-header">
