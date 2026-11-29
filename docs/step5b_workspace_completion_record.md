@@ -67,3 +67,30 @@ Same architecture applied per role, using only existing pages and tables; nothin
 
 New: `includes/workspace_components.php`, `docs/step5b_workspace_completion_record.md`.
 Edited: `farmer_dashboard.php`, `buyer_dashboard.php`, `transport_dashboard.php`, `finance_dashboard.php` (+5A stylesheet regression fix), `cooperative_dashboard.php`, `extension_dashboard.php`, `researcher_dashboard.php`, `consumer_dashboard.php`, `stakeholder_dashboard.php`, `stakeholder_dashboard_core.php`, `profile.php` (stylesheet version bump), `frontend/css/mobile-app.css` (`?v=3` + component styles), `sw.js` (v26), `tests/step5_tests.php` (Part L).
+
+## 9. Pre-PR verification (executed — see also `docs/step5a_application_shell_loading.md` history)
+
+Method: a **real PHP 8.2.35 runtime** (WebAssembly build with mysqli/mbstring/session/tokenizer, executed via Node) was used in the sandbox — no PHP/MySQL binaries were installable through apt, so the php.net source build path was replaced by a genuine interpreter build; the verification tools live **outside the repository** (`/tmp`) and add no dependency to the project.
+
+**PASSED**
+- PHP syntax: **83/83 changed PHP files compile clean** on the real zend compiler (0 parse errors; the 6 "runtime-expected" files stop only at the expected no-DB/CLI-context points).
+- Full Step 5 suite on real PHP: **126 passed, 0 failed, exit 0** (all Parts A–L; suite fixes made during verification are committed in `f3d87ac`: Part L now requires `workspace_components.php` before calling its helpers, the Part K cache assertion now targets the current v26 and rejects stale version strings, and a message no longer interpolates `$mobileNav`).
+- Crop-status derivation executed in real PHP: Growing/Planned/Established/Active behavioural checks pass; no harvest state is claimed.
+- Role quick actions: every target page **and** SVG icon verified to exist for all 19 roles.
+- Runtime auth/routing (crafted real PHP sessions, actual request execution): unauthenticated → `login.php`/`welcome.php`; farmer session → `farmer_dashboard.php`, buyer → `buyer_dashboard.php`; empty role → `role.php`; unknown role (`admin`) → `role.php` (never a dashboard); PWA `start.php` routes farmer/buyer sessions to their own workspaces — **10/10**.
+- DB-down behaviour observed at runtime on protected pages: clean VAYUMA safe message only — no SQL, stack traces or exceptions exposed (validates the "never expose internal errors" requirement under real execution).
+- JS: `sw.js`, `shell-feedback.js`, `mobile-ui.js` pass `node --check`; CSS braces balanced; asset versions consistent (mobile-app `?v=3`, SW `v26`).
+- Change control: 122-file branch diff reviewed — no deleted files, nothing outside `VAYUMA_8/` + `docs/`, no lock/vendor/env files, no generated artifacts beyond the intentional Steps 1–3 brand imagery (5 webp+jpg pairs, no identifiable people), no secrets/credentials/debug output in added lines (hits are documentation text and env-gated config reads), reflog shows a clean linear commit history with no resets/rewrites, and no uncommitted work was overwritten (tree was clean before each step; only documented test fixes pending at verification time).
+
+**FAILED** — none open. (Two test-suite defects were found and fixed during verification, committed as `f3d87ac`.)
+
+**BLOCKED (environment-limited, not code-failed)**
+- Database-backed tests: no MySQL server can run in this sandbox (mysqli client loads; every connection attempt is refused). `--with-db` suite phase, live query execution for the ownership-scoped helpers, and full authenticated dashboard rendering could not run.
+- Cross-role runtime rejection beyond the entry routers: `config/db.php` exits safely before the role checks when the DB is down, so wrong-role session → dashboard-redirect paths could not be observed live (they are covered by source-level verification and will execute with any reachable MySQL).
+
+**NOT TESTED (not claimable)**
+- Browser rendering at 320–430px/tablet/desktop and installed-PWA launch behaviour — no browser in the sandbox; JS/CSS were validated structurally only.
+- Service-worker lifecycle in a real browser (registration, activation, cache pruning) and offline fallback navigation.
+- Payment flows, email/SMS and AI external providers (out of scope for this step and not reachable).
+
+**Delivery recommendation: READY FOR PR.** All code-level checks pass on a real PHP runtime; every blocked item is environmental (requires a MySQL-backed deployment/browser) and is recorded above rather than claimed.
