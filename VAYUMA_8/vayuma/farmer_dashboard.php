@@ -335,4 +335,5 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
+<?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

@@ -33,7 +33,7 @@ RAG responder whose output is validated, stored as clearly-labelled
 | `cron/farm_calendar_tick.php` | Lifecycle processor: persists due-soon/due-today/overdue transitions, deduplicated notifications, weather-rule recommendations (consent-gated), recommendation expiry; documented cron, CLI-only |
 | `calendar.php` | Farmer calendar: month/week/day/agenda views, filters (farm/category/status/search), overdue panel, notifications bell, recommendations with Keep/Dismiss, weather card (precision-labelled, attributed), per-enterprise schedule generation, manual activity entry, per-activity actions (complete+notes, skip+reason, reschedule, cancel-with-confirmation) and "why this was planned" |
 | `includes/calendar_activity_card.php` | Shared activity detail/actions partial |
-| `farm_ai_advisor.php` | Contextual AI advisor page (consent-gated; disabled-state honesty) |
+| `includes/recommendations_drawer.php` + `ai_recommendation_api.php` | Workspace-wide **suggestions drawer** replacing a standalone advisor page: badge-indicated trigger on every farmer page opens an accessible dialog with pending AI advisories + weather checks (provenance, Keep/Dismiss) and a contextual ask box; single CSRF/throttle/ownership-checked endpoint; no-JS fallback to the calendar's server-rendered section |
 | `admin_agro_knowledge.php` | Knowledge console: search/filter, create, versioned edit (revision history), status workflow (AI-generated can never be relabelled verified), section ingestion as pending review |
 | `admin_agro_rules.php` | Scheduling-rule console: toggle/edit (versioned) with timing maths, rule creation; weather-rule toggles |
 | `frontend/css/farm-calendar.css`, icons `bell`/`calendar-days`, sw v22 | Presentation (tokens, restrained palette, WCAG-minded, no emoji) |
@@ -44,6 +44,7 @@ RAG responder whose output is validated, stored as clearly-labelled
 - `crops_enterprises.php` — inline "Change date" per crop (drives recalculation).
 - `auth/update_farm.php` + `farm_edit.php` — optional exact farm coordinates (Kenya-bounds validated, clear-checkbox, "use my location" button) so weather can be farm-level; without them weather is labelled approximate county-centre.
 - Farmer/admin navigation, `dashboard_farmer_icon.php`, `VAYUMA_MASTER_INSTALL.md`.
+- All seven farmer workspace pages (dashboard, calendar, my farms, farm, crops & enterprises, services, help) include the suggestions drawer so AI suggestions are reachable after any dashboard action, with a pending-count badge as the indicator.
 
 ## Seeds and their provenance
 

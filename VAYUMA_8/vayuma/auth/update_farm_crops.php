@@ -120,7 +120,7 @@ try {
                 if ($newCropId > 0) {
                     $schedule = vayuma_schedule_generate($conn, $farmId, $userId, $newCropId, 'Enterprise added', $userId);
                     if ($schedule['ok'] && $schedule['created'] > 0) {
-                        $_SESSION['crops_flash'] .= ' ' . $schedule['message'];
+                        $_SESSION['crops_flash'] .= ' ' . $schedule['message'] . ' Open Suggestions for a contextual advisory.';
                     }
                     foreach ($schedule['gaps'] as $gap) {
                         $_SESSION['crops_flash'] .= ' ' . $gap;
@@ -169,7 +169,7 @@ try {
         try {
             require_once __DIR__ . '/../lib/agronomy_scheduler.php';
             $schedule = vayuma_schedule_recalculate($conn, $farmId, $userId, $cropId, 'Planting/establishment date changed from ' . ($oldDate ?: 'none') . ' to ' . $newDate, $userId);
-            $_SESSION['crops_flash'] .= ' ' . $schedule['message'];
+    $_SESSION['crops_flash'] .= ' ' . $schedule['message'] . ' Open Suggestions for a contextual advisory.';
             if ($schedule['superseded'] > 0) {
                 $_SESSION['crops_flash'] .= ' ' . $schedule['superseded'] . ' future planned activit' . ($schedule['superseded'] === 1 ? 'y was' : 'ies were') . ' re-planned (completed history kept).';
             }

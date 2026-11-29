@@ -54,7 +54,7 @@ $farms = $farms ?? [];
 /** Safe query-string builder preserving view state across POST redirects. */
 function vayuma_cal_query(array $overrides = []): string
 {
-    $keys = ['view', 'date', 'farm', 'crop', 'category', 'status', 'q', 'activity'];
+    $keys = ['view', 'date', 'farm', 'crop', 'category', 'status', 'q', 'activity', 'recs'];
     $params = [];
     foreach ($keys as $key) {
         $value = $overrides[$key] ?? ($_GET[$key] ?? null);
@@ -419,7 +419,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php endif; ?>
 
       <?php if ($recommendations): ?>
-        <section class="fc-panel" aria-labelledby="fc-rec-h">
+        <section class="fc-panel" id="va-recs-section" aria-labelledby="fc-rec-h">
           <h2 id="fc-rec-h" class="va-text-base va-font-semibold">Recommendations for your farm</h2>
           <ul class="fc-list">
             <?php foreach ($recommendations as $recommendation): ?>
@@ -707,4 +707,5 @@ require_once __DIR__ . '/includes/ui_simple.php';
     </div>
   </div>
 </main>
+<?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
