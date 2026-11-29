@@ -8,10 +8,10 @@ const php = process.env.VAYUMA_PHP || 'php';
 const root = path.resolve(__dirname, '../vayuma');
 test('phone variants cover Kenyan local and international formats without matching empty phones', () => {
   const file = path.join(root, 'includes/login_identity.php');
-  const code = `require ${JSON.stringify(file)}; echo json_encode([vayuma_login_phone_variants('+254 712 345 678'),vayuma_login_phone_variants('0712-345-678'),vayuma_login_phone_variants('user@example.com')]);`;
+  const code = `require ${JSON.stringify(file)}; echo json_encode([vayuma_login_phone_variants('+254 712 345 678'),vayuma_login_phone_variants('0712-345-678'),vayuma_login_phone_variants('0712.345.678'),vayuma_login_phone_variants('user@example.com')]);`;
   const r = spawnSync(php, ['-r', code], {encoding:'utf8'});
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout), [['0712345678','254712345678','+254712345678'], ['0712345678','254712345678','+254712345678'], [null,null,null]]);
+  assert.deepEqual(JSON.parse(r.stdout), [['0712345678','254712345678','+254712345678'], ['0712345678','254712345678','+254712345678'], ['0712345678','254712345678','+254712345678'], [null,null,null]]);
 });
 test('login authenticates valid accounts and permits unfinished onboarding, but rejects bad credentials and unknown roles', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vayuma-login-test-'));
@@ -19,6 +19,7 @@ test('login authenticates valid accounts and permits unfinished onboarding, but 
     for (const sub of ['auth','config','includes']) fs.mkdirSync(path.join(dir,sub));
     fs.copyFileSync(path.join(root,'auth/login.php'), path.join(dir,'auth/login.php'));
     fs.copyFileSync(path.join(root,'includes/login_identity.php'), path.join(dir,'includes/login_identity.php'));
+    fs.copyFileSync(path.join(root,'includes/identity_errors.php'), path.join(dir,'includes/identity_errors.php'));
     fs.writeFileSync(path.join(dir,'config/db.php'), `<?php
 // Reproduce the old included-config collision without using real credentials.
 $password = 'mock-db-password'; $user = 'mock-db-user';

@@ -49,10 +49,8 @@ function vayuma_onboarding_authorized($conn, int $userId, string $allowedPhones)
 /** Normalize phone numbers in the same way as the users.phone_identity index. */
 function vayuma_onboarding_phone(string $raw): ?string
 {
-    $phone = preg_replace('/[\s.\-()]/', '', trim($raw));
-    if (!is_string($phone) || !preg_match('/^\+?[0-9]{9,15}$/D', $phone)) return null;
-    if (preg_match('/^\+?254([0-9]{9})$/D', $phone, $match)) return '0' . $match[1];
-    return $phone;
+    require_once __DIR__ . '/login_identity.php';
+    return vayuma_identity_phone($raw);
 }
 
 /** Validation does not grant consent or create a VAYUMA login. */

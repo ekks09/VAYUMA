@@ -41,7 +41,7 @@ Automated Chromium tests cover manifest/installability, worker caching, offline 
 
 ## Current deployment status
 
-This repository is **not yet verified for production**. Test in an isolated staging environment first. Real Render–TiDB TLS, account and role flows, schema compatibility, backups, durable uploads and sessions require verification. Sub-counties and wards require verified data. The TiDB identity migration candidate requires an end-to-end integration test.
+This repository is **not yet verified for production**. Test in an isolated staging environment first. Real Render–TiDB TLS, account and role flows, schema compatibility, backups, durable uploads and sessions require verification. Sub-counties and wards require verified data. The TiDB identity, farmer-encryption and onboarding migration is prepared in `VAYUMA_8/staging/sql/15_account_signup_tidb_READY.sql`; a live TiDB end-to-end integration test is still required. Follow `docs/operations/ACCOUNT_SIGNUP_HOTFIX.md`.
 
 **Payment initiation and settlement are hard locked.** Do not point live callbacks to this application or use production payment credentials. Sandbox reconciliation, transaction safety and independent review are required before payment functionality can be enabled. Legacy payment setup guides describe historical integrations, not a current activation procedure.
 

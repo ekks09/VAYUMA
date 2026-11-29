@@ -12,6 +12,7 @@ if (($_SESSION['role'] ?? '') !== 'farmer') { http_response_code(403); exit('Acc
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../profile_setup.php'); exit; }
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/farmer_identity.php';
+require_once __DIR__ . '/../includes/identity_errors.php';
 $farmerId = is_string($_POST['farmer_id'] ?? null) ? trim($_POST['farmer_id']) : '';
 $limits = ['farm_name'=>100, 'county'=>100, 'sub_county'=>100, 'farm_location'=>255,
     'farm_size'=>50, 'farm_size_unit'=>50, 'farming_experience'=>100,
@@ -85,7 +86,9 @@ try {
     header('Location: ../farmer_dashboard.php'); exit;
 } catch (Throwable $e) {
     try { $conn->rollback(); } catch (Throwable $ignored) {}
-    error_log('VAYUMA farm profile save failed.');
+    error_log(vayuma_is_identity_schema_error($e)
+        ? 'VAYUMA farm profile save failed: identity_schema_missing'
+        : 'VAYUMA farm profile save failed.');
     $_SESSION['farm_profile_error'] = 'Unable to save your farm profile. Please try again.';
     $_SESSION['farm_profile_old'] = $data;
     header('Location: ../profile_setup.php'); exit;

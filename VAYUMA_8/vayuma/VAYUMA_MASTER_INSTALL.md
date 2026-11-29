@@ -26,6 +26,14 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 
 The M-Pesa migration is designed to add the missing callback fields to an existing `payments` table rather than replacing your existing payment records.
 
+## Account identity and farmer encryption schema
+
+New installs: `database/fresh_start.sql` now creates `users.phone_identity`, `users.email_identity`, the unique identity indexes, `farmer_profiles.farmer_id_ciphertext` and the onboarding tables.
+
+Existing databases: do not run `staging/sql/08_tidb_identity_REVIEW.sql` or `staging/sql/12_onboarding_REVIEW.sql`; both are superseded. Take a backup, run `staging/sql/04_identity_audit_READ_ONLY.sql`, resolve any duplicate normalized identities without deleting accounts, then run `staging/sql/15_account_signup_tidb_READY.sql` section by section. The duplicate gate must return zero rows before the unique indexes. Full instructions, key configuration, smoke tests and rollback are in `docs/operations/ACCOUNT_SIGNUP_HOTFIX.md`.
+
+Configure one stable farmer-ID key source: `VAYUMA_APP_SECRET` (32+ bytes), an existing `VAYUMA_FARMER_ID_KEY`, or `VAYUMA_FARMER_ID_KEY_FILE` on persistent storage with mode `0600`. Do not use an ephemeral filesystem for the key file.
+
 ## M-Pesa Sandbox
 - `config/mpesa.php` supports environment variables and local sandbox configuration.
 - Never publish consumer secret or passkey values.

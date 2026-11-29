@@ -3,6 +3,8 @@ session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/password_recovery.php';
+require_once __DIR__ . '/includes/login_identity.php';
+require_once __DIR__ . '/includes/identity_errors.php';
 header('Cache-Control: no-store');
 $sw = $current_language === 'sw';
 $h = static fn($text) => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
@@ -12,7 +14,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
     $started = microtime(true);
     if (!vayuma_csrf_valid()) { http_response_code(403); $formError = $sw ? 'Muda wa kikao umekwisha. Pakia upya na ujaribu tena.' : 'Your session expired. Refresh and try again.'; }
     else {
-        $email = is_string($_POST['email'] ?? null) ? strtolower(trim($_POST['email'])) : '';
+        $email = is_string($_POST['email'] ?? null) ? vayuma_identity_email($_POST['email']) : '';
         // Same public result for unknown, unavailable, throttled and known accounts.
         try {
             $vayumaDbReadinessProbe = true; require __DIR__ . '/config/db.php';
@@ -24,7 +26,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
                 $stmt->bind_param('s', $email); if (!$stmt->execute()) throw new RuntimeException('Lookup unavailable');
                 $result = $stmt->get_result(); if (!$result) throw new RuntimeException('Lookup unavailable');
                 $user=$result->fetch_assoc(); $duplicate=$result->fetch_assoc(); $stmt->close();
-                if ($user && !$duplicate && (int)$user['id'] > 0 && is_string($user['email'] ?? null) && strtolower(trim($user['email'])) === $email) {
+                if ($user && !$duplicate && (int)$user['id'] > 0 && is_string($user['email'] ?? null) && vayuma_identity_email($user['email']) === $email) {
                     $token=bin2hex(random_bytes(32)); $hash=hash('sha256',$token); $id=(int)$user['id'];
                     $stmt=$conn->prepare('INSERT INTO password_reset_tokens (user_id,token_hash,email_identity,created_at,expires_at) VALUES (?,?,?,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE)) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),email_identity=VALUES(email_identity),created_at=VALUES(created_at),expires_at=VALUES(expires_at)');
                     if (!$stmt) throw new RuntimeException('Token storage unavailable');
@@ -39,7 +41,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
             }
             // Bound stale rate-limit storage without retaining plain addresses.
             if (random_int(1,100) === 1) $conn->query('DELETE FROM password_reset_limits WHERE window_started_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 DAY) LIMIT 200');
-        } catch (Throwable $ignored) { error_log('VAYUMA password recovery request unavailable.'); }
+        } catch (Throwable $e) { error_log(vayuma_is_identity_schema_error($e) ? 'VAYUMA password recovery request unavailable: identity_schema_missing' : 'VAYUMA password recovery request unavailable.'); }
         $_SESSION['recovery_request_sent'] = true;
         $remaining = 4.0 - (microtime(true) - $started); if ($remaining > 0) usleep((int)($remaining * 1000000));
         header('Location: forgot_password.php'); exit;

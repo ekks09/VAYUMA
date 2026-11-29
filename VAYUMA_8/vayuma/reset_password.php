@@ -6,6 +6,7 @@ header('X-Robots-Tag: noindex, nofollow');
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/password_recovery.php';
+require_once __DIR__ . '/includes/identity_errors.php';
 $config = vayuma_recovery_config();
 $sw = $current_language === 'sw';
 $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
@@ -55,9 +56,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
         } catch (DomainException $e) {
             if ($inTransaction) { try { $conn->rollback(); } catch (Throwable $ignored) {} }
             $error=$e->getMessage();
-        } catch (Throwable $ignored) {
+        } catch (Throwable $e) {
             if ($inTransaction) { try { $conn->rollback(); } catch (Throwable $ignoredAgain) {} }
-            error_log('VAYUMA password reset unavailable.'); http_response_code(503);
+            error_log(vayuma_is_identity_schema_error($e) ? 'VAYUMA password reset unavailable: identity_schema_missing' : 'VAYUMA password reset unavailable.'); http_response_code(503);
             $error='Password reset is temporarily unavailable. Please try again later.';
         }
     }

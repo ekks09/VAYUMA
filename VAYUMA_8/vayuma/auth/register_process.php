@@ -6,6 +6,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/onboarding_policy.php';
 require_once __DIR__ . '/../includes/login_identity.php';
+require_once __DIR__ . '/../includes/identity_errors.php';
 
 
 /*
@@ -36,7 +37,7 @@ if (!vayuma_csrf_valid()) {
 
 $full_name = is_string($_POST["full_name"] ?? null) ? trim($_POST["full_name"]) : "";
 $phone = is_string($_POST["phone"] ?? null) ? trim($_POST["phone"]) : "";
-$email = is_string($_POST["email"] ?? null) ? strtolower(trim($_POST["email"])) : "";
+$email = is_string($_POST["email"] ?? null) ? vayuma_identity_email($_POST["email"]) : "";
 $password = is_string($_POST["password"] ?? null) ? $_POST["password"] : "";
 $confirm_password = is_string($_POST["confirm_password"] ?? null) ? $_POST["confirm_password"] : "";
 $terms = is_string($_POST["terms"] ?? null) ? $_POST["terms"] : "";
@@ -240,7 +241,11 @@ if (!empty($email)) {
 
 }
 } catch (Throwable $e) {
-    error_log('VAYUMA registration failed: ' . $registrationStage);
+    if (vayuma_is_identity_schema_error($e)) {
+        error_log('VAYUMA registration failed: identity_schema_missing');
+    } else {
+        error_log('VAYUMA registration failed: ' . $registrationStage);
+    }
     $_SESSION['register_error'] = 'Registration is temporarily unavailable. Please try again later.';
     header('Location: ../register.php');
     exit;
@@ -276,7 +281,6 @@ $hashed_password = password_hash(
 |--------------------------------------------------------------------------
 */
 
-require_once __DIR__ . '/../includes/identity_errors.php';
 $registrationTx = false;
 $stmt = null;
 $registrationStage = 'begin';
@@ -366,7 +370,13 @@ try {
 } catch (Throwable $e) {
     if ($registrationTx) { try { $conn->rollback(); } catch (Throwable $ignored) {} }
     // Fixed categorical stages only. Never log identities, credentials or SQL errors.
-    error_log('VAYUMA registration failed: ' . $registrationStage);
+    if (vayuma_is_duplicate_key($e)) {
+        error_log('VAYUMA registration rejected: identity_in_use');
+    } elseif (vayuma_is_identity_schema_error($e)) {
+        error_log('VAYUMA registration failed: identity_schema_missing');
+    } else {
+        error_log('VAYUMA registration failed: ' . $registrationStage);
+    }
     $_SESSION['register_error'] = 'Unable to create your account. Please sign in or try again later.';
     if ($stmt) $stmt->close();
     header('Location: ../register.php');

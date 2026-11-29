@@ -15,9 +15,10 @@ if ($identifier === "" || $submittedPassword === "") {
 }
 
 require_once __DIR__ . '/../includes/login_identity.php';
+require_once __DIR__ . '/../includes/identity_errors.php';
 require_once __DIR__ . '/../config/db.php';
 [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($identifier);
-$emailIdentity = strtolower($identifier);
+$emailIdentity = vayuma_identity_email($identifier);
 try {
     $stmt = $conn->prepare("SELECT id, full_name, phone, email, password, role FROM users WHERE email_identity = ? OR phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 2");
     if (!$stmt) throw new RuntimeException('Login query unavailable');
@@ -31,7 +32,9 @@ try {
     if ($ambiguous) $user = null;
     $stmt->close();
 } catch (Throwable $e) {
-    error_log('VAYUMA login query failed.');
+    error_log(vayuma_is_identity_schema_error($e)
+        ? 'VAYUMA login failed: identity_schema_missing'
+        : 'VAYUMA login query failed.');
     http_response_code(503);
     exit('VAYUMA is temporarily unavailable. Please try again later.');
 }

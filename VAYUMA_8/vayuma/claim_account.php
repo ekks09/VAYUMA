@@ -8,6 +8,7 @@ require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/onboarding_policy.php';
 require_once __DIR__ . '/includes/login_identity.php';
 require_once __DIR__ . '/includes/farmer_identity.php';
+require_once __DIR__ . '/includes/identity_errors.php';
 if (($_SESSION['logged_in'] ?? false) === true) { header('Location: dashboard.php'); exit; }
 $enabled = getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1';
 $error = ''; $phoneValue = ''; $emailValue = '';
@@ -16,7 +17,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     elseif (!vayuma_csrf_valid()) { http_response_code(403); $error = 'Your session expired. Refresh and try again.'; }
     else {
         $phoneValue = is_string($_POST['phone'] ?? null) ? trim($_POST['phone']) : '';
-        $emailValue = is_string($_POST['email'] ?? null) ? strtolower(trim($_POST['email'])) : '';
+        $emailValue = is_string($_POST['email'] ?? null) ? vayuma_identity_email($_POST['email']) : '';
         $farmerId = is_string($_POST['farmer_id'] ?? null) ? trim($_POST['farmer_id']) : '';
         $claimPassword = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
         $confirm = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
@@ -76,7 +77,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $error = $e->getMessage();
             } catch (Throwable $e) {
                 if ($transaction) { try { $conn->rollback(); } catch (Throwable $ignored) {} }
-                error_log('VAYUMA account claim unavailable.'); http_response_code(503);
+                error_log(vayuma_is_identity_schema_error($e) ? 'VAYUMA account claim unavailable: identity_schema_missing' : 'VAYUMA account claim unavailable.'); http_response_code(503);
                 $error = 'Unable to complete the claim right now. Please try again later.';
             }
         }

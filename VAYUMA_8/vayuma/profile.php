@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!vayuma_csrf_valid()) throw new VayumaProfileError('Your session expired. Refresh and try again.');
         $name = trim((string)($_POST['full_name'] ?? ''));
         $phone = vayuma_onboarding_phone((string)($_POST['phone'] ?? ''));
-        $email = strtolower(trim((string)($_POST['email'] ?? '')));
+        $email = vayuma_identity_email((string)($_POST['email'] ?? ''));
         if ($name === '' || mb_strlen($name, 'UTF-8') > 100) throw new VayumaProfileError('Enter a name of up to 100 characters.');
         if ($phone === null) throw new VayumaProfileError('Enter a valid phone number.');
         if (strlen($email) > 100 || ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL))) throw new VayumaProfileError('Enter a valid email address.');
@@ -106,7 +106,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($avatarLock) { flock($avatarLock, LOCK_UN); fclose($avatarLock); }
         $error = vayuma_is_duplicate_key($e) ? 'That phone number or email is already in use.' : ($e instanceof VayumaProfileError ? $e->getMessage() : 'Unable to update your profile. Please try again.');
-        error_log('VAYUMA profile update failed.');
+        error_log(vayuma_is_identity_schema_error($e)
+            ? 'VAYUMA profile update failed: identity_schema_missing'
+            : 'VAYUMA profile update failed.');
     }
 }
 [$user, $plan] = vayuma_menu_data($conn);

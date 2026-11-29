@@ -14,6 +14,22 @@ CREATE TABLE IF NOT EXISTS users (
   full_name VARCHAR(150) NOT NULL,
   phone VARCHAR(30) NOT NULL,
   email VARCHAR(190) DEFAULT NULL,
+  -- Canonical identities used by auth/login.php and auth/register_process.php.
+  -- VIRTUAL is required for TiDB ALTER TABLE compatibility; a fresh CREATE
+  -- TABLE uses the same expression as staging/sql/15_account_signup_tidb_READY.sql.
+  phone_identity VARCHAR(30) GENERATED ALWAYS AS (
+    CASE
+      WHEN phone IS NULL OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '.', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), '') = '' THEN NULL
+      WHEN LEFT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '.', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), ''), 4) = '+254' AND CHAR_LENGTH(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '.', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), '')) = 13
+        THEN CONCAT('0', SUBSTRING(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '.', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), ''), 5))
+      WHEN LEFT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '.', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), ''), 3) = '254' AND CHAR_LENGTH(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '.', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), '')) = 12
+        THEN CONCAT('0', SUBSTRING(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '.', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), ''), 4))
+      ELSE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '.', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), '')
+    END
+  ) VIRTUAL,
+  email_identity VARCHAR(190) GENERATED ALWAYS AS (
+    CASE WHEN email IS NULL OR TRIM(email) = '' THEN NULL ELSE LOWER(TRIM(email)) END
+  ) VIRTUAL,
   password VARCHAR(255) NOT NULL,
   role VARCHAR(60) DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -22,6 +38,8 @@ CREATE TABLE IF NOT EXISTS users (
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_phone (phone),
   UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_phone_identity (phone_identity),
+  UNIQUE KEY uq_users_email_identity (email_identity),
   KEY idx_users_role (role)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
@@ -88,6 +106,7 @@ CREATE TABLE IF NOT EXISTS farmer_profiles (
   soil_type VARCHAR(100) NOT NULL,
   irrigation VARCHAR(100) NOT NULL,
   secondary_crop VARCHAR(255) DEFAULT NULL,
+  farmer_id_ciphertext VARCHAR(255) DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -209,4 +228,49 @@ CREATE TABLE IF NOT EXISTS stakeholder_profiles (
   KEY idx_stakeholder_role (role),
   KEY idx_stakeholder_county (county),
   CONSTRAINT fk_stakeholder_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Onboarding claim/lock tables used by onboarding.php and claim_account.php.
+-- They are created here so a fresh install matches an upgraded install.
+CREATE TABLE IF NOT EXISTS onboarding_phone_locks (
+  phone_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (phone_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS onboarding_records (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  full_name VARCHAR(100) NOT NULL,
+  phone_identity VARCHAR(30) NOT NULL,
+  county VARCHAR(100) NOT NULL,
+  stakeholder_role VARCHAR(60) NOT NULL,
+  activity VARCHAR(255) NOT NULL,
+  farm_size DECIMAL(9,2) NULL,
+  farm_size_unit VARCHAR(12) NULL,
+  preferred_language VARCHAR(5) NOT NULL,
+  onboarded_by_user_id INT NOT NULL,
+  claim_code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  claim_expires_at DATETIME NULL,
+  claim_attempts INT NOT NULL DEFAULT 0,
+  claimed_by_user_id INT NULL,
+  claimed_at DATETIME NULL,
+  farmer_id_ciphertext VARCHAR(255) NULL,
+  farmer_location VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_onboarding_phone (phone_identity),
+  KEY idx_onboarding_created (created_at, id),
+  KEY idx_onboarding_staff (onboarded_by_user_id, created_at),
+  UNIQUE KEY uq_onboarding_claimed_user (claimed_by_user_id),
+  CONSTRAINT fk_onboarding_claimed_user
+    FOREIGN KEY (claimed_by_user_id) REFERENCES users(id),
+  CONSTRAINT fk_onboarding_staff
+    FOREIGN KEY (onboarded_by_user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS onboarding_unlock_limits (
+  user_id INT NOT NULL,
+  failures INT NOT NULL DEFAULT 0,
+  window_started_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_onboarding_unlock_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

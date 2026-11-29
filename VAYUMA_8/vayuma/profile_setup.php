@@ -2,6 +2,7 @@
 session_start();
 header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/identity_errors.php';
 require_once __DIR__ . '/includes/language.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
@@ -16,7 +17,9 @@ try {
     $stmt->bind_param('i', $user_id); $stmt->execute(); $result = $stmt->get_result();
     $farmProfile = $result->fetch_assoc() ?: []; $profileDuplicate = (bool)$result->fetch_assoc(); $stmt->close();
 } catch (Throwable $e) {
-    error_log('VAYUMA farm profile lookup failed.');
+    error_log(vayuma_is_identity_schema_error($e)
+        ? 'VAYUMA farm profile lookup failed: identity_schema_missing'
+        : 'VAYUMA farm profile lookup failed.');
     http_response_code(503); exit('Farm profile is temporarily unavailable. Please try again.');
 }
 // A verified, claimed record can prefill missing fields; it is never shown before ownership verification.
@@ -25,7 +28,7 @@ if (!$farmProfile && !$profileDuplicate && getenv('VAYUMA_ONBOARDING_ENABLED') =
         $claim = $conn->prepare("SELECT county,activity,farm_size,farm_size_unit,farmer_location,farmer_id_ciphertext FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
         $claim->bind_param('i', $user_id); $claim->execute(); $claimed = $claim->get_result()->fetch_assoc(); $claim->close();
         if ($claimed) $farmProfile = ['farmer_id_ciphertext'=>$claimed['farmer_id_ciphertext'], 'county'=>$claimed['county'], 'farm_location'=>$claimed['farmer_location'], 'main_crops'=>$claimed['activity'], 'farm_size'=>$claimed['farm_size'], 'farm_size_unit'=>$claimed['farm_size_unit']];
-    } catch (Throwable $e) { error_log('VAYUMA claim prefill unavailable.'); http_response_code(503); exit('Farm profile is temporarily unavailable. Please try again.'); }
+    } catch (Throwable $e) { error_log(vayuma_is_identity_schema_error($e) ? 'VAYUMA claim prefill unavailable: identity_schema_missing' : 'VAYUMA claim prefill unavailable.'); http_response_code(503); exit('Farm profile is temporarily unavailable. Please try again.'); }
 }
 $hasSavedFarmerId = !empty($farmProfile['farmer_id_ciphertext']);
 unset($farmProfile['farmer_id_ciphertext']);
