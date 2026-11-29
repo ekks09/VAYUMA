@@ -78,6 +78,10 @@ $email = $_SESSION['email'] ?? '';
 .va-profile-button-area { margin-top: var(--va-space-6); }
 .va-profile-btn { width: 100%; border: none; padding: var(--va-space-4); background: var(--va-primary); color: #fff; border-radius: var(--va-radius); font-size: var(--va-font-size-base); font-weight: var(--va-font-weight-bold); cursor: pointer; }
 .va-profile-btn:hover { background: var(--va-primary-hover); }
+.va-optional-details { grid-column: 1 / -1; border: 1px dashed var(--va-border); border-radius: var(--va-radius-md); padding: 0.75rem 1rem; background: #fafdfb; }
+.va-optional-details summary { cursor: pointer; font-weight: var(--va-font-weight-bold); color: var(--va-primary); font-size: var(--va-font-size-sm); }
+.va-optional-details[open] summary { margin-bottom: 0.75rem; }
+.va-optional-details .va-profile-form-grid { margin-top: 0.5rem; }
 .va-profile-back { display: inline-block; margin-top: var(--va-space-4); color: var(--va-primary); text-decoration: none; font-weight: var(--va-font-weight-bold); }
 .va-profile-error { background: #fde7e7; color: #a32121; padding: var(--va-space-3); border-radius: var(--va-radius-md); margin-bottom: var(--va-space-4); }
 @media (max-width: 700px) {
@@ -118,12 +122,12 @@ $email = $_SESSION['email'] ?? '';
         <span>FARMER PROFILE</span>
 
         <h1>
-            Tell us about your farm <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>
+            Set up your farm profile <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>
         </h1>
 
         <p>
-            This information helps VAYUMA provide
-            personalized agricultural guidance.
+            Just the essentials — no documents or uploads needed.
+            You can add more details later from this page.
         </p>
 
     </div>
@@ -152,8 +156,8 @@ $email = $_SESSION['email'] ?? '';
             <div class="va-profile-form-grid">
                 <div class="va-profile-form-group">
                     <label class="va-profile-label-field" for="farmer-id">National ID number</label>
-                    <input class="va-profile-input" id="farmer-id" name="farmer_id" type="text" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" autocomplete="off" <?= $hasSavedFarmerId ? '' : 'required' ?>>
-                    <small class="va-profile-hint"><?= $hasSavedFarmerId ? 'An ID is already recorded. Leave blank to keep it, or enter a replacement.' : 'Enter 5–20 digits. Authorized staff can access and export this ID for onboarding records.' ?></small>
+                    <input class="va-profile-input" id="farmer-id" name="farmer_id" type="text" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, '')" <?= $hasSavedFarmerId ? '' : 'required' ?>>
+                    <small class="va-profile-hint"><?= $hasSavedFarmerId ? 'An ID is already recorded. Leave blank to keep it, or type a replacement.' : 'Type the digits only, e.g. 8 digits. Spaces or dashes are removed automatically. No ID photo or scan is needed.' ?></small>
                 </div>
                 <div class="va-profile-form-group">
 
@@ -205,34 +209,16 @@ $email = $_SESSION['email'] ?? '';
 
             <div class="card-title">
 
-                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-tractor"/></svg> Farm Information</h2>
+                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-tractor"/></svg> Farm Essentials</h2>
 
                 <p>
-                    Tell VAYUMA about your farm.
+                    Where your farm is and how big it is.
                 </p>
 
             </div>
 
 
             <div class="va-profile-form-grid">
-
-
-                <div class="va-profile-form-group">
-
-                    <label class="va-profile-label-field">
-                        Farm Name
-                        <span>*</span>
-                    </label>
-
-                    <input
-                        type="text"
-                        name="farm_name"
-                        value="<?= $farmValue('farm_name') ?>"
-                        placeholder="e.g. Green Valley Farm"
-                        required
-                    >
-
-                </div>
 
 
                 <div class="va-profile-form-group">
@@ -309,8 +295,7 @@ $email = $_SESSION['email'] ?? '';
                 <div class="va-profile-form-group">
 
                     <label class="va-profile-label-field">
-                        Sub-County
-                        <span>*</span>
+                        Ward / Area
                     </label>
 
                     <input
@@ -318,26 +303,9 @@ $email = $_SESSION['email'] ?? '';
                         name="sub_county"
                         value="<?= $farmValue('sub_county') ?>"
                         placeholder="e.g. Githunguri"
-                        required
                     >
 
-                </div>
-
-
-                <div class="va-profile-form-group">
-
-                    <label class="va-profile-label-field">
-                        Farm Location
-                        <span>*</span>
-                    </label>
-
-                    <input
-                        type="text"
-                        name="farm_location"
-                        value="<?= $farmValue('farm_location') ?>"
-                        placeholder="e.g. Limuru"
-                        required
-                    >
+                    <small class="va-profile-hint">Optional — helps with logistics and nearby markets.</small>
 
                 </div>
 
@@ -378,41 +346,22 @@ $email = $_SESSION['email'] ?? '';
                 </div>
 
 
-                <div class="va-profile-form-group">
-
-                    <label class="va-profile-label-field">
-                        Farming Experience
-                        <span>*</span>
-                    </label>
-
-                    <input
-                        type="text"
-                        name="farming_experience"
-                        value="<?= $farmValue('farming_experience') ?>"
-                        placeholder="e.g. 10 years"
-                        required
-                    >
-
-                </div>
-
-
             </div>
 
         </div>
 
 
 
-        <!-- CROPS AND SOIL -->
+        <!-- WHAT YOU GROW -->
 
         <div class="va-profile-card">
 
             <div class="card-title">
 
-                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Crops & Soil</h2>
+                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> What You Grow</h2>
 
                 <p>
-                    This information will help VAYUMA
-                    generate farming recommendations.
+                    Used for matching, recommendations and market opportunities.
                 </p>
 
             </div>
@@ -424,7 +373,7 @@ $email = $_SESSION['email'] ?? '';
                 <div class="va-profile-form-group">
 
                     <label class="va-profile-label-field">
-                        Main Crop
+                        Primary Crop / Livestock
                         <span>*</span>
                     </label>
 
@@ -432,12 +381,18 @@ $email = $_SESSION['email'] ?? '';
                         type="text"
                         name="main_crops"
                         value="<?= $farmValue('main_crops') ?>"
-                        placeholder="e.g. Maize"
+                        placeholder="e.g. Maize, dairy, poultry"
                         required
                     >
 
+                    <small class="va-profile-hint">What you grow or keep most.</small>
+
                 </div>
 
+
+                <details class="va-profile-full va-optional-details">
+                    <summary>Optional details — add these later</summary>
+                    <div class="va-profile-form-grid">
 
                 <div class="va-profile-form-group">
 
@@ -459,18 +414,16 @@ $email = $_SESSION['email'] ?? '';
 
                     <label class="va-profile-label-field">
                         Soil Type
-                        <span>*</span>
                     </label>
 
                     <select
                         name="soil_type"
-                        required
                     >
 <?php if (!empty($farmProfile['soil_type']) && !in_array($farmProfile['soil_type'], ['Loamy', 'Clay', 'Sandy', 'Silty', 'Black Cotton', 'Volcanic', 'Red Soil', 'Unknown'], true)): ?><option value="<?= $farmValue('soil_type') ?>" selected><?= $farmValue('soil_type') ?> (existing)</option><?php endif; ?>
 
 
                         <option value="">
-                            Select Soil Type
+                            Not set — add later
                         </option>
 
                         <option<?= $farmSelected('soil_type', 'Loamy') ?>>Loamy</option>
@@ -491,18 +444,16 @@ $email = $_SESSION['email'] ?? '';
 
                     <label class="va-profile-label-field">
                         Irrigation
-                        <span>*</span>
                     </label>
 
                     <select
                         name="irrigation"
-                        required
                     >
 <?php if (!empty($farmProfile['irrigation']) && !in_array($farmProfile['irrigation'], ['Rain-fed', 'Irrigated', 'Both'], true)): ?><option value="<?= $farmValue('irrigation') ?>" selected><?= $farmValue('irrigation') ?> (existing)</option><?php endif; ?>
 
 
                         <option value="">
-                            Select irrigation type
+                            Not set — add later
                         </option>
 
                         <option<?= $farmSelected('irrigation', 'Rain-fed') ?>>Rain-fed</option>
@@ -513,6 +464,56 @@ $email = $_SESSION['email'] ?? '';
 
                 </div>
 
+
+                <div class="va-profile-form-group">
+
+                    <label class="va-profile-label-field">
+                        Farm Name
+                    </label>
+
+                    <input
+                        type="text"
+                        name="farm_name"
+                        value="<?= $farmValue('farm_name') ?>"
+                        placeholder="e.g. Green Valley Farm"
+                    >
+
+                </div>
+
+
+                <div class="va-profile-form-group">
+
+                    <label class="va-profile-label-field">
+                        Farm Location / Village
+                    </label>
+
+                    <input
+                        type="text"
+                        name="farm_location"
+                        value="<?= $farmValue('farm_location') ?>"
+                        placeholder="e.g. Limuru"
+                    >
+
+                </div>
+
+
+                <div class="va-profile-form-group">
+
+                    <label class="va-profile-label-field">
+                        Farming Experience
+                    </label>
+
+                    <input
+                        type="text"
+                        name="farming_experience"
+                        value="<?= $farmValue('farming_experience') ?>"
+                        placeholder="e.g. 10 years"
+                    >
+
+                </div>
+
+                    </div><!-- /optional grid -->
+                </details>
 
             </div>
 

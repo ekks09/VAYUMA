@@ -23,6 +23,10 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 4. `database/migrations/delivery_workflow.sql`
 5. `database/migrations/mpesa_payments.sql`
 6. `database/migrations/subscriptions.sql`
+7. `database/migrations/identity_and_onboarding.sql` (signup identity columns, onboarding tables)
+8. `database/migrations/farms_core.sql` (farms, farm locations, farm crops, farm activities, onboarding progress)
+9. `database/migrations/subscription_commercial_core.sql` (suspended status, trial days, price history, provider events, negotiated agreements, entitlement rules, audit log)
+10. `database/migrations/password_recovery.sql` (optional — password reset)
 
 The M-Pesa migration is designed to add the missing callback fields to an existing `payments` table rather than replacing your existing payment records.
 
@@ -36,12 +40,33 @@ The M-Pesa migration is designed to add the missing callback fields to an existi
 ## Admin verification
 Set `VAYUMA_ADMIN_USER_IDS` in the PHP/Apache environment to the numeric user IDs that should access `admin.php`, for example `1,7`.
 
+## Subscription lifecycle scheduling (required)
+Expiry must not depend on users visiting the dashboard. Schedule the lifecycle processor with cron (or an equivalent scheduler):
+
+```
+# every 5 minutes — expires subscriptions and trials whose deadline passed
+*/5 * * * * /usr/bin/php /path/to/vayuma/cron/subscription_tick.php >> /path/to/logs/subscription_tick.log 2>&1
+```
+
+There is no unauthenticated web endpoint; where cron is unavailable, an administrator can run the same audited check from Admin → Subscriptions & Pricing ("Run lifecycle check now").
+
+## Farmer National ID encryption (required for farmer registration)
+Farmer profiles store the National ID encrypted, never in plaintext. Before farmer registration can save an ID, set a stable base64-encoded 32-byte secret in the PHP/Apache environment:
+
+```
+php -r "echo base64_encode(random_bytes(32));"   # generate once
+# then set VAYUMA_FARMER_ID_KEY to that value in your environment
+```
+
+Keep the key backed up separately from the database. Losing or changing it makes previously saved IDs unreadable. If it is missing, saving the farmer profile fails with "ID encryption is not configured".
+
 ## First run
 1. Extract this project into your XAMPP `htdocs` folder.
 2. Confirm Apache and MySQL are running.
 3. Confirm `config/db.php` points to `vayuma_db`.
 4. Apply the required migrations above.
-5. Open `index.php`.
-6. Test registration → role selection → stakeholder profile → dashboard.
+5. Set `VAYUMA_ADMIN_USER_IDS` and `VAYUMA_FARMER_ID_KEY` in the environment.
+6. Open `index.php`.
+7. Test registration → category selection (farmer-first) → farm profile → dashboard.
 7. Test marketplace → order → accept → payment.
 8. When ready for M-Pesa, configure a public HTTPS callback URL and test Daraja Sandbox.

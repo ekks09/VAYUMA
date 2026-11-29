@@ -1,5 +1,5 @@
 /* Only the offline document and explicitly listed public files may be cached. */
-const CACHE = 'vayuma-public-v19';
+const CACHE = 'vayuma-public-v21';
 const ROOT = new URL('./', self.registration.scope);
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
@@ -48,7 +48,24 @@ const PUBLIC_FILES = new Map([
   ['frontend/images/pwa/icon-512.png', 'image/png'],
   ['frontend/images/pwa/maskable-192.png', 'image/png'],
   ['frontend/images/pwa/maskable-512.png', 'image/png'],
-  ['frontend/images/pwa/apple-touch-icon.png', 'image/png']
+  ['frontend/images/pwa/apple-touch-icon.png', 'image/png'],
+  // Build step 1: farm setup wizard, public landing and PWA welcome imagery.
+  ['frontend/css/farm-setup.css', 'text/css'],
+  ['frontend/js/farm-setup.js', 'javascript'],
+  ['assets/css/landing.css', 'text/css'],
+  ['assets/images/landing/hero-tea-plantation-kenya.webp', 'image/webp'],
+  ['assets/images/landing/hero-tea-plantation-kenya.jpg', 'image/jpeg'],
+  ['assets/images/pwa/slide-1-welcome-landscape.webp', 'image/webp'],
+  ['assets/images/pwa/slide-1-welcome-landscape.jpg', 'image/jpeg'],
+  ['assets/images/pwa/slide-2-aerial-crop-rows.webp', 'image/webp'],
+  ['assets/images/pwa/slide-2-aerial-crop-rows.jpg', 'image/jpeg'],
+  ['assets/images/pwa/slide-3-produce-storage.webp', 'image/webp'],
+  ['assets/images/pwa/slide-3-produce-storage.jpg', 'image/jpeg'],
+  ['assets/images/pwa/slide-4-irrigation-crops.webp', 'image/webp'],
+  ['assets/images/pwa/slide-4-irrigation-crops.jpg', 'image/jpeg'],
+  // Step 2: farmer workspace assets (public CSS/JS only).
+  ['frontend/css/farm-workspace.css', 'text/css'],
+  ['frontend/js/farm-workspace.js', 'javascript']
 ].map(([path, type]) => [new URL(path, ROOT).pathname, type]));
 
 self.addEventListener('install', event => {

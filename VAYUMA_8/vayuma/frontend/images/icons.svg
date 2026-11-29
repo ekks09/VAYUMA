@@ -284,4 +284,16 @@
     <path d="M24 12a8 8 0 0 1 8 8v4a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-4a8 8 0 0 1 8-8" fill="#087d42"/>
     <path d="M20 18a2 2 0 1 0 0 4a2 2 0 0 0 0-4z" fill="#16803c"/>
   </symbol>
+
+  <symbol id="va-icon-farm" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="22" fill="#e5f5e9"/>
+    <path d="M10 34h28l-4-14h-6l-2-6h-4l-2 6h-6z" fill="#087d42"/>
+    <path d="M18 24h12M16 28h16" stroke="#e5f5e9" stroke-width="2" stroke-linecap="round" fill="none"/>
+  </symbol>
+
+  <symbol id="va-icon-help" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="22" fill="#e5f5e9"/>
+    <path d="M19 19a5 5 0 1 1 7 4.6c-1.5.7-2 1.6-2 3.4" fill="none" stroke="#087d42" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="24" cy="33" r="2.4" fill="#087d42"/>
+  </symbol>
 </svg>

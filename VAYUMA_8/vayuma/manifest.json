@@ -3,7 +3,7 @@
   "name": "VAYUMA TRIX AGRITECH INNOVATIONS KENYA",
   "short_name": "VAYUMA TRIX",
   "description": "VAYUMA TRIX AGRITECH INNOVATIONS KENYA connects agriculture and empowers every harvest.",
-  "start_url": "./welcome.php",
+  "start_url": "./start.php",
   "scope": "./",
   "display": "standalone",
   "background_color": "#144e32",
@@ -32,6 +32,18 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Farm setup",
+      "short_name": "Farm setup",
+      "url": "./farm_setup.php"
+    },
+    {
+      "name": "Market",
+      "short_name": "Market",
+      "url": "./category.php"
     }
   ]
 }

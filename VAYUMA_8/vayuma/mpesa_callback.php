@@ -64,6 +64,29 @@ if ($checkoutRequestId === '') {
 
 /*
 |--------------------------------------------------------------------------
+| PROVIDER EVENT REPLAY GUARD
+|--------------------------------------------------------------------------
+| The first delivery of a callback (keyed by CheckoutRequestID) is recorded
+| and processed. Duplicate or replayed callbacks are acknowledged without
+| touching payment or subscription state again. The idempotent payment
+| transition below remains as the second line of defence.
+*/
+
+$providerEventConn = $conn;
+require_once __DIR__ . '/lib/subscription_commercial.php';
+$mpesaEventPayload = json_encode($stk);
+$mpesaTransactionId = trim((string)($stk['CallbackMetadata']['Item'][0]['Value'] ?? $stk['CallbackMetadata']['Item'][1]['Value'] ?? ''));
+$mpesaEventKey = 'stk:' . $checkoutRequestId;
+if (!vayuma_provider_event_begin($providerEventConn, 'mpesa', $mpesaEventKey, $mpesaTransactionId !== '' ? $mpesaTransactionId : null, null, $mpesaEventPayload)) {
+    echo json_encode([
+        'ResultCode' => 0,
+        'ResultDesc' => 'Callback already processed'
+    ]);
+    exit;
+}
+
+/*
+|--------------------------------------------------------------------------
 | FIND PAYMENT
 |--------------------------------------------------------------------------
 */
@@ -174,7 +197,7 @@ if ($subscriptionPayment) {
         $stmt=$conn->prepare('SELECT id, subscription_id, amount, billing_interval, status FROM subscription_payments WHERE id=? LIMIT 1 FOR UPDATE');
         $stmt->bind_param('i',$subscriptionPayment['id']); $stmt->execute(); $subscriptionPayment=$stmt->get_result()->fetch_assoc(); $stmt->close();
         if (!$subscriptionPayment) {
-            $conn->commit(); echo json_encode(['ResultCode'=>0,'ResultDesc'=>'Subscription payment already handled']); exit;
+            $conn->commit(); vayuma_provider_event_complete($conn, 'mpesa', $mpesaEventKey); echo json_encode(['ResultCode'=>0,'ResultDesc'=>'Subscription payment already handled']); exit;
         }
         // Provider separation: fetch membership payment_provider
         $stmt=$conn->prepare('SELECT payment_provider, status, expires_at, billing_interval FROM user_subscriptions WHERE id=? LIMIT 1 FOR UPDATE');
@@ -207,7 +230,7 @@ if ($subscriptionPayment) {
             $status='failed'; $stmt=$conn->prepare('UPDATE subscription_payments SET status=?,result_code=?,result_description=?,callback_received_at=NOW() WHERE id=?');
             $stmt->bind_param('sisi',$status,$resultCode,$resultDescription,$subscriptionPayment['id']); $stmt->execute(); $stmt->close();
         }
-        $conn->commit(); echo json_encode(['ResultCode'=>0,'ResultDesc'=>'Subscription callback processed']); exit;
+        $conn->commit(); vayuma_provider_event_complete($conn, 'mpesa', $mpesaEventKey); echo json_encode(['ResultCode'=>0,'ResultDesc'=>'Subscription callback processed']); exit;
     } catch(Throwable $e) { $conn->rollback(); error_log('VAYUMA subscription callback error: '.$e->getMessage()); echo json_encode(['ResultCode'=>1,'ResultDesc'=>'Subscription callback failed']); exit; }
 }
 

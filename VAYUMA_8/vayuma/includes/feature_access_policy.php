@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/role_routes.php';
 /** Same authenticated profile and subscription decision for gateway, page and API. */
-function vayuma_feature_access_decision($conn, array $session): string
+function vayuma_feature_access_decision($conn, array $session, ?string $featureKey = null): string
 {
     if (($session['logged_in'] ?? false) !== true || (int)($session['user_id'] ?? 0) <= 0) return 'login';
     $role = strtolower(trim((string)($session['role'] ?? '')));
@@ -22,7 +22,15 @@ function vayuma_feature_access_decision($conn, array $session): string
     if (!$row || (!isset($tables[$role]) && (int)($row['profile_completed'] ?? 0)!==1)) return 'profile';
     if (getenv('SUBSCRIPTION_ENFORCEMENT') !== '0') {
         require_once __DIR__ . '/../lib/subscription_lib.php';
-        if (!subscription_is_accessible(ensure_user_subscription($conn, $uid, $role))) return 'subscription';
+        $subscription = ensure_user_subscription($conn, $uid, $role);
+        if (!subscription_is_accessible($subscription)) return 'subscription';
+        // Entitlement rules (Step 3) can narrow features per plan/role. With no
+        // rules configured the feature stays allowed — rules never broaden access.
+        if ($featureKey !== null) {
+            require_once __DIR__ . '/../lib/subscription_commercial.php';
+            $planId = $subscription['plan_id'] ?? null;
+            if (!vayuma_feature_entitled($conn, $planId !== null ? (int)$planId : null, $role, $featureKey)) return 'subscription';
+        }
     }
     return 'allow';
 }

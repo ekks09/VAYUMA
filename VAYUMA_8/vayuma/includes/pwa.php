@@ -1,5 +1,5 @@
 <?php // Shared PWA metadata. Paths are relative to the application document root. ?>
-<link rel="manifest" href="manifest.json?v=brand-2">
+<link rel="manifest" href="manifest.json?v=brand-3">
 <link rel="icon" href="assets/images/brand/favicon.ico?v=brand-2" sizes="any">
 <link rel="stylesheet" href="assets/css/brand.css?v=1">
 <link rel="stylesheet" href="frontend/css/pwa-splash.css?v=1">

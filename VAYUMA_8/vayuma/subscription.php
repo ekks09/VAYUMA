@@ -89,8 +89,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
   <span class="vy-trial-tag">1 MONTH FREE · 30 DAYS</span>
   <h2 id="trial-hero-title">Discover VAYUMA with a free trial</h2>
   <p>Eligible paid-category accounts can claim one 30-day trial. Explore your category dashboard and eligible climate and soil tools. VAYUMA TRIX AI is available to signed-in accounts, including without a trial.</p>
-  <?php if ($subscription && $paid && empty($subscription['has_used_trial']) && !subscription_is_accessible($subscription)): ?>
-    <form method="post" action="claim_trial.php"><?= vayuma_csrf_field() ?><button class="va-btn va-btn--primary" type="submit">Claim 1 month free</button></form>
+  <?php if ($subscription && $paid && (int)($subscription['trial_days'] ?? 0) > 0 && empty($subscription['has_used_trial']) && !subscription_is_accessible($subscription)): ?>
+    <form method="post" action="claim_trial.php"><?= vayuma_csrf_field() ?><button class="va-btn va-btn--primary" type="submit">Claim <?= (int)($subscription['trial_days'] ?? 30) ?> days free</button></form>
   <?php elseif ($subscription && $status === 'trialing'): ?>
     <p><strong>Your 30-day trial is active.</strong></p>
   <?php elseif ($subscription && !$paid): ?>
@@ -184,7 +184,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       Your plan and price come from the VAYUMA pricing catalogue. Access starts only after payment is verified.
     </p>
 
-    <?php if (empty($subscription['has_used_trial'])): ?>
+    <?php if ((int)($subscription['trial_days'] ?? 0) > 0 && empty($subscription['has_used_trial'])): ?>
       <form method="post" action="claim_trial.php">
         <?= vayuma_csrf_field() ?>
         <button class="va-btn va-btn--primary" type="submit">Claim 30-day trial — KSh 0 upfront</button>

@@ -13,7 +13,8 @@ $vayumaDbReadinessProbe = true;
 require_once __DIR__.'/config/db.php';
 try {
     if (!isset($conn) || !$conn) throw new RuntimeException('Database unavailable');
-    $decision = vayuma_feature_access_decision($conn, $_SESSION);
+    $requestedFeature = isset($_GET['feature']) && is_string($_GET['feature']) ? 'feature:' . strtolower(trim($_GET['feature'])) : null;
+    $decision = vayuma_feature_access_decision($conn, $_SESSION, $requestedFeature);
     if ($decision !== 'allow') { header('Location: '.vayuma_feature_access_destination($decision, $_SESSION)); exit; }
 } catch (Throwable $ignored) { http_response_code(503); exit('Unable to check account setup. Please try again later.'); }
 unset($_SESSION['pending_feature']);

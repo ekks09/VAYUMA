@@ -15,7 +15,7 @@ function subscription_for_user(mysqli $conn, int $userId): ?array
 {
     $stmt = $conn->prepare(
         'SELECT s.*, p.role_key, p.stakeholder_name, p.monthly_price, p.plan_type,
-                p.paystack_plan_code, p.billing_interval AS plan_billing_interval, p.currency
+                p.paystack_plan_code, p.billing_interval AS plan_billing_interval, p.currency, p.trial_days
          FROM user_subscriptions s
          INNER JOIN subscription_plans p ON p.id=s.plan_id
          WHERE s.user_id=? LIMIT 1'
@@ -143,6 +143,11 @@ function subscription_is_accessible(?array $subscription): bool
     if (!$subscription) {
         return false;
     }
+    // Administrator-imposed suspension always denies access, regardless of
+    // any remaining paid period.
+    if (($subscription['status'] ?? '') === 'suspended') {
+        return false;
+    }
     if ($subscription['status'] === 'negotiated_plan') {
         return (int)($subscription['negotiated_approved'] ?? 0) === 1;
     }
@@ -173,6 +178,7 @@ function subscription_status_label(string $status): string
         'expired' => 'Expired',
         'free_account' => 'Free account',
         'negotiated_plan' => 'Negotiated plan',
+        'suspended' => 'Suspended',
     ][$status] ?? 'Payment due';
 }
 

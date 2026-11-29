@@ -4,6 +4,7 @@ header('Cache-Control: private, no-store');
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/subscription_lib.php';
+require_once __DIR__ . '/lib/subscription_commercial.php';
 if (($_SESSION['logged_in'] ?? false) !== true || (int)($_SESSION['user_id'] ?? 0) <= 0) {
     header('Location: login.php'); exit;
 }
@@ -13,21 +14,49 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !vayuma_csrf_valid()) {
 try {
     $userId = (int)$_SESSION['user_id'];
     $role = (string)($_SESSION['role'] ?? '');
-    $sub = ensure_user_subscription($conn, $userId, $role);
-    if (!$sub) throw new RuntimeException('Plan unavailable');
+    // Trials exist only on PAID plans with trial_days > 0 (approved rule: the
+    // 30-day trial is for paid-category accounts; free and negotiated plans
+    // never receive one). The length is admin-configurable per plan.
+    $plan = subscription_plan_for_role($conn, $role, true);
+    if (!$plan || ($plan['plan_type'] ?? '') !== 'paid') throw new RuntimeException('Trial not available');
+    $days = vayuma_trial_days_for_plan($plan);
+    if ($days < 1) throw new RuntimeException('Trial not available');
     // A single conditional write serializes simultaneous claims. The flag is
-    // retained when a member changes roles, so changing plans cannot reset it.
+    // retained when a member changes roles, so changing plans cannot reset it,
+    // and browser-side state cannot influence the outcome.
     $stmt = $conn->prepare("UPDATE user_subscriptions s JOIN subscription_plans p ON p.id=s.plan_id
-        SET s.has_used_trial=1, s.trial_started_at=NOW(), s.trial_ends_at=DATE_ADD(NOW(), INTERVAL 30 DAY),
+        SET s.has_used_trial=1, s.trial_started_at=NOW(), s.trial_ends_at=DATE_ADD(NOW(), INTERVAL ? DAY),
             s.status='trialing', s.updated_at=NOW()
-        WHERE s.user_id=? AND p.role_key=? AND p.is_active=1 AND p.plan_type='paid'
+        WHERE s.user_id=? AND p.role_key=? AND p.is_active=1 AND p.plan_type='paid' AND p.trial_days>0
           AND s.has_used_trial=0 AND NOT (s.status='active' AND s.expires_at IS NOT NULL AND s.expires_at>NOW())");
     if (!$stmt) throw new RuntimeException('Trial unavailable');
-    $stmt->bind_param('is', $userId, $role);
+    $stmt->bind_param('iis', $days, $userId, $role);
     if (!$stmt->execute()) throw new RuntimeException('Trial unavailable');
-    $_SESSION['trial_notice'] = $stmt->affected_rows === 1
-        ? 'Your 30-day trial has started.' : 'A trial is not available for this account.';
+    $granted = $stmt->affected_rows === 1;
     $stmt->close();
+    if ($granted) {
+        $subId = 0;
+        $lookup = $conn->prepare('SELECT id FROM user_subscriptions WHERE user_id=? LIMIT 1');
+        if ($lookup) {
+            $lookup->bind_param('i', $userId);
+            $lookup->execute();
+            $subId = (int)($lookup->get_result()->fetch_assoc()['id'] ?? 0);
+            $lookup->close();
+        }
+        if ($subId > 0) {
+            $history = $conn->prepare("INSERT INTO subscription_status_history (user_membership_id, old_status, new_status, reason, source) VALUES (?, 'payment_due', 'trialing', ?, 'trial_claim')");
+            if ($history) {
+                $reason = $days . '-day trial granted to paid-category account.';
+                $history->bind_param('is', $subId, $reason);
+                $history->execute();
+                $history->close();
+            }
+            vayuma_audit($conn, $userId, 'trial_granted', 'user_subscription', $subId, $days . '-day trial claimed.', 'trial_claim');
+        }
+        $_SESSION['trial_notice'] = 'Your ' . $days . '-day trial has started.';
+    } else {
+        $_SESSION['trial_notice'] = 'A trial is not available for this account.';
+    }
 } catch (Throwable $e) {
     error_log('Trial claim unavailable: ' . $e->getMessage());
     $_SESSION['trial_notice'] = 'Trial activation is temporarily unavailable. Please try again later.';

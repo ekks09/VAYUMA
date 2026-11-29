@@ -12,22 +12,35 @@ if (($_SESSION['role'] ?? '') !== 'farmer') { http_response_code(403); exit('Acc
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../profile_setup.php'); exit; }
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/farmer_identity.php';
-$farmerId = is_string($_POST['farmer_id'] ?? null) ? trim($_POST['farmer_id']) : '';
-$limits = ['farm_name'=>100, 'county'=>100, 'sub_county'=>100, 'farm_location'=>255,
-    'farm_size'=>50, 'farm_size_unit'=>50, 'farming_experience'=>100,
-    'main_crops'=>255, 'soil_type'=>100, 'irrigation'=>100, 'secondary_crop'=>50];
+
+/*
+| Onboarding stays low-friction: only the essentials are required.
+|   Required : county, farm_size (+unit, defaults acres), main_crops
+|   Optional : farm_name, sub_county (ward), farm_location, farming_experience,
+|              soil_type, irrigation, secondary_crop
+| No document or photo uploads are part of farmer onboarding.
+*/
+$farmerId = vayuma_farmer_id_normalize(is_string($_POST['farmer_id'] ?? null) ? $_POST['farmer_id'] : '');
+
+$limits = ['farm_name'=>150, 'county'=>120, 'sub_county'=>120, 'farm_location'=>180,
+    'farm_size'=>40, 'farm_size_unit'=>40, 'farming_experience'=>60,
+    'main_crops'=>255, 'soil_type'=>100, 'irrigation'=>100, 'secondary_crop'=>255];
+$required = ['county', 'farm_size', 'main_crops'];
 $data = [];
 foreach ($limits as $key => $max) {
     $value = $_POST[$key] ?? '';
     $data[$key] = is_string($value) ? trim($value) : '';
-    if (($key !== 'secondary_crop' && $data[$key] === '') || mb_strlen($data[$key], 'UTF-8') > $max) {
-        $_SESSION['farm_profile_error'] = 'Please complete all required fields within their length limits.';
-        $_SESSION['farm_profile_old'] = $data + array_intersect_key($_POST, $limits);
+    if (mb_strlen($data[$key], 'UTF-8') > $max) $data[$key] = mb_substr($data[$key], 0, $max, 'UTF-8');
+    if (in_array($key, $required, true) && $data[$key] === '') {
+        $_SESSION['farm_profile_error'] = 'Please complete the required fields: county, farm size and what you grow.';
+        $_SESSION['farm_profile_old'] = $data;
         header('Location: ../profile_setup.php'); exit;
     }
 }
+if (($data['farm_size_unit'] ?? '') === '') $data['farm_size_unit'] = 'acres';
+
 if ($farmerId !== '' && !vayuma_farmer_id_valid($farmerId)) {
-    $_SESSION['farm_profile_error'] = 'Enter a valid ID number of 5 to 20 digits.';
+    $_SESSION['farm_profile_error'] = 'Enter a valid National ID number — digits only, 5 to 20 digits (no letters, spaces or dashes).';
     $_SESSION['farm_profile_old'] = $data;
     header('Location: ../profile_setup.php'); exit;
 }
@@ -39,7 +52,7 @@ try {
     $lock->bind_param('i', $userId); $lock->execute();
     $user = $lock->get_result()->fetch_assoc(); $lock->close();
     if (!$user) throw new RuntimeException('User unavailable');
-    $lookup = $conn->prepare('SELECT id, farmer_id_ciphertext FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
+    $lookup = $conn->prepare('SELECT id, farm_name, county, sub_county, farm_location, farm_size, farm_size_unit, farming_experience, main_crops, soil_type, irrigation, secondary_crop, farmer_id_ciphertext FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
     $lookup->bind_param('i', $userId); $lookup->execute();
     $result = $lookup->get_result(); $existing = $result->fetch_assoc(); $duplicate = $result->fetch_assoc(); $lookup->close();
     if ($duplicate) {
@@ -47,19 +60,44 @@ try {
         $_SESSION['farm_profile_error'] = 'Multiple farm profiles were found. Please contact support before editing.';
         header('Location: ../profile_setup.php'); exit;
     }
-    $cipher = $farmerId !== '' ? vayuma_farmer_id_encrypt($farmerId) : ($existing['farmer_id_ciphertext'] ?? null);
-    if (!$cipher && $farmerId === '') {
-        // A staff-entered ID may be carried forward only after the record was claimed.
-        $claimed = $conn->prepare("SELECT farmer_id_ciphertext FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
-        if (!$claimed) throw new RuntimeException('Profile save unavailable');
-        $claimed->bind_param('i', $userId);
-        if (!$claimed->execute()) throw new RuntimeException('Profile save unavailable');
-        $claimRow = $claimed->get_result()->fetch_assoc(); $claimed->close();
-        $cipher = $claimRow['farmer_id_ciphertext'] ?? null;
+    // Deferred fields stay untouched when left blank: keep stored values on
+    // update; fall back to sensible defaults on first save.
+    if ($existing) {
+        foreach (['farm_name','sub_county','farm_location','farming_experience','soil_type','irrigation','secondary_crop'] as $deferredKey) {
+            if ($data[$deferredKey] === '' && isset($existing[$deferredKey])) $data[$deferredKey] = (string)$existing[$deferredKey];
+        }
+    }
+    if ($data['farm_name'] === '') {
+        $accountName = trim((string)($_SESSION['full_name'] ?? ''));
+        $data['farm_name'] = $accountName !== '' ? mb_substr($accountName . ' Farm', 0, $limits['farm_name'], 'UTF-8') : 'My Farm';
+    }
+    if ($data['farm_location'] === '') $data['farm_location'] = $data['sub_county'];
+    $cipher = null;
+    if ($farmerId !== '') {
+        try {
+            $cipher = vayuma_farmer_id_encrypt($farmerId);
+        } catch (RuntimeException $e) {
+            // Fail closed: never store the ID in plaintext. Categorical log only.
+            error_log('VAYUMA farmer ID encryption unavailable.');
+            $_SESSION['farm_profile_error'] = 'Your National ID could not be stored because ID encryption is not configured on this server. Please contact the administrator.';
+            $_SESSION['farm_profile_old'] = $data;
+            header('Location: ../profile_setup.php'); exit;
+        }
+    } else {
+        $cipher = $existing['farmer_id_ciphertext'] ?? null;
+        if (!$cipher) {
+            // A staff-entered ID may be carried forward only after the record was claimed.
+            $claimed = $conn->prepare("SELECT farmer_id_ciphertext FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
+            if (!$claimed) throw new RuntimeException('Profile save unavailable');
+            $claimed->bind_param('i', $userId);
+            if (!$claimed->execute()) throw new RuntimeException('Profile save unavailable');
+            $claimRow = $claimed->get_result()->fetch_assoc(); $claimed->close();
+            $cipher = $claimRow['farmer_id_ciphertext'] ?? null;
+        }
     }
     if (!$cipher) {
         $conn->rollback();
-        $_SESSION['farm_profile_error'] = 'Enter a valid ID number of 5 to 20 digits.';
+        $_SESSION['farm_profile_error'] = 'Enter your National ID number to finish setting up your farm profile.';
         $_SESSION['farm_profile_old'] = $data;
         header('Location: ../profile_setup.php'); exit;
     }

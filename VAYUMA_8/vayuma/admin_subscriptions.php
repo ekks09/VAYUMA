@@ -13,6 +13,7 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/admin.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/plan_reconciliation.php';
+require_once __DIR__ . '/lib/subscription_commercial.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
     header('Location: login.php');
@@ -117,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->begin_transaction();
                 $approvalTransactionOpen = true;
                 $stmt = $conn->prepare(
-                    'SELECT s.status FROM user_subscriptions s
+                    'SELECT s.status, s.user_id, p.monthly_price, p.currency, p.billing_interval FROM user_subscriptions s
                      INNER JOIN subscription_plans p ON p.id=s.plan_id
                      WHERE s.id=? AND p.plan_type=\'negotiated\' LIMIT 1 FOR UPDATE'
                 );
@@ -152,6 +153,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->bind_param('isss', $subscriptionId, $oldStatus, $newStatus, $reason);
                     $stmt->execute();
                     $stmt->close();
+                    if ($approval === 1) {
+                        // Preserve the agreed commercial terms as an auditable agreement.
+                        $note = mb_substr(trim((string)($_POST['entitlements_note'] ?? '')), 0, 500);
+                        vayuma_negotiated_agreement_record(
+                            $conn, (int)$subscriptionId, (int)$membership['user_id'],
+                            $membership['monthly_price'], (string)($membership['currency'] ?: 'KES'),
+                            (string)($membership['billing_interval'] ?: 'monthly'),
+                            null, null, $note, $userId
+                        );
+                        vayuma_audit($conn, $userId, 'negotiated_approved', 'user_subscription', (int)$subscriptionId, 'Negotiated agreement recorded.', 'admin');
+                    } else {
+                        $supersede = $conn->prepare("UPDATE subscription_negotiated_agreements SET status='superseded' WHERE subscription_id=? AND status='active'");
+                        if ($supersede) {
+                            $supersede->bind_param('i', $subscriptionId);
+                            $supersede->execute();
+                            $supersede->close();
+                        }
+                        vayuma_audit($conn, $userId, 'negotiated_revoked', 'user_subscription', (int)$subscriptionId, 'Approval revoked by administrator.', 'admin');
+                    }
                     $conn->commit();
                     $approvalTransactionOpen = false;
                     $_SESSION['subscription_plan_message'] = $approval ? 'Negotiated membership approved.' : 'Negotiated membership approval revoked.';
@@ -166,6 +186,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'The negotiated membership could not be updated.';
             }
         }
+    } elseif (($_POST['action'] ?? '') === 'membership_access') {
+        $subscriptionId = filter_var($_POST['subscription_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $op = (string)($_POST['op'] ?? '');
+        $reason = trim((string)($_POST['reason'] ?? ''));
+        if ($subscriptionId === false || !in_array($op, ['suspend', 'restore'], true)) {
+            $error = 'Select a valid membership and action.';
+        } else {
+            $done = false;
+            if ($op === 'suspend') {
+                $done = vayuma_subscription_suspend($conn, (int)$subscriptionId, $userId, $reason !== '' ? $reason : 'Suspended by administrator.');
+            } else {
+                $done = vayuma_subscription_restore($conn, (int)$subscriptionId, $userId, $reason);
+            }
+            $_SESSION['subscription_plan_message'] = $done
+                ? ($op === 'suspend' ? 'Membership suspended. Its access is blocked until restored.' : 'Suspension lifted; the membership returns to payment due.')
+                : 'That membership could not be updated (it may already be in the requested state).';
+            header('Location: admin_subscriptions.php');
+            exit;
+        }
     } else {
         $planId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $planType = (string)($_POST['plan_type'] ?? '');
@@ -174,6 +213,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stakeholderName = trim((string)($_POST['stakeholder_name'] ?? ''));
         $billingInterval = (string)($_POST['billing_interval'] ?? 'monthly');
         $paystackPlanCode = trim((string)($_POST['paystack_plan_code'] ?? ''));
+        $trialDaysInput = trim((string)($_POST['trial_days'] ?? ''));
 
         if ($planId === false || $planId === null) {
             $error = 'Select a valid subscription plan.';
@@ -187,12 +227,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Select a valid plan status.';
         } elseif ($planType === 'paid' && !preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $priceInput)) {
             $error = 'Enter a valid plan price with no more than two decimal places.';
+        } elseif ($planType === 'paid' && !preg_match('/^\d{1,3}$/', $trialDaysInput)) {
+            $error = 'Enter the trial length in days (0-90). Free and negotiated plans never offer a trial.';
         } elseif (strlen($paystackPlanCode) > 100) {
             $error = 'The Paystack plan code must be 100 characters or fewer.';
         } else {
             try {
                 $conn->begin_transaction();
-                $exists = $conn->prepare('SELECT id, plan_type FROM subscription_plans WHERE id = ? LIMIT 1 FOR UPDATE');
+                $exists = $conn->prepare('SELECT id, plan_type, monthly_price, currency FROM subscription_plans WHERE id = ? LIMIT 1 FOR UPDATE');
                 if (!$exists) {
                     throw new mysqli_sql_exception('Unable to prepare plan lookup.');
                 }
@@ -205,23 +247,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$planExists) {
                     $error = 'That subscription plan no longer exists. Reload the page and try again.';
                 } elseif ($planType === 'paid') {
+                    $trialDays = (int)$trialDaysInput;
+                    if ($trialDays > 90) $trialDays = 90;
                     $update = $conn->prepare(
                         'UPDATE subscription_plans
                          SET stakeholder_name=?, plan_type=?, monthly_price=?, billing_interval=?,
-                             paystack_plan_code=NULLIF(?, \'\'), is_active=?
+                             paystack_plan_code=NULLIF(?, \'\'), trial_days=?, is_active=?
                          WHERE id=?'
                     );
                     if (!$update) {
                         throw new mysqli_sql_exception('Unable to prepare plan update.');
                     }
-                    $update->bind_param('sssssii', $stakeholderName, $planType, $priceInput, $billingInterval, $paystackPlanCode, $activeInput, $planId);
+                    $update->bind_param('ssssssiii', $stakeholderName, $planType, $priceInput, $billingInterval, $paystackPlanCode, $trialDays, $activeInput, $planId);
+                    if ((string)$oldPlan['monthly_price'] !== $priceInput) {
+                        vayuma_price_history_record($conn, (int)$planId, $oldPlan['monthly_price'], $priceInput, (string)($oldPlan['currency'] ?: 'KES'), $billingInterval, $userId, 'Price changed by administrator.');
+                    }
                     if (!$update->execute()) throw new RuntimeException('Plan update failed');
                     $update->close();
                 } else {
                     $update = $conn->prepare(
                         'UPDATE subscription_plans
                          SET stakeholder_name=?, plan_type=?, monthly_price=NULL, billing_interval=?,
-                             paystack_plan_code=NULL, is_active=?
+                             paystack_plan_code=NULL, trial_days=0, is_active=?
                          WHERE id=?'
                     );
                     if (!$update) {
@@ -234,6 +281,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($error === '') {
                     vayuma_reconcile_plan_memberships($conn, (int)$planId, (string)$oldPlan['plan_type'], $planType, $billingInterval, $userId);
+                    vayuma_audit($conn, $userId, 'plan_updated', 'subscription_plan', (int)$planId, 'Plan saved: type=' . $planType . ', interval=' . $billingInterval . ', trial_days=' . ($planType === 'paid' ? (int)$trialDaysInput : 0) . '.', 'admin');
                     if (!$conn->commit()) throw new RuntimeException('Plan transaction commit failed');
                     $_SESSION['subscription_plan_message'] = 'Subscription plan saved.';
                     header('Location: admin_subscriptions.php');
@@ -256,7 +304,7 @@ $successMessage = (string)($_SESSION['subscription_plan_message'] ?? '');
 unset($_SESSION['subscription_plan_message']);
 $plansResult = $conn->query(
     'SELECT id, role_key, stakeholder_name, monthly_price, plan_type, is_active,
-            billing_interval, paystack_plan_code
+            billing_interval, paystack_plan_code, trial_days, currency
      FROM subscription_plans ORDER BY stakeholder_name'
 );
 $plans = $plansResult ? $plansResult->fetch_all(MYSQLI_ASSOC) : [];
@@ -293,6 +341,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div>
           <h1 class="va-section--title">Subscription &amp; Pricing</h1>
           <p class="va-section--sub">Manage stakeholder prices, billing intervals, and negotiated approvals. Payment processing is currently unavailable.</p>
+          <form method="post" action="admin_subscription_tick.php" class="va-mt-3"><?= vayuma_csrf_field() ?><button type="submit" class="va-btn va-btn--outline va-btn--sm">Run lifecycle check now</button> <span class="va-text-muted va-text-sm">Expires due memberships and trials (also runs from cron every 5 minutes).</span></form>
           <p class="va-text-muted va-text-sm">Changing plan type updates existing memberships: free grants free access; paid makes payment due with no automatic grace period; negotiated requires a new approval. Active paid memberships must finish before changing to negotiated. Existing payment records are retained.</p>
         </div>
       </div>
@@ -398,6 +447,10 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 </select>
               </td>
               <td>
+                <label class="sr-only" for="<?= h($planFormId) ?>-trial-days">Trial days for <?= h($p['stakeholder_name']) ?></label>
+                <input id="<?= h($planFormId) ?>-trial-days" form="<?= h($planFormId) ?>" type="number" name="trial_days" min="0" max="90" value="<?= h((string)($p['trial_days'] ?? ($p['plan_type'] === 'paid' ? '30' : '0'))) ?>" class="va-input va-text-sm" style="width:80px;" <?= $p['plan_type'] === 'paid' ? '' : 'disabled' ?>>
+              </td>
+              <td>
                 <label class="sr-only" for="<?= h($planFormId) ?>-paystack-code">Paystack plan code</label>
                 <input id="<?= h($planFormId) ?>-paystack-code" form="<?= h($planFormId) ?>" name="paystack_plan_code" maxlength="100" value="<?= h($p['paystack_plan_code'] ?? '') ?>" class="va-input va-text-sm" style="min-width:130px;" <?= $p['plan_type'] === 'paid' ? '' : 'disabled' ?>>
               </td>
@@ -457,6 +510,56 @@ require_once __DIR__ . '/includes/ui_simple.php';
                       <input type="hidden" name="subscription_id" value="<?= (int)$member['id'] ?>">
                       <input type="hidden" name="approved" value="<?= (int)$member['negotiated_approved'] === 1 ? '0' : '1' ?>">
                       <button type="submit" class="va-btn va-btn--outline va-btn--sm"><?= (int)$member['negotiated_approved'] === 1 ? 'Revoke' : 'Approve' ?></button>
+                    </form>
+                  </td>
+                </tr>
+              <?php endwhile; ?>
+            </tbody>
+          </table></div>
+        <?php endif; ?>
+      </div>
+
+      <div class="va-card va-card--p va-mb-6">
+        <h2 class="va-text-lg va-font-semibold">Membership access controls</h2>
+        <p class="va-text-muted va-text-sm">Suspend a membership to block its access immediately (audited, with reason). Restoring returns it to payment due. Recent memberships only — use search inside the member's profile for older accounts.</p>
+        <?php
+        $memberships = $conn->query(
+            "SELECT s.id, s.status, s.expires_at, s.trial_ends_at, u.full_name, u.email, p.stakeholder_name
+             FROM user_subscriptions s
+             INNER JOIN users u ON u.id=s.user_id
+             INNER JOIN subscription_plans p ON p.id=s.plan_id
+             ORDER BY s.updated_at DESC
+             LIMIT 50"
+        );
+        if ($memberships === false):
+          error_log('Unable to load memberships for controls.');
+        ?>
+          <p class="va-toast va-toast--error" role="alert">Memberships could not be loaded.</p>
+        <?php elseif ($memberships->num_rows === 0): ?>
+          <p class="va-text-muted">No memberships yet.</p>
+        <?php else: ?>
+          <div class="va-table-scroll" tabindex="0" role="region" aria-label="Membership controls table, scroll horizontally"><table class="va-table">
+            <thead><tr><th>Member</th><th>Plan</th><th>Status</th><th>Until</th><th>Action</th></tr></thead>
+            <tbody>
+              <?php while ($m = $memberships->fetch_assoc()): ?>
+                <tr>
+                  <td><?= h($m['full_name']) ?><br><small><?= h($m['email'] ?? '') ?></small></td>
+                  <td><?= h($m['stakeholder_name']) ?></td>
+                  <td><span class="va-status va-status--<?= $m['status'] === 'active' ? 'active' : ($m['status'] === 'suspended' ? 'expired' : 'payment-due') ?>"><?= h(subscription_status_label((string)$m['status'])) ?></span></td>
+                  <td><?php
+                    $until = $m['status'] === 'trialing' ? $m['trial_ends_at'] : $m['expires_at'];
+                    echo $until ? h((string)$until) : '—';
+                  ?></td>
+                  <td>
+                    <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <?= vayuma_csrf_field() ?>
+                      <input type="hidden" name="action" value="membership_access">
+                      <input type="hidden" name="subscription_id" value="<?= (int)$m['id'] ?>">
+                      <input type="hidden" name="op" value="<?= $m['status'] === 'suspended' ? 'restore' : 'suspend' ?>">
+                      <?php if ($m['status'] !== 'suspended'): ?>
+                      <input type="text" name="reason" maxlength="200" placeholder="Reason (audited)" class="va-input va-text-sm" style="min-width:150px;">
+                      <?php endif; ?>
+                      <button type="submit" class="va-btn <?= $m['status'] === 'suspended' ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm"><?= $m['status'] === 'suspended' ? 'Restore' : 'Suspend' ?></button>
                     </form>
                   </td>
                 </tr>
