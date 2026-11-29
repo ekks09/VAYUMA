@@ -95,7 +95,7 @@ foreach (['transport_dashboard.php', 'finance_dashboard.php', 'stakeholder_dashb
 }
 foreach (['consumer_dashboard.php'] as $page) {
     $src = file_get_contents($appRoot . '/' . $page);
-    check("$page carries the shared nav via the ui_simple shell ($mobileNav gate)", strpos($src, 'mobile_bottom_nav.php') !== false && strpos($src, '$mobileNav = true;') !== false);
+    check("$page carries the shared nav via the ui_simple shell (mobileNav gate)", strpos($src, 'mobile_bottom_nav.php') !== false && strpos($src, '$mobileNav = true;') !== false);
 }
 
 echo "\n== Part G: Step 5A — entry-point routing (static regression) ==\n";
@@ -160,6 +160,7 @@ check('marketplace and requests surfaces carry no emoji icons', $emojiOk);
 
 
 echo "\n== Part L: Step 5B — shared workspace components and real-data workspaces ==\n";
+require_once $appRoot . '/includes/workspace_components.php';
 $compSrc = file_get_contents($appRoot . '/includes/workspace_components.php');
 foreach (['vayuma_workspace_summary_card', 'vayuma_workspace_quick_actions', 'vayuma_workspace_status_chip',
           'vayuma_crop_display_status', 'vayuma_farmer_marketplace_summary', 'vayuma_role_quick_actions',
@@ -220,7 +221,8 @@ check('cache version bumped for workspace assets (v26)', strpos($swSrc2, 'vayuma
 
 echo "\n== Part K: Step 5A — PWA and service worker preservation ==\n";
 $swSrc = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped deliberately (v25)', strpos($swSrc, "vayuma-public-v25") !== false);
+check('cache version bumped deliberately (v26, current)', strpos($swSrc, "vayuma-public-v26") !== false);
+check('no stale cache version remains', strpos($swSrc, 'vayuma-public-v25') === false && strpos($swSrc, 'vayuma-public-v24') === false);
 check('navigations always go to network (no authenticated HTML ever cached)', strpos($swSrc, "request.mode === 'navigate'") !== false && strpos($swSrc, 'fetch(request).catch') !== false);
 check('feedback layer precached for offline recovery pages', strpos($swSrc, 'shell-feedback.js') !== false);
 check('offline fallback document still present', is_file($appRoot . '/offline.html'));
