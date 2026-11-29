@@ -36,10 +36,12 @@ unset($_SESSION['produce_listing_success'], $_SESSION['produce_listing_notice'])
 ============================== */
 
 $sql = "
-    SELECT *
-    FROM produce_listings
-    WHERE farmer_id = ?
-    ORDER BY created_at DESC
+    SELECT pl.*,
+           (SELECT COUNT(*) FROM orders o
+             WHERE o.produce_listing_id = pl.id AND o.status = 'pending') AS pending_requests
+    FROM produce_listings pl
+    WHERE pl.farmer_id = ?
+    ORDER BY pl.created_at DESC
 ";
 
 
@@ -100,6 +102,12 @@ $result =
 .va-profile-back { display: inline-block; margin-top: var(--va-space-4); color: var(--va-primary); text-decoration: none; font-weight: var(--va-font-weight-bold); }
 .va-profile-error { background: #fde7e7; color: #a32121; padding: var(--va-space-3); border-radius: var(--va-radius-md); margin-bottom: var(--va-space-4); }
 .listing-status { display: inline-block; margin: var(--va-space-2) 0; padding: var(--va-space-1) var(--va-space-3); border-radius: var(--va-radius-full); background: var(--va-primary-light); color: var(--va-primary); }
+/* Step 5C: listing management row */
+.listing-manage { display: grid; gap: var(--va-space-3); margin-top: var(--va-space-3); border-top: 1px solid var(--va-border); padding-top: var(--va-space-3); }
+.listing-edit-form { display: grid; gap: var(--va-space-2); }
+.listing-edit-label { font-size: var(--va-font-size-xs); color: var(--va-text-secondary); display: grid; gap: 4px; }
+.listing-edit-input { width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--va-border); border-radius: var(--va-radius); font-family: inherit; font-size: var(--va-font-size-sm); background: var(--va-surface); color: var(--va-text-primary); }
+.listing-manage .remove-button { width: 100%; }
 @media (max-width: 700px) {
   .va-profile-page { padding: var(--va-space-4); }
   .va-profile-card { padding: var(--va-space-4); }
@@ -167,6 +175,9 @@ $result =
 <?php if ($listingNotice !== ''): ?>
     <div class="success" role="status"><?= htmlspecialchars($listingNotice, ENT_QUOTES, 'UTF-8') ?></div>
 <?php endif; ?>
+<?php if ($listingSuccess): ?>
+    <div class="success" role="status">Listing saved to the marketplace.</div>
+<?php endif; ?>
 
 
 <?php if ($result->num_rows > 0): ?>
@@ -198,6 +209,9 @@ $result =
 
             <p class="listing-status">
                 Status: <strong><?= htmlspecialchars(ucfirst(str_replace('_', ' ', (string)($row['status'] ?? 'unknown'))), ENT_QUOTES, 'UTF-8') ?></strong>
+                <?php if ((int)($row['pending_requests'] ?? 0) > 0): ?>
+                    · <strong><?= (int)$row['pending_requests'] ?></strong> pending request<?= (int)$row['pending_requests'] === 1 ? '' : 's' ?> awaiting your response
+                <?php endif; ?>
             </p>
 
             <div class="quantity">
@@ -299,12 +313,40 @@ $result =
             <?php endif; ?>
 
 
-            <?php if (($row['status'] ?? '') === 'available'): ?>
-            <form action="auth/remove_produce.php" method="POST" onsubmit="return confirm('Remove this produce listing from the marketplace?');">
-                <?= vayuma_csrf_field() ?>
-                <input type="hidden" name="listing_id" value="<?= (int)$row['id'] ?>">
-                <button type="submit" class="remove-button">Remove Listing</button>
-            </form>
+            <?php $mpStatus = (string)($row['status'] ?? ''); ?>
+            <?php if (in_array($mpStatus, ['available', 'paused'], true)): ?>
+            <div class="listing-manage">
+                <?php /* Step 5C: owner management — quantity/price updates, pause, reactivate. Each action is a
+                         separate guarded POST (auth/update_listing.php validates ownership, CSRF and values). */ ?>
+                <form action="auth/update_listing.php" method="POST" class="listing-edit-form">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="listing_id" value="<?= (int)$row['id'] ?>">
+                    <input type="hidden" name="action" value="update">
+                    <label class="listing-edit-label">Update quantity <input class="listing-edit-input" type="text" inputmode="decimal" name="quantity" placeholder="<?= htmlspecialchars(number_format((float)$row['quantity'], 2, '.', ''), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars((string)$row['unit'], ENT_QUOTES, 'UTF-8') ?>" maxlength="12"></label>
+                    <label class="listing-edit-label">Update price (KSh) <input class="listing-edit-input" type="text" inputmode="decimal" name="price_per_unit" placeholder="<?= htmlspecialchars(number_format((float)$row['price_per_unit'], 2, '.', ''), ENT_QUOTES, 'UTF-8') ?>" maxlength="12"></label>
+                    <button type="submit" class="remove-button" data-busy-label="Saving listing…">Save changes</button>
+                </form>
+                <?php if ($mpStatus === 'available'): ?>
+                <form action="auth/update_listing.php" method="POST">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="listing_id" value="<?= (int)$row['id'] ?>">
+                    <input type="hidden" name="action" value="pause">
+                    <button type="submit" class="remove-button" data-busy-label="Pausing…">Pause listing</button>
+                </form>
+                <form action="auth/remove_produce.php" method="POST" onsubmit="return confirm('Remove this produce listing from the marketplace?');">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="listing_id" value="<?= (int)$row['id'] ?>">
+                    <button type="submit" class="remove-button">Remove Listing</button>
+                </form>
+                <?php else: ?>
+                <form action="auth/update_listing.php" method="POST">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="listing_id" value="<?= (int)$row['id'] ?>">
+                    <input type="hidden" name="action" value="activate">
+                    <button type="submit" class="remove-button" data-busy-label="Publishing…">Reactivate on marketplace</button>
+                </form>
+                <?php endif; ?>
+            </div>
             <?php endif; ?>
 
         </div>

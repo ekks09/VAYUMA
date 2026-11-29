@@ -142,7 +142,32 @@ try {
                     name="produce_name"
                     placeholder="e.g. Maize"
                     required
+                    list="enterprise-options"
+                    aria-describedby="enterprise-options-hint"
                 >
+                <?php /* Step 5C: suggestions come from THIS farmer's real crop records only —
+                         a listing stays a commercial record; no crop state is changed by it. */
+                $enterpriseStmt = $conn->prepare('SELECT DISTINCT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? ORDER BY fc.crop_name LIMIT 50');
+                $enterpriseOptions = [];
+                if ($enterpriseStmt) {
+                    $enterpriseUserId = (int)($_SESSION['user_id'] ?? 0);
+                    $enterpriseStmt->bind_param('i', $enterpriseUserId);
+                    if ($enterpriseStmt->execute()) {
+                        $enterpriseResult = $enterpriseStmt->get_result();
+                        while ($enterpriseRow = $enterpriseResult->fetch_assoc()) {
+                            $enterpriseOptions[] = (string)$enterpriseRow['crop_name'];
+                        }
+                    }
+                    $enterpriseStmt->close();
+                }
+                if ($enterpriseOptions): ?>
+                <datalist id="enterprise-options">
+                    <?php foreach ($enterpriseOptions as $enterpriseName): ?>
+                    <option value="<?= htmlspecialchars($enterpriseName, ENT_QUOTES, 'UTF-8') ?>"></option>
+                    <?php endforeach; ?>
+                </datalist>
+                <small id="enterprise-options-hint" style="display:block;margin-top:4px;color:#69786E;font-size:12px;">Suggestions from your registered crops — you can list any produce.</small>
+                <?php endif; ?>
 
             </div>
 

@@ -23,7 +23,9 @@ $bankNotice = (string)($_SESSION['bank_notice'] ?? '');
 $bankError = (string)($_SESSION['bank_error'] ?? '');
 $deliveryError = (string)($_SESSION['delivery_error'] ?? '');
 $orderCreated = !empty($_SESSION['order_created']);
-unset($_SESSION['bank_notice'], $_SESSION['bank_error'], $_SESSION['delivery_error'], $_SESSION['order_created']);
+$orderNotice = (string)($_SESSION['order_notice'] ?? '');
+$orderError = (string)($_SESSION['order_error'] ?? '');
+unset($_SESSION['bank_notice'], $_SESSION['bank_error'], $_SESSION['delivery_error'], $_SESSION['order_created'], $_SESSION['order_notice'], $_SESSION['order_error']);
 
 if (!in_array($role, ['buyer','farmer','consumer','cooperative','manufacturer','retailer','agribusiness','input_supplier'], true)) {
     header('Location: dashboard.php');
@@ -171,6 +173,12 @@ $orders = $stmt->get_result();
 
 <?php if ($orderCreated): ?>
 <p class="success" role="status">Your produce request was sent to the farmer.</p>
+<?php endif; ?>
+<?php if ($orderNotice !== ''): ?>
+<p class="success" role="status"><?= htmlspecialchars($orderNotice, ENT_QUOTES, 'UTF-8') ?></p>
+<?php endif; ?>
+<?php if ($orderError !== ''): ?>
+<p class="va-profile-error" role="alert"><?= htmlspecialchars($orderError, ENT_QUOTES, 'UTF-8') ?></p>
 <?php endif; ?>
 <?php if ($bankNotice !== ''): ?>
 <p class="success" role="status"><?= htmlspecialchars($bankNotice, ENT_QUOTES, 'UTF-8') ?></p>
@@ -406,6 +414,12 @@ KSh
 <span style="color:#946200;font-size:13px;">
     Waiting for seller
 </span>
+
+<form action="auth/cancel_order.php" method="POST" onsubmit="return confirm('Cancel this produce request? The farmer will no longer see it as pending.');">
+    <?= vayuma_csrf_field() ?>
+    <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
+    <button type="submit" class="remove-button" data-busy-label="Cancelling…">Cancel request</button>
+</form>
 
 
 <?php elseif ($status === 'rejected'): ?>

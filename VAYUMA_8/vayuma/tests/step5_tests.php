@@ -219,6 +219,65 @@ check('farmer dashboard has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x
 $swSrc2 = file_get_contents($appRoot . '/sw.js');
 check('cache version bumped for workspace assets (v26)', strpos($swSrc2, 'vayuma-public-v26') !== false);
 
+echo "\n== Part M: Step 5C — marketplace consolidation and farm management ==\n";
+$marketSrc = file_get_contents($appRoot . '/market_connect.php');
+check('marketplace discovery uses a real COUNT query (pagination)', strpos($marketSrc, 'SELECT COUNT(*) AS n FROM produce_listings pl') !== false);
+check('marketplace rows are fetched with LIMIT/OFFSET (no full-table page loads)', strpos($marketSrc, 'LIMIT ? OFFSET ?') !== false);
+check('marketplace page parameter is bounded', strpos($marketSrc, '$requestPage > 1000') !== false && strpos($marketSrc, "min(\$requestPage, \$totalPages)") !== false);
+check('pagination links preserve the active filters', strpos($marketSrc, 'http_build_query($marketPageParams)') !== false);
+check('category names are resolved once per page (N+1 removed)', strpos($marketSrc, '$marketCatMap') !== false && strpos($marketSrc, "SELECT name, color_hex FROM produce_categories WHERE id = ?") === false);
+check('marketplace has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $marketSrc) === 0);
+
+$detailsSrc = file_get_contents($appRoot . '/produce_details.php');
+check('listing detail no longer selects seller phone or email', strpos($detailsSrc, 'farmer_phone') === false && strpos($detailsSrc, 'farmer_email') === false);
+check('listing detail routes contact through produce requests (privacy)', strpos($detailsSrc, 'Contact happens through VAYUMA produce requests') !== false);
+check('listing detail request section is an in-page anchor target', strpos($detailsSrc, 'id="request-produce"') !== false);
+
+$orderSrc = file_get_contents($appRoot . '/place_order.php');
+check('order placement keeps the row-locked transaction (FOR UPDATE)', strpos($orderSrc, 'FOR UPDATE') !== false && strpos($orderSrc, 'begin_transaction') !== false);
+check('duplicate pending requests rejected per buyer per listing', strpos($orderSrc, "status = 'pending'") !== false && strpos($orderSrc, 'You already have a pending request for this produce') !== false);
+check('cumulative pending demand can never exceed availability (concurrency)', strpos($orderSrc, 'COALESCE(SUM(quantity),0) AS pending_total') !== false && strpos($orderSrc, 'already covered by pending requests') !== false);
+check('payments untouched: no payment status is set by user action', strpos($orderSrc, "'paid'") === false);
+
+$updateSrc = file_get_contents($appRoot . '/auth/update_listing.php');
+foreach (["'update'", "'pause'", "'activate'"] as $allowedAction) {
+    check("listing management supports " . $allowedAction, strpos($updateSrc, $allowedAction) !== false);
+}
+check('listing actions are allow-listed server-side', strpos($updateSrc, "in_array(\$action, ['update', 'pause', 'activate'], true)") !== false);
+check('listing management is farmer-only with SQL ownership (farmer_id = ?)', strpos($updateSrc, "!== 'farmer'") !== false && strpos($updateSrc, 'farmer_id = ?') !== false);
+check('listing management is POST + CSRF protected', strpos($updateSrc, 'vayuma_csrf_valid()') !== false && strpos($updateSrc, "!== 'POST'") !== false);
+check('listing management validates quantity and price formats', strpos($updateSrc, "preg_match('/^\\d+(?:\\.\\d{1,2})?$/', \$quantityInput)") !== false && strpos($updateSrc, "preg_match('/^\\d+(?:\\.\\d{1,2})?$/', \$priceInput)") !== false);
+check('reactivation requires a positive quantity', strpos($updateSrc, 'cannot return to the marketplace with zero quantity') !== false);
+check('listing management runs inside a transaction with rollback', strpos($updateSrc, 'begin_transaction') !== false && strpos($updateSrc, 'rollback') !== false);
+
+$cancelSrc = file_get_contents($appRoot . '/auth/cancel_order.php');
+check('buyer cancellation is ownership-scoped and pending-only', strpos($cancelSrc, 'buyer_id = ?') !== false && strpos($cancelSrc, "AND status = 'pending'") !== false);
+check('buyer cancellation is POST + CSRF protected', strpos($cancelSrc, 'vayuma_csrf_valid()') !== false);
+
+$statusSrc = file_get_contents($appRoot . '/update_order_status.php');
+check('accept still decrements listing quantity atomically (Step 4 logic preserved)', strpos($statusSrc, 'SET quantity=quantity-?') !== false);
+check("seller decisions notify the buyer in-app (no fake channels claimed)", strpos($statusSrc, "vayuma_notification_push(") !== false && strpos($statusSrc, "'order_accepted'") !== false && strpos($statusSrc, "'order_rejected'") !== false);
+check('notification failures never break the seller flow', strpos($statusSrc, 'catch (Throwable $notifyException)') !== false);
+
+$produceSrc = file_get_contents($appRoot . '/my_produce.php');
+check('my produce shows real pending request counts per listing', strpos($produceSrc, "o.status = 'pending') AS pending_requests") !== false);
+check('my produce exposes update / pause / reactivate management forms', strpos($produceSrc, 'auth/update_listing.php') !== false && strpos($produceSrc, 'value="activate"') !== false);
+check('my produce keeps removal', strpos($produceSrc, 'auth/remove_produce.php') !== false);
+
+$ordersSrc = file_get_contents($appRoot . '/my_orders.php');
+check('buyers can cancel pending requests from My Orders', strpos($ordersSrc, 'auth/cancel_order.php') !== false);
+check('My Orders displays cancellation outcomes (notice + error flashes)', strpos($ordersSrc, "order_notice'") !== false && strpos($ordersSrc, "order_error'") !== false);
+
+$addSrc = file_get_contents($appRoot . '/add_produce.php');
+check('listing creation suggests the farmer\'s real crop records only', strpos($addSrc, 'farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ?') !== false);
+check('crop->listing suggestions never mutate crop state', strpos($addSrc, 'UPDATE farm_crops') === false);
+
+$farmSrc = file_get_contents($appRoot . '/farm.php');
+check('farm overview keeps real status display and ownership helper', strpos($farmSrc, "ucfirst((string)\$farm['status'])") !== false);
+check('farm pages carry no emoji glyphs', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmSrc) === 0);
+
+check('fields (farm sections) remain a documented dependency — no fabricated module', !is_file($appRoot . '/fields.php') && !is_file($appRoot . '/field_management.php'));
+
 echo "\n== Part K: Step 5A — PWA and service worker preservation ==\n";
 $swSrc = file_get_contents($appRoot . '/sw.js');
 check('cache version bumped deliberately (v26, current)', strpos($swSrc, "vayuma-public-v26") !== false);

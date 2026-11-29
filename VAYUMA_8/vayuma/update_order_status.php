@@ -30,7 +30,7 @@ try {
     $conn->begin_transaction();
     $transactionStarted = true;
     $stmt = $conn->prepare(
-        "SELECT o.id,o.status,o.quantity,o.produce_listing_id,
+        "SELECT o.id,o.status,o.quantity,o.buyer_id,o.produce_listing_id,
                 pl.quantity AS available_quantity,pl.status AS listing_status
          FROM orders o
          INNER JOIN produce_listings pl ON o.produce_listing_id=pl.id
@@ -81,6 +81,34 @@ try {
         ? 'The order was accepted and inventory was updated.'
         : 'The order request was declined.';
     $_SESSION['seller_order_notice_type'] = 'success';
+
+    /* Step 5C: the buyer learns the outcome in-app as well as the buyer's own
+       order page; delivery is the database row only (no channel is claimed). */
+    try {
+        require_once __DIR__ . '/lib/farm_notifications.php';
+        $buyerIdNotify = (int)$order['buyer_id'];
+        if ($status === 'accepted') {
+            vayuma_notification_push(
+                $conn,
+                $buyerIdNotify,
+                'order_accepted',
+                'Produce request #' . $orderId . ' accepted',
+                'The farmer accepted your request. Accepted orders and delivery details are in My Orders.',
+                'order_status_' . $orderId . '_accepted'
+            );
+        } else {
+            vayuma_notification_push(
+                $conn,
+                $buyerIdNotify,
+                'order_rejected',
+                'Produce request #' . $orderId . ' declined',
+                'The farmer could not accept this request. You can request other produce on the marketplace.',
+                'order_status_' . $orderId . '_rejected'
+            );
+        }
+    } catch (Throwable $notifyException) {
+        error_log('Buyer order notification unavailable: ' . $notifyException->getMessage());
+    }
 } catch (Throwable $exception) {
     error_log('VAYUMA seller order update unavailable.');
     if ($transactionStarted) {
