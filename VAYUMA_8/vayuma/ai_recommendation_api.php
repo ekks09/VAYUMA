@@ -74,6 +74,53 @@ if ($action === 'ask') {
     ], true);
 }
 
+if ($action === 'to_activity') {
+    // Convert a kept recommendation into a real, owned calendar activity.
+    // Idempotent: the recommendation's batch tag guards duplicate conversions.
+    require_once __DIR__ . '/lib/agronomy_scheduler.php';
+    $recommendationId = (int)($_POST['recommendation_id'] ?? 0);
+    $stmt = $conn->prepare('SELECT r.*, f.farm_name FROM farm_recommendations r INNER JOIN farms f ON f.id=r.farm_id WHERE r.id=? AND r.user_id=? AND r.status IN ("pending","accepted") LIMIT 1');
+    $stmt->bind_param('ii', $recommendationId, $userId);
+    $stmt->execute();
+    $recommendation = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$recommendation) {
+        reply(200, ['success' => false, 'message' => 'That suggestion was not found or was already handled.'], $wantsJson);
+    }
+    $batchTag = 'rec:' . $recommendationId;
+    $existing = $conn->prepare('SELECT id FROM farm_calendar_activities WHERE farm_id=? AND generation_batch=? LIMIT 1');
+    $existing->bind_param('is', $recommendation['farm_id'], $batchTag);
+    $existing->execute();
+    $already = $existing->get_result()->fetch_assoc();
+    $existing->close();
+    if ($already) {
+        if (!$wantsJson) { header('Location: calendar.php?view=agenda'); exit; }
+        reply(200, ['success' => true, 'message' => 'Already in your calendar.', 'pending_count' => null], true);
+    }
+    $title = mb_substr(trim((string)$recommendation['title']), 0, 180);
+    $description = mb_substr(trim((string)$recommendation['body'] . ($recommendation['suggested_action'] !== null ? "\nSuggested next step: " . $recommendation['suggested_action'] : '')), 0, 500);
+    $today = date('Y-m-d');
+    $ins = $conn->prepare('INSERT INTO farm_calendar_activities (farm_id, user_id, crop_id, activity_category, title, description, scheduled_date, priority, is_manual, generation_batch) VALUES (?,?,?,?,?,?,?,?,1,?)');
+    $ins->bind_param('iiissssss', $recommendation['farm_id'], $userId, $recommendation['crop_id'], $category = 'general', $title, $description, $today, $priority = 'normal', $batchTag);
+    $created = $ins->execute();
+    $activityId = $created ? $ins->insert_id : null;
+    $ins->close();
+    if ($created && $activityId) {
+        $evt = $conn->prepare('INSERT INTO farm_activity_events (activity_id, action, detail, actor_user_id) VALUES (?,"created",?,?)');
+        $detail = 'Converted from a recommendation.';
+        $evt->bind_param('isi', $activityId, $detail, $userId);
+        $evt->execute();
+        $evt->close();
+        $acc = $conn->prepare('UPDATE farm_recommendations SET status="accepted" WHERE id=? AND user_id=?');
+        $acc->bind_param('ii', $recommendationId, $userId);
+        $acc->execute();
+        $acc->close();
+        if (!$wantsJson) { header('Location: calendar.php?view=agenda'); exit; }
+        reply(200, ['success' => true, 'message' => 'Added to your farm calendar for today.', 'pending_count' => null], true);
+    }
+    reply(200, ['success' => false, 'message' => 'The calendar activity could not be created. Please try again.'], $wantsJson);
+}
+
 if ($action === 'accept' || $action === 'dismiss') {
     $recommendationId = (int)($_POST['recommendation_id'] ?? 0);
     $newStatus = $action === 'accept' ? 'accepted' : 'dismissed';

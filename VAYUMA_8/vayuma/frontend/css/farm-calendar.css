@@ -112,3 +112,4 @@
 .va-recs-card--actions { display: flex; gap: 8px; align-items: flex-start; }
 .va-recs-card p { margin: 6px 0 0; }
 @media (max-width: 480px) { .va-recs-fab { padding: 10px 12px; } .va-recs-fab--label { display: none; } }
+@media (min-width: 1024px) { .va-recs-fab { bottom: 24px; } }

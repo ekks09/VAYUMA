@@ -1,5 +1,5 @@
 /* Only the offline document and explicitly listed public files may be cached. */
-const CACHE = 'vayuma-public-v22';
+const CACHE = 'vayuma-public-v23';
 const ROOT = new URL('./', self.registration.scope);
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
@@ -27,6 +27,7 @@ const PUBLIC_FILES = new Map([
   ['assets/js/vayuma-language.js', 'javascript'],
   ['frontend/js/climate-guidance.js', 'javascript'],
   ['frontend/js/pwa.js', 'javascript'],
+  ['frontend/js/mobile-ui.js', 'javascript'],
   ['frontend/js/user-menu.js', 'javascript'],
   ['frontend/js/dashboard-sidebar-icons.js', 'javascript'],
   ['frontend/js/feedback.js', 'javascript'],
@@ -66,6 +67,7 @@ const PUBLIC_FILES = new Map([
   // Step 2: farmer workspace assets (public CSS/JS only).
   ['frontend/css/farm-workspace.css', 'text/css'],
   ['frontend/css/farm-calendar.css', 'text/css'],
+  ['frontend/css/mobile-app.css', 'text/css'],
   ['frontend/js/farm-workspace.js', 'javascript']
 ].map(([path, type]) => [new URL(path, ROOT).pathname, type]));
 

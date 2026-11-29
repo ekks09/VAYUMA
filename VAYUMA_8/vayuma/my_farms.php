@@ -11,6 +11,7 @@ $simpleShellOnly = true;
 $showSidebarMenu = true;
 $dashboardShell = true;
 $showNav = false;
+$mobileNav = true;
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
@@ -153,4 +154,5 @@ require_once __DIR__ . '/includes/ui_simple.php';
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 <?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

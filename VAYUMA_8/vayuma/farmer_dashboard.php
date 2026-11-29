@@ -8,6 +8,7 @@ $simpleShellOnly = true;
 $showSidebarMenu = true;
 $dashboardShell = true;
 $showNav = false;
+$mobileNav = true;
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
@@ -100,6 +101,31 @@ if ($selectedFarm) {
     } catch (Throwable $e) { /* completeness stays partial rather than lying */ }
 }
 $activities = vayuma_recent_farm_activities($conn, $userId, 8);
+
+/* Step 5 mobile dashboard: today's priorities, weather snapshot, recommendations preview. */
+require_once __DIR__ . '/lib/agronomy_scheduler.php';
+require_once __DIR__ . '/lib/weather_service.php';
+$priorities = ['due_today' => [], 'overdue' => [], 'upcoming' => []];
+$dashWeather = null;
+$dashRecs = [];
+$unread = 0;
+if (!$dbFailed && $farmId > 0) {
+    $cal = vayuma_calendar_activities($conn, $userId, $farmId, null, null, null, null, date('Y-m-d', strtotime('-30 days')), date('Y-m-d', strtotime('+7 days')), 300) ?? [];
+    foreach ($cal as $a) {
+        $st = $a['effective_status'];
+        if ($st === 'overdue') $priorities['overdue'][] = $a;
+        elseif ($st === 'due_today') $priorities['due_today'][] = $a;
+        elseif ($st === 'due_soon' || ($st === 'scheduled' && $a['scheduled_date'] <= date('Y-m-d', strtotime('+7 days')))) $priorities['upcoming'][] = $a;
+    }
+    if ($selectedFarm) $dashWeather = vayuma_weather_for_farm($conn, $selectedFarm);
+    $unread = vayuma_notifications_unread_count($conn, $userId);
+        $recsStmt = $conn->prepare('SELECT id, title, body, suggested_action, basis, confidence FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 2');
+    if ($recsStmt) {
+        $recsStmt->bind_param('i', $userId); $recsStmt->execute();
+        $dashRecs = $recsStmt->get_result()->fetch_all(MYSQLI_ASSOC); $recsStmt->close();
+    }
+}
+
 $greetName = trim($full_name) !== '' ? $full_name : 'there';
 ?>
 
@@ -139,9 +165,87 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
             <noscript><button type="submit" class="va-btn va-btn--outline va-btn--sm">Switch</button></noscript>
           </form>
           <?php endif; ?>
+          <a class="m-header--action" href="notifications.php" aria-label="Notifications<?= $unread ? ', ' . (int)$unread . ' unread' : '' ?>" title="Notifications">
+            <svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-bell"/></svg>
+            <?php if (!empty($unread)): ?><span class="m-header--badge"><?= (int)$unread ?></span><?php endif; ?>
+          </a>
           <a class="va-btn va-btn--outline va-btn--sm" href="farm_setup.php?step=identity&intent=new">+ Add another farm</a>
         </div>
       </header>
+
+      <?php if (!$dbFailed && $farms): ?>
+      <?php /* ---- Today's farm priorities (real calendar state) ---- */ ?>
+      <div class="m-sec"><h2>Today on the farm</h2><a href="calendar.php">Calendar →</a></div>
+      <div class="m-priorities">
+        <?php $priorityTotal = count($priorities['due_today']) + count($priorities['overdue']) + count($priorities['upcoming']); ?>
+        <?php if ($priorityTotal === 0): ?>
+          <p class="va-text-sm va-text-muted" style="margin:0;">Nothing is due today and nothing is overdue for this farm. A clear day — use it well.</p>
+        <?php else: ?>
+          <?php if ($priorities['overdue']): ?>
+            <a class="m-priorities--row" href="calendar.php?view=day&status=overdue">
+              <span class="m-priorities--num is-overdue"><?= count($priorities['overdue']) ?></span>
+              <span><strong>Overdue activit<?= count($priorities['overdue']) === 1 ? 'y' : 'ies' ?></strong><span>Planned earlier and still open — review and update them.</span></span>
+            </a>
+          <?php endif; ?>
+          <?php if ($priorities['due_today']): ?>
+            <a class="m-priorities--row" href="calendar.php?view=day&date=<?= date('Y-m-d') ?>">
+              <span class="m-priorities--num is-due"><?= count($priorities['due_today']) ?></span>
+              <span><strong>Due today</strong><span><?= h((string)$priorities['due_today'][0]['title']) ?><?= count($priorities['due_today']) > 1 ? ' and ' . (count($priorities['due_today']) - 1) . ' more' : '' ?></span></span>
+            </a>
+          <?php endif; ?>
+          <?php if ($priorities['upcoming']): ?>
+            <a class="m-priorities--row" href="calendar.php?view=agenda">
+              <span class="m-priorities--num is-upcoming"><?= count($priorities['upcoming']) ?></span>
+              <span><strong>Coming up (7 days)</strong><span>Next: <?= h((string)$priorities['upcoming'][0]['title']) ?> on <?= h(date('j M', strtotime((string)$priorities['upcoming'][0]['scheduled_date']))) ?></span></span>
+            </a>
+          <?php endif; ?>
+        <?php endif; ?>
+      </div>
+
+      <?php /* ---- Weather snapshot (real forecast; precision labelled) ---- */ ?>
+      <div class="m-sec"><h2>Weather for planning</h2><a href="weather.php">Full forecast →</a></div>
+      <?php if ($dashWeather && in_array($dashWeather['status'] ?? '', ['ok', 'stale'], true)): ?>
+        <div class="m-weather">
+          <div class="m-weather--now">
+            <span class="m-weather--temp"><?= $dashWeather['current']['temperature'] !== null ? (int)round($dashWeather['current']['temperature']) . '°' : '—' ?></span>
+            <span class="va-text-sm" style="color:rgba(255,255,255,.9);">Now at <?= h((string)$dashWeather['label']) ?></span>
+          </div>
+          <?php if (!empty($dashWeather['approximate_location'])): ?>
+            <span class="m-weather--approx">Approximate — county centre, not exact farm weather</span>
+          <?php endif; ?>
+          <div class="m-weather--meta">
+            <?php $d0 = $dashWeather['days'][0] ?? null; ?>
+            <?php if ($d0): ?>
+              <span>Rain today: <?= $d0['rain_probability'] !== null ? (int)$d0['rain_probability'] . '%' : '—' ?> (<?= $d0['rain_mm'] !== null ? (string)round($d0['rain_mm'], 1) . ' mm' : '—' ?>)</span>
+              <span>High <?= $d0['t_max'] !== null ? (int)round($d0['t_max']) . '°' : '—' ?> / Low <?= $d0['t_min'] !== null ? (int)round($d0['t_min']) . '°' : '—' ?></span>
+              <?php if ($d0['wind_max'] !== null): ?><span>Wind up to <?= (int)round($d0['wind_max']) ?> km/h</span><?php endif; ?>
+            <?php endif; ?>
+          </div>
+          <p class="m-weather--note"><?= $dashWeather['status'] === 'stale' ? 'Cached forecast (latest refresh failed) · ' : '' ?>Retrieved <?= h(substr((string)$dashWeather['fetched_at'], 0, 16)) ?> · <?= h((string)$dashWeather['attribution']) ?></p>
+        </div>
+      <?php else: ?>
+        <div class="m-priorities"><p class="va-text-sm va-text-muted" style="margin:0;">Weather is not available for this farm right now — your calendar and records are unaffected. Save exact coordinates in Farm Profile for farm-level weather.</p></div>
+      <?php endif; ?>
+
+      <?php /* ---- Contextual intelligence preview (real recommendations) ---- */ ?>
+      <?php if ($dashRecs): ?>
+      <div class="m-sec"><h2>For your attention</h2><a href="intelligence.php">All suggestions →</a></div>
+      <div style="display:grid;gap:10px;">
+        <?php foreach ($dashRecs as $dashRec): ?>
+          <div class="m-intel-card">
+            <span class="fc-chip <?= $dashRec['basis'] === 'ai_rag' ? 'fc-chip--ai' : 'fc-chip--weather' ?>"><?= $dashRec['basis'] === 'ai_rag' ? 'AI advisory (unverified)' : 'Weather check' ?></span>
+            <strong class="va-text-sm"><?= h((string)$dashRec['title']) ?></strong>
+            <p class="va-text-sm" style="margin:0;"><?= h(mb_substr((string)$dashRec['body'], 0, 160)) ?><?= mb_strlen((string)$dashRec['body']) > 160 ? '…' : '' ?></p>
+            <?php if ($dashRec['suggested_action']): ?><p class="va-text-xs va-text-muted" style="margin:0;">Next: <?= h((string)$dashRec['suggested_action']) ?></p><?php endif; ?>
+            <div class="m-intel-card--actions">
+              <a class="va-btn va-btn--primary va-btn--sm" href="intelligence.php#insights">Open</a>
+              <a class="va-btn va-btn--outline va-btn--sm" href="calendar.php?recs=1#va-recs-section">Suggestions drawer</a>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+      <?php endif; ?>
 
       <?php if ($dbFailed): ?>
         <div class="fw-errorbox va-mb-6" role="alert">
@@ -336,4 +440,5 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 <?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

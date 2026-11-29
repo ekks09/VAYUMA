@@ -6,8 +6,8 @@
   "start_url": "./start.php",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#144e32",
-  "theme_color": "#144e32",
+  "background_color": "#F4F8F5",
+  "theme_color": "#087D42",
   "icons": [
     {
       "src": "assets/images/brand/app-icon-192.png?v=brand-2",

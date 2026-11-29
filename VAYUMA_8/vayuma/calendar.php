@@ -13,10 +13,12 @@ $simpleShellOnly = true;
 $showSidebarMenu = true;
 $dashboardShell = true;
 $showNav = false;
+$mobileNav = true;
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
+require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/agronomy_scheduler.php';
 require_once __DIR__ . '/lib/agronomy_knowledge.php';
 require_once __DIR__ . '/lib/weather_service.php';
@@ -528,6 +530,27 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </section>
 
         <section class="fc-panel" aria-label="Calendar">
+          <?php if ($view === 'day'): ?>
+          <?php /* Mobile-first date strip: tap a day to move the agenda. Dots show real activity presence. */ ?>
+          <div class="m-datestrip" role="navigation" aria-label="Pick a day">
+            <?php
+            $stripCounts = [];
+            foreach ($activities as $stripActivity) { $stripCounts[$stripActivity['scheduled_date']] = ($stripCounts[$stripActivity['scheduled_date']] ?? 0) + 1; }
+            $overdueCountForStrip = count($overdue);
+            for ($i = -3; $i <= 3; $i++):
+              $stripDate = date('Y-m-d', strtotime($anchorDate . ' ' . ($i >= 0 ? '+' . $i : $i) . ' days'));
+              $stripHasActivities = ($stripDate === $today && $overdueCountForStrip > 0);
+              $stripIsSelected = $stripDate === $anchorDate;
+            ?>
+              <a href="<?= h(vayuma_cal_query(['date' => $stripDate, 'view' => 'day', 'activity' => null])) ?>" class="<?= $stripIsSelected ? 'is-selected' : '' ?><?= $stripDate === $today ? ' is-today' : '' ?>">
+                <span class="m-dow"><?= h(date('D', strtotime($stripDate))) ?></span>
+                <span class="m-dom"><?= (int)date('j', strtotime($stripDate)) ?></span>
+                <span class="m-dot <?= $stripIsSelected && $stripHasActivities ? 'has-overdue' : '' ?>" aria-hidden="true"></span>
+                <span class="sr-only"><?= h(date('j F Y', strtotime($stripDate))) ?></span>
+              </a>
+            <?php endfor; ?>
+          </div>
+          <?php endif; ?>
           <div class="fc-toolbar">
             <div class="fc-toolbar--nav" role="navigation" aria-label="Calendar navigation">
               <?php
@@ -550,6 +573,12 @@ require_once __DIR__ . '/includes/ui_simple.php';
             </div>
           </div>
 
+          <?php $fcActiveFilters = ($farmFilter !== null ? 1 : 0) + ($categoryFilter !== '' ? 1 : 0) + ($statusFilter !== '' ? 1 : 0) + ($search !== '' ? 1 : 0); ?>
+          <details class="m-sheet">
+            <summary aria-label="Open calendar filters">Filters<?= $fcActiveFilters ? ' (' . $fcActiveFilters . ')' : '' ?></summary>
+            <div class="m-sheet--panel">
+              <div class="m-sheet--grab" aria-hidden="true"></div>
+              <div class="m-sheet--head"><h3>Filter activities</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>Done</button></div>
           <form method="get" action="calendar.php" class="fc-filters">
             <input type="hidden" name="view" value="<?= h($view) ?>">
             <input type="hidden" name="date" value="<?= h($anchorDate) ?>">
@@ -576,9 +605,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
             </select>
             <label class="sr-only" for="fc-f-q">Search activities</label>
             <input id="fc-f-q" type="search" name="q" value="<?= h($search) ?>" placeholder="Search activities…" maxlength="80">
-            <button type="submit" class="va-btn va-btn--outline va-btn--sm">Apply</button>
-            <a class="va-btn va-btn--outline va-btn--sm" href="<?= h(vayuma_cal_query(['q' => null, 'category' => null, 'status' => null, 'crop' => null, 'farm' => null])) ?>">Clear</a>
+            <button type="submit" class="va-btn va-btn--primary va-btn--sm">Apply filters</button>
+            <a class="va-btn va-btn--outline va-btn--sm" href="<?= h(vayuma_cal_query(['q' => null, 'category' => null, 'status' => null, 'crop' => null, 'farm' => null])) ?>">Clear all</a>
           </form>
+            </div>
+          </details>
 
           <?php if ($view === 'month'): ?>
             <div class="fc-month" role="grid" aria-label="<?= h($heading) ?> calendar">
@@ -708,4 +739,5 @@ require_once __DIR__ . '/includes/ui_simple.php';
   </div>
 </main>
 <?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

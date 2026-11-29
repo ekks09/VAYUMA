@@ -16,7 +16,7 @@
   setTimeout(finish, 6000);
 })();
 </script>
-<meta name="theme-color" content="#144e32">
+<meta name="theme-color" content="#087D42">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
