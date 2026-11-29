@@ -147,6 +147,26 @@ details.m-sheet[open] > summary::before { content: ""; position: fixed; inset: 0
 /* ---------------- FAB above the bottom nav ---------------- */
 .m-fab-slot { position: fixed; right: 14px; bottom: calc(var(--m-nav-height) + env(safe-area-inset-bottom) + 18px); z-index: 65; }
 
+/* ---------------- Bottom nav with More sheet (Step 5) ---------------- */
+.m-nav--six { grid-template-columns: repeat(6, 1fr); }
+.m-nav--six a, .m-nav--six .m-nav--more > summary { font-size: 10px; }
+.m-nav--more { position: static; }
+.m-nav--more > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; min-height: 48px; border-radius: 13px; color: var(--va-text-secondary, #69786E); font-size: 11px; font-weight: 600; justify-content: center; }
+.m-nav--more > summary::-webkit-details-marker { display: none; }
+.m-nav--more > summary .va-icon { width: 22px; height: 22px; }
+.m-nav--more[open] > summary { background: var(--va-primary-light, #E5F5E9); color: var(--va-primary-dark, #0F5132); }
+.m-more-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.m-more-list a { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--va-border, #dce8dd); border-radius: 12px; text-decoration: none; color: var(--va-text-primary, #173D2A); font-size: 13.5px; font-weight: 600; }
+.m-more-list a .va-icon { width: 20px; height: 20px; flex: 0 0 auto; color: var(--va-primary, #087D42); }
+.m-more-list a:focus-visible { outline: 3px solid var(--va-border-focus, #087d42); outline-offset: 2px; }
+
+/* ---------------- Workspace subnav: horizontal scroll on phones ---------------- */
+@media (max-width: 767px) {
+  .va-main--content .fw-subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+  .va-main--content .fw-subnav::-webkit-scrollbar { display: none; }
+  .va-main--content .fw-subnav a { white-space: nowrap; flex: 0 0 auto; }
+}
+
 /* ---------------- Desktop: hide mobile-only chrome ---------------- */
 @media (min-width: 1024px) {
   .m-nav { display: none; }

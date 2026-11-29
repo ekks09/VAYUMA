@@ -13,8 +13,9 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
     $stmt = $conn->prepare('INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, title, body, dedupe_key) VALUES (?,?,?,?,?,?,?,?)');
     if (!$stmt) return false;
     $stmt->bind_param('iiiissss', $userId, $farmId, $activityId, $recommendationId, $type, $title, $body, $dedupeKey);
-    $created = $stmt->affected_rows === 1;
-    $ok = $stmt->execute() && ($created || $stmt->affected_rows === 1);
+    // affected_rows is only meaningful AFTER execute(): true = newly inserted,
+    // false = the dedupe key already existed (safe to rerun).
+    $ok = $stmt->execute() && $stmt->affected_rows === 1;
     $stmt->close();
     return $ok;
 }

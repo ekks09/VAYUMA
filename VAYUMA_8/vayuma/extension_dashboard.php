@@ -45,8 +45,8 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="frontend/css/dashboard-shell.css">
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-7">
-</head>
-<body class="va-extension-dashboard">
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=2"></head>
+<body class="m-has-nav va-extension-dashboard">
 <div class="va-dash-layout">
 <div class="va-sidebar-overlay" id="vaSidebarOverlay"></div>
 <aside class="va-dash-sidebar" id="vaDashSidebar" aria-label="Extension dashboard navigation">
@@ -123,4 +123,6 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
 </div>
 <script src="assets/js/vayuma-language.js" defer></script>
 <script src="frontend/js/vayuma-ui.js" defer></script>
+<?php $activePage = basename($_SERVER['PHP_SELF']); require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
+<script src="frontend/js/mobile-ui.js?v=2" defer></script>
 </body></html>

@@ -91,6 +91,7 @@ $stmt->close();
 
 } catch (Throwable $e) { error_log('Buyer orders unavailable: '.$e->getMessage()); $recentOrders=[]; $ordersAvailable=false; }
 
+$mobileNav = true;
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 
@@ -305,6 +306,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
   </div>
 </main>
 
+<?php require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
 
 <?php

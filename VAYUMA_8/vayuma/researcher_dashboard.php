@@ -51,9 +51,9 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
 
-</head>
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=2"></head>
 
-<body>
+<body class="m-has-nav">
 <div class="va-dash-layout">
 
 
@@ -308,5 +308,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 <script src="frontend/js/vayuma-ui.js" defer></script>
 <script src="assets/js/vayuma-language.js" defer></script>
+<?php $activePage = basename($_SERVER['PHP_SELF']); require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
+<script src="frontend/js/mobile-ui.js?v=2" defer></script>
 </body>
 </html>

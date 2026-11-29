@@ -34,7 +34,7 @@ $platformHomeUrl = $platformHomeUrl ?? vayuma_platform_home_route();
 <link rel="stylesheet" href="frontend/css/layout.css?v=mobile-header-2">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <?php if (!empty($dashboardShell)): ?><link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6"><?php endif; ?>
-<?php if (!empty($mobileNav)): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=1"><?php endif; ?>
+<?php if (!empty($mobileNav)): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=2"><?php endif; ?>
 </head>
 <body class="va-page<?= !empty($dashboardShell) ? ' va-simple-dashboard' : '' ?><?= !empty($mobileNav) ? ' m-has-nav' : '' ?>">
   <!-- Skip to content link for keyboard users -->
