@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($title === '' || $content === '' || !in_array($status, VAYUMA_KNOWLEDGE_STATUSES, true)) {
             $_SESSION['agro_admin_flash_error'] = 'A title, structured content and a valid verification status are required.';
         } else {
-            $stmt = $conn->prepare('INSERT INTO agro_knowledge_records (slug, title, category, crop_name, crop_category, growth_stage, content, recommendation, prerequisites, warnings, source_institution, source_document, source_url, source_date, verification_status, version, created_by, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            $stmt = $conn->prepare('INSERT INTO agro_knowledge_records (slug, title, category, crop_name, crop_category, growth_stage, content, recommendation, prerequisites, warnings, source_institution, source_document, source_url, source_date, source_publication_date, geographic_scope, verification_status, version, created_by, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         if ($stmt) {
             $category = (string)($_POST['category'] ?? 'general');
                 $cropName = trim((string)($_POST['crop_name'] ?? '')) ?: null;
@@ -72,8 +72,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $document = trim((string)($_POST['source_document'] ?? '')) ?: null;
                 $url = trim((string)($_POST['source_url'] ?? '')) ?: null;
                 $date = trim((string)($_POST['source_date'] ?? '')) ?: null;
+                // Milestone 7.4 provenance metadata (optional, validated shape).
+                $publicationDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)($_POST['source_publication_date'] ?? ''))) ? trim((string)$_POST['source_publication_date']) : null;
+                $geographicScope = mb_substr(trim((string)($_POST['geographic_scope'] ?? '')), 0, 120) ?: null;
                 $one = 1;
-                $stmt->bind_param('sssssssssssssssiii', $slug, $title, $category, $cropName, $cropCategory, $growthStage, $content, $recommendation, $prerequisites, $warnings, $institution, $document, $url, $date, $status, $one, $userId, $userId);
+                $stmt->bind_param('ssssssssssssssssiiii', $slug, $title, $category, $cropName, $cropCategory, $growthStage, $content, $recommendation, $prerequisites, $warnings, $institution, $document, $url, $date, $publicationDate, $geographicScope, $status, $one, $userId, $userId);
                 $created = $stmt->execute();
                 $_SESSION[$created ? 'agro_admin_flash' : 'agro_admin_flash_error'] = $created ? 'Knowledge record created.' : 'The record could not be saved (duplicate slug?).';
                 $stmt->close();
@@ -104,6 +107,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'warnings' => trim((string)($_POST['warnings'] ?? '')) ?: null,
                 'verification_status' => $status,
                 'is_active' => isset($_POST['is_active']) ? 1 : 0,
+                'source_publication_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)($_POST['source_publication_date'] ?? ''))) ? trim((string)$_POST['source_publication_date']) : null,
+                'geographic_scope' => mb_substr(trim((string)($_POST['geographic_scope'] ?? '')), 0, 120) ?: null,
             ];
             $ok = vayuma_knowledge_update($conn, $recordId, $fields, $userId, 'Admin edit from knowledge console.');
             $_SESSION[$ok ? 'agro_admin_flash' : 'agro_admin_flash_error'] = $ok ? 'Record updated; previous version archived in history.' : 'The update could not be saved.';
@@ -126,6 +131,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'source_document' => trim((string)($_POST['source_document'] ?? '')),
             'source_url' => trim((string)($_POST['source_url'] ?? '')) ?: null,
             'source_date' => trim((string)($_POST['source_date'] ?? '')) ?: null,
+            'source_publication_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)($_POST['source_publication_date'] ?? ''))) ? trim((string)$_POST['source_publication_date']) : null,
+            'geographic_scope' => mb_substr(trim((string)($_POST['geographic_scope'] ?? '')), 0, 120) ?: null,
             'crop_name' => trim((string)($_POST['crop_name'] ?? '')) ?: null,
             'category' => (string)($_POST['category'] ?? 'general'),
         ];
@@ -197,6 +204,10 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <a class="va-btn va-btn--outline va-btn--sm" href="admin_agro_knowledge.php">Clear</a>
         </form>
 
+        <div class="va-toast va-toast--success" role="note" style="margin:10px 0;">
+          <div class="va-toast--msg">Ingestion governance: knowledge enters VAYUMA only through manual, reviewed entry on this page — there is no automatic scraping or fetching of external sources. KALRO, FAO, KMD, CABI and WorldVeg material must have its terms checked before ingestion; see <a href="docs/ai_knowledge_ingestion_governance.md">docs/ai_knowledge_ingestion_governance.md</a>. Publication date and geographic scope are provenance metadata — record them when the source states them, never guess.</div>
+        </div>
+
         <div class="va-table-scroll" tabindex="0" role="region" aria-label="Knowledge records, scroll horizontally"><table class="va-table">
           <thead><tr><th>Title</th><th>Crop</th><th>Category</th><th>Status</th><th>Version</th><th>Updated</th><th></th></tr></thead>
           <tbody>
@@ -242,8 +253,10 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <label class="fc-form-full">Content <textarea name="content" rows="6" required style="width:100%;"><?= h((string)$openRecord['content']) ?></textarea></label>
               <label class="fc-form-full">Recommendation <textarea name="recommendation" rows="2" style="width:100%;"><?= h((string)($openRecord['recommendation'] ?? '')) ?></textarea></label>
               <label class="fc-form-full">Warnings <textarea name="warnings" rows="2" style="width:100%;"><?= h((string)($openRecord['warnings'] ?? '')) ?></textarea></label>
+            <label>Publication date (source material) <input type="date" name="source_publication_date" value="<?= h((string)($openRecord['source_publication_date'] ?? '')) ?>"></label>
+            <label>Geographic scope <input type="text" name="geographic_scope" maxlength="120" placeholder="e.g. Kenya — highland maize" value="<?= h((string)($openRecord['geographic_scope'] ?? '')) ?>"></label>
             </div>
-            <p class="va-text-xs va-text-muted">Source: <?= h((string)$openRecord['source_institution']) ?><?= $openRecord['source_document'] ? ' · ' . h((string)$openRecord['source_document']) : '' ?><?= $openRecord['source_url'] ? ' · ' . h((string)$openRecord['source_url']) : '' ?></p>
+            <p class="va-text-xs va-text-muted">Source: <?= h((string)$openRecord['source_institution']) ?><?= $openRecord['source_document'] ? ' · ' . h((string)$openRecord['source_document']) : '' ?><?= $openRecord['source_url'] ? ' · ' . h((string)$openRecord['source_url']) : '' ?><?= !empty($openRecord['source_publication_date']) ? ' · published ' . h((string)$openRecord['source_publication_date']) : ' · publication date not recorded' ?><?= !empty($openRecord['geographic_scope']) ? ' · applies to ' . h((string)$openRecord['geographic_scope']) : '' ?></p>
             <button type="submit" class="va-btn va-btn--primary">Save new version</button>
           </form>
           <?php if ($revisions): ?>
@@ -280,6 +293,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <label>Source document <input type="text" name="source_document" maxlength="200"></label>
             <label>Source URL <input type="url" name="source_url" maxlength="300"></label>
             <label>Source date <input type="date" name="source_date"></label>
+            <label>Publication date (source material) <input type="date" name="source_publication_date"></label>
+            <label>Geographic scope <input type="text" name="geographic_scope" maxlength="120" placeholder="e.g. Kenya — arid and semi-arid lands"></label>
             <label class="fc-form-full">Content <textarea name="content" rows="5" required style="width:100%;"></textarea></label>
             <label class="fc-form-full">Recommendation <textarea name="recommendation" rows="2" style="width:100%;"></textarea></label>
             <label class="fc-form-full">Warnings / exceptions <textarea name="warnings" rows="2" style="width:100%;"></textarea></label>
@@ -298,6 +313,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <label>Source document * <input type="text" name="source_document" maxlength="200" required></label>
             <label>Source URL <input type="url" name="source_url" maxlength="300"></label>
             <label>Source date <input type="date" name="source_date"></label>
+            <label>Publication date (source material) <input type="date" name="source_publication_date"></label>
+            <label>Geographic scope <input type="text" name="geographic_scope" maxlength="120"></label>
             <label>Crop name <input type="text" name="crop_name" maxlength="120"></label>
             <label>Category
               <select name="category"><?php foreach ($categories as $catKey): ?><option value="<?= h($catKey) ?>"><?= h(str_replace('_', ' ', $catKey)) ?></option><?php endforeach; ?></select>

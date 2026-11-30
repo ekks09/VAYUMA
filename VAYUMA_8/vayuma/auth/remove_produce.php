@@ -43,6 +43,10 @@ try {
     $stmt->execute();
     $removed = $stmt->affected_rows === 1;
     $stmt->close();
+    if ($removed) {
+        require_once __DIR__ . '/../lib/ai/events.php';
+        vayuma_ai_event_publish($conn, 'listing_removed', $farmerId, 'produce_listing', $listingId, []);
+    }
 } catch (mysqli_sql_exception $exception) {
     error_log('Produce listing removal failed: ' . $exception->getMessage());
     vayuma_redirect_to_my_produce('The listing could not be removed right now. Please try again.');

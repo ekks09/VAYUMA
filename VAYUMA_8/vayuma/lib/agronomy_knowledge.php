@@ -113,7 +113,10 @@ function vayuma_knowledge_snapshot($conn, int $recordId, ?int $actorId, string $
 /** Admin update that preserves version history. */
 function vayuma_knowledge_update($conn, int $recordId, array $fields, ?int $actorId, string $note): bool
 {
-    $allowed = ['title', 'category', 'crop_name', 'crop_category', 'growth_stage', 'agroecological_context', 'content', 'recommendation', 'prerequisites', 'warnings', 'source_institution', 'source_document', 'source_url', 'source_date', 'verification_status', 'is_active'];
+    // Phase 7 Milestone 7.4: source_publication_date (DATE) and
+    // geographic_scope (applicability, e.g. "Kenya — highlands") enrich the
+    // provenance shown to administrators and the AI retrieval payload.
+    $allowed = ['title', 'category', 'crop_name', 'crop_category', 'growth_stage', 'agroecological_context', 'content', 'recommendation', 'prerequisites', 'warnings', 'source_institution', 'source_document', 'source_url', 'source_date', 'source_publication_date', 'geographic_scope', 'verification_status', 'is_active'];
     $sets = [];
     $types = '';
     $params = [];
@@ -157,7 +160,7 @@ function vayuma_knowledge_ingest_sections($conn, array $sections, array $meta, ?
         if ($title === '' || $content === '') continue;
         $i++;
         $slug = mb_substr($baseSlug, 0, 80) . '-' . $stamp . '-' . $i;
-        $stmt = $conn->prepare('INSERT IGNORE INTO agro_knowledge_records (slug, title, category, crop_name, crop_category, growth_stage, content, recommendation, source_institution, source_document, source_url, source_date, verification_status, version, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)');
+        $stmt = $conn->prepare('INSERT IGNORE INTO agro_knowledge_records (slug, title, category, crop_name, crop_category, growth_stage, content, recommendation, source_institution, source_document, source_url, source_date, source_publication_date, geographic_scope, verification_status, version, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)');
         if (!$stmt) break;
         $category = (string)($meta['category'] ?? 'general');
         $cropName = ($meta['crop_name'] ?? null) !== null ? (string)$meta['crop_name'] : null;
@@ -168,7 +171,9 @@ function vayuma_knowledge_ingest_sections($conn, array $sections, array $meta, ?
         $document = (string)($meta['source_document'] ?? '');
         $url = ($meta['source_url'] ?? null) !== null ? (string)$meta['source_url'] : null;
         $date = ($meta['source_date'] ?? null) !== null ? (string)$meta['source_date'] : null;
-        $stmt->bind_param('sssssssssssssi', $slug, $title, $category, $cropName, $cropCategory, $growthStage, $content, $recommendation, $institution, $document, $url, $date, $status = 'pending_review', $actorId);
+        $publicationDate = ($meta['source_publication_date'] ?? null) !== null ? (string)$meta['source_publication_date'] : null;
+        $geographicScope = ($meta['geographic_scope'] ?? null) !== null ? (string)$meta['geographic_scope'] : null;
+        $stmt->bind_param('ssssssssssssssssi', $slug, $title, $category, $cropName, $cropCategory, $growthStage, $content, $recommendation, $institution, $document, $url, $date, $publicationDate, $geographicScope, $status = 'pending_review', $actorId);
         if ($stmt->execute()) $created++;
         $stmt->close();
     }

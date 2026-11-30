@@ -128,9 +128,9 @@ $stmt->close();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1, interactive-widget=resizes-content">
 <title>Category Management | VAYUMA TRIX Admin</title>
-<link rel="stylesheet" href="frontend/css/tokens.css">
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <style>

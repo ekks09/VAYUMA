@@ -88,9 +88,9 @@ $orders = $stmt->get_result();
 
 <title>My Orders | VAYUMA TRIX</title>
 
-<link rel="stylesheet" href="frontend/css/tokens.css">
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <style>

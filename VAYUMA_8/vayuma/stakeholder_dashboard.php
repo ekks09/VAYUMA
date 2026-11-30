@@ -64,9 +64,9 @@ $full_name = $_SESSION["full_name"] ?? "Member";
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title><?php echo htmlspecialchars($role_name, ENT_QUOTES, "UTF-8"); ?> Dashboard | VAYUMA TRIX</title>
-    <link rel="stylesheet" href="frontend/css/tokens.css">
+    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="frontend/css/dashboard-shell.css">

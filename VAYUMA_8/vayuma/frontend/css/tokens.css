@@ -11,6 +11,14 @@
   --va-primary-light: #EBF5F0;
   --va-secondary: #176b3a;
   --va-accent: #e2b93b;
+  --va-accent-dark: #c9a22e;
+
+  /* ── Premium layer ──
+     Balanced on the brand palette: a deep brand-green gradient for hero
+     surfaces, gold reserved for commercial/celebratory moments, and a
+     stronger elevation shadow for premium cards. */
+  --va-premium-gradient: linear-gradient(135deg, #063B24 0%, #066A36 52%, #087D42 100%);
+  --va-shadow-premium: 0 18px 48px rgba(6, 59, 36, 0.22);
   --va-surface-hover: #fbfefc;
 
   /* Surfaces */
@@ -138,8 +146,26 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Step: color balance — text links are a distinct darker green with an
+   underline, never the same flat green as filled buttons. */
 a {
-  color: var(--va-primary);
+  color: var(--va-green-dark, #066A36);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(6, 106, 54, 0.35);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: #173D2A;
+  text-decoration-color: rgba(23, 61, 42, 0.6);
+}
+
+/* Buttons and chip-like components opt out of the text-link underline. */
+.va-btn,
+.va-status,
+.va-badge,
+.va-chip {
   text-decoration: none;
 }
 
@@ -256,6 +282,28 @@ img {
 
 .va-btn--outline:hover {
   background: var(--va-primary-light);
+}
+
+/* Gold accent: celebratory/commercial moments (trials, claim actions). */
+.va-btn--accent {
+  background: var(--va-accent, #E2B93B);
+  color: #173D2A;
+}
+
+.va-btn--accent:hover {
+  background: var(--va-accent-dark, #C9A22E);
+}
+
+/* Neutral tertiary: navigation-level actions that must not compete with
+   primary green CTAs. */
+.va-btn--neutral {
+  background: var(--va-bg, #F4F8F5);
+  color: var(--va-text-primary, #173D2A);
+  border: 1px solid var(--va-border, #DCE8DD);
+}
+
+.va-btn--neutral:hover {
+  background: #EDF3EE;
 }
 
 .va-btn--ghost {

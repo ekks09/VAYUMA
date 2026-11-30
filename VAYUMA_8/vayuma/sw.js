@@ -1,5 +1,5 @@
 /* Only the offline document and explicitly listed public files may be cached. */
-const CACHE = 'vayuma-public-v26';
+const CACHE = 'vayuma-public-v30';
 const ROOT = new URL('./', self.registration.scope);
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
@@ -33,6 +33,7 @@ const PUBLIC_FILES = new Map([
   ['frontend/js/feedback.js', 'javascript'],
   ['frontend/js/shell-feedback.js', 'javascript'],
   ['frontend/js/ai-chat.js', 'javascript'],
+  ['frontend/css/elevate.css', 'text/css'],
   ['assets/js/onboarding-workspace.js', 'javascript'],
   ['frontend/css/onboarding.css', 'text/css'],
   ['frontend/js/profile-photo.js', 'javascript'],
@@ -80,6 +81,9 @@ self.addEventListener('install', event => {
       throw new Error('Offline document unavailable');
     }
     await (await caches.open(CACHE)).put(OFFLINE, response);
+    // Research-backed PWA fix: activate new workers immediately so members
+    // are never stuck on a stale shell after an update.
+    await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', event => {
@@ -95,6 +99,11 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== ROOT.origin) return;
+  // Phase 7 Milestone 7.6: AI endpoints, the admin AI dashboard and the
+  // notification centre are never intercepted — they are fetched live by the
+  // browser and can never enter (or be served from) any cache. POST requests
+  // are already excluded above, so no authenticated write is ever cached.
+  if (/\/(?:ai_[a-z_]+\.php|admin_ai_[a-z_]+\.php|notifications\.php)$/.test(url.pathname)) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match(OFFLINE) || Response.error()));
     return;

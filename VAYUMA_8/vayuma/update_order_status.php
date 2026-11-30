@@ -84,6 +84,15 @@ try {
 
     /* Step 5C: the buyer learns the outcome in-app as well as the buyer's own
        order page; delivery is the database row only (no channel is claimed). */
+    require_once __DIR__ . '/lib/ai/events.php';
+    vayuma_ai_event_publish(
+        $conn,
+        $status === 'accepted' ? 'order_accepted' : 'order_rejected',
+        $sellerId,
+        'orders',
+        $orderId,
+        ['buyer_id' => (int)$order['buyer_id'], 'listing_id' => (int)$order['produce_listing_id']]
+    );
     try {
         require_once __DIR__ . '/lib/farm_notifications.php';
         $buyerIdNotify = (int)$order['buyer_id'];

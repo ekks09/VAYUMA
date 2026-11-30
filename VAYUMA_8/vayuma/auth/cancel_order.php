@@ -47,6 +47,8 @@ try {
     $cancelled = $stmt->affected_rows === 1;
     $stmt->close();
     if ($cancelled) {
+        require_once __DIR__ . '/../lib/ai/events.php';
+        vayuma_ai_event_publish($conn, 'order_cancelled', $buyerId, 'orders', $orderId, []);
         $_SESSION['order_notice'] = 'Request #' . $orderId . ' was cancelled. It no longer counts against the listing availability.';
         header('Location: ../my_orders.php');
     } else {

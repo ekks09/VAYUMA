@@ -30,11 +30,12 @@ $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'gen
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title><?= htmlspecialchars($pageTitle) ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="frontend/css/tokens.css?v=20261110">
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261120-subscription-nav">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css?v=mobile-header-2">
 <link rel="stylesheet" href="frontend/css/pages.css">
+<link rel="stylesheet" href="frontend/css/elevate.css?v=3">
 <?php if (!empty($dashboardShell)): ?><link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6"><?php endif; ?>
 <?php if (!empty($mobileNav)): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"><?php endif; ?>
 </head>

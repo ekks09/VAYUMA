@@ -51,9 +51,9 @@ $email = $_SESSION['email'] ?? '';
 
     <title>Farmer Profile | VAYUMA TRIX</title>
 
-    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261110">
+    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261110">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="frontend/css/profile_forms.css?v=20261120-2">
@@ -156,8 +156,8 @@ $email = $_SESSION['email'] ?? '';
             <div class="va-profile-form-grid">
                 <div class="va-profile-form-group">
                     <label class="va-profile-label-field" for="farmer-id">National ID number</label>
-                    <input class="va-profile-input" id="farmer-id" name="farmer_id" type="text" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, '')" <?= $hasSavedFarmerId ? '' : 'required' ?>>
-                    <small class="va-profile-hint"><?= $hasSavedFarmerId ? 'An ID is already recorded. Leave blank to keep it, or type a replacement.' : 'Type the digits only, e.g. 8 digits. Spaces or dashes are removed automatically. No ID photo or scan is needed.' ?></small>
+                    <input class="va-profile-input" id="farmer-id" name="farmer_id" type="text" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                    <small class="va-profile-hint"><?= $hasSavedFarmerId ? 'An ID is already recorded. Leave blank to keep it, or type a replacement.' : 'Optional — used for identity features. Type the digits only; spaces or dashes are removed automatically. You can also add it later. No ID photo or scan is needed.' ?></small>
                 </div>
                 <div class="va-profile-form-group">
 

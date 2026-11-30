@@ -15,7 +15,7 @@ html.va-pwa-loading { overflow: hidden; }
   display: grid;
   place-items: center;
   align-content: center;
-  background: #F4F8F5;
+  background: linear-gradient(160deg, #F4F8F5 0%, #E5F5E9 55%, #DCE8DD 100%);
   color: #173D2A;
   pointer-events: none; /* cannot block interaction with the page beneath */
   padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))

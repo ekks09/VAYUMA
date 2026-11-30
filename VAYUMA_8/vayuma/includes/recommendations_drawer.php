@@ -12,14 +12,39 @@ if (empty($_SESSION['vayuma_csrf_token'])) $_SESSION['vayuma_csrf_token'] = bin2
 
 $recsPendingCount = 0;
 $recsPending = [];
-$stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 10');
+/* Milestone 7.5: expired and snoozed recommendations stay out of the drawer
+   and urgent/high rows surface first. Falls back to the plain query when the
+   lifecycle migration has not been applied yet. */
+try {
+    $stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" AND (expires_at IS NULL OR expires_at > NOW()) AND (snoozed_until IS NULL OR snoozed_until <= NOW()) ORDER BY FIELD(priority,"urgent","high","normal","low"), created_at DESC LIMIT 10');
+} catch (Throwable $recsPrepareError) {
+    $stmt = false;
+}
+if (!$stmt) {
+    try {
+        $stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 10');
+    } catch (Throwable $recsPrepareError) {
+        $stmt = false;
+    }
+}
 if ($stmt) {
     $stmt->bind_param('i', $userId);
     $stmt->execute();
     $recsPending = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
 }
-$stmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_recommendations WHERE user_id=? AND status="pending"');
+try {
+    $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_recommendations WHERE user_id=? AND status="pending" AND (expires_at IS NULL OR expires_at > NOW()) AND (snoozed_until IS NULL OR snoozed_until <= NOW())');
+} catch (Throwable $recsPrepareError) {
+    $stmt = false;
+}
+if (!$stmt) {
+    try {
+        $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_recommendations WHERE user_id=? AND status="pending"');
+    } catch (Throwable $recsPrepareError) {
+        $stmt = false;
+    }
+}
 if ($stmt) {
     $stmt->bind_param('i', $userId);
     $stmt->execute();

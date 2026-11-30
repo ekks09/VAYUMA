@@ -60,6 +60,8 @@ try {
         $ok = $stmt->affected_rows === 1;
         $stmt->close();
         if (!$ok) throw new DomainException('The listing could not be paused. It may have changed — refresh and try again.');
+        require_once __DIR__ . '/../lib/ai/events.php';
+        vayuma_ai_event_publish($conn, 'listing_paused', $farmerId, 'produce_listing', $listingId, []);
         $notice = 'Listing paused. It is hidden from the marketplace until you reactivate it.';
     } elseif ($action === 'activate') {
         if ($listing['status'] !== 'paused') {
@@ -74,6 +76,8 @@ try {
         $ok = $stmt->affected_rows === 1;
         $stmt->close();
         if (!$ok) throw new DomainException('The listing could not be reactivated. Refresh and try again.');
+        require_once __DIR__ . '/../lib/ai/events.php';
+        vayuma_ai_event_publish($conn, 'listing_reactivated', $farmerId, 'produce_listing', $listingId, []);
         $notice = 'Listing is live on the marketplace again.';
     } else {
         // update: quantity and/or price. Both optional in the form, but at least one must be present.

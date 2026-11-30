@@ -48,9 +48,9 @@ if ($current_language === 'sw') {
 
     <title>Create Account | VAYUMA TRIX</title>
 
-    <link rel="stylesheet" href="frontend/css/tokens.css">
+    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css?v=account-nav-1">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="assets/css/style.css?v=register-2">
@@ -358,7 +358,7 @@ if ($current_language === 'sw') {
                         data-busy-label="Creating account…"
                     >
 
-                        <?= htmlspecialchars(t('continue'), ENT_QUOTES, 'UTF-8') ?>
+                        <?= htmlspecialchars(t('start_free'), ENT_QUOTES, 'UTF-8') ?>
 
                         <span>
                             →

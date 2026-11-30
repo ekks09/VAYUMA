@@ -147,6 +147,7 @@ try {
         $imagePath
     );
     $stmt->execute();
+    $newListingId = (int)$stmt->insert_id;
     $stmt->close();
 } catch (mysqli_sql_exception $exception) {
     error_log('Produce listing insert failed: ' . $exception->getMessage());
@@ -156,6 +157,8 @@ try {
     vayuma_fail_produce_listing('Your listing could not be saved. Please review the details and try again.');
 }
 
+require_once __DIR__ . '/../lib/ai/events.php';
+vayuma_ai_event_publish($conn, 'listing_created', (int)$_SESSION['user_id'], 'produce_listing', $newListingId, []);
 $_SESSION['produce_listing_success'] = true;
 header('Location: ../my_produce.php');
 exit;

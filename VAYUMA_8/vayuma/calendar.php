@@ -56,7 +56,8 @@ $farms = $farms ?? [];
 /** Safe query-string builder preserving view state across POST redirects. */
 function vayuma_cal_query(array $overrides = []): string
 {
-    $keys = ['view', 'date', 'farm', 'crop', 'category', 'status', 'q', 'activity', 'recs'];
+    // 'review'/'review_cancel' carry the Milestone 7.4 blueprint review flow.
+    $keys = ['view', 'date', 'farm', 'crop', 'category', 'status', 'q', 'activity', 'recs', 'review', 'review_cancel'];
     $params = [];
     foreach ($keys as $key) {
         $value = $overrides[$key] ?? ($_GET[$key] ?? null);
@@ -105,6 +106,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dbFailed) {
             $evt->bind_param('isi', $activityId, $detail, $userId);
             $evt->execute();
             $evt->close();
+            require_once __DIR__ . '/lib/ai/events.php';
+            vayuma_ai_event_publish($conn, 'activity_completed', $userId, 'calendar_activity', $activityId, ['farm_id' => (int)$activity['farm_id']]);
             $_SESSION['calendar_flash'] = 'Activity marked as completed. It stays in your farm history.';
         } elseif ($action === 'activity_skip') {
             $reason = mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 300);
@@ -119,6 +122,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dbFailed) {
                 $evt->bind_param('isi', $activityId, $reason, $userId);
                 $evt->execute();
                 $evt->close();
+                require_once __DIR__ . '/lib/ai/events.php';
+                vayuma_ai_event_publish($conn, 'activity_skipped', $userId, 'calendar_activity', $activityId, ['farm_id' => (int)$activity['farm_id']]);
                 $_SESSION['calendar_flash'] = 'Activity skipped with reason. The reason stays in your farm record.';
             }
         } elseif ($action === 'activity_reschedule') {
@@ -208,11 +213,69 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dbFailed) {
         if (!vayuma_owned_farm($conn, $farmId, $userId)) {
             $_SESSION['calendar_flash_error'] = 'That farm was not found for your account.';
         } else {
-            $result = vayuma_schedule_generate($conn, $farmId, $userId, $cropId, 'Farmer requested schedule', $userId);
-            if ($result['ok']) {
-                $_SESSION['calendar_flash'] = $result['message'] . ($result['gaps'] ? ' ' . implode(' ', $result['gaps']) : '');
+            /* Phase 7 Milestone 7.4: the deterministic blueprint is shown for
+               review first — nothing is written to the calendar until the
+               farmer confirms it. */
+            $blueprint = vayuma_schedule_blueprint($conn, $farmId, $userId, $cropId);
+            if (count($blueprint['rows']) === 0) {
+                $_SESSION['calendar_flash'] = 'The calendar is already up to date for this enterprise.'
+                    . ($blueprint['gaps'] ? ' ' . implode(' ', $blueprint['gaps']) : '');
             } else {
-                $_SESSION['calendar_flash_error'] = $result['message'];
+                $_SESSION['schedule_blueprint_draft'] = [
+                    'key' => bin2hex(random_bytes(8)),
+                    'user_id' => $userId,
+                    'farm_id' => $farmId,
+                    'crop_id' => $cropId,
+                    'crop_name' => $blueprint['crop_name'],
+                    'anchor' => $blueprint['anchor'],
+                    'rules_count' => $blueprint['rules_count'],
+                    'rows' => $blueprint['rows'],
+                    'gaps' => $blueprint['gaps'],
+                    'created_at' => time(),
+                ];
+                header('Location: ' . vayuma_cal_query(['review' => $_SESSION['schedule_blueprint_draft']['key']]));
+                exit;
+            }
+        }
+        header('Location: ' . vayuma_cal_query());
+        exit;
+    }
+
+    if ($action === 'schedule_commit') {
+        $draft = $_SESSION['schedule_blueprint_draft'] ?? null;
+        $draftKey = (string)($_POST['draft_key'] ?? '');
+        $farmId = (int)($_POST['farm_id'] ?? 0);
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        $valid = is_array($draft)
+            && ($draft['user_id'] ?? 0) === $userId
+            && hash_equals((string)($draft['key'] ?? ''), $draftKey)
+            && (int)($draft['farm_id'] ?? 0) === $farmId && (int)($draft['crop_id'] ?? 0) === $cropId
+            && (time() - (int)($draft['created_at'] ?? 0)) <= 3600;
+        if (!$valid) {
+            $_SESSION['calendar_flash_error'] = 'That planning draft has expired. Generate it again to review and confirm.';
+        } else {
+            /* Only rows the farmer kept, with their adjusted dates. Server-side
+               validation stays authoritative: dates are normalised, unknown
+               indexes ignored, and the duplicate guard re-runs at commit. */
+            $committedRows = [];
+            foreach ($draft['rows'] as $idx => $row) {
+                if (!isset($_POST['include'][$idx])) continue;
+                if (!is_array($row) || !isset($row['rule_id'], $row['date'])) continue;
+                $newDate = vayuma_cal_valid_date((string)($_POST['date'][$idx] ?? ''));
+                if ($newDate === null) {
+                    $_SESSION['calendar_flash_error'] = 'One of the adjusted dates is not valid. Fix the highlighted row and confirm again.';
+                    $committedRows = [];
+                    break;
+                }
+                $row['date'] = $newDate;
+                $committedRows[] = $row;
+            }
+            if ($committedRows) {
+                $result = vayuma_schedule_commit_blueprint($conn, $farmId, $userId, $cropId, $committedRows, 'Farmer requested schedule (reviewed blueprint)', $userId, (string)$draft['crop_name'], (array)$draft['gaps'], $draft['anchor'] !== null ? (string)$draft['anchor'] : null, (int)$draft['rules_count']);
+                $_SESSION['calendar_flash'] = $result['message'] . ($result['gaps'] ? ' ' . implode(' ', $result['gaps']) : '');
+                unset($_SESSION['schedule_blueprint_draft']);
+            } elseif (!isset($_SESSION['calendar_flash_error'])) {
+                $_SESSION['calendar_flash_error'] = 'Select at least one activity to add, or cancel the review.';
             }
         }
         header('Location: ' . vayuma_cal_query());
@@ -241,6 +304,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dbFailed) {
 }
 
 /* ------------------------------------------------------------------ view state */
+/* Blueprint review: explicit cancel, and stale drafts expire quietly. */
+if (isset($_GET['review_cancel'])) {
+    unset($_SESSION['schedule_blueprint_draft']);
+    header('Location: ' . vayuma_cal_query());
+    exit;
+}
+$reviewDraft = null;
+if (isset($_SESSION['schedule_blueprint_draft']) && is_array($_SESSION['schedule_blueprint_draft'])) {
+    $draft = $_SESSION['schedule_blueprint_draft'];
+    if ((int)($draft['user_id'] ?? 0) !== $userId || (time() - (int)($draft['created_at'] ?? 0)) > 3600) {
+        unset($_SESSION['schedule_blueprint_draft']);
+    } elseif (isset($_GET['review']) && hash_equals((string)($draft['key'] ?? ''), (string)$_GET['review'])) {
+        $reviewDraft = $draft;
+    }
+}
 $view = in_array($_GET['view'] ?? '', ['month', 'week', 'day', 'agenda'], true) ? (string)$_GET['view'] : 'month';
 $today = date('Y-m-d');
 $anchorDate = vayuma_cal_valid_date((string)($_GET['date'] ?? '')) ?: $today;
@@ -309,7 +387,19 @@ $weatherAlerts = ($weather && $weatherRules) ? vayuma_weather_evaluate_rules($we
 $recommendations = [];
 $notifications = [];
 if (!$dbFailed) {
-    $stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 12');
+    // Milestone 7.5: expired/snoozed excluded, priority-ordered (mirrors the drawer).
+    try {
+        $stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" AND (expires_at IS NULL OR expires_at > NOW()) AND (snoozed_until IS NULL OR snoozed_until <= NOW()) ORDER BY FIELD(priority,"urgent","high","normal","low"), created_at DESC LIMIT 12');
+    } catch (Throwable $recsPrepareError) {
+        $stmt = false;
+    }
+    if (!$stmt) {
+        try {
+            $stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 12');
+        } catch (Throwable $recsPrepareError) {
+            $stmt = false;
+        }
+    }
     if ($stmt) {
         $stmt->bind_param('i', $userId);
         $stmt->execute();
@@ -353,6 +443,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=1">
+      <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
 
       <nav class="fw-subnav" aria-label="Workspace sections">
         <?php foreach ($navLinks as $label => $href): ?>
@@ -400,6 +491,36 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php endif; ?>
       <?php if ($dbFailed): ?>
         <div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">The calendar could not be loaded. Please try again shortly.</div></div>
+      <?php endif; ?>
+
+      <?php if ($reviewDraft && !$dbFailed): ?>
+        <section class="fc-panel" aria-labelledby="fc-review-h" style="border:2px solid #E2B93B;">
+          <h2 id="fc-review-h" class="va-text-base va-font-semibold">Review planned activities — nothing added yet</h2>
+          <p class="va-text-muted va-text-sm">These <?= count($reviewDraft['rows']) ?> activit<?= count($reviewDraft['rows']) === 1 ? 'y is' : 'ies are' ?> proposed for <?= h((string)$reviewDraft['crop_name']) ?> from verified scheduling rules (deterministic, no AI). Untick anything you do not want and adjust dates if needed — the calendar is written only when you confirm.</p>
+          <?php if (!empty($reviewDraft['gaps'])): ?>
+            <div class="va-toast va-toast--error" role="status" style="margin:8px 0;"><div class="va-toast--msg"><?= h(implode(' ', array_map('strval', $reviewDraft['gaps']))) ?></div></div>
+          <?php endif; ?>
+          <form method="post">
+            <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="action" value="schedule_commit">
+            <input type="hidden" name="draft_key" value="<?= h((string)$reviewDraft['key']) ?>">
+            <input type="hidden" name="farm_id" value="<?= (int)$reviewDraft['farm_id'] ?>">
+            <input type="hidden" name="crop_id" value="<?= (int)$reviewDraft['crop_id'] ?>">
+            <ul class="fc-list">
+              <?php foreach ($reviewDraft['rows'] as $idx => $row): ?>
+                <li style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                  <label class="fc-confirm"><input type="checkbox" name="include[<?= (int)$idx ?>]" value="1" checked> <?= h((string)$row['title']) ?></label>
+                  <span class="va-text-xs va-text-muted"><?= h(vayuma_activity_category_label((string)$row['category'])) ?> · window <?= $row['earliest'] ? h((string)$row['earliest']) : '—' ?> to <?= $row['latest'] ? h((string)$row['latest']) : '—' ?><?= (int)$row['priority'] === 1 ? ' · high priority' : '' ?></span>
+                  <label class="va-text-xs">Date <input type="date" name="date[<?= (int)$idx ?>]" value="<?= h((string)$row['date']) ?>" required></label>
+                </li>
+              <?php endforeach; ?>
+            </ul>
+            <div style="display:flex;gap:10px;margin-top:10px;">
+              <button type="submit" class="va-btn va-btn--primary va-btn--sm" data-busy-label="Adding…">Confirm and add to calendar</button>
+              <a class="va-btn va-btn--outline va-btn--sm" href="<?= h(vayuma_cal_query(['review_cancel' => '1'])) ?>">Discard plan</a>
+            </div>
+          </form>
+        </section>
       <?php endif; ?>
 
       <?php if ($overdue): ?>

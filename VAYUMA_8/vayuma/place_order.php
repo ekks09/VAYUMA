@@ -115,6 +115,8 @@ try {
     $farmerId = (int)$listing['farmer_id'];
     $conn->commit();
     $transactionStarted = false;
+    require_once __DIR__ . '/lib/ai/events.php';
+    vayuma_ai_event_publish($conn, 'order_requested', $buyerId, 'orders', $orderId, ['listing_id' => $listingId]);
 } catch (Throwable $exception) {
     error_log('VAYUMA produce order request unavailable.');
     if ($transactionStarted) {

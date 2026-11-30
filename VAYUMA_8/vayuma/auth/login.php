@@ -82,6 +82,34 @@ if ($role === 'farmer' && getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv(
     } catch (Throwable $e) { error_log('VAYUMA claimed profile lookup unavailable.'); http_response_code(503); exit('VAYUMA is temporarily unavailable. Please try again later.'); }
 }
 
+/* Resume-where-you-left-off: a farmer who abandoned the guided farm-setup
+   wizard returns to their exact next step instead of being dropped on a
+   dashboard (or bounced by the subscription guard). Only a started, still
+   incomplete wizard triggers this; failures fall back to normal routing. */
+if ($role === 'farmer') {
+    try {
+        $resumeStmt = $conn->prepare('SELECT current_step, review_done FROM farmer_onboarding_progress WHERE user_id = ? LIMIT 1');
+        if ($resumeStmt) {
+            $resumeUserId = (int)$user['id'];
+            $resumeStmt->bind_param('i', $resumeUserId);
+            $resumeStmt->execute();
+            $resumeRow = $resumeStmt->get_result()->fetch_assoc();
+            $resumeStmt->close();
+            $resumeStep = (string)($resumeRow['current_step'] ?? '');
+            if (
+                $resumeRow
+                && (int)($resumeRow['review_done'] ?? 0) !== 1
+                && in_array($resumeStep, ['identity', 'location', 'baseline'], true)
+            ) {
+                header('Location: ../farm_setup.php?step=' . $resumeStep . '&start=1');
+                exit;
+            }
+        }
+    } catch (Throwable $resumeException) {
+        error_log('VAYUMA onboarding resume lookup unavailable.');
+    }
+}
+
 $pending = $_SESSION['pending_feature'] ?? '';
 if (is_string($pending) && ($pending === 'ai' || ($role !== '' && in_array($pending, ['climate', 'soil'], true)))) {
     header('Location: ../feature_access.php?feature=' . $pending);

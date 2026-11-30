@@ -113,6 +113,13 @@ $stmt->close();
 $_SESSION["role"] = $role;
 /* Registration has already authenticated this session for onboarding. */
 $_SESSION["logged_in"] = true;
+/* Funnel: a member chose their category for the first time (aggregate only). */
+require_once __DIR__ . '/../lib/ai/events.php';
+require_once __DIR__ . '/../lib/funnel_measurement.php';
+if ($currentRole === '') {
+    vayuma_funnel_measure($conn, 'role_chosen');
+    vayuma_ai_event_publish($conn, 'role_chosen', (int)$user_id, 'user', null, []);
+}
 
 if ($currentRole !== '' && $currentRole !== $role) {
     $_SESSION['role_notice'] = 'Category updated to ' . ucwords(str_replace('_', ' ', $role)) . '. Review your new profile and subscription before continuing.';

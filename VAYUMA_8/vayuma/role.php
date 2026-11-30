@@ -25,26 +25,26 @@ $hasCurrentRole = $currentRole !== '' && vayuma_role_route($currentRole, 'dashbo
 /* Farmer is the primary, one-click path. Every other role stays selectable. */
 $other_roles = [
     "Agriculture & Market" => [
-        ["cooperative", "🤝", "Cooperative", "Manage members, collective produce and market opportunities."],
-        ["buyer", "🛒", "Buyer", "Discover produce and connect with farmers."],
-        ["consumer", "🥬", "Consumer", "Find trusted agricultural products."],
-        ["retailer", "🏬", "Retailer", "Purchase agricultural products for resale."],
-        ["agribusiness", "🌽", "Agribusiness / Trader", "Aggregate, trade and distribute products."],
-        ["input_supplier", "🧰", "Input Supplier", "Supply seeds, fertilizer and equipment."],
-        ["transport_provider", "🚚", "Transport Provider", "Move produce from farms to markets."],
-        ["warehouse_provider", "📦", "Warehouse Provider", "Safe storage and warehouse services."],
-        ["manufacturer", "🏭", "Manufacturer", "Turn agricultural raw materials into products."],
-        ["agricultural_service_provider", "🔧", "Agricultural Service Provider", "Machinery, irrigation and farm services."],
+        ["cooperative", "va-icon-cooperative", "Cooperative", "Manage members, collective produce and market opportunities."],
+        ["buyer", "va-icon-marketplace", "Buyer", "Discover produce and connect with farmers."],
+        ["consumer", "va-icon-fruits", "Consumer", "Find trusted agricultural products."],
+        ["retailer", "va-icon-tag", "Retailer", "Purchase agricultural products for resale."],
+        ["agribusiness", "va-icon-maize", "Agribusiness / Trader", "Aggregate, trade and distribute products."],
+        ["input_supplier", "va-icon-agricultural-services", "Input Supplier", "Supply seeds, fertilizer and equipment."],
+        ["transport_provider", "va-icon-transport", "Transport Provider", "Move produce from farms to markets."],
+        ["warehouse_provider", "va-icon-warehouse", "Warehouse Provider", "Safe storage and warehouse services."],
+        ["manufacturer", "va-icon-orders", "Manufacturer", "Turn agricultural raw materials into products."],
+        ["agricultural_service_provider", "va-icon-agricultural-services", "Agricultural Service Provider", "Machinery, irrigation and farm services."],
     ],
     "Professional & Institutional" => [
-        ["researcher", "🔬", "Researcher", "Share agricultural research and innovation."],
-        ["extension_officer", "👩‍🌾", "Agricultural Extension Officer", "Professional guidance for farmers."],
-        ["veterinary_officer", "🐄", "Veterinary Officer", "Livestock health advice and services."],
-        ["financial_institution", "🏦", "Financial Institution", "Agricultural financing and loans."],
-        ["insurance_provider", "🛡️", "Insurance Provider", "Crop, livestock and farm insurance."],
-        ["government_officer", "🏛️", "Government Officer", "Programmes, regulation and public services."],
-        ["ngo_partner", "🌍", "NGO / Development Partner", "Development programmes and training."],
-        ["strategic_partner", "🤝", "Strategic Partner", "Tailored strategic partnership with VAYUMA."],
+        ["researcher", "va-icon-school", "Researcher", "Share agricultural research and innovation."],
+        ["extension_officer", "va-icon-education", "Agricultural Extension Officer", "Professional guidance for farmers."],
+        ["veterinary_officer", "va-icon-veterinary", "Veterinary Officer", "Livestock health advice and services."],
+        ["financial_institution", "va-icon-bank", "Financial Institution", "Agricultural financing and loans."],
+        ["insurance_provider", "va-icon-money", "Insurance Provider", "Crop, livestock and farm insurance."],
+        ["government_officer", "va-icon-globe", "Government Officer", "Programmes, regulation and public services."],
+        ["ngo_partner", "va-icon-ngo", "NGO / Development Partner", "Development programmes and training."],
+        ["strategic_partner", "va-icon-cooperative", "Strategic Partner", "Tailored strategic partnership with VAYUMA."],
     ],
 ];
 ?>
@@ -55,9 +55,9 @@ $other_roles = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <meta name="description" content="Get started on VAYUMA as a farmer or choose another role.">
     <title>Get Started | VAYUMA TRIX</title>
-    <link rel="stylesheet" href="frontend/css/tokens.css">
+    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <link rel="stylesheet" href="frontend/css/components.css">
-    <link rel="stylesheet" href="frontend/css/components_addition.css?v=account-nav-1">
+    <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
     <link rel="stylesheet" href="frontend/css/layout.css">
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
@@ -213,9 +213,9 @@ $other_roles = [
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="role" value="farmer">
                     <button type="submit" class="farmer-hero-card">
-                        <span class="farmer-hero-icon" aria-hidden="true">🌾</span>
+                        <span class="farmer-hero-icon" aria-hidden="true"><svg class="va-icon" width="26" height="26"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></span>
                         <span class="farmer-hero-copy">
-                            <h2><?= $hasCurrentRole && $currentRole !== 'farmer' ? 'Switch to a farmer account' : 'Get started as a farmer' ?></h2>
+                            <h2><?= $hasCurrentRole && $currentRole !== 'farmer' ? 'Switch to a farmer account' : htmlspecialchars(t('role_farmer_question'), ENT_QUOTES, 'UTF-8') ?></h2>
                             <p>Plan, grow, monitor and sell your produce. Set-up takes about a minute: your name, National ID number, phone number, county, farm size and what you grow. No documents or uploads needed.</p>
                         </span>
                         <span class="farmer-hero-cta"><?= $hasCurrentRole && $currentRole !== 'farmer' ? 'Switch to farmer' : 'Continue as a farmer' ?> <span aria-hidden="true">→</span></span>
@@ -240,7 +240,7 @@ $other_roles = [
                                     <label class="other-role">
                                         <input type="radio" name="role" value="<?= htmlspecialchars($value, ENT_QUOTES, "UTF-8") ?>" <?= $value === $currentRole ? 'checked' : '' ?>>
                                         <span class="or-copy">
-                                            <strong><?= htmlspecialchars($icon . ' ' . $name, ENT_QUOTES, "UTF-8") ?></strong>
+                                            <strong><svg class="va-icon" width="15" height="15" aria-hidden="true" style="margin-right:5px;"><use href="frontend/images/icons.svg#<?= htmlspecialchars($icon, ENT_QUOTES, "UTF-8") ?>"/></svg><?= htmlspecialchars($name, ENT_QUOTES, "UTF-8") ?></strong>
                                             <span><?= htmlspecialchars($description, ENT_QUOTES, "UTF-8") ?></span>
                                         </span>
                                     </label>

@@ -1,0 +1,290 @@
+/* VAYUMA — UI elevation layer (Phase 7 UX tranche).
+   Professional brand theme layered on top of existing page CSS.
+   Palette: #087D42 #066A36 #E5F5E9 #176B3A #E2B93B #F4F8F5 #FFFFFF
+            #173D2A #69786E #8C958E #DCE8DD
+   Loaded LAST on workspace/auth/marketplace/billing pages so these rules
+   refine (never fight) the base sheets. SVG icons only — no emoji. */
+
+:root {
+  --va-green: #087D42;
+  --va-green-deep: #066A36;
+  --va-green-dark: #176B3A;
+  --va-green-ink: #173D2A;
+  --va-green-tint: #E5F5E9;
+  --va-gold: #E2B93B;
+  --va-surface: #F4F8F5;
+  --va-line: #DCE8DD;
+  --va-muted: #69786E;
+  --va-muted-2: #8C958E;
+}
+
+/* ---------- app shell ---------- */
+body {
+  background:
+    radial-gradient(1200px 420px at 85% -140px, rgba(8, 125, 66, 0.10), transparent 60%),
+    radial-gradient(900px 380px at -10% -160px, rgba(226, 185, 59, 0.10), transparent 55%),
+    var(--va-surface);
+  color: var(--va-green-ink);
+}
+.va-page-main { padding-top: clamp(12px, 2vw, 28px); }
+h1, h2, h3, .va-section--title { color: var(--va-green-ink); letter-spacing: -0.01em; }
+
+/* ---------- sidebar: confident brand rail ---------- */
+.va-sidebar {
+  background: linear-gradient(180deg, var(--va-green-deep) 0%, var(--va-green-dark) 58%, var(--va-green-ink) 100%);
+  border-right: none;
+  box-shadow: 4px 0 24px rgba(23, 61, 42, 0.18);
+}
+.va-sidebar--logo, .va-sidebar--logo strong, .va-sidebar--logo a { color: #fff; }
+.va-sidebar--nav a {
+  color: rgba(255, 255, 255, 0.88);
+  border-radius: 12px;
+  margin: 2px 10px;
+  padding: 10px 14px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.va-sidebar--nav a:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.va-sidebar--nav a[aria-current="page"], .va-sidebar--nav a.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--va-gold);
+  font-weight: 700;
+}
+.va-sidebar--nav svg { color: var(--va-gold); }
+
+/* ---------- farmer dashboard hero ---------- */
+.fw-header {
+  background: linear-gradient(120deg, var(--va-green) 0%, var(--va-green-deep) 70%, var(--va-green-ink) 100%);
+  border-radius: 18px;
+  padding: 22px 24px !important;
+  color: #fff;
+  box-shadow: 0 10px 26px rgba(6, 106, 54, 0.22);
+  position: relative;
+  overflow: hidden;
+}
+.fw-header::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: radial-gradient(420px 180px at 88% 0%, rgba(226, 185, 59, 0.28), transparent 65%);
+  pointer-events: none;
+}
+.fw-header h1, .fw-greet { color: #fff; font-size: clamp(1.35rem, 2.6vw, 1.9rem); margin: 0 0 4px; }
+.fw-greet-sub { color: rgba(255, 255, 255, 0.92) !important; max-width: 62ch; }
+.fw-headerrow { position: relative; z-index: 1; }
+.fw-headerrow .m-header--action { color: #fff; }
+.fw-headerrow .va-btn--outline { border-color: rgba(255, 255, 255, 0.7); color: #fff; background: rgba(255, 255, 255, 0.08); }
+.fw-headerrow .va-btn--outline:hover { background: rgba(255, 255, 255, 0.18); }
+.fw-farmselect label { color: rgba(255, 255, 255, 0.85); }
+.fw-farmselect select { border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.5); }
+
+/* ---------- section headings + cards ---------- */
+.m-sec { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 10px; }
+.m-sec h2 { font-size: 1.02rem; margin: 0; position: relative; padding-left: 12px; }
+.m-sec h2::before { content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 4px; height: 16px; border-radius: 2px; background: linear-gradient(180deg, var(--va-green), var(--va-gold)); }
+.m-sec a { color: var(--va-green-dark); font-weight: 600; font-size: 0.9rem; }
+.m-priorities--row, .va-card, .fc-panel {
+  background: #fff;
+  border: 1px solid var(--va-line);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(23, 61, 42, 0.06);
+}
+.m-priorities--row { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.m-priorities--row:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(23, 61, 42, 0.10); }
+.m-priorities--num.is-overdue { background: #FBEAEA; color: #8C2F2F; }
+.m-priorities--num.is-due { background: var(--va-green-tint); color: var(--va-green-dark); }
+.m-priorities--num.is-upcoming { background: #FBF3DC; color: #7A6210; }
+
+/* ---------- subnav ---------- */
+.fw-subnav {
+  background: #fff; border: 1px solid var(--va-line); border-radius: 12px;
+  padding: 6px; gap: 2px; overflow-x: auto;
+}
+.fw-subnav a { border-radius: 9px; padding: 8px 14px; color: var(--va-muted); font-weight: 600; white-space: nowrap; }
+.fw-subnav a:hover { background: var(--va-green-tint); color: var(--va-green-dark); }
+.fw-subnav a[aria-current="page"] { background: var(--va-green); color: #fff; }
+
+/* ---------- buttons & forms ---------- */
+.va-btn { border-radius: 11px; font-weight: 700; }
+.va-btn--primary { background: linear-gradient(120deg, var(--va-green) 0%, var(--va-green-deep) 100%); box-shadow: 0 3px 10px rgba(8, 125, 66, 0.25); }
+.va-btn--primary:hover { filter: brightness(1.05); }
+.va-btn--outline { border-color: var(--va-green); color: var(--va-green-dark); }
+.va-btn--outline:hover { background: var(--va-green-tint); }
+.va-btn:focus-visible, a:focus-visible, [type="submit"]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(8, 125, 66, 0.35); outline-offset: 2px;
+}
+input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="number"], select, textarea {
+  border-radius: 10px; border: 1.5px solid var(--va-line); background: #fff;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--va-green); }
+
+/* ---------- tables ---------- */
+.va-table th { background: var(--va-green-tint); color: var(--va-green-ink); }
+.va-table td, .va-table th { border-color: var(--va-line); }
+.va-table tbody tr:hover { background: #FAFDFB; }
+
+/* ---------- auth (mobile-first) ---------- */
+.login-body, body:has(.login-page) {
+  background:
+    radial-gradient(1100px 500px at 110% -10%, rgba(8, 125, 66, 0.16), transparent 55%),
+    radial-gradient(900px 480px at -10% 110%, rgba(226, 185, 59, 0.12), transparent 55%),
+    linear-gradient(160deg, var(--va-green-deep) 0%, var(--va-green-ink) 100%);
+}
+.login-card {
+  border-radius: 20px !important;
+  border: none !important;
+  box-shadow: 0 24px 60px rgba(9, 32, 21, 0.45) !important;
+}
+.login-brand-logo { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.2)); }
+.login-card input:not([type="checkbox"]):not([type="radio"]) { border-radius: 11px; border: 1.5px solid var(--va-line); min-height: 46px; }
+.login-card .va-btn--primary, .login-card button[type="submit"] { min-height: 48px; }
+
+/* ---------- subscription / billing ---------- */
+.va-panel, .sub-panel { background: #fff; border: 1px solid var(--va-line); border-radius: 16px; box-shadow: 0 2px 12px rgba(23, 61, 42, 0.07); }
+.status-chip--active { background: var(--va-green-tint) !important; color: var(--va-green-dark) !important; }
+
+/* ---------- notifications ---------- */
+.va-notif-item.is-unread { border-left: 4px solid var(--va-green); }
+.va-notif-item--urgent { border-left-color: var(--va-gold); }
+
+/* ---------- chat composer additions (attach) ---------- */
+.vai-attach {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 11px;
+  border: 1.5px solid var(--va-line); background: #fff; color: var(--va-muted);
+  cursor: pointer; flex: 0 0 auto;
+}
+.vai-attach:hover { color: var(--va-green-dark); border-color: var(--va-green); background: var(--va-green-tint); }
+.vai-attach-status { font-size: 0.78rem; color: var(--va-muted); margin: 4px 2px 0; min-height: 1em; }
+
+/* ---------- marketplace ---------- */
+.va-listing-card, .market-card { border-radius: 14px; border: 1px solid var(--va-line); background: #fff; box-shadow: 0 2px 10px rgba(23, 61, 42, 0.06); transition: box-shadow 0.12s ease, transform 0.12s ease; }
+.va-listing-card:hover, .market-card:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(23, 61, 42, 0.10); }
+.va-bulletin {
+  background: linear-gradient(120deg, #fff, var(--va-green-tint));
+  border: 1px solid var(--va-line); border-left: 5px solid var(--va-gold);
+  border-radius: 14px; padding: 14px 16px; margin: 0 0 12px;
+}
+
+/* ---------- objectives ---------- */
+.va-objectives { display: grid; gap: 10px; }
+.va-objective {
+  background: #fff; border: 1px solid var(--va-line); border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 2px 10px rgba(23, 61, 42, 0.06);
+}
+.va-objective--done { border-left: 5px solid var(--va-green); }
+.va-objective-bar { height: 9px; border-radius: 5px; background: var(--va-green-tint); overflow: hidden; margin-top: 8px; }
+.va-objective-bar span { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--va-green), var(--va-gold)); }
+.va-objective-meta { font-size: 0.82rem; color: var(--va-muted); }
+
+/* ---------- mobile polish ---------- */
+@media (max-width: 720px) {
+  .fw-header { padding: 18px 16px !important; border-radius: 16px; }
+  .va-sidebar { width: min(84vw, 320px); }
+  .va-btn, button, .fw-subnav a { min-height: 44px; }
+  .m-priorities--row { padding: 14px; }
+  .va-table { font-size: 0.9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-priorities--row, .va-listing-card, .market-card, .va-btn { transition: none; }
+}
+
+/* ---------- tranche 2: connectivity indicator ---------- */
+.va-offline-banner {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 90;
+  background: #FBEAEA; color: #8C2F2F; border: 1px solid #E7C3C3;
+  border-left: 5px solid #8C2F2F; border-radius: 12px;
+  padding: 12px 16px; font-weight: 600; font-size: 0.9rem;
+  box-shadow: 0 10px 26px rgba(9, 32, 21, 0.25);
+}
+
+/* ---------- tranche 2: weather v2 ---------- */
+.m-weather--v2 {
+  background: linear-gradient(125deg, #087D42 0%, #066A36 62%, #173D2A 100%);
+  border-radius: 16px; padding: 18px; color: #fff;
+  box-shadow: 0 10px 26px rgba(6, 106, 54, 0.22);
+  display: grid; gap: 12px;
+}
+.m-weather--v2 .m-weather--approx {
+  background: rgba(226, 185, 59, 0.2); border: 1px solid rgba(226, 185, 59, 0.5);
+  color: #F7E9BF; border-radius: 9px; padding: 6px 10px; font-size: 0.8rem; width: fit-content;
+}
+.mw-now { display: flex; align-items: center; gap: 12px; }
+.mw-now--icon { color: #E2B93B; display: inline-flex; }
+.mw-now--temp { font-size: clamp(2.2rem, 5vw, 3rem); font-weight: 800; line-height: 1; }
+.mw-now--meta { display: flex; flex-direction: column; }
+.mw-now--meta strong { color: #fff; font-size: 1.02rem; }
+.mw-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mw-day {
+  background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; justify-items: start;
+}
+.mw-day--name { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.85); }
+.mw-day--rain { font-weight: 800; font-size: 1.05rem; }
+.mw-day--bar { width: 100%; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.mw-day--bar span { display: block; height: 100%; background: #E2B93B; border-radius: 4px; }
+.mw-day--mm, .mw-day--temps { font-size: 0.8rem; color: rgba(255, 255, 255, 0.9); }
+.m-weather--v2 .m-weather--note { color: rgba(255, 255, 255, 0.75); font-size: 0.75rem; margin: 0; }
+
+/* ---------- tranche 2: stacked 7-day agenda ---------- */
+.va-agenda { display: grid; gap: 8px; }
+.va-agenda--row {
+  display: flex; align-items: center; gap: 12px;
+  background: #fff; border: 1px solid var(--va-line); border-radius: 12px;
+  padding: 11px 14px; box-shadow: 0 1px 6px rgba(23, 61, 42, 0.05);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.va-agenda--row:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(23, 61, 42, 0.10); }
+.va-agenda--row.is-overdue { border-left: 4px solid #C0392B; }
+.va-agenda--date {
+  flex: 0 0 auto; min-width: 72px; text-align: center;
+  background: var(--va-green-tint); color: var(--va-green-dark);
+  border-radius: 10px; padding: 7px 8px; font-weight: 800; font-size: 0.8rem; line-height: 1.25;
+}
+.va-agenda--body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.va-agenda--body strong { color: var(--va-green-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) {
+  .va-agenda--row { flex-wrap: wrap; }
+  .va-agenda--date { min-width: 64px; }
+  .mw-days { grid-template-columns: 1fr; }
+}
+
+/* ---------- tranche 3: role dashboard heroes (all roles, one system) ---------- */
+.va-container > h1.va-section--title,
+.va-page-main .va-container > h1.va-section--title {
+  background: linear-gradient(120deg, var(--va-green) 0%, var(--va-green-deep) 66%, var(--va-green-ink) 100%);
+  color: #fff; border-radius: 16px; padding: 18px 22px;
+  box-shadow: 0 8px 22px rgba(6, 106, 54, 0.20);
+  position: relative; overflow: hidden;
+  margin: 4px 0 18px;
+}
+.va-container > h1.va-section--title::after,
+.va-page-main .va-container > h1.va-section--title::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(360px 150px at 90% 0%, rgba(226, 185, 59, 0.30), transparent 65%);
+  pointer-events: none;
+}
+.va-container > h1.va-section--title svg { color: var(--va-gold); }
+
+/* ---------- tranche 3: signup wizard polish ---------- */
+.fs-topbar { background: linear-gradient(120deg, var(--va-green-deep), var(--va-green-ink)); border-radius: 14px; padding: 12px 18px; box-shadow: 0 6px 18px rgba(6, 59, 36, 0.18); }
+.fs-topbar .fs-brand span { color: #fff; }
+.fs-steps ol { gap: 6px; }
+.fs-steps li { border-radius: 11px; padding: 8px 12px; font-weight: 600; }
+.fs-steps li.is-current { background: var(--va-green-tint); box-shadow: inset 3px 0 0 var(--va-gold); }
+.fs-steps li.is-done { color: var(--va-green-dark); }
+.fs-step-dot {
+  background: var(--va-green-tint); color: var(--va-green-dark);
+  border-radius: 50%; width: 26px; height: 26px; display: inline-flex;
+  align-items: center; justify-content: center; font-weight: 800;
+}
+.fs-steps li.is-current .fs-step-dot { background: var(--va-gold); color: var(--va-green-ink); }
+.fs-steps li.is-done .fs-step-dot { background: var(--va-green); color: #fff; }
+
+/* ---------- tranche 3: opt-in location weather ---------- */
+.mw-geo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.mw-geo-row a { color: #fff; font-weight: 600; font-size: 0.85rem; text-decoration: underline; }
+.mw-geo-status { color: #F4F8F5; }
+.m-priorities .mw-geo-status, .m-priorities .mw-geo-row a { color: var(--va-muted); }
+@media (max-width: 560px) {
+  .va-container > h1.va-section--title { padding: 14px 16px; font-size: 1.15rem; }
+}

@@ -15,7 +15,7 @@ require_once __DIR__ . '/includes/language.php';
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Welcome to VAYUMA — agriculture, connected.">
     <title>Welcome to VAYUMA | VAYUMA TRIX</title>
-    <link rel="stylesheet" href="frontend/css/tokens.css">
+    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <style>
         :root {
             --pw-green: #087D42;
@@ -84,6 +84,11 @@ require_once __DIR__ . '/includes/language.php';
             background: var(--pw-light);
             overflow: hidden;
         }
+        .pw-media::after {
+            content: ""; position: absolute; inset: 0 0 auto 0; height: 84px;
+            background: linear-gradient(180deg, rgba(6, 59, 36, .38), rgba(6, 59, 36, 0));
+            pointer-events: none;
+        }
         .pw-media img {
             position: absolute; inset: 0;
             width: 100%; height: 100%; object-fit: cover;
@@ -100,6 +105,7 @@ require_once __DIR__ . '/includes/language.php';
             box-shadow: 0 -8px 24px rgba(23, 61, 42, .08);
         }
         .pw-copy h2 { margin: 0 0 8px; font-size: clamp(21px, 5.4vw, 28px); line-height: 1.22; color: var(--pw-text); }
+        .pw-pill { display: inline-block; background: var(--pw-accent); color: var(--pw-text); padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 12px; letter-spacing: .05em; margin: 0 0 10px; }
         .pw-copy p { margin: 0 0 16px; color: var(--pw-muted); font-size: 15px; line-height: 1.6; }
 
         .pw-dots { display: flex; gap: 7px; justify-content: center; padding: 4px 0 10px; }
@@ -128,7 +134,7 @@ require_once __DIR__ . '/includes/language.php';
             .pw-shell::before { content: ""; display: block; flex: 1; }
             .pw-shell::after { content: ""; display: block; flex: 1; }
             body { display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #e7f2ea, var(--pw-bg)); }
-            .pw-shell { height: min(860px, 94dvh); border-radius: 26px; overflow: hidden; box-shadow: 0 24px 60px rgba(23, 61, 42, .18); background: var(--pw-bg); }
+            .pw-shell { height: min(860px, 94dvh); border-radius: 26px; overflow: hidden; box-shadow: 0 24px 60px rgba(6, 59, 36, .24); background: var(--pw-bg); }
         }
     </style>
 </head>
@@ -138,7 +144,7 @@ require_once __DIR__ . '/includes/language.php';
         <a class="pw-brand" href="welcome.php">
             <img src="assets/images/brand/shield-source.png" alt="">VAYUMA TRIX
         </a>
-        <button type="button" class="pw-skip" id="pwSkip">Skip</button>
+        <button type="button" class="pw-skip" id="pwSkip"><?= htmlspecialchars(t('intro_skip'), ENT_QUOTES, 'UTF-8') ?></button>
     </header>
 
     <div class="pw-track" id="pwTrack" tabindex="0" aria-label="Introduction slides — use the Next button or swipe">
@@ -150,8 +156,8 @@ require_once __DIR__ . '/includes/language.php';
                 </picture>
             </div>
             <div class="pw-copy">
-                <h2>Agriculture, connected.</h2>
-                <p>Your agricultural journey starts here. Discover a smarter way to organise your farm and connect with the agricultural ecosystem.</p>
+                <h2><?= htmlspecialchars(t('intro_s1_title'), ENT_QUOTES, 'UTF-8') ?></h2>
+                <p><?= htmlspecialchars(t('intro_s1_copy'), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
         </section>
         <section class="pw-slide" role="group" aria-label="Slide 2 of 4">
@@ -162,8 +168,8 @@ require_once __DIR__ . '/includes/language.php';
                 </picture>
             </div>
             <div class="pw-copy">
-                <h2>Know your farm. Plan with confidence.</h2>
-                <p>Organise your farms, record crops and keep important agricultural information in one place.</p>
+                <h2><?= htmlspecialchars(t('intro_s2_title'), ENT_QUOTES, 'UTF-8') ?></h2>
+                <p><?= htmlspecialchars(t('intro_s2_copy'), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
         </section>
         <section class="pw-slide" role="group" aria-label="Slide 3 of 4">
@@ -174,8 +180,8 @@ require_once __DIR__ . '/includes/language.php';
                 </picture>
             </div>
             <div class="pw-copy">
-                <h2>A connected agricultural community.</h2>
-                <p>Discover agricultural services and connect with the wider network of people and organisations supporting agriculture.</p>
+                <h2><?= htmlspecialchars(t('intro_s3_title'), ENT_QUOTES, 'UTF-8') ?></h2>
+                <p><?= htmlspecialchars(t('intro_s3_copy'), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
         </section>
         <section class="pw-slide" role="group" aria-label="Slide 4 of 4">
@@ -186,8 +192,9 @@ require_once __DIR__ . '/includes/language.php';
                 </picture>
             </div>
             <div class="pw-copy">
-                <h2>Build a better farming journey.</h2>
-                <p>Bring farm information, agricultural planning and useful insights together in one experience.</p>
+                <span class="pw-pill"><?= htmlspecialchars(t('intro_pill'), ENT_QUOTES, 'UTF-8') ?></span>
+                <h2><?= htmlspecialchars(t('intro_s4_title'), ENT_QUOTES, 'UTF-8') ?></h2>
+                <p><?= htmlspecialchars(t('intro_s4_copy'), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
         </section>
     </div>
@@ -195,12 +202,12 @@ require_once __DIR__ . '/includes/language.php';
     <div class="pw-dots" id="pwDots" role="tablist" aria-label="Slide position"></div>
 
     <nav class="pw-controls" aria-label="Introduction controls">
-        <a class="pw-btn pw-btn--primary pw-hidden" id="pwStart" href="register.php">Get Started</a>
+        <a class="pw-btn pw-btn--primary pw-hidden" id="pwStart" href="join.php"><?= htmlspecialchars(t('intro_start'), ENT_QUOTES, 'UTF-8') ?></a>
         <div class="pw-arrowrow" id="pwNavRow">
-            <button type="button" class="pw-btn pw-btn--ghost pw-hidden" id="pwBack">Back</button>
-            <button type="button" class="pw-btn pw-btn--primary" id="pwNext">Next <span aria-hidden="true">→</span></button>
+            <button type="button" class="pw-btn pw-btn--ghost pw-hidden" id="pwBack"><?= htmlspecialchars(t('intro_back'), ENT_QUOTES, 'UTF-8') ?></button>
+            <button type="button" class="pw-btn pw-btn--primary" id="pwNext"><?= htmlspecialchars(t('intro_next'), ENT_QUOTES, 'UTF-8') ?> <span aria-hidden="true">→</span></button>
         </div>
-        <a class="pw-btn pw-btn--ghost" id="pwLogin" href="login.php">Log In</a>
+        <a class="pw-btn pw-btn--ghost" id="pwLogin" href="login.php"><?= htmlspecialchars(t('join_existing_cta'), ENT_QUOTES, 'UTF-8') ?></a>
     </nav>
 
     <p class="pw-sr" id="pwLive" aria-live="polite"></p>
@@ -213,7 +220,7 @@ require_once __DIR__ . '/includes/language.php';
   var SLIDE_FLAG = 'vayuma_pwa_onboarded_slide';
   var replay = new URLSearchParams(location.search).has('replay');
   if (replay) { localStorage.removeItem(DONE_FLAG); localStorage.removeItem(SLIDE_FLAG); }
-  else if (localStorage.getItem(DONE_FLAG) === '1') { location.replace('register.php'); return; }
+  else if (localStorage.getItem(DONE_FLAG) === '1') { location.replace('join.php'); return; }
 
   var track = document.getElementById('pwTrack');
   var slides = track.querySelectorAll('.pw-slide');
@@ -226,6 +233,7 @@ require_once __DIR__ . '/includes/language.php';
   var live = document.getElementById('pwLive');
   var current = 0;
   var total = slides.length;
+  var slideOfFmt = <?= json_encode(t('intro_slide_of')) ?>;
 
   slides.forEach(function (_, i) {
     var d = document.createElement('button');
@@ -247,7 +255,7 @@ require_once __DIR__ . '/includes/language.php';
     nextBtn.classList.toggle('pw-hidden', last);
     navRow.classList.toggle('pw-hidden', last);
     startBtn.classList.toggle('pw-hidden', !last);
-    live.textContent = 'Slide ' + (current + 1) + ' of ' + total + ': ' + slides[current].querySelector('h2').textContent;
+    live.textContent = slideOfFmt.replace('%1$d', current + 1).replace('%2$d', total) + ': ' + slides[current].querySelector('h2').textContent;
     localStorage.setItem(SLIDE_FLAG, String(current));
   }
 
