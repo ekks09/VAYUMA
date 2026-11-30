@@ -247,3 +247,44 @@ input:focus, select:focus, textarea:focus { border-color: var(--va-green); }
   .va-agenda--date { min-width: 64px; }
   .mw-days { grid-template-columns: 1fr; }
 }
+
+/* ---------- tranche 3: role dashboard heroes (all roles, one system) ---------- */
+.va-container > h1.va-section--title,
+.va-page-main .va-container > h1.va-section--title {
+  background: linear-gradient(120deg, var(--va-green) 0%, var(--va-green-deep) 66%, var(--va-green-ink) 100%);
+  color: #fff; border-radius: 16px; padding: 18px 22px;
+  box-shadow: 0 8px 22px rgba(6, 106, 54, 0.20);
+  position: relative; overflow: hidden;
+  margin: 4px 0 18px;
+}
+.va-container > h1.va-section--title::after,
+.va-page-main .va-container > h1.va-section--title::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(360px 150px at 90% 0%, rgba(226, 185, 59, 0.30), transparent 65%);
+  pointer-events: none;
+}
+.va-container > h1.va-section--title svg { color: var(--va-gold); }
+
+/* ---------- tranche 3: signup wizard polish ---------- */
+.fs-topbar { background: linear-gradient(120deg, var(--va-green-deep), var(--va-green-ink)); border-radius: 14px; padding: 12px 18px; box-shadow: 0 6px 18px rgba(6, 59, 36, 0.18); }
+.fs-topbar .fs-brand span { color: #fff; }
+.fs-steps ol { gap: 6px; }
+.fs-steps li { border-radius: 11px; padding: 8px 12px; font-weight: 600; }
+.fs-steps li.is-current { background: var(--va-green-tint); box-shadow: inset 3px 0 0 var(--va-gold); }
+.fs-steps li.is-done { color: var(--va-green-dark); }
+.fs-step-dot {
+  background: var(--va-green-tint); color: var(--va-green-dark);
+  border-radius: 50%; width: 26px; height: 26px; display: inline-flex;
+  align-items: center; justify-content: center; font-weight: 800;
+}
+.fs-steps li.is-current .fs-step-dot { background: var(--va-gold); color: var(--va-green-ink); }
+.fs-steps li.is-done .fs-step-dot { background: var(--va-green); color: #fff; }
+
+/* ---------- tranche 3: opt-in location weather ---------- */
+.mw-geo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.mw-geo-row a { color: #fff; font-weight: 600; font-size: 0.85rem; text-decoration: underline; }
+.mw-geo-status { color: #F4F8F5; }
+.m-priorities .mw-geo-status, .m-priorities .mw-geo-row a { color: var(--va-muted); }
+@media (max-width: 560px) {
+  .va-container > h1.va-section--title { padding: 14px 16px; font-size: 1.15rem; }
+}

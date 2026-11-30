@@ -35,7 +35,7 @@ $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'gen
 <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css?v=mobile-header-2">
 <link rel="stylesheet" href="frontend/css/pages.css">
-<link rel="stylesheet" href="frontend/css/elevate.css?v=2">
+<link rel="stylesheet" href="frontend/css/elevate.css?v=3">
 <?php if (!empty($dashboardShell)): ?><link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6"><?php endif; ?>
 <?php if (!empty($mobileNav)): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"><?php endif; ?>
 </head>

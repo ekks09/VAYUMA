@@ -826,6 +826,32 @@ $objEndY = file_get_contents($appRoot . '/auth/save_objective.php');
 check('objective farm assignment verifies ownership', strpos($objEndY, 'SELECT id FROM farms WHERE id = ? AND user_id = ?') !== false);
 
 
+echo "\n== Part Z: Phase 7 UX tranche 3 — opt-in location weather, role heroes, wizard polish ==\n";
+$hereZ = file_get_contents($appRoot . '/weather_here.php');
+check('location weather endpoint is session and CSRF gated, POST-only', strpos($hereZ, 'logged_in') !== false && strpos($hereZ, 'hash_equals') !== false && strpos($hereZ, "REQUEST_METHOD'] !== 'POST'") !== false);
+check('coordinates are validated and rounded before use', strpos($hereZ, 'round((float)$latRaw, 4)') !== false && strpos($hereZ, '-90 || $lat > 90') !== false && strpos($hereZ, '-180 || $lon > 180') !== false);
+check('exact coordinates mark the forecast as not approximate', strpos($hereZ, "'Your current location', false") !== false);
+check('weather is session-held for 12 hours, never written to the profile', strpos($hereZ, "'saved_at' => time()") !== false && strpos($hereZ, 'UPDATE users') === false && strpos($hereZ, 'farmer_profiles') === false);
+check('endpoint fails honestly when the provider is unavailable', strpos($hereZ, 'Weather is temporarily unavailable for your location') !== false);
+
+$dashZ = file_get_contents($appRoot . '/farmer_dashboard.php');
+check('location weather is strictly opt-in behind the member tap', strpos($dashZ, 'navigator.geolocation.getCurrentPosition') !== false && strpos($dashZ, "'Fetching weather…'") !== false);
+check('permission denial keeps farm weather with honest copy', strpos($dashZ, 'Location permission was not granted. Farm weather stays in use.') !== false);
+check('privacy microcopy travels with the opt-in control', substr_count($dashZ, 'never stored with your profile') >= 2);
+check('members can always return to farm weather', strpos($dashZ, 'weather_here=clear') !== false && strpos($dashZ, 'Use farm weather instead') !== false);
+check('location card renders the same honest rain outlook structure', strpos($dashZ, 'Rain outlook at your location') !== false && strpos($dashZ, 'round($wDay[') !== false);
+check('session state expires after 12 hours', strpos($dashZ, '43200') !== false);
+
+$cssZ = file_get_contents($appRoot . '/frontend/css/elevate.css');
+check('role dashboard headings become branded heroes', strpos($cssZ, '.va-container > h1.va-section--title') !== false && strpos($cssZ, 'h1.va-section--title::after') !== false);
+check('signup wizard receives the brand treatment', strpos($cssZ, '.fs-step-dot') !== false && strpos($cssZ, '.fs-steps li.is-current') !== false);
+$farmSetupZ = file_get_contents($appRoot . '/farm_setup.php');
+check('farm setup wizard loads the elevation layer', strpos($farmSetupZ, 'frontend/css/elevate.css?v=3') !== false);
+foreach (['farmer_dashboard.php', 'login.php', 'calendar.php', 'notifications.php', 'ai_advisor.php', 'includes/ui_simple.php'] as $elevPage) {
+    check('elevation layer at v3: ' . $elevPage, strpos(file_get_contents($appRoot . '/' . $elevPage), 'frontend/css/elevate.css?v=3') !== false);
+}
+
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);

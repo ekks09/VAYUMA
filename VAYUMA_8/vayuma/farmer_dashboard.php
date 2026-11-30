@@ -138,6 +138,19 @@ if (!$dbFailed && $farmId > 0) {
     }
 }
 
+/* Tranche 3: opt-in location weather (session-held, 12 h) — the member can
+   always return to farm weather. Coordinates are used for one lookup plus a
+   rounded-grid cache entry; they are never stored with the profile. */
+if (isset($_GET['weather_here']) && $_GET['weather_here'] === 'clear') {
+    unset($_SESSION['vayuma_here_weather']); // page continues rendering with farm weather
+}
+if (empty($_SESSION['vayuma_csrf_token'])) $_SESSION['vayuma_csrf_token'] = bin2hex(random_bytes(32));
+$hereWeather = null;
+if (isset($_SESSION['vayuma_here_weather']['data']) && (time() - (int)$_SESSION['vayuma_here_weather']['saved_at']) < 43200) {
+    $hereWeather = $_SESSION['vayuma_here_weather']['data'];
+}
+$geoCsrf = h((string)$_SESSION['vayuma_csrf_token']);
+
 $greetName = trim($full_name) !== '' ? $full_name : 'there';
 ?>
 
@@ -149,7 +162,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=1">
-      <link rel="stylesheet" href="frontend/css/elevate.css?v=2">
+      <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
 
       <nav class="fw-subnav" aria-label="Workspace sections">
         <a href="farmer_dashboard.php" aria-current="page">Overview</a>
@@ -256,7 +269,35 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
       <?php /* ---- Weather snapshot (real forecast; precision labelled) ---- */ ?>
       <div class="m-sec"><h2>Weather for planning</h2><a href="weather.php">Full forecast →</a></div>
-      <?php if ($dashWeather && in_array($dashWeather['status'] ?? '', ['ok', 'stale'], true)): ?>
+      <?php if ($hereWeather && in_array($hereWeather['status'] ?? '', ['ok', 'stale'], true)): ?>
+        <div class="m-weather m-weather--v2">
+          <div class="mw-now">
+            <span class="mw-now--icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-11a6 6 0 1 1 12 0c0 5.8-6 11-6 11Z"/><circle cx="12" cy="10" r="2.2"/></svg></span>
+            <span class="mw-now--temp"><?= $hereWeather['current']['temperature'] !== null ? (int)round($hereWeather['current']['temperature']) . '°' : '—' ?></span>
+            <span class="mw-now--meta">
+              <strong>Using your current device location</strong>
+              <span class="va-text-sm" style="opacity:.9;">Coordinates are used only for this weather lookup — never stored with your profile.</span>
+            </span>
+          </div>
+          <div class="mw-days" role="list" aria-label="Rain outlook at your location, next three days">
+            <?php foreach (array_slice($hereWeather['days'], 0, 3) as $wDay): ?>
+              <div class="mw-day" role="listitem">
+                <span class="mw-day--name"><?= $wDay['date'] ? h(date('D', strtotime((string)$wDay['date']))) : '—' ?></span>
+                <span class="mw-day--rain"><?= $wDay['rain_probability'] !== null ? (int)$wDay['rain_probability'] . '%' : '—' ?></span>
+                <span class="mw-day--bar" aria-hidden="true"><span style="width:<?= $wDay['rain_probability'] !== null ? max(4, min(100, (int)$wDay['rain_probability'])) : 0 ?>%"></span></span>
+                <span class="mw-day--mm"><?= $wDay['rain_mm'] !== null ? (string)round($wDay['rain_mm'], 1) . ' mm' : '— mm' ?></span>
+                <span class="mw-day--temps"><?= $wDay['t_max'] !== null ? (int)round($wDay['t_max']) . '°' : '—' ?> / <?= $wDay['t_min'] !== null ? (int)round($wDay['t_min']) . '°' : '—' ?></span>
+              </div>
+            <?php endforeach; ?>
+          </div>
+          <div class="mw-geo-row">
+            <button type="button" class="va-btn va-btn--outline va-btn--sm mw-geo" data-csrf="<?= $geoCsrf ?>">Refresh location weather</button>
+            <span class="mw-geo-status va-text-xs" role="status"></span>
+            <a href="farmer_dashboard.php?weather_here=clear<?= $farmId > 0 ? '&farm_id=' . (int)$farmId : '' ?>">Use farm weather instead</a>
+          </div>
+          <p class="m-weather--note"><?= $hereWeather['status'] === 'stale' ? 'Cached forecast (latest refresh failed) · ' : '' ?>Retrieved <?= h(substr((string)$hereWeather['fetched_at'], 0, 16)) ?> · <?= h((string)$hereWeather['attribution']) ?></p>
+        </div>
+      <?php elseif ($dashWeather && in_array($dashWeather['status'] ?? '', ['ok', 'stale'], true)): ?>
         <?php $wd0 = $dashWeather['days'][0] ?? null;
         $wd0Prob = $wd0['rain_probability'] ?? null;
         $weatherIconPath = ($wd0Prob !== null && (int)$wd0Prob >= 60)
@@ -288,10 +329,51 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
             <?php endforeach; ?>
           </div>
           <p class="m-weather--note"><?= $dashWeather['status'] === 'stale' ? 'Cached forecast (latest refresh failed) · ' : '' ?>Retrieved <?= h(substr((string)$dashWeather['fetched_at'], 0, 16)) ?> · <?= h((string)$dashWeather['attribution']) ?></p>
+          <div class="mw-geo-row">
+            <button type="button" class="va-btn va-btn--outline va-btn--sm mw-geo" data-csrf="<?= $geoCsrf ?>">Use my current location</button>
+            <span class="mw-geo-status va-text-xs" role="status"></span>
+            <span class="va-text-xs" style="opacity:.85;">Coordinates are used only for this weather lookup — never stored with your profile.</span>
+          </div>
         </div>
       <?php else: ?>
         <div class="m-priorities"><p class="va-text-sm va-text-muted" style="margin:0;">Weather is not available for this farm right now — your calendar and records are unaffected. Save exact coordinates in Farm Profile for farm-level weather.</p></div>
+        <div class="mw-geo-row">
+          <button type="button" class="va-btn va-btn--outline va-btn--sm mw-geo" data-csrf="<?= $geoCsrf ?>">Use my current location</button>
+          <span class="mw-geo-status va-text-xs" role="status"></span>
+          <span class="va-text-xs va-text-muted">Coordinates are used only for this weather lookup — never stored with your profile.</span>
+        </div>
       <?php endif; ?>
+      <script>
+      (function () {
+        'use strict';
+        function setStatus(btn, message) {
+          var row = btn.closest('.mw-geo-row');
+          if (row) row.querySelector('.mw-geo-status').textContent = message;
+        }
+        document.querySelectorAll('.mw-geo').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (!navigator.geolocation) { setStatus(btn, 'Location is not available in this browser.'); return; }
+            setStatus(btn, 'Getting your location…');
+            navigator.geolocation.getCurrentPosition(function (pos) {
+              setStatus(btn, 'Fetching weather…');
+              var fd = new FormData();
+              fd.append('lat', String(pos.coords.latitude));
+              fd.append('lon', String(pos.coords.longitude));
+              fd.append('csrf_token', btn.dataset.csrf);
+              fetch('weather_here.php', { method: 'POST', credentials: 'same-origin', body: fd })
+                .then(function (r) { return r.json().then(function (j) { return { okc: r.ok, j: j }; }); })
+                .then(function (res) {
+                  if (res.okc && res.j && res.j.ok) { window.location.reload(); return; }
+                  setStatus(btn, (res.j && res.j.error) ? res.j.error : 'Weather could not be fetched for your location.');
+                })
+                .catch(function () { setStatus(btn, 'Weather could not be fetched for your location.'); });
+            }, function () {
+              setStatus(btn, 'Location permission was not granted. Farm weather stays in use.');
+            }, { timeout: 10000, maximumAge: 600000 });
+          });
+        });
+      })();
+      </script>
 
       <?php /* ---- Contextual intelligence preview (real recommendations) ---- */ ?>
       <?php if ($dashRecs): ?>

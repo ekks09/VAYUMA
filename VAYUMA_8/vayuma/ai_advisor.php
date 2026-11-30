@@ -12,7 +12,7 @@ $dashboard = vayuma_dashboard_return_route();
 <title>VAYUMA TRIX AI</title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
 <link rel="stylesheet" href="frontend/css/ai-chat.css?v=9">
-<link rel="stylesheet" href="frontend/css/elevate.css?v=2">
+<link rel="stylesheet" href="frontend/css/elevate.css?v=3">
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 <script src="frontend/js/ai-chat.js?v=11" defer></script>
 </head>

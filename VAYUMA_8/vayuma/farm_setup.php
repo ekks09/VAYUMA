@@ -144,6 +144,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
     <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
     <link rel="stylesheet" href="frontend/css/layout.css">
     <link rel="stylesheet" href="frontend/css/farm-setup.css?v=1">
+    <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
     <style>
         .fs-hero-media { border-radius: var(--va-radius-lg); overflow: hidden; margin-bottom: var(--va-space-5); }
         .fs-hero-media img { display: block; width: 100%; height: 200px; object-fit: cover; }
