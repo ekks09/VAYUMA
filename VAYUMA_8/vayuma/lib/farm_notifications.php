@@ -8,7 +8,7 @@
 
 function vayuma_notification_push($conn, int $userId, string $type, string $title, string $body, string $dedupeKey, ?int $farmId = null, ?int $activityId = null, ?int $recommendationId = null, array $options = []): bool
 {
-    $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder'];
+    $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder', 'marketplace_bulletin'];
     if (!in_array($type, $allowed, true) || $userId < 1 || $dedupeKey === '') return false;
     /* Optional intelligence options (Phase 7): priority affects ordering and
        bypasses quiet hours only when 'urgent'; expires_at stops stale rows

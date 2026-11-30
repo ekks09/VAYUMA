@@ -149,6 +149,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=1">
+      <link rel="stylesheet" href="frontend/css/elevate.css?v=1">
 
       <nav class="fw-subnav" aria-label="Workspace sections">
         <a href="farmer_dashboard.php" aria-current="page">Overview</a>
@@ -220,6 +221,15 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           <?php endif; ?>
         <?php endif; ?>
       </div>
+
+      <?php /* ---- Season objectives (farmer-reported, motivating tracker) ---- */ ?>
+      <?php require_once __DIR__ . '/lib/farm_objectives.php';
+      $objectiveNotice = (string)($_SESSION['objective_notice'] ?? '');
+      $objectiveNoticeError = (string)($_SESSION['objective_notice_error'] ?? '');
+      unset($_SESSION['objective_notice'], $_SESSION['objective_notice_error']);
+      if ($objectiveNotice !== '') echo '<div class="va-toast va-toast--success" role="status"><div class="va-toast--msg">' . h($objectiveNotice) . '</div></div>';
+      if ($objectiveNoticeError !== '') echo '<div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">' . h($objectiveNoticeError) . '</div></div>';
+      echo vayuma_objectives_render($conn, $userId); ?>
 
       <?php /* ---- Weather snapshot (real forecast; precision labelled) ---- */ ?>
       <div class="m-sec"><h2>Weather for planning</h2><a href="weather.php">Full forecast →</a></div>

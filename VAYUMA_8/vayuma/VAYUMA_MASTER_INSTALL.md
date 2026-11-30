@@ -37,6 +37,9 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 18. `database/migrations/funnel_measurement.sql` (optional — privacy-respecting daily funnel counters; aggregate only, no user data)
 19. `database/migrations/ai_intelligence_core.sql` (Phase 7 AI foundation — event queue, metadata request log, notification preferences, recommendation lifecycle widening; REQUIRED for AI operational intelligence)
 20. `database/migrations/ai_answer_feedback.sql` (Phase 7 — persists in-chat helpful/not-helpful ratings; optional)
+21. `database/migrations/ai_chat_uploads.sql` (Phase 7 — tracks farmer-attached crop photos for vision-assisted advice; required for image attach)
+22. `database/migrations/farm_objectives.sql` (Phase 7 UX — farmer-owned season objectives tracker)
+23. `database/migrations/marketplace_bulletins.sql` (Phase 7 UX — admin/staff marketplace bulletins + farmer alerts)
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 

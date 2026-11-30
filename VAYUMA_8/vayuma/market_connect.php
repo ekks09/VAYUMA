@@ -219,7 +219,32 @@ $navLinks = [
       <div class="va-section va-mb-4">
         <div class="va-d-flex va-justify-between va-items-center va-mb-3">
           <div>
-            <h2 class="va-section--title">Fresh Farmer Produce</h2>
+            <h2 class="va-section--title">From the VAYUMA team — market bulletins</h2>
+        <p class="va-text-sm va-text-muted" style="margin:4px 0 12px;">Availability added by administrators/staff. Ask through the platform — contact details are never shared here.</p>
+        <?php $vayumaBulletins = [];
+        try {
+            $bulletinStmt = $conn->prepare('SELECT title, produce_name, quantity_available, unit, price_range, region, notes, published_at FROM marketplace_bulletins WHERE is_active = 1 ORDER BY published_at DESC, id DESC LIMIT 5');
+            if ($bulletinStmt) {
+                $bulletinStmt->execute();
+                $vayumaBulletins = $bulletinStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+                $bulletinStmt->close();
+            }
+        } catch (Throwable $bulletinError) { $vayumaBulletins = []; }
+        if (!$vayumaBulletins): ?>
+          <p class="va-text-sm va-text-muted" style="margin:0 0 12px;">No market bulletins right now. Check back — new availability is announced here.</p>
+        <?php else: foreach ($vayumaBulletins as $vayumaBulletin): ?>
+          <div class="va-bulletin">
+            <strong><?= h((string)$vayumaBulletin['produce_name']) ?> available</strong> — <?= h((string)$vayumaBulletin['title']) ?>
+            <p class="va-text-sm" style="margin:4px 0 0;">
+              <?= !empty($vayumaBulletin['quantity_available']) ? 'Quantity: ' . h((string)$vayumaBulletin['quantity_available']) . (!empty($vayumaBulletin['unit']) ? ' ' . h((string)$vayumaBulletin['unit']) : '') . ' · ' : '' ?>
+              <?= !empty($vayumaBulletin['price_range']) ? 'Price guide: ' . h((string)$vayumaBulletin['price_range']) . ' · ' : '' ?>
+              <?= !empty($vayumaBulletin['region']) ? 'Region: ' . h((string)$vayumaBulletin['region']) . ' · ' : '' ?>
+              Announced <?= !empty($vayumaBulletin['published_at']) ? h(substr((string)$vayumaBulletin['published_at'], 0, 10)) : '' ?>
+            </p>
+            <?= !empty($vayumaBulletin['notes']) ? '<p class="va-text-sm va-text-muted" style="margin:4px 0 0;">' . h((string)$vayumaBulletin['notes']) . '</p>' : '' ?>
+          </div>
+        <?php endforeach; endif; ?>
+        <h2 class="va-section--title">Fresh Farmer Produce</h2>
           </div>
           <div class="va-text-muted va-text-sm"><?= number_format($totalListings) ?> listing(s)<?php if ($totalPages > 1): ?> · page <?= (int)$page ?> of <?= (int)$totalPages ?><?php endif; ?></div>
         </div>

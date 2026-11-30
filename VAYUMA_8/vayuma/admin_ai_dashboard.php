@@ -55,6 +55,7 @@ $navLinks = [
     'Verification' => 'admin_verification.php',
     'Subscriptions' => 'admin_subscriptions.php',
     'Agro Knowledge' => 'admin_agro_knowledge.php',
+    'Marketplace' => 'admin_marketplace.php',
 ];
 $showNav = false;
 $hideWorkspaceBack = false;

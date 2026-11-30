@@ -187,6 +187,41 @@ if (!($sessionRole === 'farmer' && $farmDetailsShared)) {
         $contextUsed[] = 'Your VAYUMA account summary: unavailable';
     }
 }
+/* Milestone 7.6+: optional crop-photo attachment. Verified here (session
+   open): 32-hex id, owned by this member, unused (single-use). The actual
+   image read and vision call happen after the session closes. */
+$vayumaVisionStatus = 'none';
+$vayumaVisionFile = null;
+$vayumaVisionMime = null;
+$vayumaAttachmentRaw = trim((string)($data['attachment_id'] ?? ''));
+if ($vayumaAttachmentRaw !== '') {
+    if (!preg_match('/^[a-f0-9]{32}$/', $vayumaAttachmentRaw)) respond(400, ['success' => false, 'error' => 'Invalid attachment reference.']);
+    try {
+        $attStmt = $conn->prepare('SELECT stored_name, mime_type FROM ai_chat_uploads WHERE attachment_id = ? AND user_id = ? AND used_at IS NULL LIMIT 1');
+        $attRow = null;
+        if ($attStmt) {
+            $attStmt->bind_param('si', $vayumaAttachmentRaw, $chatUserIdParam = (int)$_SESSION['user_id']);
+            $attStmt->execute();
+            $attRow = $attStmt->get_result()->fetch_assoc();
+            $attStmt->close();
+        }
+        if (!$attRow) respond(400, ['success' => false, 'error' => 'That attachment is no longer valid. Attach the photo again.']);
+        if (!in_array($attRow['mime_type'], ['image/jpeg', 'image/png', 'image/webp'], true)) respond(400, ['success' => false, 'error' => 'Unsupported image type.']);
+        $markStmt = $conn->prepare('UPDATE ai_chat_uploads SET used_at = NOW() WHERE attachment_id = ? AND user_id = ? AND used_at IS NULL');
+        if ($markStmt) {
+            $markStmt->bind_param('si', $vayumaAttachmentRaw, $chatUserIdParam);
+            $markStmt->execute();
+            $markStmt->close();
+        }
+        $vayumaVisionFile = (string)$attRow['stored_name'];
+        $vayumaVisionMime = (string)$attRow['mime_type'];
+    } catch (Throwable $attError) {
+        error_log('AI attachment check unavailable: ' . $attError->getMessage());
+        respond(503, ['success' => false, 'error' => 'Attachments are not available yet — the AI uploads migration has not been applied on this server.']);
+    }
+    $vayumaVisionStatus = 'pending';
+}
+
 // Reserve a random response identifier for authenticated feedback; it carries no user data.
 $messageId = bin2hex(random_bytes(16));
 $ids = $_SESSION['ai_feedback_ids'] ?? []; if (!is_array($ids)) $ids=[];
@@ -200,6 +235,51 @@ session_write_close();
    during network I/O. */
 require_once __DIR__ . '/lib/ai/provider.php';
 $providerEvidence = vayuma_nvidia_minimized_evidence($context, $language);
+/* Vision path: analyse the attached crop photo first (its own explicit
+   vision model, configured via NVIDIA_VISION_MODEL) and pass the factual
+   observation to the chat model as ESTIMATE-labelled evidence. The chat
+   model never sees raw pixels unless the vision task is configured. */
+if ($vayumaVisionStatus === 'pending') {
+    $imagePath = __DIR__ . '/uploads/ai/' . $vayumaVisionFile;
+    $visionCfgModel = trim((string)(vayuma_ai_task_config('vision_interpret')['model'] ?? ''));
+    if ($visionCfgModel === '') {
+        $vayumaVisionStatus = 'unavailable_config';
+    } elseif (!is_file($imagePath)) {
+        $vayumaVisionStatus = 'file_missing';
+    } else {
+        $extraReserve = vayuma_reserve_ai_request($conn, $chatUserId);
+        if (!$extraReserve) {
+            $vayumaVisionStatus = 'unavailable_quota';
+        } else {
+            $imageData = @file_get_contents($imagePath);
+            if ($imageData === false || strlen($imageData) > 5 * 1024 * 1024) {
+                $vayumaVisionStatus = 'file_missing';
+            } else {
+                $dataUrl = 'data:' . $vayumaVisionMime . ';base64,' . base64_encode($imageData);
+                $visionPrompt = $language === 'sw'
+                    ? 'Eleza kwa ukweli unachoona katika picha hii ya mazao kwa mshauri wa kilimo: mmea/unaoonekana, dalili zinazoonekana (madoa, kunakau, mabadiliko ya rangi, wadudu), hali ya ukuaji. USITOEE utambuzi wa uhakika. Eleza kwa urefu wa aya 1-2.'
+                    : 'Describe factually what is visible in this crop photo for an agricultural advisor: the plant/crop visible, visible symptoms (spots, wilting, discolouration, pests), apparent growth stage, and image-quality limits. Do NOT give a definitive diagnosis. Answer in 1-2 short paragraphs.';
+                $visionResult = vayuma_ai_complete($conn, 'vision_interpret', [
+                    'messages' => [['role' => 'user', 'content' => [
+                        ['type' => 'text', 'text' => $visionPrompt],
+                        ['type' => 'image_url', 'image_url' => ['url' => $dataUrl]],
+                    ]]],
+                    'temperature' => 0.2,
+                    'max_tokens' => 600,
+                    'user_id' => $chatUserId,
+                ]);
+                if ($visionResult['ok'] && is_string($visionResult['text']) && trim($visionResult['text']) !== '') {
+                    $vayumaVisionStatus = 'analyzed';
+                    $providerEvidence = rtrim($providerEvidence) . "\nAttached crop photo — vision model observation (an estimate, not a diagnosis): " . mb_substr(trim($visionResult['text']), 0, 1500);
+                    $contextUsed[] = 'Attached crop photo: analysed by vision model (estimate, not a diagnosis)';
+                } else {
+                    error_log('AI vision unavailable. Status: ' . $visionResult['status']);
+                    $vayumaVisionStatus = 'unavailable_provider';
+                }
+            }
+        }
+    }
+}
 if ($vayumaRoleContext !== '') {
     $providerEvidence = rtrim($providerEvidence) . "\n" . $vayumaRoleContext;
 }
@@ -215,4 +295,4 @@ if (!$chatResult['ok'] || !is_string($chatResult['text']) || $chatResult['text']
     respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is temporarily unavailable. Please try again later.']);
 }
 $answer = $chatResult['text'];
-respond(200,['success'=>true,'answer'=>$answer,'language'=>$language,'mode'=>'ai_support','context_used'=>$contextUsed,'navigation_links'=>$navigationLinks,'status'=>'ok','reply'=>$answer,'message_id'=>$messageId]);
+respond(200,['success'=>true,'answer'=>$answer,'language'=>$language,'mode'=>'ai_support','context_used'=>$contextUsed,'navigation_links'=>$navigationLinks,'status'=>'ok','reply'=>$answer,'message_id'=>$messageId,'vision_status'=>$vayumaVisionStatus]);

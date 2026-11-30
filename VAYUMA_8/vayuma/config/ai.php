@@ -17,6 +17,11 @@ return [
     // Per-task overrides (all optional; missing keys inherit the defaults).
     // Classification/summary may use a cheaper/faster model than chat.
     'tasks' => [
+        // 'vision_interpret' carries its OWN model via NVIDIA_VISION_MODEL.
+        // It must never silently fall back to a text-only chat model.
+        'vision_interpret' => [
+            'model' => getenv('NVIDIA_VISION_MODEL') ?: '',
+        ],
         'chat' => [],
         'recommendation_interpret' => [],
         'summary' => [],

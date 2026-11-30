@@ -36,7 +36,7 @@ if (!function_exists('vayuma_ai_config')) {
     }
 }
 
-const VAYUMA_AI_TASKS = ['chat', 'recommendation_interpret', 'summary', 'blueprint_review', 'classification'];
+const VAYUMA_AI_TASKS = ['chat', 'recommendation_interpret', 'summary', 'blueprint_review', 'classification', 'vision_interpret'];
 const VAYUMA_AI_CIRCUIT_THRESHOLD = 5;
 const VAYUMA_AI_CIRCUIT_WINDOW_SECONDS = 120;
 const VAYUMA_AI_MAX_RETRIES = 1;
@@ -49,7 +49,11 @@ function vayuma_ai_task_config(string $task): array
         'provider' => (string)($taskConfig['provider'] ?? $config['provider']),
         'api_key' => (string)($taskConfig['api_key'] ?? $config['api_key']),
         'api_url' => (string)($taskConfig['api_url'] ?? $config['api_url']),
-        'model' => (string)($taskConfig['model'] ?? $config['model']),
+        // vision_interpret requires an EXPLICIT model: silently using the
+        // text-only chat model would break image payloads and mislead users.
+        'model' => ($task === 'vision_interpret' && !isset($taskConfig['model']))
+            ? (string)($config['tasks']['vision_interpret']['model'] ?? '')
+            : (string)($taskConfig['model'] ?? $config['model']),
         'timeout' => (int)($taskConfig['timeout'] ?? $config['timeout']),
         'max_tokens' => (int)($taskConfig['max_tokens'] ?? 0),
         'temperature' => (float)($taskConfig['temperature'] ?? 0.4),
@@ -157,6 +161,24 @@ function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
             if (!is_array($message) || !isset($message['role'], $message['content'])) continue;
             $role = (string)$message['role'];
             if (!in_array($role, ['system', 'user', 'assistant'], true)) continue;
+            if (is_array($message['content'])) {
+                /* Vision-style structured content: text parts + one or more
+                   image_url parts. Only data:/https image URLs pass. */
+                $parts = [];
+                foreach ($message['content'] as $part) {
+                    if (!is_array($part) || !isset($part['type'])) continue;
+                    if ($part['type'] === 'text' && isset($part['text']) && is_string($part['text']) && $part['text'] !== '' && strlen($part['text']) <= 20000) {
+                        $parts[] = ['type' => 'text', 'text' => $part['text']];
+                    } elseif ($part['type'] === 'image_url' && isset($part['image_url']['url']) && is_string($part['image_url']['url'])) {
+                        $url = $part['image_url']['url'];
+                        if (strlen($url) <= 9000000 && (preg_match('#^data:image/(jpeg|png|webp);base64,#', $url) || strpos($url, 'https://') === 0)) {
+                            $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $url]];
+                        }
+                    }
+                }
+                if ($parts) $messages[] = ['role' => $role, 'content' => $parts];
+                continue;
+            }
             $content = (string)$message['content'];
             if ($content === '' || strlen($content) > 20000) continue;
             $messages[] = ['role' => $role, 'content' => $content];
