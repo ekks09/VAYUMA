@@ -679,6 +679,56 @@ check('subscription exceptions are aggregate counts', strpos($admSrcV, "'trialin
 check('funnel view is aggregate and honestly handles the optional migration', strpos($admSrcV, 'vayuma_funnel_counts') !== false && strpos($admSrcV, 'Funnel measurement is not applied yet') !== false && strpos($admSrcV, 'no user identifiers') !== false);
 
 
+echo "\n== Part W: Phase 7 Stage F — hardening: security sweep, offline honesty, cost caps (7.6) ==\n";
+/* --- PWA offline honesty --- */
+$swSrcW = file_get_contents($appRoot . '/sw.js');
+check('service worker keeps AI and authenticated surfaces off every cache', strpos($swSrcW, 'ai_[a-z_]+\.php|admin_ai_[a-z_]+\.php|notifications\.php') !== false);
+check('service worker never intercepts non-GET requests', strpos($swSrcW, "request.method !== 'GET'") !== false);
+check('service worker public allow-list contains no server pages', strpos($swSrcW, ".php',") === false);
+check('offline document is the only navigation fallback', strpos($swSrcW, "'navigate'") !== false && strpos($swSrcW, 'match(OFFLINE)') !== false);
+$chatJsW = file_get_contents($appRoot . '/frontend/js/ai-chat.js');
+check('chat refuses to fake answers while offline and keeps the question', strpos($chatJsW, '!navigator.onLine') !== false && substr_count($chatJsW, "offline:'") === 2 && strpos($chatJsW, 'kept in the box') !== false);
+check('chat failure path stays honest when the offline probe is wrong', strpos($chatJsW, 'userMessage||words[language].error') !== false || strpos($chatJsW, 'userMessage||words[language]') !== false);
+
+/* --- security sweep --- */
+$prefsSrcW = file_get_contents($appRoot . '/auth/save_notification_prefs.php');
+check('notification preferences endpoint gates session and CSRF', strpos($prefsSrcW, 'vayuma_csrf_valid') !== false && strpos($prefsSrcW, "logged_in") !== false);
+$admSrcW = file_get_contents($appRoot . '/admin_ai_dashboard.php');
+check('admin AI dashboard enforces the admin RBAC gate', strpos($admSrcW, 'is_vayuma_admin') !== false);
+$chatApiW = file_get_contents($appRoot . '/ai_chat_api.php');
+$recApiW = file_get_contents($appRoot . '/ai_recommendation_api.php');
+check('both AI APIs require a signed-in session and CSRF', (strpos($chatApiW, 'logged_in') !== false && stripos($chatApiW, 'csrf') !== false) && (strpos($recApiW, 'logged_in') !== false && stripos($recApiW, 'csrf') !== false));
+$evalW = file_get_contents($appRoot . '/lib/ai/evaluators.php');
+$signalsW = file_get_contents($appRoot . '/lib/ai/marketplace_signals.php');
+$vayumaWriteTargets = [];
+foreach ([$evalW, $signalsW] as $vayumaAiSrc) {
+    preg_match_all('/INSERT(?:\\s+IGNORE)?\\s+INTO ([a-z_]+)/', $vayumaAiSrc, $vayumaIns);
+    preg_match_all('/UPDATE ([a-z_]+)/', $vayumaAiSrc, $vayumaUpd);
+    foreach (array_merge($vayumaIns[1] ?? [], $vayumaUpd[1] ?? []) as $vayumaTarget) $vayumaWriteTargets[] = $vayumaTarget;
+}
+$vayumaWriteTargets = array_values(array_unique($vayumaWriteTargets));
+sort($vayumaWriteTargets);
+check('AI intelligence writes only recommendations and its own event queue', $vayumaWriteTargets === ['ai_platform_events', 'farm_recommendations']);
+check('recommendation storage is among the AI write targets (audit ran)', in_array('farm_recommendations', $vayumaWriteTargets, true));
+check('core farmer flows never call the model or open model connections', strpos(file_get_contents($appRoot . '/farmer_dashboard.php'), 'vayuma_ai_complete') === false && strpos(file_get_contents($appRoot . '/calendar.php'), 'vayuma_ai_complete') === false && strpos(file_get_contents($appRoot . '/farmer_dashboard.php'), 'curl_init') === false);
+check('provider outage answers honestly (chat 503, advisor graceful)', strpos($chatApiW, 'temporarily unavailable') !== false && strpos($chatApiW, '503') !== false && strpos($recApiW . file_get_contents($appRoot . '/lib/ai_advisor.php'), 'could not answer just now') !== false);
+preg_match('/INSERT INTO ai_request_log\s*\(([^)]+)\)/', file_get_contents($appRoot . '/lib/ai/provider.php'), $vayumaLogCols);
+check('request log stores metadata only — no prompt or answer bodies', !empty($vayumaLogCols[1]) && !preg_match('/\b(messages|content|question|answer|body)\b/', $vayumaLogCols[1]));
+check('context engine only ever receives the session member id (regression)', strpos($chatApiW, 'vayuma_ai_context_for($conn, (int)$_SESSION[\'user_id\']') !== false);
+
+/* --- cost caps review --- */
+$advisorLibW = file_get_contents($appRoot . '/includes/nvidia_advisor.php');
+check('daily external-call quota is enforced atomically with a hard cap', strpos($advisorLibW, 'request_count<10000') !== false);
+$providerSrcW = file_get_contents($appRoot . '/lib/ai/provider.php');
+check('circuit breaker and retry ceilings are explicit', strpos($providerSrcW, 'VAYUMA_AI_CIRCUIT_THRESHOLD = 5') !== false && strpos($providerSrcW, 'VAYUMA_AI_CIRCUIT_WINDOW_SECONDS = 120') !== false && strpos($providerSrcW, 'VAYUMA_AI_MAX_RETRIES = 1') !== false);
+$configW = file_get_contents($appRoot . '/config/ai.php');
+check('per-task config with a bounded default timeout', strpos($configW, "'timeout' => 30") !== false && strpos($configW, "'tasks'") !== false);
+check('fallback provider stays disabled until a key exists', strpos($configW, "'fallback'") !== false && strpos($configW, 'VAYUMA_AI_FALLBACK_KEY') !== false);
+check('drawer asks are throttled and quota-reserved', strpos($recApiW, 'farm_ai_requests') !== false && strpos($recApiW, '>= 10') !== false && strpos(file_get_contents($appRoot . '/lib/ai_advisor.php'), 'vayuma_reserve_ai_request') !== false && strpos($chatApiW, 'vayuma_reserve_ai_request') !== false);
+$finalRecW = file_get_contents($appRoot . '/docs/phase7_final_record.md');
+check('final Phase 7 record documents migrations, env keys and cost controls', strpos($finalRecW, 'ai_intelligence_core.sql') !== false && strpos($finalRecW, 'VAYUMA_AI_EXTERNAL_ENABLED') !== false && strpos($finalRecW, 'NVIDIA_API_KEY') !== false && strpos($finalRecW, 'cost') !== false);
+
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);

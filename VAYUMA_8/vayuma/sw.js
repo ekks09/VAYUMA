@@ -95,6 +95,11 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== ROOT.origin) return;
+  // Phase 7 Milestone 7.6: AI endpoints, the admin AI dashboard and the
+  // notification centre are never intercepted — they are fetched live by the
+  // browser and can never enter (or be served from) any cache. POST requests
+  // are already excluded above, so no authenticated write is ever cached.
+  if (/\/(?:ai_[a-z_]+\.php|admin_ai_[a-z_]+\.php|notifications\.php)$/.test(url.pathname)) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match(OFFLINE) || Response.error()));
     return;
