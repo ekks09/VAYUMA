@@ -387,7 +387,19 @@ $weatherAlerts = ($weather && $weatherRules) ? vayuma_weather_evaluate_rules($we
 $recommendations = [];
 $notifications = [];
 if (!$dbFailed) {
-    $stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 12');
+    // Milestone 7.5: expired/snoozed excluded, priority-ordered (mirrors the drawer).
+    try {
+        $stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" AND (expires_at IS NULL OR expires_at > NOW()) AND (snoozed_until IS NULL OR snoozed_until <= NOW()) ORDER BY FIELD(priority,"urgent","high","normal","low"), created_at DESC LIMIT 12');
+    } catch (Throwable $recsPrepareError) {
+        $stmt = false;
+    }
+    if (!$stmt) {
+        try {
+            $stmt = $conn->prepare('SELECT * FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 12');
+        } catch (Throwable $recsPrepareError) {
+            $stmt = false;
+        }
+    }
     if ($stmt) {
         $stmt->bind_param('i', $userId);
         $stmt->execute();

@@ -193,6 +193,12 @@ $translations['en'] += [
  'prefs_quiet_end' => 'Quiet hours end (optional)',
  'prefs_cap' => 'Maximum notifications per day',
  'prefs_save' => 'Save preferences',
+ 'signal_paused_title' => 'Requests are waiting on your paused %1$s listing',
+ 'signal_paused_body' => '%2$d produce request(s) arrived while your %1$s listing was paused. Reactivate it if stock allows, or respond to the requests so buyers are not left waiting.',
+ 'signal_paused_action' => 'Open My Produce to reactivate the listing or manage the requests.',
+ 'signal_demand_title' => 'Buyers are requesting %1$s',
+ 'signal_demand_body' => '%2$d requests for %1$s (pending or accepted) appeared on the marketplace in the last %3$d days, and you have no active listing for it. The count comes from real orders on the marketplace.',
+ 'signal_demand_action' => 'Prepare a listing from Add Produce when you have stock — you confirm everything before it goes live.',
 ];
 $translations['sw'] += [
  'join_tag' => 'MWEZI 1 BURE · WANACHAMA WAPYA',
@@ -272,6 +278,12 @@ $translations['sw'] += [
  'prefs_quiet_end' => 'Muda wa utulivu unaisha (si lazima)',
  'prefs_cap' => 'Idadi ya juu ya arifa kwa siku',
  'prefs_save' => 'Hifadhi mipangilio',
+ 'signal_paused_title' => 'Maombi yanasubiri kwenye listing yako ya %1$s iliyosimamishwa',
+ 'signal_paused_body' => 'Maombi %2$d ya mazao yamefika wakati listing yako ya %1$s ilikuwa imesimamishwa. Iendeshe upya ukiwa na mazao ya kutosha, au jibu maombi ili wanunuzi wasisubiri.',
+ 'signal_paused_action' => 'Fungua Mazao Yangu kuendesha listing upya au kusimamia maombi.',
+ 'signal_demand_title' => 'Wanunuzi wanaomba %1$s',
+ 'signal_demand_body' => 'Maombi %2$d ya %1$s (yanasubiri au yamekubaliwa) yameonekana sokoni katika siku %3$d zilizopita, na huuna listing inayotumika kwayo. Idadi imetoka kwenye maombi halisi ya sokoni.',
+ 'signal_demand_action' => 'Andaa listing kutoka Ongeza Mazao ukiwa na mazao — unathibitisha kila kitu kabla ya kuchapishwa.',
 ];
 
 $translations['sw'] += [

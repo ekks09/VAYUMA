@@ -640,6 +640,45 @@ $advSrcU = file_get_contents($appRoot . '/lib/ai_advisor.php');
 check('RAG payload carries provenance only when the source states it', strpos($advSrcU, "' — published ' .") !== false && strpos($advSrcU, "' — applicability: ' .") !== false && strpos($advSrcU, '!empty($record[') !== false);
 
 
+echo "\n== Part V: Phase 7 Stage E — marketplace demand signals + admin operational intelligence (7.5) ==\n";
+$signalsSrcV = file_get_contents($appRoot . '/lib/ai/marketplace_signals.php');
+check('demand signals are deterministic-only (no provider, no network)', strpos($signalsSrcV, 'Marketplace demand signals') !== false && strpos($signalsSrcV, 'vayuma_ai_complete') === false && strpos($signalsSrcV, 'curl_init') === false);
+check('paused-listing rule fires only on real pending requests', strpos($signalsSrcV, 'pending_requests > 0') !== false && strpos($signalsSrcV, "pl.status = 'paused'") !== false);
+check('crop-demand rule has an honest threshold and requires no active listing', strpos($signalsSrcV, 'VAYUMA_AI_SIGNAL_MIN_CROP_DEMAND = 3') !== false && strpos($signalsSrcV, 'already serving that demand') !== false);
+check('signals read only the member\'s own rows', strpos($signalsSrcV, 'farmer_id = ?') !== false && strpos($signalsSrcV, 'f.user_id = ?') !== false);
+check('signals never enumerate other members', strpos($signalsSrcV, 'FROM users') === false);
+check('signals are dedupe-keyed per calendar month', strpos($signalsSrcV, 'crop_demand_') !== false && strpos($signalsSrcV, "date('Y-m')") !== false);
+check('signal rows expire instead of lingering in the drawer', strpos($signalsSrcV, 'vayuma_signal_expiry') !== false && strpos($signalsSrcV, 'vayuma_ai_recommendation_upsert') !== false);
+check('signals use the existing recommendation types (one system)', strpos($signalsSrcV, "'marketplace_opportunity'") !== false && strpos($signalsSrcV, "'operational_reminder'") !== false);
+check('signals never push notifications directly (drawer is the surface)', strpos($signalsSrcV, 'vayuma_notification_push') === false);
+check('a missing table degrades to a logged note, never a broken dashboard', strpos($signalsSrcV, 'catch (Throwable $e)') !== false && strpos($signalsSrcV, 'error_log') !== false);
+check('signal flood is capped per sync run', strpos($signalsSrcV, 'never flood the drawer') !== false);
+$dashSrcV = file_get_contents($appRoot . '/farmer_dashboard.php');
+check('farmer dashboard computes marketplace signals next to the evaluator sync', strpos($dashSrcV, 'lib/ai/marketplace_signals.php') !== false && strpos($dashSrcV, 'vayuma_ai_marketplace_signals($conn, $userId)') !== false);
+$langSrcV = file_get_contents($appRoot . '/includes/language.php');
+check('signal strings exist in both languages', substr_count($langSrcV, "'signal_demand_title'") === 2 && substr_count($langSrcV, "'signal_paused_body'") === 2);
+check('signal wording states counts come from real orders', strpos($langSrcV, 'real orders on the marketplace') !== false);
+$evalSrcV = file_get_contents($appRoot . '/lib/ai/evaluators.php');
+check('recommendation upsert supports expiry without breaking existing callers', strpos($evalSrcV, '?string $expiresAt = null') !== false && strpos($evalSrcV, 'priority, expires_at)') !== false);
+
+$drawerSrcV = file_get_contents($appRoot . '/includes/recommendations_drawer.php');
+check('drawer excludes expired and snoozed recommendations', substr_count($drawerSrcV, 'expires_at IS NULL OR expires_at > NOW()') >= 2 && substr_count($drawerSrcV, 'snoozed_until IS NULL OR snoozed_until <= NOW()') >= 2);
+check('drawer surfaces urgent and high priorities first', substr_count($drawerSrcV, 'FIELD(priority,"urgent","high","normal","low")') >= 1);
+check('drawer falls back to the plain query pre-migration', strpos($drawerSrcV, 'ORDER BY created_at DESC LIMIT 10') !== false);
+$calSrcV = file_get_contents($appRoot . '/calendar.php');
+check('calendar recommendations mirror the drawer filter and ordering', substr_count($calSrcV, 'expires_at IS NULL OR expires_at > NOW()') >= 1 && substr_count($calSrcV, 'FIELD(priority,"urgent","high","normal","low")') >= 1 && strpos($calSrcV, 'ORDER BY created_at DESC LIMIT 12') !== false);
+
+$drawerSrcV2 = file_get_contents($appRoot . '/includes/recommendations_drawer.php');
+$calSrcV2 = file_get_contents($appRoot . '/calendar.php');
+check('recommendation queries fall back safely when mysqli throws (PHP 8.1+ default)', substr_count($drawerSrcV2, 'catch (Throwable $recsPrepareError)') >= 4 && substr_count($calSrcV2, 'catch (Throwable $recsPrepareError)') >= 2);
+$admSrcV = file_get_contents($appRoot . '/admin_ai_dashboard.php');
+check('admin dashboard gains the aggregate operational intelligence section', strpos($admSrcV, 'Operational intelligence') !== false && strpos($admSrcV, 'aggregate only') !== false);
+check('trend deltas render only when the previous period has enough rows', strpos($admSrcV, 'int $minPrevious = 5') !== false && strpos($admSrcV, 'not enough data yet for a trend') !== false);
+check('trend windows are real 7-day vs previous-7-day queries', substr_count($admSrcV, 'INTERVAL 7 DAY') >= 4 && substr_count($admSrcV, 'INTERVAL 14 DAY') >= 2);
+check('subscription exceptions are aggregate counts', strpos($admSrcV, "'trialing'") !== false && strpos($admSrcV, "'suspended'") !== false && strpos($admSrcV, 'user_subscriptions GROUP BY status') !== false);
+check('funnel view is aggregate and honestly handles the optional migration', strpos($admSrcV, 'vayuma_funnel_counts') !== false && strpos($admSrcV, 'Funnel measurement is not applied yet') !== false && strpos($admSrcV, 'no user identifiers') !== false);
+
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);

@@ -33,21 +33,22 @@ function vayuma_ai_recommendation_upsert(
     string $suggestedAction,
     string $dedupeKey,
     string $priority = 'normal',
-    int $cropId = null
+    int $cropId = null,
+    ?string $expiresAt = null
 ): bool {
     try {
         $stmt = $conn->prepare(
             'INSERT IGNORE INTO farm_recommendations
                 (farm_id, user_id, crop_id, scope, role_key, recommendation_type, basis, title, body,
-                 suggested_action, confidence, dedupe_key, status, priority)
-             VALUES (NULL, ?, ?, \'account\', ?, ?, \'deterministic_rule\', ?, ?, ?, ?, ?, \'pending\', ?)'
+                 suggested_action, confidence, dedupe_key, status, priority, expires_at)
+             VALUES (NULL, ?, ?, \'account\', ?, ?, \'deterministic_rule\', ?, ?, ?, ?, ?, \'pending\', ?, ?)'
         );
         if (!$stmt) {
             error_log('AI recommendation storage unavailable (prepare failed — has ai_intelligence_core.sql been applied?).');
             return false;
         }
         $confidence = 'deterministic';
-        $stmt->bind_param('iissssssss', $userId, $cropId, $role, $type, $title, $body, $suggestedAction, $confidence, $dedupeKey, $priority);
+        $stmt->bind_param('iissssssssss', $userId, $cropId, $role, $type, $title, $body, $suggestedAction, $confidence, $dedupeKey, $priority, $expiresAt);
         $stmt->execute();
         $inserted = $stmt->affected_rows === 1;
         $stmt->close();

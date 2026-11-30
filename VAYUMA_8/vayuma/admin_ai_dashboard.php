@@ -83,6 +83,38 @@ $notifByType = vayuma_ai_metric_rows($conn, "SELECT type, COUNT(*) AS n FROM far
 // ---- Answer feedback (persisted helpful/not-helpful ratings) --------------
 $feedbackAgg = vayuma_ai_metric($conn, "SELECT SUM(helpful = 1) AS helpful, SUM(helpful = 0) AS not_helpful FROM ai_answer_feedback");
 
+// ---- Operational intelligence (Milestone 7.5; aggregate only) -------------
+// Trends are shown ONLY where the previous period has enough rows — early
+// datasets are sparse and a made-up direction would be worse than none.
+function vayuma_ai_admin_trend(mysqli $conn, string $sqlCurrent, string $sqlPrevious, int $minPrevious = 5): array
+{
+    $cur = vayuma_ai_metric($conn, $sqlCurrent);
+    $prev = vayuma_ai_metric($conn, $sqlPrevious);
+    $curN = $cur === null ? null : (int)($cur['n'] ?? 0);
+    $prevN = $prev === null ? null : (int)($prev['n'] ?? 0);
+    return ['cur' => $curN, 'prev' => $prevN, 'supported' => $curN !== null && $prevN !== null && $prevN >= $minPrevious];
+}
+
+$mktActiveListings = vayuma_ai_metric($conn, "SELECT COUNT(*) AS n FROM produce_listings WHERE status = 'available'");
+$ordersPending = vayuma_ai_metric($conn, "SELECT COUNT(*) AS n FROM orders WHERE status = 'pending'");
+$ordersAccepted30 = vayuma_ai_metric($conn, "SELECT COUNT(*) AS n FROM orders WHERE status = 'accepted' AND created_at > (NOW() - INTERVAL 30 DAY)");
+$ordersTrend = vayuma_ai_admin_trend(
+    $conn,
+    "SELECT COUNT(*) AS n FROM orders WHERE created_at > (NOW() - INTERVAL 7 DAY)",
+    "SELECT COUNT(*) AS n FROM orders WHERE created_at > (NOW() - INTERVAL 14 DAY) AND created_at <= (NOW() - INTERVAL 7 DAY)"
+);
+$listingsTrend = vayuma_ai_admin_trend(
+    $conn,
+    "SELECT COUNT(*) AS n FROM produce_listings WHERE created_at > (NOW() - INTERVAL 7 DAY)",
+    "SELECT COUNT(*) AS n FROM produce_listings WHERE created_at > (NOW() - INTERVAL 14 DAY) AND created_at <= (NOW() - INTERVAL 7 DAY)"
+);
+$subsByStatus = vayuma_ai_metric_rows($conn, "SELECT status, COUNT(*) AS n FROM user_subscriptions GROUP BY status");
+$subsCounts = [];
+if (is_array($subsByStatus)) {
+    foreach ($subsByStatus as $subsRow) $subsCounts[(string)$subsRow['status']] = (int)$subsRow['n'];
+}
+$funnelRows = vayuma_ai_metric_rows($conn, "SELECT step, SUM(`count`) AS n FROM vayuma_funnel_counts WHERE day > (CURDATE() - INTERVAL 14 DAY) GROUP BY step ORDER BY n DESC LIMIT 8");
+
 // ---- Knowledge base coverage (review status is real, not fabricated) ------
 $kbByStatus = vayuma_ai_metric_rows($conn, "SELECT verification_status, COUNT(*) AS n FROM agro_knowledge_records GROUP BY verification_status");
 
@@ -183,6 +215,44 @@ function vayuma_ai_render_metric(string $label, ?array $row, string $key = 'n'):
         <div class="va-admin-metric"><strong><?= (int)($feedbackAgg['not_helpful'] ?? 0) ?></strong><span>Marked not helpful</span></div>
       <?php endif; ?>
     </div>
+
+    <h2 style="font-size:16px;color:#173D2A;">Operational intelligence — marketplace, subscriptions, funnel (aggregate only)</h2>
+    <div class="va-admin-metrics">
+      <?= vayuma_ai_render_metric('Active listings', $mktActiveListings) ?>
+      <?= vayuma_ai_render_metric('Pending produce requests', $ordersPending) ?>
+      <?= vayuma_ai_render_metric('Requests accepted (30 days)', $ordersAccepted30) ?>
+      <?php if ($ordersTrend['cur'] === null): ?>
+        <div class="va-admin-metric"><strong>Unavailable</strong><span>orders table unreadable</span></div>
+      <?php elseif (!$ordersTrend['supported']): ?>
+        <div class="va-admin-metric"><strong><?= (int)$ordersTrend['cur'] ?></strong><span>Requests this week — not enough data yet for a trend</span></div>
+      <?php else: $ordersDelta = $ordersTrend['cur'] - $ordersTrend['prev']; ?>
+        <div class="va-admin-metric"><strong><?= (int)$ordersTrend['cur'] ?></strong><span>Requests this week — <?= $ordersDelta >= 0 ? '+' : '' ?><?= $ordersDelta ?> vs previous 7 days</span></div>
+      <?php endif; ?>
+      <?php if ($listingsTrend['cur'] === null): ?>
+        <div class="va-admin-metric"><strong>Unavailable</strong><span>produce_listings unreadable</span></div>
+      <?php elseif (!$listingsTrend['supported']): ?>
+        <div class="va-admin-metric"><strong><?= (int)$listingsTrend['cur'] ?></strong><span>New listings this week — not enough data yet for a trend</span></div>
+      <?php else: $listingsDelta = $listingsTrend['cur'] - $listingsTrend['prev']; ?>
+        <div class="va-admin-metric"><strong><?= (int)$listingsTrend['cur'] ?></strong><span>New listings this week — <?= $listingsDelta >= 0 ? '+' : '' ?><?= $listingsDelta ?> vs previous 7 days</span></div>
+      <?php endif; ?>
+    </div>
+    <div class="va-admin-metrics">
+      <div class="va-admin-metric"><strong><?= is_array($subsByStatus) ? (int)($subsCounts['trialing'] ?? 0) : '—' ?></strong><span>Members trialing</span></div>
+      <div class="va-admin-metric"><strong><?= is_array($subsByStatus) ? (int)($subsCounts['payment_due'] ?? 0) : '—' ?></strong><span>Payment due</span></div>
+      <div class="va-admin-metric"><strong><?= is_array($subsByStatus) ? (int)($subsCounts['suspended'] ?? 0) : '—' ?></strong><span>Suspended</span></div>
+      <div class="va-admin-metric"><strong><?= is_array($subsByStatus) ? (int)($subsCounts['expired'] ?? 0) : '—' ?></strong><span>Expired</span></div>
+    </div>
+    <p class="va-text-sm va-text-muted" style="margin:6px 0;">Funnel: first-step arrivals per day, last 14 days, aggregate only (no user identifiers). <?= $funnelRows === null ? 'Funnel measurement is not applied yet (funnel_measurement.sql is optional).' : '' ?></p>
+    <?php if (is_array($funnelRows) && $funnelRows): ?>
+      <div class="va-table-scroll" tabindex="0" role="region" aria-label="Funnel arrivals, aggregate"><table class="va-table">
+        <thead><tr><th>Step</th><th>Arrivals (14 days)</th></tr></thead>
+        <tbody>
+          <?php foreach ($funnelRows as $funnelRow): ?>
+            <tr><td><?= h((string)$funnelRow['step']) ?></td><td><?= (int)$funnelRow['n'] ?></td></tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table></div>
+    <?php endif; ?>
 
     <h2 style="font-size:16px;color:#173D2A;">Knowledge base coverage</h2>
     <?php if (is_array($kbByStatus) && $kbByStatus !== []): ?>
