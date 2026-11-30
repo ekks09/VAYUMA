@@ -46,18 +46,32 @@ function vayuma_agro_today(): string
     return date('Y-m-d');
 }
 
-/** Region (config/kenya_counties.php key) + centroid for a county id. */
-function vayuma_agro_county(?int $countyId): ?array
+/**
+ * Region + centroid for a farm's county. Resolved by county NAME (normalised,
+ * so "Murang'a" and "Muranga" match): farm_locations.county_id stores
+ * administrative_units ids, which do not correspond to the region-scoped keys
+ * in config/kenya_counties.php. A bare id is only used to look the name up.
+ */
+function vayuma_agro_county(?int $countyId, ?string $countyName = null, ?mysqli $conn = null): ?array
 {
-    if (!$countyId) return null;
-    $counties = require __DIR__ . '/../config/kenya_counties.php';
-    foreach ($counties as $region => $list) {
-        if (isset($list[(string)$countyId])) {
-            $c = $list[(string)$countyId];
-            return ['region' => $region, 'name' => (string)($c['name'] ?? ''), 'lat' => isset($c['latitude']) ? (float)$c['latitude'] : null, 'lon' => isset($c['longitude']) ? (float)$c['longitude'] : null];
+    require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
+    $name = trim((string)$countyName);
+    if ($name === '' && $countyId && $conn) {
+        try {
+            $stmt = $conn->prepare("SELECT name FROM administrative_units WHERE id=? AND unit_type='county' LIMIT 1");
+            if ($stmt) {
+                $stmt->bind_param('i', $countyId);
+                $stmt->execute();
+                $name = (string)($stmt->get_result()->fetch_assoc()['name'] ?? '');
+                $stmt->close();
+            }
+        } catch (Throwable $e) {
+            $name = '';
         }
     }
-    return null;
+    $c = $name !== '' ? vayuma_county_centroid($name) : null;
+    if (!$c) return null;
+    return ['region' => $c['region'], 'name' => $c['name'], 'lat' => $c['lat'], 'lon' => $c['lon']];
 }
 
 /* ------------------------------------------------------------------ crops */
@@ -172,7 +186,7 @@ function vayuma_agro_weather(mysqli $conn, array $farm, array $options = []): ar
     } catch (Throwable $e) {
         $loc = null;
     }
-    $county = vayuma_agro_county(isset($loc['county_id']) ? (int)$loc['county_id'] : null);
+    $county = vayuma_agro_county(isset($loc['county_id']) ? (int)$loc['county_id'] : null, (string)($loc['county_name'] ?? ''), $conn);
     $countyName = trim((string)($loc['county_name'] ?? '')) ?: ($county['name'] ?? '');
     $place = trim(implode(', ', array_filter([trim((string)($loc['village'] ?? '')), $countyName])));
     if ($place === '') $place = trim((string)($farm['county_name'] ?? ''));

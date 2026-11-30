@@ -583,10 +583,10 @@ require_once __DIR__ . '/includes/ui_simple.php';
             Weather for planning — <?= h((string)($weather['label'] ?? $selectedFarm['farm_name'])) ?>
           </h2>
           <?php if ($weather === null || $weather['status'] === 'unavailable'): ?>
-            <p class="va-text-sm">Weather is not available for this farm right now. Your calendar works fully without it. To improve accuracy, save your farm's coordinates in <a href="farm_edit.php?farm_id=<?= (int)$selectedFarm['id'] ?>">Farm Profile</a>.</p>
+            <p class="va-text-sm">Weather is not available for this farm right now. Your calendar works fully without it. To improve accuracy, save your farm's coordinates in <a href="farm_edit.php?id=<?= (int)$selectedFarm['id'] ?>">Farm Profile</a>.</p>
           <?php else: ?>
             <?php if ($weather['approximate_location']): ?>
-              <p class="fc-weather--approx">Approximate location: this is county-centre weather, not exact farm weather. Save exact coordinates in <a href="farm_edit.php?farm_id=<?= (int)$selectedFarm['id'] ?>">Farm Profile</a> for farm-level accuracy.</p>
+              <p class="fc-weather--approx">Approximate location: this is county-centre weather, not exact farm weather. Save exact coordinates in <a href="farm_edit.php?id=<?= (int)$selectedFarm['id'] ?>">Farm Profile</a> for farm-level accuracy.</p>
             <?php endif; ?>
             <p class="va-text-xs va-text-muted"><?= h($weather['attribution']) ?> Retrieved <?= h(substr((string)$weather['fetched_at'], 0, 16)) ?><?= $weather['status'] === 'stale' ? ' (cached — latest refresh failed)' : '' ?>.</p>
             <div class="fc-weather--days" role="list">

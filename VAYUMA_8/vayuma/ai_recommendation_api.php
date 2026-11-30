@@ -106,7 +106,8 @@ if ($action === 'to_activity') {
     $description = mb_substr(trim((string)$recommendation['body'] . ($recommendation['suggested_action'] !== null ? "\nSuggested next step: " . $recommendation['suggested_action'] : '')), 0, 500);
     $today = date('Y-m-d');
     $ins = $conn->prepare('INSERT INTO farm_calendar_activities (farm_id, user_id, crop_id, activity_category, title, description, scheduled_date, priority, is_manual, generation_batch) VALUES (?,?,?,?,?,?,?,?,1,?)');
-    $ins->bind_param('iiissssss', $recommendation['farm_id'], $userId, $recommendation['crop_id'], $category = 'general', $title, $description, $today, $priority = 'normal', $batchTag);
+    $category = 'general'; $priority = 'normal'; // bind_param binds by reference
+    $ins->bind_param('iiissssss', $recommendation['farm_id'], $userId, $recommendation['crop_id'], $category, $title, $description, $today, $priority, $batchTag);
     $created = $ins->execute();
     $activityId = $created ? $ins->insert_id : null;
     $ins->close();

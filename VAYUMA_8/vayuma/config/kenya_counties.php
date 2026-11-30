@@ -128,6 +128,12 @@ return [
             'longitude' => 37.5822
         ],
 
+        '8' => [
+            'name' => 'Marsabit',
+            'latitude' => 2.3346,
+            'longitude' => 37.9899
+        ],
+
     ],
 
     'Nairobi' => [

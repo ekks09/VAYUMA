@@ -1,0 +1,102 @@
+/* Staff Access → Accounts (staff_accounts.php). Builds on onboarding.css. */
+.vy-acc{--acc-ink:#14261c;--acc-muted:#5b6b61;--acc-line:#dfe7e1;--acc-green:#176b3a;--acc-green-bg:#e5f5e9;--acc-red:#b42318;--acc-red-bg:#fdecea;--acc-amber:#8a5a00;--acc-amber-bg:#fff4dc;--acc-blue:#1d4f91;--acc-blue-bg:#e8f0fb;--acc-violet:#5b3c99;--acc-violet-bg:#f0eafb}
+.vy-acc .vy-acc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.vy-acc-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px;font-size:.9rem;color:var(--acc-muted)}
+.vy-acc .vy-acc-crumbs a{color:var(--acc-green);font-weight:600;text-decoration:none}
+.vy-acc .vy-acc-crumbs a[aria-current=page]{color:var(--acc-ink)}
+.vy-acc-crumbs span[aria-current=page]{color:var(--acc-ink);font-weight:600;overflow-wrap:anywhere}
+
+.vy-acc-admin h2{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:1.05rem}
+.vy-acc-admin p{margin:0 0 8px;color:var(--acc-muted)}
+.vy-acc-admin-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.vy-acc-admin-row form{margin:0}
+.vy-acc-dot{width:10px;height:10px;border-radius:50%;background:#9aa7a0;flex:none}
+.vy-acc-dot--on{background:#22a35a;box-shadow:0 0 0 3px rgba(34,163,90,.18)}
+.vy-acc-inline{display:flex;gap:8px;align-items:stretch}
+.vy-acc-inline input{flex:1;min-width:0}
+
+.vy-acc .vy-acc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--acc-green);background:var(--acc-green);color:#fff;font-weight:600;font-size:.95rem;cursor:pointer;white-space:nowrap}
+.vy-acc .vy-acc-btn:hover{filter:brightness(1.06)}
+.vy-acc .vy-acc-btn--ghost{background:#fff;color:var(--acc-green)}
+.vy-acc .vy-acc-btn--ghost:hover{background:var(--acc-green-bg);filter:none}
+.vy-acc .vy-acc-btn--danger{background:var(--acc-red);border-color:var(--acc-red);color:#fff}
+.vy-acc .vy-acc-btn:focus-visible{outline:3px solid #8fd3a8;outline-offset:2px}
+
+.vy-acc-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin:0 0 14px}
+.vy-acc .vy-acc-stat{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--acc-line);border-radius:14px;background:#fff;color:var(--acc-ink);text-decoration:none}
+.vy-acc-stat strong{font-size:1.35rem;line-height:1.1}
+.vy-acc-stat span{font-size:.82rem;color:var(--acc-muted)}
+.vy-acc .vy-acc-stat:hover{border-color:#b7cdbf}
+.vy-acc .vy-acc-stat.is-active{border-color:var(--acc-green);box-shadow:inset 0 0 0 1px var(--acc-green);background:#f6fbf7}
+
+.vy-acc-filters{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin:0 0 10px}
+.vy-acc-filters label{margin:0;min-width:0}
+.vy-acc .vy-acc-filters select,.vy-acc .vy-acc-inline input{min-width:0;width:100%;max-width:100%;box-sizing:border-box;text-overflow:ellipsis}
+.vy-acc .vy-acc-inline input{flex:1 1 auto;width:auto}
+.vy-acc-search{margin:0 0 12px}
+.vy-acc .vy-acc-clear{display:inline-block;margin-top:6px;font-size:.88rem}
+
+.vy-acc-rows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.vy-acc .vy-acc-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:4px 12px;padding:12px 14px;border:1px solid var(--acc-line);border-radius:14px;background:#fff;color:var(--acc-ink);text-decoration:none}
+.vy-acc .vy-acc-row:hover,.vy-acc .vy-acc-row:focus-visible{border-color:#9cc2aa;background:#fbfdfb}
+.vy-acc-row-main{display:flex;flex-direction:column;min-width:0}
+.vy-acc-row-main strong{overflow-wrap:anywhere}
+.vy-acc-row-main span{font-size:.86rem;color:var(--acc-muted);overflow-wrap:anywhere}
+.vy-acc-row-meta{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:.86rem;min-width:0}
+.vy-acc-role{font-weight:600}
+.vy-acc-by{color:var(--acc-muted);overflow-wrap:anywhere}
+.vy-acc-row .vy-acc-badges{grid-column:1/-1}
+.vy-acc-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.vy-acc-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:600;line-height:1.6;background:#eef2ef;color:#3d4d43}
+.vy-acc-badge--self{background:var(--acc-blue-bg);color:var(--acc-blue)}
+.vy-acc-badge--enrolled{background:var(--acc-green-bg);color:var(--acc-green)}
+.vy-acc-badge--test{background:var(--acc-violet-bg);color:var(--acc-violet)}
+.vy-acc-badge--danger{background:var(--acc-red-bg);color:var(--acc-red)}
+.vy-acc-badge--warn{background:var(--acc-amber-bg);color:var(--acc-amber)}
+.vy-acc-badge--staff{background:#e6f4f4;color:#0f5f63}
+.vy-acc-badge--hint{background:#fff;color:var(--acc-violet);border:1px dashed #b9a6e0}
+
+.vy-acc-profile-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.vy-acc-profile-head h2{margin:0;overflow-wrap:anywhere}
+.vy-acc-profile-head h2 small{font-weight:500;color:var(--acc-muted);font-size:.8em}
+.vy-acc-id{font-size:.85rem;color:var(--acc-muted);font-variant-numeric:tabular-nums}
+.vy-acc-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:14px 0 0}
+.vy-acc-facts div{min-width:0}
+.vy-acc-facts .vy-acc-wide{grid-column:1/-1}
+.vy-acc-facts dt{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--acc-muted)}
+.vy-acc-facts dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+
+.vy-acc-actions{display:grid;gap:10px}
+.vy-acc-panel{border:1px solid var(--acc-line);border-radius:12px;background:#fff}
+.vy-acc-panel>summary{cursor:pointer;list-style:none;padding:13px 14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;min-height:44px;box-sizing:border-box}
+.vy-acc-panel>summary::-webkit-details-marker{display:none}
+.vy-acc-panel>summary::after{content:"⌄";color:var(--acc-muted);transition:transform .15s}
+.vy-acc-panel[open]>summary::after{transform:rotate(180deg)}
+.vy-acc-panel>summary:focus-visible{outline:3px solid #8fd3a8;outline-offset:-3px;border-radius:12px}
+.vy-acc-panel--warn>summary{color:var(--acc-amber)}
+.vy-acc-panel--danger{border-color:#f3c3bd}
+.vy-acc-panel--danger>summary{color:var(--acc-red)}
+.vy-acc-form{display:grid;gap:10px;padding:0 14px 14px}
+.vy-acc-form label{margin:0}
+.vy-acc-form textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border:1px solid #c9d6cd;border-radius:10px}
+.vy-acc-form .vy-acc-btn{justify-self:start}
+.vy-acc .vy-acc-check{display:flex;gap:8px;align-items:flex-start;font-weight:500}
+.vy-acc .vy-acc-check input{width:auto;min-height:0;margin-top:3px}
+.vy-acc-help{margin:0;font-size:.86rem;color:var(--acc-muted)}
+
+.vy-acc-log{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.vy-acc-log li{padding:10px 12px;border-left:3px solid var(--acc-green);background:#f7faf8;border-radius:0 10px 10px 0;overflow-wrap:anywhere}
+.vy-acc-log small{display:block;color:var(--acc-muted);margin-top:2px}
+
+@media(max-width:600px){
+  .vy-acc-filters{grid-template-columns:1fr 1fr}
+  .vy-acc-filters .vy-acc-btn{grid-column:1/-1}
+  .vy-acc .vy-acc-row{grid-template-columns:minmax(0,1fr)}
+  .vy-acc-row-meta{align-items:flex-start;text-align:left;flex-direction:row;flex-wrap:wrap;gap:6px}
+  .vy-acc-facts{grid-template-columns:minmax(0,1fr)}
+  .vy-acc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vy-acc-form .vy-acc-btn{justify-self:stretch}
+  .vy-acc-inline{flex-direction:column}
+  .vy-acc-admin-row form{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.vy-acc-panel>summary::after{transition:none}}

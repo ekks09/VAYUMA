@@ -103,6 +103,8 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                             echo htmlspecialchars(t("invalid_login"), ENT_QUOTES, "UTF-8");
                         } elseif ($error === "empty") {
                             echo htmlspecialchars(t("fill_required"), ENT_QUOTES, "UTF-8");
+                        } elseif ($error === "deactivated") {
+                            echo htmlspecialchars(t("account_deactivated"), ENT_QUOTES, "UTF-8");
                         } elseif ($error === "profile") {
                             echo htmlspecialchars(t("complete_profile"), ENT_QUOTES, "UTF-8");
                         } else {

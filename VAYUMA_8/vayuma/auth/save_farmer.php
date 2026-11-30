@@ -94,12 +94,23 @@ try {
         $cipher = $existing['farmer_id_ciphertext'] ?? null;
         if (!$cipher) {
             // A staff-entered ID may be carried forward only after the record was claimed.
-            $claimed = $conn->prepare("SELECT farmer_id_ciphertext FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
-            if (!$claimed) throw new RuntimeException('Profile save unavailable');
-            $claimed->bind_param('i', $userId);
-            if (!$claimed->execute()) throw new RuntimeException('Profile save unavailable');
-            $claimRow = $claimed->get_result()->fetch_assoc(); $claimed->close();
-            $cipher = $claimRow['farmer_id_ciphertext'] ?? null;
+            // Optional: deployments without the staff-intake table (or with an
+            // older schema) simply have no record to carry forward — never a
+            // reason to block the member's own profile save.
+            try {
+                $claimed = $conn->prepare("SELECT farmer_id_ciphertext FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
+                if ($claimed) {
+                    $claimed->bind_param('i', $userId);
+                    if ($claimed->execute()) {
+                        $claimRow = $claimed->get_result()->fetch_assoc();
+                        $cipher = $claimRow['farmer_id_ciphertext'] ?? null;
+                    }
+                    $claimed->close();
+                }
+            } catch (Throwable $claimError) {
+                error_log('VAYUMA onboarding record lookup skipped: ' . get_class($claimError));
+                $cipher = null;
+            }
         }
     }
     if (!$cipher) {
@@ -109,7 +120,16 @@ try {
         $_SESSION['onboarding_notice_key'] = 'onboard_id_skipped_key';
     }
     // Fail closed if a saved ID is unreadable with the configured key.
-    if ($cipher !== null && $farmerId === '') vayuma_farmer_id_decrypt($cipher);
+    // A saved ID that cannot be read with the configured key is kept as-is
+    // (never overwritten or exposed); the profile save itself continues.
+    if ($cipher !== null && $farmerId === '') {
+        try {
+            vayuma_farmer_id_decrypt($cipher);
+        } catch (Throwable $decryptError) {
+            error_log('VAYUMA stored farmer ID unreadable with the configured key.');
+            $_SESSION['onboarding_notice_key'] = 'onboard_id_unconfigured';
+        }
+    }
     if ($existing) {
         $stmt = $conn->prepare('UPDATE farmer_profiles SET farm_name=?, county=?, sub_county=?, farm_location=?, farm_size=?, farm_size_unit=?, farming_experience=?, main_crops=?, soil_type=?, irrigation=?, secondary_crop=? WHERE id=? AND user_id=?');
         $id = (int)$existing['id'];

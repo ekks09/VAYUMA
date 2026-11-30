@@ -26,7 +26,7 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 7. `database/migrations/identity_and_onboarding.sql` (signup identity columns, onboarding tables)
 8. `database/migrations/farms_core.sql` (farms, farm locations, farm crops, farm activities, onboarding progress)
 9. `database/migrations/subscription_commercial_core.sql` (suspended status, trial days, price history, provider events, negotiated agreements, entitlement rules, audit log)
-10. `database/migrations/password_recovery.sql` (optional — password reset)
+10. `database/migrations/password_recovery.sql` (optional — password reset; superseded by step 28)
 11. `database/migrations/agronomy_intelligence_core.sql` (knowledge base, scheduling rules, farm calendar, weather cache, recommendations, notifications — idempotent, includes sourced seed data)
 12. `database/migrations/farmer_identity_and_monthly_access.sql` (encrypted farmer ID column, monthly dashboard-day access)
 13. `database/migrations/profile_onboarding_tables.sql` (onboarding profile tables)
@@ -38,8 +38,14 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 19. `database/migrations/ai_intelligence_core.sql` (Phase 7 AI foundation — event queue, metadata request log, notification preferences, recommendation lifecycle widening; REQUIRED for AI operational intelligence)
 20. `database/migrations/ai_answer_feedback.sql` (Phase 7 — persists in-chat helpful/not-helpful ratings; optional)
 21. `database/migrations/ai_chat_uploads.sql` (Phase 7 — tracks farmer-attached crop photos for vision-assisted advice; required for image attach)
+22. `database/migrations/farm_daily_plan.sql` (farm setup column hardening, notification types for setup/checklist/agenda reminders, and the personalised daily checklist tables; idempotent — required for Today's checklist)
 22. `database/migrations/farm_objectives.sql` (Phase 7 UX — farmer-owned season objectives tracker)
 23. `database/migrations/marketplace_bulletins.sql` (Phase 7 UX — admin/staff marketplace bulletins + farmer alerts)
+24. `database/migrations/2026_11_ai_preferences_weather_triggers.sql` (farmer AI preferences, free farm weather cache, backend AI triggers, acknowledged AI suggestion log, `farm_locations.region_code`, `farm_notifications.action_url` and the `ai_alert` notification type; idempotent — required for AI Preferences and the dashboard AI Suggestions & Alerts card)
+25. `database/migrations/2026_12_notification_center.sql` (notification centre: `farm_notifications.dismissed_at`, the header-badge inbox index and the `order_new`, `order_accepted`, `order_rejected` and `setup_reminder` notification types; idempotent — required for dismissing notifications, marketplace order notices and smart setup reminders. Before it runs, dismiss falls back to mark-as-read and those types are not stored)
+26. `database/migrations/2026_12_kenya_admin_units.sql` (official Kenyan location catalogue: all 47 counties, 290 constituencies stored as sub-counties and 1,450 IEBC wards; idempotent, and existing ids are never changed. Recommended: the app also tops up the catalogue on its own the first time a location list loads (`lib/admin_units_seed.php`), so farm setup stops falling back to manual entry even before this runs)
+27. `database/migrations/2026_12_staff_account_admin.sql` (Staff Access → Accounts: test-account flags, admin notes, the account admin audit log and the admin-passphrase attempt limit; idempotent. Required for the admin actions. Without it the Accounts list stays read-only)
+28. `database/migrations/2026_12_password_reset_tokens.sql` (email password reset: single-use hashed tokens with `used_at`, `email_snapshot` and `request_ip`, plus the request-limit table; idempotent. It replaces the old one-row-per-user `password_reset_tokens` table if found. Required before turning on password reset. See "Email password reset (Brevo)")
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 
@@ -55,6 +61,30 @@ The M-Pesa migration is designed to add the missing callback fields to an existi
 ## Admin verification
 Set `VAYUMA_ADMIN_USER_IDS` in the PHP/Apache environment to the numeric user IDs that should access `admin.php`, for example `1,7`.
 
+## Staff Access account admin
+Staff Access → **Accounts** (`staff_accounts.php`) lists every registered account and marks each one as self-registered, staff-enrolled (claimed a staff record), staff, test, deactivated or setup-unfinished. Unlocked staff can view it read-only.
+
+To turn on the admin actions (edit details, change category, deactivate/reactivate, test flag, notes, permanent deletion of test accounts), set a separate passphrase in **Render → Environment**:
+
+```
+VAYUMA_STAFF_ADMIN_KEY=<a long passphrase, different from VAYUMA_STAFF_ONBOARD_KEY>
+```
+
+Then run migration 27. Admin tools ask for this passphrase after the normal staff unlock (5 attempts per 15 minutes) and lock again after 30 minutes without activity. Every change is written to `account_admin_audit`. A deactivated person is signed out everywhere and cannot sign in or reset their password until reactivated. Accounts in `VAYUMA_ADMIN_USER_IDS` and your own account cannot be deactivated or deleted from here. Deletion is limited to accounts marked as test accounts with no payments, orders or staff records.
+
+## Email password reset (Brevo)
+"Forgot password?" on the sign-in page emails a one-time link using the Brevo transactional template **2** (it must contain `{{ params.reset_url }}`). Set these in **Render → Environment**, then run migration 28:
+
+```
+VAYUMA_PASSWORD_RESET_ENABLED=1
+BREVO_API_KEY=<Brevo API v3 key>
+BREVO_RESET_TEMPLATE_ID=2            # optional, defaults to 2
+VAYUMA_PUBLIC_URL=https://<your-domain>   # optional on Render (RENDER_EXTERNAL_URL is used)
+BREVO_SENDER_EMAIL=<verified sender>      # optional, enables the "password changed" notice
+```
+
+Links expire after 45 minutes and work once. Requesting a new link voids older ones. The page always shows the same neutral message, so it never reveals whether an email is registered. Deactivated accounts receive no link, cannot use one, and are never reactivated by a reset. In Brevo, turn **click tracking off** for this template so the link is not rewritten. The token is kept in the URL fragment (`#token=`), which browsers do not send to servers.
+
 ## Subscription lifecycle scheduling (required)
 Expiry must not depend on users visiting the dashboard. Schedule the lifecycle processor with cron (or an equivalent scheduler):
 
@@ -64,6 +94,14 @@ Expiry must not depend on users visiting the dashboard. Schedule the lifecycle p
 
 # every 15 minutes — farm calendar lifecycle: due statuses, notifications, weather checks
 */15 * * * * /usr/bin/php /path/to/vayuma/cron/farm_calendar_tick.php >> /path/to/logs/farm_calendar_tick.log 2>&1
+
+# daily at 05:30 EAT — builds each farm's checklist and sends the morning checklist / agenda reminder
+30 5 * * * /usr/bin/php /path/to/vayuma/cron/daily_plan_tick.php --network >> /path/to/logs/daily_plan_tick.log 2>&1
+
+# hourly — backend AI triggers from each farmer's saved preferences and REGISTERED farm location
+# (never live GPS); free Open-Meteo forecast (≤ 4 s, 45-minute shared cache, seasonal fallback);
+# deduplicated by context hash with a 6–12 h cooldown; add --no-ai for rule-based advice only
+15 * * * * /usr/bin/php /path/to/vayuma/cron/ai_triggers_tick.php --network >> /path/to/logs/ai_triggers_tick.log 2>&1
 ```
 
 There is no unauthenticated web endpoint; where cron is unavailable, an administrator can run the same audited check from Admin → Subscriptions & Pricing ("Run lifecycle check now").

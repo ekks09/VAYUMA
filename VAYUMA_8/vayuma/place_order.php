@@ -132,6 +132,25 @@ try {
     vayuma_fail_order_request($message, $listingId);
 }
 
+// In-app notice for the seller (amber in the header bell). Never blocks the order.
+try {
+    require_once __DIR__ . '/lib/farm_notifications.php';
+    vayuma_notification_push(
+        $conn,
+        $farmerId,
+        'order_new',
+        'New produce request #' . $orderId,
+        'A buyer requested your produce. Review it and accept or decline in Produce Requests.',
+        'order_new_' . $orderId,
+        null,
+        null,
+        null,
+        ['priority' => 'high', 'action_url' => 'seller_orders.php']
+    );
+} catch (Throwable $notifyException) {
+    error_log('Seller order notification unavailable: ' . get_class($notifyException));
+}
+
 if (is_file(__DIR__ . '/lib/VayumaSms.php')) {
     require_once __DIR__ . '/lib/VayumaSms.php';
     try {

@@ -10,7 +10,7 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
 {
     // farm_notifications ships with farms_core.sql; never break a page if it is absent.
     try {
-        $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder', 'marketplace_bulletin'];
+        $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder', 'marketplace_bulletin', 'setup_complete', 'daily_checklist', 'agenda_reminder', 'ai_alert', 'order_new', 'order_accepted', 'order_rejected', 'setup_reminder'];
         if (!in_array($type, $allowed, true) || $userId < 1 || $dedupeKey === '') return false;
         /* Optional intelligence options (Phase 7): priority affects ordering and
            bypasses quiet hours only when 'urgent'; expires_at stops stale rows
@@ -65,17 +65,42 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
                 // Preferences unavailable: deliver as before.
             }
         }
-        /* Prefer the Phase 7 columns when the migration has been applied; fall
-           back to the legacy insert otherwise so existing deployments that have
-           not run ai_intelligence_core.sql keep working unchanged. */
-        $stmt = $conn->prepare('INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, priority, expires_at, title, body, dedupe_key) VALUES (?,?,?,?,?,?,?,?,?,?)');
-        if ($stmt) {
-            $stmt->bind_param('iiiissssss', $userId, $farmId, $activityId, $recommendationId, $type, $priority, $expiresAt, $title, $body, $dedupeKey);
-            // affected_rows is only meaningful AFTER execute(): true = newly
-            // inserted, false = the dedupe key already existed (safe to rerun).
-            $ok = $stmt->execute() && $stmt->affected_rows === 1;
-            $stmt->close();
-            return $ok;
+        /* Optional deep link (2026_11 migration adds farm_notifications.action_url).
+           Only same-site relative paths are stored. */
+        $actionUrl = null;
+        if (isset($options['action_url']) && is_string($options['action_url'])
+            && preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $options['action_url'])) {
+            $actionUrl = substr($options['action_url'], 0, 255);
+        }
+        /* Prefer the newest columns when their migration has been applied and
+           fall back tier by tier (action_url → Phase 7 priority/expiry →
+           legacy) so deployments that have not run every migration
+           keep working unchanged. */
+        if ($actionUrl !== null) {
+            try {
+                $stmt = $conn->prepare('INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, priority, expires_at, title, body, dedupe_key, action_url) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+                if ($stmt) {
+                    $stmt->bind_param('iiiisssssss', $userId, $farmId, $activityId, $recommendationId, $type, $priority, $expiresAt, $title, $body, $dedupeKey, $actionUrl);
+                    $ok = $stmt->execute() && $stmt->affected_rows === 1;
+                    $stmt->close();
+                    return $ok;
+                }
+            } catch (Throwable $columnMissing) {
+                // action_url not migrated yet: use the next tier.
+            }
+        }
+        try {
+            $stmt = $conn->prepare('INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, priority, expires_at, title, body, dedupe_key) VALUES (?,?,?,?,?,?,?,?,?,?)');
+            if ($stmt) {
+                $stmt->bind_param('iiiissssss', $userId, $farmId, $activityId, $recommendationId, $type, $priority, $expiresAt, $title, $body, $dedupeKey);
+                // affected_rows is only meaningful AFTER execute(): true = newly
+                // inserted, false = the dedupe key already existed (safe to rerun).
+                $ok = $stmt->execute() && $stmt->affected_rows === 1;
+                $stmt->close();
+                return $ok;
+            }
+        } catch (Throwable $columnMissing) {
+            // Phase 7 columns not migrated yet: legacy insert below.
         }
         $stmt = $conn->prepare('INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, title, body, dedupe_key) VALUES (?,?,?,?,?,?,?,?)');
         if (!$stmt) return false;

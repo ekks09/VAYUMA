@@ -25,9 +25,9 @@ $stepErrors = $_SESSION['farm_setup_errors'] ?? [];
 $stepOld = $_SESSION['farm_setup_old'] ?? [];
 
 /* ---------- progress ---------- */
-$progress = ['current_step' => 'welcome', 'identity_done' => 0, 'location_done' => 0, 'baseline_done' => 0, 'review_done' => 0, 'active_farm_id' => 0];
+$progress = ['current_step' => 'welcome', 'identity_done' => 0, 'location_done' => 0, 'baseline_done' => 0, 'review_done' => 0, 'active_farm_id' => 0, 'agronomic_consent_at' => null];
 try {
-    $stmt = $conn->prepare('SELECT current_step, identity_done, location_done, baseline_done, review_done, active_farm_id FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
+    $stmt = $conn->prepare('SELECT current_step, identity_done, location_done, baseline_done, review_done, active_farm_id, agronomic_consent_at FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
     if ($stmt) {
         $stmt->bind_param('i', $userId); $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc(); $stmt->close();
@@ -77,7 +77,7 @@ if ($farmId > 0 && $step !== 'welcome') {
             $farm = $stmt->get_result()->fetch_assoc(); $stmt->close();
         }
         if ($farm) {
-            $stmt = $conn->prepare('SELECT county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
+            $stmt = $conn->prepare('SELECT county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
             if ($stmt) {
                 $stmt->bind_param('i', $farmId); $stmt->execute();
                 $location = $stmt->get_result()->fetch_assoc(); $stmt->close();
@@ -130,7 +130,44 @@ $countiesStatic = vayuma_kenya_counties_static();
 $cropMapJs = json_encode(array_map(static fn($m) => ['c' => $m[0], 'p' => $m[1]], $catalogue), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
 $stepIndex = ['identity' => 1, 'location' => 2, 'baseline' => 3, 'review' => 4][$step] ?? 0;
-$secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['crop_name'], array_filter($crops, static fn($c) => (int)$c['is_primary'] !== 1));
+$secondarySelected = $old['secondary_crops'] ?? array_values(array_map(static fn($c) => $c['crop_name'], array_filter($crops, static fn($c) => (int)$c['is_primary'] !== 1)));
+$progressConsent = !empty($progress['agronomic_consent_at']);
+$h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$arrowSvg = '<svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+/* Location step: saved coordinates + county centroids for client-side "near X county". */
+$gpsLat = $val('latitude', isset($location['latitude']) && $location['latitude'] !== null ? rtrim(rtrim(number_format((float)$location['latitude'], 6, '.', ''), '0'), '.') : '');
+$gpsLon = $val('longitude', isset($location['longitude']) && $location['longitude'] !== null ? rtrim(rtrim(number_format((float)$location['longitude'], 6, '.', ''), '0'), '.') : '');
+$hasSavedGps = $gpsLat !== '' && $gpsLon !== '' && vayuma_kenya_coordinates_valid($gpsLat, $gpsLon);
+$centroidsJs = '{}';
+if ($step === 'location') {
+    $centroidPayload = [];
+    foreach (vayuma_kenya_counties_static() as $staticCounty) {
+        $c = vayuma_county_centroid($staticCounty);
+        if ($c) $centroidPayload[] = ['n' => $staticCounty, 'k' => vayuma_county_key($staticCounty), 'a' => $c['lat'], 'o' => $c['lon']];
+    }
+    $centroidsJs = json_encode($centroidPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+}
+$gpsStrings = json_encode([
+    'locating' => t('fs_gps_locating'), 'ok' => t('fs_gps_ok'), 'saved' => t('fs_gps_saved'), 'accuracy' => t('fs_gps_accuracy'),
+    'near' => t('fs_gps_near'), 'low' => t('fs_gps_low'), 'denied' => t('fs_gps_denied'), 'unavailable' => t('fs_gps_unavailable'),
+    'timeout' => t('fs_gps_timeout'), 'unsupported' => t('fs_gps_unsupported'), 'insecure' => t('fs_gps_insecure'),
+    'again' => t('fs_gps_btn_again'), 'capture' => t('fs_gps_btn'), 'hint' => t('fs_gps_hint'),
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+
+/* Baseline step: crop picker data. */
+$secondaryDates = is_array($old['secondary_dates'] ?? null) ? $old['secondary_dates'] : [];
+foreach ($crops as $c) {
+    if ((int)$c['is_primary'] !== 1 && !isset($secondaryDates[$c['crop_name']]) && !empty($c['planting_date'])) $secondaryDates[$c['crop_name']] = (string)$c['planting_date'];
+}
+$pickerStrings = json_encode([
+    'count' => t('fs_selected_count'), 'none' => t('fs_selected_none'), 'limit' => t('fs_limit_reached'),
+    'planted' => t('fs_planted_on'), 'remove' => t('fs_remove_item'), 'main' => t('fs_is_main'),
+    'seasonal' => t('fs_group_seasonal'), 'perennial' => t('fs_group_perennial'), 'livestock' => t('fs_group_livestock'),
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+$plantMax = date('Y-m-d', strtotime('+120 days'));
+$plantMin = date('Y-m-d', strtotime('-5 years'));
+$todayIso = date('Y-m-d');
 ?>
 <!DOCTYPE html>
 <html lang="<?= vayuma_html_lang() ?>">
@@ -143,7 +180,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
     <link rel="stylesheet" href="frontend/css/components.css">
     <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
     <link rel="stylesheet" href="frontend/css/layout.css">
-    <link rel="stylesheet" href="frontend/css/farm-setup.css?v=1">
+    <link rel="stylesheet" href="frontend/css/farm-setup.css?v=2">
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
     <style>
         .fs-hero-media { border-radius: var(--va-radius-lg); overflow: hidden; margin-bottom: var(--va-space-5); }
@@ -161,6 +198,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
     </header>
 
     <?php if ($flash !== ''): ?><div class="fs-flash" role="alert"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+    <?php if ($step !== 'review' && ($farmErr = $err('farm'))): ?><div class="fs-flash" role="alert"><?= $h($farmErr) ?></div><?php endif; ?>
     <?php if ($saved): ?><div class="fs-saved" role="status">Saved <svg class="va-icon" width="12" height="12" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></div><?php endif; ?>
 
     <?php if ($step !== 'welcome'): ?>
@@ -188,7 +226,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
         <p class="fs-lead">This takes about three minutes. VAYUMA uses your farm details to give you accurate guidance, connect you to nearby markets and prepare your farm records for the TRIX workspace.</p>
         <ul class="fs-why">
             <li><strong>Farm details</strong> — your farm's name, size and how the land is held.</li>
-            <li><strong>Location</strong> — county, sub-county and ward so guidance and logistics fit your area.</li>
+            <li><strong><?= $h(t('fs_why_location_t')) ?></strong> — <?= $h(t('fs_why_location')) ?></li>
             <li><strong>What you grow</strong> — your main crop or livestock and what else you keep.</li>
         </ul>
 
@@ -307,162 +345,247 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
 
     <?php /* ============================ STEP 2: LOCATION ============================ */ elseif ($step === 'location'): ?>
     <section class="fs-card">
-        <h1 class="fs-title">Where is this farm?</h1>
-        <p class="fs-lead">Choose from the official county list. If your area is missing, switch to manual entry — it will be marked as unverified.</p>
-        <form method="POST" action="auth/save_farm_step.php" id="locationForm" novalidate>
+        <h1 class="fs-title"><?= $h(t('fs_loc_title')) ?></h1>
+        <p class="fs-lead"><?= $h(t('fs_loc_lead')) ?></p>
+        <form method="POST" action="auth/save_farm_step.php" id="locationForm" class="<?= $hasSavedGps ? 'is-gps' : '' ?>" novalidate>
             <?= vayuma_csrf_field() ?>
             <input type="hidden" name="step" value="location">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
-            <input type="hidden" name="location_mode" id="location_mode" value="<?= htmlspecialchars($val('location_mode', ($location['location_source'] ?? 'catalogue') === 'manual' ? 'manual' : 'catalogue'), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="location_mode" id="location_mode" value="<?= $h($val('location_mode', ($location['location_source'] ?? 'catalogue') === 'manual' ? 'manual' : 'catalogue')) ?>">
             <script id="locPrefill" type="application/json"><?= json_encode(['c' => (int)($location['county_id'] ?? 0), 's' => (int)($location['sub_county_id'] ?? 0), 'w' => (int)($location['ward_id'] ?? 0)], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+            <script id="countyCentroids" type="application/json"><?= $centroidsJs ?></script>
+            <script id="gpsStrings" type="application/json"><?= $gpsStrings ?></script>
 
-            <div class="fs-mode-switch" role="group" aria-label="Location entry mode">
-                <button type="button" class="fs-mode" data-mode="catalogue">Official list</button>
-                <button type="button" class="fs-mode" data-mode="manual">Manual entry</button>
+            <div class="fs-gps" id="gpsCard" data-state="<?= $hasSavedGps ? 'ok' : 'idle' ?>">
+                <div class="fs-gps__row">
+                    <span class="fs-gps__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>
+                    </span>
+                    <div class="fs-gps__body">
+                        <strong class="fs-gps__title"><?= $h(t('fs_gps_title')) ?></strong>
+                        <p class="fs-gps__status" id="gpsStatus" role="status" aria-live="polite"><?= $hasSavedGps ? $h(t('fs_gps_saved') . ' · ' . $gpsLat . ', ' . $gpsLon) : $h(t('fs_gps_hint')) ?></p>
+                    </div>
+                </div>
+                <div class="fs-gps__actions">
+                    <button type="button" class="fs-btn fs-btn--primary fs-gps__btn" id="gpsBtn">
+                        <svg class="fs-gps__spin" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+                        <span id="gpsBtnLabel"><?= $h($hasSavedGps ? t('fs_gps_btn_again') : t('fs_gps_btn')) ?></span>
+                    </button>
+                    <button type="button" class="fs-gps__clear" id="gpsClear" <?= $hasSavedGps ? '' : 'hidden' ?>><?= $h(t('fs_gps_remove')) ?></button>
+                </div>
+                <input type="hidden" name="latitude" id="latitude" value="<?= $h($hasSavedGps ? $gpsLat : '') ?>">
+                <input type="hidden" name="longitude" id="longitude" value="<?= $h($hasSavedGps ? $gpsLon : '') ?>">
+                <?php if ($e = $err('gps')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
+                <p class="fs-gps__privacy"><?= $h(t('fs_gps_privacy')) ?></p>
+            </div>
+
+            <h2 class="fs-subhead"><?= $h(t('fs_area_title')) ?></h2>
+            <p class="fs-hint fs-area-note" id="areaNote" data-gps="<?= $h(t('fs_area_optional_gps')) ?>" data-nogps="<?= $h(t('fs_area_required')) ?>"><?= $h($hasSavedGps ? t('fs_area_optional_gps') : t('fs_area_required')) ?></p>
+
+            <div class="fs-mode-switch" role="group" aria-label="<?= $h(t('fs_area_title')) ?>">
+                <button type="button" class="fs-mode" data-mode="catalogue"><?= $h(t('fs_mode_official')) ?></button>
+                <button type="button" class="fs-mode" data-mode="manual"><?= $h(t('fs_mode_manual')) ?></button>
             </div>
 
             <div id="loc-catalogue" class="fs-loc-mode">
                 <div class="fs-field">
-                    <label for="county_id">County <span class="fs-req">*</span></label>
+                    <label for="county_id"><?= $h(t('fs_county')) ?> <span class="fs-req fs-req--gps">*</span></label>
                     <select id="county_id" name="county_id" data-catalogue><option value="">Loading counties…</option></select>
-                    <?php if ($e = $err('county_id')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                    <?php if ($e = $err('county_id')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
                 </div>
                 <div class="fs-field">
-                    <label for="sub_county_id">Sub-county <span class="fs-req">*</span></label>
+                    <label for="sub_county_id"><?= $h(t('fs_sub_county')) ?> <span class="fs-req fs-req--gps">*</span></label>
                     <select id="sub_county_id" name="sub_county_id" data-catalogue disabled><option value="">Select county first</option></select>
-                    <?php if ($e = $err('sub_county_id')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                    <?php if ($e = $err('sub_county_id')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
                 </div>
                 <div class="fs-field">
-                    <label for="ward_id">Ward <span class="fs-req">*</span></label>
+                    <label for="ward_id"><?= $h(t('fs_ward')) ?> <span class="fs-req fs-req--gps">*</span></label>
                     <select id="ward_id" name="ward_id" data-catalogue disabled><option value="">Select sub-county first</option></select>
-                    <?php if ($e = $err('ward_id')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                    <?php if ($e = $err('ward_id')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
                 </div>
             </div>
 
             <div id="loc-manual" class="fs-loc-mode" hidden>
                 <p class="fs-note">Manual entry — your sub-county and ward are typed, not verified against the official list.</p>
                 <div class="fs-field">
-                    <label for="county_name">County <span class="fs-req">*</span></label>
+                    <label for="county_name"><?= $h(t('fs_county')) ?> <span class="fs-req fs-req--gps">*</span></label>
                     <select id="county_name" name="county_name">
-                        <option value="">Select county</option>
+                        <option value=""><?= $h(t('fs_select_county')) ?></option>
                         <?php foreach ($countiesStatic as $c): ?>
-                        <option value="<?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp($val('county_name', $location['county_name'] ?? ''), $c) === 0 ? 'selected' : '' ?>><?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?></option>
+                        <option value="<?= $h($c) ?>" data-key="<?= $h(vayuma_county_key($c)) ?>" <?= strcasecmp($val('county_name', $location['county_name'] ?? ''), $c) === 0 ? 'selected' : '' ?>><?= $h($c) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <?php if ($e = $err('county_name')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                    <?php if ($e = $err('county_name')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
                 </div>
                 <div class="fs-row">
                     <div class="fs-field fs-grow">
-                        <label for="sub_county_name">Sub-county (optional)</label>
-                        <input id="sub_county_name" name="sub_county_name" type="text" maxlength="120" value="<?= htmlspecialchars($val('sub_county_name', $location['sub_county_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Githunguri">
+                        <label for="sub_county_name"><?= $h(t('fs_sub_county')) ?> <small>(<?= $h(t('fs_optional')) ?>)</small></label>
+                        <input id="sub_county_name" name="sub_county_name" type="text" maxlength="120" value="<?= $h($val('sub_county_name', $location['sub_county_name'] ?? '')) ?>" placeholder="e.g. Githunguri">
+                        <?php if ($e = $err('sub_county_name')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
                     </div>
                     <div class="fs-field fs-grow">
-                        <label for="ward_name">Ward (optional)</label>
-                        <input id="ward_name" name="ward_name" type="text" maxlength="120" value="<?= htmlspecialchars($val('ward_name', $location['ward_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Gikambura">
+                        <label for="ward_name"><?= $h(t('fs_ward')) ?> <small>(<?= $h(t('fs_optional')) ?>)</small></label>
+                        <input id="ward_name" name="ward_name" type="text" maxlength="120" value="<?= $h($val('ward_name', $location['ward_name'] ?? '')) ?>" placeholder="e.g. Gikambura">
+                        <?php if ($e = $err('ward_name')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
                     </div>
                 </div>
             </div>
 
             <div class="fs-field">
-                <label for="village">Village / estate (optional)</label>
-                <input id="village" name="village" type="text" maxlength="150" value="<?= htmlspecialchars($val('village', $location['village'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Kwa Ndeiya">
-                <?php if ($e = $err('village')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                <label for="village"><?= $h(t('fs_village')) ?> <small>(<?= $h(t('fs_optional')) ?>)</small></label>
+                <input id="village" name="village" type="text" maxlength="150" value="<?= $h($val('village', $location['village'] ?? '')) ?>" placeholder="e.g. Kwa Ndeiya">
+                <?php if ($e = $err('village')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
             </div>
 
             <div class="fs-actions">
-                <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=identity&farm_id=<?= (int)$farmId ?>">Back</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and continue <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=identity&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_back')) ?></a>
+                <button type="submit" class="fs-btn fs-btn--primary"><?= $h(t('fs_save_continue')) ?> <?= $arrowSvg ?></button>
             </div>
         </form>
     </section>
 
-    <?php /* ============================ STEP 3: BASELINE ============================ */ elseif ($step === 'baseline'): ?>
+    <?php /* ============================ STEP 3: BASELINE ============================ */ elseif ($step === 'baseline'):
+        $primaryValue = $val('primary_crop', $primaryCrop !== null ? (vayuma_crop_catalogue_entry((string)$primaryCrop['crop_name']) ? (string)$primaryCrop['crop_name'] : '__other__') : '');
+        $primaryOtherValue = $val('primary_crop_other', $primaryCrop !== null && !vayuma_crop_catalogue_entry((string)$primaryCrop['crop_name']) ? (string)$primaryCrop['crop_name'] : '');
+        $primaryTypeValue = $val('primary_crop_type', $primaryCrop !== null && !vayuma_crop_catalogue_entry((string)$primaryCrop['crop_name'])
+            ? (($primaryCrop['crop_category'] ?? '') === 'livestock' ? 'livestock' : (string)$primaryCrop['production_type']) : '');
+        $isOtherPrimary = $primaryValue === '__other__';
+        $consentValue = $val('agronomic_consent', $progressConsent ? '1' : '');
+        $selLower = is_array($secondarySelected) ? array_map(static fn($n) => mb_strtolower((string)$n, 'UTF-8'), $secondarySelected) : [];
+        $groupsForPicker = ['seasonal' => $seasonalCrops, 'perennial' => $perennialCrops, 'livestock' => $livestock];
+    ?>
     <section class="fs-card">
-        <h1 class="fs-title">What do you grow or keep?</h1>
-        <p class="fs-lead">Pick your main enterprise, and anything else on this farm.</p>
+        <h1 class="fs-title"><?= $h(t('fs_base_title')) ?></h1>
+        <p class="fs-lead"><?= $h(t('fs_base_lead')) ?></p>
         <form method="POST" action="auth/save_farm_step.php" id="baselineForm" novalidate>
             <?= vayuma_csrf_field() ?>
             <input type="hidden" name="step" value="baseline">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <script id="cropMap" type="application/json"><?= $cropMapJs ?></script>
+            <script id="pickerStrings" type="application/json"><?= $pickerStrings ?></script>
 
             <div class="fs-field">
-                <label for="primary_crop">Main crop / livestock <span class="fs-req">*</span></label>
+                <label for="primary_crop"><?= $h(t('fs_main_label')) ?> <span class="fs-req">*</span></label>
                 <select id="primary_crop" name="primary_crop">
-                    <option value="">Select…</option>
-                    <optgroup label="Seasonal crops">
-                        <?php foreach ($seasonalCrops as $c): ?><option value="<?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp($val('primary_crop', $primaryCrop['crop_name'] ?? ''), $c) === 0 ? 'selected' : '' ?>><?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                    <option value=""><?= $h(t('fs_select')) ?></option>
+                    <?php foreach ($groupsForPicker as $groupKey => $groupItems): ?>
+                    <optgroup label="<?= $h(t('fs_group_' . $groupKey)) ?>">
+                        <?php foreach ($groupItems as $c): ?><option value="<?= $h($c) ?>" <?= strcasecmp($primaryValue, $c) === 0 ? 'selected' : '' ?>><?= $h($c) ?></option><?php endforeach; ?>
                     </optgroup>
-                    <optgroup label="Perennial crops">
-                        <?php foreach ($perennialCrops as $c): ?><option value="<?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp($val('primary_crop', $primaryCrop['crop_name'] ?? ''), $c) === 0 ? 'selected' : '' ?>><?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
-                    </optgroup>
-                    <optgroup label="Livestock">
-                        <?php foreach ($livestock as $c): ?><option value="<?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp($val('primary_crop', $primaryCrop['crop_name'] ?? ''), $c) === 0 ? 'selected' : '' ?>><?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
-                    </optgroup>
-                    <option value="__other__" <?= strcasecmp($val('primary_crop', $primaryCrop['crop_name'] ?? ''), '__other__') === 0 || ($primaryCrop === null && ($val('primary_crop_other')) !== '') ? 'selected' : '' ?>>Other (type it below)</option>
+                    <?php endforeach; ?>
+                    <option value="__other__" <?= $isOtherPrimary ? 'selected' : '' ?>><?= $h(t('fs_other_option')) ?></option>
                 </select>
-                <?php if ($e = $err('primary_crop')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                <?php if ($e = $err('primary_crop')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
             </div>
 
-            <div class="fs-field" id="primary-other-wrap" <?= strcasecmp($val('primary_crop', ($primaryCrop !== null && !vayuma_crop_catalogue_entry((string)$primaryCrop['crop_name']) ? '' : '')), '__other__') === 0 || ($primaryCrop !== null && !vayuma_crop_catalogue_entry((string)$primaryCrop['crop_name'])) ? '' : 'hidden' ?>>
-                <label for="primary_crop_other">Other — what do you grow or keep?</label>
-                <input id="primary_crop_other" name="primary_crop_other" type="text" maxlength="120" value="<?= htmlspecialchars($val('primary_crop_other', $primaryCrop !== null && !vayuma_crop_catalogue_entry((string)$primaryCrop['crop_name']) ? (string)$primaryCrop['crop_name'] : ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Pyrethrum">
+            <div class="fs-field" id="primary-other-wrap" <?= $isOtherPrimary ? '' : 'hidden' ?>>
+                <label for="primary_crop_other"><?= $h(t('fs_other_label')) ?></label>
+                <input id="primary_crop_other" name="primary_crop_other" type="text" maxlength="120" value="<?= $h($primaryOtherValue) ?>" placeholder="e.g. Pyrethrum">
             </div>
 
-            <div class="fs-field" id="custom-type-wrap" hidden>
-                <span class="fs-label-text">Is it a seasonal crop, perennial crop or livestock?</span>
+            <div class="fs-field" id="custom-type-wrap" <?= $isOtherPrimary ? '' : 'hidden' ?>>
+                <span class="fs-label-text"><?= $h(t('fs_type_question')) ?></span>
                 <div class="fs-radio-row">
-                    <label><input type="radio" name="primary_crop_type" value="seasonal" <?= $val('primary_crop_type') === 'seasonal' ? 'checked' : '' ?>> Seasonal crop</label>
-                    <label><input type="radio" name="primary_crop_type" value="perennial" <?= $val('primary_crop_type') === 'perennial' ? 'checked' : '' ?>> Perennial crop</label>
-                    <label><input type="radio" name="primary_crop_type" value="livestock" <?= $val('primary_crop_type') === 'livestock' ? 'checked' : '' ?>> Livestock</label>
+                    <?php foreach (['seasonal', 'perennial', 'livestock'] as $typeKey): ?>
+                    <label><input type="radio" name="primary_crop_type" value="<?= $typeKey ?>" <?= $primaryTypeValue === $typeKey ? 'checked' : '' ?>> <?= $h(t('fs_type_' . $typeKey)) ?></label>
+                    <?php endforeach; ?>
                 </div>
+                <?php if ($e = $err('primary_crop_type')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
             </div>
 
             <div id="perennial-fields" hidden>
-                <div class="fs-field">
-                    <label for="plantation_type">Plantation type</label>
-                    <select id="plantation_type" name="plantation_type">
-                        <option value="">Select…</option>
-                        <?php foreach ($plantations as $p): ?><option value="<?= htmlspecialchars($p, ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp($val('plantation_type', $primaryCrop['plantation_type'] ?? ''), $p) === 0 ? 'selected' : '' ?>><?= htmlspecialchars($p, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
-                    </select>
-                    <?php if ($e = $err('plantation_type')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                <div class="fs-row">
+                    <div class="fs-field fs-grow">
+                        <label for="plantation_type"><?= $h(t('fs_plantation_type')) ?> <span class="fs-req">*</span></label>
+                        <select id="plantation_type" name="plantation_type">
+                            <option value=""><?= $h(t('fs_select')) ?></option>
+                            <?php foreach ($plantations as $p): ?><option value="<?= $h($p) ?>" <?= strcasecmp($val('plantation_type', $primaryCrop['plantation_type'] ?? ''), $p) === 0 ? 'selected' : '' ?>><?= $h($p) ?></option><?php endforeach; ?>
+                        </select>
+                        <?php if ($e = $err('plantation_type')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
+                    </div>
+                    <div class="fs-field fs-grow">
+                        <label for="establishment_date"><?= $h(t('fs_established')) ?> <span class="fs-req">*</span></label>
+                        <input id="establishment_date" name="establishment_date" type="date" max="<?= $h($todayIso) ?>" value="<?= $h($val('establishment_date', $primaryCrop['establishment_date'] ?? '')) ?>">
+                        <?php if ($e = $err('establishment_date')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
+                    </div>
                 </div>
-                <div class="fs-field">
-                    <label for="establishment_date">Established (date or year) <span class="fs-req">*</span></label>
-                    <input id="establishment_date" name="establishment_date" type="date" value="<?= htmlspecialchars($val('establishment_date', $primaryCrop['establishment_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                    <small class="fs-hint">When the trees/bushes were planted. Leave blank only if unknown — then use the planting date field instead.</small>
-                    <?php if ($e = $err('establishment_date')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
-                </div>
+                <small class="fs-hint fs-hint--block"><?= $h(t('fs_established_hint')) ?></small>
             </div>
 
             <div class="fs-field" id="seasonal-date-field">
-                <label for="planting_date">Current season planting date (optional)</label>
-                <input id="planting_date" name="planting_date" type="date" value="<?= htmlspecialchars($val('planting_date', $primaryCrop['planting_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                <small class="fs-hint">Skip if nothing is planted right now.</small>
+                <label for="planting_date"><?= $h(t('fs_planting_label')) ?> <small>(<?= $h(t('fs_optional')) ?>)</small></label>
+                <input id="planting_date" name="planting_date" type="date" min="<?= $h($plantMin) ?>" max="<?= $h($plantMax) ?>" value="<?= $h($val('planting_date', $primaryCrop['planting_date'] ?? '')) ?>">
+                <small class="fs-hint"><?= $h(t('fs_planting_hint')) ?></small>
+                <?php if ($e = $err('planting_date')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
             </div>
 
-            <fieldset class="fs-field">
-                <legend>Other crops / livestock on this farm <small>(choose up to 6)</small></legend>
-                <div class="fs-chipgrid" id="secondaryGrid">
-                    <?php $sel = is_array($secondarySelected) ? array_map('strtolower', $secondarySelected) : []; ?>
-                    <?php foreach (array_merge($seasonalCrops, $perennialCrops, $livestock) as $c): ?>
-                    <label class="fs-check"><input type="checkbox" name="secondary_crops[]" value="<?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?>" <?= in_array(strtolower($c), $sel, true) ? 'checked' : '' ?>> <?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?></label>
+            <fieldset class="fs-field fs-picker" id="cropPicker" data-max="10" data-plant-min="<?= $h($plantMin) ?>" data-plant-max="<?= $h($plantMax) ?>">
+                <legend><?= $h(t('fs_others_title')) ?> <small>(<?= $h(t('fs_optional')) ?>)</small></legend>
+                <p class="fs-hint fs-picker__hint"><?= $h(t('fs_others_hint')) ?></p>
+
+                <ul class="fs-picker__selected" id="pickerSelected" aria-live="polite">
+                    <?php $selectedShown = 0; foreach ($secondarySelected as $selName):
+                        $selEntry = vayuma_crop_catalogue_entry((string)$selName);
+                        if (!$selEntry) continue; $selectedShown++;
+                        $selSeasonal = $selEntry['crop_category'] === 'crop' && $selEntry['production_type'] === 'seasonal'; ?>
+                    <li class="fs-picker__pill" data-name="<?= $h($selEntry['name']) ?>">
+                        <span class="fs-picker__pill-name"><?= $h($selEntry['name']) ?></span>
+                        <?php if ($selSeasonal): ?>
+                        <label class="fs-picker__date"><span><?= $h(t('fs_planted_on')) ?></span>
+                            <input type="date" name="secondary_dates[<?= $h($selEntry['name']) ?>]" min="<?= $h($plantMin) ?>" max="<?= $h($plantMax) ?>" value="<?= $h($secondaryDates[$selEntry['name']] ?? '') ?>">
+                        </label>
+                        <?php endif; ?>
+                        <button type="button" class="fs-picker__remove" data-remove="<?= $h($selEntry['name']) ?>" aria-label="<?= $h(sprintf(t('fs_remove_item'), $selEntry['name'])) ?>">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </li>
                     <?php endforeach; ?>
+                    <li class="fs-picker__none" id="pickerNone" <?= $selectedShown ? 'hidden' : '' ?>><?= $h(t('fs_selected_none')) ?></li>
+                </ul>
+
+                <div class="fs-picker__tools">
+                    <label class="fs-picker__search">
+                        <span class="fs-sr"><?= $h(t('fs_search_label')) ?></span>
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+                        <input type="search" id="cropSearch" autocomplete="off" enterkeyhint="search" placeholder="<?= $h(t('fs_search_placeholder')) ?>">
+                    </label>
+                    <div class="fs-picker__filters" role="group" aria-label="<?= $h(t('fs_filter_label')) ?>">
+                        <button type="button" class="fs-picker__filter is-active" data-filter="all" aria-pressed="true"><?= $h(t('fs_filter_all')) ?></button>
+                        <?php foreach (['seasonal', 'perennial', 'livestock'] as $groupKey): ?>
+                        <button type="button" class="fs-picker__filter" data-filter="<?= $groupKey ?>" aria-pressed="false"><?= $h(t('fs_group_' . $groupKey)) ?></button>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
-                <small class="fs-hint"><span id="secCount"><?= count(array_filter($sel)) ?></span>/6 selected</small>
+
+                <div class="fs-picker__list" id="secondaryGrid" tabindex="-1">
+                    <?php foreach ($groupsForPicker as $groupKey => $groupItems): ?>
+                    <div class="fs-picker__group" data-group="<?= $groupKey ?>">
+                        <p class="fs-picker__group-title"><?= $h(t('fs_group_' . $groupKey)) ?></p>
+                        <?php foreach ($groupItems as $c): ?>
+                        <label class="fs-picker__opt" data-group="<?= $groupKey ?>" data-search="<?= $h(mb_strtolower($c, 'UTF-8')) ?>">
+                            <input type="checkbox" name="secondary_crops[]" value="<?= $h($c) ?>" <?= in_array(mb_strtolower($c, 'UTF-8'), $selLower, true) ? 'checked' : '' ?>>
+                            <span class="fs-picker__opt-name"><?= $h($c) ?></span>
+                            <span class="fs-picker__opt-main" hidden><?= $h(t('fs_is_main')) ?></span>
+                        </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endforeach; ?>
+                    <p class="fs-picker__empty" id="pickerEmpty" hidden><?= $h(t('fs_no_match')) ?></p>
+                </div>
+                <p class="fs-hint fs-picker__count"><span id="secCount" data-template="<?= $h(t('fs_selected_count')) ?>"><?= $h(sprintf(t('fs_selected_count'), $selectedShown)) ?></span> <span class="fs-picker__limit" id="pickerLimit" hidden><?= $h(t('fs_limit_reached')) ?></span></p>
             </fieldset>
 
             <div class="fs-field fs-consent">
                 <label class="fs-check">
-                    <input type="checkbox" name="agronomic_consent" value="1" <?= $val('agronomic_consent') === '1' ? 'checked' : '' ?>>
-                    <span>I agree that VAYUMA may use these farm details to provide agricultural recommendations, market matching and advisory content for this farm.</span>
+                    <input type="checkbox" name="agronomic_consent" value="1" <?= $consentValue === '1' ? 'checked' : '' ?>>
+                    <span><?= $h(t('fs_consent')) ?></span>
                 </label>
-                <?php if ($e = $err('agronomic_consent')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                <?php if ($e = $err('agronomic_consent')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
             </div>
 
             <div class="fs-actions">
-                <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=location&farm_id=<?= (int)$farmId ?>">Back</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and review <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=location&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_back')) ?></a>
+                <button type="submit" class="fs-btn fs-btn--primary"><?= $h(t('fs_save_review')) ?> <?= $arrowSvg ?></button>
             </div>
         </form>
     </section>
@@ -489,6 +612,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
                     <div><dt>Sub-county</dt><dd><?= htmlspecialchars((string)($location['sub_county_name'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
                     <div><dt>Ward</dt><dd><?= htmlspecialchars((string)($location['ward_name'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
                     <div><dt>Village</dt><dd><?= htmlspecialchars((string)($location['village'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
+                    <div><dt>GPS</dt><dd><?php if (isset($location['latitude'], $location['longitude']) && $location['latitude'] !== null): ?><?= $h(rtrim(rtrim(number_format((float)$location['latitude'], 5, '.', ''), '0'), '.') . ', ' . rtrim(rtrim(number_format((float)$location['longitude'], 5, '.', ''), '0'), '.')) ?> <em class="fs-verified"><?= $h(t('fs_gps_ok')) ?></em><?php else: ?>— <a href="farm_setup.php?step=location&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_gps_btn')) ?></a><?php endif; ?></dd></div>
                 </dl>
             </div>
             <div class="fs-review--row">
@@ -527,7 +651,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
     </footer>
 </main>
 
-<script src="frontend/js/farm-setup.js?v=1" defer></script>
+<script src="frontend/js/farm-setup.js?v=3" defer></script>
 <script src="assets/js/vayuma-language.js" defer></script>
 </body>
 </html>

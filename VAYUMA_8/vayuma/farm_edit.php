@@ -48,7 +48,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     <title>Edit Farm | VAYUMA TRIX</title>
     <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <link rel="stylesheet" href="frontend/css/components.css">
-    <link rel="stylesheet" href="frontend/css/farm-setup.css?v=1">
+    <link rel="stylesheet" href="frontend/css/farm-setup.css?v=2">
     <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=1">
 </head>
 <body class="fs-body">
@@ -165,21 +165,47 @@ $countiesStatic = vayuma_kenya_counties_static();
                 <?php if ($e = $err('village')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
             </div>
 
-            <div class="fs-field">
-                <label for="latitude">Farm coordinates (optional — improves weather accuracy)</label>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <input id="latitude" name="latitude" type="text" inputmode="decimal" maxlength="12" placeholder="Latitude e.g. -1.286" value="<?= htmlspecialchars($val('latitude', $loc['latitude'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" style="max-width:160px;">
-                    <input id="longitude" name="longitude" type="text" inputmode="decimal" maxlength="12" placeholder="Longitude e.g. 36.817" value="<?= htmlspecialchars($val('longitude', $loc['longitude'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" style="max-width:160px;">
+            <?php
+            $editLat = $val('latitude', isset($loc['latitude']) && $loc['latitude'] !== null ? rtrim(rtrim(number_format((float)$loc['latitude'], 6, '.', ''), '0'), '.') : '');
+            $editLon = $val('longitude', isset($loc['longitude']) && $loc['longitude'] !== null ? rtrim(rtrim(number_format((float)$loc['longitude'], 6, '.', ''), '0'), '.') : '');
+            $editHasGps = $editLat !== '' && $editLon !== '' && vayuma_kenya_coordinates_valid($editLat, $editLon);
+            $hh = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+            $editCentroids = [];
+            foreach ($countiesStatic as $staticCounty) {
+                $cc = vayuma_county_centroid($staticCounty);
+                if ($cc) $editCentroids[] = ['n' => $staticCounty, 'k' => vayuma_county_key($staticCounty), 'a' => $cc['lat'], 'o' => $cc['lon']];
+            }
+            ?>
+            <script id="countyCentroids" type="application/json"><?= json_encode($editCentroids, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+            <script id="gpsStrings" type="application/json"><?= json_encode([
+                'locating' => t('fs_gps_locating'), 'ok' => t('fs_gps_ok'), 'saved' => t('fs_gps_saved'), 'accuracy' => t('fs_gps_accuracy'),
+                'near' => t('fs_gps_near'), 'low' => t('fs_gps_low'), 'denied' => t('fs_gps_denied'), 'unavailable' => t('fs_gps_unavailable'),
+                'timeout' => t('fs_gps_timeout'), 'unsupported' => t('fs_gps_unsupported'), 'insecure' => t('fs_gps_insecure'),
+                'again' => t('fs_gps_btn_again'), 'capture' => t('fs_gps_btn'), 'hint' => t('fs_gps_hint'),
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
+            <div class="fs-gps" id="gpsCard" data-state="<?= $editHasGps ? 'ok' : 'idle' ?>">
+                <div class="fs-gps__row">
+                    <span class="fs-gps__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>
+                    </span>
+                    <div class="fs-gps__body">
+                        <strong class="fs-gps__title"><?= $hh(t('fs_gps_title')) ?></strong>
+                        <p class="fs-gps__status" id="gpsStatus" role="status" aria-live="polite"><?= $editHasGps ? $hh(t('fs_gps_saved') . ' · ' . $editLat . ', ' . $editLon) : $hh(t('fs_gps_hint')) ?></p>
+                    </div>
                 </div>
-                <p class="fs-hint">Exact coordinates give farm-level weather. Without them, weather uses the county centre and is labelled approximate. <button type="button" id="useMyLocation" class="fs-btn fs-btn--ghost" style="padding:2px 8px;">Use my location</button></p>
-                <?php if ($e = $err('latitude')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                <div class="fs-gps__actions">
+                    <button type="button" class="fs-btn fs-btn--primary fs-gps__btn" id="gpsBtn">
+                        <svg class="fs-gps__spin" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+                        <span id="gpsBtnLabel"><?= $hh($editHasGps ? t('fs_gps_btn_again') : t('fs_gps_btn')) ?></span>
+                    </button>
+                    <button type="button" class="fs-gps__clear" id="gpsClear" <?= $editHasGps ? '' : 'hidden' ?>><?= $hh(t('fs_gps_remove')) ?></button>
+                </div>
+                <input type="hidden" name="latitude" id="latitude" value="<?= $hh($editHasGps ? $editLat : '') ?>">
+                <input type="hidden" name="longitude" id="longitude" value="<?= $hh($editHasGps ? $editLon : '') ?>">
+                <input type="hidden" name="clear_coordinates" id="gpsClearFlag" value="1" disabled>
+                <?php if ($e = $err('latitude')): ?><p class="fs-error"><?= $hh($e) ?></p><?php endif; ?>
+                <p class="fs-gps__privacy"><?= $hh(t('fs_gps_privacy')) ?></p>
             </div>
-
-            <?php if (($loc['latitude'] ?? null) !== null): ?>
-            <div class="fs-field">
-                <label class="fs-confirm" style="display:flex;gap:8px;align-items:center;font-weight:normal;"><input type="checkbox" name="clear_coordinates" value="1"> Remove saved coordinates</label>
-            </div>
-            <?php endif; ?>
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm.php?id=<?= (int)$farm['id'] ?>">Cancel</a>
@@ -189,22 +215,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     </section>
 </main>
 
-<script src="frontend/js/farm-setup.js?v=1" defer></script>
-<script>
-(function () {
-  var btn = document.getElementById('useMyLocation');
-  if (!btn) return;
-  btn.addEventListener('click', function () {
-    if (!navigator.geolocation) { btn.textContent = 'Location not supported'; return; }
-    btn.textContent = 'Locating…';
-    navigator.geolocation.getCurrentPosition(function (pos) {
-      document.getElementById('latitude').value = pos.coords.latitude.toFixed(6);
-      document.getElementById('longitude').value = pos.coords.longitude.toFixed(6);
-      btn.textContent = 'Coordinates filled';
-    }, function () { btn.textContent = 'Location unavailable'; }, { timeout: 10000, maximumAge: 600000 });
-  });
-})();
-</script>
+<script src="frontend/js/farm-setup.js?v=3" defer></script>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 </body>

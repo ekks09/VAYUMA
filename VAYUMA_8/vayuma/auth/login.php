@@ -36,6 +36,14 @@ try {
     exit('VAYUMA is temporarily unavailable. Please try again later.');
 }
 
+// Accounts deactivated in Staff Access carry this prefix on the stored hash
+// (includes/account_admin.php). Say so only to someone who knows the password.
+$deactivatedPrefix = '!vayuma-disabled:';
+if ($user && is_string($user['password'] ?? null) && strncmp($user['password'], $deactivatedPrefix, strlen($deactivatedPrefix)) === 0) {
+    $innerHash = substr($user['password'], strlen($deactivatedPrefix));
+    header('Location: ../login.php?error=' . (password_verify($submittedPassword, $innerHash) ? 'deactivated' : 'invalid'));
+    exit;
+}
 $submittedPasswordMatches = $user && is_string($user['password'] ?? null) && password_verify($submittedPassword, $user['password']);
 if (!$submittedPasswordMatches) {
     // Temporary opt-in operational diagnostic: no identities, passwords, hashes,

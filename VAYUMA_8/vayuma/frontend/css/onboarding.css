@@ -34,8 +34,8 @@ body { background:#f3f7f4; color:#18372a; }
 .onboard--unlock .onboard-card { padding:clamp(22px,5vw,36px); }
 @media(max-width:600px) { .onboard-header--workspace { padding:20px; } .onboard-steps { grid-template-columns:1fr; } .onboard-steps a { min-height:64px; } .onboard button { width:auto; max-width:100%; } .onboard-search button,.onboard--unlock form button[type=submit],#onboarding-form > button { width:100%; } }
 /* Make staff navigation and actions recognizable as touch-friendly buttons. */
-.onboard a:not(.onboard-steps a):not(.onboard-tabs a):not(.onboard-pages a):not(.onboard-segments a):not(.onboard-clear){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid #9fc9ab;border-radius:10px;background:#fff;color:#075f34;text-decoration:none;font-weight:700}
-.onboard a:hover{border-color:#087d42;background:#edf8f0}.onboard-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.onboard-actions form{margin:0}.onboard-actions button{min-width:180px}.onboard-person{border-radius:12px;padding:16px;margin:10px 0;border:1px solid #e1ece4;background:#fbfdfb}.onboard-person strong{color:#153b28}@media(max-width:600px){.onboard-actions>*{width:100%}.onboard-actions button{width:100%}}
+.onboard a:not(.onboard-steps a):not(.onboard-tabs a):not(.onboard-pages a):not(.onboard-segments a):not(.onboard-clear):not(.onboard-accounts-link):not(.vy-acc-row):not(.vy-acc-stat):not(.vy-acc-crumbs a){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid #9fc9ab;border-radius:10px;background:#fff;color:#075f34;text-decoration:none;font-weight:700}
+.onboard a:not(.onboard-accounts-link):not(.vy-acc-row):not(.vy-acc-stat):not(.vy-acc-crumbs a):hover{border-color:#087d42;background:#edf8f0}.onboard-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.onboard-actions form{margin:0}.onboard-actions button{min-width:180px}.onboard-person{border-radius:12px;padding:16px;margin:10px 0;border:1px solid #e1ece4;background:#fbfdfb}.onboard-person strong{color:#153b28}@media(max-width:600px){.onboard-actions>*{width:100%}.onboard-actions button{width:100%}}
 /* Preserve space for the floating assistant and safe-area controls on phones. */
 .onboard { padding-bottom: max(110px, calc(env(safe-area-inset-bottom) + 90px)); }
 .onboard-actions form { display:inline-flex; }
@@ -118,3 +118,10 @@ body{background:#F4F8F6;font-family:'Inter',-apple-system,BlinkMacSystemFont,"Se
 .onboard .onboard-export-actions button{width:auto;min-height:44px}
 .onboard .onboard-export-actions .onboard-export-preview{background:#fff;color:#145d37;border:1px solid #9fc9ab}
 @media(max-width:600px){.onboard-export-actions{width:100%}.onboard .onboard-export-actions button:first-of-type{flex:1}.onboard .onboard-export-actions button{font-size:.85rem;padding:10px 12px}}
+
+/* Entry to Staff Access → Accounts (staff_accounts.php). */
+.onboard .onboard-accounts-link{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 16px;border:1px solid #cfe3d6;border-radius:14px;background:#f4faf6;color:#14261c;text-decoration:none}
+.onboard .onboard-accounts-link:hover{background:#e9f5ed;border-color:#9cc2aa}
+.onboard-accounts-link span:first-child{display:flex;flex-direction:column;min-width:0}
+.onboard-accounts-link small{color:#5b6b61;font-size:.84rem}
+.onboard-accounts-link>span:last-child{font-size:1.4rem;color:#176b3a}

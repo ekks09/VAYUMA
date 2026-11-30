@@ -9,6 +9,7 @@ $farmerIcons = [
     'Disease Helper'=>'diseases', 'Budget Planner'=>'money', 'Market Connect'=>'marketplace',
     'Add Produce'=>'crops', 'My Produce'=>'crops', 'My Orders'=>'orders',
     'Produce Requests'=>'orders', 'VAYUMA TRIX AI'=>'ai',
+    'Weather'=>'weather', 'Notifications'=>'bell', 'AI Preferences'=>'ai',
 ];
 $farmerIcon = $farmerIcons[$label] ?? 'checkmark';
 ?><span class="va-nav-icon"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-<?= htmlspecialchars($farmerIcon, ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
