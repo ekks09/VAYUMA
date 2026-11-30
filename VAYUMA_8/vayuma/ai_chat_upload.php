@@ -67,6 +67,9 @@ if ($mime === null) {
     )]);
 }
 [$kind, $extension] = vayuma_ai_attachment_types()[$mime];
+if ($kind === 'image' && $size > VAYUMA_AI_MAX_IMAGE_BYTES) {
+    upload_respond(413, ['success' => false, 'error' => $msg('That photo is too large. The limit is 4 MB.', 'Picha ni kubwa mno. Kikomo ni MB 4.')]);
+}
 
 $userId = (int)$_SESSION['user_id'];
 $attachmentId = bin2hex(random_bytes(16));

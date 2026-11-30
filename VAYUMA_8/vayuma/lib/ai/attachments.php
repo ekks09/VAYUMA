@@ -13,10 +13,18 @@
  */
 
 const VAYUMA_AI_MAX_UPLOAD_BYTES = 8 * 1024 * 1024;   // per file
-const VAYUMA_AI_MAX_ATTACHMENTS = 4;                  // per message
+const VAYUMA_AI_MAX_ATTACHMENTS = 3;                  // per message (the chat offers up to 3 photos)
+const VAYUMA_AI_MAX_IMAGE_BYTES = 4 * 1024 * 1024;    // per photo; the browser compresses to ~1280px first
 const VAYUMA_AI_ATTACHMENT_TTL = 86400;               // reusable for 24h (regenerate)
 const VAYUMA_AI_IMAGE_MAX_EDGE = 2048;                // px, longest edge after re-encode
 const VAYUMA_AI_DOC_CHAR_LIMIT = 12000;               // extracted chars kept per document
+
+/**
+ * Instruction used when a member sends photos without typing a question.
+ * The model still answers in the member's chosen language.
+ */
+const VAYUMA_AI_DEFAULT_PHOTO_PROMPT = 'Inspect this crop/farm image, identify any pests, diseases, or nutrient deficiencies, and provide practical treatment steps for a Kenyan farmer.';
+const VAYUMA_AI_DEFAULT_FILE_PROMPT = 'Please read the attached document(s), summarise what matters and tell me what I should do.';
 
 /** Content-detected MIME => [kind, stored extension]. */
 function vayuma_ai_attachment_types(): array

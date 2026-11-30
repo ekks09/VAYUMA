@@ -26,7 +26,9 @@ test('return_to accepts only allowlisted local destinations and rejects unsafe i
  const r=spawnSync(php,['-r',code],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);const values=JSON.parse(r.stdout);assert.equal(values[0][0],'market_connect.php');assert.equal(values[1][0],'subscription.php');for(const row of values.slice(2))assert.equal(row[0],'farmer_dashboard.php');
 });
 test('secondary routes and role profile form have shared navigation and accessible fields',()=>{
- for(const f of ['extension_farmers.php','extension_visits.php','extension_reports.php','extension_resources.php','climate.php','soil_analysis.php','farming_score.php','category.php','buy_product.php','admin_categories.php','payment.php','paystack_display.php','ai_advisor.php'])assert.match(read(f),/workspace_back\.php/,f);
+ for(const f of ['extension_farmers.php','extension_visits.php','extension_reports.php','extension_resources.php','climate.php','soil_analysis.php','farming_score.php','category.php','buy_product.php','admin_categories.php','payment.php','paystack_display.php'])assert.match(read(f),/workspace_back\.php/,f);
+ // The full-screen chat has its own topbar; its back arrow uses the same validated return helper.
+ assert.match(read('ai_advisor.php'),/\[\$returnTo\] = vayuma_workspace_return_navigation\(\$_GET\['return_to'\] \?\? null\);/);assert.match(read('ai_advisor.php'),/data-return="<\?= htmlspecialchars\(\$returnTo/);
  const css=read('assets/css/vayuma-ui.css');for(const name of ['--bg-canvas','--bg-surface','--bg-subtle','--text-primary','--text-muted','--border-subtle','--brand-primary','--status-warning','--status-success'])assert.ok(css.includes(name));
  const form=read('stakeholder_profile_form.php');assert.match(form,/for="vy-field-organization_name"/);assert.match(form,/id="vy-field-organization_name"/);assert.match(form,/Save profile & continue/);assert.match(read('includes/workspace_back.php'),/header_user_menu/);
 });

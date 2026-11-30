@@ -83,6 +83,34 @@ if ($action === 'feedback') {
     } catch (Throwable $fbError) { error_log('VAYUMA AI feedback storage unavailable.'); }
     respond(200,['success'=>true]);
 }
+if ($action === 'crop_options') {
+    /* Crop focus for the chat header: the member's own crops from active
+       farms only. Read-only, capped, and never fatal — without the farm
+       tables or a database the chat simply offers free-text crop focus. */
+    $cropOptions = [];
+    try {
+        $vayumaDbReadinessProbe = true;
+        require_once __DIR__ . '/config/db.php';
+        if (isset($conn) && $conn) {
+            $cropUser = (int)$_SESSION['user_id'];
+            $cropStmt = $conn->prepare('SELECT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? AND f.status = \'active\' ORDER BY fc.is_primary DESC, fc.id ASC LIMIT 40');
+            if ($cropStmt) {
+                $cropStmt->bind_param('i', $cropUser);
+                $cropStmt->execute();
+                $cropRows = $cropStmt->get_result();
+                while ($cropRow = $cropRows->fetch_assoc()) {
+                    $cropName = trim(preg_replace('/\s+/u', ' ', (string)($cropRow['crop_name'] ?? '')) ?? '');
+                    if ($cropName === '' || mb_strlen($cropName) > 60) continue;
+                    $cropKey = mb_strtolower($cropName);
+                    if (!isset($cropOptions[$cropKey])) $cropOptions[$cropKey] = $cropName;
+                    if (count($cropOptions) >= 12) break;
+                }
+                $cropStmt->close();
+            }
+        }
+    } catch (Throwable $cropError) { error_log('VAYUMA AI crop options unavailable.'); }
+    respond(200, ['success' => true, 'crops' => array_values($cropOptions)]);
+}
 if ($action !== 'chat') respond(400,['success'=>false,'error'=>'Invalid request.']);
 $now = time();
 $_SESSION['ai_requests'] = array_values(array_filter($_SESSION['ai_requests'] ?? [], static fn($t) => is_int($t) && $t > $now - 3600));
@@ -114,7 +142,10 @@ if (!in_array($language, ['en', 'sw', 'sheng'], true)) {
     $language = 'en';
 }
 
-if ($question === '' || mb_strlen($question) > 8000) {
+// Photo-only sends are allowed: the question is filled with an agronomic
+// default once the attachments are verified below.
+$hasAttachmentRefs = (is_array($data['attachments'] ?? null) && count($data['attachments']) > 0) || trim((string)(is_string($data['attachment_id'] ?? null) ? $data['attachment_id'] : '')) !== '';
+if (($question === '' && !$hasAttachmentRefs) || mb_strlen($question) > 8000) {
     respond(400, [
         'success' => false,
         'error' => 'Enter a question of up to 8000 characters.'
@@ -198,7 +229,7 @@ $attachmentRefs = $data['attachments'] ?? [];
 if (!is_array($attachmentRefs) || !array_is_list($attachmentRefs)) respond(400, ['success' => false, 'error' => 'Invalid attachment reference.']);
 $legacyAttachment = trim((string)($data['attachment_id'] ?? ''));
 if ($legacyAttachment !== '') $attachmentRefs[] = ['id' => $legacyAttachment];
-if (count($attachmentRefs) > VAYUMA_AI_MAX_ATTACHMENTS) respond(400, ['success' => false, 'error' => $language === 'en' ? 'Attach up to 4 files per message.' : 'Ambatisha hadi faili 4 kwa ujumbe mmoja.']);
+if (count($attachmentRefs) > VAYUMA_AI_MAX_ATTACHMENTS) respond(400, ['success' => false, 'error' => $language === 'en' ? 'Attach up to ' . VAYUMA_AI_MAX_ATTACHMENTS . ' photos per message.' : 'Ambatisha hadi picha ' . VAYUMA_AI_MAX_ATTACHMENTS . ' kwa ujumbe mmoja.']);
 $vayumaAttachments = [];
 if ($attachmentRefs) {
     $chatUserIdParam = (int)$_SESSION['user_id'];
@@ -233,6 +264,12 @@ if ($attachmentRefs) {
         error_log('AI attachment check unavailable: ' . $attError->getMessage());
         respond(503, ['success' => false, 'error' => 'Attachments are not available on this server yet.']);
     }
+}
+if ($question === '') {
+    // Photo-only (or file-only) send: use the agronomic default instruction.
+    $hasPhoto = false;
+    foreach ($vayumaAttachments as $att) { if ($att['kind'] === 'image') { $hasPhoto = true; break; } }
+    $question = $hasPhoto ? VAYUMA_AI_DEFAULT_PHOTO_PROMPT : VAYUMA_AI_DEFAULT_FILE_PROMPT;
 }
 
 // Reserve a random response identifier for authenticated feedback; it carries no user data.

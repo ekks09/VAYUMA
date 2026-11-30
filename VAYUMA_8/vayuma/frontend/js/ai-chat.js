@@ -1,138 +1,169 @@
-/* VAYUMA TRIX AI — shared full-page and drawer chat.
+/* VAYUMA TRIX AI — Gemini-style chat shell for the full page (ai_advisor.php)
+ * and the floating drawer on every signed-in page.
  *
- * - Never renders provider or user text as HTML (DOM text nodes only).
- * - Attachments: photos go to the multimodal chat model; documents (PDF,
- *   Word, TXT, CSV, Markdown) are read server-side. Photos are shrunk in the
- *   browser first so uploads stay light on 3G.
- * - Controls: stop a running answer, edit and resend, retry, regenerate
- *   (with the same attachments), copy, feedback, mode, EN / SW / Sheng.
- * - Voice / read-aloud was removed by product decision.
+ * Layout: fixed top bar, one scrolling stream, composer dock. Mobile keyboards
+ * are handled with dynamic viewport units plus the VisualViewport API, so the
+ * composer rides above the keyboard and the stream is never covered.
+ *
+ * Behaviour:
+ * - Text + photo input only. There is no microphone, speech or read-aloud
+ *   surface anywhere in this component.
+ * - Sending appends the member's turn immediately, clears the composer,
+ *   retracts the keyboard on touch devices and pins the new question near the
+ *   top so the answer unfolds below it. The stream only follows new content
+ *   while the member has not scrolled away; otherwise a "Latest" pill appears.
+ * - Photos (up to 3) are compressed on the device to 1280px / JPEG 0.82
+ *   before upload, with a progress ring per thumbnail. The server re-checks
+ *   the real type and strips EXIF/GPS.
+ * - Model and provider text is never rendered as HTML: DOM text nodes only.
  */
 (() => {
   'use strict';
 
-  const MAX_FILES = 4;
-  const MAX_FILE_BYTES = 8 * 1024 * 1024;
+  const MAX_IMAGES = 3;
+  const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+  const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
+  const MAX_EDGE_PX = 1280;
+  const JPEG_QUALITY = 0.82;
   const MAX_CHARS = 8000;
-  const IMAGE_EDGE = 1600;
+  const INPUT_MAX_HEIGHT = 132;
+  const FOLLOW_THRESHOLD = 80;
   const REQUEST_TIMEOUT_MS = 120000;
-  const DOC_EXT = ['pdf', 'docx', 'txt', 'csv', 'md'];
-  const ATTACH_MARK = /\n\n\[Attached: ([^\]\n]{1,400})\]$/;
+  const ATTACH_MARK = /(?:^|\n\n)\[Attached: ([^\]\n]{1,400})\]$/;
 
   const words = {
     en: {
-      title: 'VAYUMA TRIX AI', subtitle: 'Photos and documents supported',
+      appName: 'VAYUMA TRIX AI', general: 'General',
+      openSettings: 'Chat settings: crop focus, mode and language', settings: 'Chat settings', closeSettings: 'Close settings',
+      cropFocus: 'Crop focus', cropNone: 'No specific crop', cropOther: 'Type another crop', cropUse: 'Use',
+      cropHint: 'Only the crop name is shared with the AI, and only while it is selected.',
+      mode: 'Mode', modeGeneral: 'General', modeAgri: 'Agri-Pro', lang: 'Language',
+      recent: 'Recent chats', emptyHistory: 'No saved chats in this session yet.', sessionNotice: 'Chats are saved for this sign-in session only.',
+      saveError: 'This chat could not be saved in this session.', deleteChat: 'Delete saved chat', historyError: 'Saved chats could not be loaded.',
+      newChat: 'New chat', back: 'Back to dashboard', backPrev: 'Go back', close: 'Close chat', open: 'Open VAYUMA TRIX AI',
       welcomeTitle: 'How can I help today?',
-      welcome: 'Hello! Ask me about farming, business, everyday questions or using VAYUMA.',
-      capAsk: 'Ask anything', capPhoto: 'Send crop or animal photos', capDoc: 'Share PDFs, Word and spreadsheets',
-      prompts: ['Crop advice', 'Soil health', 'Pest & disease', 'Business ideas', 'Help with VAYUMA', 'General questions'],
-      placeholder: 'Ask VAYUMA anything…', placeholderFiles: 'Ask about these files…',
-      send: 'Send', stop: 'Stop answer', clear: 'Clear chat', close: 'Close chat', back: 'Back to dashboard', open: 'Open VAYUMA TRIX AI',
-      lang: 'Language', mode: 'Mode', modeGeneral: 'General', modeAgri: 'Agri-Pro',
-      caption: 'Questions, attached files and your account category go to an external AI service. Chats are saved for this session. Verify important advice.',
-      thinking: 'Thinking…', looking: 'Looking at your photos…', reading: 'Reading your documents…', slow: 'Still working — files can take a little longer.',
+      welcome: 'Ask about crops, livestock, markets or your VAYUMA account. Attach a photo of a leaf, pest or animal for a closer look.',
+      chips: [
+        { icon: 'sprout', title: 'Plan my planting', sub: 'For the coming rains', prompt: 'Help me plan what to plant and when for the coming rains in my area, with a simple step-by-step schedule.' },
+        { icon: 'camera', title: 'Check a crop photo', sub: 'Pests, disease, deficiency', action: 'photo' },
+        { icon: 'layers', title: 'Improve my soil', sub: 'Low-cost steps', prompt: 'How can I improve my soil fertility at low cost? Give practical steps I can start this week.' },
+        { icon: 'tag', title: 'Get better prices', sub: 'Selling on VAYUMA', prompt: 'How can I get better prices for my produce, and how do I use VAYUMA to reach buyers?' }
+      ],
+      placeholder: 'Ask VAYUMA anything…', placeholderPhotos: 'Ask about your photos (optional)…', inputLabel: 'Message VAYUMA TRIX AI',
+      attach: 'Photo', attachAria: 'Attach photos from camera or gallery',
+      send: 'Send message', stop: 'Stop generating',
+      caption: 'Questions, photos and your account category go to an external AI service. Verify important advice.',
+      captionShort: 'AI can make mistakes. Verify important advice.',
+      thinking: 'Thinking…', looking: 'Analyzing your photo…', lookingMany: 'Analyzing your photos…', slow: 'Still working — photos can take a little longer.',
+      contextUsed: 'What this answer used',
       error: 'Unable to get a response. Please try again.', timeout: 'That took too long. Please try again.',
-      offline: 'You appear to be offline. Your question and files are kept — send them when you are back online.',
-      bottom: 'Latest', copy: 'Copy', copied: 'Copied', copyError: 'Copy failed', edit: 'Edit and resend', retry: 'Try again', regenerate: 'Regenerate',
-      up: 'Helpful', down: 'Not helpful', feedbackError: 'Feedback could not be saved.', refine: 'Modify response',
-      refineOptions: ['Make it shorter', 'Explain in simple terms', 'Translate to Kiswahili', 'Give a step-by-step action plan'],
-      stopped: 'Answer stopped.',
-      history: 'Chat history', closeHistory: 'Close history', newChat: 'New chat', emptyHistory: 'No saved conversations in this session.',
-      sessionNotice: 'Chats are saved for this sign-in session only.', saveError: 'Chat could not be saved in this session.', deleteChat: 'Delete saved chat',
-      attach: 'Attach files', takePhoto: 'Take a photo', choosePhotos: 'Photos', chooseFiles: 'Documents',
-      fileTypes: 'PDF, Word, TXT, CSV', remove: 'Remove', retryUpload: 'Retry upload', uploading: 'Uploading', preparing: 'Preparing',
-      ready: 'Ready', failed: 'Failed', dropHint: 'Drop files to attach',
-      tooMany: 'You can attach up to 4 files per message.', tooLarge: 'is larger than 8 MB.', badType: 'is not a supported file. Use photos, PDF, Word, TXT or CSV.',
-      waitUploads: 'Finishing uploads…', fixUploads: 'Remove or retry the files that failed to upload.', uploadError: 'Upload failed. Please try again.',
-      defaultFileQuestion: 'Please look at the attached file(s), tell me what you see and what I should do.',
+      offline: 'You appear to be offline. Your question and photos are kept — send them when you are back online.',
+      stopped: 'Response stopped.', retry: 'Try again', regenerate: 'Regenerate', copy: 'Copy', copied: 'Copied', copyError: 'Copy failed',
+      jump: 'Latest', remove: 'Remove photo', retryUpload: 'Retry upload', preparing: 'Compressing', uploading: 'Uploading', ready: 'Ready', failed: 'Failed',
+      tooMany: 'You can attach up to 3 photos per message.', badType: 'is not a supported photo. Use JPEG, PNG or WebP.',
+      tooLarge: 'That photo is too large even after compression (4 MB limit).',
+      waitUploads: 'Finishing photo uploads…', fixUploads: 'Remove or retry the photos that failed to upload.', uploadError: 'Upload failed. Please try again.',
       visionUnavailable: 'Your photo could not be analysed on this server, so this answer is based on your text only. Describe what you see for better advice.',
-      filesMissing: 'Some attached files were no longer available and were skipped.',
-      chars: 'characters', yourFiles: 'Attached files'
+      filesMissing: 'Some photos were no longer available and were skipped.',
+      photoAlt: 'Your photo', openPhoto: 'Open photo', closePhoto: 'Close photo', dropHint: 'Drop photos to attach', chars: 'characters',
+      links: 'VAYUMA links'
     },
     sw: {
-      title: 'VAYUMA TRIX AI', subtitle: 'Picha na hati zinakubalika',
+      appName: 'VAYUMA TRIX AI', general: 'Jumla',
+      openSettings: 'Mipangilio: zao lengwa, aina na lugha', settings: 'Mipangilio ya mazungumzo', closeSettings: 'Funga mipangilio',
+      cropFocus: 'Zao lengwa', cropNone: 'Hakuna zao maalum', cropOther: 'Andika zao lingine', cropUse: 'Tumia',
+      cropHint: 'Jina la zao pekee ndilo hutumwa kwa AI, na tu likiwa limechaguliwa.',
+      mode: 'Aina', modeGeneral: 'Jumla', modeAgri: 'Agri-Pro', lang: 'Lugha',
+      recent: 'Mazungumzo ya karibuni', emptyHistory: 'Bado hakuna mazungumzo yaliyohifadhiwa katika kipindi hiki.', sessionNotice: 'Mazungumzo huhifadhiwa katika kipindi hiki cha kuingia pekee.',
+      saveError: 'Mazungumzo haya hayakuhifadhiwa katika kipindi hiki.', deleteChat: 'Futa mazungumzo yaliyohifadhiwa', historyError: 'Mazungumzo yaliyohifadhiwa hayakupakiwa.',
+      newChat: 'Mazungumzo mapya', back: 'Rudi kwenye dashibodi', backPrev: 'Rudi ulipotoka', close: 'Funga mazungumzo', open: 'Fungua VAYUMA TRIX AI',
       welcomeTitle: 'Nikusaidie nini leo?',
-      welcome: 'Habari! Uliza kuhusu kilimo, biashara, maswali ya kila siku au kutumia VAYUMA.',
-      capAsk: 'Uliza chochote', capPhoto: 'Tuma picha za mazao au mifugo', capDoc: 'Shiriki PDF, Word na jedwali',
-      prompts: ['Ushauri wa mazao', 'Afya ya udongo', 'Wadudu na magonjwa', 'Mawazo ya biashara', 'Msaada wa VAYUMA', 'Maswali ya jumla'],
-      placeholder: 'Uliza swali…', placeholderFiles: 'Uliza kuhusu faili hizi…',
-      send: 'Tuma', stop: 'Simamisha jibu', clear: 'Futa mazungumzo', close: 'Funga mazungumzo', back: 'Rudi kwenye dashibodi', open: 'Fungua VAYUMA TRIX AI',
-      lang: 'Lugha', mode: 'Aina', modeGeneral: 'Jumla', modeAgri: 'Agri-Pro',
-      caption: 'Maswali, faili ulizoambatisha na aina ya akaunti hutumwa kwa huduma ya AI ya nje. Mazungumzo huhifadhiwa katika kipindi hiki. Thibitisha ushauri muhimu.',
-      thinking: 'Inafikiri…', looking: 'Inaangalia picha zako…', reading: 'Inasoma hati zako…', slow: 'Bado inaendelea — faili huchukua muda kidogo zaidi.',
+      welcome: 'Habari! Uliza kuhusu mazao, mifugo, masoko au akaunti yako ya VAYUMA. Ambatisha picha ya jani, mdudu au mnyama kwa uchunguzi wa karibu.',
+      chips: [
+        { icon: 'sprout', title: 'Panga upanzi wangu', sub: 'Kwa mvua zijazo', prompt: 'Nisaidie kupanga nipande nini na lini kwa mvua zijazo katika eneo langu, kwa ratiba rahisi ya hatua kwa hatua.' },
+        { icon: 'camera', title: 'Kagua picha ya zao', sub: 'Wadudu, magonjwa, upungufu', action: 'photo' },
+        { icon: 'layers', title: 'Boresha udongo wangu', sub: 'Hatua za gharama nafuu', prompt: 'Ninawezaje kuboresha rutuba ya udongo wangu kwa gharama nafuu? Nipe hatua ninazoweza kuanza wiki hii.' },
+        { icon: 'tag', title: 'Pata bei bora', sub: 'Kuuza kupitia VAYUMA', prompt: 'Ninawezaje kupata bei bora kwa mazao yangu, na nitumieje VAYUMA kuwafikia wanunuzi?' }
+      ],
+      placeholder: 'Uliza VAYUMA chochote…', placeholderPhotos: 'Uliza kuhusu picha (si lazima)…', inputLabel: 'Andika ujumbe kwa VAYUMA TRIX AI',
+      attach: 'Picha', attachAria: 'Ambatisha picha kutoka kamera au matunzio',
+      send: 'Tuma ujumbe', stop: 'Simamisha jibu',
+      caption: 'Maswali, picha na aina ya akaunti yako hutumwa kwa huduma ya AI ya nje. Thibitisha ushauri muhimu.',
+      captionShort: 'AI inaweza kukosea. Thibitisha ushauri muhimu.',
+      thinking: 'Inafikiri…', looking: 'Inachambua picha yako…', lookingMany: 'Inachambua picha zako…', slow: 'Bado inaendelea — picha huchukua muda kidogo zaidi.',
+      contextUsed: 'Jibu hili lilitumia nini',
       error: 'Jibu halijapatikana. Tafadhali jaribu tena.', timeout: 'Imechukua muda mrefu mno. Tafadhali jaribu tena.',
-      offline: 'Hauna mtandao kwa sasa. Swali na faili zako zimehifadhiwa — zitume ukirudi mtandaoni.',
-      bottom: 'Mpya zaidi', copy: 'Nakili', copied: 'Imenakiliwa', copyError: 'Kunakili kumeshindikana', edit: 'Hariri na utume tena', retry: 'Jaribu tena', regenerate: 'Jibu tena',
-      up: 'Imesaidia', down: 'Haijasaidia', feedbackError: 'Maoni hayakuhifadhiwa.', refine: 'Badili jibu',
-      refineOptions: ['Fupisha jibu', 'Eleza kwa lugha rahisi', 'Tafsiri kwa Kiswahili', 'Toa hatua za kufuata'],
-      stopped: 'Jibu limesimamishwa.',
-      history: 'Historia ya mazungumzo', closeHistory: 'Funga historia', newChat: 'Mazungumzo mapya', emptyHistory: 'Hakuna mazungumzo yaliyohifadhiwa katika kipindi hiki.',
-      sessionNotice: 'Mazungumzo huhifadhiwa katika kipindi hiki cha kuingia pekee.', saveError: 'Mazungumzo hayajahifadhiwa katika kipindi hiki.', deleteChat: 'Futa mazungumzo yaliyohifadhiwa',
-      attach: 'Ambatisha faili', takePhoto: 'Piga picha', choosePhotos: 'Picha', chooseFiles: 'Hati',
-      fileTypes: 'PDF, Word, TXT, CSV', remove: 'Ondoa', retryUpload: 'Pakia tena', uploading: 'Inapakia', preparing: 'Inaandaa',
-      ready: 'Tayari', failed: 'Imeshindikana', dropHint: 'Achia faili hapa kuambatisha',
-      tooMany: 'Unaweza kuambatisha hadi faili 4 kwa ujumbe mmoja.', tooLarge: 'ni kubwa kuliko MB 8.', badType: 'si faili inayokubalika. Tumia picha, PDF, Word, TXT au CSV.',
-      waitUploads: 'Inamaliza kupakia…', fixUploads: 'Ondoa au pakia tena faili zilizoshindikana.', uploadError: 'Kupakia kumeshindikana. Tafadhali jaribu tena.',
-      defaultFileQuestion: 'Tafadhali angalia faili nilizoambatisha, nieleze unachoona na nifanye nini.',
+      offline: 'Hauna mtandao kwa sasa. Swali na picha zako zimehifadhiwa — zitume ukirudi mtandaoni.',
+      stopped: 'Jibu limesimamishwa.', retry: 'Jaribu tena', regenerate: 'Jibu tena', copy: 'Nakili', copied: 'Imenakiliwa', copyError: 'Kunakili kumeshindikana',
+      jump: 'Mpya zaidi', remove: 'Ondoa picha', retryUpload: 'Pakia tena', preparing: 'Inabana', uploading: 'Inapakia', ready: 'Tayari', failed: 'Imeshindikana',
+      tooMany: 'Unaweza kuambatisha hadi picha 3 kwa ujumbe mmoja.', badType: 'si picha inayokubalika. Tumia JPEG, PNG au WebP.',
+      tooLarge: 'Picha ni kubwa mno hata baada ya kubanwa (kikomo MB 4).',
+      waitUploads: 'Inamaliza kupakia picha…', fixUploads: 'Ondoa au pakia tena picha zilizoshindikana.', uploadError: 'Kupakia kumeshindikana. Tafadhali jaribu tena.',
       visionUnavailable: 'Picha yako haikuweza kuchambuliwa kwenye seva hii, hivyo jibu hili linategemea maandishi yako tu. Eleza unachoona kwa ushauri bora.',
-      filesMissing: 'Baadhi ya faili hazikupatikana tena na zimerukwa.',
-      chars: 'herufi', yourFiles: 'Faili zilizoambatishwa'
+      filesMissing: 'Baadhi ya picha hazikupatikana tena na zimerukwa.',
+      photoAlt: 'Picha yako', openPhoto: 'Fungua picha', closePhoto: 'Funga picha', dropHint: 'Achia picha hapa kuambatisha', chars: 'herufi',
+      links: 'Viungo vya VAYUMA'
     },
     sheng: {
-      title: 'VAYUMA TRIX AI', subtitle: 'Picha na docs ziko sawa',
+      appName: 'VAYUMA TRIX AI', general: 'Kawaida',
+      openSettings: 'Settings: crop, mode na lugha', settings: 'Settings za chat', closeSettings: 'Funga settings',
+      cropFocus: 'Crop ya focus', cropNone: 'Hakuna crop special', cropOther: 'Andika crop ingine', cropUse: 'Tumia',
+      cropHint: 'Jina ya crop pekee ndio hutumwa kwa AI, na tu ikiwa imechaguliwa.',
+      mode: 'Mode', modeGeneral: 'Kawaida', modeAgri: 'Agri-Pro', lang: 'Lugha',
+      recent: 'Chats za juzi', emptyHistory: 'Hakuna chats zimesaviwa kwa session hii bado.', sessionNotice: 'Chats zinasaviwa kwa session hii pekee.',
+      saveError: 'Chat hii haikusaviwa kwa session hii.', deleteChat: 'Futa chat', historyError: 'Chats zilizosaviwa hazikuload.',
+      newChat: 'Chat mpya', back: 'Rudi dashboard', backPrev: 'Rudi ulipokuwa', close: 'Funga chat', open: 'Fungua VAYUMA TRIX AI',
       welcomeTitle: 'Nikusaidie aje leo?',
-      welcome: 'Niaje! Niulize kuhusu shamba, biashara, maswali ya kawaida ama kutumia VAYUMA.',
-      capAsk: 'Uliza chochote', capPhoto: 'Tuma picha za crops ama mifugo', capDoc: 'Share PDF, Word na spreadsheets',
-      prompts: ['Advice ya crops', 'Udongo iko aje', 'Wadudu na magonjwa', 'Ideas za biashara', 'Help na VAYUMA', 'Maswali zingine'],
-      placeholder: 'Uliza VAYUMA chochote…', placeholderFiles: 'Uliza kuhusu hizi files…',
-      send: 'Tuma', stop: 'Stop jibu', clear: 'Futa chat', close: 'Funga chat', back: 'Rudi dashboard', open: 'Fungua VAYUMA TRIX AI',
-      lang: 'Lugha', mode: 'Mode', modeGeneral: 'Kawaida', modeAgri: 'Agri-Pro',
-      caption: 'Maswali, files na category ya account yako hutumwa kwa AI service ya nje. Chats zinasaviwa kwa session hii. Confirm advice muhimu.',
-      thinking: 'Inafikiria…', looking: 'Inacheki picha zako…', reading: 'Inasoma docs zako…', slow: 'Bado iko kazi — files huchukua time kidogo.',
+      welcome: 'Niaje! Uliza kuhusu crops, mifugo, soko ama account yako ya VAYUMA. Tuma picha ya jani, mdudu ama mnyama tucheki poa.',
+      chips: [
+        { icon: 'sprout', title: 'Panga planting yangu', sub: 'Kwa mvua zinakuja', prompt: 'Nisaidie kupanga nipande nini na lini kwa mvua zinakuja area yangu, na schedule simple ya step by step.' },
+        { icon: 'camera', title: 'Cheki picha ya crop', sub: 'Wadudu, magonjwa, upungufu', action: 'photo' },
+        { icon: 'layers', title: 'Improve udongo yangu', sub: 'Steps za bei poa', prompt: 'Naeza improve fertility ya udongo yangu aje kwa bei poa? Nipe steps naeza anza wiki hii.' },
+        { icon: 'tag', title: 'Pata bei poa', sub: 'Kuuza kwa VAYUMA', prompt: 'Naeza pata bei poa aje kwa mazao yangu, na nitumie VAYUMA aje kufikia buyers?' }
+      ],
+      placeholder: 'Uliza VAYUMA chochote…', placeholderPhotos: 'Uliza kuhusu picha (si lazima)…', inputLabel: 'Andika message kwa VAYUMA TRIX AI',
+      attach: 'Picha', attachAria: 'Attach picha kutoka camera ama gallery',
+      send: 'Tuma message', stop: 'Stop jibu',
+      caption: 'Maswali, picha na category ya account yako hutumwa kwa AI service ya nje. Confirm advice muhimu.',
+      captionShort: 'AI inaeza kosea. Confirm advice muhimu.',
+      thinking: 'Inafikiria…', looking: 'Inacheki picha yako…', lookingMany: 'Inacheki picha zako…', slow: 'Bado iko kazi — picha huchukua time kidogo.',
+      contextUsed: 'Jibu hii ilitumia nini',
       error: 'Jibu haijapatikana. Jaribu tena.', timeout: 'Imechukua time mingi sana. Jaribu tena.',
-      offline: 'Uko offline saa hii. Swali na files zako ziko safe — tuma ukirudi online.',
-      bottom: 'Mpya', copy: 'Copy', copied: 'Imecopy', copyError: 'Copy imefail', edit: 'Edit na utume tena', retry: 'Jaribu tena', regenerate: 'Jibu upya',
-      up: 'Imesaidia', down: 'Haijasaidia', feedbackError: 'Feedback haikusaviwa.', refine: 'Badilisha jibu',
-      refineOptions: ['Fupisha', 'Eleza simple', 'Tafsiri kwa Kiswahili', 'Nipe steps za kufuata'],
-      stopped: 'Jibu limestopiwa.',
-      history: 'History ya chat', closeHistory: 'Funga history', newChat: 'Chat mpya', emptyHistory: 'Hakuna chats zimesaviwa kwa session hii.',
-      sessionNotice: 'Chats zinasaviwa kwa session hii pekee.', saveError: 'Chat haikusaviwa kwa session hii.', deleteChat: 'Futa chat',
-      attach: 'Attach files', takePhoto: 'Piga picha', choosePhotos: 'Picha', chooseFiles: 'Docs',
-      fileTypes: 'PDF, Word, TXT, CSV', remove: 'Toa', retryUpload: 'Upload tena', uploading: 'Ina-upload', preparing: 'Inapanga',
-      ready: 'Iko tayari', failed: 'Imefail', dropHint: 'Wachilia files hapa',
-      tooMany: 'Unaweza attach files 4 pekee kwa message moja.', tooLarge: 'ni kubwa kuliko MB 8.', badType: 'haiwezi. Tumia picha, PDF, Word, TXT ama CSV.',
-      waitUploads: 'Inamaliza ku-upload…', fixUploads: 'Toa ama upload tena files zimefail.', uploadError: 'Upload imefail. Jaribu tena.',
-      defaultFileQuestion: 'Tafadhali cheki files nimeattach, niambie unaona nini na nifanye aje.',
+      offline: 'Uko offline saa hii. Swali na picha zako ziko safe — tuma ukirudi online.',
+      stopped: 'Jibu limestopiwa.', retry: 'Jaribu tena', regenerate: 'Jibu upya', copy: 'Copy', copied: 'Imecopy', copyError: 'Copy imefail',
+      jump: 'Mpya', remove: 'Toa picha', retryUpload: 'Upload tena', preparing: 'Inabana', uploading: 'Ina-upload', ready: 'Iko tayari', failed: 'Imefail',
+      tooMany: 'Unaweza attach picha 3 pekee kwa message moja.', badType: 'si picha inakubalika. Tumia JPEG, PNG ama WebP.',
+      tooLarge: 'Picha ni kubwa sana hata baada ya kubanwa (limit MB 4).',
+      waitUploads: 'Inamaliza ku-upload picha…', fixUploads: 'Toa ama upload tena picha zimefail.', uploadError: 'Upload imefail. Jaribu tena.',
       visionUnavailable: 'Picha yako haikuweza kucheckiwa kwa server hii, so jibu hii ni ya text yako pekee. Eleza unaona nini upate advice poa.',
-      filesMissing: 'Files zingine hazikupatikana na zimerukwa.',
-      chars: 'herufi', yourFiles: 'Files ulizoattach'
+      filesMissing: 'Picha zingine hazikupatikana na zimerukwa.',
+      photoAlt: 'Picha yako', openPhoto: 'Fungua picha', closePhoto: 'Funga picha', dropHint: 'Wachilia picha hapa', chars: 'herufi',
+      links: 'Links za VAYUMA'
     }
   };
 
   const paths = {
-    menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
-    compose: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-4 1 1-4z"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
-    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
-    clip: '<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
-    camera: '<path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/>',
+    compose: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-4 1 1-4z"/>',
+    chevron: '<path d="M6 9l6 6 6-6"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
-    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
-    send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
-    stop: '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>',
-    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    camera: '<path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/>',
+    sprout: '<path d="M12 20v-8"/><path d="M12 12C12 8 9 5 4 5c0 4 3 7 8 7z"/><path d="M12 14c0-3 2.5-6 8-6 0 3.5-3 6-8 6z"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    send: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     check: '<path d="M5 12l5 5L20 7"/>',
-    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
     retry: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
-    up: '<path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>',
-    down: '<path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/>',
-    sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
     arrowDown: '<path d="M12 5v14M5 12l7 7 7-7"/>',
     alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
-    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
-    leaf: '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l8-8"/>'
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+    leaf: '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l8-8"/>',
+    link: '<path d="M5 12h14M13 6l6 6-6 6"/>'
   };
-  const svg = (name, size = 18) => `<svg class="vai-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;
+  const svg = (name, size = 18, cls = 'vy-ico') => `<svg class="${cls}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;
+  const STOP_ICON = '<svg class="vy-ico vy-ico--stop" viewBox="0 0 14 14" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false"><rect x="1" y="1" width="12" height="12" rx="2.5"/></svg>';
 
   const csrf = document.querySelector('meta[name="vayuma-ai-csrf"]')?.content;
   if (!csrf) return;
@@ -140,212 +171,282 @@
   const uiLang = (document.querySelector('meta[name="vayuma-ui-lang"]')?.content || document.documentElement.lang || 'en').toLowerCase();
   let language = uiLang === 'sheng' ? 'sheng' : (uiLang.startsWith('sw') ? 'sw' : 'en');
   const t = () => words[language];
+  const media = q => !!(window.matchMedia && window.matchMedia(q).matches);
+  const isTouch = () => media('(pointer: coarse)');
+  const reducedMotion = () => media('(prefers-reduced-motion: reduce)');
 
-  const root = document.createElement('div');
-  root.className = page ? 'vayuma-chat vayuma-chat--page' : 'vayuma-chat vayuma-chat--drawer';
-  const closeControl = page
-    ? `<a class="vai-icon-btn vai-close-page" href="${(document.body.dataset.dashboard || 'role.php').replace(/"/g, '')}" data-aria="back">${svg('close', 20)}</a>`
-    : `<button type="button" class="vai-icon-btn vai-close" data-aria="close">${svg('close', 20)}</button>`;
-  root.innerHTML = `
-  <header class="vai-head">
-    <button type="button" class="vai-icon-btn vai-history-toggle" data-aria="history" aria-expanded="false">${svg('menu', 20)}</button>
-    <div class="vai-head-title"><span class="vai-head-mark" aria-hidden="true">${svg('leaf', 16)}</span><span class="vai-head-text"><strong data-text="title"></strong><small data-text="subtitle"></small></span></div>
-    <div class="vai-actions">
-      <button type="button" class="vai-icon-btn vai-new" data-aria="newChat">${svg('compose', 19)}</button>
-      ${closeControl}
-    </div>
+  /* ---------- Shell ---------- */
+  const shell = document.createElement('div');
+  shell.id = 'vy-chat-shell';
+  shell.className = page ? 'vy-chat-shell vy-chat-shell--page' : 'vy-chat-shell vy-chat-shell--drawer';
+  // Back target is validated server-side (vayuma_workspace_return_navigation);
+  // it is the dashboard unless the member arrived with an allow-listed return_to.
+  const clean = v => String(v || '').replace(/["<>]/g, '');
+  const dashboardHref = clean(document.body.dataset.dashboard) || 'role.php';
+  const returnHref = clean(document.body.dataset.return) || dashboardHref;
+  const leading = page
+    ? `<a class="vy-chat-icon-btn vy-chat-back" href="${returnHref}" data-aria="${returnHref === dashboardHref ? 'back' : 'backPrev'}">${svg('back', 20)}</a>`
+    : `<button type="button" class="vy-chat-icon-btn vy-chat-close" data-aria="close">${svg('close', 20)}</button>`;
+  shell.innerHTML = `
+  <header class="vy-chat-topbar">
+    ${leading}
+    <button type="button" class="vy-chat-model-pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="vy-chat-sheet" data-aria="openSettings">
+      <span class="vy-chat-model-dot" aria-hidden="true"></span><span class="vy-chat-model-name"><span class="vy-chat-model-full" data-text="appName"></span><span class="vy-chat-model-short">TRIX AI</span></span><span class="vy-chat-model-sep" aria-hidden="true"></span><span class="vy-chat-model-crop"></span>${svg('chevron', 16, 'vy-ico vy-chat-model-chevron')}
+    </button>
+    <button type="button" class="vy-chat-icon-btn vy-chat-new" data-aria="newChat">${svg('compose', 19)}</button>
   </header>
-  <div class="vai-toolbar">
-    <label class="vai-mode-wrap"><span class="vai-sr" data-text="mode"></span><select id="vayuma-ai-mode" class="vai-mode" data-aria="mode"><option value="general" data-text="modeGeneral"></option><option value="agri-pro" data-text="modeAgri"></option></select></label>
-    <div class="vai-lang" role="group" data-aria="lang"><button type="button" data-lang="en">EN</button><button type="button" data-lang="sw">SW</button><button type="button" data-lang="sheng">SH</button></div>
-    <button type="button" class="vai-icon-btn vai-icon-btn--sm vai-clear" data-aria="clear">${svg('trash', 17)}</button>
-  </div>
-  <aside class="vai-history" hidden>
-    <div class="vai-history-head"><strong data-text="history"></strong><button type="button" class="vai-icon-btn vai-history-close" data-aria="closeHistory">${svg('close', 18)}</button></div>
-    <button type="button" class="vai-history-new">${svg('compose', 16)}<span data-text="newChat"></span></button>
-    <p class="vai-history-note" data-text="sessionNotice"></p>
-    <div class="vai-history-list"></div>
-  </aside>
-  <div class="vai-main">
-    <div class="vai-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
-    <button type="button" class="vai-bottom" hidden>${svg('arrowDown', 15)}<span data-text="bottom"></span></button>
-  </div>
-  <div class="vai-compose">
-    <div class="vai-typing" hidden role="status"><span class="vai-dots" aria-hidden="true"><i></i><i></i><i></i></span><b class="vai-typing-label"></b></div>
-    <div class="vai-prompts"></div>
-    <form class="vai-form" novalidate>
-      <div class="vai-tray" hidden></div>
-      <div class="vai-row">
-        <div class="vai-attach-wrap">
-          <button type="button" class="vai-icon-btn vai-attach" data-aria="attach" aria-haspopup="menu" aria-expanded="false">${svg('clip', 19)}</button>
-          <div class="vai-attach-menu" role="menu" hidden>
-            <button type="button" role="menuitem" data-pick="camera">${svg('camera')}<span data-text="takePhoto"></span></button>
-            <button type="button" role="menuitem" data-pick="photos">${svg('image')}<span data-text="choosePhotos"></span></button>
-            <button type="button" role="menuitem" data-pick="files">${svg('file')}<span><span data-text="chooseFiles"></span><small data-text="fileTypes"></small></span></button>
-          </div>
-        </div>
-        <label class="vai-sr" for="vayuma-ai-question" data-text="placeholder"></label>
-        <textarea id="vayuma-ai-question" name="question" rows="1" maxlength="8000" enterkeyhint="send"></textarea>
-        <button type="submit" class="vai-send" data-aria="send">${svg('send', 19)}${svg('stop', 19)}</button>
+  <main id="vy-chat-stream" class="vy-chat-stream" role="log" aria-live="polite" aria-relevant="additions">
+    <div id="vy-chat-stream-inner" class="vy-chat-stream-inner"><div id="vy-scroll-anchor" aria-hidden="true"></div></div>
+  </main>
+  <button type="button" id="vy-jump-bottom" class="vy-jump-bottom" hidden>${svg('arrowDown', 15)}<span data-text="jump"></span></button>
+  <footer class="vy-composer-dock">
+    <p class="vy-composer-status" role="status" aria-live="polite"></p>
+    <form class="vy-composer-pill" novalidate>
+      <div id="vy-attachment-strip" class="vy-attachment-strip" aria-live="polite"></div>
+      <label class="vy-sr" for="vy-prompt-input" data-text="inputLabel"></label>
+      <textarea id="vy-prompt-input" class="vy-prompt-input" name="question" rows="1" maxlength="8000" autocomplete="off"></textarea>
+      <div class="vy-composer-toolbar">
+        <button type="button" id="vy-attach-btn" class="vy-attach-btn" data-aria="attachAria">${svg('image', 17)}<span data-text="attach"></span></button>
+        <span class="vy-count" hidden></span>
+        <button type="submit" id="vy-send-btn" class="vy-send-btn" data-aria="send">${svg('send', 18, 'vy-ico vy-ico--send')}${STOP_ICON}</button>
       </div>
-      <input type="file" class="vai-file" data-input="camera" accept="image/*" capture="environment" hidden>
-      <input type="file" class="vai-file" data-input="photos" accept="image/jpeg,image/png,image/webp,image/*" multiple hidden>
-      <input type="file" class="vai-file" data-input="files" accept=".pdf,.docx,.txt,.csv,.md,application/pdf,text/plain,text/csv,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+      <input type="file" id="vy-image-input" class="vy-file-input" accept="image/jpeg,image/png,image/webp,image/*" multiple hidden>
     </form>
-    <div class="vai-compose-meta"><p class="vai-attach-status" role="status" aria-live="polite"></p><span class="vai-count" hidden></span></div>
-    <p class="vai-caption" data-text="caption"></p>
+    <p class="vy-composer-caption"></p>
+  </footer>
+  <div class="vy-sheet-layer" hidden>
+    <div class="vy-sheet-backdrop"></div>
+    <section id="vy-chat-sheet" class="vy-sheet" role="dialog" aria-modal="true" aria-labelledby="vy-sheet-title">
+      <div class="vy-sheet-handle" aria-hidden="true"></div>
+      <div class="vy-sheet-head"><h2 id="vy-sheet-title" data-text="settings"></h2><button type="button" class="vy-chat-icon-btn vy-sheet-close" data-aria="closeSettings">${svg('close', 18)}</button></div>
+      <div class="vy-sheet-body">
+        <section class="vy-sheet-section" aria-labelledby="vy-crop-label">
+          <h3 id="vy-crop-label" data-text="cropFocus"></h3>
+          <div class="vy-choice-row vy-crop-options" role="group" aria-labelledby="vy-crop-label"></div>
+          <form class="vy-crop-form" novalidate><label class="vy-sr" for="vy-crop-input" data-text="cropOther"></label><input id="vy-crop-input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done"><button type="submit" class="vy-chip-btn" data-text="cropUse"></button></form>
+          <p class="vy-sheet-hint" data-text="cropHint"></p>
+        </section>
+        <section class="vy-sheet-section" aria-labelledby="vy-mode-label">
+          <h3 id="vy-mode-label" data-text="mode"></h3>
+          <div class="vy-segment" role="group" aria-labelledby="vy-mode-label"><button type="button" data-mode="general" data-text="modeGeneral"></button><button type="button" data-mode="agri-pro" data-text="modeAgri"></button></div>
+        </section>
+        <section class="vy-sheet-section" aria-labelledby="vy-lang-label">
+          <h3 id="vy-lang-label" data-text="lang"></h3>
+          <div class="vy-segment" role="group" aria-labelledby="vy-lang-label"><button type="button" data-lang="en">English</button><button type="button" data-lang="sw">Kiswahili</button><button type="button" data-lang="sheng">Sheng</button></div>
+        </section>
+        <section class="vy-sheet-section" aria-labelledby="vy-recent-label">
+          <h3 id="vy-recent-label" data-text="recent"></h3>
+          <div class="vy-history-list"></div>
+          <p class="vy-sheet-hint vy-history-note" data-text="sessionNotice"></p>
+        </section>
+        <p class="vy-sheet-hint vy-sheet-disclosure" data-text="caption"></p>
+      </div>
+    </section>
   </div>
-  <div class="vai-drop" hidden aria-hidden="true">${svg('clip', 28)}<span data-text="dropHint"></span></div>`;
+  <div class="vy-lightbox" role="dialog" aria-modal="true" hidden>
+    <button type="button" class="vy-chat-icon-btn vy-lightbox-close" data-aria="closePhoto">${svg('close', 20)}</button>
+    <img alt="">
+  </div>
+  <div class="vy-drop" hidden aria-hidden="true">${svg('image', 30)}<span data-text="dropHint"></span></div>`;
 
-  const by = s => root.querySelector(s);
-  const messages = by('.vai-messages'), prompts = by('.vai-prompts'), text = by('textarea'), form = by('.vai-form');
-  const typing = by('.vai-typing'), typingLabel = by('.vai-typing-label'), send = by('.vai-send'), bottom = by('.vai-bottom');
-  const tray = by('.vai-tray'), attachBtn = by('.vai-attach'), attachMenu = by('.vai-attach-menu'), status = by('.vai-attach-status');
-  const counter = by('.vai-count'), historyPanel = by('.vai-history'), drop = by('.vai-drop');
+  const by = s => shell.querySelector(s);
+  const stream = by('#vy-chat-stream'), streamInner = by('#vy-chat-stream-inner'), anchor = by('#vy-scroll-anchor');
+  const jumpBtn = by('#vy-jump-bottom'), dock = by('.vy-composer-dock'), form = by('.vy-composer-pill');
+  const strip = by('#vy-attachment-strip'), input = by('#vy-prompt-input'), attachBtn = by('#vy-attach-btn');
+  const fileInput = by('#vy-image-input'), sendBtn = by('#vy-send-btn'), counter = by('.vy-count');
+  const statusLine = by('.vy-composer-status'), caption = by('.vy-composer-caption');
+  const pill = by('.vy-chat-model-pill'), sheetLayer = by('.vy-sheet-layer'), sheet = by('.vy-sheet');
+  const historyList = by('.vy-history-list'), cropOptions = by('.vy-crop-options'), cropInput = by('#vy-crop-input');
+  const lightbox = by('.vy-lightbox'), drop = by('.vy-drop');
 
-  let controller = null, requestId = 0, slowTimer = 0, launcher = null, overlay = null, lastFocus = null;
+  let controller = null, requestId = 0, slowTimer = 0, active = null;
+  let isUserScrolledUp = false, latest = null; // latest: {user, assistant, question, attachments, inHistory}
   let history = [], conversation = [], chatId = newChatId(), saveChain = Promise.resolve();
-  let pending = []; // composer attachments: {key,file,name,kind,size,status,id,error,preview,progress,promise,xhr}
-  let fileKey = 0;
+  let pending = []; // composer photos: {key,file,name,size,status,id,error,preview,progress,promise,xhr}
+  let fileKey = 0, crops = null, launcher = null, overlay = null, lastFocus = null, sheetReturn = null, lightboxReturn = null;
+  let mode = 'general', crop = '';
+  try { const prefs = JSON.parse(sessionStorage.getItem('vayuma-ai-prefs') || '{}'); if (prefs.mode === 'agri-pro') mode = 'agri-pro'; if (typeof prefs.crop === 'string') crop = prefs.crop.slice(0, 60); } catch (_) {}
 
   function newChatId() { const b = new Uint8Array(16); window.crypto.getRandomValues(b); return [...b].map(n => n.toString(16).padStart(2, '0')).join(''); }
-  function apiCall(data) { return fetch('ai_chat_api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(data) }); }
+  function apiCall(data, signal) { return fetch('ai_chat_api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(data), signal }); }
   function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  function iconButton(cls, icon, label) { const b = el('button', cls); b.type = 'button'; b.innerHTML = svg(icon, 16); b.setAttribute('aria-label', label); b.title = label; return b; }
-  function formatBytes(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
-  function fileExt(name) { const m = /\.([a-z0-9]+)$/i.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
   function clip(s, n) { return Array.from(s).slice(0, n).join(''); }
-  function setStatus(msg, isError = false) { status.textContent = msg || ''; status.classList.toggle('is-error', !!(msg && isError)); }
+  function savePrefs() { try { sessionStorage.setItem('vayuma-ai-prefs', JSON.stringify({ mode, crop })); } catch (_) {} }
+  function setStatus(msg, isError = false) { statusLine.textContent = msg || ''; statusLine.classList.toggle('is-error', !!(msg && isError)); }
+  function busy() { return controller !== null; }
 
   /* ---------- Language ---------- */
   function translate() {
     const w = t();
-    root.querySelectorAll('[data-text]').forEach(e => { e.textContent = w[e.dataset.text] || ''; });
-    root.querySelectorAll('[data-aria]').forEach(e => { const v = w[e.dataset.aria] || ''; e.setAttribute('aria-label', v); e.title = v; });
-    root.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === language)));
-    updatePlaceholder();
-    if (launcher) { launcher.setAttribute('aria-label', w.open); launcher.querySelector('.vai-tooltip').textContent = w.title; }
-    if (root.getAttribute('role') === 'dialog') root.setAttribute('aria-label', w.title);
-    prompts.replaceChildren();
-    w.prompts.slice(0, 6).forEach(label => { const b = el('button', '', label); b.type = 'button'; b.addEventListener('click', () => { text.value = label; resize(); text.focus(); }); prompts.appendChild(b); });
-    pending.forEach(renderChip);
-    updateSend();
+    shell.querySelectorAll('[data-text]').forEach(e => { e.textContent = w[e.dataset.text] || ''; });
+    shell.querySelectorAll('[data-aria]').forEach(e => { const v = w[e.dataset.aria] || ''; e.setAttribute('aria-label', v); e.title = v; });
+    shell.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === language)));
+    shell.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    cropInput.placeholder = w.cropOther;
+    lightbox.setAttribute('aria-label', w.photoAlt);
+    updatePill(); updateCaption(); updatePlaceholder(); renderCropOptions();
+    const welcome = streamInner.querySelector('.vy-chat-welcome');
+    if (welcome) welcome.replaceWith(welcomeNode());
+    if (launcher) { launcher.setAttribute('aria-label', w.open); launcher.querySelector('.vy-fab-tip').textContent = w.appName; }
+    if (overlay) shell.setAttribute('aria-label', w.appName);
+    pending.forEach(renderThumb);
+    updateComposerState();
   }
-  function updatePlaceholder() { text.placeholder = pending.length ? t().placeholderFiles : t().placeholder; }
+  function updatePill() { by('.vy-chat-model-crop').textContent = crop || t().general; }
+  function updateCaption() { caption.textContent = shell.classList.contains('is-started') ? t().captionShort : t().caption; }
+  function updatePlaceholder() { input.placeholder = pending.length ? t().placeholderPhotos : t().placeholder; }
 
-  /* ---------- Welcome ---------- */
+  /* ---------- Empty state ---------- */
   function welcomeNode() {
-    const box = el('div', 'vai-welcome');
-    const head = el('strong', 'vai-welcome-title'); head.dataset.text = 'welcomeTitle';
-    const p = el('p'); p.dataset.text = 'welcome';
-    const caps = el('ul', 'vai-caps');
-    [['chat', 'capAsk'], ['camera', 'capPhoto'], ['file', 'capDoc']].forEach(([icon, key]) => { const li = el('li'); li.innerHTML = svg(icon, 16); const s = el('span'); s.dataset.text = key; li.appendChild(s); caps.appendChild(li); });
-    box.append(head, p, caps);
+    const w = t();
+    const box = el('section', 'vy-chat-welcome');
+    box.append(el('h1', 'vy-chat-welcome-title', w.welcomeTitle), el('p', 'vy-chat-welcome-sub', w.welcome));
+    const grid = el('div', 'vy-prompt-chips');
+    w.chips.forEach(chip => {
+      const b = el('button', 'vy-prompt-chip'); b.type = 'button';
+      if (chip.action) b.dataset.action = chip.action; else b.dataset.prompt = chip.prompt;
+      const icon = el('span', 'vy-prompt-chip-icon'); icon.innerHTML = svg(chip.icon, 18);
+      const label = el('span', 'vy-prompt-chip-text'); label.append(el('strong', '', chip.title), el('small', '', chip.sub));
+      b.append(icon, label);
+      grid.appendChild(b);
+    });
+    box.appendChild(grid);
     return box;
   }
 
   /* ---------- Composer ---------- */
-  function resize() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 132) + 'px'; updateCount(); updateSend(); }
-  function updateCount() { const n = text.value.length; counter.hidden = n < MAX_CHARS - 1000; counter.textContent = n.toLocaleString() + ' / ' + MAX_CHARS.toLocaleString(); counter.classList.toggle('is-limit', n >= MAX_CHARS); }
-  function busy() { return controller !== null; }
-  function updateSend() {
-    const hasContent = text.value.trim() !== '' || pending.some(p => p.status !== 'error');
-    send.classList.toggle('is-stop', busy());
-    const label = busy() ? t().stop : t().send;
-    send.setAttribute('aria-label', label); send.title = label;
-    send.disabled = !busy() && !hasContent;
+  function resizeTextarea() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, INPUT_MAX_HEIGHT) + 'px';
+    input.style.overflowY = input.scrollHeight > INPUT_MAX_HEIGHT ? 'auto' : 'hidden';
+    const n = input.value.length;
+    counter.hidden = n < MAX_CHARS - 1000;
+    counter.textContent = n.toLocaleString() + ' / ' + MAX_CHARS.toLocaleString();
+    counter.classList.toggle('is-limit', n >= MAX_CHARS);
+    counter.setAttribute('aria-label', n + ' / ' + MAX_CHARS + ' ' + t().chars);
+  }
+  /** Empty -> disabled muted; Ready -> emerald arrow; Generating -> stop square. */
+  function updateComposerState() {
+    const generating = busy();
+    const hasContent = input.value.trim().length > 0 || pending.some(p => p.status !== 'error');
+    sendBtn.classList.toggle('is-generating', generating);
+    sendBtn.classList.toggle('is-ready', !generating && hasContent);
+    sendBtn.disabled = !generating && !hasContent;
+    const label = generating ? t().stop : t().send;
+    sendBtn.setAttribute('aria-label', label); sendBtn.title = label;
+    attachBtn.disabled = pending.length >= MAX_IMAGES;
+    input.setAttribute('enterkeyhint', isTouch() ? 'enter' : 'send');
   }
   /* Drafts stay on this device only (localStorage) and are restored into the
      box on the next visit. Never auto-submitted: the member always presses Send. */
   const draftKey = 'vayuma-ai-composer-draft';
-  function saveDraft() { try { if (text.value) localStorage.setItem(draftKey, text.value.slice(0, MAX_CHARS)); else localStorage.removeItem(draftKey); } catch (_) {} }
+  function saveDraft() { try { if (input.value) localStorage.setItem(draftKey, input.value.slice(0, MAX_CHARS)); else localStorage.removeItem(draftKey); } catch (_) {} }
   function clearDraft() { try { localStorage.removeItem(draftKey); } catch (_) {} }
 
-  /* ---------- Attachments ---------- */
-  function kindOf(file) {
-    if ((file.type || '').startsWith('image/')) return 'image';
-    if (DOC_EXT.includes(fileExt(file.name))) return 'document';
-    return null;
-  }
+  /* ---------- Photos: pick, compress, upload ---------- */
   function addFiles(list) {
     const files = [...(list || [])];
     if (!files.length) return;
     setStatus('');
     for (const file of files) {
-      if (pending.length >= MAX_FILES) { setStatus(t().tooMany, true); break; }
-      const kind = kindOf(file);
-      if (!kind) { setStatus(`${file.name} ${t().badType}`, true); continue; }
-      if (kind === 'document' && file.size > MAX_FILE_BYTES) { setStatus(`${file.name} ${t().tooLarge}`, true); continue; }
-      const item = { key: ++fileKey, file, name: file.name || (kind === 'image' ? 'photo.jpg' : 'document'), kind, size: file.size, status: 'preparing', id: null, error: '', progress: 0, preview: kind === 'image' ? URL.createObjectURL(file) : '' };
+      if (pending.length >= MAX_IMAGES) { setStatus(t().tooMany, true); break; }
+      if (!(file.type || '').startsWith('image/')) { setStatus(`${file.name || 'File'} ${t().badType}`, true); continue; }
+      if (file.size > MAX_SOURCE_BYTES) { setStatus(t().tooLarge, true); continue; }
+      const item = { key: ++fileKey, file, name: file.name || 'photo.jpg', size: file.size, status: 'preparing', id: null, error: '', progress: 0, preview: URL.createObjectURL(file) };
       pending.push(item);
-      renderChip(item);
       startUpload(item);
     }
-    tray.hidden = pending.length === 0;
-    updatePlaceholder(); updateSend();
+    updatePlaceholder(); updateComposerState();
   }
   function removeItem(item) {
     if (item.xhr) item.xhr.abort();
     pending = pending.filter(p => p !== item);
-    tray.querySelector(`[data-key="${item.key}"]`)?.remove();
-    tray.hidden = pending.length === 0;
-    setStatus(''); updatePlaceholder(); updateSend(); text.focus();
+    strip.querySelector(`[data-key="${item.key}"]`)?.remove();
+    setStatus(''); updatePlaceholder(); updateComposerState();
+    input.focus({ preventScroll: true });
   }
-  function renderChip(item) {
-    let chip = tray.querySelector(`[data-key="${item.key}"]`);
-    if (!chip) { chip = el('div', 'vai-chip'); chip.dataset.key = String(item.key); tray.appendChild(chip); }
-    chip.className = 'vai-chip vai-chip--' + item.kind + ' is-' + item.status;
-    chip.replaceChildren();
-    const media = el('span', 'vai-chip-media');
-    if (item.preview) { const img = el('img'); img.src = item.preview; img.alt = ''; img.decoding = 'async'; media.appendChild(img); }
-    else { media.innerHTML = svg('file', 18); const ext = el('b', 'vai-chip-ext', fileExt(item.name).toUpperCase() || 'DOC'); media.appendChild(ext); }
-    const info = el('span', 'vai-chip-info');
-    info.appendChild(el('span', 'vai-chip-name', item.name));
+  function renderThumb(item) {
+    let thumb = strip.querySelector(`[data-key="${item.key}"]`);
+    if (!thumb) { thumb = el('div', 'vy-att-thumb'); thumb.dataset.key = String(item.key); strip.appendChild(thumb); }
     const w = t();
-    const meta = item.status === 'uploading' ? `${w.uploading} ${Math.round(item.progress * 100)}%`
-      : item.status === 'preparing' ? w.preparing
-      : item.status === 'error' ? (item.error || w.failed)
-      : formatBytes(item.size);
-    info.appendChild(el('span', 'vai-chip-meta', meta));
-    chip.append(media, info);
-    if (item.status === 'uploading' || item.status === 'preparing') {
-      const bar = el('span', 'vai-chip-bar'); bar.style.transform = `scaleX(${Math.max(0.04, item.progress)})`; chip.appendChild(bar);
+    thumb.className = 'vy-att-thumb is-' + item.status;
+    const stateLabel = item.status === 'uploading' ? `${w.uploading} ${Math.round(item.progress * 100)}%` : item.status === 'preparing' ? w.preparing : item.status === 'error' ? (item.error || w.failed) : w.ready;
+    thumb.setAttribute('role', 'group');
+    thumb.setAttribute('aria-label', `${item.name}: ${stateLabel}`);
+    thumb.title = item.status === 'error' ? stateLabel : item.name;
+    thumb.replaceChildren();
+    const img = el('img'); img.src = item.preview; img.alt = ''; img.decoding = 'async'; thumb.appendChild(img);
+    if (item.status === 'preparing' || item.status === 'uploading') {
+      const ring = el('span', 'vy-att-ring' + (item.status === 'preparing' ? ' is-indeterminate' : ''));
+      const dash = (100 * (item.status === 'preparing' ? 0.28 : Math.max(0.04, item.progress))).toFixed(1);
+      ring.innerHTML = `<svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="15.9" pathLength="100" class="vy-att-ring-track"/><circle cx="18" cy="18" r="15.9" pathLength="100" class="vy-att-ring-bar" stroke-dasharray="${dash} 100"/></svg>`;
+      thumb.appendChild(ring);
     }
-    if (item.status === 'error') { const r = iconButton('vai-chip-btn', 'retry', w.retryUpload); r.addEventListener('click', () => startUpload(item)); chip.appendChild(r); }
-    const x = iconButton('vai-chip-btn', 'close', `${w.remove} ${item.name}`); x.addEventListener('click', () => removeItem(item)); chip.appendChild(x);
+    if (item.status === 'error') {
+      const retry = el('button', 'vy-att-retry'); retry.type = 'button'; retry.innerHTML = svg('retry', 18);
+      retry.setAttribute('aria-label', `${w.retryUpload}: ${item.name}`); retry.title = stateLabel;
+      retry.addEventListener('click', () => startUpload(item));
+      thumb.appendChild(retry);
+    }
+    const remove = el('button', 'vy-att-remove'); remove.type = 'button'; remove.innerHTML = svg('close', 12);
+    remove.setAttribute('aria-label', `${w.remove}: ${item.name}`);
+    remove.addEventListener('click', () => removeItem(item));
+    thumb.appendChild(remove);
   }
-  /* Shrink large photos on the device: saves data on 3G and keeps uploads
-     under server limits. The server re-encodes again (and strips EXIF). */
-  async function preparePhoto(file) {
+  async function decode(file) {
+    if (window.createImageBitmap) {
+      try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { /* fall back to <img> */ }
+    }
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+  /** Downscale to 1280px on the longest edge and re-encode as JPEG 0.82 so a
+      typical phone photo travels at ~150–300 KB over 3G/4G. */
+  async function compressImage(file) {
     const okType = /^image\/(jpeg|png|webp)$/.test(file.type);
-    if (okType && file.size <= 1200 * 1024) return file;
-    let bitmap;
-    try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-    catch (_) { if (okType && file.size <= MAX_FILE_BYTES) return file; throw new Error(t().badType); }
-    const scale = Math.min(1, IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
+    let source;
+    try { source = await decode(file); }
+    catch (_) { if (okType && file.size <= MAX_IMAGE_BYTES) return file; throw new Error(`${file.name || ''} ${t().badType}`.trim()); }
+    const w0 = source.width || source.naturalWidth, h0 = source.height || source.naturalHeight;
+    if (okType && Math.max(w0, h0) <= MAX_EDGE_PX && file.size <= 600 * 1024) { source.close?.(); return file; }
+    const scale = Math.min(1, MAX_EDGE_PX / Math.max(w0, h0));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close?.();
-    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.85));
-    if (!blob) { if (okType && file.size <= MAX_FILE_BYTES) return file; throw new Error(t().uploadError); }
+    canvas.width = Math.max(1, Math.round(w0 * scale)); canvas.height = Math.max(1, Math.round(h0 * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); // flatten PNG transparency
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    source.close?.();
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', JPEG_QUALITY));
+    if (!blob) { if (okType && file.size <= MAX_IMAGE_BYTES) return file; throw new Error(t().uploadError); }
     return new File([blob], (file.name || 'photo').replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg' });
   }
   function startUpload(item) {
-    item.status = 'preparing'; item.error = ''; item.progress = 0; item.id = null; renderChip(item); updateSend();
+    item.status = 'preparing'; item.error = ''; item.progress = 0; item.id = null;
+    renderThumb(item); updateComposerState();
     item.promise = (async () => {
-      let file = item.file;
-      try { if (item.kind === 'image') file = await preparePhoto(item.file); }
-      catch (err) { item.status = 'error'; item.error = err.message || t().uploadError; renderChip(item); updateSend(); return; }
+      let file;
+      try { file = await compressImage(item.file); }
+      catch (err) { item.status = 'error'; item.error = err.message || t().uploadError; renderThumb(item); updateComposerState(); return; }
       if (!pending.includes(item)) return;
-      if (file.size > MAX_FILE_BYTES) { item.status = 'error'; item.error = t().tooLarge.replace(/^is |^ni /, ''); renderChip(item); updateSend(); return; }
-      item.size = file.size; item.status = 'uploading'; renderChip(item);
+      if (file.size > MAX_IMAGE_BYTES) { item.status = 'error'; item.error = t().tooLarge; renderThumb(item); updateComposerState(); return; }
+      if (file !== item.file) { URL.revokeObjectURL(item.preview); item.preview = URL.createObjectURL(file); }
+      item.size = file.size; item.status = 'uploading'; renderThumb(item);
       await new Promise(resolve => {
         const fd = new FormData(); fd.append('file', file, file.name || item.name); fd.append('csrf_token', csrf); fd.append('language', language);
         const xhr = new XMLHttpRequest(); item.xhr = xhr;
         xhr.open('POST', 'ai_chat_upload.php'); xhr.withCredentials = true; xhr.setRequestHeader('X-CSRF-Token', csrf); xhr.responseType = 'json'; xhr.timeout = 90000;
         let lastPaint = 0;
-        xhr.upload.onprogress = e => { if (!e.lengthComputable) return; item.progress = e.loaded / e.total; const now = performance.now(); if (now - lastPaint > 120) { lastPaint = now; renderChip(item); } };
+        xhr.upload.onprogress = e => {
+          if (!e.lengthComputable) return;
+          item.progress = e.loaded / e.total;
+          const now = performance.now(); if (now - lastPaint < 100) return; lastPaint = now;
+          const bar = strip.querySelector(`[data-key="${item.key}"] .vy-att-ring-bar`);
+          if (bar) bar.setAttribute('stroke-dasharray', `${(100 * Math.max(0.04, item.progress)).toFixed(1)} 100`); else renderThumb(item);
+        };
         const fail = msg => { item.status = 'error'; item.error = msg || t().uploadError; };
         xhr.onload = () => {
           const r = xhr.response;
@@ -358,371 +459,558 @@
         xhr.send(fd);
       });
       item.xhr = null;
-      if (pending.includes(item)) { renderChip(item); updateSend(); if (item.status === 'error') setStatus(item.error, true); }
+      if (pending.includes(item)) { renderThumb(item); updateComposerState(); if (item.status === 'error') setStatus(item.error, true); }
     })();
     return item.promise;
   }
-  function openPicker(which) { closeAttachMenu(); by(`[data-input="${which}"]`).click(); }
-  function openAttachMenu() { attachMenu.hidden = false; attachBtn.setAttribute('aria-expanded', 'true'); attachMenu.querySelector('button').focus({ preventScroll: true }); }
-  function closeAttachMenu(focusButton = false) { if (attachMenu.hidden) return; attachMenu.hidden = true; attachBtn.setAttribute('aria-expanded', 'false'); if (focusButton) attachBtn.focus({ preventScroll: true }); }
+  function openPicker() { if (pending.length >= MAX_IMAGES) { setStatus(t().tooMany, true); return; } fileInput.click(); }
 
-  /* ---------- Messages ---------- */
-  // Render a small, safe subset of common model formatting using DOM nodes only.
-  function assistantContent(container, content) {
-    const inline = (element, value) => {
-      value.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).forEach(part => {
-        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) element.appendChild(el('strong', '', part.slice(2, -2)));
-        else if (part.startsWith('`') && part.endsWith('`') && part.length > 2) element.appendChild(el('code', '', part.slice(1, -1)));
-        else element.appendChild(document.createTextNode(part));
-      });
-    };
-    let list = null;
-    content.split(/\r?\n/).forEach(line => {
+  /* ---------- Scroll: pin, follow, jump ---------- */
+  function distanceFromBottom() { return stream.scrollHeight - stream.scrollTop - stream.clientHeight; }
+  function onStreamScroll() {
+    isUserScrolledUp = distanceFromBottom() > FOLLOW_THRESHOLD;
+    jumpBtn.hidden = !isUserScrolledUp;
+  }
+  stream.addEventListener('scroll', onStreamScroll, { passive: true });
+  jumpBtn.addEventListener('click', () => {
+    isUserScrolledUp = false;
+    stream.scrollTo({ top: stream.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    jumpBtn.hidden = true;
+  });
+  /* Reserve room under the newest question so it can sit at the top of the
+     viewport while the answer unfolds below (no jump to the very bottom). */
+  function sizeLatestTurn() {
+    if (!latest || !latest.assistant || !latest.user || !latest.assistant.isConnected) return;
+    const gap = parseFloat(getComputedStyle(streamInner).rowGap) || 22;
+    const pad = getComputedStyle(stream);
+    const room = stream.clientHeight - (parseFloat(pad.paddingTop) || 0) - (parseFloat(pad.paddingBottom) || 0) - latest.user.offsetHeight - anchor.offsetHeight - gap * 2 - 14;
+    latest.assistant.style.minHeight = Math.max(0, Math.round(room)) + 'px';
+  }
+  function pinTurn(turnEl) {
+    isUserScrolledUp = false;
+    jumpBtn.hidden = true;
+    const run = () => { sizeLatestTurn(); turnEl.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }); };
+    if (window.requestAnimationFrame) requestAnimationFrame(run); else run();
+  }
+  /* Follow growing content only while the member has not scrolled away, and
+     never scroll the pinned question above the top edge. */
+  function followLatest() {
+    if (isUserScrolledUp || !latest || !latest.user) { onStreamScroll(); return; }
+    const limit = Math.max(0, stream.scrollTop + latest.user.getBoundingClientRect().top - stream.getBoundingClientRect().top - 14);
+    const target = Math.min(stream.scrollHeight - stream.clientHeight, limit);
+    if (target > stream.scrollTop) stream.scrollTop = target;
+    onStreamScroll();
+  }
+
+  /* ---------- Markdown (safe subset, DOM nodes only) ---------- */
+  function inline(element, value) {
+    value.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).forEach(part => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) element.appendChild(el('strong', '', part.slice(2, -2)));
+      else if (part.startsWith('`') && part.endsWith('`') && part.length > 2) element.appendChild(el('code', '', part.slice(1, -1)));
+      else if (part) element.appendChild(document.createTextNode(part));
+    });
+  }
+  function renderMarkdown(container, content) {
+    const lines = content.replace(/\r\n?/g, '\n').split('\n');
+    let list = null, para = null;
+    const cells = row => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      // Tables: header row, |---| separator, body rows. Wrapped so wide
+      // schedules scroll sideways instead of breaking a 360px screen.
+      if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+        list = null; para = null;
+        const wrap = el('div', 'vy-table-wrap'); wrap.tabIndex = 0;
+        const table = el('table'), thead = el('thead'), tbody = el('tbody'), hr = el('tr');
+        cells(line).forEach(c => { const th = el('th'); inline(th, c); hr.appendChild(th); });
+        thead.appendChild(hr); i += 1;
+        while (i + 1 < lines.length && /^\s*\|.*\|\s*$/.test(lines[i + 1])) {
+          i += 1; const tr = el('tr'); cells(lines[i]).forEach(c => { const td = el('td'); inline(td, c); tr.appendChild(td); }); tbody.appendChild(tr);
+        }
+        table.append(thead, tbody); wrap.appendChild(table); container.appendChild(wrap);
+        continue;
+      }
       const bullet = line.match(/^\s*([-*•]|\d+[.)])\s+(.+)$/);
       if (bullet) {
+        para = null;
         const tag = /^\d/.test(bullet[1]) ? 'ol' : 'ul';
         if (!list || list.tagName.toLowerCase() !== tag) { list = document.createElement(tag); container.appendChild(list); }
-        const li = document.createElement('li'); inline(li, bullet[2]); list.appendChild(li); return;
+        const li = document.createElement('li'); inline(li, bullet[2]); list.appendChild(li);
+        continue;
       }
       list = null;
-      if (!line.trim()) return;
+      if (!line.trim()) { para = null; continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { para = null; container.appendChild(el('hr')); continue; }
       const heading = line.match(/^#{1,4}\s+(.+)$/);
-      const p = el(heading ? 'strong' : 'p', heading ? 'vai-md-h' : ''); inline(p, heading ? heading[1] : line); container.appendChild(p);
-    });
+      if (heading) { para = null; const h = el('h3', 'vy-md-h'); inline(h, heading[1]); container.appendChild(h); continue; }
+      const quote = line.match(/^\s*>\s?(.*)$/);
+      if (quote) { para = null; const q = el('blockquote'); inline(q, quote[1]); container.appendChild(q); continue; }
+      if (para) { para.appendChild(document.createElement('br')); inline(para, line); }
+      else { para = el('p'); inline(para, line); container.appendChild(para); }
+    }
   }
-  function updateBottom() { bottom.hidden = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80; }
-  messages.addEventListener('scroll', updateBottom, { passive: true });
-  bottom.addEventListener('click', () => messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' }));
 
-  function attachmentStrip(files) {
-    const strip = el('div', 'vai-msg-files'); strip.setAttribute('aria-label', t().yourFiles);
-    files.forEach(f => {
-      if (f.preview) { const img = el('img', 'vai-msg-thumb'); img.src = f.preview; img.alt = f.name; img.decoding = 'async'; strip.appendChild(img); }
-      else { const c = el('span', 'vai-msg-file'); c.innerHTML = svg(f.kind === 'image' ? 'image' : 'file', 14); c.appendChild(el('span', '', f.name)); strip.appendChild(c); }
-    });
-    return strip;
+  /* ---------- Turns ---------- */
+  function withAttachNote(question, files) {
+    if (!files.length) return question;
+    const note = `[Attached: ${files.map(f => f.name.replace(/[\]\n]/g, '')).join(', ')}]`;
+    return question ? `${question}\n\n${note}` : note;
   }
-  function withAttachNote(question, files) { return files.length ? `${question}\n\n[Attached: ${files.map(f => f.name.replace(/[\]\n]/g, '')).join(', ')}]` : question; }
-
+  function openLightbox(src, alt) {
+    lightboxReturn = document.activeElement;
+    const img = lightbox.querySelector('img'); img.src = src; img.alt = alt || t().photoAlt;
+    lightbox.hidden = false;
+    lightbox.querySelector('.vy-lightbox-close').focus({ preventScroll: true });
+  }
+  function closeLightbox() {
+    if (lightbox.hidden) return;
+    lightbox.hidden = true; lightbox.querySelector('img').removeAttribute('src');
+    if (lightboxReturn && lightboxReturn.isConnected) lightboxReturn.focus({ preventScroll: true });
+  }
+  function appendUserTurn(question, attachments) {
+    streamInner.querySelector('.vy-chat-welcome')?.remove();
+    shell.classList.add('is-started'); updateCaption();
+    const turn = el('article', 'vy-msg-turn'); turn.dataset.role = 'user';
+    let body = question, files = attachments;
+    if (!files.length) {
+      const m = ATTACH_MARK.exec(question); // restored from history: show the note as chips
+      if (m) { body = question.replace(ATTACH_MARK, ''); files = m[1].split(', ').map(name => ({ name })); }
+    }
+    if (files.length) {
+      const row = el('div', 'vy-user-images');
+      files.forEach(f => {
+        if (f.preview) {
+          const b = el('button', 'vy-user-image'); b.type = 'button'; b.setAttribute('aria-label', `${t().openPhoto}: ${f.name}`);
+          const img = el('img'); img.src = f.preview; img.alt = f.name; img.decoding = 'async'; b.appendChild(img);
+          b.addEventListener('click', () => openLightbox(f.preview, f.name));
+          row.appendChild(b);
+        } else {
+          const chip = el('span', 'vy-user-file'); chip.innerHTML = svg('image', 14); chip.appendChild(el('span', '', f.name)); row.appendChild(chip);
+        }
+      });
+      turn.appendChild(row);
+    }
+    if (body.trim()) turn.appendChild(el('div', 'vy-user-bubble', body));
+    streamInner.insertBefore(turn, anchor);
+    return turn;
+  }
+  function appendAssistantPlaceholder(attachments) {
+    const w = t();
+    const turn = el('article', 'vy-msg-turn is-pending'); turn.dataset.role = 'assistant'; turn.setAttribute('aria-busy', 'true');
+    const head = el('div', 'vy-assistant-head');
+    const avatar = el('span', 'vy-assistant-avatar is-thinking'); avatar.setAttribute('aria-hidden', 'true'); avatar.innerHTML = svg('leaf', 14);
+    const status = el('span', 'vy-assistant-status', attachments.length ? (attachments.length > 1 ? w.lookingMany : w.looking) : w.thinking);
+    head.append(avatar, status);
+    const body = el('div', 'vy-assistant-body');
+    const bars = el('div', 'vy-thinking-bars'); bars.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) bars.appendChild(el('div', 'vy-thinking-bar'));
+    body.appendChild(bars);
+    turn.append(head, body);
+    streamInner.insertBefore(turn, anchor);
+    return turn;
+  }
   function copyButton(content) {
-    const b = iconButton('vai-act', 'copy', t().copy);
+    const w = t();
+    const b = el('button', 'vy-msg-action-btn'); b.type = 'button'; b.dataset.action = 'copy';
+    const paint = (icon, label) => { b.innerHTML = svg(icon, 15); b.appendChild(el('span', '', label)); };
+    paint('copy', w.copy);
     b.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(content); b.innerHTML = svg('check', 16); b.setAttribute('aria-label', t().copied); }
-      catch (_) { b.setAttribute('aria-label', t().copyError); }
-      setTimeout(() => { b.innerHTML = svg('copy', 16); b.setAttribute('aria-label', t().copy); }, 1800);
+      try { await navigator.clipboard.writeText(content); paint('check', t().copied); b.classList.add('is-done'); }
+      catch (_) { paint('alert', t().copyError); }
+      setTimeout(() => { paint('copy', t().copy); b.classList.remove('is-done'); }, 1800);
     });
     return b;
   }
-
-  /** kind: user | assistant | error | note. opts: {files, messageId, question, attachments} */
-  function addMessage(content, kind, opts = {}) {
-    let files = opts.files || [];
-    let body = content;
-    if (kind === 'user' && !files.length) {
-      const m = ATTACH_MARK.exec(content); // restored from history: show the note as file chips
-      if (m) { body = content.replace(ATTACH_MARK, ''); files = m[1].split(', ').map(name => ({ name, kind: /\.(jpe?g|png|webp|gif|heic)$/i.test(name) ? 'image' : 'document' })); }
-    }
-    const wrap = el('div', 'vai-turn vai-turn--' + kind);
-    const item = el('div', 'vai-message vai-message--' + kind);
-    if (kind === 'assistant') assistantContent(item, content);
-    else if (kind === 'error' || kind === 'note') { item.innerHTML = svg(kind === 'error' ? 'alert' : 'alert', 16); item.appendChild(el('span', '', content)); }
-    else {
-      if (files.length) item.appendChild(attachmentStrip(files));
-      if (body.trim()) item.appendChild(el('span', 'vai-message-text', body));
-    }
-    wrap.appendChild(item);
-
-    const actions = el('div', 'vai-response-actions');
-    if (kind === 'assistant') {
-      actions.appendChild(copyButton(content));
-      if (opts.messageId) {
-        const fb = el('span', 'vai-feedback-status'); fb.setAttribute('role', 'status');
-        ['up', 'down'].forEach(rating => {
-          const b = iconButton('vai-act', rating, t()[rating]); b.dataset.rating = rating; b.setAttribute('aria-pressed', 'false');
-          b.addEventListener('click', async () => {
-            const value = b.getAttribute('aria-pressed') === 'true' ? 'clear' : rating;
-            try {
-              const res = await apiCall({ action: 'feedback', message_id: opts.messageId, rating: value }); const result = await res.json();
-              if (!res.ok || !result.success) throw new Error();
-              actions.querySelectorAll('[data-rating]').forEach(x => x.setAttribute('aria-pressed', 'false'));
-              if (value !== 'clear') b.setAttribute('aria-pressed', 'true'); fb.textContent = '';
-            } catch (_) { fb.textContent = t().feedbackError; }
-          });
-          actions.appendChild(b);
-        });
-        actions.appendChild(fb);
-      }
-      const modify = el('details', 'vai-modify'); const summary = el('summary'); summary.innerHTML = svg('sparkle', 16); summary.setAttribute('aria-label', t().refine); summary.title = t().refine; modify.appendChild(summary);
-      const menu = el('div', 'vai-modify-menu');
-      t().refineOptions.forEach((label, index) => {
-        const b = el('button', '', label); b.type = 'button';
-        b.addEventListener('click', () => { modify.open = false; if (index === 2) { language = 'sw'; translate(); } ask(label, []); });
-        menu.appendChild(b);
-      });
-      modify.appendChild(menu); actions.appendChild(modify);
-      if (opts.question) {
-        const r = iconButton('vai-act', 'retry', t().regenerate);
-        r.addEventListener('click', () => ask(opts.question, opts.attachments || [], { display: false }));
-        actions.appendChild(r);
-      }
-    } else if (kind === 'user' && body.trim()) {
-      actions.appendChild(copyButton(body));
-      const e = iconButton('vai-act', 'edit', t().edit);
-      e.addEventListener('click', () => {
-        if (busy()) stopAnswer(false);
-        text.value = body; resize(); saveDraft();
-        (opts.attachments || []).forEach(a => { if (pending.length < MAX_FILES && !pending.some(p => p.id === a.id)) { const item = { ...a, key: ++fileKey, status: 'ready', progress: 1 }; pending.push(item); renderChip(item); } });
-        tray.hidden = pending.length === 0; updatePlaceholder(); updateSend();
-        text.focus(); text.setSelectionRange(text.value.length, text.value.length);
-      });
-      actions.appendChild(e);
-    } else if (kind === 'error' && opts.retry) {
-      const r = el('button', 'vai-act vai-act--text'); r.type = 'button'; r.innerHTML = svg('retry', 15); r.appendChild(el('span', '', t().retry));
-      r.addEventListener('click', () => { wrap.remove(); opts.retry(); });
-      actions.appendChild(r);
-    }
-    if (actions.childElementCount) wrap.appendChild(actions);
-    messages.appendChild(wrap);
-    if (kind === 'user') wrap.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    updateBottom();
-    return wrap;
+  function regenerateButton(label) {
+    const b = el('button', 'vy-msg-action-btn'); b.type = 'button'; b.dataset.action = 'regenerate';
+    b.innerHTML = svg('retry', 15); b.appendChild(el('span', '', label));
+    b.addEventListener('click', regenerate);
+    return b;
   }
-
   // Navigation comes from the app's server-side catalogue, never parsed from
   // model text. Reject external URLs and anything outside known local routes.
-  function addNavigation(links) {
-    if (!Array.isArray(links)) return;
+  function navigationNode(links) {
+    if (!Array.isArray(links)) return null;
     const allowed = /^(?:profile\.php|role\.php|dashboard\.php|[a-z0-9_]+_dashboard\.php|[a-z0-9_]+_profile\.php|profile_setup\.php|subscription\.php|market_connect\.php|my_orders\.php|stakeholder_offers\.php|stakeholder_requests\.php|stakeholder_directory\.php|feature_access\.php\?feature=(?:climate|soil)|budget_planner\.php|crop_calendar\.php|disease_helper\.php|onboarding\.php|claim_account\.php)$/;
-    const nav = el('nav', 'vai-navigation');
-    nav.setAttribute('aria-label', language === 'en' ? 'VAYUMA links' : 'Viungo vya VAYUMA');
+    const nav = el('nav', 'vy-assistant-links'); nav.setAttribute('aria-label', t().links);
     links.slice(0, 4).forEach(item => {
       if (!item || typeof item.label !== 'string' || item.label.length > 100 || typeof item.href !== 'string' || !allowed.test(item.href)) return;
-      const link = document.createElement('a'); link.href = item.href; link.textContent = item.label; nav.appendChild(link);
+      const link = document.createElement('a'); link.href = item.href; link.textContent = item.label;
+      link.insertAdjacentHTML('beforeend', svg('link', 13));
+      nav.appendChild(link);
     });
-    if (nav.childElementCount) messages.appendChild(nav);
+    return nav.childElementCount ? nav : null;
+  }
+  /** state: answer | error | stopped. */
+  function finalizeAssistantTurn(turn, state, content, reply = null) {
+    const w = t();
+    turn.classList.remove('is-pending'); turn.removeAttribute('aria-busy');
+    turn.querySelector('.vy-assistant-avatar')?.classList.remove('is-thinking');
+    const head = turn.querySelector('.vy-assistant-head');
+    const oldStatus = head.querySelector('.vy-assistant-status');
+    const context = reply && Array.isArray(reply.context_used) ? reply.context_used.filter(x => typeof x === 'string').slice(0, 8) : [];
+    let status;
+    if (context.length) {
+      status = el('button', 'vy-assistant-status is-collapsible'); status.type = 'button'; status.setAttribute('aria-expanded', 'false');
+      status.appendChild(el('span', '', w.appName)); status.insertAdjacentHTML('beforeend', svg('chevron', 14));
+      status.setAttribute('aria-label', `${w.appName}: ${w.contextUsed}`);
+      const details = el('ul', 'vy-assistant-context'); details.hidden = true;
+      context.forEach(item => details.appendChild(el('li', '', item)));
+      status.addEventListener('click', () => { const open = details.hidden; details.hidden = !open; status.setAttribute('aria-expanded', String(open)); });
+      head.after(details);
+    } else status = el('span', 'vy-assistant-status', w.appName);
+    oldStatus.replaceWith(status);
+
+    const body = turn.querySelector('.vy-assistant-body');
+    body.replaceChildren();
+    if (state === 'answer') renderMarkdown(body, content);
+    else if (state === 'error') { const p = el('p', 'vy-assistant-error'); p.innerHTML = svg('alert', 16); p.appendChild(el('span', '', content)); body.appendChild(p); }
+    else body.appendChild(el('p', 'vy-assistant-stopped', w.stopped));
+
+    if (reply) {
+      const notes = [];
+      if (latest && latest.attachments.length && reply.vision_status && !['analyzed', 'none'].includes(reply.vision_status)) notes.push(w.visionUnavailable);
+      if (reply.attachments_missing > 0) notes.push(w.filesMissing);
+      notes.forEach(n => { const p = el('p', 'vy-assistant-notice'); p.innerHTML = svg('alert', 15); p.appendChild(el('span', '', n)); body.before(p); });
+      const nav = navigationNode(reply.navigation_links);
+      if (nav) body.after(nav);
+    }
+    // Reveal blocks top-down (opacity/transform only; instant with reduced motion).
+    [...body.children].forEach((child, i) => { if (i < 12) { child.classList.add('vy-reveal'); child.style.setProperty('--i', String(i)); } });
+
+    const actions = el('div', 'vy-assistant-actions');
+    if (state === 'answer') actions.appendChild(copyButton(content));
+    actions.appendChild(regenerateButton(state === 'error' ? w.retry : w.regenerate));
+    turn.appendChild(actions);
+    followLatest();
+  }
+  /* Regenerate exists on the newest answer only. */
+  function dropOlderRegenerate() {
+    streamInner.querySelectorAll('.vy-msg-turn[data-role="assistant"] [data-action="regenerate"]').forEach(b => { if (!latest || !latest.assistant.contains(b)) b.remove(); });
   }
 
   /* ---------- Sending ---------- */
-  function setBusy(on, files = []) {
+  function setGenerating(on, attachments = []) {
     clearTimeout(slowTimer);
-    typing.hidden = !on;
-    if (on) {
-      const hasImage = files.some(f => f.kind === 'image'), hasDoc = files.some(f => f.kind === 'document');
-      typingLabel.textContent = hasImage ? t().looking : hasDoc ? t().reading : t().thinking;
-      slowTimer = setTimeout(() => { typingLabel.textContent = t().slow; }, files.length ? 12000 : 20000);
-    }
-    root.classList.toggle('vai-busy', on);
-    updateSend();
+    if (on) slowTimer = setTimeout(() => { const s = active && active.turn.querySelector('.vy-assistant-status'); if (s && active.turn.classList.contains('is-pending')) s.textContent = t().slow; }, attachments.length ? 12000 : 20000);
+    shell.classList.toggle('is-generating', on);
+    updateComposerState();
   }
-  function stopAnswer(showNote = true) {
+  function stopGenerating() {
     if (!controller) return;
-    requestId++; controller.abort(); controller = null; setBusy(false);
-    if (showNote) addMessage(t().stopped, 'note');
+    const c = controller, ctx = active;
+    c.vyReason = 'user'; requestId++; controller = null; active = null;
+    c.abort();
+    if (ctx) finalizeAssistantTurn(ctx.turn, 'stopped', '');
+    setGenerating(false);
   }
 
-  /** Send one question. attachments: [{id,name,kind,preview}] already uploaded. */
+  /** Send one question. attachments: [{id,name,preview}] already uploaded.
+      display=false re-asks the newest question in place (regenerate/retry). */
   async function ask(question, attachments, { display = true } = {}) {
     if (busy()) return false;
-    if (!navigator.onLine) { addMessage(t().offline, 'error'); return false; }
-    if (display) addMessage(question, 'user', { files: attachments, attachments });
-    root.classList.add('vai-conversation-started');
-    const id = ++requestId; controller = new AbortController();
-    const myController = controller;
-    const timeout = setTimeout(() => myController.abort('timeout'), REQUEST_TIMEOUT_MS);
-    setBusy(true, attachments);
-    const data = { question, language, mode: by('.vai-mode').value, history: history.slice(-6) };
+    if (!navigator.onLine) { setStatus(t().offline, true); return false; }
+    let userTurn;
+    if (display) {
+      if (latest && latest.assistant) latest.assistant.style.minHeight = '';
+      userTurn = appendUserTurn(question, attachments);
+    } else {
+      userTurn = latest.user;
+      latest.assistant.remove(); // links and context details live inside the turn
+    }
+    const turn = appendAssistantPlaceholder(attachments);
+    latest = { user: userTurn, assistant: turn, question, attachments, inHistory: false };
+    dropOlderRegenerate();
+    pinTurn(userTurn);
+
+    const id = ++requestId;
+    const myController = new AbortController(); controller = myController;
+    active = { id, turn };
+    const timer = setTimeout(() => { myController.vyReason = 'timeout'; myController.abort(); }, REQUEST_TIMEOUT_MS);
+    setGenerating(true, attachments);
+    const data = { question, language, mode, history: history.slice(-6) };
+    if (crop) data.crop = crop;
     if (attachments.length) data.attachments = attachments.map(a => ({ id: a.id, name: a.name }));
     try {
-      const res = await fetch('ai_chat_api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(data), signal: myController.signal });
+      const res = await apiCall(data, myController.signal);
       let reply = null; try { reply = await res.json(); } catch (_) {}
       if (id !== requestId) return false;
       if (!res.ok || !reply || reply.success !== true || typeof reply.answer !== 'string') {
         const issue = new Error('AI request failed'); issue.userMessage = reply && typeof reply.error === 'string' ? reply.error : t().error; throw issue;
       }
-      const userTurn = withAttachNote(question, attachments);
-      const aiMessage = addMessage(reply.answer, 'assistant', { messageId: reply.message_id || '', question, attachments });
-      addNavigation(reply.navigation_links);
-      if (attachments.some(a => a.kind === 'image') && reply.vision_status && !['analyzed', 'none'].includes(reply.vision_status)) addMessage(t().visionUnavailable, 'note');
-      if (reply.attachments_missing > 0) addMessage(t().filesMissing, 'note');
-      history.push({ role: 'user', content: clip(userTurn, 2000) }, { role: 'assistant', content: clip(reply.answer, 2000) });
+      finalizeAssistantTurn(turn, 'answer', reply.answer, reply);
+      const userText = withAttachNote(question, attachments);
+      history.push({ role: 'user', content: clip(userText, 2000) }, { role: 'assistant', content: clip(reply.answer, 2000) });
       history = history.slice(-6);
-      conversation.push({ role: 'user', content: clip(userTurn, MAX_CHARS) }, { role: 'assistant', content: clip(reply.answer, MAX_CHARS) });
+      conversation.push({ role: 'user', content: clip(userText, MAX_CHARS) }, { role: 'assistant', content: clip(reply.answer, MAX_CHARS) });
       conversation = conversation.slice(-20);
+      latest.inHistory = true;
       const snapshot = { action: 'history_save', id: chatId, turns: conversation.slice() };
-      saveChain = saveChain.then(async () => { const r = await apiCall(snapshot); if (!r.ok) throw new Error(); }).catch(() => { by('.vai-history-note').textContent = t().saveError; });
-      aiMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      updateBottom();
+      saveChain = saveChain.then(async () => { const r = await apiCall(snapshot); if (!r.ok) throw new Error(); }).catch(() => { by('.vy-history-note').textContent = t().saveError; });
       return true;
     } catch (err) {
       if (id !== requestId) return false;
-      const timedOut = myController.signal.aborted && myController.signal.reason === 'timeout';
-      if (err.name === 'AbortError' && !timedOut) return false;
-      addMessage(timedOut ? t().timeout : (err && err.userMessage ? err.userMessage : t().error), 'error', { retry: () => ask(question, attachments, { display: false }) });
+      const timedOut = myController.vyReason === 'timeout';
+      finalizeAssistantTurn(turn, 'error', timedOut ? t().timeout : (err && err.userMessage ? err.userMessage : t().error));
       return false;
     } finally {
-      clearTimeout(timeout);
-      if (id === requestId) { controller = null; setBusy(false); }
+      clearTimeout(timer);
+      if (id === requestId) { controller = null; active = null; setGenerating(false); }
     }
   }
+  function regenerate() {
+    if (busy() || !latest) return;
+    if (latest.inHistory) { history.splice(-2); conversation.splice(-2); }
+    ask(latest.question, latest.attachments, { display: false });
+  }
 
-  async function submitComposer() {
-    if (busy()) return;
-    const typed = text.value.trim();
+  async function submitMessage() {
+    if (busy()) { stopGenerating(); return; }
+    const typed = input.value.trim();
     if (!typed && !pending.length) return;
     if (pending.some(p => p.status === 'uploading' || p.status === 'preparing')) {
-      setStatus(t().waitUploads); send.disabled = true;
+      setStatus(t().waitUploads); sendBtn.disabled = true;
       await Promise.all(pending.map(p => p.promise).filter(Boolean));
       setStatus('');
     }
-    if (pending.some(p => p.status === 'error')) { setStatus(t().fixUploads, true); updateSend(); return; }
-    if (!navigator.onLine) { addMessage(t().offline, 'error'); updateSend(); return; }
-    const attachments = pending.filter(p => p.status === 'ready' && p.id).map(p => ({ id: p.id, name: p.name, kind: p.kind, preview: p.preview }));
-    const question = typed || t().defaultFileQuestion;
-    pending = []; tray.replaceChildren(); tray.hidden = true; setStatus('');
-    text.value = ''; clearDraft(); resize(); updatePlaceholder();
-    if (window.matchMedia('(max-width: 767px)').matches) text.blur();
-    await ask(question, attachments);
+    if (pending.some(p => p.status === 'error')) { setStatus(t().fixUploads, true); updateComposerState(); return; }
+    if (!navigator.onLine) { setStatus(t().offline, true); updateComposerState(); return; }
+    const attachments = pending.filter(p => p.status === 'ready' && p.id).map(p => ({ id: p.id, name: p.name, preview: p.preview }));
+    if (!typed && !attachments.length) { updateComposerState(); return; }
+    // Reset the composer first; on touch devices retract the keyboard so the
+    // answer gets the whole screen.
+    pending = []; strip.replaceChildren(); setStatus('');
+    input.value = ''; clearDraft(); resizeTextarea(); updatePlaceholder();
+    if (isTouch()) input.blur();
+    await ask(typed, attachments);
   }
 
   /* ---------- Chat lifecycle ---------- */
-  function resetMessages() { messages.replaceChildren(welcomeNode()); }
-  function clear() {
-    if (controller) { requestId++; controller.abort(); controller = null; }
-    setBusy(false); clearDraft();
-    pending.forEach(p => p.xhr && p.xhr.abort()); pending = []; tray.replaceChildren(); tray.hidden = true; setStatus('');
-    prompts.hidden = false; root.classList.remove('vai-conversation-started');
-    conversation = []; history = []; chatId = newChatId();
-    historyPanel.hidden = true; by('.vai-history-toggle').setAttribute('aria-expanded', 'false'); bottom.hidden = true;
-    resetMessages(); text.value = ''; resize(); translate(); text.focus();
+  function resetStream() {
+    streamInner.querySelectorAll(':scope > :not(#vy-scroll-anchor)').forEach(n => n.remove());
+    streamInner.insertBefore(welcomeNode(), anchor);
+    shell.classList.remove('is-started'); updateCaption();
+    latest = null; isUserScrolledUp = false; jumpBtn.hidden = true; stream.scrollTop = 0;
   }
-  by('.vai-clear').addEventListener('click', clear);
-  by('.vai-new').addEventListener('click', clear);
-  by('.vai-history-new').addEventListener('click', clear);
+  function clearChat() {
+    if (controller) { const c = controller; c.vyReason = 'reset'; requestId++; controller = null; active = null; c.abort(); }
+    setGenerating(false); clearDraft();
+    pending.forEach(p => p.xhr && p.xhr.abort()); pending = []; strip.replaceChildren(); setStatus('');
+    conversation = []; history = []; chatId = newChatId();
+    closeSheet(false); closeLightbox();
+    resetStream(); input.value = ''; resizeTextarea(); updatePlaceholder(); updateComposerState();
+    if (!isTouch()) input.focus({ preventScroll: true });
+  }
+  function loadConversation(c) {
+    if (controller) { const ctl = controller; ctl.vyReason = 'reset'; requestId++; controller = null; active = null; ctl.abort(); setGenerating(false); }
+    history = []; conversation = c.turns.slice(); chatId = c.id;
+    streamInner.querySelectorAll(':scope > :not(#vy-scroll-anchor)').forEach(n => n.remove());
+    latest = null;
+    let previous = null;
+    c.turns.forEach(turn => {
+      if (turn.role === 'user') previous = { el: appendUserTurn(turn.content, []), question: turn.content.replace(ATTACH_MARK, '') };
+      else {
+        const a = appendAssistantPlaceholder([]);
+        latest = { user: previous ? previous.el : a, assistant: a, question: previous ? previous.question : '', attachments: [], inHistory: true };
+        finalizeAssistantTurn(a, 'answer', turn.content);
+        a.querySelectorAll('.vy-reveal').forEach(x => x.classList.remove('vy-reveal'));
+      }
+      history.push({ role: turn.role, content: clip(turn.content, 2000) });
+    });
+    history = history.slice(-6);
+    if (!c.turns.length) resetStream();
+    dropOlderRegenerate();
+    closeSheet(false);
+    stream.scrollTop = stream.scrollHeight; onStreamScroll();
+  }
 
-  function closeHistory() { historyPanel.hidden = true; by('.vai-history-toggle').setAttribute('aria-expanded', 'false'); by('.vai-history-toggle').focus(); }
-  by('.vai-history-close').addEventListener('click', closeHistory);
-  by('.vai-history-toggle').addEventListener('click', async () => {
-    if (!historyPanel.hidden) { closeHistory(); return; }
-    historyPanel.hidden = false; by('.vai-history-toggle').setAttribute('aria-expanded', 'true');
-    const list = by('.vai-history-list'); list.replaceChildren(); list.removeAttribute('aria-label');
+  /* ---------- Settings sheet ---------- */
+  function renderCropOptions() {
+    const w = t();
+    cropOptions.replaceChildren();
+    const names = [''].concat(crops || []);
+    if (crop && !names.some(n => n.toLowerCase() === crop.toLowerCase())) names.push(crop);
+    names.forEach(name => {
+      const b = el('button', 'vy-choice', name || w.cropNone); b.type = 'button'; b.dataset.crop = name;
+      b.setAttribute('aria-pressed', String(name.toLowerCase() === crop.toLowerCase()));
+      b.addEventListener('click', () => setCrop(name));
+      cropOptions.appendChild(b);
+    });
+  }
+  function setCrop(name) {
+    crop = (name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    savePrefs(); updatePill(); renderCropOptions();
+  }
+  async function loadCrops() {
+    if (crops !== null) return;
+    crops = [];
     try {
-      const res = await apiCall({ action: 'history_list' }), data = await res.json();
-      if (!res.ok || !data.success) throw new Error();
-      if (!data.conversations.length) { list.textContent = t().emptyHistory; return; }
+      const res = await apiCall({ action: 'crop_options' }); const data = await res.json();
+      if (res.ok && data && data.success && Array.isArray(data.crops)) crops = data.crops.filter(c => typeof c === 'string' && c.length <= 60).slice(0, 12);
+    } catch (_) { crops = []; }
+    renderCropOptions();
+  }
+  async function loadHistory() {
+    historyList.replaceChildren();
+    try {
+      const res = await apiCall({ action: 'history_list' }); const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.conversations)) throw new Error();
+      if (!data.conversations.length) { historyList.appendChild(el('p', 'vy-sheet-empty', t().emptyHistory)); return; }
       data.conversations.slice().reverse().forEach(c => {
+        if (!c || !Array.isArray(c.turns)) return;
         const first = c.turns.find(x => x.role === 'user');
-        const b = el('button', 'vai-history-item', first ? first.content.replace(ATTACH_MARK, '').slice(0, 70) : t().newChat); b.type = 'button';
-        b.addEventListener('click', () => {
-          if (controller) { requestId++; controller.abort(); controller = null; setBusy(false); }
-          history = []; conversation = c.turns.slice(); chatId = c.id; messages.replaceChildren();
-          let previous = '';
-          c.turns.forEach(turn => {
-            if (turn.role === 'user') { previous = turn.content.replace(ATTACH_MARK, ''); addMessage(turn.content, 'user'); }
-            else addMessage(turn.content, 'assistant', { question: previous });
-            history.push({ role: turn.role, content: clip(turn.content, 2000) });
-          });
-          history = history.slice(-6);
-          root.classList.toggle('vai-conversation-started', c.turns.length > 0);
-          historyPanel.hidden = true; by('.vai-history-toggle').setAttribute('aria-expanded', 'false');
-          messages.scrollTop = messages.scrollHeight; updateBottom();
-        });
-        const row = el('div', 'vai-history-row'); row.appendChild(b);
-        const remove = iconButton('vai-icon-btn vai-icon-btn--sm vai-history-delete', 'trash', t().deleteChat);
+        const label = first ? (first.content.replace(ATTACH_MARK, '').trim() || first.content.replace(/^\[Attached: |\]$/g, '')) : t().newChat;
+        const row = el('div', 'vy-history-row');
+        const open = el('button', 'vy-history-item', label.slice(0, 80)); open.type = 'button';
+        if (c.id === chatId) open.setAttribute('aria-current', 'true');
+        open.addEventListener('click', () => loadConversation(c));
+        const remove = el('button', 'vy-chat-icon-btn vy-history-delete'); remove.type = 'button'; remove.innerHTML = svg('trash', 16);
+        remove.setAttribute('aria-label', `${t().deleteChat}: ${label.slice(0, 40)}`);
         remove.addEventListener('click', async () => {
           try {
             await saveChain; const r = await apiCall({ action: 'history_delete', id: c.id }); const d = await r.json();
             if (!r.ok || !d.success) throw new Error();
-            row.remove(); if (!list.childElementCount) list.textContent = t().emptyHistory;
-          } catch (_) { list.setAttribute('aria-label', t().error); }
+            row.remove(); if (!historyList.childElementCount) historyList.appendChild(el('p', 'vy-sheet-empty', t().emptyHistory));
+          } catch (_) { setStatus(t().error, true); }
         });
-        row.appendChild(remove); list.appendChild(row);
+        row.append(open, remove); historyList.appendChild(row);
       });
-    } catch (_) { list.textContent = t().error; }
-  });
+    } catch (_) { historyList.appendChild(el('p', 'vy-sheet-empty', t().historyError)); }
+  }
+  function openSheet() {
+    sheetReturn = document.activeElement;
+    sheetLayer.hidden = false; pill.setAttribute('aria-expanded', 'true');
+    loadCrops(); loadHistory();
+    sheet.querySelector('.vy-sheet-close').focus({ preventScroll: true });
+  }
+  function closeSheet(restoreFocus = true) {
+    if (sheetLayer.hidden) return;
+    sheetLayer.hidden = true; pill.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && sheetReturn && sheetReturn.isConnected) sheetReturn.focus({ preventScroll: true });
+  }
 
   /* ---------- Events ---------- */
-  root.querySelectorAll('[data-lang]').forEach(button => button.addEventListener('click', () => { language = button.dataset.lang; translate(); }));
-  attachBtn.addEventListener('click', () => { if (attachMenu.hidden) openAttachMenu(); else closeAttachMenu(true); });
-  attachMenu.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => openPicker(b.dataset.pick)));
-  attachMenu.addEventListener('keydown', e => {
-    const items = [...attachMenu.querySelectorAll('button')]; const i = items.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  pill.addEventListener('click', () => { if (sheetLayer.hidden) openSheet(); else closeSheet(); });
+  by('.vy-sheet-close').addEventListener('click', () => closeSheet());
+  by('.vy-sheet-backdrop').addEventListener('click', () => closeSheet());
+  by('.vy-crop-form').addEventListener('submit', e => { e.preventDefault(); if (cropInput.value.trim()) { setCrop(cropInput.value); cropInput.value = ''; } });
+  shell.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { language = b.dataset.lang; translate(); }));
+  shell.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode === 'agri-pro' ? 'agri-pro' : 'general'; savePrefs(); translate(); }));
+  by('.vy-chat-new').addEventListener('click', clearChat);
+  lightbox.querySelector('.vy-lightbox-close').addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
+
+  streamInner.addEventListener('click', e => {
+    const chip = e.target.closest('.vy-prompt-chip');
+    if (!chip) return;
+    if (chip.dataset.action === 'photo') { openPicker(); return; }
+    if (busy()) return;
+    input.value = chip.dataset.prompt || chip.textContent.trim();
+    resizeTextarea(); updateComposerState();
+    submitMessage();
   });
-  document.addEventListener('pointerdown', e => { if (!attachMenu.hidden && !e.target.closest('.vai-attach-wrap')) closeAttachMenu(); });
-  root.querySelectorAll('.vai-file').forEach(input => input.addEventListener('change', () => { addFiles(input.files); input.value = ''; text.focus({ preventScroll: true }); }));
 
-  try { const saved = localStorage.getItem(draftKey); if (saved) { text.value = saved.slice(0, MAX_CHARS); } } catch (_) {}
-  text.addEventListener('input', () => { saveDraft(); resize(); });
-  text.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy()) submitComposer(); } });
-  text.addEventListener('paste', e => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
-  form.addEventListener('submit', e => { e.preventDefault(); if (busy()) stopAnswer(); else submitComposer(); });
+  attachBtn.addEventListener('click', openPicker);
+  fileInput.addEventListener('change', () => { if (fileInput.files && fileInput.files.length) addFiles(fileInput.files); fileInput.value = ''; });
 
-  // Drag and drop anywhere on the chat surface.
+  try { const saved = localStorage.getItem(draftKey); if (saved) input.value = saved.slice(0, MAX_CHARS); } catch (_) {}
+  input.addEventListener('input', () => { saveDraft(); resizeTextarea(); updateComposerState(); });
+  // Desktop / hardware keyboards: Enter sends, Shift+Enter adds a line.
+  // Touch keyboards: Enter always adds a line; the Send button submits.
+  input.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || isTouch()) return;
+    e.preventDefault();
+    if (!busy() && !sendBtn.disabled) submitMessage();
+  });
+  input.addEventListener('paste', e => {
+    const items = [...(e.clipboardData?.items || [])];
+    const images = items.filter(i => i.kind === 'file' && (i.type || '').startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+    const files = images.length ? images : [...(e.clipboardData?.files || [])].filter(f => (f.type || '').startsWith('image/'));
+    if (files.length) { e.preventDefault(); addFiles(files); }
+  });
+  form.addEventListener('submit', e => { e.preventDefault(); submitMessage(); });
+
+  // Drag and drop photos anywhere on the chat surface.
   let dragDepth = 0;
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-  root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; drop.hidden = false; });
-  root.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-  root.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) drop.hidden = true; });
-  root.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; drop.hidden = true; addFiles(e.dataTransfer.files); });
+  shell.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; drop.hidden = false; });
+  shell.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+  shell.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) drop.hidden = true; });
+  shell.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; drop.hidden = true; addFiles(e.dataTransfer.files); });
 
-  // Escape closes the innermost layer first: menu, history, running answer.
-  root.addEventListener('keydown', e => {
+  // Escape closes the innermost layer first: photo, settings, running answer.
+  shell.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (!attachMenu.hidden) { e.preventDefault(); e.stopPropagation(); closeAttachMenu(true); }
-    else if (!historyPanel.hidden) { e.preventDefault(); e.stopPropagation(); closeHistory(); }
-    else if (busy()) { e.preventDefault(); e.stopPropagation(); stopAnswer(); }
+    if (!lightbox.hidden) { e.preventDefault(); e.stopPropagation(); closeLightbox(); }
+    else if (!sheetLayer.hidden) { e.preventDefault(); e.stopPropagation(); closeSheet(); }
+    else if (busy()) { e.preventDefault(); e.stopPropagation(); stopGenerating(); }
   });
 
+  // Keep the "Latest" pill 12px above the composer, whatever its height.
+  if (window.ResizeObserver) new ResizeObserver(() => { shell.style.setProperty('--vy-dock-h', dock.offsetHeight + 'px'); sizeLatestTurn(); }).observe(dock);
+
+  /* ---------- Keyboard-safe viewport ---------- */
+  const viewport = window.visualViewport;
+  function syncViewport(target, scrollForKeyboard, previous) {
+    if (!viewport || window.innerWidth >= 768) { ['--vy-vv-height', '--vy-vv-width', '--vy-vv-top', '--vy-vv-left'].forEach(p => target.style.removeProperty(p)); return previous; }
+    const height = viewport.height;
+    target.style.setProperty('--vy-vv-height', height + 'px'); target.style.setProperty('--vy-vv-width', viewport.width + 'px');
+    target.style.setProperty('--vy-vv-top', viewport.offsetTop + 'px'); target.style.setProperty('--vy-vv-left', viewport.offsetLeft + 'px');
+    // Keyboard opened while typing: keep the newest content visible unless
+    // the member scrolled up to read something earlier.
+    if (scrollForKeyboard && height < previous && shell.contains(document.activeElement) && document.activeElement.matches('textarea,input') && !isUserScrolledUp) {
+      stream.scrollTop = stream.scrollHeight; onStreamScroll();
+    }
+    sizeLatestTurn();
+    return height;
+  }
+
   /* ---------- Mounting ---------- */
-  resetMessages();
+  resetStream();
   if (page) {
-    page.appendChild(root);
-    // Keep the dedicated AI page within the visual viewport on mobile too.
-    const viewport = window.visualViewport; let previousHeight = viewport ? viewport.height : 0;
-    const syncPage = (scrollForKeyboard = false) => {
-      if (!viewport || window.innerWidth >= 768) { ['--vai-vv-height', '--vai-vv-width', '--vai-vv-top', '--vai-vv-left'].forEach(prop => root.style.removeProperty(prop)); return; }
-      const height = viewport.height;
-      root.style.setProperty('--vai-vv-height', height + 'px'); root.style.setProperty('--vai-vv-width', viewport.width + 'px');
-      root.style.setProperty('--vai-vv-top', viewport.offsetTop + 'px'); root.style.setProperty('--vai-vv-left', viewport.offsetLeft + 'px');
-      if (scrollForKeyboard && height < previousHeight && root.contains(document.activeElement) && document.activeElement.matches('textarea,input')) { messages.scrollTop = messages.scrollHeight; updateBottom(); }
-      previousHeight = height;
-    };
-    if (viewport) { viewport.addEventListener('resize', () => syncPage(true)); viewport.addEventListener('scroll', () => syncPage()); }
-    window.addEventListener('resize', () => syncPage()); syncPage();
+    page.appendChild(shell);
+    document.documentElement.classList.add('vy-chat-viewport');
+    document.body.classList.add('vy-chat-viewport');
+    let previous = viewport ? viewport.height : 0;
+    const sync = (kb = false) => { previous = syncViewport(shell, kb, previous); };
+    if (viewport) { viewport.addEventListener('resize', () => sync(true)); viewport.addEventListener('scroll', () => sync()); }
+    window.addEventListener('resize', () => sync()); sync();
   } else {
     launcher = document.createElement('button'); launcher.type = 'button'; launcher.className = 'vayuma-ai-fab';
-    launcher.setAttribute('aria-expanded', 'false'); launcher.setAttribute('aria-controls', 'vayuma-ai-drawer');
-    launcher.innerHTML = '<img src="assets/images/brand/app-icon-192.png" alt=""><span class="vai-tooltip">VAYUMA TRIX AI</span>';
-    overlay = document.createElement('div'); overlay.className = 'vai-overlay'; overlay.hidden = true; overlay.innerHTML = '<div class="vai-backdrop"></div>';
-    root.id = 'vayuma-ai-drawer'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
-    overlay.appendChild(root); document.body.append(launcher, overlay);
-    // Dynamic viewport units cover normal browser chrome. VisualViewport also
-    // tracks keyboards and offset visual viewports on older mobile browsers.
-    const viewport = window.visualViewport; let previousHeight = viewport ? viewport.height : 0;
-    const syncViewport = (scrollForKeyboard = false) => {
-      if (overlay.hidden) return;
-      if (!viewport || window.innerWidth >= 768) { ['--vai-vv-height', '--vai-vv-width', '--vai-vv-top', '--vai-vv-left'].forEach(prop => overlay.style.removeProperty(prop)); return; }
-      const height = viewport.height;
-      overlay.style.setProperty('--vai-vv-height', height + 'px'); overlay.style.setProperty('--vai-vv-width', viewport.width + 'px');
-      overlay.style.setProperty('--vai-vv-top', viewport.offsetTop + 'px'); overlay.style.setProperty('--vai-vv-left', viewport.offsetLeft + 'px');
-      if (scrollForKeyboard && height < previousHeight && root.contains(document.activeElement) && document.activeElement.matches('textarea,input')) { messages.scrollTop = messages.scrollHeight; updateBottom(); }
-      previousHeight = height;
+    launcher.setAttribute('aria-expanded', 'false'); launcher.setAttribute('aria-controls', 'vy-chat-shell');
+    launcher.innerHTML = '<img src="assets/images/brand/app-icon-192.png" alt=""><span class="vy-fab-tip">VAYUMA TRIX AI</span>';
+    overlay = document.createElement('div'); overlay.className = 'vy-chat-overlay'; overlay.hidden = true; overlay.innerHTML = '<div class="vy-chat-backdrop"></div>';
+    shell.setAttribute('role','dialog'); shell.setAttribute('aria-modal', 'true'); shell.setAttribute('tabindex', '-1');
+    overlay.appendChild(shell); document.body.append(launcher, overlay);
+    let previous = viewport ? viewport.height : 0;
+    const sync = (kb = false) => { if (!overlay.hidden) previous = syncViewport(overlay, kb, previous); };
+    if (viewport) { viewport.addEventListener('resize', () => sync(true)); viewport.addEventListener('scroll', () => sync()); }
+    window.addEventListener('resize', () => sync());
+    const close = () => {
+      closeSheet(false); closeLightbox();
+      overlay.hidden = true; document.body.classList.remove('vy-chat-open'); launcher.setAttribute('aria-expanded', 'false');
+      if (lastFocus) lastFocus.focus({ preventScroll: true });
     };
-    if (viewport) { viewport.addEventListener('resize', () => syncViewport(true)); viewport.addEventListener('scroll', () => syncViewport()); }
-    window.addEventListener('resize', () => syncViewport());
-    const close = () => { closeAttachMenu(); overlay.hidden = true; document.body.classList.remove('vai-dialog-open'); launcher.setAttribute('aria-expanded', 'false'); if (lastFocus) lastFocus.focus({ preventScroll: true }); };
-    launcher.addEventListener('click', () => { lastFocus = document.activeElement; overlay.hidden = false; document.body.classList.add('vai-dialog-open'); launcher.setAttribute('aria-expanded', 'true'); if (viewport) previousHeight = viewport.height; syncViewport(); text.focus({ preventScroll: true }); });
-    by('.vai-close').addEventListener('click', close); overlay.querySelector('.vai-backdrop').addEventListener('click', close);
+    launcher.addEventListener('click', () => {
+      lastFocus = document.activeElement; overlay.hidden = false; document.body.classList.add('vy-chat-open'); launcher.setAttribute('aria-expanded', 'true');
+      if (viewport) previous = viewport.height;
+      sync();
+      // Touch: focus the dialog itself (announced, no keyboard pop-up, no ring on a control).
+      if (!isTouch()) input.focus({ preventScroll: true }); else shell.focus({ preventScroll: true });
+    });
+    by('.vy-chat-close').addEventListener('click', close);
+    overlay.querySelector('.vy-chat-backdrop').addEventListener('click', close);
     overlay.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); }
       else if (e.key === 'Tab') {
-        const focus = [...root.querySelectorAll('button:not([disabled]),textarea,input:not([hidden]),select,summary,a[href]')].filter(x => x.getClientRects().length);
+        const scope = !lightbox.hidden ? lightbox : !sheetLayer.hidden ? sheet : shell;
+        const focus = [...scope.querySelectorAll('button:not([disabled]),textarea,input:not([hidden]):not([type="file"]),select,a[href],[tabindex="0"]')].filter(x => x.getClientRects().length);
         if (!focus.length) return; const first = focus[0], last = focus[focus.length - 1];
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     });
   }
   translate();
-  resize();
+  resizeTextarea();
+  updateComposerState();
 })();
