@@ -388,7 +388,8 @@ check('reminder failures never break the page (caught and logged)', strpos($remi
 $notifLibSrc = file_get_contents($appRoot . '/lib/farm_notifications.php');
 check('subscription reminder types are allowed notification types', strpos($notifLibSrc, "'trial_ending', 'trial_ended'") !== false);
 $notifPageSrc = file_get_contents($appRoot . '/notifications.php');
-check('notifications page groups and filters subscription reminders', strpos($notifPageSrc, "'Subscription'") !== false && strpos($notifPageSrc, "type=trial_ending") !== false);
+// Notification centre v2: chip labels are translated (nc_chip_subscription) and the legacy ?type=trial_ending link is kept.
+check('notifications page groups and filters subscription reminders', strpos($notifPageSrc, "['subscription', 'nc_chip_subscription', 'trial_ending', 'neutral']") !== false && strpos($notifPageSrc, "'?type=' . \$chipType") !== false);
 foreach (['farmer_dashboard.php', 'buyer_dashboard.php', 'subscription.php', 'farm_setup.php'] as $syncPage) {
     check("trial reminder sync runs on $syncPage", strpos(file_get_contents($appRoot . '/' . $syncPage), 'vayuma_trial_reminders_sync') !== false);
 }

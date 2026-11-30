@@ -1,9 +1,13 @@
 <?php
 /**
- * VAYUMA — Notification centre (Step 5 mobile screen).
+ * VAYUMA — Notification centre (Step 5 mobile screen, notification centre v2).
  * Real in-app notifications only (dedupe-keyed writes from the calendar
- * lifecycle tick and recommendations). Read/unread states, category filters,
- * mark-as-read. SMS/email channels are not claimed anywhere.
+ * lifecycle tick, AI triggers, marketplace orders/bulletins and smart setup
+ * reminders). Read/unread + dismissed states, category filters with severity
+ * colours (red = AI alerts, amber = marketplace), a destination link on
+ * every notification, mark-as-read and dismiss. Works without JavaScript
+ * (plain POST forms with CSRF). SMS/email channels are not claimed anywhere.
+ * Open to every signed-in member: buyers receive order updates too.
  */
 session_start();
 require_once __DIR__ . '/includes/language.php';
@@ -18,11 +22,12 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
+require_once __DIR__ . '/includes/role_routes.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/farm_notifications.php';
+require_once __DIR__ . '/lib/notification_center.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: login.php'); exit; }
-if (($_SESSION['role'] ?? '') !== 'farmer') { header('Location: dashboard.php'); exit; }
 
 if (!function_exists('h')) {
     function h($value): string
@@ -32,15 +37,30 @@ if (!function_exists('h')) {
 }
 
 $userId = (int)$_SESSION['user_id'];
+$role = strtolower(trim((string)($_SESSION['role'] ?? '')));
+$isFarmer = $role === 'farmer';
 $activePage = basename($_SERVER['PHP_SELF']);
-$navLinks = [
-    'Overview' => 'farmer_dashboard.php',
-    'Farm Calendar' => 'calendar.php',
-    'Intelligence' => 'intelligence.php',
-    'Profile & Settings' => 'profile.php?return_to=notifications.php',
-];
+$navLinks = $isFarmer
+    ? [
+        vayuma_nc_tr('nc_nav_overview') => 'farmer_dashboard.php',
+        vayuma_nc_tr('nc_nav_calendar') => 'calendar.php',
+        vayuma_nc_tr('nc_nav_intelligence') => 'intelligence.php',
+        vayuma_nc_tr('nc_nav_profile') => 'profile.php?return_to=notifications.php',
+    ]
+    : [
+        vayuma_nc_tr('nc_nav_dashboard') => vayuma_dashboard_return_route(),
+        vayuma_nc_tr('nc_nav_profile') => 'profile.php?return_to=notifications.php',
+    ];
 
-$category = trim((string)($_GET['type'] ?? ''));
+/* Filter: category slug (ai, marketplace, farm, setup, subscription) or a
+   legacy notification type (?type=activity_overdue, ?type=trial_ending …). */
+$category = vayuma_nc_filter_category(trim((string)($_GET['type'] ?? '')));
+$showDismissed = ($_GET['dismissed'] ?? '') === '1';
+$selfUrl = static function (string $cat, bool $dismissed): string {
+    $query = array_filter(['type' => $cat, 'dismissed' => $dismissed ? '1' : '']);
+    return 'notifications.php' . ($query ? '?' . http_build_query($query) : '');
+};
+
 $vayumaPrefs = [];
 try {
     $prefsRead = $conn->prepare('SELECT quiet_hours_start, quiet_hours_end, max_per_day FROM ai_notification_prefs WHERE user_id = ? LIMIT 1');
@@ -53,57 +73,63 @@ try {
 } catch (Throwable $prefsReadError) {
     $vayumaPrefs = []; // migration not applied: form still renders, saving explains why
 }
-$validTypes = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'ai_alert'];
-if (!in_array($category, $validTypes, true)) $category = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_read') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $postAction = (string)($_POST['action'] ?? '');
     if (vayuma_csrf_valid()) {
         $notificationId = (int)($_POST['notification_id'] ?? 0);
-        vayuma_notifications_mark_read($conn, $userId, $notificationId > 0 ? $notificationId : null);
+        if ($postAction === 'mark_read') {
+            vayuma_notifications_mark_read($conn, $userId, $notificationId > 0 ? $notificationId : null);
+        } elseif ($postAction === 'dismiss' && $notificationId > 0) {
+            if (vayuma_nc_dismiss($conn, $userId, $notificationId)) {
+                $_SESSION['nc_notice'] = vayuma_nc_tr('nc_dismissed_ok');
+            }
+        }
+    } else {
+        $_SESSION['nc_notice'] = vayuma_nc_tr('nc_session');
     }
-    header('Location: notifications.php' . ($category !== '' ? '?type=' . $category : ''));
+    $back = (string)($_POST['return'] ?? '');
+    $returnCategory = vayuma_nc_filter_category($back);
+    header('Location: ' . $selfUrl($returnCategory, ($_POST['dismissed'] ?? '') === '1'), true, 303);
     exit;
 }
 
-$notifications = vayuma_notifications_list($conn, $userId, 60, false);
-$unread = vayuma_notifications_unread_count($conn, $userId);
-$counts = ['activities' => 0, 'weather' => 0, 'recommendations' => 0, 'subscription' => 0, 'ai' => 0];
-foreach ($notifications as $notification) {
-    if (str_starts_with((string)$notification['type'], 'activity_')) $counts['activities']++;
-    elseif ($notification['type'] === 'weather_warning') $counts['weather']++;
-    elseif (in_array($notification['type'], ['recommendation_new', 'schedule_change'], true)) $counts['recommendations']++;
-    elseif (in_array($notification['type'], ['trial_ending', 'trial_ended'], true)) $counts['subscription']++;
-    elseif ($notification['type'] === 'ai_alert') $counts['ai']++;
-}
-$visible = array_values(array_filter($notifications, static function ($notification) use ($category) {
-    if ($category === '') return true;
-    if ($category === 'recommendation_new') return in_array($notification['type'], ['recommendation_new', 'schedule_change'], true);
-    return $notification['type'] === $category;
-}));
+// Smart setup reminders are always fresh on the centre itself (forced check).
+$GLOBALS['vayumaNcState'] = vayuma_nc_state($conn, $userId, $role, true);
 
-function vayuma_notif_group(string $type): string
-{
-    if (str_starts_with($type, 'activity_')) return 'Farm activities';
-    if ($type === 'weather_warning') return 'Weather warnings';
-    if ($type === 'schedule_change') return 'Schedule changes';
-    if ($type === 'trial_ending' || $type === 'trial_ended') return 'Subscription';
-    if ($type === 'setup_complete') return t('notif_group_setup');
-    if ($type === 'daily_checklist' || $type === 'agenda_reminder') return t('notif_group_plan');
-    if ($type === 'ai_alert') return t('aip_notif_group');
-    return 'Recommendations';
+$notifications = vayuma_nc_list($conn, $userId, 80, $showDismissed);
+$unread = (int)$GLOBALS['vayumaNcState']['counts']['total'];
+$counts = ['ai' => 0, 'marketplace' => 0, 'farm' => 0, 'setup' => 0, 'subscription' => 0, 'general' => 0];
+foreach ($notifications as $notification) {
+    $counts[$notification['category']] = ($counts[$notification['category']] ?? 0) + 1;
 }
+$visible = array_values(array_filter($notifications, static fn($n) => $category === '' || $n['category'] === $category));
+
+/* Chips: legacy type links keep working (type=activity_overdue, type=ai_alert,
+   type=trial_ending); marketplace and setup use their category slugs. */
+$chips = [
+    ['', 'nc_chip_all', null, 'neutral'],
+    ['ai', 'nc_chip_ai', 'ai_alert', 'red'],
+    ['marketplace', 'nc_chip_marketplace', 'marketplace', 'amber'],
+    ['farm', 'nc_chip_farm', 'activity_overdue', 'neutral'],
+    ['setup', 'nc_chip_setup', 'setup', 'neutral'],
+    ['subscription', 'nc_chip_subscription', 'trial_ending', 'neutral'],
+];
+$noticeFlash = (string)($_SESSION['nc_notice'] ?? '');
+unset($_SESSION['nc_notice']);
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid">
-    <?php $dashboardIconPartial = 'dashboard_farmer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
+    <?php $dashboardIconPartial = $isFarmer ? 'dashboard_farmer_icon.php' : null; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
 
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=1">
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
+      <link rel="stylesheet" href="assets/css/notification-center.css?v=1">
 
-      <nav class="fw-subnav" aria-label="Workspace sections">
+      <nav class="fw-subnav" aria-label="<?= h(vayuma_nc_tr('nc_sections_aria')) ?>">
         <?php foreach ($navLinks as $label => $href): ?>
           <a href="<?= h($href) ?>" class="<?= $activePage === strtok((string)$href, '?') ? 'is-active' : '' ?>"><?= h($label) ?></a>
         <?php endforeach; ?>
@@ -111,11 +137,15 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
       <header class="fc-head">
         <div>
-          <h1 class="va-text-xl va-font-semibold">Notifications</h1>
-          <p class="va-text-muted va-text-sm"><?= $unread ? (int)$unread . ' unread.' : 'You are all caught up.' ?> In-app only — VAYUMA does not claim SMS or email delivery.</p>
+          <h1 class="va-text-xl va-font-semibold"><?= h(vayuma_nc_tr('nc_title')) ?></h1>
+          <p class="va-text-muted va-text-sm"><?= $unread ? h(vayuma_nc_tr('nc_unread_n', $unread)) : h(vayuma_nc_tr('nc_caught_up')) ?> <?= h(vayuma_nc_tr('nc_inapp_note')) ?></p>
+          <p class="nc-legend va-text-xs"><span class="nc-dot nc-dot--red" aria-hidden="true"></span><span class="nc-dot nc-dot--amber" aria-hidden="true"></span><?= h(vayuma_nc_tr('nc_legend')) ?></p>
         </div>
       </header>
 
+      <?php if ($noticeFlash !== ''): ?>
+        <p class="success" role="status" style="margin:8px 0;"><?= h($noticeFlash) ?></p>
+      <?php endif; ?>
       <?php $prefsNotice = (string)($_SESSION['notif_prefs_notice'] ?? ''); $prefsOk = !empty($_SESSION['notif_prefs_ok']); unset($_SESSION['notif_prefs_notice'], $_SESSION['notif_prefs_ok']); ?>
       <?php if ($prefsNotice !== ''): ?>
         <p class="<?= $prefsOk ? 'success' : 'va-profile-error' ?>" role="status" style="margin:8px 0;"><?= h($prefsNotice) ?></p>
@@ -138,53 +168,64 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </form>
       </details>
 
-      <div class="m-context-chips" role="navigation" aria-label="Notification categories">
-        <a class="m-chip <?= $category === '' ? 'is-active' : '' ?>" href="notifications.php">All</a>
-        <a class="m-chip <?= $category === 'activity_overdue' || $category === 'activity_due_today' ? 'is-active' : '' ?>" href="notifications.php?type=activity_overdue">Activities (<?= (int)$counts['activities'] ?>)</a>
-        <a class="m-chip <?= $category === 'weather_warning' ? 'is-active' : '' ?>" href="notifications.php?type=weather_warning">Weather (<?= (int)$counts['weather'] ?>)</a>
-        <a class="m-chip <?= $category === 'recommendation_new' ? 'is-active' : '' ?>" href="notifications.php?type=recommendation_new">Recommendations (<?= (int)$counts['recommendations'] ?>)</a>
-        <a class="m-chip <?= $category === 'trial_ending' ? 'is-active' : '' ?>" href="notifications.php?type=trial_ending">Subscription (<?= (int)($counts['subscription'] ?? 0) ?>)</a>
-        <a class="m-chip <?= $category === 'ai_alert' ? 'is-active' : '' ?>" href="notifications.php?type=ai_alert"><?= h(t('aip_notif_group')) ?> (<?= (int)$counts['ai'] ?>)</a>
+      <div class="m-context-chips nc-chips" role="navigation" aria-label="<?= h(vayuma_nc_tr('nc_categories_aria')) ?>">
+        <?php foreach ($chips as [$chipCat, $chipKey, $chipType, $chipTone]): ?>
+          <?php $chipHref = 'notifications.php' . ($chipType !== null ? '?type=' . $chipType : '') . ($showDismissed ? ($chipType !== null ? '&' : '?') . 'dismissed=1' : ''); ?>
+          <a class="m-chip <?= $category === $chipCat ? 'is-active' : '' ?>" href="<?= h($chipHref) ?>"<?= $category === $chipCat ? ' aria-current="page"' : '' ?>>
+            <?php if ($chipTone !== 'neutral'): ?><span class="nc-dot nc-dot--<?= h($chipTone) ?>" aria-hidden="true"></span><?php endif; ?>
+            <?= h(vayuma_nc_tr($chipKey)) ?><?= $chipCat !== '' ? ' (' . (int)($counts[$chipCat] ?? 0) . ')' : '' ?>
+          </a>
+        <?php endforeach; ?>
       </div>
 
-      <?php if ($unread && $category === ''): ?>
-        <form method="post" style="margin-top:10px;"><?= vayuma_csrf_field() ?>
-          <input type="hidden" name="action" value="mark_read">
-          <button type="submit" class="va-btn va-btn--outline va-btn--sm">Mark all as read</button>
-        </form>
-      <?php endif; ?>
+      <div class="nc-toolbar">
+        <?php if ($unread && $category === ''): ?>
+          <form method="post"><?= vayuma_csrf_field() ?>
+            <input type="hidden" name="action" value="mark_read">
+            <input type="hidden" name="dismissed" value="<?= $showDismissed ? '1' : '' ?>">
+            <button type="submit" class="va-btn va-btn--outline va-btn--sm"><?= h(vayuma_nc_tr('nc_mark_all')) ?></button>
+          </form>
+        <?php endif; ?>
+        <a class="nc-toggle va-text-sm" href="<?= h($selfUrl($category, !$showDismissed)) ?>"><?= h(vayuma_nc_tr($showDismissed ? 'nc_hide_dismissed' : 'nc_show_dismissed')) ?></a>
+      </div>
 
       <?php if (!$visible): ?>
-        <?= vayuma_empty_state('bell', 'No notifications in this category yet', 'Activity reminders, weather checks and new advisories appear here as the calendar lifecycle runs.') ?>
+        <?= vayuma_empty_state('bell', vayuma_nc_tr('nc_empty_title'), vayuma_nc_tr('nc_empty_body')) ?>
       <?php else: ?>
-        <div style="display:grid;gap:10px;margin-top:12px;">
+        <div class="nc-list">
           <?php foreach ($visible as $notification): ?>
-            <article class="m-notif <?= $notification['read_at'] ? '' : 'is-unread' ?>">
+            <article class="m-notif nc-item nc-item--<?= h($notification['tone']) ?> <?= $notification['unread'] ? 'is-unread' : '' ?> <?= $notification['dismissed'] ? 'is-dismissed' : '' ?>" id="n<?= (int)$notification['id'] ?>">
               <span class="m-notif--dot" aria-hidden="true"></span>
               <div class="m-notif--body">
-                <strong><?= h((string)$notification['title']) ?></strong>
-                <p><?= h((string)$notification['body']) ?></p>
-                <p class="va-text-xs" style="margin-top:4px;">
-                  <?= h(vayuma_notif_group((string)$notification['type'])) ?>
-                  <?php $notifAction = (string)($notification['action_url'] ?? ''); ?>
-                  <?php if ($notifAction !== '' && preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $notifAction)): ?>
-                    · <a href="<?= h($notifAction) ?>"><?= h(t('aip_open_suggestion')) ?></a>
-                  <?php elseif ($notification['farm_id'] && $notification['activity_id']): ?>
-                    · <a href="<?= h('calendar.php?view=day&date=' . date('Y-m-d') . '&activity=' . (int)$notification['activity_id']) ?>">View activity</a>
-                  <?php elseif ($notification['recommendation_id']): ?>
-                    · <a href="intelligence.php#insights">View recommendation</a>
-                  <?php elseif ($notification['farm_id']): ?>
-                    · <a href="<?= h('farm.php?id=' . (int)$notification['farm_id']) ?>">View farm</a>
-                  <?php endif; ?>
-                  · <time datetime="<?= h((string)$notification['created_at']) ?>"><?= h(substr((string)$notification['created_at'], 0, 16)) ?></time>
+                <p class="nc-item__meta va-text-xs">
+                  <span class="nc-item__cat"><?= h($notification['category_label']) ?></span>
+                  <?php if ($notification['unread']): ?><span class="nc-tag nc-tag--new"><?= h(vayuma_nc_tr('nc_new_tag')) ?></span><?php endif; ?>
+                  <?php if ($notification['dismissed']): ?><span class="nc-tag"><?= h(vayuma_nc_tr('nc_dismissed_tag')) ?></span><?php endif; ?>
+                  · <time datetime="<?= h($notification['created_at']) ?>" title="<?= h(substr($notification['created_at'], 0, 16)) ?>"><?= h($notification['ago']) ?></time>
                 </p>
-                <?php if (!$notification['read_at']): ?>
-                  <form method="post" style="margin-top:6px;"><?= vayuma_csrf_field() ?>
-                    <input type="hidden" name="action" value="mark_read">
-                    <input type="hidden" name="notification_id" value="<?= (int)$notification['id'] ?>">
-                    <button type="submit" class="va-btn va-btn--outline va-btn--sm">Mark as read</button>
-                  </form>
-                <?php endif; ?>
+                <strong><?= h($notification['title']) ?></strong>
+                <p><?= h($notification['body']) ?></p>
+                <div class="nc-item__actions">
+                  <a class="nc-item__open" href="<?= h($notification['url']) ?>"><?= h($notification['action_label']) ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                  <?php if ($notification['unread']): ?>
+                    <form method="post"><?= vayuma_csrf_field() ?>
+                      <input type="hidden" name="action" value="mark_read">
+                      <input type="hidden" name="notification_id" value="<?= (int)$notification['id'] ?>">
+                      <input type="hidden" name="return" value="<?= h($category) ?>">
+                      <input type="hidden" name="dismissed" value="<?= $showDismissed ? '1' : '' ?>">
+                      <button type="submit" class="vy-nc-btn"><?= h(vayuma_nc_tr('nc_mark_read')) ?></button>
+                    </form>
+                  <?php endif; ?>
+                  <?php if (!$notification['dismissed']): ?>
+                    <form method="post"><?= vayuma_csrf_field() ?>
+                      <input type="hidden" name="action" value="dismiss">
+                      <input type="hidden" name="notification_id" value="<?= (int)$notification['id'] ?>">
+                      <input type="hidden" name="return" value="<?= h($category) ?>">
+                      <input type="hidden" name="dismissed" value="<?= $showDismissed ? '1' : '' ?>">
+                      <button type="submit" class="vy-nc-btn vy-nc-btn--quiet"><?= h(vayuma_nc_tr('nc_dismiss')) ?></button>
+                    </form>
+                  <?php endif; ?>
+                </div>
               </div>
             </article>
           <?php endforeach; ?>

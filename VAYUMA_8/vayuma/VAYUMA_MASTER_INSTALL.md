@@ -42,6 +42,7 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 22. `database/migrations/farm_objectives.sql` (Phase 7 UX — farmer-owned season objectives tracker)
 23. `database/migrations/marketplace_bulletins.sql` (Phase 7 UX — admin/staff marketplace bulletins + farmer alerts)
 24. `database/migrations/2026_11_ai_preferences_weather_triggers.sql` (farmer AI preferences, free farm weather cache, backend AI triggers, acknowledged AI suggestion log, `farm_locations.region_code`, `farm_notifications.action_url` and the `ai_alert` notification type; idempotent — required for AI Preferences and the dashboard AI Suggestions & Alerts card)
+25. `database/migrations/2026_12_notification_center.sql` (notification centre: `farm_notifications.dismissed_at`, the header-badge inbox index and the `order_new`, `order_accepted`, `order_rejected` and `setup_reminder` notification types; idempotent — required for dismissing notifications, marketplace order notices and smart setup reminders. Before it runs, dismiss falls back to mark-as-read and those types are not stored)
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 

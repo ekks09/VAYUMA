@@ -19,6 +19,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
 ?>
 <div class="vy-account-controls">
 <a class="vy-staff-entry" href="onboarding.php">Staff Access</a>
+<?php require __DIR__ . '/notification_bell.php'; ?>
 <details class="vy-user-menu">
   <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">
     <?php if ($vyHasAvatar): ?><img class="vy-user-menu__avatar" src="avatar.php" alt=""><?php else: ?><span class="vy-user-menu__avatar vy-user-menu__initials"><?= $vyH(vayuma_user_initials($vyName)) ?></span><?php endif; ?>

@@ -103,7 +103,11 @@ try {
                 'order_accepted',
                 'Produce request #' . $orderId . ' accepted',
                 'The farmer accepted your request. Accepted orders and delivery details are in My Orders.',
-                'order_status_' . $orderId . '_accepted'
+                'order_status_' . $orderId . '_accepted',
+                null,
+                null,
+                null,
+                ['priority' => 'high', 'action_url' => 'my_orders.php']
             );
         } else {
             vayuma_notification_push(
@@ -112,7 +116,11 @@ try {
                 'order_rejected',
                 'Produce request #' . $orderId . ' declined',
                 'The farmer could not accept this request. You can request other produce on the marketplace.',
-                'order_status_' . $orderId . '_rejected'
+                'order_status_' . $orderId . '_rejected',
+                null,
+                null,
+                null,
+                ['action_url' => 'market_connect.php']
             );
         }
     } catch (Throwable $notifyException) {
