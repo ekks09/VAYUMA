@@ -34,7 +34,7 @@ $stmt->close();
 
 if (!$p) {
     http_response_code(404);
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content"><title>Receipt unavailable | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="assets/css/vayuma-ui.css?v=2"><link rel="stylesheet" href="frontend/css/user-menu.css?v=3"></head><body class="vy-denied-page">';
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title>Receipt unavailable | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="assets/css/vayuma-ui.css?v=2"><link rel="stylesheet" href="frontend/css/user-menu.css?v=3"></head><body class="vy-denied-page">';
     require __DIR__ . '/includes/workspace_back.php';
     echo '<main class="vy-unavailable"><h1>Receipt unavailable</h1><p>This receipt is unavailable or does not belong to your account.</p><a href="subscription.php">Back to subscription</a></main></body></html>';
     exit;
@@ -73,7 +73,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <?php endforeach; ?>
       </nav>
       <div class="va-sidebar--bottom">
-        <a href="auth/logout.php" class="va-logout-item"><span>⇥</span>Logout</a>
+        <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg#va-icon-logout"/></svg>Logout</a>
       </div>
     </aside>
     <?php endif; ?>

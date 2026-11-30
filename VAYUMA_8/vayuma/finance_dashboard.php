@@ -53,7 +53,7 @@ try {
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?> data-va-boot="stakeholder">
+<html lang="<?= vayuma_html_lang() ?>" data-va-boot="stakeholder">
 
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 
@@ -198,12 +198,12 @@ try {
 
 <!-- MAIN -->
 
-<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?><?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('financial_institution'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
+<main class="va-dash-main">
 
 
 
     <div class="va-dash-topbar vy-user-menu__dashboard-header">
-    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation">Menu</button>
+    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
 
 
         <div class="va-dash-search">
@@ -243,74 +243,15 @@ try {
 
     <!-- STATS -->
 
-    <div class="va-dash-stats">
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>
-            </div>
-
-            <h3>
-                Farmer Applications
-            </h3>
-
-            <div class="number">—</div>
-            <div class="description">Financing records are not connected yet</div>
-
-        </div>
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-money"/></svg>
-            </div>
-
-            <h3>
-                Active Financing
-            </h3>
-
-            <div class="number">—</div>
-            <div class="description">Financing records are not connected yet</div>
-
-        </div>
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg>
-            </div>
-
-            <h3>
-                Insurance
-            </h3>
-
-            <div class="number">—</div>
-            <div class="description">Insurance records are not connected yet</div>
-
-        </div>
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-bank"/></svg>
-            </div>
-
-            <h3>
-                Cooperatives
-            </h3>
-
-            <div class="number"><?= $verifiedCooperatives === null ? '—' : number_format((int)$verifiedCooperatives) ?></div>
-            <div class="description"><?= $verifiedCooperatives === null ? 'Partner data is unavailable' : 'Verified cooperatives on VAYUMA' ?></div>
-
-        </div>
-
-
-    </div>
+    <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+    <?php require_once __DIR__ . '/includes/components/ui_kit.php';
+            echo vayuma_stat_grid([
+                ['icon' => 'crops', 'label' => 'Farmer Applications', 'value' => null, 'hint' => 'Financing records are not connected yet'],
+                ['icon' => 'money', 'label' => 'Active Financing', 'value' => null, 'hint' => 'Financing records are not connected yet'],
+                ['icon' => 'checkmark', 'label' => 'Insurance', 'value' => null, 'hint' => 'Insurance records are not connected yet'],
+                ['icon' => 'bank', 'label' => 'Cooperatives', 'value' => $verifiedCooperatives === null ? null : number_format((int)$verifiedCooperatives), 'hint' => $verifiedCooperatives === null ? 'Partner data is unavailable' : 'Verified cooperatives on VAYUMA', 'href' => 'stakeholder_directory.php?role=cooperative'],
+            ], 'Finance summary'); ?>
+    <?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('financial_institution'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
 
     <!-- CONTENT -->

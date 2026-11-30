@@ -111,7 +111,7 @@ $locationLabel = $locationParts ? implode(", ", $locationParts) : "Your farm loc
 <html lang="en">
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Crop Calendar | VAYUMA TRIX</title>
 <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
@@ -226,7 +226,7 @@ $locationLabel = $locationParts ? implode(", ", $locationParts) : "Your farm loc
         <strong>Important:</strong> This is a general crop activity guide, not a live county-specific planting forecast. It does not yet use current weather records to calculate planting dates. Confirm timing with local extension officers and current weather information.
     </div>
 
-    <a href="farmer_dashboard.php" class="back-button">← Back to Farmer Dashboard</a>
+    <a href="farmer_dashboard.php" class="back-button"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Farmer Dashboard</a>
 </main>
 <script src="assets/js/vayuma-language.js" defer></script>
 </body>

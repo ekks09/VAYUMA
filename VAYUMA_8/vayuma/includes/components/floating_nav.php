@@ -1,0 +1,50 @@
+<?php
+/**
+ * VAYUMA — Floating bottom dock (mobile + tablet, hidden ≥1025px).
+ *
+ * A frosted-glass dock floating 14px from the screen edges and above the
+ * home-indicator safe area. Five primary destinations plus a "More" bottom
+ * sheet; the active route is an emerald pill. Labels are translated through
+ * the platform dictionary (English / Kiswahili / Sheng). Styling:
+ * frontend/css/brand-system.css §6; <main> reserves 96px + safe area so no
+ * content ever sits behind the dock (assets/css/vayuma-tokens.css §9).
+ *
+ * Hiding a link here is never authorisation — every destination enforces
+ * its own server-side role check.
+ */
+if (!function_exists('vayuma_floating_nav')) {
+    function vayuma_floating_nav(array $nav, string $current): string
+    {
+        $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+        $label = static fn(string $l): string => function_exists('vayuma_nav_label') ? vayuma_nav_label($l) : $l;
+        $tr = static function (string $key, string $english): string {
+            if (function_exists('t')) { $v = t($key); if ($v !== $key) return $v; }
+            return $english;
+        };
+        $icon = static fn(string $name): string => '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg#va-icon-' . $h(preg_replace('/[^a-z0-9-]/', '', $name)) . '"/></svg>';
+        $current = (string)strtok($current, '?');
+        $hasMore = !empty($nav['more']);
+
+        $out = '<nav class="m-nav vy-dock' . ($hasMore ? ' m-nav--six' : '') . '" aria-label="' . $h($tr('dock_primary', 'Primary')) . '">';
+        foreach ((array)($nav['primary'] ?? []) as $text => $item) {
+            [$href, $iconName] = $item;
+            $active = $current !== '' && $current === (string)strtok((string)$href, '?');
+            $out .= '<a href="' . $h($href) . '"' . ($active ? ' class="is-active" aria-current="page"' : '') . '>'
+                . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a>';
+        }
+        if ($hasMore) {
+            $out .= '<details class="m-sheet m-nav--more">'
+                . '<summary aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">' . $icon('more') . '<span>' . $h($tr('dock_more', 'More')) . '</span></summary>'
+                . '<div class="m-sheet--panel" role="region" aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">'
+                . '<div class="m-sheet--grab" aria-hidden="true"></div>'
+                . '<div class="m-sheet--head"><h3>' . $h($tr('dock_more_title', 'All services & tools')) . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'
+                . '<ul class="m-more-list">';
+            foreach ((array)$nav['more'] as $text => $item) {
+                [$href, $iconName] = $item;
+                $out .= '<li><a href="' . $h($href) . '">' . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a></li>';
+            }
+            $out .= '</ul></div></details>';
+        }
+        return $out . '</nav>';
+    }
+}

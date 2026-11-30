@@ -8,6 +8,7 @@
  * listings (no member identities); the personal rows are always user-scoped.
  * Any fault degrades to an empty card — dashboards never break.
  */
+require_once __DIR__ . '/../includes/escape.php';
 require_once __DIR__ . '/../includes/language.php';
 
 const VAYUMA_MARKET_PULSE_LIMIT = 5;

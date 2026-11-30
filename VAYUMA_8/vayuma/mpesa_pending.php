@@ -44,10 +44,10 @@ $isFailed = in_array($status, ['failed', 'cancelled'], true);
 $reference = trim((string)($order['transaction_reference'] ?? ''));
 ?>
 <!doctype html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Payment Status | VAYUMA TRIX</title>
   <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
   <link rel="stylesheet" href="frontend/css/components.css">

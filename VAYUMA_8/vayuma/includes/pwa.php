@@ -1,8 +1,10 @@
 <?php // Shared PWA metadata. Paths are relative to the application document root. ?>
 <link rel="manifest" href="manifest.json?v=brand-3">
 <link rel="icon" href="assets/images/brand/favicon.ico?v=brand-2" sizes="any">
+<link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/brand.css?v=1">
-<link rel="stylesheet" href="frontend/css/pwa-splash.css?v=3">
+<link rel="stylesheet" href="frontend/css/pwa-splash.css?v=4">
 <script>
 // VAYUMA branded initial loading experience (Step 5A). The surface is added
 // for every context (browser and installed app), paints as soon as the first
@@ -12,6 +14,13 @@
 // data and replaces no content; it is pointer-transparent until removed.
 (function () {
   var root = document.documentElement;
+  // Arm the staggered entrance (assets/js/vayuma-motion.js) before first
+  // paint so content never flashes; the safety timer guarantees nothing can
+  // stay hidden if the controller fails to load.
+  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    root.classList.add('vy-motion');
+    setTimeout(function () { root.classList.add('vy-motion-done'); }, 3000);
+  }
   if (root.classList.contains('va-pwa-loading')) return;
   root.classList.add('va-pwa-loading');
   var variant = root.getAttribute('data-va-boot') || 'generic';
@@ -41,27 +50,33 @@
   setTimeout(finish, 4000);
 })();
 </script>
-<meta name="theme-color" content="#087D42">
+<meta name="theme-color" content="#090D0B">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="VAYUMA TRIX">
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
 <link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
 <link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-2">
-<script src="frontend/js/pwa.js?v=install-4" defer></script>
+<script src="frontend/js/pwa.js?v=install-5" defer></script>
 <script src="frontend/js/shell-feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
 <script src="frontend/js/user-menu.js?v=1" defer></script>
 <script src="frontend/js/feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
 <script src="frontend/js/dashboard-sidebar-icons.js?v=1" defer></script>
+<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=4">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=6">
+<script src="assets/js/vayuma-motion.js?v=1" defer></script>
+<script src="frontend/js/page-loader.js?v=1" defer></script>
 <?php
 // The launcher is available to signed-in accounts. The full AI page mounts its own instance.
 if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'ai_advisor.php'):
     require_once __DIR__ . '/csrf.php';
 ?>
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="frontend/css/ai-chat.css?v=9">
-<script src="frontend/js/ai-chat.js?v=11" defer></script>
+<meta name="vayuma-ui-lang" content="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
+<link rel="stylesheet" href="frontend/css/ai-chat.css?v=11">
+<script src="frontend/js/ai-chat.js?v=13" defer></script>
 <?php endif; ?>

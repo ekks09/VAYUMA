@@ -20,7 +20,7 @@ header('Cache-Control: private, no-store, max-age=0');
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>VAYUMA TRIX</title>
     <meta name="theme-color" content="#087D42">
     <noscript><meta http-equiv="refresh" content="0; url=welcome.php"></noscript>

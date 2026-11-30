@@ -1,0 +1,454 @@
+/* =====================================================================
+   VAYUMA TRIX — Global design tokens & primitives
+   ---------------------------------------------------------------------
+   Loaded on every page from includes/pwa.php (the shared <head> partial
+   used by all 19 role dashboards), BEFORE the component layer
+   (frontend/css/brand-system.css). Everything visual reads from here:
+   colour, geometry, type, motion and the shared primitives that the
+   PHP ui_kit renders (media dissolve, ambient glow, inline thumbnails,
+   skeletons, grid-row accordions ([data-accordion-toggle] + .is-open),
+   toasts and the floating dock. Behaviour: assets/js/vayuma-motion.js.
+
+   Performance contract (mid-range Android, 3G/4G):
+     • no ambient/background animation — motion is limited to component
+       micro-interactions using transform + opacity only;
+     • backdrop-filter ONLY on floating layers (dock, sheets, toasts, HUD);
+     • every animation is disabled under prefers-reduced-motion.
+   ===================================================================== */
+
+/* ---------- Self-hosted fonts (cached by the service worker) -------- */
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 800; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); }
+
+/* ---------- 1. Tokens ----------------------------------------------- */
+html:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-base: #090D0B;
+  --bg-surface: #111814;
+  --bg-surface-elevated: #18221D;
+  --bg-surface-sunken: #0D130F;
+  --bg-glass: rgba(17, 24, 20, 0.74);
+  --glass-blur: blur(14px);
+
+  /* Accents */
+  --accent-emerald: #10B981;
+  --accent-emerald-strong: #059669;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+  --accent-emerald-ink: #03140D;
+  --accent-gold: #F59E0B;
+  --accent-gold-soft: rgba(245, 158, 11, 0.14);
+  --accent-gold-ink: #1F1300;
+  --accent-danger: #EF4444;
+  --accent-danger-soft: rgba(239, 68, 68, 0.14);
+  --accent-info: #60A5FA;
+  --accent-info-soft: rgba(96, 165, 250, 0.14);
+
+  /* Typography colours */
+  --text-primary: #F3F6F4;
+  --text-secondary: #9CAFA4;
+  --text-muted: #64786D;
+  --text-on-accent: #03140D;
+
+  /* Hairlines & catch-lights (directional edge light, not drop shadows) */
+  --edge: rgba(255, 255, 255, 0.08);
+  --edge-top: rgba(255, 255, 255, 0.16);
+  --edge-left: rgba(255, 255, 255, 0.12);
+  --edge-strong: rgba(255, 255, 255, 0.18);
+  --shadow-float: 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+
+  /* Concentric geometry */
+  --radius-outer: 22px;
+  --radius-inner: 14px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  /* Type */
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-tap: 120ms;
+  --dur-reveal: 420ms;
+  --dur-drawer: 280ms;
+
+  /* Layout */
+  --dock-height: 66px;
+  --dock-gap: 14px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* ---- Legacy token bridge: every older stylesheet that reads a
+     variable follows the dark system automatically. ---- */
+  --vy-forest-950: #06100B;
+  --vy-forest-900: #0B1510;
+  --vy-forest-800: #10B981;
+  --vy-forest-700: #34D399;
+  --vy-forest-600: #10B981;
+  --vy-forest-100: rgba(16, 185, 129, 0.16);
+  --vy-forest-50:  rgba(16, 185, 129, 0.10);
+  --vy-leaf-600:   #10B981;
+  --vy-leaf-100:   rgba(16, 185, 129, 0.14);
+  --vy-harvest-500:#F59E0B;
+  --vy-harvest-600:#D97706;
+  --vy-harvest-100:rgba(245, 158, 11, 0.14);
+  --vy-harvest-ink:#1F1300;
+  --vy-sky-600:    #60A5FA;
+  --vy-sky-100:    rgba(96, 165, 250, 0.14);
+  --vy-clay-600:   #EF4444;
+  --vy-clay-100:   rgba(239, 68, 68, 0.14);
+  --vy-ink-900:    #F3F6F4;
+  --vy-ink-700:    #D5DED9;
+  --vy-slate-600:  #9CAFA4;
+  --vy-mist-400:   #64786D;
+  --vy-line:       rgba(255, 255, 255, 0.08);
+  --vy-line-strong:rgba(255, 255, 255, 0.16);
+  --vy-canvas:     #090D0B;
+  --vy-surface:    #111814;
+  --vy-glass:        var(--bg-glass);
+  --vy-glass-strong: rgba(17, 24, 20, 0.9);
+  --vy-glass-border: var(--edge);
+  --vy-radius-sm: var(--radius-control);
+  --vy-radius:    var(--radius-inner);
+  --vy-radius-lg: var(--radius-outer);
+  --vy-radius-xl: var(--radius-outer);
+  --vy-shadow-1: none;
+  --vy-shadow-2: var(--shadow-float);
+  --vy-shadow-3: var(--shadow-float);
+  --vy-ease: var(--ease-spring);
+  --vy-hero: linear-gradient(135deg, #0F1A14 0%, #111814 55%, #0C1611 100%);
+
+  --va-primary: var(--accent-emerald);
+  --va-primary-hover: #34D399;
+  --va-primary-light: var(--accent-emerald-soft);
+  --va-secondary: #34D399;
+  --va-green: var(--accent-emerald);
+  --va-green-dark: #34D399;
+  --va-green-deep: #0B1510;
+  --va-green-hover: #34D399;
+  --va-green-light: var(--accent-emerald-soft);
+  --va-green-lighter: var(--accent-emerald-soft);
+  --va-green-tint: var(--accent-emerald-soft);
+  --va-accent: var(--accent-gold);
+  --va-accent-dark: #D97706;
+  --va-bg: var(--bg-base);
+  --va-surface: var(--bg-surface);
+  --va-surface-hover: var(--bg-surface-elevated);
+  --va-text-primary: var(--text-primary);
+  --va-text: var(--text-primary);
+  --va-text-secondary: var(--text-secondary);
+  --va-text-muted: var(--text-muted);
+  --va-text-inverse: var(--accent-emerald-ink);
+  --va-border: var(--edge);
+  --va-border-light: rgba(255, 255, 255, 0.06);
+  --va-border-focus: var(--accent-emerald);
+  --va-success: var(--accent-emerald);
+  --va-success-bg: var(--accent-emerald-soft);
+  --va-warning: var(--accent-gold);
+  --va-warning-bg: var(--accent-gold-soft);
+  --va-danger: var(--accent-danger);
+  --va-danger-bg: var(--accent-danger-soft);
+  --va-info: var(--accent-info);
+  --va-info-bg: var(--accent-info-soft);
+  --va-premium-gradient: var(--vy-hero);
+  --va-shadow-sm: none;
+  --va-shadow: none;
+  --va-shadow-lg: var(--shadow-float);
+  --va-shadow-premium: var(--shadow-float);
+  --va-radius-sm: var(--radius-control);
+  --va-radius: var(--radius-control);
+  --va-radius-md: var(--radius-inner);
+  --va-radius-lg: var(--radius-inner);
+  --va-radius-xl: var(--radius-outer);
+  --va-radius-full: var(--radius-pill);
+}
+
+/* ---------- 2. Base canvas & typography ----------------------------- */
+html { background: var(--bg-base); -webkit-text-size-adjust: 100%; }
+html body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+html body :is(h1, h2, h3, h4, h5, h6) { color: var(--text-primary); font-family: var(--font-sans); letter-spacing: -0.015em; }
+html body :is(p, li, dd, td, label, small) { color: inherit; }
+html body :is(input, select, textarea, button) { font-family: inherit; }
+html body ::selection { background: rgba(16, 185, 129, 0.35); color: #fff; }
+
+/* Tabular numerics everywhere numbers live (KES, countdowns, °C, %, acres). */
+html body :is(.vy-num, .vy-metric, .vy-temp, .vy-money, [data-num], time, td, .va-badge, .va-stat, .vy-stat__value, .vy-countdown, .m-priorities--num, .mw-now--temp, .mw-day, .fw-complete--pct) {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+html body :is(.vy-mono, code, kbd, samp, .vy-txn) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+/* Accessible focus ring on dark */
+html body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-emerald);
+  outline-offset: 2px;
+}
+
+/* ---------- 3. Surface primitives ----------------------------------- */
+/* Solid matte card with directional catch-light edge (glass is BANNED here). */
+.vy-surface,
+.vayuma-bento {
+  position: relative;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  border-radius: var(--radius-outer);
+}
+.vy-surface--inner { border-radius: var(--radius-inner); background: var(--bg-surface-elevated); }
+
+/* Frosted glass — floating layers only (dock, sheets, toasts, HUD pills). */
+.vy-glass {
+  background: var(--bg-glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vy-glass { background: rgba(17, 24, 20, 0.96); }
+}
+
+/* ---------- 4. Image-to-background integration ---------------------- */
+/* 4.1 Alpha-mask edge dissolution */
+.vayuma-media-host { position: relative; overflow: hidden; isolation: isolate; }
+.vayuma-media-dissolve {
+  position: absolute; top: 0; right: 0;
+  width: 62%; height: 100%;
+  pointer-events: none; z-index: 0;
+  background: transparent; /* masked edge must melt into the card, never show a seam */
+}
+.vayuma-media-dissolve img {
+  display: block;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  opacity: 0.72;
+  filter: brightness(0.88) contrast(1.06);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.45) 42%, black 100%), linear-gradient(to top, transparent 0%, black 28%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.45) 42%, black 100%), linear-gradient(to top, transparent 0%, black 28%);
+  mask-composite: intersect;
+}
+.vayuma-media-dissolve--top { width: 100%; height: 70%; }
+.vayuma-media-dissolve--top img {
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.5) 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.5) 55%, transparent 100%);
+}
+/* Typography safe-zone */
+.vayuma-safe-zone {
+  position: relative; z-index: 2;
+  max-width: 68%;
+  background: linear-gradient(90deg, var(--bg-surface) 48%, rgba(17, 24, 20, 0.65) 75%, transparent 100%);
+  margin: -2px; padding: 2px; /* scrim bleeds past text without shifting layout */
+}
+@media (max-width: 420px) { .vayuma-safe-zone { max-width: 78%; } }
+
+/* 4.2 Ambient colour bleed */
+.vayuma-ambient-glow { position: relative; }
+.vayuma-ambient-glow::before {
+  content: "";
+  position: absolute;
+  inset: -20% auto auto -10%;
+  width: 180px; height: 180px;
+  background: radial-gradient(circle, var(--glow-color, rgba(16, 185, 129, 0.16)) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 1;
+}
+.vayuma-ambient-glow--amber { --glow-color: rgba(245, 158, 11, 0.12); }
+.vayuma-ambient-glow--danger { --glow-color: rgba(239, 68, 68, 0.12); }
+
+/* 4.3 Inline typography thumbnails */
+.vayuma-inline-thumb {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-right: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: var(--bg-surface-elevated);
+}
+.vayuma-inline-thumb--sm { width: 26px; height: 26px; border-radius: 8px; margin-right: 8px; }
+
+/* 4.4 Progressive loading: reserved boxes + shimmer underneath */
+.vayuma-img-frame {
+  position: relative; overflow: hidden;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-inner);
+}
+.vayuma-img-frame > img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 300ms ease; }
+.vayuma-img-frame > img[data-loaded] { opacity: 1; }
+img.vy-img-fallback { object-fit: contain !important; background: #18221D; padding: 12%; opacity: 1 !important; }
+
+/* ---------- 5. Skeleton shimmer ------------------------------------- */
+.vayuma-skeleton {
+  display: block;
+  border-radius: var(--radius-inner);
+  background: linear-gradient(90deg, #111814 25%, #1A241E 50%, #111814 75%);
+  background-size: 200% 100%;
+  animation: vy-shimmer 1.3s linear infinite;
+  min-height: 14px;
+}
+.vayuma-skeleton--card { min-height: 132px; border-radius: var(--radius-outer); }
+.vayuma-skeleton--line { height: 12px; min-height: 0; border-radius: 6px; margin: 8px 0; }
+.vayuma-skeleton--pill { height: 72px; width: 64px; border-radius: var(--radius-inner); }
+@keyframes vy-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ---------- 6. Motion primitives ------------------------------------ */
+/* Spring tap feedback */
+.vy-tap,
+html body :is(.va-btn, .btn, .vayuma-bento--link, .vy-day, .vy-crop-pill, .vy-quick__item, .m-nav a, .m-nav summary, .vy-stat, .va-ws-card, .va-agenda--row, .m-priorities--row) {
+  transition: transform var(--dur-tap) var(--ease-spring), background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+.vy-tap:active,
+html body :is(.va-btn, .btn, .vayuma-bento--link, .vy-day, .vy-crop-pill, .vy-quick__item, .m-nav a, .m-nav summary, .vy-stat, .va-ws-card, .va-agenda--row, .m-priorities--row):active {
+  transform: scale(0.97);
+}
+
+/* Staggered bento entrance. `vy-motion` is set by the inline boot script in
+   includes/pwa.php (never under reduced motion) and `vy-motion-done` is a
+   hard safety net, so content can never stay hidden. */
+html.vy-motion:not(.vy-motion-done) :is([data-reveal], .va-main--content > :not(script, style, link, .va-toast, .va-netstatus, .m-nav, .m-sheet, aside, .va-sidebar, .va-dash-sidebar, .va-sidebar-overlay, dialog), .va-generic-main > :not(script, style, link, .m-nav, .m-sheet, aside, .va-sidebar, .va-dash-sidebar, .va-sidebar-overlay, dialog), .vayuma-bento-grid > *, .vy-stat-grid > *):not(.is-revealed):not(.is-shown) {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+html.vy-motion .is-revealed {
+  transition: opacity var(--dur-reveal) var(--ease-spring), transform var(--dur-reveal) var(--ease-spring);
+  transition-delay: calc(var(--stagger-index, 0) * 45ms);
+}
+
+/* Smooth grid-row accordion */
+.vayuma-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-drawer) var(--ease-spring), opacity var(--dur-drawer) var(--ease-spring);
+  opacity: 0;
+}
+.vayuma-accordion > .vayuma-accordion__inner { min-height: 0; overflow: hidden; }
+.vayuma-accordion.is-open { grid-template-rows: 1fr; opacity: 1; }
+:is(.vayuma-accordion-toggle, [data-accordion-toggle])[aria-expanded] .vy-chevron { transition: transform var(--dur-drawer) var(--ease-spring); }
+:is(.vayuma-accordion-toggle, [data-accordion-toggle])[aria-expanded="true"] .vy-chevron { transform: rotate(180deg); }
+
+/* Swap transition used when the checklist drawer content changes */
+.vy-swap-out { opacity: 0; transform: translate3d(0, 6px, 0); transition: opacity 140ms ease, transform 140ms ease; }
+.vy-swap-in { opacity: 1; transform: none; transition: opacity 240ms var(--ease-spring), transform 240ms var(--ease-spring); }
+
+/* ---------- 7. Toasts (floating → glass allowed) -------------------- */
+.vy-toast-stack {
+  position: fixed; z-index: 10050;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + var(--safe-bottom));
+  width: min(92vw, 420px);
+  display: grid; gap: 8px; pointer-events: none;
+}
+@media (min-width: 1025px) { .vy-toast-stack { bottom: 24px; } }
+.vy-toast {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-inner);
+  color: var(--text-primary);
+  font-size: 0.9rem; font-weight: 600;
+  background: var(--bg-glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  box-shadow: var(--shadow-float);
+  opacity: 0; transform: translate3d(0, 10px, 0) scale(0.98);
+  transition: opacity 220ms var(--ease-spring), transform 220ms var(--ease-spring);
+}
+.vy-toast.is-shown { opacity: 1; transform: none; }
+.vy-toast__dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; background: var(--accent-emerald); color: var(--accent-emerald-ink); }
+.vy-toast--warn .vy-toast__dot { background: var(--accent-gold); color: var(--accent-gold-ink); }
+.vy-toast--error .vy-toast__dot { background: var(--accent-danger); color: #fff; }
+
+/* ---------- 8. Status primitives ------------------------------------ */
+.vy-live-dot {
+  position: relative; display: inline-block; flex: 0 0 auto;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--live-color, var(--accent-emerald));
+}
+.vy-live-dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: inherit; opacity: 0.6;
+  animation: vy-pulse 2s var(--ease-spring) infinite;
+}
+.vy-live-dot--gold { --live-color: var(--accent-gold); }
+.vy-live-dot--danger { --live-color: var(--accent-danger); }
+.vy-live-dot--ok { --live-color: var(--accent-emerald); }
+.vy-live-dot--warn { --live-color: var(--accent-gold); }
+.vy-live-dot--muted { --live-color: var(--text-muted); }
+.vy-live-dot--muted::after { display: none; }
+
+/* Screen-reader-only text (visible labels stay short on mobile) */
+.vy-sr {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+@keyframes vy-pulse { 0% { transform: scale(1); opacity: 0.6; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+
+.vy-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 26px; padding: 0 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.01em;
+  background: var(--bg-surface-elevated); color: var(--text-secondary);
+  border: 1px solid var(--edge);
+  white-space: nowrap;
+}
+.vy-chip--ok { background: var(--accent-emerald-soft); color: #6EE7B7; border-color: rgba(16, 185, 129, 0.3); }
+.vy-chip--warn { background: var(--accent-gold-soft); color: #FCD34D; border-color: rgba(245, 158, 11, 0.3); }
+.vy-chip--danger { background: var(--accent-danger-soft); color: #FCA5A5; border-color: rgba(239, 68, 68, 0.3); }
+.vy-chip--info { background: var(--accent-info-soft); color: #BFDBFE; border-color: rgba(96, 165, 250, 0.3); }
+
+/* ---------- 9. Floating dock & safe areas --------------------------- */
+html body .va-page-main,
+html body main.shell,
+html body main.va-generic-main,
+html body main[id="va-main-content"] {
+  padding-bottom: calc(96px + var(--safe-bottom));
+}
+@media (min-width: 1025px) {
+  html body .va-page-main,
+  html body main.shell,
+  html body main.va-generic-main,
+  html body main[id="va-main-content"] { padding-bottom: 32px; }
+}
+
+/* ---------- 10. Reduced motion -------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .vy-live-dot::after { display: none; }
+}
+
+/* Inline SVG arrow used on every link/CTA. The self-hosted Latin font subset
+   has no U+2192, so a text arrow would depend on whatever system fallback the
+   phone ships; the SVG renders identically everywhere and inherits colour. */
+.vy-arrow { display: inline-block; flex: none; width: 14px; height: 14px; vertical-align: -2px; margin-inline-start: 4px; transition: transform 160ms cubic-bezier(.22, 1, .36, 1); }
+a:hover > .vy-arrow, button:hover > .vy-arrow, a:focus-visible > .vy-arrow { transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce) { .vy-arrow { transition: none; } a:hover > .vy-arrow, button:hover > .vy-arrow { transform: none; } }
+.vy-arrow--back { margin-inline-start: 0; margin-inline-end: 6px; }
+a:hover > .vy-arrow--back, a:focus-visible > .vy-arrow--back { transform: translateX(-2px); }
+@media (prefers-reduced-motion: reduce) { a:hover > .vy-arrow--back { transform: none; } }

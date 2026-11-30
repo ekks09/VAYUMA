@@ -6,7 +6,7 @@ $service=trim($_GET['service']??'VAYUMA Service');
 $role=strtolower(trim($_SESSION['role']??''));
 $dashboard=$role==='farmer'?'farmer_dashboard.php':($role==='buyer'?'buyer_dashboard.php':'dashboard.php');
 ?>
-<!doctype html><html lang="en"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, interactive-widget=resizes-content"><title><?=htmlspecialchars($service)?> | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
+<!doctype html><html lang="en"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?=htmlspecialchars($service)?> | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
 <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
@@ -41,5 +41,5 @@ $dashboard=$role==='farmer'?'farmer_dashboard.php':($role==='buyer'?'buyer_dashb
   .va-profile-full { grid-column: auto; }
 }
 </style></head><body>
-<?php vayuma_language_selector(); ?><header class="top"><div class="va-profile-brand">VAYUMA TRIX<small>AGRITECH INNOVATIONS KENYA</small></div><a class="va-profile-back" href="<?=$dashboard?>">← Dashboard</a></header><main class="wrap"><?php require __DIR__ . '/includes/workspace_back.php'; ?><div class="va-profile-card"><div class="icon">⚙️</div><h1><?=htmlspecialchars($service)?></h1><p>This navigation item is now active. The full <?=htmlspecialchars($service)?> integration is a later VAYUMA module.</p><div class="note"><strong>Coming next:</strong> connect the service to its live provider/API while keeping this page as its entry point.</div><a class="btn" href="<?=$dashboard?>">Return to Dashboard</a></div></main><script src="assets/js/vayuma-language.js" defer></script>
+<?php vayuma_language_selector(); ?><header class="top"><div class="va-profile-brand">VAYUMA TRIX<small>AGRITECH INNOVATIONS KENYA</small></div><a class="va-profile-back" href="<?=$dashboard?>"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Dashboard</a></header><main class="wrap"><?php require __DIR__ . '/includes/workspace_back.php'; ?><div class="va-profile-card"><div class="icon">⚙️</div><h1><?=htmlspecialchars($service)?></h1><p>This navigation item is now active. The full <?=htmlspecialchars($service)?> integration is a later VAYUMA module.</p><div class="note"><strong>Coming next:</strong> connect the service to its live provider/API while keeping this page as its entry point.</div><a class="btn" href="<?=$dashboard?>">Return to Dashboard</a></div></main><script src="assets/js/vayuma-language.js" defer></script>
 </body></html>

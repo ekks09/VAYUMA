@@ -49,10 +49,10 @@ $other_roles = [
 ];
 ?>
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="description" content="Get started on VAYUMA as a farmer or choose another role.">
     <title>Get Started | VAYUMA TRIX</title>
     <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
@@ -218,7 +218,7 @@ $other_roles = [
                             <h2><?= $hasCurrentRole && $currentRole !== 'farmer' ? 'Switch to a farmer account' : htmlspecialchars(t('role_farmer_question'), ENT_QUOTES, 'UTF-8') ?></h2>
                             <p>Plan, grow, monitor and sell your produce. Set-up takes about a minute: your name, National ID number, phone number, county, farm size and what you grow. No documents or uploads needed.</p>
                         </span>
-                        <span class="farmer-hero-cta"><?= $hasCurrentRole && $currentRole !== 'farmer' ? 'Switch to farmer' : 'Continue as a farmer' ?> <span aria-hidden="true">→</span></span>
+                        <span class="farmer-hero-cta"><?= $hasCurrentRole && $currentRole !== 'farmer' ? 'Switch to farmer' : 'Continue as a farmer' ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
                     </button>
                 </form>
                 <p class="farmer-hero-note">M-Pesa payouts and SMS alerts use the phone number on your account. Authorized staff can onboard farmers on behalf of others via <a href="onboarding.php">staff onboarding</a>.</p>
@@ -248,7 +248,7 @@ $other_roles = [
                             </div>
                         <?php endforeach; ?>
                         <div class="role-save-row">
-                            <button type="submit" class="role-save-btn">Save category and continue <span aria-hidden="true">→</span></button>
+                            <button type="submit" class="role-save-btn">Save category and continue <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
                             <span style="color:#69786e;font-size:13px;">A different category cannot be selected while a paid subscription is active.</span>
                         </div>
                     </form>

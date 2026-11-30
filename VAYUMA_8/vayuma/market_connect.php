@@ -4,6 +4,7 @@
  * Produce marketplace with search, category filters, and genuine listings.
  */
 session_start();
+require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 $simpleShellOnly = true;
 $showSidebarMenu = isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true;
@@ -77,7 +78,10 @@ $sql .= " ORDER BY " . $sortSql;
 
 /* Step 5C: real pagination — a COUNT for the true total, then one page of rows
    from the database. Filters never load the whole marketplace into memory. */
-$countSql = "SELECT COUNT(*) AS n FROM produce_listings pl WHERE pl.status = 'available'" . substr($sql, strpos($sql, "WHERE pl.status = 'available'"), strpos($sql, " ORDER BY") - strpos($sql, "WHERE pl.status = 'available'"));
+$whereStart = strpos($sql, "WHERE pl.status = 'available'");
+$whereEnd = strpos($sql, " ORDER BY");
+// The filters only reference pl.* columns, so the count needs no join.
+$countSql = "SELECT COUNT(*) AS n FROM produce_listings pl " . substr($sql, $whereStart, $whereEnd - $whereStart);
 $countStmt = $conn->prepare($countSql);
 if ($params) {
     $countStmt->bind_param($types, ...$params);
@@ -322,9 +326,9 @@ $navLinks = [
 
         <?php if ($totalPages > 1): ?>
         <nav class="va-d-flex va-gap-2 va-items-center va-mt-4" aria-label="Marketplace pages" style="flex-wrap:wrap;">
-          <?php if ($page > 1): ?><a class="va-btn va-btn--outline va-btn--sm" href="<?= $marketPageBase ?><?= strpos($marketPageBase, '?') === false ? '?' : '&amp;' ?>page=<?= $page - 1 ?>" rel="prev">← Previous</a><?php endif; ?>
+          <?php if ($page > 1): ?><a class="va-btn va-btn--outline va-btn--sm" href="<?= $marketPageBase ?><?= strpos($marketPageBase, '?') === false ? '?' : '&amp;' ?>page=<?= $page - 1 ?>" rel="prev"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</a><?php endif; ?>
           <span class="va-text-sm va-text-muted">Page <?= (int)$page ?> of <?= (int)$totalPages ?></span>
-          <?php if ($page < $totalPages): ?><a class="va-btn va-btn--outline va-btn--sm" href="<?= $marketPageBase ?><?= strpos($marketPageBase, '?') === false ? '?' : '&amp;' ?>page=<?= $page + 1 ?>" rel="next">Next →</a><?php endif; ?>
+          <?php if ($page < $totalPages): ?><a class="va-btn va-btn--outline va-btn--sm" href="<?= $marketPageBase ?><?= strpos($marketPageBase, '?') === false ? '?' : '&amp;' ?>page=<?= $page + 1 ?>" rel="next">Next <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><?php endif; ?>
         </nav>
         <?php endif; ?>
       </div>

@@ -14,9 +14,9 @@
 --   2. ai_answer_feedback.sql        — In-chat helpful/not-helpful ratings
 --                                      (optional; without it feedback stays
 --                                      session-only).
---   3. ai_chat_uploads.sql           — Farmer-attached crop photos for
---                                      vision-assisted advice (required for the
---                                      chat image attach button).
+--   3. ai_chat_uploads.sql           — Photos and documents attached in the
+--                                      AI chat (required for the chat attach
+--                                      button).
 --   4. farm_objectives.sql           — Season objectives tracker (farmer
 --                                      dashboard card).
 --   5. marketplace_bulletins.sql     — Admin/staff marketplace bulletins +
@@ -260,7 +260,7 @@ CREATE TABLE IF NOT EXISTS ai_answer_feedback (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ############################################################################
--- SECTION 3 of 6 — ai_chat_uploads.sql  (required for chat image attach)
+-- SECTION 3 of 6 — ai_chat_uploads.sql  (required for chat photo/document attach)
 -- Rollback: DROP TABLE ai_chat_uploads; (and delete the uploads/ai directory)
 -- ############################################################################
 
@@ -275,7 +275,7 @@ CREATE TABLE IF NOT EXISTS ai_chat_uploads (
   attachment_id CHAR(32) NOT NULL,
   user_id INT NOT NULL,
   stored_name VARCHAR(80) NOT NULL,
-  mime_type VARCHAR(40) NOT NULL,
+  mime_type VARCHAR(100) NOT NULL,
   size_bytes INT UNSIGNED NOT NULL,
   width_px INT UNSIGNED NULL,
   height_px INT UNSIGNED NULL,
@@ -286,6 +286,19 @@ CREATE TABLE IF NOT EXISTS ai_chat_uploads (
   KEY idx_ai_upload_user (user_id),
   CONSTRAINT fk_ai_upload_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Document attachments (PDF, Word, TXT, CSV, Markdown) arrived after this
+-- table was first created. The Word mime type is 71 characters, so widen
+-- mime_type on existing installs. Guarded and idempotent; widening a VARCHAR
+-- never truncates or rewrites existing values. Rollback: not needed (a wider
+-- column is backward compatible).
+SET @col_len := (SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ai_chat_uploads' AND COLUMN_NAME='mime_type');
+SET @stmt := IF(@col_len IS NOT NULL AND @col_len < 100,
+  'ALTER TABLE ai_chat_uploads MODIFY COLUMN mime_type VARCHAR(100) NOT NULL',
+  'SELECT 1');
+PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
+
 
 -- ############################################################################
 -- SECTION 4 of 6 — farm_objectives.sql  (season objectives tracker)

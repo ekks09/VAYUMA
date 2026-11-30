@@ -146,16 +146,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--va-green); }
 .va-notif-item.is-unread { border-left: 4px solid var(--va-green); }
 .va-notif-item--urgent { border-left-color: var(--va-gold); }
 
-/* ---------- chat composer additions (attach) ---------- */
-.vai-attach {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px; border-radius: 11px;
-  border: 1.5px solid var(--va-line); background: #fff; color: var(--va-muted);
-  cursor: pointer; flex: 0 0 auto;
-}
-.vai-attach:hover { color: var(--va-green-dark); border-color: var(--va-green); background: var(--va-green-tint); }
-.vai-attach-status { font-size: 0.78rem; color: var(--va-muted); margin: 4px 2px 0; min-height: 1em; }
-
 /* ---------- marketplace ---------- */
 .va-listing-card, .market-card { border-radius: 14px; border: 1px solid var(--va-line); background: #fff; box-shadow: 0 2px 10px rgba(23, 61, 42, 0.06); transition: box-shadow 0.12s ease, transform 0.12s ease; }
 .va-listing-card:hover, .market-card:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(23, 61, 42, 0.10); }

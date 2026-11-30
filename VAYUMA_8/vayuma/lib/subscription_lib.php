@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../includes/schema_guard.php';
+
 function subscription_plan_for_role(mysqli $conn, string $role, bool $lock = false): ?array
 {
     $stmt = $conn->prepare('SELECT * FROM subscription_plans WHERE role_key=? AND is_active=1 LIMIT 1' . ($lock ? ' FOR UPDATE' : ''));
@@ -13,9 +15,16 @@ function subscription_plan_for_role(mysqli $conn, string $role, bool $lock = fal
 
 function subscription_for_user(mysqli $conn, int $userId): ?array
 {
+    // Optional plan columns come from later migrations; fall back to their
+    // migration defaults so a partially migrated database never blocks access.
+    $planColumns = implode(', ', [
+        vayuma_schema_select($conn, 'subscription_plans', 'p', 'paystack_plan_code', 'NULL'),
+        vayuma_schema_select($conn, 'subscription_plans', 'p', 'billing_interval', "'monthly'", 'plan_billing_interval'),
+        vayuma_schema_select($conn, 'subscription_plans', 'p', 'currency', "'KES'"),
+        vayuma_schema_select($conn, 'subscription_plans', 'p', 'trial_days', "CASE WHEN p.plan_type='paid' THEN 30 ELSE 0 END"),
+    ]);
     $stmt = $conn->prepare(
-        'SELECT s.*, p.role_key, p.stakeholder_name, p.monthly_price, p.plan_type,
-                p.paystack_plan_code, p.billing_interval AS plan_billing_interval, p.currency, p.trial_days
+        'SELECT s.*, p.role_key, p.stakeholder_name, p.monthly_price, p.plan_type, ' . $planColumns . '
          FROM user_subscriptions s
          INNER JOIN subscription_plans p ON p.id=s.plan_id
          WHERE s.user_id=? LIMIT 1'
@@ -36,7 +45,11 @@ function subscription_for_user(mysqli $conn, int $userId): ?array
         $id = (int)$row['id'];
         if (!$conn->begin_transaction()) throw new RuntimeException('Subscription expiry transaction failed');
         try {
-            $lock = $conn->prepare('SELECT status, expires_at, grace_period_ends_at, trial_ends_at FROM user_subscriptions WHERE id=? FOR UPDATE');
+            $lockColumns = ['status', 'expires_at'];
+            foreach (['grace_period_ends_at', 'trial_ends_at'] as $optional) {
+                if (vayuma_schema_has_column($conn, 'user_subscriptions', $optional)) $lockColumns[] = $optional;
+            }
+            $lock = $conn->prepare('SELECT ' . implode(', ', $lockColumns) . ' FROM user_subscriptions WHERE id=? FOR UPDATE');
             if (!$lock) throw new RuntimeException('Subscription expiry lookup unavailable');
             $lock->bind_param('i', $id);
             if (!$lock->execute() || !($result = $lock->get_result())) throw new RuntimeException('Subscription expiry lookup unavailable');
@@ -54,11 +67,14 @@ function subscription_for_user(mysqli $conn, int $userId): ?array
                 if (!$update->execute() || $update->affected_rows !== 1) throw new RuntimeException('Subscription expiry update failed');
                 $update->close();
                 $reason = $observedStatus === 'active' ? 'Subscription period ended.' : 'Trial period ended.';
-                $history = $conn->prepare("INSERT INTO subscription_status_history (user_membership_id, old_status, new_status, reason, source) VALUES (?, ?, 'expired', ?, 'subscription_check')");
-                if (!$history) throw new RuntimeException('Subscription history unavailable');
-                $history->bind_param('iss', $id, $observedStatus, $reason);
-                if (!$history->execute()) throw new RuntimeException('Subscription expiry history failed');
-                $history->close();
+                // History is an audit trail; record it whenever the table exists.
+                if (vayuma_schema_has_table($conn, 'subscription_status_history')) {
+                    $history = $conn->prepare("INSERT INTO subscription_status_history (user_membership_id, old_status, new_status, reason, source) VALUES (?, ?, 'expired', ?, 'subscription_check')");
+                    if (!$history) throw new RuntimeException('Subscription history unavailable');
+                    $history->bind_param('iss', $id, $observedStatus, $reason);
+                    if (!$history->execute()) throw new RuntimeException('Subscription expiry history failed');
+                    $history->close();
+                }
                 $current['status'] = 'expired';
             }
             if (!$conn->commit()) throw new RuntimeException('Subscription expiry commit failed');
@@ -109,24 +125,35 @@ function ensure_user_subscription(mysqli $conn, int $userId, string $role): ?arr
         $interval = $plan['billing_interval'] ?? 'monthly';
         $approved = 0;
 
+        $has = static fn(string $column): bool => vayuma_schema_has_column($conn, 'user_subscriptions', $column);
         if ($current) {
-            $stmt = $conn->prepare(
-                'UPDATE user_subscriptions
-                 SET plan_id=?, status=CASE WHEN ?=\'payment_due\' AND has_used_trial=1 AND trial_ends_at>NOW() THEN \'trialing\' ELSE ? END, payment_provider=NULL, paystack_customer_code=NULL,
-                     paystack_subscription_code=NULL, expires_at=NULL, next_billing_date=NULL,
-                     billing_interval=?, negotiated_approved=?, updated_at=NOW()
-                 WHERE id=?'
-            );
+            $trialAware = $has('has_used_trial') && $has('trial_ends_at');
+            $set = ['plan_id=?', $trialAware
+                ? "status=CASE WHEN ?='payment_due' AND has_used_trial=1 AND trial_ends_at>NOW() THEN 'trialing' ELSE ? END"
+                : 'status=?', 'expires_at=NULL'];
+            $types = $trialAware ? 'iss' : 'is';
+            $values = $trialAware ? [$plan['id'], $status, $status] : [$plan['id'], $status];
+            foreach (['payment_provider', 'paystack_customer_code', 'paystack_subscription_code', 'next_billing_date'] as $column) {
+                if ($has($column)) $set[] = $column . '=NULL';
+            }
+            if ($has('billing_interval')) { $set[] = 'billing_interval=?'; $types .= 's'; $values[] = $interval; }
+            if ($has('negotiated_approved')) { $set[] = 'negotiated_approved=?'; $types .= 'i'; $values[] = $approved; }
+            if ($has('updated_at')) $set[] = 'updated_at=NOW()';
+            $types .= 'i'; $values[] = (int)$current['id'];
+            $stmt = $conn->prepare('UPDATE user_subscriptions SET ' . implode(', ', $set) . ' WHERE id=?');
             if (!$stmt) throw new RuntimeException('Subscription update unavailable');
-            $stmt->bind_param('isssii', $plan['id'], $status, $status, $interval, $approved, $current['id']);
+            $stmt->bind_param($types, ...$values);
         } else {
+            $columns = ['user_id', 'plan_id', 'status'];
+            $types = 'iis';
+            $values = [$userId, $plan['id'], $status];
+            if ($has('billing_interval')) { $columns[] = 'billing_interval'; $types .= 's'; $values[] = $interval; }
+            if ($has('negotiated_approved')) { $columns[] = 'negotiated_approved'; $types .= 'i'; $values[] = $approved; }
             $stmt = $conn->prepare(
-                'INSERT INTO user_subscriptions
-                 (user_id, plan_id, status, billing_interval, negotiated_approved)
-                 VALUES (?,?,?,?,?)'
+                'INSERT INTO user_subscriptions (' . implode(', ', $columns) . ') VALUES (' . implode(',', array_fill(0, count($columns), '?')) . ')'
             );
             if (!$stmt) throw new RuntimeException('Subscription creation unavailable');
-            $stmt->bind_param('iissi', $userId, $plan['id'], $status, $interval, $approved);
+            $stmt->bind_param($types, ...$values);
         }
         if (!$stmt->execute()) throw new RuntimeException('Subscription save failed');
         $stmt->close();
@@ -184,6 +211,7 @@ function subscription_status_label(string $status): string
 
 function paystack_subscription_plan_code(mysqli $conn, string $role): ?string
 {
+    if (!vayuma_schema_has_column($conn, 'subscription_plans', 'paystack_plan_code')) return null;
     $stmt = $conn->prepare('SELECT paystack_plan_code FROM subscription_plans WHERE role_key=? AND is_active=1 LIMIT 1');
     $stmt->bind_param('s', $role);
     $stmt->execute();

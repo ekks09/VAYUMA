@@ -6,8 +6,10 @@
   'use strict';
   if (window.__vayumaLanguageInitialized) return;
   window.__vayumaLanguageInitialized = true;
-  const swLink = document.querySelector('.va-language-selector a[lang="sw"]');
-  const language = swLink && swLink.classList.contains('active') ? 'sw' : (document.documentElement.lang || 'en');
+  // Kiswahili and Sheng both use the Kiswahili interface dictionary here;
+  // Sheng-specific strings are rendered server-side through t().
+  const activeLink = document.querySelector('.va-language-selector a.active');
+  const language = activeLink ? (activeLink.getAttribute('lang') === 'sw' ? 'sw' : 'en') : (document.documentElement.lang || 'en');
   document.documentElement.lang = language;
   if (language !== 'sw') return;
 

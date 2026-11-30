@@ -9,7 +9,7 @@ $platformHomeUrl = vayuma_platform_home_route();
 $error = $_SESSION['register_error'] ?? '';
 unset($_SESSION['register_error']);
 $registerPhone = is_string($_SESSION['register_phone'] ?? null) ? $_SESSION['register_phone'] : ''; unset($_SESSION['register_phone']);
-if ($current_language === 'sw') {
+if (vayuma_lang_is_sw()) {
     $registerErrorTranslations = [
         'Your session expired. Refresh the form and try again.' => 'Muda wa kikao chako umekwisha. Pakia upya fomu na ujaribu tena.',
         'Please fill in all required fields.' => 'Tafadhali jaza sehemu zote zinazohitajika.',
@@ -29,7 +29,7 @@ if ($current_language === 'sw') {
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
@@ -129,7 +129,7 @@ if ($current_language === 'sw') {
                 <?php endif; ?>
 
 
-                <?php if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1'): ?><p><a class="auth-claim-link" data-claim-source="phone" href="claim_account.php"><?= htmlspecialchars($current_language === 'sw' ? 'Umesajiliwa na mfanyakazi? Unganisha akaunti yako ya mkulima' : 'Onboarded by staff? Claim your farmer account', ENT_QUOTES, 'UTF-8') ?></a></p><?php endif; ?>
+                <?php if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1'): ?><p><a class="auth-claim-link" data-claim-source="phone" href="claim_account.php"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Umesajiliwa na mfanyakazi? Unganisha akaunti yako ya mkulima' : 'Onboarded by staff? Claim your farmer account', ENT_QUOTES, 'UTF-8') ?></a></p><?php endif; ?>
                 <form
                     action="auth/register_process.php"
                     method="POST"
@@ -361,7 +361,7 @@ if ($current_language === 'sw') {
                         <?= htmlspecialchars(t('start_free'), ENT_QUOTES, 'UTF-8') ?>
 
                         <span>
-                            →
+ <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                         </span>
 
                     </button>

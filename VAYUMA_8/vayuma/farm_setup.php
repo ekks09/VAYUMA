@@ -133,11 +133,11 @@ $stepIndex = ['identity' => 1, 'location' => 2, 'baseline' => 3, 'review' => 4][
 $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['crop_name'], array_filter($crops, static fn($c) => (int)$c['is_primary'] !== 1));
 ?>
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Farm Setup | VAYUMA TRIX</title>
     <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <link rel="stylesheet" href="frontend/css/components.css">
@@ -197,7 +197,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
             <?php if ($idRecorded === true): ?>
                 <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></span> National ID recorded</div>
             <?php elseif ($idRecorded === false): ?>
-                <a class="fs-chip fs-chip--todo" href="profile_setup.php">Add your National ID <span aria-hidden="true">→</span></a>
+                <a class="fs-chip fs-chip--todo" href="profile_setup.php">Add your National ID <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             <?php endif; ?>
             <?php if ($progress['review_done']): ?>
                 <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></span> Farm details complete</div>
@@ -218,10 +218,10 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
 
         <?php if ($progress['review_done'] || $farms): ?>
             <a class="fs-btn fs-btn--primary fs-btn--full" href="farm_setup.php?step=<?= $progress['review_done'] ? 'welcome' : ($progress['current_step'] !== 'welcome' ? htmlspecialchars($progress['current_step']) : 'identity') ?>&start=1">
-                <?= $progress['review_done'] ? 'Manage your farms below' : 'Continue setup' ?> <span aria-hidden="true">→</span>
+                <?= $progress['review_done'] ? 'Manage your farms below' : 'Continue setup' ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
         <?php else: ?>
-            <a class="fs-btn fs-btn--primary fs-btn--full" href="farm_setup.php?step=identity&start=1">Start setup <span aria-hidden="true">→</span></a>
+            <a class="fs-btn fs-btn--primary fs-btn--full" href="farm_setup.php?step=identity&start=1">Start setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         <?php endif; ?>
 
         <?php if ($farms): ?>
@@ -300,7 +300,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php">Back</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and continue <span aria-hidden="true">→</span></button>
+                <button type="submit" class="fs-btn fs-btn--primary">Save and continue <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>
         </form>
     </section>
@@ -371,7 +371,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=identity&farm_id=<?= (int)$farmId ?>">Back</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and continue <span aria-hidden="true">→</span></button>
+                <button type="submit" class="fs-btn fs-btn--primary">Save and continue <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>
         </form>
     </section>
@@ -462,7 +462,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=location&farm_id=<?= (int)$farmId ?>">Back</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and review <span aria-hidden="true">→</span></button>
+                <button type="submit" class="fs-btn fs-btn--primary">Save and review <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>
         </form>
     </section>

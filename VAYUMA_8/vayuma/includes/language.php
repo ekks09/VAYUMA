@@ -1,13 +1,15 @@
 <?php
 /**
- * VAYUMA TRIX bilingual language service.
+ * VAYUMA TRIX language service — English, Kiswahili and Sheng.
  * Add future Kenyan languages by extending the supported list and dictionaries.
+ * Sheng resolves per key: Sheng → Kiswahili → English, so a missing Sheng
+ * string never breaks a page.
  */
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$supported_languages = ['en', 'sw'];
+$supported_languages = ['en', 'sw', 'sheng'];
 if (!isset($_SESSION['vayuma_language']) || !in_array($_SESSION['vayuma_language'], $supported_languages, true)) {
     $_SESSION['vayuma_language'] = 'en';
 }
@@ -308,9 +310,41 @@ $translations['sw'] += [
  'member_sign_in' => 'INGIA KAMA MWANACHAMA', 'password_recovery_unavailable' => 'Kurejesha nenosiri hakupatikani kwa sasa.', 'or' => 'AU',
 ];
 
+require __DIR__ . '/lang_ui.php';
+
 function t(string $key): string {
     global $translations, $current_language;
+    if ($current_language === 'sheng') {
+        return $translations['sheng'][$key] ?? $translations['sw'][$key] ?? $translations['en'][$key] ?? $key;
+    }
     return $translations[$current_language][$key] ?? $translations['en'][$key] ?? $key;
+}
+
+/** True for every Kiswahili-based register (Kiswahili and Sheng). Pages with
+ * inline bilingual copy use this so Sheng readers get Kiswahili, not English. */
+function vayuma_lang_is_sw(): bool {
+    global $current_language;
+    return in_array($current_language ?? 'en', ['sw', 'sheng'], true);
+}
+
+/** Valid BCP-47 value for <html lang> (Sheng has no registered subtag). */
+function vayuma_html_lang(): string {
+    global $current_language;
+    return vayuma_lang_is_sw() ? 'sw' : 'en';
+}
+
+/** Translate a navigation label defined in includes/workspace_nav.php. */
+/** Time-of-day greeting in Nairobi time, through the dictionary (en/sw/sheng). */
+function vayuma_greeting(): string {
+    $hour = (int)(new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('G');
+    $key = $hour < 12 ? 'greet_morning' : ($hour < 17 ? 'greet_afternoon' : 'greet_evening');
+    $text = t($key);
+    return $text === $key ? 'Good day' : $text;
+}
+
+function vayuma_nav_label(string $label): string {
+    $translated = t('nav:' . $label);
+    return $translated === 'nav:' . $label ? $label : $translated;
 }
 
 function vayuma_language_url(string $language): string {
@@ -373,7 +407,8 @@ function vayuma_language_selector(): void {
         <span><?= htmlspecialchars(t('language'), ENT_QUOTES, 'UTF-8') ?>:</span>
         <a href="<?= htmlspecialchars(vayuma_language_url('en'), ENT_QUOTES, 'UTF-8') ?>" lang="en" hreflang="en" class="<?= $current_language === 'en' ? 'active' : '' ?>"<?= $current_language === 'en' ? ' aria-current="true"' : '' ?>>English</a>
         <a href="<?= htmlspecialchars(vayuma_language_url('sw'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" class="<?= $current_language === 'sw' ? 'active' : '' ?>"<?= $current_language === 'sw' ? ' aria-current="true"' : '' ?>>Kiswahili</a>
+        <a href="<?= htmlspecialchars(vayuma_language_url('sheng'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" data-lang="sheng" class="<?= $current_language === 'sheng' ? 'active' : '' ?>"<?= $current_language === 'sheng' ? ' aria-current="true"' : '' ?>>Sheng</a>
     </nav>
-    <script src="assets/js/vayuma-language.js?v=language-2" defer></script>
+    <script src="assets/js/vayuma-language.js?v=language-3" defer></script>
     <?php
 }

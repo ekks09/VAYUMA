@@ -110,7 +110,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="fw-empty">
           <h3>No farms registered yet</h3>
           <p>Register your first farm to unlock VAYUMA's farm tools — it takes about three minutes and saves at every step.</p>
-          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Register your first farm →</a>
+          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Register your first farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
       <?php else: ?>
         <div class="fw-section--head va-mb-4">
@@ -126,7 +126,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <article class="fw-farmcard">
             <div class="fw-farmcard--head">
               <strong><?= htmlspecialchars((string)$f['farm_name'], ENT_QUOTES, 'UTF-8') ?></strong>
-              <a class="fw-more" style="font-size:13px;font-weight:700;color:var(--va-primary);text-decoration:none;" href="farm.php?id=<?= $fid ?>">Open →</a>
+              <a class="fw-more" style="font-size:13px;font-weight:700;color:var(--va-primary);text-decoration:none;" href="farm.php?id=<?= $fid ?>">Open <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
             <p class="fw-farmcard--meta">
               <?= $f['farm_size'] !== null ? htmlspecialchars(rtrim(rtrim((string)$f['farm_size'], '0'), '.') . ' ' . (string)$f['farm_size_unit'], ENT_QUOTES, 'UTF-8') . ' · ' : '' ?>

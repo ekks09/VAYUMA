@@ -58,7 +58,7 @@ function vayuma_knowledge_score(array $record, array $keywords, string $cropName
     return $score;
 }
 
-function vayuma_knowledge_search($conn, string $query, int $limit = 10, ?string $category = null, ?string $status = null): array
+function vayuma_knowledge_search($conn, string $query, int $limit = 10, ?string $category = null, ?string $status = null, string $cropName = ''): array
 {
     $keywords = preg_split('/[\s,]+/u', mb_strtolower(trim($query))) ?: [];
     $keywords = array_slice(array_filter($keywords, static fn($k) => mb_strlen($k) >= 2), 0, 12);
@@ -76,7 +76,7 @@ function vayuma_knowledge_search($conn, string $query, int $limit = 10, ?string 
     $stmt->close();
     $scored = [];
     foreach ($rows as $record) {
-        $score = vayuma_knowledge_score($record, $keywords, $crop);
+        $score = vayuma_knowledge_score($record, $keywords, $cropName);
         if ($query === '' || $score > 0) $scored[] = ['score' => $score * 100 - vayuma_knowledge_status_rank($record['verification_status']), 'record' => $record];
     }
     usort($scored, static fn($a, $b) => $b['score'] <=> $a['score']);

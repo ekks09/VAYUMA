@@ -105,7 +105,7 @@ function vayuma_activation_checklist_render(array $steps): string
         $ob[] = '      <span class="va-act--label">' . $label . '</span>';
         if (!$done) {
             $cta = $highlight ? t('join_new_cta') : '';
-            $ob[] = '      <a class="va-act--link" href="' . $url . '">' . ($cta !== '' ? htmlspecialchars($cta, ENT_QUOTES, 'UTF-8') . ' ' : '') . '<span aria-hidden="true">→</span></a>';
+            $ob[] = '      <a class="va-act--link" href="' . $url . '">' . ($cta !== '' ? htmlspecialchars($cta, ENT_QUOTES, 'UTF-8') . ' ' : '') . '<svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>';
         }
         $ob[] = '    </li>';
     }

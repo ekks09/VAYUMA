@@ -37,7 +37,7 @@ try {
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 
@@ -147,8 +147,13 @@ try {
                 >
                 <?php /* Step 5C: suggestions come from THIS farmer's real crop records only —
                          a listing stays a commercial record; no crop state is changed by it. */
-                $enterpriseStmt = $conn->prepare('SELECT DISTINCT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? ORDER BY fc.crop_name LIMIT 50');
                 $enterpriseOptions = [];
+                try {
+                    $enterpriseStmt = $conn->prepare('SELECT DISTINCT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? ORDER BY fc.crop_name LIMIT 50');
+                } catch (Throwable $e) {
+                    // Suggestions are optional; the form works without the farm records.
+                    $enterpriseStmt = false;
+                }
                 if ($enterpriseStmt) {
                     $enterpriseUserId = (int)($_SESSION['user_id'] ?? 0);
                     $enterpriseStmt->bind_param('i', $enterpriseUserId);
@@ -366,7 +371,7 @@ try {
             class="back-button"
         >
 
-            ← Back to Market Connect
+            <svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Market Connect
 
         </a>
 

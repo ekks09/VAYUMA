@@ -8,8 +8,9 @@ test('stakeholder metrics and payment card describe their actual scope',()=>{
  const page=read('stakeholder_dashboard_core.php');
  assert.match(page,/Your offers \(all statuses\)/);
  assert.match(page,/Verified profiles in other roles/);
- assert.match(page,/<h3>Marketplace orders<\/h3>/);
- assert.doesNotMatch(page,/<h3>Payments<\/h3>/);
+ // Cards render through vayuma_bento_card (includes/components/ui_kit.php), which emits the title as an <h3>.
+ assert.match(page,/<h3>Marketplace orders<\/h3>|'title' => 'Marketplace orders'/);
+ assert.doesNotMatch(page,/<h3>Payments<\/h3>|'title' => 'Payments'/);
 });
 test('offer fields and directory filters have accessible names',()=>{
  const page=read('stakeholder_offers.php');

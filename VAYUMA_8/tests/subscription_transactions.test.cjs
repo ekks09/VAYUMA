@@ -15,7 +15,7 @@ test('plan type transitions update each membership, audit changes and refuse act
 });
 test('expiry locks and rechecks renewal; expiry and history roll back together on failure',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vayuma-expiry-'));
- try {const source=fs.readFileSync(path.join(root,'lib/subscription_lib.php'),'utf8').replaceAll('mysqli $conn','$conn'); const lib=path.join(dir,'lib.php');fs.writeFileSync(lib,source);
+ try {const source=fs.readFileSync(path.join(root,'lib/subscription_lib.php'),'utf8').replaceAll('mysqli $conn','$conn'); fs.mkdirSync(path.join(dir,'lib'));fs.mkdirSync(path.join(dir,'includes'));fs.copyFileSync(path.join(root,'includes/schema_guard.php'),path.join(dir,'includes/schema_guard.php'));const lib=path.join(dir,'lib/subscription_lib.php');fs.writeFileSync(lib,source);
  const code=`require ${JSON.stringify(lib)};
  class R {private $r;function __construct($r){$this->r=$r;}function fetch_assoc(){return $this->r;}}
  class S {public $affected_rows=1;private $sql;function __construct($s){$this->sql=$s;}function bind_param($t,&...$a){}function execute(){if(strpos($this->sql,'UPDATE user_subscriptions')===0)$GLOBALS['writes']++;if(strpos($this->sql,'INSERT INTO subscription_status_history')===0){$GLOBALS['hist']++;if($GLOBALS['mode']==='fail')throw new RuntimeException('failed');}return true;}function get_result(){if(strpos($this->sql,'FOR UPDATE')!==false)return new R(['status'=>'active','expires_at'=>$GLOBALS['mode']==='renew'?'2999-01-01 00:00:00':'2000-01-01 00:00:00','grace_period_ends_at'=>null]);return new R(['id'=>3,'status'=>'active','expires_at'=>'2000-01-01 00:00:00','grace_period_ends_at'=>null,'billing_interval'=>'monthly','plan_billing_interval'=>'monthly']);}function close(){}}

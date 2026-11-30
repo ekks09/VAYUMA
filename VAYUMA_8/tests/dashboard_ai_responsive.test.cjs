@@ -1,8 +1,10 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../vayuma'), read=f=>fs.readFileSync(path.join(root,f),'utf8');
 test('free banner stacks with full-width copy and wrapping actions on mobile',()=>{
- const s=read('includes/subscription_banner.php');
- assert.match(s,/@media \(max-width: 767px\)/);assert.match(s,/flex-direction: column; align-items: stretch; gap: 12px/);assert.match(s,/flex-wrap: wrap/);
+ // The banner renders through the UI kit; its responsive rules live in the component layer.
+ const s=read('includes/subscription_banner.php'), css=read('frontend/css/brand-system.css');
+ assert.match(s,/vayuma_trial_banner\(/);
+ assert.match(css,/@media \(max-width: 767px\) \{\s*\.vy-trial \{ flex-wrap: wrap;/);assert.match(css,/\.vy-trial__actions \{ width: 100%; flex-wrap: wrap; \}/);
 });
 test('responsive navigation retains staff entry in profile menu and compact workspace actions',()=>{
  const css=read('frontend/css/user-menu.css'), menu=read('includes/header_user_menu.php'), layout=read('assets/css/dashboard-layout.css'),page=read('extension_dashboard.php');
@@ -12,5 +14,6 @@ test('responsive navigation retains staff entry in profile menu and compact work
 test('AI capacity is raised while retaining atomic daily and session limits',()=>{
  const api=read('ai_chat_api.php'), helper=read('includes/nvidia_advisor.php'), js=read('frontend/js/ai-chat.js');
  assert.match(api,/count\(\$_SESSION\['ai_requests'\]\) >= 1000/);assert.match(helper,/request_count<10000/);assert.match(api,/mb_strlen\(\$question\) > 8000/);assert.match(js,/maxlength="8000"/);assert.match(helper,/'max_tokens'=>2048/);
- assert.ok(js.indexOf('class="vai-prompts"')<js.indexOf('class="vai-form"'));assert.doesNotMatch(js,/class="vai-context"/);
+ // Conversation (welcome chips render inside the stream) sits above the composer; no legacy vai- markup remains.
+ assert.ok(js.indexOf('id="vy-chat-stream"')>-1&&js.indexOf('id="vy-chat-stream"')<js.indexOf('class="vy-composer-pill"'));assert.doesNotMatch(js,/class="vai-/);
 });

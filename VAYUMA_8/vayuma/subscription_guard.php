@@ -4,6 +4,12 @@
  *
  * Enforcement is enabled by default. Set SUBSCRIPTION_ENFORCEMENT=0 only for
  * local development before the subscription migrations have been applied.
+ *
+ * Failure policy: optional columns from migrations that have not been
+ * applied are handled inside subscription_lib (schema-tolerant queries), so
+ * a missing migration no longer blocks anyone. A genuine database fault still
+ * fails CLOSED — access is never granted when it cannot be verified — but
+ * the member sees a branded page with retry instead of a bare 503 message.
  */
 
 require_once __DIR__ . '/config/db.php';
@@ -26,8 +32,9 @@ if (
         );
     } catch (Throwable $exception) {
         error_log('Subscription access check unavailable: ' . $exception->getMessage());
-        http_response_code(503);
-        exit('Subscription access is temporarily unavailable. Please try again later.');
+        require_once __DIR__ . '/includes/access_unavailable.php';
+        vayuma_render_access_unavailable();
+        exit;
     }
 
     require_once __DIR__ . '/includes/role_routes.php';

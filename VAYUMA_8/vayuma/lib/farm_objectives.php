@@ -4,6 +4,7 @@
  * Farmer-owned, self-reported objectives. Every query is user-scoped;
  * progress is whatever the farmer entered — never estimated.
  */
+require_once __DIR__ . '/../includes/escape.php';
 require_once __DIR__ . '/../includes/language.php';
 
 function vayuma_objectives_list(mysqli $conn, int $userId, int $limit = 6): array

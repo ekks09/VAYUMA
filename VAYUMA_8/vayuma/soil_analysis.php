@@ -114,7 +114,7 @@ function soilOptionSelected(string $option, string $saved): string {
             href="<?= htmlspecialchars(vayuma_dashboard_return_route(), ENT_QUOTES, 'UTF-8') ?>"
             class="back"
         >
-            ← Back to Dashboard
+            <svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Dashboard
         </a>
 
     </div>
@@ -155,7 +155,7 @@ function soilOptionSelected(string $option, string $saved): string {
         </h2>
 
 
-        <p><a href="soil_records.php">Save or view laboratory test history →</a> · <a href="stakeholder_directory.php?role=extension_officer">Find an extension officer →</a></p>
+        <p><a href="soil_records.php">Save or view laboratory test history <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a> · <a href="stakeholder_directory.php?role=extension_officer">Find an extension officer <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
         <form id="soilForm">
 
 

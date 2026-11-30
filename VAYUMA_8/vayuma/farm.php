@@ -85,7 +85,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="fw-empty">
           <h3>Farm not found on your account</h3>
           <p>This farm does not exist, or it belongs to a different account. Open one of your own farms from My Farms.</p>
-          <a class="va-btn va-btn--primary" href="my_farms.php">Go to My Farms →</a>
+          <a class="va-btn va-btn--primary" href="my_farms.php">Go to My Farms <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
       <?php else: ?>
         <header class="fw-header va-mb-4">
@@ -135,7 +135,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <section class="fw-detail-section">
           <h2>Crops &amp; enterprises (<?= count($crops) ?>) <a href="crops_enterprises.php?farm_id=<?= (int)$farm['id'] ?>">Manage</a></h2>
           <?php if (!$crops): ?>
-            <p class="va-text-muted va-text-sm" style="margin:0;">No enterprises recorded on this farm yet. <a href="crops_enterprises.php?farm_id=<?= (int)$farm['id'] ?>&add=1" style="color:var(--va-primary);font-weight:700;text-decoration:none;">Add what you grow →</a></p>
+            <p class="va-text-muted va-text-sm" style="margin:0;">No enterprises recorded on this farm yet. <a href="crops_enterprises.php?farm_id=<?= (int)$farm['id'] ?>&add=1" style="color:var(--va-primary);font-weight:700;text-decoration:none;">Add what you grow <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
           <?php else: ?>
           <div class="fw-entlist">
             <?php foreach ($crops as $c): ?>
@@ -167,7 +167,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <li class="<?= $item['done'] ? 'is-done' : 'is-todo' ?>">
                 <span class="fw-dot" aria-hidden="true"><?= $item['done'] ? '<svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg>' : '!' ?></span>
                 <span><?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?></span>
-                <?php if (!$item['done']): ?><a href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>">Complete →</a><?php endif; ?>
+                <?php if (!$item['done']): ?><a href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>">Complete <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><?php endif; ?>
               </li>
               <?php endforeach; ?>
             </ul>

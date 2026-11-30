@@ -19,7 +19,7 @@ $countyOptions[]='Marsabit';$countyOptions=array_values(array_unique($countyOpti
 $error=$_SESSION['profile_error']??'';unset($_SESSION['profile_error']);
 function eh($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
 ?>
-<!doctype html><html lang="en"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, interactive-widget=resizes-content"><title>Extension Officer Profile | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
+<!doctype html><html lang="en"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title>Extension Officer Profile | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
 <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
@@ -65,4 +65,4 @@ function eh($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
 <div><label class="va-profile-label-field" for="extension-experience_years">Years of experience</label><input id="extension-experience_years" class="va-profile-input" type="number" name="experience_years" min="0" max="60" value="<?=eh($profile['years_experience']??'')?>"></div>
 <div><label class="va-profile-label-field" for="extension-coverage_area">Service coverage / areas served</label><input id="extension-coverage_area" class="va-profile-input" name="coverage_area" maxlength="255" value="<?=eh($profile['coverage_area']??'')?>" placeholder="Counties, sub-counties or wards served"></div>
 <div class="field full"><label class="va-profile-label-field" for="extension-bio">Professional bio and farmer support offered</label><textarea id="extension-bio" class="va-profile-input" name="bio" maxlength="5000" placeholder="Describe your experience, advisory topics, field support and preferred contact approach."><?=eh($profile['bio']??'')?></textarea><p class="hint">Farmers can request extension support separately from veterinary services. Farming activity is optional.</p></div>
-</div><button class="btn" type="submit">Save extension profile &rarr;</button></form></section></main><script src="assets/js/vayuma-language.js" defer></script></body></html>
+</div><button class="btn" type="submit">Save extension profile <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></section></main><script src="assets/js/vayuma-language.js" defer></script></body></html>

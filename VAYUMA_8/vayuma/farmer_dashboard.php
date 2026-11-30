@@ -3,6 +3,7 @@
  * VAYUMA — Farmer Dashboard (clean design).
  */
 session_start();
+require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 $simpleShellOnly = true;
 $showSidebarMenu = true;
@@ -129,7 +130,9 @@ if (!$dbFailed && $farmId > 0) {
         elseif ($st === 'due_today') $priorities['due_today'][] = $a;
         elseif ($st === 'due_soon' || ($st === 'scheduled' && $a['scheduled_date'] <= date('Y-m-d', strtotime('+7 days')))) $priorities['upcoming'][] = $a;
     }
-    if ($selectedFarm) $dashWeather = vayuma_weather_for_farm($conn, $selectedFarm);
+    // Cache-only: the page never waits on the upstream provider. The agro
+    // module refreshes itself asynchronously within a 3-second budget.
+    if ($selectedFarm) $dashWeather = vayuma_weather_for_farm($conn, $selectedFarm, ['cache_only' => true]);
     $unread = vayuma_notifications_unread_count($conn, $userId);
         $recsStmt = $conn->prepare('SELECT id, title, body, suggested_action, basis, confidence FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 2');
     if ($recsStmt) {
@@ -174,17 +177,8 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <a href="profile.php?return_to=farmer_dashboard.php">Settings</a>
       </nav>
 
-      <?php echo render_subscription_banner($conn, $userId);
-      $vayumaActivation = vayuma_activation_steps($conn, $userId, (string)($_SESSION['role'] ?? 'farmer'));
-      if ($vayumaActivation && !$vayumaActivation['all_done']) {
-          echo vayuma_activation_checklist_render($vayumaActivation['steps']);
-      }
-      vayuma_trial_reminders_sync($conn, $userId);
-      vayuma_ai_evaluator_sync($conn, $userId, (string)($_SESSION['role'] ?? 'farmer'));
-      vayuma_ai_marketplace_signals($conn, $userId); ?>
-
       <header class="fw-header va-mb-4">
-        <h1 class="fw-greet">Good day, <?= htmlspecialchars($greetName, ENT_QUOTES, 'UTF-8') ?></h1>
+        <h1 class="fw-greet"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($greetName, ENT_QUOTES, 'UTF-8') ?></h1>
         <p class="fw-greet-sub">This is your farm workspace. Your farms, what you grow, and the VAYUMA services for your account — all in one place.</p>
         <div class="fw-headerrow">
           <?php if (count($farms) > 1): ?>
@@ -204,11 +198,51 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           </a>
           <a class="va-btn va-btn--outline va-btn--sm" href="farm_setup.php?step=identity&intent=new">+ Add another farm</a>
         </div>
+        <nav class="vy-quick" aria-label="Quick links">
+          <a class="vy-quick__item" href="my_farms.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/></svg></span><span>My farms</span></a>
+          <a class="vy-quick__item" href="calendar.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></span><span>Calendar</span></a>
+          <a class="vy-quick__item" href="add_produce.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span>List produce</span></a>
+          <a class="vy-quick__item" href="market_connect.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/></svg></span><span>Marketplace</span></a>
+          <a class="vy-quick__item" href="weather.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/></svg></span><span>Weather</span></a>
+        </nav>
       </header>
+      <?php /* ---- Flagship: agro-weather hero + crop calendar (real records only) ---- */
+      require_once __DIR__ . '/lib/farm_agro.php';
+      $agroHtml = '';
+      if (!$dbFailed) {
+          try {
+              if ($selectedFarm) {
+                  $agroWeather = vayuma_agro_weather($conn, $selectedFarm, ['network' => false]);
+                  $agroModel = vayuma_agro_model($conn, $userId, $selectedFarm, $crops, $agroWeather,
+                      isset($_GET['crop']) ? (int)$_GET['crop'] : null,
+                      isset($_GET['day']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$_GET['day']) ? (string)$_GET['day'] : null);
+                  if ($agroModel) $agroHtml = vayuma_agro_render($agroModel, ['csrf' => (string)$_SESSION['vayuma_csrf_token']]);
+              }
+              // No farm yet: the existing "register your farm" card below owns that state.
+          } catch (Throwable $e) {
+              error_log('VAYUMA farmer agro module unavailable: ' . get_class($e));
+              $agroHtml = '';
+          }
+      }
+      if ($agroHtml !== ''): ?>
+      <link rel="stylesheet" href="assets/css/farmer-agro.css?v=3">
+      <?= $agroHtml ?>
+      <script src="assets/js/farmer-agro.js?v=1" defer></script>
+      <?php endif; ?>
+
+      <?php echo render_subscription_banner($conn, $userId);
+      $vayumaActivation = vayuma_activation_steps($conn, $userId, (string)($_SESSION['role'] ?? 'farmer'));
+      if ($vayumaActivation && !$vayumaActivation['all_done']) {
+          echo vayuma_activation_checklist_render($vayumaActivation['steps']);
+      }
+      vayuma_trial_reminders_sync($conn, $userId);
+      vayuma_ai_evaluator_sync($conn, $userId, (string)($_SESSION['role'] ?? 'farmer'));
+      vayuma_ai_marketplace_signals($conn, $userId); ?>
+
 
       <?php if (!$dbFailed && $farms): ?>
       <?php /* ---- Today's farm priorities (real calendar state) ---- */ ?>
-      <div class="m-sec"><h2>Today on the farm</h2><a href="calendar.php">Calendar →</a></div>
+      <div class="m-sec"><h2>Today on the farm</h2><a href="calendar.php">Calendar <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
       <div class="m-priorities">
         <?php $priorityTotal = count($priorities['due_today']) + count($priorities['overdue']) + count($priorities['upcoming']); ?>
         <?php if ($priorityTotal === 0): ?>
@@ -249,7 +283,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       usort($agendaRows, static fn($a, $b) => strcmp((string)$a['scheduled_date'], (string)$b['scheduled_date']));
       $agendaRows = array_slice($agendaRows, 0, 6);
       ?>
-      <div class="m-sec"><h2>Working plan — next 7 days</h2><a href="calendar.php">Open calendar →</a></div>
+      <div class="m-sec"><h2>Working plan — next 7 days</h2><a href="calendar.php">Open calendar <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
       <?php if (!$agendaRows): ?>
         <div class="m-priorities"><p class="va-text-sm va-text-muted" style="margin:0;">No scheduled activities in the next 7 days for this farm. Use Plan activities on the calendar to build the week from verified rules.</p></div>
       <?php else: ?>
@@ -268,7 +302,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       <?php endif; ?>
 
       <?php /* ---- Weather snapshot (real forecast; precision labelled) ---- */ ?>
-      <div class="m-sec"><h2>Weather for planning</h2><a href="weather.php">Full forecast →</a></div>
+      <div class="m-sec"><h2>Weather for planning</h2><a href="weather.php">Full forecast <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
       <?php if ($hereWeather && in_array($hereWeather['status'] ?? '', ['ok', 'stale'], true)): ?>
         <div class="m-weather m-weather--v2">
           <div class="mw-now">
@@ -377,7 +411,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
       <?php /* ---- Contextual intelligence preview (real recommendations) ---- */ ?>
       <?php if ($dashRecs): ?>
-      <div class="m-sec"><h2>For your attention</h2><a href="intelligence.php">All suggestions →</a></div>
+      <div class="m-sec"><h2>For your attention</h2><a href="intelligence.php">All suggestions <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
       <div style="display:grid;gap:10px;">
         <?php foreach ($dashRecs as $dashRec): ?>
           <div class="m-intel-card">
@@ -397,7 +431,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
       <?php if (!$dbFailed): ?>
       <?php /* ---- Recent notifications (real account notifications) ---- */ ?>
-      <div class="m-sec"><h2>Recent notifications</h2><a href="notifications.php">Notification centre →</a></div>
+      <div class="m-sec"><h2>Recent notifications</h2><a href="notifications.php">Notification centre <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
       <div class="m-priorities">
         <?php if ($recentNotifications): ?>
           <?php foreach ($recentNotifications as $rn): ?>
@@ -420,7 +454,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <div class="fw-empty va-mb-6">
           <h3>Welcome — start by registering your farm</h3>
           <p>Your farm record powers VAYUMA's guidance, planning and market tools. Setup takes about three minutes and saves at every step, so you can come back anytime.</p>
-          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Start farm setup →</a>
+          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Start farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
       <?php else: ?>
 
@@ -432,7 +466,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
               <strong style="color:#173D2A;">Finish setting up your farm</strong>
               <p class="va-section--sub" style="margin:4px 0 0;">Your progress is saved — continue where you left off.</p>
             </div>
-            <a href="farm_setup.php" class="va-btn va-btn--primary va-btn--sm">Continue farm setup →</a>
+            <a href="farm_setup.php" class="va-btn va-btn--primary va-btn--sm">Continue farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </div>
         </div>
         <?php endif; ?>
@@ -444,7 +478,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
               <h2><?= htmlspecialchars((string)$selectedFarm['farm_name'], ENT_QUOTES, 'UTF-8') ?></h2>
               <p><?= count($farms) > 1 ? 'Selected farm' : 'Your farm' ?> — open it for the full profile.</p>
             </div>
-            <a class="fw-more" href="farm.php?id=<?= $farmId ?>">Open farm →</a>
+            <a class="fw-more" href="farm.php?id=<?= $farmId ?>">Open farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </div>
           <div class="fw-focus">
             <dl class="fw-focus--grid">
@@ -477,7 +511,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
               <li class="<?= $item['done'] ? 'is-done' : 'is-todo' ?>">
                 <span class="fw-dot" aria-hidden="true"><?= $item['done'] ? '<svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg>' : '!' ?></span>
                 <span><?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?></span>
-                <?php if (!$item['done']): ?><a href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>">Complete →</a><?php endif; ?>
+                <?php if (!$item['done']): ?><a href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>">Complete <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><?php endif; ?>
               </li>
               <?php endforeach; ?>
             </ul>
@@ -487,7 +521,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
         <?php if (count($farms) > 1): ?>
         <section class="fw-section">
-          <div class="fw-section--head"><div><h2>All my farms</h2></div><a class="fw-more" href="my_farms.php">Manage farms →</a></div>
+          <div class="fw-section--head"><div><h2>All my farms</h2></div><a class="fw-more" href="my_farms.php">Manage farms <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
           <div class="fw-farmgrid">
             <?php foreach ($farms as $f): ?>
             <a class="fw-farmcard" href="farmer_dashboard.php?farm_id=<?= (int)$f['id'] ?>">
@@ -508,13 +542,13 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <section class="fw-section">
           <div class="fw-section--head">
             <div><h2>Enterprises on <?= htmlspecialchars((string)$selectedFarm['farm_name'], ENT_QUOTES, 'UTF-8') ?></h2><p>From your farm records — nothing is estimated here.</p></div>
-            <a class="fw-more" href="crops_enterprises.php?farm_id=<?= $farmId ?>">Manage →</a>
+            <a class="fw-more" href="crops_enterprises.php?farm_id=<?= $farmId ?>">Manage <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </div>
           <?php if (!$crops): ?>
             <div class="fw-empty">
               <h3>No enterprises recorded yet</h3>
               <p>Add your main crop or livestock so recommendations and market matching fit what you actually grow.</p>
-              <a class="va-btn va-btn--primary va-btn--sm" href="crops_enterprises.php?farm_id=<?= $farmId ?>&add=1">Add an enterprise →</a>
+              <a class="va-btn va-btn--primary va-btn--sm" href="crops_enterprises.php?farm_id=<?= $farmId ?>&add=1">Add an enterprise <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
           <?php else: ?>
           <div class="fw-entlist">
@@ -533,7 +567,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
               <span class="fw-ent--side"><?= (int)$c['is_primary'] === 1 ? '<span class="fw-tag">Main</span>' : '' ?><?= vayuma_workspace_status_chip($cropStatus['label'], $cropStatus['tone']) ?></span>
             </div>
             <?php endforeach; ?>
-            <?php if (count($crops) > 6): ?><a class="fw-more" style="font-size:13px;font-weight:700;color:var(--va-primary);text-decoration:none;" href="crops_enterprises.php?farm_id=<?= $farmId ?>">View all <?= count($crops) ?> enterprises →</a><?php endif; ?>
+            <?php if (count($crops) > 6): ?><a class="fw-more" style="font-size:13px;font-weight:700;color:var(--va-primary);text-decoration:none;" href="crops_enterprises.php?farm_id=<?= $farmId ?>">View all <?= count($crops) ?> enterprises <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><?php endif; ?>
           </div>
           <?php endif; ?>
         </section>
@@ -557,7 +591,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <section class="fw-section">
           <div class="fw-section--head">
             <div><h2>Recent farm activity</h2><p>Records of real changes you made to your farms.</p></div>
-            <a class="fw-more" href="help_support.php#coming">What's coming →</a>
+            <a class="fw-more" href="help_support.php#coming">What's coming <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </div>
           <?php if (!$activities): ?>
             <div class="fw-empty">
@@ -582,7 +616,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <section class="fw-section">
           <div class="fw-section--head">
             <div><h2>Marketplace activity</h2><p>Your real listings and buyer requests — nothing estimated.</p></div>
-            <a class="fw-more" href="my_produce.php">Manage listings →</a>
+            <a class="fw-more" href="my_produce.php">Manage listings <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </div>
           <?= vayuma_workspace_summary_row([
               vayuma_workspace_summary_card('marketplace', 'Active listings', $marketSummary['listings'] !== null ? (string)$marketSummary['listings'] : '—', 'my_produce.php', $marketSummary['listings'] === null ? 'Listings count unavailable right now' : 'Produce currently marked available'),
@@ -596,7 +630,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       <section class="farmer-services-note va-mb-6" aria-label="Service availability">
         <strong>More ways to get help</strong>
         <p>Voice support and SMS / USSD are not available yet. You can use VAYUMA TRIX AI Support when enabled.</p>
-        <a href="feature_access.php?feature=ai">Open the text assistant →</a>
+        <a href="feature_access.php?feature=ai">Open the text assistant <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       </section>
 
       <!-- Produce Category Tabs (real listing counts) -->

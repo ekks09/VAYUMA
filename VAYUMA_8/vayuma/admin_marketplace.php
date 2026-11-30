@@ -8,6 +8,7 @@
  */
 session_start();
 header('Cache-Control: no-store');
+require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/language.php';

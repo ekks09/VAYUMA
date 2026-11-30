@@ -1,5 +1,5 @@
 /* Only the offline document and explicitly listed public files may be cached. */
-const CACHE = 'vayuma-public-v30';
+const CACHE = 'vayuma-public-v34';
 const ROOT = new URL('./', self.registration.scope);
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
@@ -34,6 +34,8 @@ const PUBLIC_FILES = new Map([
   ['frontend/js/shell-feedback.js', 'javascript'],
   ['frontend/js/ai-chat.js', 'javascript'],
   ['frontend/css/elevate.css', 'text/css'],
+  ['frontend/css/brand-system.css', 'text/css'],
+  ['frontend/js/page-loader.js', 'javascript'],
   ['assets/js/onboarding-workspace.js', 'javascript'],
   ['frontend/css/onboarding.css', 'text/css'],
   ['frontend/js/profile-photo.js', 'javascript'],
@@ -70,7 +72,29 @@ const PUBLIC_FILES = new Map([
   ['frontend/css/farm-workspace.css', 'text/css'],
   ['frontend/css/farm-calendar.css', 'text/css'],
   ['frontend/css/mobile-app.css', 'text/css'],
-  ['frontend/js/farm-workspace.js', 'javascript']
+  ['frontend/js/farm-workspace.js', 'javascript'],
+  // Global design system: tokens, motion, self-hosted fonts, botanical fallback.
+  ['assets/css/vayuma-tokens.css', 'text/css'],
+  ['assets/js/vayuma-motion.js', 'javascript'],
+  ['assets/fonts/plus-jakarta-sans-latin-400-normal.woff2', 'font/woff2'],
+  ['assets/fonts/plus-jakarta-sans-latin-600-normal.woff2', 'font/woff2'],
+  ['assets/fonts/plus-jakarta-sans-latin-700-normal.woff2', 'font/woff2'],
+  ['assets/fonts/plus-jakarta-sans-latin-800-normal.woff2', 'font/woff2'],
+  ['assets/fonts/jetbrains-mono-latin-500-normal.woff2', 'font/woff2'],
+  ['assets/images/agro/botanical.svg', 'image/svg+xml'],
+  // Farmer agro-weather & crop calendar module.
+  ['assets/css/farmer-agro.css', 'text/css'],
+  ['assets/js/farmer-agro.js', 'javascript'],
+  ['assets/images/agro/hero-highland-weather.webp', 'image/webp'],
+  ['assets/images/agro/hero-highland-weather.jpg', 'image/jpeg'],
+  ['assets/images/agro/crop-banana.webp', 'image/webp'],
+  ['assets/images/agro/crop-beans.webp', 'image/webp'],
+  ['assets/images/agro/crop-coffee.webp', 'image/webp'],
+  ['assets/images/agro/crop-kale.webp', 'image/webp'],
+  ['assets/images/agro/crop-maize.webp', 'image/webp'],
+  ['assets/images/agro/crop-potato.webp', 'image/webp'],
+  ['assets/images/agro/crop-tea.webp', 'image/webp'],
+  ['assets/images/agro/crop-tomato.webp', 'image/webp']
 ].map(([path, type]) => [new URL(path, ROOT).pathname, type]));
 
 self.addEventListener('install', event => {
