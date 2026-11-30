@@ -167,6 +167,26 @@ if (!vayuma_reserve_ai_request($conn, (int)$_SESSION['user_id'])) respond(503,['
 $sessionRole = is_string($_SESSION['role'] ?? null) ? $_SESSION['role'] : '';
 require_once __DIR__ . '/includes/ai_navigation.php';
 $navigationLinks = vayuma_ai_navigation_links($question, $sessionRole, $language);
+/* Phase 7 Milestone 7.2: role-aware server context for general questions.
+   Farmers who shared farm details stay on the established farm-question path
+   (unchanged); every other question gets the member's own permission-aware,
+   contact-free account summary so answers are grounded without any
+   cross-tenant data. All database reads happen before the session closes. */
+$farmDetailsShared = ($context['Crop'] ?? '') !== '' || ($context['Growth stage'] ?? '') !== ''
+    || ($context['Location'] ?? '') !== ''
+    || isset($context['User-entered laboratory report (not independently verified)'])
+    || isset($context['Weather forecast']);
+$vayumaRoleContext = '';
+if (!($sessionRole === 'farmer' && $farmDetailsShared)) {
+    require_once __DIR__ . '/lib/ai/context.php';
+    $roleContextPack = vayuma_ai_context_for($conn, (int)$_SESSION['user_id'], $sessionRole);
+    if ($roleContextPack['ok'] && is_string($roleContextPack['text']) && $roleContextPack['text'] !== '') {
+        $vayumaRoleContext = $roleContextPack['text'];
+        $contextUsed[] = 'Your VAYUMA account summary (role-aware; contact details excluded): included';
+    } else {
+        $contextUsed[] = 'Your VAYUMA account summary: unavailable';
+    }
+}
 // Reserve a random response identifier for authenticated feedback; it carries no user data.
 $messageId = bin2hex(random_bytes(16));
 $ids = $_SESSION['ai_feedback_ids'] ?? []; if (!is_array($ids)) $ids=[];
@@ -180,6 +200,9 @@ session_write_close();
    during network I/O. */
 require_once __DIR__ . '/lib/ai/provider.php';
 $providerEvidence = vayuma_nvidia_minimized_evidence($context, $language);
+if ($vayumaRoleContext !== '') {
+    $providerEvidence = rtrim($providerEvidence) . "\n" . $vayumaRoleContext;
+}
 $payload = vayuma_nvidia_payload($model, $question, $language, $providerEvidence, $history, $sessionRole, $mode);
 $chatResult = vayuma_ai_complete($conn, 'chat', [
     'messages' => is_array($payload['messages'] ?? null) ? $payload['messages'] : [],

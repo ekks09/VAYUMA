@@ -215,26 +215,26 @@ function vayuma_ai_recommendation($conn, int $userId, int $farmId, ?int $cropId,
     $weather = vayuma_weather_for_farm($conn, $context['farm']);
     $contextPack = vayuma_ai_context_pack($context, $weather);
 
-    $requestRef = bin2hex(random_bytes(16));
     $payload = vayuma_ai_rag_payload($model, $question, $language, $contextPack, $records);
-    $ch = curl_init((string)$config['api_url']);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey],
-        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
-        CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => (int)$config['timeout'],
+    /* Phase 7 Milestone 7.2: the interpretation call goes through the provider
+       abstraction (metadata-only logging, circuit breaker, retry policy).
+       Retrieval above and the strict parse below are unchanged — the curated
+       knowledge base remains the source of truth the model must cite. */
+    require_once __DIR__ . '/ai/provider.php';
+    $providerResult = vayuma_ai_complete($conn, 'recommendation_interpret', [
+        'messages' => is_array($payload['messages'] ?? null) ? $payload['messages'] : [],
+        'temperature' => isset($payload['temperature']) ? (float)$payload['temperature'] : null,
+        'max_tokens' => isset($payload['max_tokens']) ? (int)$payload['max_tokens'] : null,
+        'user_id' => $userId,
     ]);
-    $response = curl_exec($ch);
-    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    $result = is_string($response) && strlen($response) <= 200000 ? json_decode($response, true) : null;
-    $choice = $result['choices'][0] ?? null;
-    $answer = ($status >= 200 && $status < 300 && is_array($choice) && ($choice['finish_reason'] ?? '') === 'stop' && is_string($choice['message']['content'] ?? null)) ? trim($choice['message']['content']) : '';
+    $answer = ($providerResult['ok'] && is_string($providerResult['text'])) ? trim($providerResult['text']) : '';
     if ($answer === '') {
-        error_log('VAYUMA farm AI advisor unavailable. HTTP status ' . $status);
+        error_log('VAYUMA farm AI advisor unavailable. Status: ' . $providerResult['status']);
         return ['ok' => false, 'message' => 'The AI advisor could not answer just now. Please try again later.'];
     }
+    // Correlate the saved recommendation with its ai_request_log row.
+    $requestRef = is_string($providerResult['request_ref']) && $providerResult['request_ref'] !== ''
+        ? $providerResult['request_ref'] : bin2hex(random_bytes(16));
 
     $parsed = vayuma_ai_parse_recommendation($answer, $records);
     if ($parsed === null) {

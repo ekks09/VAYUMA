@@ -579,6 +579,22 @@ $installSrcS = file_get_contents($appRoot . '/VAYUMA_MASTER_INSTALL.md');
 check('install doc lists the AI migrations (19 and 20)', strpos($installSrcS, 'ai_intelligence_core.sql') !== false && strpos($installSrcS, 'ai_answer_feedback.sql') !== false);
 
 
+echo "\n== Part T: Phase 7 Stage C follow-through — conversational generalisation (7.2) ==\n";
+$advisorSrcT = file_get_contents($appRoot . '/lib/ai_advisor.php');
+check('drawer ask routes through the provider abstraction', strpos($advisorSrcT, 'vayuma_ai_complete(') !== false && strpos($advisorSrcT, "'recommendation_interpret'") !== false && strpos($advisorSrcT, 'curl_init((string)') === false);
+check('advisor keeps deterministic retrieval and strict validation', strpos($advisorSrcT, 'vayuma_knowledge_for_crop') !== false && strpos($advisorSrcT, 'vayuma_ai_parse_recommendation') !== false && strpos($advisorSrcT, 'vayuma_ai_rag_payload') !== false);
+check('saved recommendation correlates with its metadata log row', strpos($advisorSrcT, "['request_ref']") !== false && strpos($advisorSrcT, 'ai_request_ref') !== false);
+check('advisor quota gate stays in place', strpos($advisorSrcT, 'vayuma_reserve_ai_request') !== false);
+$chatSrcT = file_get_contents($appRoot . '/ai_chat_api.php');
+check('chat grounds general questions with the role-aware context engine', strpos($chatSrcT, 'lib/ai/context.php') !== false && strpos($chatSrcT, 'vayuma_ai_context_for(') !== false);
+check('farmers sharing farm details keep the established farm-question path', strpos($chatSrcT, '$farmDetailsShared') !== false && strpos($chatSrcT, "=== 'farmer'") !== false);
+check('role context disclosure is honest in both states', strpos($chatSrcT, 'contact details excluded): included') !== false && strpos($chatSrcT, 'account summary: unavailable') !== false);
+check('role context reaches the model through the evidence channel', strpos($chatSrcT, 'rtrim($providerEvidence)') !== false);
+check('context engine only ever sees the session member id', strpos($chatSrcT, 'vayuma_ai_context_for(') !== false && strpos($chatSrcT, '(int)$_SESSION[') !== false);
+check('no endpoint keeps a direct model HTTP call', strpos($chatSrcT, 'curl_init') === false && strpos($advisorSrcT, 'curl_init') === false);
+check('provider tasks in use cover chat and recommendation interpretation', substr_count($chatSrcT, "'chat'") >= 1 && substr_count($advisorSrcT, "'recommendation_interpret'") >= 1);
+
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);
