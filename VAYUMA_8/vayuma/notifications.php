@@ -53,7 +53,7 @@ try {
 } catch (Throwable $prefsReadError) {
     $vayumaPrefs = []; // migration not applied: form still renders, saving explains why
 }
-$validTypes = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change'];
+$validTypes = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'ai_alert'];
 if (!in_array($category, $validTypes, true)) $category = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_read') {
@@ -67,12 +67,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_
 
 $notifications = vayuma_notifications_list($conn, $userId, 60, false);
 $unread = vayuma_notifications_unread_count($conn, $userId);
-$counts = ['activities' => 0, 'weather' => 0, 'recommendations' => 0, 'subscription' => 0];
+$counts = ['activities' => 0, 'weather' => 0, 'recommendations' => 0, 'subscription' => 0, 'ai' => 0];
 foreach ($notifications as $notification) {
     if (str_starts_with((string)$notification['type'], 'activity_')) $counts['activities']++;
     elseif ($notification['type'] === 'weather_warning') $counts['weather']++;
     elseif (in_array($notification['type'], ['recommendation_new', 'schedule_change'], true)) $counts['recommendations']++;
     elseif (in_array($notification['type'], ['trial_ending', 'trial_ended'], true)) $counts['subscription']++;
+    elseif ($notification['type'] === 'ai_alert') $counts['ai']++;
 }
 $visible = array_values(array_filter($notifications, static function ($notification) use ($category) {
     if ($category === '') return true;
@@ -88,6 +89,7 @@ function vayuma_notif_group(string $type): string
     if ($type === 'trial_ending' || $type === 'trial_ended') return 'Subscription';
     if ($type === 'setup_complete') return t('notif_group_setup');
     if ($type === 'daily_checklist' || $type === 'agenda_reminder') return t('notif_group_plan');
+    if ($type === 'ai_alert') return t('aip_notif_group');
     return 'Recommendations';
 }
 
@@ -142,6 +144,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <a class="m-chip <?= $category === 'weather_warning' ? 'is-active' : '' ?>" href="notifications.php?type=weather_warning">Weather (<?= (int)$counts['weather'] ?>)</a>
         <a class="m-chip <?= $category === 'recommendation_new' ? 'is-active' : '' ?>" href="notifications.php?type=recommendation_new">Recommendations (<?= (int)$counts['recommendations'] ?>)</a>
         <a class="m-chip <?= $category === 'trial_ending' ? 'is-active' : '' ?>" href="notifications.php?type=trial_ending">Subscription (<?= (int)($counts['subscription'] ?? 0) ?>)</a>
+        <a class="m-chip <?= $category === 'ai_alert' ? 'is-active' : '' ?>" href="notifications.php?type=ai_alert"><?= h(t('aip_notif_group')) ?> (<?= (int)$counts['ai'] ?>)</a>
       </div>
 
       <?php if ($unread && $category === ''): ?>
@@ -163,7 +166,10 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <p><?= h((string)$notification['body']) ?></p>
                 <p class="va-text-xs" style="margin-top:4px;">
                   <?= h(vayuma_notif_group((string)$notification['type'])) ?>
-                  <?php if ($notification['farm_id'] && $notification['activity_id']): ?>
+                  <?php $notifAction = (string)($notification['action_url'] ?? ''); ?>
+                  <?php if ($notifAction !== '' && preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $notifAction)): ?>
+                    · <a href="<?= h($notifAction) ?>"><?= h(t('aip_open_suggestion')) ?></a>
+                  <?php elseif ($notification['farm_id'] && $notification['activity_id']): ?>
                     · <a href="<?= h('calendar.php?view=day&date=' . date('Y-m-d') . '&activity=' . (int)$notification['activity_id']) ?>">View activity</a>
                   <?php elseif ($notification['recommendation_id']): ?>
                     · <a href="intelligence.php#insights">View recommendation</a>

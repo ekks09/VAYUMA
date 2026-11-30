@@ -41,6 +41,7 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 22. `database/migrations/farm_daily_plan.sql` (farm setup column hardening, notification types for setup/checklist/agenda reminders, and the personalised daily checklist tables; idempotent — required for Today's checklist)
 22. `database/migrations/farm_objectives.sql` (Phase 7 UX — farmer-owned season objectives tracker)
 23. `database/migrations/marketplace_bulletins.sql` (Phase 7 UX — admin/staff marketplace bulletins + farmer alerts)
+24. `database/migrations/2026_11_ai_preferences_weather_triggers.sql` (farmer AI preferences, free farm weather cache, backend AI triggers, acknowledged AI suggestion log, `farm_locations.region_code`, `farm_notifications.action_url` and the `ai_alert` notification type; idempotent — required for AI Preferences and the dashboard AI Suggestions & Alerts card)
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 
@@ -68,6 +69,11 @@ Expiry must not depend on users visiting the dashboard. Schedule the lifecycle p
 
 # daily at 05:30 EAT — builds each farm's checklist and sends the morning checklist / agenda reminder
 30 5 * * * /usr/bin/php /path/to/vayuma/cron/daily_plan_tick.php --network >> /path/to/logs/daily_plan_tick.log 2>&1
+
+# hourly — backend AI triggers from each farmer's saved preferences and REGISTERED farm location
+# (never live GPS); free Open-Meteo forecast (≤ 4 s, 45-minute shared cache, seasonal fallback);
+# deduplicated by context hash with a 6–12 h cooldown; add --no-ai for rule-based advice only
+15 * * * * /usr/bin/php /path/to/vayuma/cron/ai_triggers_tick.php --network >> /path/to/logs/ai_triggers_tick.log 2>&1
 ```
 
 There is no unauthenticated web endpoint; where cron is unavailable, an administrator can run the same audited check from Admin → Subscriptions & Pricing ("Run lifecycle check now").

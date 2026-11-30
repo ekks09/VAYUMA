@@ -85,6 +85,6 @@ try {
     }
     vayuma_plan_json(200, ['ok' => true, 'html' => vayuma_plan_html($conn, $userId, $farmId)]);
 } catch (Throwable $e) {
-    error_log('VAYUMA daily_plan API failed: ' . get_class($e) . ' ' . $e->getMessage() . ' @' . basename($e->getFile()) . ':' . $e->getLine());
+    error_log('VAYUMA daily_plan API failed: ' . get_class($e));
     vayuma_plan_json(503, ['ok' => false, 'error' => vayuma_dp_tr('plan_saved_offline')]);
 }

@@ -35,6 +35,8 @@ return [
         'classification' => [],
         // Personalised daily checklist suggestions (lib/farm_daily_plan.php).
         'daily_plan' => ['max_tokens' => 700, 'temperature' => 0.3],
+        // Preference-aware, acknowledged farm advice (lib/ai_suggestion_service.php).
+        'preference_advisory' => ['max_tokens' => 900, 'temperature' => 0.3, 'timeout' => 20],
     ],
 
     // Optional second provider (e.g. OpenAI-compatible). Left empty by

@@ -41,6 +41,7 @@ $navLinks = [
     'Crops & Enterprises' => 'crops_enterprises.php',
     'Farm Profile' => 'farm.php',
     'Agricultural Services' => 'services.php',
+    'AI Preferences' => 'ai_preferences.php',
     'Help & Support' => 'help_support.php',
     'Profile & Settings' => 'profile.php?return_to=farmer_dashboard.php',
 ];
@@ -437,6 +438,19 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
         <div class="vy-dash-group" id="dash-weather">
         <h2 class="vy-dash-group__title"><?= h(t('dash_weather')) ?></h2>
+      <?php /* ---- Free Weather (Live + 7-Day) + AI Suggestions & Alerts ----
+         Registered farm location only (never live GPS); cache-only render, the
+         browser refreshes live weather + backend triggers after paint. */
+      if (!$dbFailed) {
+          try {
+              require_once __DIR__ . '/includes/ai_dashboard_cards.php';
+              echo '<link rel="stylesheet" href="assets/css/ai-prefs.css?v=1">';
+              echo vayuma_aic_render(vayuma_aic_state($conn, $userId, ['lang' => $current_language ?? null]));
+              echo '<script src="assets/js/ai-prefs.js?v=1" defer></script>';
+          } catch (Throwable $e) {
+              error_log('VAYUMA AI cards skipped: ' . get_class($e));
+          }
+      } ?>
       <?php /* ---- Flagship: agro-weather hero + crop calendar (real records only) ---- */
       require_once __DIR__ . '/lib/farm_agro.php';
       $agroHtml = '';

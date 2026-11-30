@@ -37,6 +37,7 @@ function vayuma_workspace_nav(string $role): array
                     'Agricultural Services' => ['services.php', 'agricultural-services'],
                     'Weather' => ['weather.php', 'weather'],
                     'Notifications' => ['notifications.php', 'bell'],
+                    'AI Preferences' => ['ai_preferences.php', 'ai'],
                     'Market Connect' => ['market_connect.php', 'marketplace'],
                     'Climate Guidance' => ['climate.php', 'globe'],
                     'Soil Analysis' => ['soil_analysis.php', 'soil'],

@@ -38,7 +38,7 @@ try {
     $stmt = $conn->prepare('SELECT f.id, f.user_id, f.farm_name,
             (SELECT p.lang FROM farm_daily_plans p WHERE p.farm_id=f.id ORDER BY p.plan_date DESC LIMIT 1) AS last_lang
         FROM farms f INNER JOIN users u ON u.id=f.user_id
-        WHERE f.status='active' AND u.role='farmer'
+        WHERE f.status="active" AND u.role="farmer"
         ORDER BY f.id ASC LIMIT ?');
     $stmt->bind_param('i', $limit);
     $stmt->execute();
