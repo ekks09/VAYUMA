@@ -219,6 +219,25 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         </nav>
       </header>
 
+      <?php /* ---- Today hub: date strip + calendar drawer, weather places and
+         forecast, "How to read this weather" (lib/today_hub.php). Cache-only
+         render; never asks for GPS; the browser refreshes after paint. ---- */
+      $todayHubHtml = '';
+      if (!$dbFailed) {
+          try {
+              require_once __DIR__ . '/lib/today_hub.php';
+              $todayHubHtml = vayuma_td_render_hub(vayuma_td_hub_state($conn, $userId, $current_language ?? null, ['csrf' => (string)$_SESSION['vayuma_csrf_token']]));
+          } catch (Throwable $e) {
+              error_log('VAYUMA today hub unavailable: ' . get_class($e));
+              $todayHubHtml = '';
+          }
+      }
+      if ($todayHubHtml !== ''): ?>
+      <link rel="stylesheet" href="assets/css/today-hub.css?v=1">
+      <?= $todayHubHtml ?>
+      <script src="assets/js/today-hub.js?v=1" defer></script>
+      <?php endif; ?>
+
       <?php /* ---- Farm setup just finished (auth/save_farm_step.php review) ---- */
       if (($_GET['setup'] ?? '') === 'done' && !$dbFailed && $farms): ?>
       <div class="vy-setup-done" role="status"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg><div><strong><?= h(t('dash_setup_done_title')) ?></strong><p><?= h(t('dash_setup_done_body')) ?></p></div></div>
