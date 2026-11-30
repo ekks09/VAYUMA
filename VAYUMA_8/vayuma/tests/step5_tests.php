@@ -463,6 +463,52 @@ check('role_chosen counts first-time choices only', strpos(file_get_contents($ap
 check('install doc lists the funnel migration as optional', strpos(file_get_contents($appRoot . '/VAYUMA_MASTER_INSTALL.md'), 'funnel_measurement.sql') !== false);
 
 
+echo "\n== Part R: Phase 7 Stage B — AI foundation (provider, events, context, admin) ==\n";
+$configSrc = file_get_contents($appRoot . '/config/ai.php');
+check('AI config keeps secrets env-driven (never in the repository)', strpos($configSrc, "getenv('NVIDIA_API_KEY')") !== false && strpos($configSrc, 'api_key\' => \'') === false);
+check('per-task AI configuration exists for all five tasks', substr_count($configSrc, "'chat' =>") === 1 && strpos($configSrc, "'blueprint_review'") !== false && strpos($configSrc, "'classification'") !== false);
+check('fallback provider slot is disabled by default (never invented)', strpos($configSrc, "'provider' => ''") !== false && strpos($configSrc, 'VAYUMA_AI_FALLBACK_KEY') !== false);
+
+$providerSrc = file_get_contents($appRoot . '/lib/ai/provider.php');
+check('single provider entry point with an allow-listed task set', strpos($providerSrc, 'VAYUMA_AI_TASKS') !== false && substr_count($providerSrc, "'recommendation_interpret'") >= 1 && strpos($providerSrc, 'unknown_task') !== false);
+check('circuit breaker opens after consecutive failures within a window', strpos($providerSrc, 'VAYUMA_AI_CIRCUIT_THRESHOLD = 5') !== false && strpos($providerSrc, 'VAYUMA_AI_CIRCUIT_WINDOW_SECONDS = 120') !== false);
+check('at most one retry; 4xx never retried', strpos($providerSrc, 'VAYUMA_AI_MAX_RETRIES = 1') !== false && strpos($providerSrc, 'retrying cannot help') !== false);
+check('AI request log stores metadata only — never prompt or response bodies', preg_match('/INSERT INTO ai_request_log[^\']*\'/s', $providerSrc, $logInsert) === 1 && strpos($logInsert[0], 'content') === false && strpos($logInsert[0], 'messages') === false);
+check('unconfigured provider degrades gracefully (ok=false, not_configured)', strpos($providerSrc, "'not_configured'") !== false);
+check('missing ai_request_log table never breaks an AI call', strpos($providerSrc, 'AI request log unavailable') !== false);
+check('system instructions stay code-owned; roles restricted', strpos($providerSrc, "['system', 'user', 'assistant']") !== false);
+
+$eventsSrc = file_get_contents($appRoot . '/lib/ai/events.php');
+check('event publisher allow-lists real platform events only', strpos($eventsSrc, 'VAYUMA_AI_EVENT_TYPES') !== false && strpos($eventsSrc, 'order_accepted') !== false && strpos($eventsSrc, 'nonexistent modules') !== false);
+check('events are md5-deduped and idempotent (affected_rows === 1)', strpos($eventsSrc, 'md5($payloadJson)') !== false && strpos($eventsSrc, 'affected_rows === 1') !== false);
+check('event publish failure never breaks the member flow', strpos($eventsSrc, 'AI event publish unavailable') !== false);
+
+$migrationSrc = file_get_contents($appRoot . '/database/migrations/ai_intelligence_core.sql');
+check('AI migration creates the three foundation tables idempotently', substr_count($migrationSrc, 'CREATE TABLE IF NOT EXISTS') === 3 && strpos($migrationSrc, 'ai_platform_events') !== false && strpos($migrationSrc, 'ai_request_log') !== false && strpos($migrationSrc, 'ai_notification_prefs') !== false);
+check('every ALTER is guarded by an information_schema pre-check', substr_count($migrationSrc, 'information_schema.COLUMNS') >= 12);
+check('recommendation lifecycle widened honestly (presented/snoozed only)', strpos($migrationSrc, "'presented'") !== false && strpos($migrationSrc, "'snoozed'") !== false && strpos($migrationSrc, 'cannot occur in this backend') !== false);
+check('farm_id made nullable with a guarded MODIFY (no data loss)', strpos($migrationSrc, 'IS_NULLABLE') !== false && strpos($migrationSrc, 'MODIFY COLUMN farm_id INT NULL') !== false);
+check('migration is additive: no DROP or DELETE anywhere', stripos($migrationSrc, 'DROP TABLE') === false && stripos($migrationSrc, 'DROP COLUMN') === false && stripos($migrationSrc, 'DELETE FROM') === false);
+
+$adminSrc = file_get_contents($appRoot . '/admin_ai_dashboard.php');
+check('AI dashboard is gated by the admin allow-list', strpos($adminSrc, 'is_vayuma_admin') !== false);
+check('metrics distinguish unavailable from zero (no fabricated analytics)', strpos($adminSrc, 'migration not applied or query failed') !== false && strpos($adminSrc, 'genuinely none') !== false);
+check('AI dashboard exposes no per-member records (aggregates only)', strpos($adminSrc, 'WHERE user_id') === false);
+
+$contextSrc = file_get_contents($appRoot . '/lib/ai/context.php');
+check('context engine switches by role (farmer, buyer-type, transport, aggregates)', strpos($contextSrc, "'buyer', 'consumer', 'retailer'") !== false && strpos($contextSrc, 'vayuma_ai_transport_context') !== false);
+check('all member contexts are ownership-scoped (user_id = ?)', substr_count($contextSrc, 'user_id = ?') >= 5);
+check('context engine never selects contact fields', stripos($contextSrc, 'u.phone') === false && stripos($contextSrc, 'email') === false);
+check('context has a hard size cap (no whole-database prompts)', strpos($contextSrc, 'VAYUMA_AI_CONTEXT_MAX_CHARS = 9000') !== false);
+check('farmer context reuses the verified Step 4 pack (one source of truth)', strpos($contextSrc, 'vayuma_ai_farm_context') !== false && strpos($contextSrc, 'vayuma_ai_context_pack') !== false);
+check('aggregate roles get counts only (no per-member data)', strpos($contextSrc, 'vayuma_ai_aggregate_context') !== false && strpos($contextSrc, 'SELECT COUNT(*)') !== false);
+
+$notifSrc = file_get_contents($appRoot . '/lib/farm_notifications.php');
+check('notification push stays backward compatible (optional options)', strpos($notifSrc, 'array $options = []') !== false && strpos($notifSrc, "['low', 'normal', 'high', 'urgent']") !== false && strpos($notifSrc, '$options[\'priority\']') !== false);
+check('notifications keep working before the migration (legacy fallback insert)', strpos($notifSrc, 'INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, title, body, dedupe_key)') !== false && strpos($notifSrc, 'keep working unchanged') !== false);
+check('new intelligence notification types are allow-listed', strpos($notifSrc, "'ai_insight', 'marketplace_opportunity', 'operational_reminder'") !== false);
+
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);

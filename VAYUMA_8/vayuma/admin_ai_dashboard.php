@@ -1,0 +1,190 @@
+<?php
+/**
+ * VAYUMA — AI reliability & cost dashboard (Phase 7, Milestone 7.1).
+ * Authorised administrators only (VAYUMA_ADMIN_USER_IDS allow-list).
+ * Aggregate metrics ONLY — no per-member records, no prompt/response bodies
+ * (ai_request_log stores metadata by design). Every metric distinguishes
+ * "unavailable" (migration not applied / query failed) from a real zero.
+ */
+session_start();
+require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/config/admin.php';
+require_once __DIR__ . '/includes/csrf.php';
+
+if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !is_vayuma_admin((int)$_SESSION['user_id'])) {
+    http_response_code(403);
+    die('VAYUMA admin access is not enabled for this account. Set VAYUMA_ADMIN_USER_IDS in your server environment for the designated administrator.');
+}
+
+function vayuma_ai_metric(mysqli $conn, string $sql, array $params = [], string $types = '')
+{
+    try {
+        if ($params === []) {
+            $result = $conn->query($sql);
+            if (!$result) return null;
+            return $result->fetch_assoc();
+        }
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) return null;
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return $row ?: [];
+    } catch (Throwable $e) {
+        error_log('AI metric unavailable: ' . $e->getMessage());
+        return null;
+    }
+}
+
+function vayuma_ai_metric_rows(mysqli $conn, string $sql)
+{
+    try {
+        $result = $conn->query($sql);
+        if (!$result) return null;
+        return $result->fetch_all(MYSQLI_ASSOC);
+    } catch (Throwable $e) {
+        error_log('AI metric rows unavailable: ' . $e->getMessage());
+        return null;
+    }
+}
+
+$navLinks = [
+    'Admin Dashboard' => 'admin_dashboard.php',
+    'Verification' => 'admin_verification.php',
+    'Subscriptions' => 'admin_subscriptions.php',
+    'Agro Knowledge' => 'admin_agro_knowledge.php',
+];
+$showNav = false;
+$hideWorkspaceBack = false;
+require_once __DIR__ . '/includes/ui_simple.php';
+
+// ---- AI request log (metadata aggregates) --------------------------------
+$requestTotals = vayuma_ai_metric($conn, "SELECT COUNT(*) AS n FROM ai_request_log");
+$byStatus = vayuma_ai_metric_rows($conn, "SELECT status, COUNT(*) AS n FROM ai_request_log GROUP BY status ORDER BY n DESC");
+$byTask = vayuma_ai_metric_rows($conn, "SELECT task, COUNT(*) AS n, COALESCE(AVG(latency_ms), 0) AS avg_latency, COALESCE(SUM(prompt_tokens),0) AS prompt_tokens, COALESCE(SUM(completion_tokens),0) AS completion_tokens FROM ai_request_log GROUP BY task ORDER BY n DESC");
+$byModel = vayuma_ai_metric_rows($conn, "SELECT provider, model, COUNT(*) AS n FROM ai_request_log GROUP BY provider, model ORDER BY n DESC");
+$recentOk = vayuma_ai_metric($conn, "SELECT COUNT(*) AS n FROM ai_request_log WHERE status = 'ok' AND created_at > (NOW() - INTERVAL 24 HOUR)");
+$recentFail = vayuma_ai_metric($conn, "SELECT COUNT(*) AS n FROM ai_request_log WHERE status IN ('timeout','provider_error','validation_failed') AND created_at > (NOW() - INTERVAL 24 HOUR)");
+
+// ---- Events ---------------------------------------------------------------
+$eventsPending = vayuma_ai_metric($conn, "SELECT COUNT(*) AS n FROM ai_platform_events WHERE processing_result = 'pending'");
+$eventsFailed = vayuma_ai_metric($conn, "SELECT COUNT(*) AS n FROM ai_platform_events WHERE processing_result = 'failed'");
+$eventsByType = vayuma_ai_metric_rows($conn, "SELECT event_type, COUNT(*) AS n FROM ai_platform_events GROUP BY event_type ORDER BY n DESC LIMIT 10");
+
+// ---- Recommendations (existing lifecycle, real rows) ----------------------
+$recsByStatus = vayuma_ai_metric_rows($conn, "SELECT status, COUNT(*) AS n FROM farm_recommendations GROUP BY status ORDER BY n DESC");
+$recsByBasis = vayuma_ai_metric_rows($conn, "SELECT basis, COUNT(*) AS n FROM farm_recommendations GROUP BY basis ORDER BY n DESC");
+
+// ---- Notifications (real rows, real types) --------------------------------
+$notifByType = vayuma_ai_metric_rows($conn, "SELECT type, COUNT(*) AS n FROM farm_notifications GROUP BY type ORDER BY n DESC LIMIT 12");
+
+// ---- Knowledge base coverage (review status is real, not fabricated) ------
+$kbByStatus = vayuma_ai_metric_rows($conn, "SELECT verification_status, COUNT(*) AS n FROM agro_knowledge_records GROUP BY verification_status");
+
+function vayuma_ai_render_metric(string $label, ?array $row, string $key = 'n'): void
+{
+    echo '<div class="va-admin-metric">';
+    if ($row === null) {
+        echo '<strong>Unavailable</strong><span>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . ' — migration not applied or query failed</span>';
+    } else {
+        echo '<strong>' . (int)($row[$key] ?? 0) . '</strong><span>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span>';
+    }
+    echo '</div>';
+}
+?>
+<style>
+.va-admin-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; margin: 14px 0 22px; }
+.va-admin-metric { background: #fff; border: 1px solid #DCE8DD; border-radius: 12px; padding: 14px; display: grid; gap: 4px; }
+.va-admin-metric strong { font-size: 22px; color: #087D42; }
+.va-admin-metric span { font-size: 12.5px; color: #69786E; line-height: 1.4; }
+.va-admin-table { width: 100%; border-collapse: collapse; margin: 10px 0 24px; }
+.va-admin-table th, .va-admin-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #DCE8DD; font-size: 14px; }
+.va-admin-table th { color: #173D2A; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.va-admin-table--scroll { overflow-x: auto; }
+</style>
+<main class="va-page-main" id="va-main-content">
+  <div class="va-container">
+    <nav class="fw-subnav" aria-label="Admin sections">
+      <?php foreach ($navLinks as $label => $href): ?><a href="<?= $href ?>"><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></a><?php endforeach; ?>
+    </nav>
+
+    <header class="va-section va-mb-4">
+      <div>
+        <h1 class="va-section--title">AI Intelligence Dashboard</h1>
+        <p class="va-section--sub">Aggregate reliability and usage metrics only — no member records, no prompt or response content. "Unavailable" means the metric's migration has not been applied; zero means genuinely none.</p>
+      </div>
+    </header>
+
+    <h2 style="font-size:16px;color:#173D2A;">AI model requests (metadata)</h2>
+    <div class="va-admin-metrics">
+      <?php vayuma_ai_render_metric('Total AI requests (all time)', $requestTotals); ?>
+      <?php vayuma_ai_render_metric('Successful requests, last 24h', $recentOk); ?>
+      <?php vayuma_ai_render_metric('Failed or timed out, last 24h', $recentFail); ?>
+    </div>
+
+    <?php if (is_array($byStatus) && $byStatus !== []): ?>
+    <div class="va-admin-table--scroll"><table class="va-admin-table">
+      <tr><th>Status</th><th>Requests</th></tr>
+      <?php foreach ($byStatus as $row): ?><tr><td><?= htmlspecialchars((string)$row['status'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td></tr><?php endforeach; ?>
+    </table></div>
+    <?php else: ?><p class="va-text-muted va-text-sm">Request status breakdown: unavailable (ai_request_log not present yet — this is expected until the first AI call after migration).</p><?php endif; ?>
+
+    <?php if (is_array($byTask) && $byTask !== []): ?>
+    <div class="va-admin-table--scroll"><table class="va-admin-table">
+      <tr><th>Task</th><th>Requests</th><th>Avg latency (ms)</th><th>Prompt tokens</th><th>Completion tokens</th></tr>
+      <?php foreach ($byTask as $row): ?><tr><td><?= htmlspecialchars((string)$row['task'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td><td><?= (int)$row['avg_latency'] ?></td><td><?= (int)$row['prompt_tokens'] ?></td><td><?= (int)$row['completion_tokens'] ?></td></tr><?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <?php if (is_array($byModel) && $byModel !== []): ?>
+    <div class="va-admin-table--scroll"><table class="va-admin-table">
+      <tr><th>Provider</th><th>Model</th><th>Requests</th></tr>
+      <?php foreach ($byModel as $row): ?><tr><td><?= htmlspecialchars((string)$row['provider'], ENT_QUOTES, 'UTF-8') ?></td><td><?= htmlspecialchars((string)$row['model'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td></tr><?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <h2 style="font-size:16px;color:#173D2A;">Platform events</h2>
+    <div class="va-admin-metrics">
+      <?php vayuma_ai_render_metric('Events pending evaluation', $eventsPending); ?>
+      <?php vayuma_ai_render_metric('Events failed (need attention)', $eventsFailed); ?>
+    </div>
+    <?php if (is_array($eventsByType) && $eventsByType !== []): ?>
+    <div class="va-admin-table--scroll"><table class="va-admin-table">
+      <tr><th>Event type</th><th>Count</th></tr>
+      <?php foreach ($eventsByType as $row): ?><tr><td><?= htmlspecialchars((string)$row['event_type'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td></tr><?php endforeach; ?>
+    </table></div>
+    <?php else: ?><p class="va-text-muted va-text-sm">No events recorded yet — module publishers arrive in Milestone 7.3.</p><?php endif; ?>
+
+    <h2 style="font-size:16px;color:#173D2A;">Recommendations lifecycle</h2>
+    <?php if (is_array($recsByStatus) && $recsByStatus !== []): ?>
+    <div class="va-admin-table--scroll"><table class="va-admin-table">
+      <tr><th>Status</th><th>Count</th></tr>
+      <?php foreach ($recsByStatus as $row): ?><tr><td><?= htmlspecialchars((string)$row['status'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td></tr><?php endforeach; ?>
+    </table></div>
+    <?php else: ?><p class="va-text-muted va-text-sm">Recommendation statuses: unavailable or no recommendations yet.</p><?php endif; ?>
+    <?php if (is_array($recsByBasis) && $recsByBasis !== []): ?>
+    <div class="va-admin-table--scroll"><table class="va-admin-table">
+      <tr><th>Basis</th><th>Count</th></tr>
+      <?php foreach ($recsByBasis as $row): ?><tr><td><?= htmlspecialchars((string)$row['basis'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td></tr><?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <h2 style="font-size:16px;color:#173D2A;">Knowledge base coverage</h2>
+    <?php if (is_array($kbByStatus) && $kbByStatus !== []): ?>
+    <div class="va-admin-table--scroll"><table class="va-admin-table">
+      <tr><th>Review status</th><th>Records</th></tr>
+      <?php foreach ($kbByStatus as $row): ?><tr><td><?= htmlspecialchars((string)$row['verification_status'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td></tr><?php endforeach; ?>
+    </table></div>
+    <?php else: ?><p class="va-text-muted va-text-sm">Knowledge review coverage: unavailable.</p><?php endif; ?>
+
+    <h2 style="font-size:16px;color:#173D2A;">Notifications by type (real rows)</h2>
+    <?php if (is_array($notifByType) && $notifByType !== []): ?>
+    <div class="va-admin-table--scroll"><table class="va-admin-table">
+      <tr><th>Type</th><th>Count</th></tr>
+      <?php foreach ($notifByType as $row): ?><tr><td><?= htmlspecialchars((string)$row['type'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td></tr><?php endforeach; ?>
+    </table></div>
+    <?php else: ?><p class="va-text-muted va-text-sm">Notification counts: unavailable.</p><?php endif; ?>
+  </div>
+</main>

@@ -6,15 +6,36 @@
  * through a provider that is not configured — only in-app rows are written.
  */
 
-function vayuma_notification_push($conn, int $userId, string $type, string $title, string $body, string $dedupeKey, ?int $farmId = null, ?int $activityId = null, ?int $recommendationId = null): bool
+function vayuma_notification_push($conn, int $userId, string $type, string $title, string $body, string $dedupeKey, ?int $farmId = null, ?int $activityId = null, ?int $recommendationId = null, array $options = []): bool
 {
-    $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended'];
+    $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder'];
     if (!in_array($type, $allowed, true) || $userId < 1 || $dedupeKey === '') return false;
+    /* Optional intelligence options (Phase 7): priority affects ordering and
+       bypasses quiet hours only when 'urgent'; expires_at stops stale rows
+       from rendering. Existing callers are unaffected (defaults preserved). */
+    $priority = 'normal';
+    if (isset($options['priority']) && in_array($options['priority'], ['low', 'normal', 'high', 'urgent'], true)) {
+        $priority = (string)$options['priority'];
+    }
+    $expiresAt = null;
+    if (isset($options['expires_at']) && is_string($options['expires_at']) && $options['expires_at'] !== '') {
+        $expiresAt = $options['expires_at'];
+    }
+    /* Prefer the Phase 7 columns when the migration has been applied; fall
+       back to the legacy insert otherwise so existing deployments that have
+       not run ai_intelligence_core.sql keep working unchanged. */
+    $stmt = $conn->prepare('INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, priority, expires_at, title, body, dedupe_key) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    if ($stmt) {
+        $stmt->bind_param('iiiissssss', $userId, $farmId, $activityId, $recommendationId, $type, $priority, $expiresAt, $title, $body, $dedupeKey);
+        // affected_rows is only meaningful AFTER execute(): true = newly
+        // inserted, false = the dedupe key already existed (safe to rerun).
+        $ok = $stmt->execute() && $stmt->affected_rows === 1;
+        $stmt->close();
+        return $ok;
+    }
     $stmt = $conn->prepare('INSERT IGNORE INTO farm_notifications (user_id, farm_id, activity_id, recommendation_id, type, title, body, dedupe_key) VALUES (?,?,?,?,?,?,?,?)');
     if (!$stmt) return false;
     $stmt->bind_param('iiiissss', $userId, $farmId, $activityId, $recommendationId, $type, $title, $body, $dedupeKey);
-    // affected_rows is only meaningful AFTER execute(): true = newly inserted,
-    // false = the dedupe key already existed (safe to rerun).
     $ok = $stmt->execute() && $stmt->affected_rows === 1;
     $stmt->close();
     return $ok;
