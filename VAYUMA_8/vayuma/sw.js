@@ -1,5 +1,5 @@
 /* Only the offline document and explicitly listed public files may be cached. */
-const CACHE = 'vayuma-public-v29';
+const CACHE = 'vayuma-public-v30';
 const ROOT = new URL('./', self.registration.scope);
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
@@ -81,6 +81,9 @@ self.addEventListener('install', event => {
       throw new Error('Offline document unavailable');
     }
     await (await caches.open(CACHE)).put(OFFLINE, response);
+    // Research-backed PWA fix: activate new workers immediately so members
+    // are never stuck on a stale shell after an update.
+    await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', event => {

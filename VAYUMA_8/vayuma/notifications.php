@@ -97,7 +97,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=1">
-      <link rel="stylesheet" href="frontend/css/elevate.css?v=1">
+      <link rel="stylesheet" href="frontend/css/elevate.css?v=2">
 
       <nav class="fw-subnav" aria-label="Workspace sections">
         <?php foreach ($navLinks as $label => $href): ?>

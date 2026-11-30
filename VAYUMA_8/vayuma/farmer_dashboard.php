@@ -149,7 +149,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=1">
-      <link rel="stylesheet" href="frontend/css/elevate.css?v=1">
+      <link rel="stylesheet" href="frontend/css/elevate.css?v=2">
 
       <nav class="fw-subnav" aria-label="Workspace sections">
         <a href="farmer_dashboard.php" aria-current="page">Overview</a>
@@ -229,26 +229,63 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       unset($_SESSION['objective_notice'], $_SESSION['objective_notice_error']);
       if ($objectiveNotice !== '') echo '<div class="va-toast va-toast--success" role="status"><div class="va-toast--msg">' . h($objectiveNotice) . '</div></div>';
       if ($objectiveNoticeError !== '') echo '<div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">' . h($objectiveNoticeError) . '</div></div>';
-      echo vayuma_objectives_render($conn, $userId); ?>
+      echo vayuma_objectives_render($conn, $userId, $farms); ?>
+
+      <?php /* ---- Working plan: next 7 days stacked (real calendar rows) ---- */
+      $agendaRows = array_merge($priorities['overdue'], $priorities['due_today'], $priorities['upcoming']);
+      usort($agendaRows, static fn($a, $b) => strcmp((string)$a['scheduled_date'], (string)$b['scheduled_date']));
+      $agendaRows = array_slice($agendaRows, 0, 6);
+      ?>
+      <div class="m-sec"><h2>Working plan — next 7 days</h2><a href="calendar.php">Open calendar →</a></div>
+      <?php if (!$agendaRows): ?>
+        <div class="m-priorities"><p class="va-text-sm va-text-muted" style="margin:0;">No scheduled activities in the next 7 days for this farm. Use Plan activities on the calendar to build the week from verified rules.</p></div>
+      <?php else: ?>
+        <div class="va-agenda">
+          <?php foreach ($agendaRows as $agendaRow): $agStatus = (string)$agendaRow['effective_status']; ?>
+            <a class="va-agenda--row<?= $agStatus === 'overdue' ? ' is-overdue' : '' ?>" href="calendar.php?view=day&date=<?= h((string)$agendaRow['scheduled_date']) ?>">
+              <span class="va-agenda--date"><?= h(date('D j M', strtotime((string)$agendaRow['scheduled_date']))) ?></span>
+              <span class="va-agenda--body">
+                <strong><?= h((string)$agendaRow['title']) ?></strong>
+                <span class="va-text-xs va-text-muted"><?= h(vayuma_activity_category_label((string)$agendaRow['activity_category'])) ?><?= !empty($agendaRow['farm_name']) ? ' · ' . h((string)$agendaRow['farm_name']) : '' ?><?= (int)($agendaRow['priority'] ?? 0) === 1 ? ' · high priority' : '' ?></span>
+              </span>
+              <span class="fc-chip <?= $agStatus === 'overdue' ? 'fc-chip--overdue' : ($agStatus === 'due_today' ? 'fc-status--scheduled' : 'fc-status--upcoming') ?>"><?= h(ucfirst(str_replace('_', ' ', $agStatus))) ?></span>
+            </a>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
 
       <?php /* ---- Weather snapshot (real forecast; precision labelled) ---- */ ?>
       <div class="m-sec"><h2>Weather for planning</h2><a href="weather.php">Full forecast →</a></div>
       <?php if ($dashWeather && in_array($dashWeather['status'] ?? '', ['ok', 'stale'], true)): ?>
-        <div class="m-weather">
-          <div class="m-weather--now">
-            <span class="m-weather--temp"><?= $dashWeather['current']['temperature'] !== null ? (int)round($dashWeather['current']['temperature']) . '°' : '—' ?></span>
-            <span class="va-text-sm" style="color:rgba(255,255,255,.9);">Now at <?= h((string)$dashWeather['label']) ?></span>
+        <?php $wd0 = $dashWeather['days'][0] ?? null;
+        $wd0Prob = $wd0['rain_probability'] ?? null;
+        $weatherIconPath = ($wd0Prob !== null && (int)$wd0Prob >= 60)
+          ? '<path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/><path d="M8 19v2M12 18v3M16 19v2"/>'
+          : (($wd0Prob !== null && (int)$wd0Prob >= 30)
+            ? '<path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/><path d="M12 13v3"/>'
+            : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'); ?>
+        <div class="m-weather m-weather--v2">
+          <div class="mw-now">
+            <span class="mw-now--icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?= $weatherIconPath ?></svg></span>
+            <span class="mw-now--temp"><?= $dashWeather['current']['temperature'] !== null ? (int)round($dashWeather['current']['temperature']) . '°' : '—' ?></span>
+            <span class="mw-now--meta">
+              <strong><?= h((string)$dashWeather['label']) ?></strong>
+              <span class="va-text-sm" style="opacity:.9;"><?= $dashWeather['current']['humidity'] !== null ? 'Humidity ' . (int)round($dashWeather['current']['humidity']) . '%' : '' ?><?= $dashWeather['current']['wind'] !== null ? ($dashWeather['current']['humidity'] !== null ? ' · ' : '') . 'Wind ' . (int)round($dashWeather['current']['wind']) . ' km/h' : '' ?></span>
+            </span>
           </div>
           <?php if (!empty($dashWeather['approximate_location'])): ?>
             <span class="m-weather--approx">Approximate — county centre, not exact farm weather</span>
           <?php endif; ?>
-          <div class="m-weather--meta">
-            <?php $d0 = $dashWeather['days'][0] ?? null; ?>
-            <?php if ($d0): ?>
-              <span>Rain today: <?= $d0['rain_probability'] !== null ? (int)$d0['rain_probability'] . '%' : '—' ?> (<?= $d0['rain_mm'] !== null ? (string)round($d0['rain_mm'], 1) . ' mm' : '—' ?>)</span>
-              <span>High <?= $d0['t_max'] !== null ? (int)round($d0['t_max']) . '°' : '—' ?> / Low <?= $d0['t_min'] !== null ? (int)round($d0['t_min']) . '°' : '—' ?></span>
-              <?php if ($d0['wind_max'] !== null): ?><span>Wind up to <?= (int)round($d0['wind_max']) ?> km/h</span><?php endif; ?>
-            <?php endif; ?>
+          <div class="mw-days" role="list" aria-label="Rain outlook, next three days">
+            <?php foreach (array_slice($dashWeather['days'], 0, 3) as $wDay): ?>
+              <div class="mw-day" role="listitem">
+                <span class="mw-day--name"><?= $wDay['date'] ? h(date('D', strtotime((string)$wDay['date']))) : '—' ?></span>
+                <span class="mw-day--rain"><?= $wDay['rain_probability'] !== null ? (int)$wDay['rain_probability'] . '%' : '—' ?></span>
+                <span class="mw-day--bar" aria-hidden="true"><span style="width:<?= $wDay['rain_probability'] !== null ? max(4, min(100, (int)$wDay['rain_probability'])) : 0 ?>%"></span></span>
+                <span class="mw-day--mm"><?= $wDay['rain_mm'] !== null ? (string)round($wDay['rain_mm'], 1) . ' mm' : '— mm' ?></span>
+                <span class="mw-day--temps"><?= $wDay['t_max'] !== null ? (int)round($wDay['t_max']) . '°' : '—' ?> / <?= $wDay['t_min'] !== null ? (int)round($wDay['t_min']) . '°' : '—' ?></span>
+              </div>
+            <?php endforeach; ?>
           </div>
           <p class="m-weather--note"><?= $dashWeather['status'] === 'stale' ? 'Cached forecast (latest refresh failed) · ' : '' ?>Retrieved <?= h(substr((string)$dashWeather['fetched_at'], 0, 16)) ?> · <?= h((string)$dashWeather['attribution']) ?></p>
         </div>

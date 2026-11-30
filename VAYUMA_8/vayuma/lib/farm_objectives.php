@@ -81,9 +81,14 @@ function vayuma_objectives_update(mysqli $conn, int $userId, int $objectiveId, s
     }
 }
 
-/** Rendered dashboard card (honest empty state; degrades when migration absent). */
-function vayuma_objectives_render(mysqli $conn, int $userId): string
+/** Rendered dashboard card (honest empty state; degrades when migration absent).
+ * $farms: optional [[id, farm_name], ...] for farm-scoped objectives. */
+function vayuma_objectives_render(mysqli $conn, int $userId, array $farms = []): string
 {
+    $farmNames = [];
+    foreach ($farms as $farmRow) {
+        if (is_array($farmRow) && isset($farmRow['id'])) $farmNames[(int)$farmRow['id']] = (string)($farmRow['farm_name'] ?? '');
+    }
     $objectives = vayuma_objectives_list($conn, $userId);
     $return = 'farmer_dashboard.php';
     $html = '<div class="m-sec"><h2>Season objectives</h2></div><div class="va-objectives">';
@@ -106,6 +111,7 @@ function vayuma_objectives_render(mysqli $conn, int $userId): string
         if ($status === 'closed') $html .= ' <span class="fc-chip">Closed</span>';
         if (!empty($objective['target_note'])) $html .= '<p class="va-text-sm va-text-muted" style="margin:4px 0 0;">' . h((string)$objective['target_note']) . '</p>';
         $meta = [];
+        if (!empty($objective['farm_id']) && isset($farmNames[(int)$objective['farm_id']])) $meta[] = 'Farm: ' . h($farmNames[(int)$objective['farm_id']]);
         if (!empty($objective['due_date'])) $meta[] = 'Due ' . h((string)$objective['due_date']);
         $meta[] = $progress . '% reported by you';
         $html .= '<p class="va-objective-meta">' . implode(' · ', $meta) . '</p>';
@@ -132,6 +138,15 @@ function vayuma_objectives_render(mysqli $conn, int $userId): string
     $html .= '<label class="va-text-sm">Objective <input type="text" name="title" maxlength="160" required placeholder="e.g. Plant 2 acres of maize before the long rains"></label>';
     $html .= '<label class="va-text-sm">What success looks like <input type="text" name="target_note" maxlength="300" placeholder="optional"></label>';
     $html .= '<label class="va-text-sm">Target date <input type="date" name="due_date"></label>';
+    if (count($farmNames) > 1) {
+        $html .= '<label class="va-text-sm">Farm <select name="farm_id"><option value="">Whole farm operation</option>';
+        foreach ($farmNames as $farmIdKey => $farmNameValue) {
+            $html .= '<option value="' . (int)$farmIdKey . '">' . h($farmNameValue) . '</option>';
+        }
+        $html .= '</select></label>';
+    } elseif (count($farmNames) === 1) {
+        $html .= '<input type="hidden" name="farm_id" value="' . (int)array_key_first($farmNames) . '">';
+    }
     $html .= '<button type="submit" class="va-btn va-btn--primary va-btn--sm">Add objective</button></form></details>';
     $html .= '</div>';
     return $html;

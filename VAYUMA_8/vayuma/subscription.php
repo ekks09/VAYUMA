@@ -33,7 +33,7 @@ try {
 $receipts = []; $receiptsUnavailable = false;
 try {
     // Read only this member's confirmed payment history; receipt endpoint rechecks ownership.
-    $history = $conn->prepare("SELECT id, amount, paid_at FROM subscription_payments WHERE user_id=? AND status='paid' ORDER BY paid_at DESC, id DESC LIMIT 10");
+    $history = $conn->prepare("SELECT id, amount, paid_at, payment_method, mpesa_receipt_number, transaction_reference FROM subscription_payments WHERE user_id=? AND status='paid' ORDER BY paid_at DESC, id DESC LIMIT 10");
     if (!$history) throw new RuntimeException('Receipt history unavailable');
     $historyUserId = (int)$_SESSION['user_id'];
     $history->bind_param('i', $historyUserId);
@@ -277,19 +277,27 @@ require_once __DIR__ . '/includes/ui_simple.php';
 <?php endif; ?>
 
 <section class="va-card va-card--p va-mb-6" aria-labelledby="subscription-receipts-title">
-  <h2 id="subscription-receipts-title">Subscription receipts</h2>
+  <h2 id="subscription-receipts-title">Billing history</h2>
+  <p class="va-text-muted va-text-sm" style="margin-top:0;">Confirmed payments only. Every row links to a full receipt.</p>
   <?php if ($receiptsUnavailable): ?>
-    <p class="va-text-muted va-text-sm">Receipts are temporarily unavailable. Please try again later.</p>
+    <p class="va-text-muted va-text-sm">Billing history is temporarily unavailable. Please try again later.</p>
   <?php elseif (!$receipts): ?>
-    <p class="va-text-muted va-text-sm">No confirmed subscription payments yet.</p>
+    <p class="va-text-muted va-text-sm">No confirmed subscription payments yet. After your first payment, every receipt is listed here.</p>
   <?php else: ?>
-    <ul>
-      <?php foreach ($receipts as $receipt): ?>
-        <li><a href="subscription_receipt.php?payment_id=<?= (int)$receipt['id'] ?>">Receipt #<?= (int)$receipt['id'] ?></a>
-          · KSh <?= number_format((float)$receipt['amount'], 2) ?>
-          <?php if (!empty($receipt['paid_at'])): ?> · <?= h($receipt['paid_at']) ?><?php endif; ?></li>
-      <?php endforeach; ?>
-    </ul>
+    <div class="va-table-scroll" tabindex="0" role="region" aria-label="Billing history, scroll horizontally"><table class="va-table">
+      <thead><tr><th>Date paid</th><th>Amount</th><th>Method</th><th>Reference</th><th>Receipt</th></tr></thead>
+      <tbody>
+        <?php foreach ($receipts as $receipt): ?>
+          <tr>
+            <td><?= !empty($receipt['paid_at']) ? h(substr((string)$receipt['paid_at'], 0, 10)) : '—' ?></td>
+            <td><strong>KSh <?= number_format((float)$receipt['amount'], 2) ?></strong></td>
+            <td><?= h(ucfirst((string)($receipt['payment_method'] ?? 'mpesa'))) ?></td>
+            <td><?= !empty($receipt['mpesa_receipt_number']) ? h((string)$receipt['mpesa_receipt_number']) : (!empty($receipt['transaction_reference']) ? h((string)$receipt['transaction_reference']) : '—') ?></td>
+            <td><a class="va-btn va-btn--outline va-btn--sm" href="subscription_receipt.php?payment_id=<?= (int)$receipt['id'] ?>">View receipt</a></td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table></div>
   <?php endif; ?>
 </section>
 

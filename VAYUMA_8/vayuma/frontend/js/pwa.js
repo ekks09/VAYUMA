@@ -101,6 +101,22 @@
   }
   function initialize() { addEntry(); showNotice(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, {once:true}); else initialize();
+  /* Connectivity indicator (agri-PWA research pattern): rural users need a
+     visible, honest offline state. No claims about background syncing. */
+  const offlineBanner = document.createElement('div');
+  offlineBanner.className = 'va-offline-banner';
+  offlineBanner.setAttribute('role', 'status');
+  offlineBanner.hidden = true;
+  const offlineMessage = () => text(
+    'You are offline — pages will not load until the connection returns. Your installed app stays ready.',
+    'Hauna mtandao — kurasa hazitafunguka hadi muunganisho urejee. Programu uliyosakinisha iko tayari.'
+  );
+  const ensureBanner = () => { if (!offlineBanner.isConnected) document.body.appendChild(offlineBanner); };
+  const syncBanner = () => { ensureBanner(); offlineBanner.hidden = navigator.onLine; offlineBanner.textContent = offlineMessage(); };
+  window.addEventListener('online', syncBanner);
+  window.addEventListener('offline', syncBanner);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncBanner, {once:true}); else syncBanner();
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register(worker.href, {scope: new URL('./', worker).pathname}).catch(() => {});

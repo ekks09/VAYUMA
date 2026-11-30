@@ -69,6 +69,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($action === 'listing_pause' || $action === 'listing_release') {
+        $listingId = (int)($_POST['listing_id'] ?? 0);
+        try {
+            if ($action === 'listing_pause') {
+                $stmt = $conn->prepare("UPDATE produce_listings SET status = 'paused' WHERE id = ? AND status = 'available'");
+            } else {
+                $stmt = $conn->prepare("UPDATE produce_listings SET status = 'available' WHERE id = ? AND status = 'paused' AND quantity > 0");
+            }
+            if (!$stmt) throw new RuntimeException('prepare failed');
+            $stmt->bind_param('i', $listingId);
+            $stmt->execute();
+            $changed = $stmt->affected_rows === 1;
+            $stmt->close();
+            $_SESSION[$changed ? 'market_flash' : 'market_flash_error'] = $changed
+                ? ($action === 'listing_pause'
+                    ? 'Listing paused by moderation — buyers can no longer request it. The farmer can see and reactivate it from My Produce.'
+                    : 'Listing released back to the marketplace (only possible while stock remains).')
+                : ($action === 'listing_pause'
+                    ? 'Only available listings can be paused.'
+                    : 'Only paused listings with remaining stock can be released.');
+        } catch (Throwable $e) {
+            error_log('Listing moderation unavailable: ' . $e->getMessage());
+            $_SESSION['market_flash_error'] = 'The moderation change could not be saved.';
+        }
+        header('Location: admin_marketplace.php');
+        exit;
+    }
+
     if ($action === 'bulletin_publish' || $action === 'bulletin_retire') {
         $bulletinId = (int)($_POST['bulletin_id'] ?? 0);
         try {
@@ -222,12 +250,13 @@ require_once __DIR__ . '/includes/ui_simple.php';
     </section>
 
     <section class="fc-panel">
-      <h2 class="va-section--title">Latest farmer listings (read-only)</h2>
+      <h2 class="va-section--title">Latest farmer listings</h2>
+      <p class="va-text-sm va-text-muted" style="margin:0 0 10px;">Moderation: pause an available listing or release a paused one (stock permitting). The farmer keeps full control of their listing content.</p>
       <?php if (!$listings): ?>
         <p class="va-text-sm va-text-muted">No listings yet.</p>
       <?php else: ?>
         <div class="va-table-scroll" tabindex="0" role="region" aria-label="Latest listings"><table class="va-table">
-          <thead><tr><th>Produce</th><th>Quantity</th><th>Price</th><th>Location</th><th>Status</th><th>Added</th></tr></thead>
+          <thead><tr><th>Produce</th><th>Quantity</th><th>Price</th><th>Location</th><th>Status</th><th>Added</th><th>Moderation</th></tr></thead>
           <tbody>
             <?php foreach ($listings as $listing): ?>
               <tr>
@@ -237,6 +266,18 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <td><?= h((string)$listing['location']) ?></td>
                 <td><?= h((string)$listing['status']) ?></td>
                 <td><?= h(substr((string)$listing['created_at'], 0, 10)) ?></td>
+                <td>
+                  <form method="post" style="display:inline;"><?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="listing_id" value="<?= (int)$listing['id'] ?>">
+                    <?php if ((string)$listing['status'] === 'available'): ?>
+                      <input type="hidden" name="action" value="listing_pause">
+                      <button type="submit" class="va-btn va-btn--outline va-btn--sm">Pause</button>
+                    <?php elseif ((string)$listing['status'] === 'paused'): ?>
+                      <input type="hidden" name="action" value="listing_release">
+                      <button type="submit" class="va-btn va-btn--primary va-btn--sm">Release</button>
+                    <?php endif; ?>
+                  </form>
+                </td>
               </tr>
             <?php endforeach; ?>
           </tbody>

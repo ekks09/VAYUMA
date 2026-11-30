@@ -187,3 +187,63 @@ input:focus, select:focus, textarea:focus { border-color: var(--va-green); }
 @media (prefers-reduced-motion: reduce) {
   .m-priorities--row, .va-listing-card, .market-card, .va-btn { transition: none; }
 }
+
+/* ---------- tranche 2: connectivity indicator ---------- */
+.va-offline-banner {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 90;
+  background: #FBEAEA; color: #8C2F2F; border: 1px solid #E7C3C3;
+  border-left: 5px solid #8C2F2F; border-radius: 12px;
+  padding: 12px 16px; font-weight: 600; font-size: 0.9rem;
+  box-shadow: 0 10px 26px rgba(9, 32, 21, 0.25);
+}
+
+/* ---------- tranche 2: weather v2 ---------- */
+.m-weather--v2 {
+  background: linear-gradient(125deg, #087D42 0%, #066A36 62%, #173D2A 100%);
+  border-radius: 16px; padding: 18px; color: #fff;
+  box-shadow: 0 10px 26px rgba(6, 106, 54, 0.22);
+  display: grid; gap: 12px;
+}
+.m-weather--v2 .m-weather--approx {
+  background: rgba(226, 185, 59, 0.2); border: 1px solid rgba(226, 185, 59, 0.5);
+  color: #F7E9BF; border-radius: 9px; padding: 6px 10px; font-size: 0.8rem; width: fit-content;
+}
+.mw-now { display: flex; align-items: center; gap: 12px; }
+.mw-now--icon { color: #E2B93B; display: inline-flex; }
+.mw-now--temp { font-size: clamp(2.2rem, 5vw, 3rem); font-weight: 800; line-height: 1; }
+.mw-now--meta { display: flex; flex-direction: column; }
+.mw-now--meta strong { color: #fff; font-size: 1.02rem; }
+.mw-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mw-day {
+  background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; justify-items: start;
+}
+.mw-day--name { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.85); }
+.mw-day--rain { font-weight: 800; font-size: 1.05rem; }
+.mw-day--bar { width: 100%; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.mw-day--bar span { display: block; height: 100%; background: #E2B93B; border-radius: 4px; }
+.mw-day--mm, .mw-day--temps { font-size: 0.8rem; color: rgba(255, 255, 255, 0.9); }
+.m-weather--v2 .m-weather--note { color: rgba(255, 255, 255, 0.75); font-size: 0.75rem; margin: 0; }
+
+/* ---------- tranche 2: stacked 7-day agenda ---------- */
+.va-agenda { display: grid; gap: 8px; }
+.va-agenda--row {
+  display: flex; align-items: center; gap: 12px;
+  background: #fff; border: 1px solid var(--va-line); border-radius: 12px;
+  padding: 11px 14px; box-shadow: 0 1px 6px rgba(23, 61, 42, 0.05);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.va-agenda--row:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(23, 61, 42, 0.10); }
+.va-agenda--row.is-overdue { border-left: 4px solid #C0392B; }
+.va-agenda--date {
+  flex: 0 0 auto; min-width: 72px; text-align: center;
+  background: var(--va-green-tint); color: var(--va-green-dark);
+  border-radius: 10px; padding: 7px 8px; font-weight: 800; font-size: 0.8rem; line-height: 1.25;
+}
+.va-agenda--body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.va-agenda--body strong { color: var(--va-green-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) {
+  .va-agenda--row { flex-wrap: wrap; }
+  .va-agenda--date { min-width: 64px; }
+  .mw-days { grid-template-columns: 1fr; }
+}

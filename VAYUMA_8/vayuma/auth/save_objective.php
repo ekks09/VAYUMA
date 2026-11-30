@@ -35,7 +35,20 @@ if ($action === 'create') {
     if ($title === '') {
         objective_back($return, 'objective_notice_error', 'Write the objective you want to track.');
     }
-    $id = vayuma_objectives_create($conn, $userId, $title, (string)($_POST['target_note'] ?? ''), (string)($_POST['due_date'] ?? '') ?: null, null);
+    $farmId = (int)($_POST['farm_id'] ?? 0);
+    $farmOk = false;
+    if ($farmId > 0) {
+        try {
+            $farmStmt = $conn->prepare('SELECT id FROM farms WHERE id = ? AND user_id = ? LIMIT 1');
+            if ($farmStmt) {
+                $farmStmt->bind_param('ii', $farmId, $userId);
+                $farmStmt->execute();
+                $farmOk = (bool)$farmStmt->get_result()->fetch_assoc();
+                $farmStmt->close();
+            }
+        } catch (Throwable $farmError) { $farmOk = false; }
+    }
+    $id = vayuma_objectives_create($conn, $userId, $title, (string)($_POST['target_note'] ?? ''), (string)($_POST['due_date'] ?? '') ?: null, $farmOk ? $farmId : null);
     objective_back($return, $id ? 'objective_notice' : 'objective_notice_error', $id ? 'Objective added. It stays on your dashboard until you achieve it.' : 'Objectives are not available yet — the farm_objectives migration has not been applied on this server.');
 }
 

@@ -217,7 +217,7 @@ foreach (['stakeholder_dashboard_core.php', 'stakeholder_dashboard.php', 'cooper
 check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=3') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
 check('farmer dashboard has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmerSrc) === 0);
 $swSrc2 = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped for shared styles (v29)', strpos($swSrc2, 'vayuma-public-v29') !== false);
+check('cache version bumped for shared styles (v30)', strpos($swSrc2, 'vayuma-public-v30') !== false);
 
 echo "\n== Part M: Step 5C — marketplace consolidation and farm management ==\n";
 $marketSrc = file_get_contents($appRoot . '/market_connect.php');
@@ -280,7 +280,7 @@ check('fields (farm sections) remain a documented dependency — no fabricated m
 
 echo "\n== Part K: Step 5A — PWA and service worker preservation ==\n";
 $swSrc = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped deliberately (v29, current)', strpos($swSrc, 'vayuma-public-v29') !== false);
+check('cache version bumped deliberately (v30, current)', strpos($swSrc, 'vayuma-public-v30') !== false);
 check('no stale cache version remains', strpos($swSrc, 'vayuma-public-v26') === false && strpos($swSrc, 'vayuma-public-v25') === false && strpos($swSrc, 'vayuma-public-v24') === false);
 check('navigations always go to network (no authenticated HTML ever cached)', strpos($swSrc, "request.mode === 'navigate'") !== false && strpos($swSrc, 'fetch(request).catch') !== false);
 check('feedback layer precached for offline recovery pages', strpos($swSrc, 'shell-feedback.js') !== false);
@@ -365,7 +365,7 @@ $splashSrc = file_get_contents($appRoot . '/frontend/css/pwa-splash.css');
 check('loading screen refreshed on brand palette (honest, no fake progress)', strpos($splashSrc, '#E5F5E9') !== false && strpos($splashSrc, 'no fake percentages') !== false);
 check('splash stylesheet cache-busted', strpos(file_get_contents($appRoot . '/includes/pwa.php'), 'pwa-splash.css?v=3') !== false);
 $swSrc3 = file_get_contents($appRoot . '/sw.js');
-check('service worker bumped for the refreshed chat assets (v29)', strpos($swSrc3, 'vayuma-public-v29') !== false && strpos($swSrc3, 'vayuma-public-v28') === false);
+check('service worker bumped for the refreshed chat assets (v30)', strpos($swSrc3, 'vayuma-public-v30') !== false && strpos($swSrc3, 'vayuma-public-v29') === false);
 check('intro slide images stay precached for offline first launch', substr_count($swSrc3, 'assets/images/pwa/slide-') >= 8);
 
 
@@ -760,7 +760,7 @@ check('farmer dashboard carries the elevation layer', strpos($dashSrcX, 'fronten
 $loginSrcX = file_get_contents($appRoot . '/login.php');
 check('sign-in page carries the elevation layer', strpos($loginSrcX, 'frontend/css/elevate.css') !== false);
 $swSrcX = file_get_contents($appRoot . '/sw.js');
-check('service worker bumped and serves the new stylesheet', strpos($swSrcX, 'vayuma-public-v29') !== false && strpos($swSrcX, "['frontend/css/elevate.css', 'text/css']") !== false);
+check('service worker bumped and serves the new stylesheet', strpos($swSrcX, 'vayuma-public-v30') !== false && strpos($swSrcX, "['frontend/css/elevate.css', 'text/css']") !== false);
 
 /* --- objectives --- */
 check('objectives migration is farmer-owned and self-reported', strpos(file_get_contents($appRoot . '/database/migrations/farm_objectives.sql'), "status ENUM('open','achieved','closed')") !== false && strpos(file_get_contents($appRoot . '/database/migrations/farm_objectives.sql'), 'progress') !== false);
@@ -769,7 +769,7 @@ check('objective queries are always user-scoped', strpos($objLibX, 'user_id = ?'
 check('objectives render honestly when the migration is missing', strpos($objLibX, 'not applied yet on this server') !== false);
 $objEndX = file_get_contents($appRoot . '/auth/save_objective.php');
 check('objective endpoint gates session and CSRF with validated return path', strpos($objEndX, 'vayuma_csrf_valid') !== false && strpos($objEndX, "preg_match('/^[a-zA-Z0-9._-]+\\.php$/") !== false);
-check('dashboard renders the objectives tracker', strpos($dashSrcX, 'vayuma_objectives_render($conn, $userId)') !== false && strpos($dashSrcX, 'Season objectives') !== false);
+check('dashboard renders the objectives tracker', strpos($dashSrcX, 'vayuma_objectives_render($conn, $userId, $farms)') !== false && strpos($dashSrcX, 'Season objectives') !== false);
 
 /* --- marketplace console --- */
 check('bulletins migration stores availability without contact details', file_exists($appRoot . '/database/migrations/marketplace_bulletins.sql') && strpos(file_get_contents($appRoot . '/database/migrations/marketplace_bulletins.sql'), 'CREATE TABLE IF NOT EXISTS marketplace_bulletins') !== false);
@@ -783,6 +783,47 @@ check('bulletin notification type is allow-listed', strpos(file_get_contents($ap
 check('bulletins never store or show member contact details', strpos($adminMktX, 'phone') === false && strpos($adminMktX, 'email') === false && strpos($mktSrcX, 'contact details are never shared') !== false);
 $installSrcX = file_get_contents($appRoot . '/VAYUMA_MASTER_INSTALL.md');
 check('install doc lists the objectives and bulletins migrations', strpos($installSrcX, 'farm_objectives.sql') !== false && strpos($installSrcX, 'marketplace_bulletins.sql') !== false);
+
+
+echo "\n== Part Y: Phase 7 UX tranche 2 — PWA research fixes, weather v2, stacked plan, billing history, moderation, farm-scoped objectives ==\n";
+/* --- PWA research-driven fixes --- */
+$swSrcY = file_get_contents($appRoot . '/sw.js');
+check('service worker activates updates immediately (skipWaiting)', strpos($swSrcY, 'self.skipWaiting()') !== false && strpos($swSrcY, 'vayuma-public-v30') !== false);
+$pwaJsY = file_get_contents($appRoot . '/frontend/js/pwa.js');
+check('honest connectivity indicator exists and never claims background sync', strpos($pwaJsY, 'va-offline-banner') !== false && strpos($pwaJsY, "addEventListener('offline'") !== false && strpos($pwaJsY, 'pages will not load until the connection returns') !== false && strpos($pwaJsY, 'Hauna mtandao') !== false);
+check('offline banner is bilingual', strpos($pwaJsY, 'Hauna mtandao') !== false);
+check('elevation layer carries the offline banner and weather styles', strpos(file_get_contents($appRoot . '/frontend/css/elevate.css'), '.va-offline-banner') !== false && strpos(file_get_contents($appRoot . '/frontend/css/elevate.css'), '.mw-days') !== false);
+
+/* --- weather v2 on the farmer dashboard --- */
+$dashSrcY = file_get_contents($appRoot . '/farmer_dashboard.php');
+check('weather card is the v2 visual with a rain outlook strip', strpos($dashSrcY, 'm-weather--v2') !== false && strpos($dashSrcY, 'Rain outlook, next three days') !== false);
+check('weather icon reflects the real forecast probability', strpos($dashSrcY, '$wd0Prob') !== false && strpos($dashSrcY, '<svg viewBox="0 0 24 24"') !== false);
+check('weather honesty markers survive the redesign', strpos($dashSrcY, 'Approximate — county centre') !== false && strpos($dashSrcY, "attribution") !== false && strpos($dashSrcY, 'Cached forecast') !== false);
+check('weather keeps real values only (no invented numbers)', strpos($dashSrcY, 'round($wDay[') !== false && strpos($dashSrcY, "— mm'") !== false);
+
+/* --- stacked working plan --- */
+check('dashboard stacks the next 7 days from real calendar rows', strpos($dashSrcY, 'Working plan — next 7 days') !== false && strpos($dashSrcY, '$priorities[\'overdue\'], $priorities[\'due_today\'], $priorities[\'upcoming\']') !== false);
+check('agenda rows carry real date, category, farm and status', strpos($dashSrcY, 'vayuma_activity_category_label') !== false && strpos($dashSrcY, '$agendaRow[\'farm_name\']') !== false && strpos($dashSrcY, 'effective_status') !== false);
+check('agenda empty state is honest and points to planning', strpos($dashSrcY, 'No scheduled activities in the next 7 days') !== false && strpos($dashSrcY, 'Plan activities') !== false);
+
+/* --- billing history --- */
+$subSrcY = file_get_contents($appRoot . '/subscription.php');
+check('billing history renders as a proper table with references', strpos($subSrcY, 'Billing history') !== false && strpos($subSrcY, 'mpesa_receipt_number') !== false && strpos($subSrcY, 'transaction_reference') !== false);
+check('billing history stays confirmed-payments-only with receipts', strpos($subSrcY, "status='paid'") !== false && strpos($subSrcY, 'subscription_receipt.php?payment_id=') !== false);
+check('billing empty state sets the expectation honestly', strpos($subSrcY, 'After your first payment, every receipt is listed here') !== false);
+
+/* --- marketplace moderation --- */
+$adminMktY = file_get_contents($appRoot . '/admin_marketplace.php');
+check('staff can pause an available listing (moderation)', strpos($adminMktY, "'listing_pause'") !== false && strpos($adminMktY, "SET status = 'paused' WHERE id = ? AND status = 'available'") !== false);
+check('release respects the stock constraint the farmer flow enforces', strpos($adminMktY, "AND status = 'paused' AND quantity > 0") !== false);
+check('moderation copy keeps the farmer in control of content', strpos($adminMktY, 'The farmer keeps full control of their listing content') !== false);
+
+/* --- farm-scoped objectives --- */
+$objSrcY = file_get_contents($appRoot . '/lib/farm_objectives.php');
+check('objectives accept and show farm scope', strpos($objSrcY, 'array $farms = []') !== false && strpos($objSrcY, "'Farm: '") !== false);
+check('objective form offers farms beyond a single-farm account', strpos($objSrcY, 'count($farmNames) > 1') !== false && strpos($objSrcY, 'Whole farm operation') !== false);
+$objEndY = file_get_contents($appRoot . '/auth/save_objective.php');
+check('objective farm assignment verifies ownership', strpos($objEndY, 'SELECT id FROM farms WHERE id = ? AND user_id = ?') !== false);
 
 
 if (!$withDb) {
