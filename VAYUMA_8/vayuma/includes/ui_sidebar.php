@@ -114,7 +114,7 @@ if ($isAdmin) {
   <div class="va-sidebar--bottom">
     <a href="subscription.php" class="va-btn va-btn--outline va-btn--sm va-mb-3" style="width:auto;">Subscription</a>
     <a href="auth/logout.php" class="va-logout-item">
-      <span>⇥</span>
+      <svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg#va-icon-logout"/></svg>
       Logout
     </a>
   </div>

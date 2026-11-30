@@ -76,7 +76,7 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
     </div>
   </div>
 </aside>
-<main class="va-dash-main" id="va-main-content"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"], true); ?><?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('extension_officer'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
+<main class="va-dash-main" id="va-main-content">
   <header class="va-dash-topbar vy-user-menu__dashboard-header">
     <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
     <div class="va-dash-search va-ext-search" aria-label="Search VAYUMA: not available yet"><svg class="va-ext-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=extension-1#va-ext-search"></use></svg><span>Search VAYUMA</span><small>Planned</small></div>
@@ -88,14 +88,17 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
     <a href="agricultural_support_requests.php?view=sent"><svg aria-hidden="true"><use href="frontend/images/icons.svg#va-ext-report"></use></svg>My sent requests</a>
   </nav>
   <div class="va-dash-role-label">AGRICULTURAL EXTENSION OFFICER</div>
-  <h1 class="va-dash-page-title">Good day, <?= htmlspecialchars($full_name, ENT_QUOTES, 'UTF-8') ?></h1>
+  <h1 class="va-dash-page-title"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($full_name, ENT_QUOTES, 'UTF-8') ?></h1>
   <p class="va-dash-subtitle">Support farmers with practical agricultural knowledge, field visits, crop advice and climate-smart farming guidance through VAYUMA.</p>
-  <section class="va-dash-stats va-ext-stats" aria-label="Extension activity summaries">
-<article class="va-dash-stat va-ext-stat"><div class="va-ext-stat__heading"><span class="va-ext-stat__icon"><svg class="va-ext-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=extension-1#va-ext-farmers"></use></svg></span><h3>Farmers Supported</h3></div><div class="va-ext-stat__value" aria-label="Count not available">—</div><p>Support count not available yet.</p><a href="extension_farmers.php">Browse farmers <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
-<article class="va-dash-stat va-ext-stat"><div class="va-ext-stat__heading"><span class="va-ext-stat__icon"><svg class="va-ext-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=extension-1#va-ext-visit"></use></svg></span><h3>Farm Visits</h3></div><div class="va-ext-stat__value" aria-label="Count not available">—</div><p>Visit count not available yet.</p><a href="extension_visits.php">View visits <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
-<article class="va-dash-stat va-ext-stat"><div class="va-ext-stat__heading"><span class="va-ext-stat__icon"><svg class="va-ext-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=extension-1#va-ext-report"></use></svg></span><h3>Farm Reports</h3></div><div class="va-ext-stat__value" aria-label="Count not available">—</div><p>Report count not available yet.</p><a href="extension_reports.php">View reports <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
-<article class="va-dash-stat va-ext-stat"><div class="va-ext-stat__heading"><span class="va-ext-stat__icon"><svg class="va-ext-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=extension-1#va-ext-advice"></use></svg></span><h3>Farmer Advisories</h3></div><div class="va-ext-stat__value" aria-label="Count not available">—</div><p>Advisory count not available yet.</p><a href="feature_access.php?feature=ai">Open crop advisory <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
-  </section>
+  <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"], true); ?>
+    <?php require_once __DIR__ . '/includes/components/ui_kit.php';
+echo vayuma_stat_grid([
+    ['icon_id' => 'va-ext-farmers', 'label' => 'Farmers Supported', 'value' => null, 'value_aria' => 'Count not available', 'hint' => 'Support count not available yet.', 'href' => 'extension_farmers.php', 'cta' => 'Browse farmers'],
+    ['icon_id' => 'va-ext-visit', 'label' => 'Farm Visits', 'value' => null, 'value_aria' => 'Count not available', 'hint' => 'Visit count not available yet.', 'href' => 'extension_visits.php', 'cta' => 'View visits'],
+    ['icon_id' => 'va-ext-report', 'label' => 'Farm Reports', 'value' => null, 'value_aria' => 'Count not available', 'hint' => 'Report count not available yet.', 'href' => 'extension_reports.php', 'cta' => 'View reports'],
+    ['icon_id' => 'va-ext-advice', 'label' => 'Farmer Advisories', 'value' => null, 'value_aria' => 'Count not available', 'hint' => 'Advisory count not available yet.', 'href' => 'feature_access.php?feature=ai', 'cta' => 'Open crop advisory'],
+], 'Extension activity summaries'); ?>
+    <?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('extension_officer'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
   <div class="va-dash-content-grid va-ext-content-grid">
     <section class="va-dash-panel va-ext-activities" aria-labelledby="extension-activities-title">
       <h2 id="extension-activities-title">Extension Activities</h2>

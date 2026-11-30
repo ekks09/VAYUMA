@@ -135,7 +135,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 <!-- MAIN CONTENT -->
 
-<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?><?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('researcher'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
+<main class="va-dash-main">
 
 
     <div class="va-dash-topbar vy-user-menu__dashboard-header">
@@ -155,7 +155,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
     </div>
 
     <h1 class="va-dash-page-title">
-        Good day, <?php echo htmlspecialchars($full_name); ?>
+        <?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?php echo htmlspecialchars($full_name); ?>
     </h1>
 
     <p class="va-dash-subtitle">
@@ -166,37 +166,15 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
     <!-- STATISTICS -->
 
-    <div class="va-dash-stats">
-
-        <div class="va-dash-stat">
-            <div class="va-dash-stat-icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></div>
-            <h3>Research Projects</h3>
-            <div class="va-dash-number">—</div>
-            <div class="va-dash-description">Research project tracking is not available yet</div>
-        </div>
-
-        <div class="va-dash-stat">
-            <div class="va-dash-stat-icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></div>
-            <h3>Data Sets</h3>
-            <div class="va-dash-number">—</div>
-            <div class="va-dash-description">Research datasets are not connected yet</div>
-        </div>
-
-        <div class="va-dash-stat">
-            <div class="va-dash-stat-icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></div>
-            <h3>Field Trials</h3>
-            <div class="va-dash-number">—</div>
-            <div class="va-dash-description">Field trial tracking is not available yet</div>
-        </div>
-
-        <div class="va-dash-stat">
-            <div class="va-dash-stat-icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></div>
-            <h3>Reports</h3>
-            <div class="va-dash-number">—</div>
-            <div class="va-dash-description">Research report tracking is not available yet</div>
-        </div>
-
-    </div>
+    <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+    <?php require_once __DIR__ . '/includes/components/ui_kit.php';
+        echo vayuma_stat_grid([
+            ['icon' => 'checkmark', 'label' => 'Research Projects', 'value' => null, 'hint' => 'Research project tracking is not available yet'],
+            ['icon' => 'education', 'label' => 'Data Sets', 'value' => null, 'hint' => 'Research datasets are not connected yet'],
+            ['icon' => 'crops', 'label' => 'Field Trials', 'value' => null, 'hint' => 'Field trial tracking is not available yet'],
+            ['icon' => 'orders', 'label' => 'Reports', 'value' => null, 'hint' => 'Research report tracking is not available yet'],
+        ], 'Research summary'); ?>
+    <?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('researcher'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
 
     <!-- LOWER CONTENT -->

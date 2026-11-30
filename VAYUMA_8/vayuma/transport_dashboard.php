@@ -171,7 +171,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
 
 <!-- MAIN CONTENT -->
 
-<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+<main class="va-dash-main">
 
 
 
@@ -194,7 +194,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
         </small>
 
         <h2>
-            Good day,
+            <?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>,
             <?php echo htmlspecialchars($full_name); ?>
 
         </h2>
@@ -209,61 +209,13 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
 
     <!-- SUMMARY CARDS -->
 
-    <section class="va-dash-stats va-transport-cards">
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-transport"/></svg>
-            </div>
-
-            <h3>
-                Available Requests
-            </h3>
-
-            <p>
-                <?= $transportSummary['open'] !== null ? (int)$transportSummary['open'] . ' open request' . ((int)$transportSummary['open'] === 1 ? '' : 's') . ' on the network.' : 'Browse available transport requests.' ?>
-            </p>
-            <a href="transport_deliveries.php">View transport requests <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-
-        </div>
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg>
-            </div>
-
-            <h3>
-                Active Deliveries
-            </h3>
-
-            <p>
-                <?= $transportSummary['active'] !== null ? (int)$transportSummary['active'] . ' assigned to you and in progress.' : 'Deliveries assigned to you appear here.' ?>
-            </p>
-            <a href="transport_deliveries.php">Manage deliveries <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-
-        </div>
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-money"/></svg>
-            </div>
-
-            <h3>
-                Earnings
-            </h3>
-
-            <p>
-                Earnings and delivery history are planned and not available yet.
-            </p>
-
-        </div>
-
-    </section>
+    <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+    <?php require_once __DIR__ . '/includes/components/ui_kit.php';
+        echo vayuma_stat_grid([
+            ['icon' => 'transport', 'label' => 'Available Requests', 'value' => $transportSummary['open'] !== null ? (int)$transportSummary['open'] : null, 'hint' => $transportSummary['open'] !== null ? 'open request' . ((int)$transportSummary['open'] === 1 ? '' : 's') . ' on the network.' : 'Browse available transport requests.', 'href' => 'transport_deliveries.php', 'cta' => 'View transport requests', 'tone' => (int)($transportSummary['open'] ?? 0) > 0 ? 'warn' : ''],
+            ['icon' => 'checkmark', 'label' => 'Active Deliveries', 'value' => $transportSummary['active'] !== null ? (int)$transportSummary['active'] : null, 'hint' => $transportSummary['active'] !== null ? 'assigned to you and in progress.' : 'Deliveries assigned to you appear here.', 'href' => 'transport_deliveries.php', 'cta' => 'Manage deliveries', 'tone' => (int)($transportSummary['active'] ?? 0) > 0 ? 'ok' : ''],
+            ['icon' => 'money', 'label' => 'Earnings', 'value' => null, 'hint' => 'Earnings and delivery history are planned and not available yet.'],
+        ], 'Transport summary'); ?>
 
     <?= vayuma_workspace_quick_actions_section(vayuma_role_quick_actions('transport_provider')) ?>
 

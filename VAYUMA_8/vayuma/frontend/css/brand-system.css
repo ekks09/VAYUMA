@@ -479,6 +479,13 @@ a.vy-stat:hover { border-color: rgba(16, 185, 129, 0.35); }
 .vy-stat--ok .vy-stat__value { color: #34D399; }
 .vy-stat--warn .vy-stat__value { color: #FBBF24; }
 .vy-stat--danger .vy-stat__value { color: #F87171; }
+.vy-stat__icon { justify-self: start; display: inline-grid; place-items: center; width: 32px; height: 32px; margin-bottom: 4px; border-radius: var(--radius-control); background: var(--accent-emerald-soft); color: #6EE7B7; }
+.vy-stat__icon .va-icon { width: 18px; height: 18px; }
+.vy-stat--warn .vy-stat__icon { background: var(--accent-gold-soft); color: #FCD34D; }
+.vy-stat--danger .vy-stat__icon { background: var(--accent-danger-soft); color: #FCA5A5; }
+.vy-stat__cta { margin-top: auto; padding-top: 6px; font-size: 0.78rem; font-weight: 700; color: #6EE7B7; display: inline-flex; align-items: center; }
+.vy-stat__hint { line-height: 1.4; }
+.vy-stat__value--word { font-size: 1.125rem; letter-spacing: -0.01em; }
 
 .vy-trial {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -624,3 +631,6 @@ html body .vy-staff-entry:hover, html body .vy-staff-entry:focus-visible { backg
   html body .va-page-main:has(> .va-simple-dashboard-grid > .va-main--content) { padding-left: 0; padding-right: 0; }
   html body .va-simple-dashboard-grid > .va-main--content { padding-left: max(14px, env(safe-area-inset-left)); }
 }
+
+/* Role-conditional grids that render nothing for this role take no space. */
+.vy-grid-collapsible:empty { display: none; }

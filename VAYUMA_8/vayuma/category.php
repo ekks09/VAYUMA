@@ -125,7 +125,7 @@ function cat_h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
         <p style="color:var(--va-text-secondary);font-size:var(--va-font-size-sm);margin:0;"><?= cat_h($category['description']) ?></p>
         <?php endif; ?>
         <div class="va-category-actions">
-            <a href="market_connect.php" class="va-btn va-btn--outline va-btn--sm">← Browse All</a>
+            <a href="market_connect.php" class="va-btn va-btn--outline va-btn--sm"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Browse All</a>
         </div>
     </header>
 
@@ -163,9 +163,9 @@ function cat_h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
     <?php if ($totalPages > 1): ?>
     <nav class="va-pagination">
         <?php if ($page > 1): ?>
-        <a href="category.php?id=<?= urlencode($catIdOrSlug) ?>&page=<?= $page - 1 ?>">← Previous</a>
+        <a href="category.php?id=<?= urlencode($catIdOrSlug) ?>&page=<?= $page - 1 ?>"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</a>
         <?php else: ?>
-        <span class="va-pagination--current">← Previous</span>
+        <span class="va-pagination--current"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</span>
         <?php endif; ?>
         <span class="va-pagination--current">Page <?= $page ?> of <?= $totalPages ?></span>
         <?php if ($page < $totalPages): ?>

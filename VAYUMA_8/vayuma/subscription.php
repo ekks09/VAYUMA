@@ -217,10 +217,10 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
 
 <nav class="va-subscription-navigation va-mb-4" aria-label="Subscription navigation">
   <?php if ($dashboardAccessible && $dashboardUrl !== null): ?>
-    <a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--outline va-btn--sm">← Back to dashboard</a>
+    <a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--outline va-btn--sm"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to dashboard</a>
     <a href="<?= h($profileUrl) ?>" class="va-btn va-btn--outline va-btn--sm">Edit profile</a>
   <?php else: ?>
-    <a href="<?= h($profileUrl) ?>" class="va-btn va-btn--outline va-btn--sm">← Back to your profile</a>
+    <a href="<?= h($profileUrl) ?>" class="va-btn va-btn--outline va-btn--sm"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to your profile</a>
     <a href="role.php" class="va-btn va-btn--outline va-btn--sm">Choose stakeholder type</a>
   <?php endif; ?>
   <a href="onboarding.php" class="va-btn va-btn--outline va-btn--sm">Staff Access</a>

@@ -259,7 +259,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
             <div class="va-profile-button-area">
 
                 <button type="submit" class="va-profile-btn">
-                    Save Researcher Profile &rarr;
+                    Save Researcher Profile <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                 </button>
 
             </div>

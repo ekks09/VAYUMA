@@ -207,7 +207,7 @@ try {
 
 <!-- MAIN -->
 
-<main class="va-dash-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?><?php $vaQuick = vayuma_role_quick_actions('cooperative'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
+<main class="va-dash-main">
 
 
 
@@ -252,74 +252,15 @@ try {
 
     <!-- STATS -->
 
-    <div class="va-dash-stats">
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>
-            </div>
-
-            <h3>
-                Members
-            </h3>
-
-            <div class="number">—</div>
-            <div class="description">Member records are not connected yet</div>
-
-        </div>
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>
-            </div>
-
-            <h3>
-                Produce
-            </h3>
-
-            <div class="number"><?= $cooperativeStats === null ? '—' : number_format((int)$cooperativeStats['listing_count']) ?></div>
-            <div class="description"><?= $cooperativeStats === null ? 'Listing data is unavailable' : 'Available listings on your account' ?></div>
-
-        </div>
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-marketplace"/></svg>
-            </div>
-
-            <h3>
-                Market Orders
-            </h3>
-
-            <div class="number"><?= $cooperativeStats === null ? '—' : number_format((int)$cooperativeStats['order_count']) ?></div>
-            <div class="description"><?= $cooperativeStats === null ? 'Order data is unavailable' : 'Orders for your listings' ?></div>
-
-        </div>
-
-
-        <div class="va-dash-stat">
-
-            <div class="va-dash-stat-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-money"/></svg>
-            </div>
-
-            <h3>
-                Sales
-            </h3>
-
-            <div class="number"><?= $cooperativeStats === null ? '—' : 'KSh ' . number_format((float)$cooperativeStats['sales_total'], 2) ?></div>
-            <div class="description"><?= $cooperativeStats === null ? 'Payment data is unavailable' : 'Verified paid orders' ?></div>
-
-        </div>
-
-
-    </div>
+    <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+    <?php require_once __DIR__ . '/includes/components/ui_kit.php';
+            echo vayuma_stat_grid([
+                ['icon' => 'cooperative', 'label' => 'Members', 'value' => null, 'hint' => 'Member records are not connected yet'],
+                ['icon' => 'crops', 'label' => 'Produce', 'value' => $cooperativeStats === null ? null : number_format((int)$cooperativeStats['listing_count']), 'hint' => $cooperativeStats === null ? 'Listing data is unavailable' : 'Available listings on your account', 'href' => 'my_produce.php'],
+                ['icon' => 'marketplace', 'label' => 'Market Orders', 'value' => $cooperativeStats === null ? null : number_format((int)$cooperativeStats['order_count']), 'hint' => $cooperativeStats === null ? 'Order data is unavailable' : 'Orders for your listings'],
+                ['icon' => 'money', 'label' => 'Sales', 'value' => $cooperativeStats === null ? null : 'KSh ' . number_format((float)$cooperativeStats['sales_total'], 2), 'hint' => $cooperativeStats === null ? 'Payment data is unavailable' : 'Verified paid orders', 'tone' => $cooperativeStats !== null && (float)$cooperativeStats['sales_total'] > 0 ? 'ok' : ''],
+            ], 'Cooperative summary'); ?>
+    <?php $vaQuick = vayuma_role_quick_actions('cooperative'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
 
     <!-- CONTENT -->

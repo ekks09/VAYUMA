@@ -14,6 +14,7 @@ require_once __DIR__ . '/config/admin.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/plan_reconciliation.php';
 require_once __DIR__ . '/lib/subscription_commercial.php';
+require_once __DIR__ . '/lib/subscription_lib.php'; // subscription_status_label() in the members table
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
     header('Location: login.php');

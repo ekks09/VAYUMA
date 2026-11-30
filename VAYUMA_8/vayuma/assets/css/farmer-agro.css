@@ -219,6 +219,24 @@
 .vy-agro-empty__img { flex: 0 0 auto; width: 56px; height: 56px; border-radius: var(--radius-inner); object-fit: cover; filter: brightness(0.88) contrast(1.06); }
 .vy-agro-empty__body { margin-bottom: 12px; }
 
+/* Onboarding card (zero farms / zero crops): dissolved plantation backdrop */
+.vy-agro-onboard { display: block; min-height: 196px; padding: 20px 18px; }
+.vy-agro-onboard > .vayuma-media-dissolve {
+  /* Beat `.vy-agro-empty > *` so the photo stays an absolute, masked backdrop and never enters the flow. */
+  position: absolute; top: 0; right: 0; width: 66%; height: 100%; z-index: 0;
+}
+.vy-agro-onboard .vy-agro-empty__title .vayuma-inline-thumb { margin-right: 10px; }
+.vy-agro-onboard__content {
+  position: relative; z-index: 2; max-width: 68%;
+  background: linear-gradient(90deg, var(--bg-surface) 55%, rgba(17, 24, 20, 0.6) 82%, transparent 100%);
+  padding-right: 18px;
+}
+.vy-agro-onboard .vy-agro-empty__title { display: flex; align-items: center; font-size: 1.125rem; line-height: 1.3; margin-bottom: 8px; }
+.vy-agro-onboard .vy-agro-empty__title .vayuma-inline-thumb { flex: none; }
+.vy-agro-onboard .vy-agro-empty__body { margin-bottom: 16px; }
+.vy-agro-onboard__cta { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 380px) { .vy-agro-onboard__content { max-width: 84%; } }
+
 .vy-agro-source { margin: -4px 4px 0; font-size: 0.6875rem; line-height: 1.5; color: var(--text-muted); }
 .vy-agro-source a { color: var(--text-secondary); font-weight: 700; text-decoration: none; }
 

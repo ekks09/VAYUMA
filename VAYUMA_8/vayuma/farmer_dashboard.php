@@ -178,9 +178,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       </nav>
 
       <header class="fw-header va-mb-4">
-        <?php $greetHour = (int)(new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('G');
-        $greetKey = $greetHour < 12 ? 'greet_morning' : ($greetHour < 17 ? 'greet_afternoon' : 'greet_evening'); ?>
-        <h1 class="fw-greet"><?= htmlspecialchars(t($greetKey), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($greetName, ENT_QUOTES, 'UTF-8') ?></h1>
+        <h1 class="fw-greet"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($greetName, ENT_QUOTES, 'UTF-8') ?></h1>
         <p class="fw-greet-sub">This is your farm workspace. Your farms, what you grow, and the VAYUMA services for your account — all in one place.</p>
         <div class="fw-headerrow">
           <?php if (count($farms) > 1): ?>
@@ -227,7 +225,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           }
       }
       if ($agroHtml !== ''): ?>
-      <link rel="stylesheet" href="assets/css/farmer-agro.css?v=1">
+      <link rel="stylesheet" href="assets/css/farmer-agro.css?v=3">
       <?= $agroHtml ?>
       <script src="assets/js/farmer-agro.js?v=1" defer></script>
       <?php endif; ?>

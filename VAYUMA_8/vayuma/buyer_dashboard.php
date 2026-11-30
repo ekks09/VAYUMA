@@ -111,7 +111,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="va-d-flex va-justify-between va-items-center">
           <div>
             <h1 class="va-section--title">Buyer Dashboard</h1>
-            <p class="va-section--sub">Good day, <?= h($full_name) ?>. Find quality agricultural products through VAYUMA.</p>
+            <p class="va-section--sub"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= h($full_name) ?>. Find quality agricultural products through VAYUMA.</p>
           </div>
         </div>
       </div>
@@ -138,48 +138,15 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </nav>
       </section>
 
-      <div class="va-dashboard-grid va-mb-6">
-        <div class="va-stat-card">
-          <div class="va-stat-card--header">
-            <div><div class="va-stat-card--label">Marketplace</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-marketplace"/></svg></div>
-          </div>
-          <div class="va-stat-card--value">Browse</div>
-          <div class="va-stat-card--sub">Agricultural products</div>
-        </div>
-        <div class="va-stat-card">
-          <div class="va-stat-card--header">
-            <div><div class="va-stat-card--label">My Orders</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-orders"/></svg></div>
-          </div>
-          <div class="va-stat-card--value"><?= $buyerSummary['pending'] !== null ? (int)$buyerSummary['pending'] : '—' ?></div>
-          <div class="va-stat-card--sub">Orders awaiting seller response</div>
-        </div>
-        <div class="va-stat-card">
-          <div class="va-stat-card--header">
-            <div><div class="va-stat-card--label">Deliveries</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-transport"/></svg></div>
-          </div>
-          <div class="va-stat-card--value"><?= $buyerSummary['deliveries'] !== null ? (int)$buyerSummary['deliveries'] : '—' ?></div>
-          <div class="va-stat-card--sub">Accepted orders to receive; live tracking unavailable</div>
-        </div>
-        <div class="va-stat-card">
-          <div class="va-stat-card--header">
-            <div><div class="va-stat-card--label">Payments</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></div>
-          </div>
-          <div class="va-stat-card--value">Unavailable</div>
-          <div class="va-stat-card--sub">Online payment processing is paused</div>
-        </div>
-        <div class="va-stat-card">
-          <div class="va-stat-card--header">
-            <div><div class="va-stat-card--label">Saved Items</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></div>
-          </div>
-          <div class="va-stat-card--value"><?= $savedCount === null ? 'Unavailable' : $savedCount ?></div>
-          <div class="va-stat-card--sub">Recent saved listings shown (up to 6)</div>
-        </div>
-      </div>
+      <?php require_once __DIR__ . '/includes/components/ui_kit.php';
+      echo vayuma_stat_grid([
+          ['icon' => 'marketplace', 'label' => 'Marketplace', 'value' => 'Browse', 'hint' => 'Agricultural products', 'href' => 'market_connect.php'],
+          ['icon' => 'orders', 'label' => 'My Orders', 'value' => $buyerSummary['pending'] !== null ? (int)$buyerSummary['pending'] : null, 'hint' => 'Orders awaiting seller response', 'href' => 'my_orders.php', 'tone' => (int)($buyerSummary['pending'] ?? 0) > 0 ? 'warn' : ''],
+          ['icon' => 'transport', 'label' => 'Deliveries', 'value' => $buyerSummary['deliveries'] !== null ? (int)$buyerSummary['deliveries'] : null, 'hint' => 'Accepted orders to receive; live tracking unavailable', 'href' => 'deliveries.php'],
+          ['icon' => 'money', 'label' => 'Payments', 'value' => 'Unavailable', 'hint' => 'Online payment processing is paused'],
+          ['icon' => 'checkmark', 'label' => 'Saved Items', 'value' => $savedCount === null ? 'Unavailable' : (int)$savedCount, 'hint' => 'Recent saved listings shown (up to 6)', 'href' => '#buyer-saved-items'],
+      ], 'Buyer summary'); ?>
+
 
       <div class="va-section va-mb-6">
         <h2 class="va-section--title">Agricultural Marketplace</h2>
@@ -232,7 +199,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php if (!$savedAvailable): ?><p role="status">Saved items are temporarily unavailable.</p><?php endif; ?>
       <?php if ($savedCount > 0): ?>
       <div class="va-section va-mb-6">
-        <h2 class="va-section--title">Saved Items</h2>
+        <h2 class="va-section--title" id="buyer-saved-items">Saved Items</h2>
         <p class="va-text-muted va-text-sm">Your saved produce listings. Use View to open a listing.</p>
       </div>
       <div class="va-d-grid va-gap-4 va-mb-6" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));">

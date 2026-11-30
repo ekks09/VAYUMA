@@ -681,7 +681,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               else { $prevStep = null; $nextStep = null; }
               ?>
               <?php if ($prevStep !== null): ?>
-                <a class="va-btn va-btn--outline va-btn--sm" href="<?= h(vayuma_cal_query(['date' => date('Y-m-d', strtotime($anchorDate . ' ' . $prevStep))])) ?>" aria-label="Previous period">←</a>
+                <a class="va-btn va-btn--outline va-btn--sm" href="<?= h(vayuma_cal_query(['date' => date('Y-m-d', strtotime($anchorDate . ' ' . $prevStep))])) ?>" aria-label="Previous period"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
                 <a class="va-btn va-btn--outline va-btn--sm" href="<?= h(vayuma_cal_query(['date' => $today])) ?>">Today</a>
                 <a class="va-btn va-btn--outline va-btn--sm" href="<?= h(vayuma_cal_query(['date' => date('Y-m-d', strtotime($anchorDate . ' ' . $nextStep))])) ?>" aria-label="Next period"><svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
               <?php endif; ?>

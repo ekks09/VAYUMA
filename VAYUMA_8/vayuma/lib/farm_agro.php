@@ -569,10 +569,13 @@ function vayuma_agro_render(array $model, array $options = []): string
     $html = '<section' . $attrs . '>';
     $html .= vayuma_agro_render_hero($model);
     if (!$model['crops']) {
-        $html .= '<div class="vy-agro-empty vayuma-ambient-glow" data-reveal><img class="vy-agro-empty__img" src="assets/images/agro/crop-maize.webp" alt="" width="64" height="64" decoding="async">'
-            . '<div><h2 class="vy-agro-empty__title">' . $h(vayuma_agro_tr('agro_no_crops_title', 'Start your first crop cycle')) . '</h2>'
-            . '<p class="vy-agro-empty__body">' . $h(vayuma_agro_tr('agro_no_crops_body', 'Add what you grow and VAYUMA plans a weather-aware task for every day of the season.')) . '</p>'
-            . '<a class="va-btn va-btn--primary va-btn--sm" href="crops_enterprises.php?farm_id=' . $farmId . '&amp;add=1">' . $h(vayuma_agro_tr('agro_no_crops_cta', 'Start first crop cycle')) . '</a></div></div>';
+        $html .= vayuma_agro_onboard_card(
+            'assets/images/agro/crop-maize.webp',
+            vayuma_agro_tr('agro_no_crops_title', 'Start your first crop cycle'),
+            vayuma_agro_tr('agro_no_crops_body', 'Add what you grow and VAYUMA plans a weather-aware task for every day of the season.'),
+            'crops_enterprises.php?farm_id=' . $farmId . '&add=1',
+            vayuma_agro_tr('agro_no_crops_cta', 'Start first crop cycle')
+        );
     } else {
         $html .= vayuma_agro_render_calendar($model);
     }
@@ -587,12 +590,35 @@ function vayuma_agro_render(array $model, array $options = []): string
 /** Zero-farm onboarding card (no farm registered yet). */
 function vayuma_agro_render_no_farm(): string
 {
+    return '<section class="vy-agro" aria-label="' . vayuma_ui_h(vayuma_agro_tr('agro_title', 'Farm weather')) . '">'
+        . vayuma_agro_onboard_card(
+            'assets/images/agro/crop-tea.webp',
+            vayuma_agro_tr('agro_no_farm_title', 'Register your farm to begin'),
+            vayuma_agro_tr('agro_no_farm_body', 'Three minutes. Saves at every step.'),
+            'farm_setup.php?step=identity&start=1',
+            vayuma_agro_tr('agro_no_farm_cta', 'Start farm setup')
+        )
+        . '</section>';
+}
+
+/**
+ * Onboarding Bento card for the calendar slot: a Kenyan highland plantation
+ * photo (no people) dissolves in from the right behind a scrimmed text
+ * column, so copy never sits on raw photo pixels. The image box has fixed
+ * dimensions (no layout shift) and falls back to the local botanical SVG
+ * through assets/js/vayuma-motion.js when the photo cannot load.
+ */
+function vayuma_agro_onboard_card(string $thumb, string $title, string $body, string $href, string $cta): string
+{
     $h = 'vayuma_ui_h';
-    return '<section class="vy-agro" aria-label="' . $h(vayuma_agro_tr('agro_title', 'Farm weather')) . '"><div class="vy-agro-empty vayuma-ambient-glow" data-reveal>'
-        . '<img class="vy-agro-empty__img" src="assets/images/agro/crop-tea.webp" alt="" width="64" height="64" decoding="async">'
-        . '<div><h2 class="vy-agro-empty__title">' . $h(vayuma_agro_tr('agro_no_farm_title', 'Register your farm to begin')) . '</h2>'
-        . '<p class="vy-agro-empty__body">' . $h(vayuma_agro_tr('agro_no_farm_body', 'Three minutes. Saves at every step.')) . '</p>'
-        . '<a class="va-btn va-btn--primary va-btn--sm" href="farm_setup.php?step=identity&amp;start=1">' . $h(vayuma_agro_tr('agro_no_farm_cta', 'Start farm setup')) . '</a></div></div></section>';
+    return '<article class="vy-agro-empty vy-agro-onboard vayuma-media-host vayuma-ambient-glow" data-reveal>'
+        . '<div class="vayuma-media-dissolve" aria-hidden="true"><picture><source srcset="assets/images/agro/hero-highland-weather.webp" type="image/webp">'
+        . '<img src="assets/images/agro/hero-highland-weather.jpg" alt="" width="1200" height="800" loading="lazy" decoding="async" data-fallback="assets/images/agro/botanical.svg"></picture></div>'
+        . '<div class="vy-agro-onboard__content">'
+        . '<h2 class="vy-agro-empty__title"><img class="vayuma-inline-thumb" src="' . $h($thumb) . '" alt="" width="34" height="34" decoding="async" data-fallback="assets/images/agro/botanical.svg">' . $h($title) . '</h2>'
+        . '<p class="vy-agro-empty__body">' . $h($body) . '</p>'
+        . '<a class="va-btn va-btn--primary vy-agro-onboard__cta" href="' . $h($href) . '">' . $h($cta) . vayuma_agro_arrow() . '</a>'
+        . '</div></article>';
 }
 
 /**

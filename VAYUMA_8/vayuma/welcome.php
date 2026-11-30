@@ -252,7 +252,7 @@ $year = date('Y');
             <div>
                 <h3>Help &amp; support</h3>
                 <ul>
-                    <li><a href="login.php">Sign in → Profile &amp; Settings</a></li>
+                    <li><a href="login.php">Sign in, then open Profile &amp; Settings</a></li>
                     <li>In-app Help &amp; feedback in your account menu</li>
                 </ul>
             </div>

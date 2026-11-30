@@ -27,7 +27,7 @@ $orderNotice = (string)($_SESSION['order_notice'] ?? '');
 $orderError = (string)($_SESSION['order_error'] ?? '');
 unset($_SESSION['bank_notice'], $_SESSION['bank_error'], $_SESSION['delivery_error'], $_SESSION['order_created'], $_SESSION['order_notice'], $_SESSION['order_error']);
 
-if (!in_array($role, ['buyer','farmer','consumer','cooperative','manufacturer','retailer','agribusiness','input_supplier'], true)) {
+if (!vayuma_role_can_order($role)) {
     header('Location: dashboard.php');
     exit;
 }
@@ -147,7 +147,7 @@ $orders = $stmt->get_result();
         class="back"
         href="<?= htmlspecialchars(vayuma_dashboard_return_route(), ENT_QUOTES, 'UTF-8') ?>""
     >
-        ← Dashboard
+        <svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Dashboard
     </a>
 
 </header>

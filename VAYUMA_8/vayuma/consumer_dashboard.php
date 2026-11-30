@@ -53,7 +53,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="va-d-flex va-justify-between va-items-center">
           <div>
             <h1 class="va-section--title">Consumer Dashboard</h1>
-            <p class="va-section--sub">Good day, <?= h($full_name) ?>. Discover fresh agricultural products through VAYUMA.</p>
+            <p class="va-section--sub"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= h($full_name) ?>. Discover fresh agricultural products through VAYUMA.</p>
           </div>
         </div>
       </div>
@@ -78,32 +78,12 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </nav>
       </section>
 
-      <div class="va-dashboard-grid va-mb-6">
-        <div class="va-stat-card">
-          <div class="va-stat-card--header">
-            <div><div class="va-stat-card--label">Marketplace</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-marketplace"/></svg></div>
-          </div>
-          <div class="va-stat-card--value">Browse</div>
-          <div class="va-stat-card--sub">Fresh produce</div>
-        </div>
-        <div class="va-stat-card">
-          <div class="va-stat-card--header">
-            <div><div class="va-stat-card--label">My Orders</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-orders"/></svg></div>
-          </div>
-          <div class="va-stat-card--value">Track</div>
-          <div class="va-stat-card--sub">Your purchases</div>
-        </div>
-        <div class="va-stat-card">
-          <div class="va-stat-card--header">
-            <div><div class="va-stat-card--label">VAYUMA TRIX AI</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-ai"/></svg></div>
-          </div>
-          <div class="va-stat-card--value">Ask</div>
-          <div class="va-stat-card--sub">Agricultural guidance</div>
-        </div>
-      </div>
+      <?php require_once __DIR__ . '/includes/components/ui_kit.php';
+      echo vayuma_stat_grid([
+          ['icon' => 'marketplace', 'label' => 'Marketplace', 'value' => 'Browse', 'hint' => 'Fresh produce', 'href' => 'market_connect.php'],
+          ['icon' => 'orders', 'label' => 'My Orders', 'value' => 'Track', 'hint' => 'Your purchases', 'href' => 'my_orders.php'],
+          ['icon' => 'ai', 'label' => 'VAYUMA TRIX AI', 'value' => 'Ask', 'hint' => 'Agricultural guidance', 'href' => 'feature_access.php?feature=ai'],
+      ], 'Consumer summary'); ?>
 
       <div class="va-section va-mb-6">
         <h2 class="va-section--title">Discover Fresh Produce</h2>

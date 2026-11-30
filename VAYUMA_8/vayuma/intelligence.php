@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'ask' 
     if (!vayuma_csrf_valid()) {
         $_SESSION['intel_flash_error'] = 'Your session expired. Please try again.';
     } elseif (!$consentAt) {
-        $_SESSION['intel_flash_error'] = 'VAYUMA needs your recorded permission before using your farm information for recommendations (Farm setup → consent).';
+        $_SESSION['intel_flash_error'] = 'VAYUMA needs your recorded permission before using your farm information for recommendations (Farm setup, consent step).';
     } else {
         require_once __DIR__ . '/lib/ai_advisor.php';
         $now = time();
@@ -164,7 +164,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
       <?php if ($openArticle): ?>
         <?php /* ---- Article reading view: solid, readable surface (never glass) ---- */ ?>
-        <p style="margin:14px 0 0;"><a class="m-back" href="<?= h('intelligence.php?farm=' . $selectedFarmId . ($knowledgeQuery !== '' ? '&kq=' . urlencode($knowledgeQuery) : '')) ?>">← Back to Intelligence</a></p>
+        <p style="margin:14px 0 0;"><a class="m-back" href="<?= h('intelligence.php?farm=' . $selectedFarmId . ($knowledgeQuery !== '' ? '&kq=' . urlencode($knowledgeQuery) : '')) ?>"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Intelligence</a></p>
         <article class="m-article">
           <span class="m-verify <?= h(vayuma_intel_verify_class((string)$openArticle['verification_status'])) ?>"><?= h(vayuma_knowledge_status_label((string)$openArticle['verification_status'])) ?></span>
           <h1><?= h((string)$openArticle['title']) ?></h1>

@@ -59,15 +59,15 @@
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
 <link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
 <link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-2">
-<script src="frontend/js/pwa.js?v=install-4" defer></script>
+<script src="frontend/js/pwa.js?v=install-5" defer></script>
 <script src="frontend/js/shell-feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
 <script src="frontend/js/user-menu.js?v=1" defer></script>
 <script src="frontend/js/feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
 <script src="frontend/js/dashboard-sidebar-icons.js?v=1" defer></script>
-<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=3">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=5">
+<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=4">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=6">
 <script src="assets/js/vayuma-motion.js?v=1" defer></script>
 <script src="frontend/js/page-loader.js?v=1" defer></script>
 <?php

@@ -29,6 +29,7 @@ $vayumaUiStrings = [
   'nav:Agricultural Services' => 'Agricultural Services', 'nav:Recommended' => 'Recommended', 'nav:My Buyer Profile' => 'My Buyer Profile',
   'nav:Support Requests' => 'Support Requests', 'nav:Extension Resources' => 'Extension Resources',
   // Greetings
+  'dl_view_my_orders' => 'View my orders', 'dl_browse_market' => 'Browse the marketplace',
   'greet_morning' => 'Good morning', 'greet_afternoon' => 'Good afternoon', 'greet_evening' => 'Good evening',
   // Trial / plan banner
   'trial_pill_trial' => 'FREE MONTH', 'trial_pill_active' => 'ACTIVE', 'trial_pill_due' => 'PAYMENT DUE',
@@ -93,6 +94,7 @@ $vayumaUiStrings = [
   'nav:Subscription' => 'Usajili', 'nav:Crops & Enterprises' => 'Mazao na Miradi', 'nav:Farm Profile' => 'Wasifu wa Shamba',
   'nav:Agricultural Services' => 'Huduma za Kilimo', 'nav:Recommended' => 'Mapendekezo', 'nav:My Buyer Profile' => 'Wasifu wa Mnunuzi',
   'nav:Support Requests' => 'Maombi ya Msaada', 'nav:Extension Resources' => 'Rasilimali za Ugani',
+  'dl_view_my_orders' => 'Angalia oda zangu', 'dl_browse_market' => 'Tembelea soko',
   'greet_morning' => 'Habari za asubuhi', 'greet_afternoon' => 'Habari za mchana', 'greet_evening' => 'Habari za jioni',
   'trial_pill_trial' => 'MWEZI WA BURE', 'trial_pill_active' => 'UNAENDELEA', 'trial_pill_due' => 'MALIPO YANADAIWA',
   'trial_pill_expired' => 'UMEISHA', 'trial_pill_free' => 'MPANGO WA BURE', 'trial_pill_negotiated' => 'MPANGO WA MSHIRIKA', 'trial_pill_daypass' => 'PASI YA SAA 24',
@@ -156,6 +158,7 @@ $vayumaUiStrings = [
   'nav:Subscription' => 'Subscription', 'nav:Crops & Enterprises' => 'Crops na Biashara', 'nav:Farm Profile' => 'Profile ya Shamba',
   'nav:Agricultural Services' => 'Huduma za Shamba', 'nav:Recommended' => 'Za Kwako', 'nav:My Buyer Profile' => 'Profile ya Buyer',
   'nav:Support Requests' => 'Ma-request ya Usaidizi', 'nav:Extension Resources' => 'Resources za Extension',
+  'dl_view_my_orders' => 'Cheki oda zangu', 'dl_browse_market' => 'Cheki soko',
   'greet_morning' => 'Niaje, asubuhi njema', 'greet_afternoon' => 'Sasa, mchana poa', 'greet_evening' => 'Niaje, jioni poa',
   'trial_pill_trial' => 'MWEZI FREE', 'trial_pill_active' => 'IKO ON', 'trial_pill_due' => 'LIPA SASA',
   'trial_pill_expired' => 'IMEISHA', 'trial_pill_free' => 'NI FREE', 'trial_pill_negotiated' => 'PARTNER', 'trial_pill_daypass' => 'PASS YA 24HRS',

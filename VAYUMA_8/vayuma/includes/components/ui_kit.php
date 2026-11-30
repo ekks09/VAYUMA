@@ -142,7 +142,12 @@ if (!function_exists('vayuma_bento_grid')) {
 if (!function_exists('vayuma_stat_grid')) {
     /**
      * Two-column (four on desktop) KPI grid with catch-light edges.
-     * Each stat: label, value (null → "—"), hint, href, tone (ok|warn|danger).
+     * Each stat:
+     *   label (string), value (string|int|null → "—"), hint (string),
+     *   href (string: the whole tile becomes a link), cta (string, shown with an arrow when href is set),
+     *   tone (ok|warn|danger), icon (icons.svg name, e.g. "transport"), icon_id (full symbol id, e.g. "va-ext-visit"),
+     *   value_aria (string: spoken value, e.g. "Count not available" for "—").
+     * Values are printed exactly as supplied — callers pass real figures or null.
      */
     function vayuma_stat_grid(array $stats, string $label = ''): string
     {
@@ -154,10 +159,19 @@ if (!function_exists('vayuma_stat_grid')) {
             $tag = $href !== null ? 'a' : 'div';
             $tone = preg_replace('/[^a-z]/', '', (string)($stat['tone'] ?? ''));
             $value = $stat['value'] ?? null;
-            $html .= '<' . $tag . ' class="vy-stat' . ($tone !== '' ? ' vy-stat--' . $tone : '') . '" data-reveal style="--stagger-index:' . $i . '"' . ($href !== null ? ' href="' . vayuma_ui_h($href) . '"' : '') . '>'
-                . '<span class="vy-stat__label">' . vayuma_ui_h($stat['label'] ?? '') . '</span>'
-                . '<span class="vy-stat__value">' . vayuma_ui_h($value === null || $value === '' ? '—' : $value) . '</span>'
+            $shown = $value === null || $value === '' ? '—' : (string)$value;
+            $aria = (string)($stat['value_aria'] ?? ($shown === '—' ? 'Not available' : ''));
+            $html .= '<' . $tag . ' class="vy-stat' . ($tone !== '' ? ' vy-stat--' . $tone : '') . (!empty($stat['icon']) || !empty($stat['icon_id']) ? ' vy-stat--icon' : '') . '" data-reveal style="--stagger-index:' . $i . '"' . ($href !== null ? ' href="' . vayuma_ui_h($href) . '"' : '') . '>';
+            if (!empty($stat['icon_id'])) {
+                $symbol = preg_replace('/[^a-z0-9-]/', '', strtolower((string)$stat['icon_id']));
+                $html .= '<span class="vy-stat__icon" aria-hidden="true"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg#' . $symbol . '"/></svg></span>';
+            } elseif (!empty($stat['icon'])) {
+                $html .= '<span class="vy-stat__icon" aria-hidden="true">' . vayuma_icon((string)$stat['icon'], 18) . '</span>';
+            }
+            $html .= '<span class="vy-stat__label">' . vayuma_ui_h($stat['label'] ?? '') . '</span>'
+                . '<span class="vy-stat__value' . ($shown !== '—' && !preg_match('/\d/', $shown) ? ' vy-stat__value--word' : '') . '"' . ($aria !== '' ? ' aria-label="' . vayuma_ui_h($aria) . '"' : '') . '>' . vayuma_ui_h($shown) . '</span>'
                 . (!empty($stat['hint']) ? '<span class="vy-stat__hint">' . vayuma_ui_h($stat['hint']) . '</span>' : '')
+                . ($href !== null && !empty($stat['cta']) ? '<span class="vy-stat__cta">' . vayuma_ui_h($stat['cta']) . '<svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>' : '')
                 . '</' . $tag . '>';
             $i++;
         }

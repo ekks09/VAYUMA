@@ -334,6 +334,14 @@ function vayuma_html_lang(): string {
 }
 
 /** Translate a navigation label defined in includes/workspace_nav.php. */
+/** Time-of-day greeting in Nairobi time, through the dictionary (en/sw/sheng). */
+function vayuma_greeting(): string {
+    $hour = (int)(new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('G');
+    $key = $hour < 12 ? 'greet_morning' : ($hour < 17 ? 'greet_afternoon' : 'greet_evening');
+    $text = t($key);
+    return $text === $key ? 'Good day' : $text;
+}
+
 function vayuma_nav_label(string $label): string {
     $translated = t('nav:' . $label);
     return $translated === 'nav:' . $label ? $label : $translated;

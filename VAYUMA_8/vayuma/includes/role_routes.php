@@ -72,6 +72,14 @@ function vayuma_profile_hub_return_route($candidate): string
     return $dashboard;
 }
 
+/** Roles that can place marketplace orders and therefore use my_orders.php.
+ *  my_orders.php enforces this list itself; navigation uses it so no role is
+ *  ever shown an orders link that would only bounce it back to its dashboard. */
+function vayuma_role_can_order(string $role): bool
+{
+    return in_array(strtolower(trim($role)), ['buyer', 'farmer', 'consumer', 'cooperative', 'manufacturer', 'retailer', 'agribusiness', 'input_supplier'], true);
+}
+
 /** Resolve only explicitly allowed local pages; all pages retain their own access checks. */
 function vayuma_workspace_return_navigation($candidate): array
 {

@@ -13,7 +13,7 @@ test('shared feature policy checks all 19 roles, profiles and subscriptions (moc
   assert.match(fs.readFileSync(path.join(root,'feature_access.php'),'utf8'),/vayuma_feature_access_decision\(/); for(const f of ['ai_advisor.php','ai_chat_api.php'])assert.doesNotMatch(fs.readFileSync(path.join(root,f),'utf8'),/vayuma_feature_access_decision\(/,f);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
-test('strategic partner cards do not masquerade as unrelated exchange actions',()=>{const s=fs.readFileSync(path.join(root,'stakeholder_dashboard.php'),'utf8');assert.match(s,/Partnership activities[\s\S]*?Planned/);assert.match(s,/Impact reporting[\s\S]*?Planned/);assert.match(s,/href="stakeholder_directory.php"/);assert.doesNotMatch(s,/foreach \(\$cards/);});
+test('strategic partner cards do not masquerade as unrelated exchange actions',()=>{const s=fs.readFileSync(path.join(root,'stakeholder_dashboard.php'),'utf8');assert.match(s,/Partnership activities[\s\S]*?Planned/);assert.match(s,/Impact reporting[\s\S]*?Planned/);assert.match(s,/href="stakeholder_directory.php"|'href' => 'stakeholder_directory.php'/);assert.doesNotMatch(s,/foreach \(\$cards/);});
 test('direct AI page and API allow signed-in accounts without profile or subscription (mock database)',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vayuma-direct-ai-'));try{
   fs.cpSync(root,dir,{recursive:true});

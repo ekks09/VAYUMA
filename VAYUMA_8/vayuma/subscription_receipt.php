@@ -73,7 +73,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <?php endforeach; ?>
       </nav>
       <div class="va-sidebar--bottom">
-        <a href="auth/logout.php" class="va-logout-item"><span>⇥</span>Logout</a>
+        <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg#va-icon-logout"/></svg>Logout</a>
       </div>
     </aside>
     <?php endif; ?>
