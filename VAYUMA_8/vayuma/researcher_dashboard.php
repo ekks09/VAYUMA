@@ -32,11 +32,11 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 ?>
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?> data-va-boot="stakeholder">
+<html lang="<?= vayuma_html_lang() ?>" data-va-boot="stakeholder">
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 
 <title>Researcher Dashboard | VAYUMA TRIX</title>
 
@@ -139,7 +139,7 @@ $full_name = $_SESSION['full_name'] ?? 'Researcher';
 
 
     <div class="va-dash-topbar vy-user-menu__dashboard-header">
-    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation">Menu</button>
+    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
 
         <div class="va-dash-search">
             <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> &nbsp; Search VAYUMA · Planned

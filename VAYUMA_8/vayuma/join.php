@@ -8,11 +8,11 @@
 require_once __DIR__ . '/includes/language.php';
 ?>
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="description" content="Create your free VAYUMA account or log in to continue.">
     <title><?= htmlspecialchars(t('join_title'), ENT_QUOTES, 'UTF-8') ?> | VAYUMA TRIX</title>
     <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
@@ -123,7 +123,7 @@ require_once __DIR__ . '/includes/language.php';
                 <?= htmlspecialchars(t('join_new_title'), ENT_QUOTES, 'UTF-8') ?>
             </span>
             <span class="jn-card--sub"><?= htmlspecialchars(t('join_new_sub'), ENT_QUOTES, 'UTF-8') ?></span>
-            <span class="jn-card--cta"><?= htmlspecialchars(t('join_new_cta'), ENT_QUOTES, 'UTF-8') ?> <span aria-hidden="true">→</span></span>
+            <span class="jn-card--cta"><?= htmlspecialchars(t('join_new_cta'), ENT_QUOTES, 'UTF-8') ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </a>
 
         <a class="jn-card" href="login.php">
@@ -132,11 +132,11 @@ require_once __DIR__ . '/includes/language.php';
                 <?= htmlspecialchars(t('join_existing_title'), ENT_QUOTES, 'UTF-8') ?>
             </span>
             <span class="jn-card--sub"><?= htmlspecialchars(t('join_existing_sub'), ENT_QUOTES, 'UTF-8') ?></span>
-            <span class="jn-card--cta"><?= htmlspecialchars(t('join_existing_cta'), ENT_QUOTES, 'UTF-8') ?> <span aria-hidden="true">→</span></span>
+            <span class="jn-card--cta"><?= htmlspecialchars(t('join_existing_cta'), ENT_QUOTES, 'UTF-8') ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </a>
 
         <p class="jn-fineprint">
-            <?= htmlspecialchars(t('join_fineprint'), ENT_QUOTES, 'UTF-8') ?> <a href="subscription.php">→</a>
+            <?= htmlspecialchars(t('join_fineprint'), ENT_QUOTES, 'UTF-8') ?> <a href="subscription.php"><svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </p>
     </div>
 </div>

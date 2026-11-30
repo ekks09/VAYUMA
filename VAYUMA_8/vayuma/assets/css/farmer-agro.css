@@ -1,0 +1,239 @@
+/* =====================================================================
+   VAYUMA — Farmer Agro-Weather & Crop Calendar module
+   ---------------------------------------------------------------------
+   Markup: lib/farm_agro.php · Behaviour: assets/js/farmer-agro.js
+   Reads only the global tokens (assets/css/vayuma-tokens.css). Scrolling
+   surfaces are solid (#111814 / #18221D) — glass is reserved for floating
+   layers. Motion: transform/opacity only, honours reduced motion.
+   ===================================================================== */
+
+.vy-agro { display: grid; gap: 14px; margin: 0 0 20px; min-width: 0; }
+
+/* ---------- A. Weather hero (masked media dissolve) ------------------ */
+.vy-agro-hero {
+  position: relative; overflow: hidden; isolation: isolate;
+  min-height: 236px; padding: 18px 16px 14px;
+  border-radius: var(--radius-outer);
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  display: grid; grid-template-rows: 1fr auto; gap: 16px;
+}
+.vy-agro-hero .vayuma-media-dissolve picture { display: block; width: 100%; height: 100%; }
+.vy-agro-hero__content {
+  position: relative; z-index: 2; max-width: 68%; min-width: 0;
+  /* Text scrim: content never sits on unmasked photo pixels. */
+  background: linear-gradient(90deg, var(--bg-surface) 55%, rgba(17, 24, 20, 0.6) 82%, transparent 100%);
+  margin: -6px -10px; padding: 6px 10px; border-radius: var(--radius-inner);
+}
+@media (max-width: 380px) { .vy-agro-hero__content { max-width: 80%; } }
+.vy-agro-hero__loc {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 10px;
+  font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary);
+  min-width: 0;
+}
+.vy-agro-hero__place { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
+.vy-agro-hero__loc .vy-live-dot { align-self: flex-start; margin-top: 5px; }
+.vy-agro-hero .vayuma-media-dissolve { background: transparent; }
+.vy-deg { margin-left: -0.18em; }
+.vy-arrow { display: inline-block; vertical-align: -2px; margin-left: 4px; }
+.vy-agro-hero__now { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.vy-agro-hero__temp {
+  font-family: var(--font-mono); font-weight: 500;
+  font-size: clamp(3rem, 15vw, 4rem); line-height: 0.92; letter-spacing: -0.04em;
+  color: var(--text-primary);
+}
+.vy-agro-hero__cond {
+  display: inline-flex; align-items: center; gap: 6px; padding-bottom: 6px;
+  font-size: 0.9375rem; font-weight: 700; color: var(--text-primary);
+}
+.vy-agro-hero__cond .vy-wx-icon { color: var(--accent-gold); flex: 0 0 auto; }
+.vy-agro-hero__status { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px 0 0; font-size: 0.75rem; }
+.vy-agro-hero__state { font-weight: 700; }
+.vy-agro-hero__state--ok { color: #6EE7B7; }
+.vy-agro-hero__state--warn { color: #FCD34D; }
+.vy-agro-hero__state--muted { color: var(--text-secondary); }
+.vy-agro-hero__src { color: var(--text-muted); }
+.vy-agro-hero--empty { min-height: 0; grid-template-rows: auto; }
+.vy-agro-hero--empty .vy-agro-hero__content { max-width: 100%; background: none; }
+.vy-agro-hero__empty { margin: 0 0 12px; color: var(--text-secondary); font-size: 0.9375rem; }
+
+/* Three micro-cards */
+.vy-agro-metrics { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vy-agro-metric {
+  display: grid; gap: 2px; min-width: 0;
+  padding: 10px 10px 9px;
+  border-radius: var(--radius-inner);
+  background: rgba(9, 13, 11, 0.82);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+}
+.vy-agro-metric--warn { border-color: rgba(245, 158, 11, 0.42); background: rgba(31, 19, 0, 0.82); }
+.vy-agro-metric__label { font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.vy-agro-metric__value { font-family: var(--font-mono); font-size: 1.125rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; }
+.vy-agro-metric__value small { font-size: 0.6875rem; color: var(--text-secondary); }
+.vy-agro-metric__sub { font-size: 0.6875rem; font-weight: 700; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vy-agro-metric__sub--ok { color: #6EE7B7; }
+.vy-agro-metric__sub--warn { color: #FCD34D; }
+
+/* ---------- B. Crop calendar ---------------------------------------- */
+.vy-agro-cal {
+  padding: 16px 14px 14px;
+  border-radius: var(--radius-outer);
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  min-width: 0;
+}
+.vy-agro-cal__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.vy-agro-cal__title { margin: 0; font-size: 1.0625rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.01em; }
+.vy-agro-cal__more { font-size: 0.8125rem; font-weight: 700; color: #6EE7B7; text-decoration: none; white-space: nowrap; }
+
+/* Crop pills — horizontal snap scroller */
+.vy-crop-pills {
+  display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin: 0 -14px 12px; padding: 2px 14px 4px;
+}
+.vy-crop-pills::-webkit-scrollbar, .vy-days::-webkit-scrollbar { display: none; }
+.vy-crop-pill {
+  flex: 0 0 auto; scroll-snap-align: start;
+  display: flex; align-items: center; gap: 0;
+  min-height: 52px; max-width: 280px; padding: 8px 14px 8px 8px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  color: var(--text-primary); font: inherit; text-align: left; cursor: pointer;
+}
+.vy-crop-pill[aria-selected="true"] { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.1); }
+.vy-crop-pill:focus-visible, .vy-day:focus-visible, .vy-task__toggle:focus-visible, .vy-check input:focus-visible + .vy-check__box {
+  outline: 2px solid var(--accent-emerald); outline-offset: 2px;
+}
+.vy-crop-pill__text { display: grid; gap: 2px; min-width: 0; }
+.vy-crop-pill__name { font-weight: 800; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vy-crop-pill__stage { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+.vy-crop-pill__bar { display: block; height: 4px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 3px; }
+.vy-crop-pill__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent-emerald); }
+.vy-crop-panel__note { display: inline-block; margin: 0 0 10px; font-size: 0.8125rem; font-weight: 700; color: #FCD34D; text-decoration: none; }
+
+/* 7-day strip */
+.vy-days {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(58px, 1fr); gap: 6px;
+  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+  margin: 0 -14px 12px; padding: 2px 14px 4px;
+}
+.vy-day {
+  scroll-snap-align: start;
+  display: grid; justify-items: center; gap: 3px;
+  min-height: 112px; padding: 9px 4px 8px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  color: var(--text-secondary); font: inherit; cursor: pointer;
+}
+.vy-day[aria-selected="true"] { background: var(--accent-emerald); border-color: var(--accent-emerald); color: var(--accent-emerald-ink); }
+.vy-day__dow { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.vy-day__num { font-family: var(--font-mono); font-size: 1.125rem; font-weight: 500; color: var(--text-primary); }
+.vy-day[aria-selected="true"] .vy-day__num { color: var(--accent-emerald-ink); }
+.vy-day .vy-wx-icon { color: var(--accent-gold); }
+.vy-day[aria-selected="true"] .vy-wx-icon { color: var(--accent-emerald-ink); }
+.vy-day__noicon { width: 20px; height: 20px; }
+.vy-day__temp { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; }
+.vy-day__dots { display: flex; gap: 3px; min-height: 6px; }
+.vy-day__dots i { width: 6px; height: 6px; border-radius: 50%; }
+.vy-day__dots .is-done { background: var(--accent-emerald); }
+.vy-day__dots .is-pending { background: var(--accent-gold); }
+.vy-day__dots .is-urgent { background: var(--accent-danger); }
+.vy-day[aria-selected="true"] .vy-day__dots i { box-shadow: 0 0 0 1.5px var(--accent-emerald-ink); }
+
+/* Day panel: progress + checklist */
+.vy-day-panel { min-width: 0; }
+.vy-day-panel.vy-swap-in { animation: vy-fade-in 240ms var(--ease-spring); }
+.vy-agro-progress { margin: 0 0 10px; }
+.vy-agro-progress__row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 6px; }
+.vy-agro-progress__label { font-size: 0.8125rem; font-weight: 700; color: var(--text-primary); }
+.vy-agro-progress__count { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+.vy-agro-progress__bar { height: 6px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.vy-agro-progress__bar > span {
+  display: block; height: 100%; border-radius: inherit; background: var(--accent-emerald);
+  transform-origin: left center; transition: width var(--dur-drawer) var(--ease-spring);
+}
+
+.vy-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vy-task {
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  min-width: 0;
+}
+.vy-task.is-overdue:not(.is-done) { border-color: rgba(239, 68, 68, 0.35); }
+.vy-task__row { display: flex; align-items: center; gap: 10px; padding: 10px 6px 10px 10px; min-width: 0; }
+.vy-task__row .vayuma-inline-thumb { margin-right: 0; }
+
+/* Tactile checkbox (44px hit area) */
+.vy-check { position: relative; flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -4px -6px -6px; cursor: pointer; }
+.vy-check input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.vy-check__box {
+  width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+  border: 2px solid rgba(255, 255, 255, 0.28); background: var(--bg-surface);
+  color: transparent;
+  transition: transform var(--dur-tap) var(--ease-spring), background-color var(--dur-tap) ease, border-color var(--dur-tap) ease;
+}
+.vy-check input:active + .vy-check__box { transform: scale(0.88); }
+.vy-check input:checked + .vy-check__box { background: var(--accent-emerald); border-color: var(--accent-emerald); color: var(--accent-emerald-ink); }
+.vy-check input:checked + .vy-check__box svg { animation: vy-pop-in 260ms var(--ease-spring); }
+.vy-check input:disabled { cursor: default; }
+.vy-task.is-saving .vy-check__box { opacity: 0.6; }
+
+.vy-task__toggle {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
+  background: none; border: 0; padding: 4px 6px; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  border-radius: var(--radius-control);
+}
+.vy-task__text { display: grid; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.vy-task__title { font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }
+.vy-task.is-done .vy-task__title { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.35); }
+.vy-task__meta { font-size: 0.75rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vy-task__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.vy-task__tags .vy-chip { min-height: 22px; font-size: 0.6875rem; padding: 0 8px; }
+.vy-task__toggle .vy-chevron { flex: 0 0 auto; color: var(--text-muted); }
+.vy-task__detail { padding: 0 14px 14px 64px; }
+.vy-task__tip { margin: 0 0 8px; font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary); }
+.vy-task__link { font-size: 0.8125rem; font-weight: 700; color: #6EE7B7; text-decoration: none; }
+@media (max-width: 380px) { .vy-task__detail { padding-left: 14px; } }
+
+/* Rest day / empty states */
+.vy-rest-card, .vy-agro-empty {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 16px; border-radius: var(--radius-inner);
+  background: var(--bg-surface-elevated); border: 1px solid var(--edge);
+}
+.vy-rest-card__icon { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-emerald-soft); color: #6EE7B7; }
+.vy-rest-card__title, .vy-agro-empty__title { margin: 0 0 4px; font-size: 1rem; font-weight: 800; color: var(--text-primary); }
+.vy-rest-card__body, .vy-agro-empty__body { margin: 0 0 6px; font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary); }
+.vy-rest-card__link { font-size: 0.8125rem; font-weight: 700; color: #6EE7B7; text-decoration: none; }
+.vy-agro-empty { position: relative; overflow: hidden; border-radius: var(--radius-outer); background: var(--bg-surface); border-top-color: var(--edge-top); padding: 18px 16px; }
+.vy-agro-empty > * { position: relative; z-index: 2; }
+.vy-agro-empty__img { flex: 0 0 auto; width: 56px; height: 56px; border-radius: var(--radius-inner); object-fit: cover; filter: brightness(0.88) contrast(1.06); }
+.vy-agro-empty__body { margin-bottom: 12px; }
+
+.vy-agro-source { margin: -4px 4px 0; font-size: 0.6875rem; line-height: 1.5; color: var(--text-muted); }
+.vy-agro-source a { color: var(--text-secondary); font-weight: 700; text-decoration: none; }
+
+/* Refreshing state while the async 3s forecast request runs */
+.vy-agro[data-loading="1"] .vy-agro-hero__src::after {
+  content: ""; display: inline-block; width: 10px; height: 10px; margin-left: 6px; vertical-align: -1px;
+  border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: var(--accent-emerald);
+  animation: vy-spin 0.8s linear infinite;
+}
+
+@media (min-width: 768px) {
+  .vy-agro-hero { min-height: 260px; padding: 22px 22px 18px; }
+  .vy-agro-metrics { max-width: 560px; }
+  .vy-days { grid-auto-columns: minmax(0, 1fr); margin: 0 0 14px; padding: 2px 0 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vy-check input:checked + .vy-check__box svg, .vy-day-panel.vy-swap-in { animation: none; }
+}

@@ -112,7 +112,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="fw-empty">
           <h3>No farms yet</h3>
           <p>Enterprises are recorded per farm. Register a farm first, then add what you grow or keep on it.</p>
-          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Register your first farm →</a>
+          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Register your first farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
       <?php else: ?>
         <div class="fw-headerrow va-mb-4">
@@ -141,7 +141,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <section class="fw-section">
           <div class="fw-section--head">
             <div><h2>On <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?> (<?= count($crops) ?>)</h2></div>
-            <a class="fw-more" href="farm.php?id=<?= $farmId ?>">View farm →</a>
+            <a class="fw-more" href="farm.php?id=<?= $farmId ?>">View farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </div>
           <div class="fw-entlist">
             <?php foreach ($crops as $c): ?>

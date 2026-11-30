@@ -24,7 +24,7 @@ $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'gen
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($currentLanguage, ENT_QUOTES, 'UTF-8') ?><?= !empty($bootSkeleton) ? ' data-va-boot="' . htmlspecialchars($bootSkeleton, ENT_QUOTES, 'UTF-8') . '"' : '' ?>">
+<html lang="<?= function_exists('vayuma_html_lang') ? vayuma_html_lang() : htmlspecialchars($currentLanguage, ENT_QUOTES, 'UTF-8') ?>"<?= !empty($bootSkeleton) ? ' data-va-boot="' . htmlspecialchars($bootSkeleton, ENT_QUOTES, 'UTF-8') . '"' : '' ?>>
 <head>
 <?php require __DIR__ . '/pwa.php'; ?>
 <meta charset="UTF-8">

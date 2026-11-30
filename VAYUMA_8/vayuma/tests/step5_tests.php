@@ -217,7 +217,7 @@ foreach (['stakeholder_dashboard_core.php', 'stakeholder_dashboard.php', 'cooper
 check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=3') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
 check('farmer dashboard has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmerSrc) === 0);
 $swSrc2 = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped for shared styles (v30)', strpos($swSrc2, 'vayuma-public-v30') !== false);
+check('cache version bumped for shared styles (v32)', strpos($swSrc2, 'vayuma-public-v32') !== false);
 
 echo "\n== Part M: Step 5C — marketplace consolidation and farm management ==\n";
 $marketSrc = file_get_contents($appRoot . '/market_connect.php');
@@ -280,14 +280,14 @@ check('fields (farm sections) remain a documented dependency — no fabricated m
 
 echo "\n== Part K: Step 5A — PWA and service worker preservation ==\n";
 $swSrc = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped deliberately (v30, current)', strpos($swSrc, 'vayuma-public-v30') !== false);
+check('cache version bumped deliberately (v32, current)', strpos($swSrc, 'vayuma-public-v32') !== false);
 check('no stale cache version remains', strpos($swSrc, 'vayuma-public-v26') === false && strpos($swSrc, 'vayuma-public-v25') === false && strpos($swSrc, 'vayuma-public-v24') === false);
 check('navigations always go to network (no authenticated HTML ever cached)', strpos($swSrc, "request.mode === 'navigate'") !== false && strpos($swSrc, 'fetch(request).catch') !== false);
 check('feedback layer precached for offline recovery pages', strpos($swSrc, 'shell-feedback.js') !== false);
 check('offline fallback document still present', is_file($appRoot . '/offline.html'));
 $manifest = json_decode((string) file_get_contents($appRoot . '/manifest.json'), true);
 check('manifest start_url is the PWA router', ($manifest['start_url'] ?? '') === './start.php');
-check('manifest background matches the splash background', ($manifest['background_color'] ?? '') === '#F4F8F5');
+check('manifest background matches the splash background', ($manifest['background_color'] ?? '') === '#090D0B' && strpos((string) file_get_contents($appRoot . '/frontend/css/pwa-splash.css'), '#090D0B') !== false);
 
 echo "\n== Part N: onboarding workflow, subscription access path and color balance ==\n";
 $saveFarmerSrc = file_get_contents($appRoot . '/auth/save_farmer.php');
@@ -362,10 +362,10 @@ check('premium gradient + elevation tokens exist on the token layer', strpos($to
 $subSrc2 = file_get_contents($appRoot . '/subscription.php');
 check('subscription hero uses the premium gradient', strpos($subSrc2, 'var(--va-premium-gradient') !== false);
 $splashSrc = file_get_contents($appRoot . '/frontend/css/pwa-splash.css');
-check('loading screen refreshed on brand palette (honest, no fake progress)', strpos($splashSrc, '#E5F5E9') !== false && strpos($splashSrc, 'no fake percentages') !== false);
-check('splash stylesheet cache-busted', strpos(file_get_contents($appRoot . '/includes/pwa.php'), 'pwa-splash.css?v=3') !== false);
+check('loading screen refreshed on brand palette (honest, no fake progress)', strpos($splashSrc, '#111814') !== false && strpos($splashSrc, 'no fake percentages') !== false);
+check('splash stylesheet cache-busted', strpos(file_get_contents($appRoot . '/includes/pwa.php'), 'pwa-splash.css?v=4') !== false);
 $swSrc3 = file_get_contents($appRoot . '/sw.js');
-check('service worker bumped for the refreshed chat assets (v30)', strpos($swSrc3, 'vayuma-public-v30') !== false && strpos($swSrc3, 'vayuma-public-v29') === false);
+check('service worker bumped for the refreshed chat assets (v32)', strpos($swSrc3, 'vayuma-public-v32') !== false && strpos($swSrc3, 'vayuma-public-v31') === false);
 check('intro slide images stay precached for offline first launch', substr_count($swSrc3, 'assets/images/pwa/slide-') >= 8);
 
 
@@ -760,7 +760,7 @@ check('farmer dashboard carries the elevation layer', strpos($dashSrcX, 'fronten
 $loginSrcX = file_get_contents($appRoot . '/login.php');
 check('sign-in page carries the elevation layer', strpos($loginSrcX, 'frontend/css/elevate.css') !== false);
 $swSrcX = file_get_contents($appRoot . '/sw.js');
-check('service worker bumped and serves the new stylesheet', strpos($swSrcX, 'vayuma-public-v30') !== false && strpos($swSrcX, "['frontend/css/elevate.css', 'text/css']") !== false);
+check('service worker bumped and serves the new stylesheet', strpos($swSrcX, 'vayuma-public-v32') !== false && strpos($swSrcX, "['frontend/css/elevate.css', 'text/css']") !== false);
 
 /* --- objectives --- */
 check('objectives migration is farmer-owned and self-reported', strpos(file_get_contents($appRoot . '/database/migrations/farm_objectives.sql'), "status ENUM('open','achieved','closed')") !== false && strpos(file_get_contents($appRoot . '/database/migrations/farm_objectives.sql'), 'progress') !== false);
@@ -788,7 +788,7 @@ check('install doc lists the objectives and bulletins migrations', strpos($insta
 echo "\n== Part Y: Phase 7 UX tranche 2 — PWA research fixes, weather v2, stacked plan, billing history, moderation, farm-scoped objectives ==\n";
 /* --- PWA research-driven fixes --- */
 $swSrcY = file_get_contents($appRoot . '/sw.js');
-check('service worker activates updates immediately (skipWaiting)', strpos($swSrcY, 'self.skipWaiting()') !== false && strpos($swSrcY, 'vayuma-public-v30') !== false);
+check('service worker activates updates immediately (skipWaiting)', strpos($swSrcY, 'self.skipWaiting()') !== false && strpos($swSrcY, 'vayuma-public-v32') !== false);
 $pwaJsY = file_get_contents($appRoot . '/frontend/js/pwa.js');
 check('honest connectivity indicator exists and never claims background sync', strpos($pwaJsY, 'va-offline-banner') !== false && strpos($pwaJsY, "addEventListener('offline'") !== false && strpos($pwaJsY, 'pages will not load until the connection returns') !== false && strpos($pwaJsY, 'Hauna mtandao') !== false);
 check('offline banner is bilingual', strpos($pwaJsY, 'Hauna mtandao') !== false);

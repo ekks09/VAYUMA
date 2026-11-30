@@ -46,7 +46,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
 
 <!DOCTYPE html>
 
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?> data-va-boot="stakeholder">
+<html lang="<?= vayuma_html_lang() ?>" data-va-boot="stakeholder">
 
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 
@@ -176,7 +176,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
 
 
     <div class="va-dash-topbar vy-user-menu__dashboard-header">
-    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation">Menu</button>
+    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
 
         <div class="va-dash-search">
             <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Search VAYUMA · Planned
@@ -224,7 +224,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
             <p>
                 <?= $transportSummary['open'] !== null ? (int)$transportSummary['open'] . ' open request' . ((int)$transportSummary['open'] === 1 ? '' : 's') . ' on the network.' : 'Browse available transport requests.' ?>
             </p>
-            <a href="transport_deliveries.php">View transport requests →</a>
+            <a href="transport_deliveries.php">View transport requests <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 
         </div>
 
@@ -242,7 +242,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
             <p>
                 <?= $transportSummary['active'] !== null ? (int)$transportSummary['active'] . ' assigned to you and in progress.' : 'Deliveries assigned to you appear here.' ?>
             </p>
-            <a href="transport_deliveries.php">Manage deliveries →</a>
+            <a href="transport_deliveries.php">Manage deliveries <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 
         </div>
 

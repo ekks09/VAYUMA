@@ -18,7 +18,7 @@ if (!function_exists('vayuma_render_access_unavailable')) {
         }
         $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
         echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-            . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">'
             . '<meta name="theme-color" content="#0B3D2E"><title>' . $e($heading) . ' · VAYUMA</title>'
             . '<style>'
             . ':root{color-scheme:light}*{box-sizing:border-box}'

@@ -62,10 +62,20 @@ function vayuma_weather_cache_key(string $provider, float $lat, float $lon): str
 
 /** Fetch (or reuse cached) forecast for coordinates. Returns:
  * ['status'=>'ok'|'stale'|'unavailable', 'current'=>?array, 'days'=>array,
- *  'fetched_at'=>?string, 'attribution'=>string, 'approximate_location'=>bool, 'label'=>?string] */
-function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label = null, bool $approximate = true): array
+ *  'fetched_at'=>?string, 'attribution'=>string, 'approximate_location'=>bool, 'label'=>?string]
+ * Options (all optional, defaults keep the original behaviour):
+ *   'cache_only' => true   never touch the network (page renders stay instant)
+ *   'timeout'    => int    total upstream budget in seconds (e.g. 3 on dashboards)
+ *   'attempts'   => int    upstream attempts (default 2) */
+function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label = null, bool $approximate = true, array $options = []): array
 {
     $config = vayuma_weather_config();
+    if (isset($options['timeout'])) {
+        $budget = max(1, (int)$options['timeout']);
+        $config['timeout'] = $budget;
+        $config['connect_timeout'] = min($config['connect_timeout'], max(1, $budget - 1));
+    }
+    $attempts = max(1, min(2, (int)($options['attempts'] ?? 2)));
     $key = vayuma_weather_cache_key($config['provider'], $lat, $lon);
     $payload = null;
     $fetchedAt = null;
@@ -84,6 +94,10 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
             }
         }
     }
+    if (!empty($options['cache_only'])) {
+        if (is_array($payload)) return vayuma_weather_result('stale', $payload, $fetchedAt, $label, $approximate, $config);
+        return ['status' => 'unavailable', 'current' => null, 'days' => [], 'fetched_at' => null, 'attribution' => $config['attribution'], 'label' => $label, 'approximate' => $approximate, 'cache_miss' => true];
+    }
     // Cache miss or stale: one fresh request, single retry, strict timeouts.
     $query = http_build_query([
         'latitude' => round($lat, 4), 'longitude' => round($lon, 4),
@@ -92,7 +106,7 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
         'timezone' => 'auto', 'forecast_days' => $config['forecast_days'],
     ]);
     $data = null;
-    for ($attempt = 0; $attempt < 2 && $data === null; $attempt++) {
+    for ($attempt = 0; $attempt < $attempts && $data === null; $attempt++) {
         $ch = curl_init($config['forecast_url'] . '?' . $query);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => $config['connect_timeout'],
@@ -200,14 +214,14 @@ function vayuma_weather_evaluate_rules(array $rules, array $forecast, string $to
 }
 
 /** Convenience: forecast for a farm with location precision labelling. */
-function vayuma_weather_for_farm($conn, array $farm): array
+function vayuma_weather_for_farm($conn, array $farm, array $options = []): array
 {
     $location = vayuma_weather_location($conn, $farm);
     if ($location['mode'] === 'none') {
         return ['status' => 'unavailable', 'location' => $location, 'days' => [], 'attribution' => vayuma_weather_config()['attribution'],
                 'label' => $location['label'], 'approximate_location' => true];
     }
-    $forecast = vayuma_weather_forecast($conn, $location['lat'], $location['lon'], $location['label'] ?? null, $location['approximate']);
+    $forecast = vayuma_weather_forecast($conn, $location['lat'], $location['lon'], $location['label'] ?? null, $location['approximate'], $options);
     $forecast['location'] = $location;
     return $forecast;
 }

@@ -2,14 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#087d42">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#090D0B">
+<meta name="color-scheme" content="dark">
 <title>Offline | VAYUMA TRIX</title>
 <style>
-body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f3f8f4;color:#173d2a;display:grid;min-height:100vh;place-items:center}
-main{box-sizing:border-box;max-width:32rem;margin:1rem;padding:2rem;background:#fff;border:1px solid #dce8df;border-radius:1rem}
-h1{font-size:1.5rem}a{color:#087d42;font-weight:700}button{background:#087d42;color:white;border:0;border-radius:.5rem;padding:.8rem 1rem;font:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #e2b93b;outline-offset:3px}
+body{margin:0;font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;background:#090D0B;color:#F3F6F4;display:grid;min-height:100vh;place-items:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{box-sizing:border-box;max-width:32rem;margin:1rem;padding:2rem;background:#111814;border:1px solid rgba(255,255,255,.08);border-top-color:rgba(255,255,255,.16);border-left-color:rgba(255,255,255,.12);border-radius:22px}
+h1{font-size:1.5rem;letter-spacing:-.02em;margin:0 0 .5rem}p{color:#9CAFA4}strong{color:#F3F6F4}a{color:#34D399;font-weight:700}
+button{background:#10B981;color:#03140D;border:0;border-radius:10px;min-height:44px;padding:0 18px;font:inherit;font-weight:700;cursor:pointer}
+button:active{transform:scale(.97)}button:focus-visible,a:focus-visible{outline:2px solid #10B981;outline-offset:3px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#F59E0B;margin-right:8px;vertical-align:middle}
 </style>
 </head>
-<body><main><h1>You are offline</h1><p>VAYUMA TRIX needs an internet connection for your account, marketplace and payments. Reconnect and try again; no changes or payments are submitted while offline.</p><p><strong>Huna mtandao.</strong> Unganisha tena ili kutumia akaunti na huduma za VAYUMA TRIX.</p><button type="button" onclick="location.reload()">Try again / Jaribu tena</button></main></body>
+<body><main><h1><span class="dot" aria-hidden="true"></span>You are offline</h1><p>VAYUMA TRIX needs an internet connection for your account, marketplace and payments. Reconnect and try again; no changes or payments are submitted while offline.</p><p><strong>Huna mtandao.</strong> Unganisha tena ili kutumia akaunti na huduma za VAYUMA TRIX.</p><button type="button" onclick="location.reload()">Try again / Jaribu tena</button></main></body>
 </html>

@@ -1,8 +1,10 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../vayuma'), read=f=>fs.readFileSync(path.join(root,f),'utf8');
 test('free banner stacks with full-width copy and wrapping actions on mobile',()=>{
- const s=read('includes/subscription_banner.php');
- assert.match(s,/@media \(max-width: 767px\)/);assert.match(s,/flex-direction: column; align-items: stretch; gap: 12px/);assert.match(s,/flex-wrap: wrap/);
+ // The banner renders through the UI kit; its responsive rules live in the component layer.
+ const s=read('includes/subscription_banner.php'), css=read('frontend/css/brand-system.css');
+ assert.match(s,/vayuma_trial_banner\(/);
+ assert.match(css,/@media \(max-width: 767px\) \{\s*\.vy-trial \{ flex-wrap: wrap;/);assert.match(css,/\.vy-trial__actions \{ width: 100%; flex-wrap: wrap; \}/);
 });
 test('responsive navigation retains staff entry in profile menu and compact workspace actions',()=>{
  const css=read('frontend/css/user-menu.css'), menu=read('includes/header_user_menu.php'), layout=read('assets/css/dashboard-layout.css'),page=read('extension_dashboard.php');

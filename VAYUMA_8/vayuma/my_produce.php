@@ -60,7 +60,7 @@ $result =
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 

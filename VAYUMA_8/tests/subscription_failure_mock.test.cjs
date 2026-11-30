@@ -21,7 +21,7 @@ class C {function begin_transaction(){return getenv('MODE')!=='begin_false';}fun
 test('subscription banner renders unavailable on mysqli exception, without exposing it',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vy-banner-fail-'));try{
  fs.mkdirSync(path.join(dir,'includes'));fs.mkdirSync(path.join(dir,'lib'));
- fs.copyFileSync(path.join(root,'includes/subscription_banner.php'),path.join(dir,'includes/subscription_banner.php'));
+ fs.copyFileSync(path.join(root,'includes/subscription_banner.php'),path.join(dir,'includes/subscription_banner.php'));fs.mkdirSync(path.join(dir,'includes/components'));fs.copyFileSync(path.join(root,'includes/components/ui_kit.php'),path.join(dir,'includes/components/ui_kit.php'));
  fs.writeFileSync(path.join(dir,'lib/subscription_lib.php'),"<?php function subscription_for_user($c,$id){throw new mysqli_sql_exception('PRIVATE_DRIVER_DETAIL');}");
  const code=`class FakeDb extends mysqli {function __construct(){}} require ${JSON.stringify(path.join(dir,'includes/subscription_banner.php'))}; echo render_subscription_banner(new FakeDb,7);`;
  const r=spawnSync(php,['-r',code],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/Subscription status is temporarily unavailable/);assert.doesNotMatch(r.stdout,/PRIVATE_DRIVER_DETAIL|Fatal error/);

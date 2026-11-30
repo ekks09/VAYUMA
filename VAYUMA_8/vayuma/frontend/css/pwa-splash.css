@@ -15,8 +15,8 @@ html.va-pwa-loading { overflow: hidden; }
   display: grid;
   place-items: center;
   align-content: center;
-  background: linear-gradient(160deg, #F4F8F5 0%, #E5F5E9 55%, #DCE8DD 100%);
-  color: #173D2A;
+  background: radial-gradient(120% 70% at 50% 0%, rgba(16, 185, 129, .10), transparent 60%), #090D0B;
+  color: #F3F6F4;
   pointer-events: none; /* cannot block interaction with the page beneath */
   padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
            max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
@@ -31,10 +31,11 @@ html.va-pwa-loading { overflow: hidden; }
   width: 64px;
   height: 64px;
   border-radius: 18px;
-  background: #087D42;
+  background: linear-gradient(145deg, #087D42, #10B981);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 10px 30px rgba(16, 185, 129, .22);
   display: grid;
   place-items: center;
-  color: #FFFFFF;
+  color: #03140D;
 }
 .va-boot__mark svg { width: 34px; height: 34px; }
 .va-boot__word {
@@ -42,24 +43,24 @@ html.va-pwa-loading { overflow: hidden; }
   font-weight: 800;
   letter-spacing: .14em;
   font-size: 15px;
-  color: #0F5132;
+  color: #F3F6F4;
 }
 .va-boot__sub {
   font-size: 10px;
   letter-spacing: .22em;
-  color: #69786E;
+  color: #64786D;
 }
 .va-boot__status {
   margin-top: 8px;
   font-size: 13px;
-  color: #69786E;
+  color: #9CAFA4;
   min-height: 1.5em;
 }
 
 /* Skeleton primitives — mirror the real workspace structure per variant. */
 .va-skel {
   border-radius: 10px;
-  background: #E5F5E9;
+  background: #111814; /* dark skeleton; replaces legacy #E5F5E9 */
   position: relative;
   overflow: hidden;
 }
@@ -68,7 +69,7 @@ html.va-pwa-loading { overflow: hidden; }
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+  background: linear-gradient(90deg, transparent, #1A241E, transparent);
   animation: va-boot-shimmer 1.4s infinite;
 }
 @keyframes va-boot-shimmer { to { transform: translateX(100%); } }

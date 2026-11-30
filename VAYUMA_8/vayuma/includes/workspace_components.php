@@ -16,11 +16,11 @@ if (!function_exists('vayuma_ws_h')) {
 
 if (!function_exists('vayuma_workspace_section_head')) {
     /** Section heading row with optional "more" link. */
-    function vayuma_workspace_section_head(string $title, string $sub = '', string $moreHref = '', string $moreLabel = 'Open →'): string
+    function vayuma_workspace_section_head(string $title, string $sub = '', string $moreHref = '', string $moreLabel = 'Open'): string
     {
         $out = '<div class="m-sec"><h2>' . vayuma_ws_h($title) . '</h2>';
         if ($moreHref !== '') {
-            $out .= '<a href="' . vayuma_ws_h($moreHref) . '">' . vayuma_ws_h($moreLabel) . '</a>';
+            $out .= '<a href="' . vayuma_ws_h($moreHref) . '">' . vayuma_ws_h(rtrim(str_replace('→', '', $moreLabel))) . ' <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>';
         }
         $out .= '</div>';
         if ($sub !== '') {

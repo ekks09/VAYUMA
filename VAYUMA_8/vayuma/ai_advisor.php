@@ -6,9 +6,9 @@ require_once __DIR__ . '/includes/role_routes.php';
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: login.php'); exit; }
 $dashboard = vayuma_dashboard_return_route();
 ?><!doctype html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover, interactive-widget=resizes-content">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>VAYUMA TRIX AI</title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
 <link rel="stylesheet" href="frontend/css/ai-chat.css?v=9">

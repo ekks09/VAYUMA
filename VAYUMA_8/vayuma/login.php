@@ -20,7 +20,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
@@ -80,15 +80,15 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                     <p><?= htmlspecialchars(t('login_intro'), ENT_QUOTES, 'UTF-8') ?></p>
                 </div>
 
-                <?php if (($_GET['reset'] ?? '') === '1'): ?><div class="login-success" role="status"><?= htmlspecialchars($current_language === 'sw' ? 'Nenosiri limebadilishwa. Tafadhali ingia.' : 'Your password was changed. Please sign in.', ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+                <?php if (($_GET['reset'] ?? '') === '1'): ?><div class="login-success" role="status"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Nenosiri limebadilishwa. Tafadhali ingia.' : 'Your password was changed. Please sign in.', ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
                 <?php if (!empty($_SESSION['registration_success'])): unset($_SESSION['registration_success']); ?>
-                    <div class="login-success" role="status"><?= htmlspecialchars($current_language === 'sw' ? 'Akaunti imefunguliwa. Ingia ili kuchagua aina yako na kukamilisha wasifu.' : 'Account created. Sign in to choose your category and complete your profile.', ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="login-success" role="status"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Akaunti imefunguliwa. Ingia ili kuchagua aina yako na kukamilisha wasifu.' : 'Account created. Sign in to choose your category and complete your profile.', ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endif; ?>
 
                 <?php if (!empty($_SESSION['claim_success'])): unset($_SESSION['claim_success']); ?>
-                    <div class="login-success" role="status"><?= htmlspecialchars($current_language === 'sw' ? 'Akaunti imeunganishwa. Ingia ili kukamilisha wasifu wako.' : 'Account claimed. Sign in to complete your profile.', ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="login-success" role="status"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Akaunti imeunganishwa. Ingia ili kukamilisha wasifu wako.' : 'Account claimed. Sign in to complete your profile.', ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endif; ?>
-                <?php if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1'): ?><p><a class="auth-claim-link" data-claim-source="loginIdentifier" href="claim_account.php"><?= htmlspecialchars($current_language === 'sw' ? 'Umesajiliwa na mfanyakazi? Unganisha akaunti yako ya mkulima' : 'Onboarded by staff? Claim your farmer account', ENT_QUOTES, 'UTF-8') ?></a></p><?php endif; ?>
+                <?php if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1'): ?><p><a class="auth-claim-link" data-claim-source="loginIdentifier" href="claim_account.php"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Umesajiliwa na mfanyakazi? Unganisha akaunti yako ya mkulima' : 'Onboarded by staff? Claim your farmer account', ENT_QUOTES, 'UTF-8') ?></a></p><?php endif; ?>
                 <?php $registrationNoticeKey = (string)($_SESSION['registration_notice_key'] ?? ''); unset($_SESSION['registration_notice'], $_SESSION['registration_notice_key']); ?>
                 <?php if ($registrationNoticeKey !== ''): ?>
                 <div class="login-error" role="status" style="background:#E5F5E9;color:#176B3A;">
@@ -159,7 +159,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 
                     <button type="submit" class="login-button" data-busy-label="Signing in…">
                         <?= htmlspecialchars(t('sign_in'), ENT_QUOTES, 'UTF-8') ?>
-                        <span aria-hidden="true">→</span>
+                        <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                     </button>
                 </form>
 

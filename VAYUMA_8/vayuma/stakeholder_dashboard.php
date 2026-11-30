@@ -59,7 +59,7 @@ if (!$profile) {
 $full_name = $_SESSION["full_name"] ?? "Member";
 ?>
 <!doctype html>
-<html lang="en" data-va-boot="stakeholder">
+<html lang="<?= vayuma_html_lang() ?>" data-va-boot="stakeholder">
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -80,14 +80,14 @@ $full_name = $_SESSION["full_name"] ?? "Member";
 $dashboardLinks = ['Dashboard' => 'stakeholder_dashboard.php', 'Marketplace' => 'market_connect.php', 'Exchange' => 'stakeholder_offers.php', 'Requests' => 'stakeholder_requests.php', 'Edit profile' => 'stakeholder_profile.php?from=stakeholder_dashboard.php'];
 require __DIR__ . '/includes/dashboard_generic_sidebar.php'; ?>
     <main class="shell va-generic-main"><?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
-        <header class="top vy-user-menu__stakeholder-header"><button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation">Menu</button><div class="brand">VAYUMA TRIX<small>AGRITECH INNOVATIONS KENYA</small></div><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
+        <header class="top vy-user-menu__stakeholder-header"><button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><div class="brand">VAYUMA TRIX<small>AGRITECH INNOVATIONS KENYA</small></div><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
         <section class="hero"><small><?php echo htmlspecialchars(strtoupper($role_name), ENT_QUOTES, "UTF-8"); ?> DASHBOARD</small><h1>Welcome, <?php echo htmlspecialchars($full_name, ENT_QUOTES, "UTF-8"); ?> <svg class="va-icon" width="26" height="26" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-<?php echo htmlspecialchars($icon, ENT_QUOTES, "UTF-8"); ?>"/></svg></h1><p><?php echo htmlspecialchars($intro, ENT_QUOTES, "UTF-8"); ?></p></section>
         <?php $vaQuick = vayuma_role_quick_actions($role); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?><section class="profile"><div><h2><?php echo htmlspecialchars($profile["organization_name"], ENT_QUOTES, "UTF-8"); ?></h2><p><?php echo htmlspecialchars($profile["county"], ENT_QUOTES, "UTF-8"); ?><?php echo $profile["service_focus"] ? " · " . htmlspecialchars($profile["service_focus"], ENT_QUOTES, "UTF-8") : ""; ?></p></div><a class="va-dash-sidebar--nav-item button" href="stakeholder_profile.php?from=stakeholder_dashboard.php">Edit Profile</a></section>
         <h2 class="section-title">Your workspace</h2>
         <section class="grid">
             <article class="card"><h3>Partnership activities</h3><p>Dedicated partnership coordination tools are not available yet.</p><span aria-disabled="true">Planned</span></article>
             <article class="card"><h3>Impact reporting</h3><p>Partnership impact tracking is not available yet.</p><span aria-disabled="true">Planned</span></article>
-            <article class="card"><h3>Stakeholder directory</h3><p>Browse stakeholder profiles and their verification status.</p><a class="va-dash-sidebar--nav-item" href="stakeholder_directory.php">Browse directory →</a></article>
+            <article class="card"><h3>Stakeholder directory</h3><p>Browse stakeholder profiles and their verification status.</p><a class="va-dash-sidebar--nav-item" href="stakeholder_directory.php">Browse directory <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
         </section>
     </main>
 </div>

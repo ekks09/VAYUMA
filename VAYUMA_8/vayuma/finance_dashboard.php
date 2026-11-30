@@ -53,7 +53,7 @@ try {
 ?>
 
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?> data-va-boot="stakeholder">
+<html lang="<?= vayuma_html_lang() ?>" data-va-boot="stakeholder">
 
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
 
@@ -203,7 +203,7 @@ try {
 
 
     <div class="va-dash-topbar vy-user-menu__dashboard-header">
-    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation">Menu</button>
+    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
 
 
         <div class="va-dash-search">

@@ -160,7 +160,7 @@ $navLinks = [
               When you request this produce, the farmer sees your request with your contact details and responds in the marketplace.
             </p>
             <?php if ($canPlaceOrder && (int)($produce['farmer_id'] ?? 0) !== $currentUserId && ($produce['status'] ?? '') === 'available'): ?>
-              <a href="#request-produce" class="va-btn va-btn--success va-btn--sm" style="margin-top:10px;">Request this produce →</a>
+              <a href="#request-produce" class="va-btn va-btn--success va-btn--sm" style="margin-top:10px;">Request this produce <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             <?php endif; ?>
           <?php endif; ?>
         </div>

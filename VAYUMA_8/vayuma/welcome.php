@@ -11,12 +11,12 @@ $platformHomeUrl = vayuma_platform_home_route();
 $year = date('Y');
 ?>
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($current_language, ENT_QUOTES, 'UTF-8') ?>">
+<html lang="<?= vayuma_html_lang() ?>">
 
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="description" content="VAYUMA connects farmers, agricultural businesses and industry partners through one platform for farm management, agricultural services, market access and intelligent farming support.">
     <meta property="og:title" content="VAYUMA — Agriculture works better when everything connects.">
     <meta property="og:description" content="One platform for farm management, agricultural services, market access and intelligent farming support in Kenya.">
@@ -46,7 +46,7 @@ $year = date('Y');
             <div class="ld-nav-cta">
                 <a class="ld-btn ld-btn--outline ld-btn--sm" href="login.php">Login</a>
                 <a class="ld-btn ld-btn--primary ld-btn--sm" href="register.php">Create account</a>
-                <button class="ld-burger" type="button" aria-label="Open menu" onclick="var m=document.getElementById('ldMobile'); m.open=!m.open;">☰</button>
+                <button class="ld-burger" type="button" aria-label="Open menu" onclick="var m=document.getElementById('ldMobile'); m.open=!m.open;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
             </div>
         </div>
         <details class="ld-mobile-menu" id="ldMobile">
@@ -119,31 +119,31 @@ $year = date('Y');
                         <span class="ld-cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4-2 8-5.5 8-11V5l-8-3-8 3v6c0 5.5 4 9 8 11Z"/></svg></span>
                         <h3>Farm management</h3>
                         <p>Register one or many farms with size, tenure, location and the crops or livestock on each — the base record for everything else you do.</p>
-                        <a href="register.php">Start with farm setup →</a>
+                        <a href="register.php">Start with farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                     </div>
                     <div class="ld-cap">
                         <span class="ld-cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span>
                         <h3>Agricultural information</h3>
                         <p>Climate guidance, soil analysis records and a farming score that turns your farm details into practical recommendations.</p>
-                        <a href="climate.php">Climate guidance →</a>
+                        <a href="climate.php">Climate guidance <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                     </div>
                     <div class="ld-cap">
                         <span class="ld-cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h2l2.4 12.3a2 2 0 0 0 2 1.7h7.7a2 2 0 0 0 2-1.7L21 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg></span>
                         <h3>Market connections</h3>
                         <p>List produce, browse categories and manage orders between farmers, buyers and consumers on one marketplace.</p>
-                        <a href="category.php">Browse the market →</a>
+                        <a href="category.php">Browse the market <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                     </div>
                     <div class="ld-cap">
                         <span class="ld-cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="14" height="12" rx="2"/><path d="M15 10h4l3 3v5h-7v-8Z"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg></span>
                         <h3>Agricultural services</h3>
                         <p>Transport, storage, machinery, irrigation and input suppliers register on VAYUMA and offer services to the farming community.</p>
-                        <a href="register.php">Join as a service provider →</a>
+                        <a href="register.php">Join as a service provider <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                     </div>
                     <div class="ld-cap">
                         <span class="ld-cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span>
                         <h3>Farm planning</h3>
                         <p>Plan the season with a crop calendar and keep farm finances under control with the budget planner.</p>
-                        <a href="budget_planner.php">Open the budget planner →</a>
+                        <a href="budget_planner.php">Open the budget planner <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                     </div>
                     <div class="ld-cap ld-cap--soon">
                         <span class="ld-cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg></span>

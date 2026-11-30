@@ -6,7 +6,7 @@ try { $stmt=$conn->prepare("SELECT o.*,pl.produce_name,pl.location,u.full_name A
  if(!$stmt) throw new RuntimeException('Order prepare failed');$stmt->bind_param('i',$userId);if(!$stmt->execute() || !($orders=$stmt->get_result())) throw new RuntimeException('Order query failed');
 } catch(Throwable $e) { error_log('Accepted buyer orders unavailable: '.$e->getMessage());$orders=null;http_response_code(503); }
 ?>
-<!doctype html><html><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, interactive-widget=resizes-content"><title>Deliveries | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
+<!doctype html><html><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title>Deliveries | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
 <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">

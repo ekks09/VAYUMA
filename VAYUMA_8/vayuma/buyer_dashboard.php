@@ -183,7 +183,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
       <div class="va-section va-mb-6">
         <h2 class="va-section--title">Agricultural Marketplace</h2>
-        <a href="market_connect.php" class="va-text-sm va-font-semibold va-text-primary va-mb-2" style="display:inline-block;">View all →</a>
+        <a href="market_connect.php" class="va-text-sm va-font-semibold va-text-primary va-mb-2" style="display:inline-block;">View all <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       </div>
       <div class="va-d-grid va-gap-4 va-mb-6" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));">
         <?php
