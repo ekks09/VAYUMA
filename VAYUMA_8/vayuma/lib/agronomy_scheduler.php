@@ -150,7 +150,12 @@ function vayuma_rules_for_crop($conn, array $crop): array
  * Generate (idempotently) calendar activities for one enterprise.
  * Returns ['ok'=>bool,'created'=>int,'gaps'=>string[],'batch'=>?string,'message'=>string].
  */
-function vayuma_schedule_generate($conn, int $farmId, int $userId, int $cropId, string $reason, ?int $actorId = null): array
+/**
+ * Phase 7 Milestone 7.4: deterministic blueprint builder — computes the rule
+ * based activity plan for one enterprise WITHOUT writing anything. The farmer
+ * reviews (and may trim or adjust) the blueprint before any calendar write.
+ */
+function vayuma_schedule_blueprint($conn, int $farmId, int $userId, int $cropId): array
 {
     $gaps = [];
     $cropStmt = $conn->prepare('SELECT * FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
@@ -175,8 +180,6 @@ function vayuma_schedule_generate($conn, int $farmId, int $userId, int $cropId, 
     if ($anchor) $anchor = date('Y-m-d', strtotime((string)$anchor));
     $today = date('Y-m-d');
 
-    $batch = 'b' . date('ymdHis') . '-' . bin2hex(random_bytes(4));
-    $created = 0;
     $rowsToInsert = [];
     if ($anchor !== null && $rules) {
         // Existing pending/historical rows guard against duplicates.
@@ -205,17 +208,54 @@ function vayuma_schedule_generate($conn, int $farmId, int $userId, int $cropId, 
                     'priority' => $rule['priority'], 'rule_id' => (int)$rule['id'],
                     'rule_version' => (int)$rule['rule_version'], 'knowledge_id' => $rule['knowledge_record_id'] !== null ? (int)$rule['knowledge_record_id'] : null,
                     'weather' => (int)$rule['requires_weather_check'] === 1 ? 'checked_at_generation' : null,
-                    'batch' => $batch,
                 ];
             }
         }
     }
 
+    return [
+        'ok' => true,
+        'crop_name' => (string)$crop['crop_name'],
+        'anchor' => $anchor,
+        'rules_count' => $anchor !== null ? count($rules) : 0,
+        'rows' => $rowsToInsert,
+        'gaps' => $gaps,
+        'message' => '',
+    ];
+}
+
+/**
+ * Phase 7 Milestone 7.4: writes a REVIEWED blueprint (only the rows the farmer
+ * confirmed, with their possibly adjusted dates) to the calendar. Re-runs the
+ * duplicate guard so a stale draft can never create a second copy of an
+ * activity that already exists; skipped rows are reported honestly.
+ */
+function vayuma_schedule_commit_blueprint($conn, int $farmId, int $userId, int $cropId, array $rows, string $reason, ?int $actorId = null, string $cropName = '', array $gaps = [], ?string $anchor = null, int $rulesCount = 0): array
+{
+    $batch = 'b' . date('ymdHis') . '-' . bin2hex(random_bytes(4));
+    $created = 0;
+    $skipped = 0;
+    // Duplicate guard (same rule + date never twice), re-checked at commit time.
+    $known = [];
+    $existing = $conn->prepare('SELECT source_rule_id, scheduled_date FROM farm_calendar_activities WHERE farm_id=? AND source_rule_id IS NOT NULL AND status IN ("scheduled","due_soon","due_today","overdue","rescheduled","completed")');
+    if ($existing) {
+        $existing->bind_param('i', $farmId);
+        $existing->execute();
+        foreach ($existing->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $known[$row['source_rule_id'] . '|' . $row['scheduled_date']] = true;
+        }
+        $existing->close();
+    }
+
     $ins = $conn->prepare('INSERT INTO farm_calendar_activities (farm_id, user_id, crop_id, activity_category, title, description, scheduled_date, earliest_date, latest_date, priority, source_rule_id, source_rule_version, source_knowledge_id, weather_dependency, generation_batch) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-    if (!$ins) return ['ok' => false, 'created' => 0, 'gaps' => $gaps, 'batch' => null, 'message' => 'Database unavailable.'];
+    if (!$ins) return ['ok' => false, 'created' => 0, 'skipped' => 0, 'gaps' => $gaps, 'batch' => null, 'message' => 'Database unavailable.'];
     $event = $conn->prepare('INSERT INTO farm_activity_events (activity_id, action, detail, actor_user_id) VALUES (?,?,?,?)');
-    foreach ($rowsToInsert as $r) {
-        $ins->bind_param('iiissssssssiiss', $r['farm_id'], $r['user_id'], $r['crop_id'], $r['category'], $r['title'], $r['description'], $r['date'], $r['earliest'], $r['latest'], $r['priority'], $r['rule_id'], $r['rule_version'], $r['knowledge_id'], $r['weather'], $r['batch']);
+    foreach ($rows as $r) {
+        if (!is_array($r) || !isset($r['rule_id'], $r['date'])) continue;
+        $date = date('Y-m-d', strtotime((string)$r['date']));
+        if ($date === '' || isset($known[$r['rule_id'] . '|' . $date])) { $skipped++; continue; }
+        $known[$r['rule_id'] . '|' . $date] = true;
+        $ins->bind_param('iiissssssssiiss', $farmId, $userId, $cropId, $r['category'], $r['title'], $r['description'], $date, $r['earliest'], $r['latest'], $r['priority'], $r['rule_id'], $r['rule_version'], $r['knowledge_id'], $r['weather'], $batch);
         if ($ins->execute()) {
             $created++;
             if ($event) {
@@ -231,7 +271,6 @@ function vayuma_schedule_generate($conn, int $farmId, int $userId, int $cropId, 
 
     $gen = $conn->prepare('INSERT INTO farm_schedule_generations (farm_id, crop_id, batch_key, reason, anchor_date, rules_applied_count, activities_created, gaps, generated_by) VALUES (?,?,?,?,?,?,?,?,?)');
     if ($gen) {
-        $rulesCount = $anchor !== null ? count($rules) : 0;
         $gapText = $gaps ? implode("\n", $gaps) : null;
         $gen->bind_param('iissiiisi', $farmId, $cropId, $batch, $reason, $anchor, $rulesCount, $created, $gapText, $actorId);
         $gen->execute();
@@ -239,12 +278,25 @@ function vayuma_schedule_generate($conn, int $farmId, int $userId, int $cropId, 
     }
 
     if ($created > 0) {
-        vayuma_notification_push($conn, $userId, 'schedule_change', 'Schedule updated', 'Farm calendar refreshed for ' . $crop['crop_name'] . ': ' . $created . ' activit' . ($created === 1 ? 'y' : 'ies') . ' planned.', 'schedchange:' . $batch, $farmId, null, null);
+        vayuma_notification_push($conn, $userId, 'schedule_change', 'Schedule updated', 'Farm calendar refreshed for ' . $cropName . ': ' . $created . ' activit' . ($created === 1 ? 'y' : 'ies') . ' planned.', 'schedchange:' . $batch, $farmId, null, null);
     }
     $message = $created > 0
-        ? $created . ' activit' . ($created === 1 ? 'y' : 'ies') . ' added to the farm calendar.'
+        ? $created . ' activit' . ($created === 1 ? 'y' : 'ies') . ' added to the farm calendar.' . ($skipped > 0 ? ' ' . $skipped . ' already on the calendar were skipped.' : '')
         : 'The calendar is already up to date for this enterprise.';
-    return ['ok' => true, 'created' => $created, 'gaps' => $gaps, 'batch' => $batch, 'message' => $message];
+    return ['ok' => true, 'created' => $created, 'skipped' => $skipped, 'gaps' => $gaps, 'batch' => $batch, 'message' => $message];
+}
+
+/** Compatibility path: blueprint + immediate commit (used where the write is
+ * part of an already-confirmed action, e.g. enterprise add). */
+function vayuma_schedule_generate($conn, int $farmId, int $userId, int $cropId, string $reason, ?int $actorId = null): array
+{
+    $blueprint = vayuma_schedule_blueprint($conn, $farmId, $userId, $cropId);
+    if (!$blueprint['ok']) {
+        return ['ok' => false, 'created' => 0, 'skipped' => 0, 'gaps' => $blueprint['gaps'], 'batch' => null, 'message' => $blueprint['message']];
+    }
+    $result = vayuma_schedule_commit_blueprint($conn, $farmId, $userId, $cropId, $blueprint['rows'], $reason, $actorId, $blueprint['crop_name'], $blueprint['gaps'], $blueprint['anchor'], $blueprint['rules_count']);
+    $result['gaps'] = array_values(array_unique(array_merge($blueprint['gaps'], $result['gaps'])));
+    return $result;
 }
 
 /** Regenerate after an anchor (planting/establishment) date change: pending

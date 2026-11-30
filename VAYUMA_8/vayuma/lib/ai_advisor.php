@@ -116,6 +116,10 @@ function vayuma_ai_rag_payload(string $model, string $question, string $language
     foreach ($knowledgeRecords as $i => $record) {
         $knowledgeBlock .= '[K' . ($i + 1) . '] ' . $record['title'] . ' (' . vayuma_knowledge_status_label($record['verification_status']) . ')';
         if ($record['source_institution']) $knowledgeBlock .= ' — source: ' . $record['source_institution'];
+        // Milestone 7.4 provenance: publication date and geographic applicability
+        // when recorded — never invented when absent.
+        if (!empty($record['source_publication_date'])) $knowledgeBlock .= ' — published ' . $record['source_publication_date'];
+        if (!empty($record['geographic_scope'])) $knowledgeBlock .= ' — applicability: ' . $record['geographic_scope'];
         $knowledgeBlock .= "\n" . mb_substr((string)$record['content'], 0, 700);
         if (!empty($record['recommendation'])) $knowledgeBlock .= "\nRecommendation: " . mb_substr((string)$record['recommendation'], 0, 300);
         $knowledgeBlock .= "\n\n";

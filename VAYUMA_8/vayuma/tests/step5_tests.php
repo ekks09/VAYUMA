@@ -595,6 +595,51 @@ check('no endpoint keeps a direct model HTTP call', strpos($chatSrcT, 'curl_init
 check('provider tasks in use cover chat and recommendation interpretation', substr_count($chatSrcT, "'chat'") >= 1 && substr_count($advisorSrcT, "'recommendation_interpret'") >= 1);
 
 
+echo "\n== Part U: Phase 7 Stage D — agricultural intelligence (7.4) ==\n";
+$schedSrcU = file_get_contents($appRoot . '/lib/agronomy_scheduler.php');
+check('blueprint builder computes the plan without any calendar write', strpos($schedSrcU, 'function vayuma_schedule_blueprint(') !== false);
+$bpStart = (int)strpos($schedSrcU, 'function vayuma_schedule_blueprint(');
+$bpEnd = (int)strpos($schedSrcU, 'function vayuma_schedule_commit_blueprint(');
+$bpBody = substr($schedSrcU, $bpStart, $bpEnd - $bpStart);
+check('blueprint builder is pure (no INSERT, no notification)', strpos($bpBody, 'INSERT INTO farm_calendar_activities') === false && strpos($bpBody, 'vayuma_notification_push') === false);
+$commitBody = substr($schedSrcU, $bpEnd, (int)strpos($schedSrcU, 'function vayuma_schedule_recalculate(') - $bpEnd);
+check('blueprint commit re-runs the duplicate guard before inserting', strpos($commitBody, 'source_rule_id') !== false && strpos($commitBody, 'already on the calendar were skipped') !== false);
+check('compatibility generate path is blueprint plus commit', strpos($schedSrcU, 'vayuma_schedule_blueprint($conn, $farmId, $userId, $cropId)') !== false && strpos($schedSrcU, 'vayuma_schedule_commit_blueprint($conn') !== false);
+check('enterprise-add auto generation keeps its verified direct path', strpos(file_get_contents($appRoot . '/auth/update_farm_crops.php'), 'vayuma_schedule_generate($conn') !== false);
+$calSrcU = file_get_contents($appRoot . '/calendar.php');
+check('farmer-requested generation now produces a review draft, not a write', strpos($calSrcU, "'schedule_blueprint_draft'") !== false && strpos($calSrcU, 'vayuma_schedule_generate(') === false && strpos($calSrcU, 'vayuma_schedule_blueprint($conn') !== false);
+check('review draft is bound to the member, key-checked and expires after an hour', strpos($calSrcU, 'hash_equals') !== false && strpos($calSrcU, '<= 3600') !== false && strpos($calSrcU, '] ?? 0) !== $userId') !== false);
+check('commit validates every adjusted date server-side', strpos($calSrcU, 'vayuma_cal_valid_date((string)($_POST[') !== false && strpos($calSrcU, '][$idx] ?? ') !== false);
+check('only confirmed rows are committed', strpos($calSrcU, '$_POST[\'include\'][$idx]') !== false && strpos($calSrcU, 'Farmer requested schedule (reviewed blueprint)') !== false);
+check('review panel is honest that nothing is written yet', strpos($calSrcU, 'Review planned activities — nothing added yet') !== false && strpos($calSrcU, 'deterministic, no AI') !== false);
+check('review panel shows the proposed dates and windows with gaps disclosed', strpos($calSrcU, 'name="date[') !== false && strpos($calSrcU, 'window <?=') !== false && strpos($calSrcU, '$reviewDraft[\'gaps\']') !== false);
+check('review can be discarded explicitly', strpos($calSrcU, "'review_cancel'") !== false && strpos($calSrcU, 'Discard plan') !== false);
+check('plan button still invites the farmer (now into review)', strpos($calSrcU, 'Plan activities') !== false);
+
+$knowSrcU = file_get_contents($appRoot . '/lib/agronomy_knowledge.php');
+check('knowledge update whitelist carries the provenance metadata', strpos($knowSrcU, "'source_publication_date'") !== false && strpos($knowSrcU, "'geographic_scope'") !== false);
+check('section ingestion stores provenance metadata', strpos($knowSrcU, 'source_publication_date, geographic_scope') !== false);
+check('knowledge library does no network fetching (manual reviewed entry only)', strpos($knowSrcU, 'curl_init') === false && strpos($knowSrcU, 'file_get_contents(\'http') === false);
+
+$admSrcU = file_get_contents($appRoot . '/admin_agro_knowledge.php');
+check('admin create persists provenance metadata with a validated date', strpos($admSrcU, 'source_publication_date, geographic_scope') !== false && substr_count($admSrcU, '^\\d{4}-\\d{2}-\\d{2}$') >= 2);
+check('admin edit offers publication date and geographic scope', substr_count($admSrcU, 'name="source_publication_date"') === 3 && substr_count($admSrcU, 'name="geographic_scope"') === 3);
+check('missing provenance is stated honestly, never fabricated', strpos($admSrcU, 'publication date not recorded') !== false);
+check('knowledge console links the ingestion governance document', strpos($admSrcU, 'docs/ai_knowledge_ingestion_governance.md') !== false && strpos($admSrcU, 'no automatic scraping') !== false);
+$govSrcU = file_get_contents($appRoot . '/docs/ai_knowledge_ingestion_governance.md');
+foreach (['KALRO', 'FAO', 'KMD', 'CABI', 'WorldVeg'] as $govSource) {
+    check('governance doc covers ' . $govSource, strpos($govSrcU, $govSource) !== false);
+}
+check('governance doc forbids auto-scraping and demands fetched-and-reviewed', strpos($govSrcU, 'fetched-and-reviewed by a person first') !== false && strpos($govSrcU, 'never requests their sites programmatically') !== false);
+check('governance doc keeps unknown metadata empty, not invented', strpos($govSrcU, 'never guess or fabricate metadata') !== false);
+check('governance doc states the ai_generated never-verified rule', strpos($govSrcU, 'never relabelled') !== false);
+
+check('calendar query builder carries the review parameters', strpos($calSrcU, "'review', 'review_cancel'") !== false);
+check('blueprint draft redirects to the review panel', strpos($calSrcU, "vayuma_cal_query(['review' =>") !== false);
+$advSrcU = file_get_contents($appRoot . '/lib/ai_advisor.php');
+check('RAG payload carries provenance only when the source states it', strpos($advSrcU, "' — published ' .") !== false && strpos($advSrcU, "' — applicability: ' .") !== false && strpos($advSrcU, '!empty($record[') !== false);
+
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);
