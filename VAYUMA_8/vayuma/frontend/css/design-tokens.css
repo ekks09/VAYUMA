@@ -99,14 +99,26 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Step: color balance — links distinct from buttons (darker green + underline). */
 a {
-  color: var(--va-green);
-  text-decoration: none;
+  color: var(--va-green-hover, #066A36);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(6, 106, 54, 0.35);
+  text-underline-offset: 3px;
   transition: color var(--va-transition);
 }
 
 a:hover {
-  color: var(--va-green-hover);
+  color: var(--va-text-primary, #173D2A);
+  text-decoration-color: rgba(23, 61, 42, 0.6);
+}
+
+.va-btn,
+.va-status,
+.va-badge,
+.va-chip {
+  text-decoration: none;
 }
 
 img {

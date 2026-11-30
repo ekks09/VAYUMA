@@ -14,9 +14,9 @@ try {$farmers=vayuma_extension_farmers($conn,(int)$_SESSION['user_id'],$search,(
 catch(Throwable $e){error_log('Extension farmer directory failed: '.$e->getMessage());$available=false;http_response_code(503);}
 ?>
 <!doctype html><html lang="en"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, interactive-widget=resizes-content"><title>Farmers | VAYUMA Extension</title>
-<link rel="stylesheet" href="frontend/css/tokens.css">
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <style>

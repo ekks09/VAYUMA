@@ -77,11 +77,18 @@ try {
         try {
             $cipher = vayuma_farmer_id_encrypt($farmerId);
         } catch (RuntimeException $e) {
-            // Fail closed: never store the ID in plaintext. Categorical log only.
+            /* Step: onboarding must never dead-end on a server configuration
+               gap. Fail closed on confidentiality (the ID is NEVER stored in
+               plaintext) but CONTINUE: save the profile without the ID and
+               tell the member it can be added later. */
             error_log('VAYUMA farmer ID encryption unavailable.');
-            $_SESSION['farm_profile_error'] = 'Your National ID could not be stored because ID encryption is not configured on this server. Please contact the administrator.';
-            $_SESSION['farm_profile_old'] = $data;
-            header('Location: ../profile_setup.php'); exit;
+            /* Keep any previously stored ciphertext — a configuration gap must
+               never destroy the member's recorded ID; only a NEW ID cannot be
+               written while the key is missing. */
+            $cipher = (isset($existing['farmer_id_ciphertext']) && (string)$existing['farmer_id_ciphertext'] !== '')
+                ? (string)$existing['farmer_id_ciphertext']
+                : null;
+            $_SESSION['onboarding_notice_key'] = 'onboard_id_unconfigured';
         }
     } else {
         $cipher = $existing['farmer_id_ciphertext'] ?? null;
@@ -96,13 +103,13 @@ try {
         }
     }
     if (!$cipher) {
-        $conn->rollback();
-        $_SESSION['farm_profile_error'] = 'Enter your National ID number to finish setting up your farm profile.';
-        $_SESSION['farm_profile_old'] = $data;
-        header('Location: ../profile_setup.php'); exit;
+        /* No staff record, no stored cipher, nothing entered: onboarding
+           continues without an ID (column is nullable). Identity features
+           stay unavailable until the member adds one — never simulated. */
+        $_SESSION['onboarding_notice_key'] = 'onboard_id_skipped_key';
     }
     // Fail closed if a saved ID is unreadable with the configured key.
-    if ($farmerId === '') vayuma_farmer_id_decrypt($cipher);
+    if ($cipher !== null && $farmerId === '') vayuma_farmer_id_decrypt($cipher);
     if ($existing) {
         $stmt = $conn->prepare('UPDATE farmer_profiles SET farm_name=?, county=?, sub_county=?, farm_location=?, farm_size=?, farm_size_unit=?, farming_experience=?, main_crops=?, soil_type=?, irrigation=?, secondary_crop=? WHERE id=? AND user_id=?');
         $id = (int)$existing['id'];
@@ -118,9 +125,18 @@ try {
     $saveId->bind_param('si', $cipher, $userId);
     if (!$saveId->execute()) throw new RuntimeException('Profile save failed');
     $saveId->close();
+    if ($cipher === null) {
+        $_SESSION['onboarding_notice_key'] = $_SESSION['onboarding_notice_key'] ?? 'onboard_id_skipped_key';
+    }
     if (!$conn->commit()) throw new RuntimeException('Profile save failed');
     unset($_SESSION['farm_profile_old']);
-    header('Location: ../farmer_dashboard.php'); exit;
+    require_once __DIR__ . '/../lib/funnel_measurement.php';
+    vayuma_funnel_measure($conn, 'profile_saved');
+    /* Onboarding funnel: personal details are saved, so the next step is the
+       Billing/Subscription page where the member claims their one-time free
+       access (registered against this account, once) before the dashboard. */
+    $_SESSION['onboarding_notice_key'] = 'onboard_saved_claim';
+    header('Location: ../subscription.php'); exit;
 } catch (Throwable $e) {
     try { $conn->rollback(); } catch (Throwable $ignored) {}
     error_log('VAYUMA farm profile save failed.');

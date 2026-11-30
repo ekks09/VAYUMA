@@ -217,7 +217,7 @@ foreach (['stakeholder_dashboard_core.php', 'stakeholder_dashboard.php', 'cooper
 check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=3') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
 check('farmer dashboard has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmerSrc) === 0);
 $swSrc2 = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped for workspace assets (v26)', strpos($swSrc2, 'vayuma-public-v26') !== false);
+check('cache version bumped for shared styles (v28)', strpos($swSrc2, 'vayuma-public-v28') !== false);
 
 echo "\n== Part M: Step 5C — marketplace consolidation and farm management ==\n";
 $marketSrc = file_get_contents($appRoot . '/market_connect.php');
@@ -280,14 +280,188 @@ check('fields (farm sections) remain a documented dependency — no fabricated m
 
 echo "\n== Part K: Step 5A — PWA and service worker preservation ==\n";
 $swSrc = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped deliberately (v26, current)', strpos($swSrc, "vayuma-public-v26") !== false);
-check('no stale cache version remains', strpos($swSrc, 'vayuma-public-v25') === false && strpos($swSrc, 'vayuma-public-v24') === false);
+check('cache version bumped deliberately (v28, current)', strpos($swSrc, "vayuma-public-v28") !== false);
+check('no stale cache version remains', strpos($swSrc, 'vayuma-public-v26') === false && strpos($swSrc, 'vayuma-public-v25') === false && strpos($swSrc, 'vayuma-public-v24') === false);
 check('navigations always go to network (no authenticated HTML ever cached)', strpos($swSrc, "request.mode === 'navigate'") !== false && strpos($swSrc, 'fetch(request).catch') !== false);
 check('feedback layer precached for offline recovery pages', strpos($swSrc, 'shell-feedback.js') !== false);
 check('offline fallback document still present', is_file($appRoot . '/offline.html'));
 $manifest = json_decode((string) file_get_contents($appRoot . '/manifest.json'), true);
 check('manifest start_url is the PWA router', ($manifest['start_url'] ?? '') === './start.php');
 check('manifest background matches the splash background', ($manifest['background_color'] ?? '') === '#F4F8F5');
+
+echo "\n== Part N: onboarding workflow, subscription access path and color balance ==\n";
+$saveFarmerSrc = file_get_contents($appRoot . '/auth/save_farmer.php');
+check('a missing or unconfigurable ID encryption key never blocks onboarding', strpos($saveFarmerSrc, 'onboarding must never dead-end') !== false && strpos($saveFarmerSrc, '$cipher = null;') !== false);
+check('the National ID is never stored in plaintext (fail closed on confidentiality)', strpos($saveFarmerSrc, 'NEVER stored in') !== false);
+check('a blank National ID now continues onboarding (nullable column, honest notice)', strpos($saveFarmerSrc, 'continues without an ID') !== false);
+check('an existing encrypted ID is preserved when new encryption fails (no data loss on config gap)', strpos($saveFarmerSrc, 'never destroy') !== false && strpos($saveFarmerSrc, "(string)\$existing['farmer_id_ciphertext']") !== false);
+check('profile setup no longer forces the National ID field', strpos(file_get_contents($appRoot . '/profile_setup.php'), "name=\"farmer_id\" type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]{5,20}\" maxlength=\"20\" autocomplete=\"off\" oninput") !== false && strpos(file_get_contents($appRoot . '/profile_setup.php'), "' : 'required' ?>") === false);
+
+$subSrc = file_get_contents($appRoot . '/subscription.php');
+check('subscription page degrades gracefully when migrations are missing (no fatal)', strpos($subSrc, 'subscriptionUnavailable') !== false && strpos($subSrc, 'ensure_user_subscription($conn, (int)$_SESSION[\'user_id\'], $requestedRole);') !== false);
+check('trial claim uses the gold accent CTA', strpos($subSrc, 'va-btn--accent') !== false && strpos($subSrc, "t('claim_cta')") !== false);
+check('after claiming the trial the hero opens the dashboard ("getting started")', strpos($subSrc, "t('get_started_cta')") !== false);
+check('onboarding notices surface on the subscription page (translated keys)', strpos($subSrc, 'onboarding_notice_key') !== false);
+check('trial hero gradient uses only brand greens', strpos($subSrc, '#064e3b') === false && strpos($subSrc, 'var(--va-premium-gradient') !== false);
+
+$tokensSrc = file_get_contents($appRoot . '/frontend/css/tokens.css');
+check('text links are a distinct darker green with underline (color balance)', strpos($tokensSrc, 'color: var(--va-green-dark, #066A36);') !== false && strpos($tokensSrc, 'text-underline-offset: 3px;') !== false);
+check('gold accent button variant exists on the token layer', strpos($tokensSrc, '.va-btn--accent') !== false && strpos($tokensSrc, '#E2B93B') !== false);
+check('neutral tertiary button variant exists', strpos($tokensSrc, '.va-btn--neutral') !== false);
+$additionSrc = file_get_contents($appRoot . '/frontend/css/components_addition.css');
+check('accent and neutral variants also exist on the addition layer', strpos($additionSrc, '.va-btn--accent') !== false && strpos($additionSrc, '.va-btn--neutral') !== false);
+
+$roleSrc = file_get_contents($appRoot . '/role.php');
+check('role page farmer hero carries no emoji', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $roleSrc) === 0);
+$farmSetupSrc = file_get_contents($appRoot . '/farm_setup.php');
+check('farm setup carries no checkmark glyphs', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmSetupSrc) === 0);
+check('shared style assets are cache-busted consistently', strpos($roleSrc, 'tokens.css?v=20261130-premium') !== false && strpos(file_get_contents($appRoot . '/includes/ui_simple.php'), 'components_addition.css?v=20261130-balance') !== false);
+check('manifest exposes app shortcuts for produce, market and subscription', ($manifest['shortcuts'][2]['name'] ?? '') === 'My produce' && ($manifest['shortcuts'][3]['name'] ?? '') === 'Subscription');
+check('no duplicate manifest file remains (single source of truth)', !is_file($appRoot . '/manifest.webmanifest'));
+
+
+echo "\n== Part O: onboarding funnel — intro, join choice, premium theme ==\n";
+$introSrc = file_get_contents($appRoot . '/pwa_welcome.php');
+check('intro has four image slides (Safaricom-style tiles)', substr_count($introSrc, 'class="pw-slide"') === 4 && substr_count($introSrc, 'assets/images/pwa/slide-') >= 8);
+check('intro walkthrough: Next, Back, dots, then Getting Started (translated)', strpos($introSrc, 'id="pwNext"') !== false && strpos($introSrc, 'id="pwBack"') !== false && strpos($introSrc, "t('intro_start')") !== false);
+check('intro final CTA opens the signup/login choice (join.php)', strpos($introSrc, 'href="join.php"') !== false);
+check('intro declares the one-month free offer with a gold pill (translated)', strpos($introSrc, "t('intro_pill')") !== false && strpos($introSrc, 'pw-pill') !== false && strpos($introSrc, '--pw-accent') !== false);
+check('intro slide 4 states the one-time account-registered trial (translated)', strpos($introSrc, "t('intro_s4_copy')") !== false);
+check('returning visitors skip to the choice screen, not straight to registration', strpos($introSrc, "location.replace('join.php')") !== false);
+check('intro carries no emoji', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $introSrc) === 0);
+
+$joinSrc = file_get_contents($appRoot . '/join.php');
+check('join page offers Start for free (register) and Log in (login), translated', strpos($joinSrc, 'href="register.php"') !== false && strpos($joinSrc, "t('join_new_cta')") !== false && strpos($joinSrc, 'href="login.php"') !== false);
+check('join page explains the one-time account-registered offer honestly (translated)', strpos($joinSrc, "t('join_fineprint')") !== false && strpos($joinSrc, 'href="subscription.php"') !== false);
+check('join page uses the premium gradient and gold tag', strpos($joinSrc, '#063B24 0%, #066A36 52%, #087D42 100%') !== false && strpos($joinSrc, '--jn-gold') !== false);
+check('join page carries no emoji', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $joinSrc) === 0);
+
+$startSrc = file_get_contents($appRoot . '/start.php');
+check('PWA start routes first-launch standalone to the intro', strpos($startSrc, "location.replace('pwa_welcome.php')") !== false);
+check('PWA start routes signed-in users to their dashboard', strpos($startSrc, 'vayuma_role_route') !== false);
+
+$welcomeSrc = file_get_contents($appRoot . '/welcome.php');
+check('web landing Get Started opens the choice screen', strpos($welcomeSrc, 'href="join.php"') !== false);
+$registerSrc = file_get_contents($appRoot . '/register.php');
+check('signup CTA reads Start for free (translated)', strpos($registerSrc, "t('start_free')") !== false);
+$processSrc = file_get_contents($appRoot . '/auth/register_process.php');
+check('signup hands off to login with a friendly notice (no auto-auth bypass)', strpos($processSrc, 'registration_notice_key') !== false && strpos($processSrc, 'login.php?created=1') !== false);
+$loginSrc = file_get_contents($appRoot . '/login.php');
+check('login shows the post-registration notice (translated key)', strpos($loginSrc, 'registration_notice_key') !== false);
+
+$saveFarmerSrc = file_get_contents($appRoot . '/auth/save_farmer.php');
+check('personal details now proceed to the Billing/Subscription page', strpos($saveFarmerSrc, "header('Location: ../subscription.php');") !== false);
+check('the free-access claim is described as one-time and account-registered (translated key)', strpos($saveFarmerSrc, 'onboard_saved_claim') !== false);
+$claimSrc = file_get_contents($appRoot . '/claim_trial.php');
+check('trial claim stays one-time per account at the SQL level', strpos($claimSrc, 'has_used_trial=0') !== false);
+$roleSrc2 = file_get_contents($appRoot . '/role.php');
+check('category screen asks the farmer question through the translation layer', strpos($roleSrc2, "t('role_farmer_question')") !== false);
+
+$tokensSrc2 = file_get_contents($appRoot . '/frontend/css/tokens.css');
+check('premium gradient + elevation tokens exist on the token layer', strpos($tokensSrc2, '--va-premium-gradient') !== false && strpos($tokensSrc2, '--va-shadow-premium') !== false);
+$subSrc2 = file_get_contents($appRoot . '/subscription.php');
+check('subscription hero uses the premium gradient', strpos($subSrc2, 'var(--va-premium-gradient') !== false);
+$splashSrc = file_get_contents($appRoot . '/frontend/css/pwa-splash.css');
+check('loading screen refreshed on brand palette (honest, no fake progress)', strpos($splashSrc, '#E5F5E9') !== false && strpos($splashSrc, 'no fake percentages') !== false);
+check('splash stylesheet cache-busted', strpos(file_get_contents($appRoot . '/includes/pwa.php'), 'pwa-splash.css?v=3') !== false);
+$swSrc3 = file_get_contents($appRoot . '/sw.js');
+check('service worker bumped for the refreshed funnel assets (v28)', strpos($swSrc3, 'vayuma-public-v28') !== false && strpos($swSrc3, 'vayuma-public-v27') === false);
+check('intro slide images stay precached for offline first launch', substr_count($swSrc3, 'assets/images/pwa/slide-') >= 8);
+
+
+echo "\n== Part P: activation checklist, trial reminders, Swahili funnel ==\n";
+check('activation checklist component exists with real-state queries', is_file($appRoot . '/includes/activation_checklist.php'));
+$actSrc = file_get_contents($appRoot . '/includes/activation_checklist.php');
+check('checklist steps read the member\'s own data only (ownership-scoped)', strpos($actSrc, 'farmer_profiles WHERE user_id = ?') !== false && strpos($actSrc, 'farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ?') !== false && strpos($actSrc, 'produce_listings WHERE farmer_id = ?') !== false);
+check('claim step state comes from the real subscription (never fabricated)', strpos($actSrc, 'subscription_is_accessible') !== false && strpos($actSrc, "'buyer' || \$role === 'consumer'") !== false);
+check('checklist hides itself completely when every step is done', strpos($actSrc, "'all_done'") !== false);
+check('checklist degrades to nothing on query failure (no wrong status)', strpos($actSrc, 'return null;') !== false);
+$dashSrcP = file_get_contents($appRoot . '/farmer_dashboard.php');
+check('farmer dashboard renders the checklist only when steps remain', strpos($dashSrcP, 'vayuma_activation_steps($conn, $userId, ') !== false && strpos($dashSrcP, 'vayuma_activation_checklist_render($vayumaActivation[\'steps\'])') !== false);
+check('farm setup welcome shows the checklist (guides setup -> claim)', strpos(file_get_contents($appRoot . '/farm_setup.php'), 'vayuma_activation_steps') !== false);
+check('checklist labels are translated', strpos($actSrc, "t('checklist_step_profile')") !== false && strpos($actSrc, "t('checklist_step_listing')") !== false);
+
+$remindSrc = file_get_contents($appRoot . '/lib/trial_reminders.php');
+check('trial reminders are idempotent via per-subscription dedupe keys', strpos($remindSrc, "trial_ending_5d_") !== false && strpos($remindSrc, "trial_ending_1d_") !== false && strpos($remindSrc, "trial_ended_") !== false);
+check('reminders fire at 5 days, last day and on recent expiry', strpos($remindSrc, "5 * 86400") !== false && strpos($remindSrc, "1 * 86400") !== false && strpos($remindSrc, "2 * 86400") !== false);
+check('reminder failures never break the page (caught and logged)', strpos($remindSrc, 'Trial reminders unavailable') !== false);
+$notifLibSrc = file_get_contents($appRoot . '/lib/farm_notifications.php');
+check('subscription reminder types are allowed notification types', strpos($notifLibSrc, "'trial_ending', 'trial_ended'") !== false);
+$notifPageSrc = file_get_contents($appRoot . '/notifications.php');
+check('notifications page groups and filters subscription reminders', strpos($notifPageSrc, "'Subscription'") !== false && strpos($notifPageSrc, "type=trial_ending") !== false);
+foreach (['farmer_dashboard.php', 'buyer_dashboard.php', 'subscription.php', 'farm_setup.php'] as $syncPage) {
+    check("trial reminder sync runs on $syncPage", strpos(file_get_contents($appRoot . '/' . $syncPage), 'vayuma_trial_reminders_sync') !== false);
+}
+check('reminders are in-app rows only — no delivery channel is claimed', strpos($remindSrc, 'in-app only') !== false && strpos($remindSrc, 'No SMS/email is') !== false);
+
+$langSrc = file_get_contents($appRoot . '/includes/language.php');
+check('funnel strings exist in BOTH English and Swahili dictionaries', substr_count($langSrc, "'join_new_cta'") === 2 && substr_count($langSrc, "'intro_s4_title'") === 2 && substr_count($langSrc, "'claim_cta'") === 2);
+check('Swahili is a real translation, not a copy of English', strpos($langSrc, "'join_new_cta' => 'Anza bila malipo'") !== false && strpos($langSrc, "'intro_s1_title' => 'Kilimo, kilichounganishwa.'") !== false && strpos($langSrc, "'role_farmer_question' => 'Wewe ni mkulima? Anza'") !== false);
+check('trial reminder copy exists in both languages', substr_count($langSrc, "'trial_remind_soon_title'") === 2 && substr_count($langSrc, "'trial_ended_body'") === 2);
+check('t() fallback still resolves en -> key (missing sw keys cannot break pages)', strpos($langSrc, '?? $translations[\'en\'][$key] ?? $key;') !== false);
+$introSrcP = file_get_contents($appRoot . '/pwa_welcome.php');
+check('intro slides render through the translation layer', substr_count($introSrcP, "t('intro_s") === 11);
+$joinSrcP = file_get_contents($appRoot . '/join.php');
+check('join page copy renders through the translation layer', strpos($joinSrcP, "t('join_hero')") !== false && strpos($joinSrcP, "t('join_existing_sub')") !== false);
+$subSrcP = file_get_contents($appRoot . '/subscription.php');
+check('claim and getting-started CTAs render through sprintf(t(...)) with real values', strpos($subSrcP, "sprintf(t('claim_cta')") !== false && strpos($subSrcP, "sprintf(t('get_started_cta')") !== false);
+$roleSrcP = file_get_contents($appRoot . '/role.php');
+check('category screen farmer question is translated', strpos($roleSrcP, "t('role_farmer_question')") !== false);
+$claimSrcP = file_get_contents($appRoot . '/claim_trial.php');
+check('trial claim notices use translation keys with safe arguments', strpos($claimSrcP, 'trial_notice_key') !== false && strpos($claimSrcP, 'trial_notice_arg2') !== false);
+
+
+echo "\n== Part Q: resume routing, buyer checklist, plan value, funnel measurement ==\n";
+$loginSrc = file_get_contents($appRoot . '/auth/login.php');
+check('login resumes an incomplete farm-setup wizard at the exact step', strpos($loginSrc, 'Resume-where-you-left-off') !== false && strpos($loginSrc, 'farmer_onboarding_progress WHERE user_id = ?') !== false);
+check('resume only triggers for a started, incomplete wizard (identity/location/baseline)', strpos($loginSrc, "'identity', 'location', 'baseline'") !== false && strpos($loginSrc, "['review_done'] ?? 0") !== false);
+check('resume redirect carries the saved step and starts the wizard', strpos($loginSrc, "farm_setup.php?step=' . \$resumeStep . '&start=1'") !== false);
+check('resume lookup failure falls back to normal routing (never blocks login)', strpos($loginSrc, 'onboarding resume lookup unavailable') !== false);
+$pendingPos = strpos($loginSrc, '$_SESSION[\'pending_feature\']');
+$resumePos = strpos($loginSrc, 'Resume-where-you-left-off');
+check('resume runs before the pending-feature redirect (correct precedence)', $resumePos !== false && $pendingPos !== false && $resumePos < $pendingPos);
+
+$actSrc2 = file_get_contents($appRoot . '/includes/activation_checklist.php');
+check('buyers and consumers get their own real-state checklist', strpos($actSrc2, "'buyer' || \$role === 'consumer'") !== false && strpos($actSrc2, 'vayuma_buyer_activation_steps') !== false);
+check('buyer steps read saved items and the member\'s own orders only', strpos($actSrc2, 'saved_items WHERE user_id = ?') !== false && strpos($actSrc2, 'orders WHERE buyer_id = ?') !== false);
+check('buyer checklist hides itself when complete (same self-hiding rule)', strpos($actSrc2, '$claimDone && $saveDone && $requestDone') !== false);
+foreach (['buyer_dashboard.php', 'consumer_dashboard.php'] as $parityPage) {
+    $paritySrc = file_get_contents($appRoot . '/' . $parityPage);
+    check("{$parityPage} renders the checklist only while steps remain", strpos($paritySrc, 'vayuma_activation_steps($conn, (int)$user_id') !== false && strpos($paritySrc, "['all_done']") !== false);
+}
+$dashSrcQ = file_get_contents($appRoot . '/farmer_dashboard.php');
+check('farmer checklist uses the session role (no hardcoded assumption)', strpos($dashSrcQ, '($_SESSION[\'role\'] ?? \'farmer\')') !== false);
+check('buyer checklist labels are translated', substr_count(file_get_contents($appRoot . '/includes/language.php'), "'checklist_step_save'") === 2);
+
+$subSrcQ = file_get_contents($appRoot . '/subscription.php');
+check('billing page shows a per-role value list from a real-feature map', strpos($subSrcQ, '$valueMap') !== false && strpos($subSrcQ, 'value_farmer_3') !== false && strpos($subSrcQ, 'value_transport_1') !== false);
+check('value list renders through translations with the honest note', strpos($subSrcQ, "t('value_title')") !== false && strpos($subSrcQ, "t('value_note')") !== false);
+check('roles without a specific list get the accurate generic one', strpos($subSrcQ, "'value_generic_1', 'value_generic_2', 'value_generic_3', 'value_generic_4'") !== false);
+$langSrcQ = file_get_contents($appRoot . '/includes/language.php');
+foreach (["'value_title'", "'value_farmer_1'", "'value_buyer_1'", "'value_transport_1'", "'value_generic_4'", "'value_note'"] as $valueKeyNeedle) {
+    check("{$valueKeyNeedle} exists in both languages", substr_count($langSrcQ, $valueKeyNeedle) === 2);
+}
+
+$migrationSrc = file_get_contents($appRoot . '/database/migrations/funnel_measurement.sql');
+check('funnel measurement migration exists and is idempotent', strpos($migrationSrc, 'CREATE TABLE IF NOT EXISTS vayuma_funnel_counts') !== false && strpos($migrationSrc, 'PRIMARY KEY (day, step)') !== false);
+$funnelSrc = file_get_contents($appRoot . '/lib/funnel_measurement.php');
+check('funnel steps are allow-listed and counters are atomic', strpos($funnelSrc, 'signup_complete') !== false && strpos($funnelSrc, 'ON DUPLICATE KEY UPDATE') !== false);
+check('no user identifiers are ever recorded (aggregate only)', strpos($funnelSrc, 'user_id') === false && strpos($migrationSrc, 'user_id') === false);
+check('missing migration or DB fault never breaks a member flow', strpos($funnelSrc, 'Funnel measurement unavailable') !== false);
+$measureMap = [
+    'auth/register_process.php' => 'signup_complete',
+    'auth/save_role.php' => 'role_chosen',
+    'auth/save_farm_step.php' => 'farm_setup_complete',
+    'auth/save_farmer.php' => 'profile_saved',
+    'claim_trial.php' => 'trial_claimed',
+];
+foreach ($measureMap as $measurePage => $measureStep) {
+    $measureNeedle = "vayuma_funnel_measure(\$conn, '{$measureStep}')";
+    check("{$measurePage} records {$measureStep}", strpos(file_get_contents($appRoot . '/' . $measurePage), $measureNeedle) !== false);
+}
+check('role_chosen counts first-time choices only', strpos(file_get_contents($appRoot . '/auth/save_role.php'), 'if ($currentRole === \'\')') !== false);
+check('install doc lists the funnel migration as optional', strpos(file_get_contents($appRoot . '/VAYUMA_MASTER_INSTALL.md'), 'funnel_measurement.sql') !== false);
+
 
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";

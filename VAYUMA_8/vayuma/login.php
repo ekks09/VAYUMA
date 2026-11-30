@@ -36,9 +36,9 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
         Login | VAYUMA
     </title>
 
-    <link rel="stylesheet" href="frontend/css/tokens.css">
+    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css?v=account-nav-1">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="assets/css/style.css?v=login-1">
@@ -88,6 +88,12 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                     <div class="login-success" role="status"><?= htmlspecialchars($current_language === 'sw' ? 'Akaunti imeunganishwa. Ingia ili kukamilisha wasifu wako.' : 'Account claimed. Sign in to complete your profile.', ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endif; ?>
                 <?php if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1'): ?><p><a class="auth-claim-link" data-claim-source="loginIdentifier" href="claim_account.php"><?= htmlspecialchars($current_language === 'sw' ? 'Umesajiliwa na mfanyakazi? Unganisha akaunti yako ya mkulima' : 'Onboarded by staff? Claim your farmer account', ENT_QUOTES, 'UTF-8') ?></a></p><?php endif; ?>
+                <?php $registrationNoticeKey = (string)($_SESSION['registration_notice_key'] ?? ''); unset($_SESSION['registration_notice'], $_SESSION['registration_notice_key']); ?>
+                <?php if ($registrationNoticeKey !== ''): ?>
+                <div class="login-error" role="status" style="background:#E5F5E9;color:#176B3A;">
+                    <?= htmlspecialchars(t($registrationNoticeKey), ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php endif; ?>
                 <?php if (isset($_GET["error"])): ?>
                     <div class="login-error" role="alert">
                         <?php

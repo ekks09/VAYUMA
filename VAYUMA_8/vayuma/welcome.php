@@ -74,7 +74,7 @@ $year = date('Y');
                     <h1>Agriculture works better when everything connects.</h1>
                     <p>VAYUMA connects farmers, agricultural businesses and industry partners through one platform for farm management, agricultural services, market access and intelligent farming support.</p>
                     <div class="ld-hero-ctas">
-                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="register.php">Get Started</a>
+                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="join.php">Getting Started</a>
                         <a class="ld-btn ld-btn--outline ld-btn--lg" href="#solutions">Explore VAYUMA</a>
                     </div>
                 </div>
@@ -214,7 +214,7 @@ $year = date('Y');
                         <p>Create a free account and set up your farm or business in a few minutes.</p>
                     </div>
                     <div class="ld-hero-ctas">
-                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="register.php">Get Started</a>
+                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="join.php">Getting Started</a>
                         <a class="ld-btn ld-btn--outline ld-btn--lg" href="login.php">Log In</a>
                     </div>
                 </div>

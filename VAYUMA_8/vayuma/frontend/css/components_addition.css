@@ -211,6 +211,11 @@
 .va-btn--ghost:hover { background: #f7faf9; color: var(--va-text-primary); }
 .va-btn--danger { background: var(--va-danger); color: var(--va-text-inverse); }
 .va-btn--danger:hover { background: #8a1f1f; }
+/* Gold accent for commercial/celebratory CTAs; neutral for tertiary nav. */
+.va-btn--accent { background: var(--va-accent, #E2B93B); color: #173D2A; }
+.va-btn--accent:hover { background: var(--va-accent-dark, #C9A22E); }
+.va-btn--neutral { background: var(--va-bg, #F4F8F5); color: var(--va-text-primary, #173D2A); border: 1px solid var(--va-border, #DCE8DD); }
+.va-btn--neutral:hover { background: #EDF3EE; }
 .va-btn--sm { padding: 0.5rem 1rem; font-size: var(--va-font-size-xs); }
 .va-btn--lg { padding: 0.875rem 1.5rem; font-size: var(--va-font-size-base); }
 .va-btn--full { width: 100%; }

@@ -60,6 +60,7 @@ foreach ($notifications as $notification) {
     if (str_starts_with((string)$notification['type'], 'activity_')) $counts['activities']++;
     elseif ($notification['type'] === 'weather_warning') $counts['weather']++;
     elseif (in_array($notification['type'], ['recommendation_new', 'schedule_change'], true)) $counts['recommendations']++;
+    elseif (in_array($notification['type'], ['trial_ending', 'trial_ended'], true)) $counts['subscription']++;
 }
 $visible = array_values(array_filter($notifications, static function ($notification) use ($category) {
     if ($category === '') return true;
@@ -72,6 +73,7 @@ function vayuma_notif_group(string $type): string
     if (str_starts_with($type, 'activity_')) return 'Farm activities';
     if ($type === 'weather_warning') return 'Weather warnings';
     if ($type === 'schedule_change') return 'Schedule changes';
+    if ($type === 'trial_ending' || $type === 'trial_ended') return 'Subscription';
     return 'Recommendations';
 }
 
@@ -102,6 +104,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <a class="m-chip <?= $category === 'activity_overdue' || $category === 'activity_due_today' ? 'is-active' : '' ?>" href="notifications.php?type=activity_overdue">Activities (<?= (int)$counts['activities'] ?>)</a>
         <a class="m-chip <?= $category === 'weather_warning' ? 'is-active' : '' ?>" href="notifications.php?type=weather_warning">Weather (<?= (int)$counts['weather'] ?>)</a>
         <a class="m-chip <?= $category === 'recommendation_new' ? 'is-active' : '' ?>" href="notifications.php?type=recommendation_new">Recommendations (<?= (int)$counts['recommendations'] ?>)</a>
+        <a class="m-chip <?= $category === 'trial_ending' ? 'is-active' : '' ?>" href="notifications.php?type=trial_ending">Subscription (<?= (int)($counts['subscription'] ?? 0) ?>)</a>
       </div>
 
       <?php if ($unread && $category === ''): ?>

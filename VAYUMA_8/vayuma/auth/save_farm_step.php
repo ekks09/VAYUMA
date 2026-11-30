@@ -313,6 +313,8 @@ try {
         }
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'done', 'review_done' => 1]);
         $conn->commit();
+        require_once __DIR__ . '/../lib/funnel_measurement.php';
+        vayuma_funnel_measure($conn, 'farm_setup_complete');
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
         header('Location: ../farmer_dashboard.php?farm=' . $farmId);
         exit;

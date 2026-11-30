@@ -46,7 +46,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>Edit Farm | VAYUMA TRIX</title>
-    <link rel="stylesheet" href="frontend/css/tokens.css">
+    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <link rel="stylesheet" href="frontend/css/components.css">
     <link rel="stylesheet" href="frontend/css/farm-setup.css?v=1">
     <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=1">

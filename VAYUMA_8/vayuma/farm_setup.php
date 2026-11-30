@@ -9,6 +9,8 @@ session_start();
 header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/activation_checklist.php';
+require_once __DIR__ . '/lib/trial_reminders.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/farm_setup_catalogue.php';
 
@@ -137,9 +139,9 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>Farm Setup | VAYUMA TRIX</title>
-    <link rel="stylesheet" href="frontend/css/tokens.css">
+    <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <link rel="stylesheet" href="frontend/css/components.css">
-    <link rel="stylesheet" href="frontend/css/components_addition.css?v=account-nav-1">
+    <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
     <link rel="stylesheet" href="frontend/css/layout.css">
     <link rel="stylesheet" href="frontend/css/farm-setup.css?v=1">
     <style>
@@ -158,7 +160,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
     </header>
 
     <?php if ($flash !== ''): ?><div class="fs-flash" role="alert"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
-    <?php if ($saved): ?><div class="fs-saved" role="status">Saved ✓</div><?php endif; ?>
+    <?php if ($saved): ?><div class="fs-saved" role="status">Saved <svg class="va-icon" width="12" height="12" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></div><?php endif; ?>
 
     <?php if ($step !== 'welcome'): ?>
     <nav class="fs-steps" aria-label="Setup progress">
@@ -190,20 +192,28 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
         </ul>
 
         <div class="fs-checklist" aria-label="Your setup checklist">
-            <div class="fs-chip fs-chip--done"><span aria-hidden="true">✓</span> Account created</div>
+            <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></span> Account created</div>
             <?php if ($idRecorded === true): ?>
-                <div class="fs-chip fs-chip--done"><span aria-hidden="true">✓</span> National ID recorded</div>
+                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></span> National ID recorded</div>
             <?php elseif ($idRecorded === false): ?>
                 <a class="fs-chip fs-chip--todo" href="profile_setup.php">Add your National ID <span aria-hidden="true">→</span></a>
             <?php endif; ?>
             <?php if ($progress['review_done']): ?>
-                <div class="fs-chip fs-chip--done"><span aria-hidden="true">✓</span> Farm details complete</div>
+                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></span> Farm details complete</div>
             <?php elseif ($progress['identity_done']): ?>
                 <div class="fs-chip fs-chip--todo">Farm details in progress</div>
             <?php else: ?>
                 <div class="fs-chip">Farm details not started</div>
             <?php endif; ?>
         </div>
+
+        <?php
+        /* Activation checklist: real completion states only; hides itself when done. */
+        $vayumaActivation = vayuma_activation_steps($conn, (int)$_SESSION['user_id'], 'farmer');
+        if ($vayumaActivation && !$vayumaActivation['all_done']) {
+            echo vayuma_activation_checklist_render($vayumaActivation['steps']);
+        }
+        vayuma_trial_reminders_sync($conn, (int)$_SESSION['user_id']); ?>
 
         <?php if ($progress['review_done'] || $farms): ?>
             <a class="fs-btn fs-btn--primary fs-btn--full" href="farm_setup.php?step=<?= $progress['review_done'] ? 'welcome' : ($progress['current_step'] !== 'welcome' ? htmlspecialchars($progress['current_step']) : 'identity') ?>&start=1">
@@ -505,7 +515,7 @@ $secondarySelected = $old['secondary_crops'] ?? array_map(static fn($c) => $c['c
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php">Back to overview</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and complete setup <span aria-hidden="true">✓</span></button>
+                <button type="submit" class="fs-btn fs-btn--primary">Save and complete setup</button>
             </div>
         </form>
     </section>

@@ -2,7 +2,7 @@
 <link rel="manifest" href="manifest.json?v=brand-3">
 <link rel="icon" href="assets/images/brand/favicon.ico?v=brand-2" sizes="any">
 <link rel="stylesheet" href="assets/css/brand.css?v=1">
-<link rel="stylesheet" href="frontend/css/pwa-splash.css?v=2">
+<link rel="stylesheet" href="frontend/css/pwa-splash.css?v=3">
 <script>
 // VAYUMA branded initial loading experience (Step 5A). The surface is added
 // for every context (browser and installed app), paints as soon as the first

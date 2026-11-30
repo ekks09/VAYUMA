@@ -44,6 +44,16 @@
       "name": "Market",
       "short_name": "Market",
       "url": "./category.php"
+    },
+    {
+      "name": "My produce",
+      "short_name": "My produce",
+      "url": "./my_produce.php"
+    },
+    {
+      "name": "Subscription",
+      "short_name": "Subscription",
+      "url": "./subscription.php"
     }
   ]
 }

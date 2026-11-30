@@ -35,6 +35,8 @@ try {
     $granted = $stmt->affected_rows === 1;
     $stmt->close();
     if ($granted) {
+        require_once __DIR__ . '/funnel_measurement.php';
+        vayuma_funnel_measure($conn, 'trial_claimed');
         $subId = 0;
         $lookup = $conn->prepare('SELECT id FROM user_subscriptions WHERE user_id=? LIMIT 1');
         if ($lookup) {
@@ -53,12 +55,14 @@ try {
             }
             vayuma_audit($conn, $userId, 'trial_granted', 'user_subscription', $subId, $days . '-day trial claimed.', 'trial_claim');
         }
-        $_SESSION['trial_notice'] = 'Your ' . $days . '-day trial has started.';
+        $_SESSION['trial_notice_key'] = 'trial_started_notice';
+        $_SESSION['trial_notice_arg1'] = $days;
+        $_SESSION['trial_notice_arg2'] = date('j F Y', time() + $days * 86400);
     } else {
-        $_SESSION['trial_notice'] = 'A trial is not available for this account.';
+        $_SESSION['trial_notice_key'] = 'trial_unavailable_notice';
     }
 } catch (Throwable $e) {
     error_log('Trial claim unavailable: ' . $e->getMessage());
-    $_SESSION['trial_notice'] = 'Trial activation is temporarily unavailable. Please try again later.';
+    $_SESSION['trial_notice_key'] = 'trial_temporarily_unavailable';
 }
 header('Location: subscription.php'); exit;

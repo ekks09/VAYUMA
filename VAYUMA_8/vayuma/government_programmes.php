@@ -7,9 +7,9 @@ if($token!==''){
   $stmt=$conn->prepare("SELECT * FROM government_programmes WHERE public_token=? AND status='published' LIMIT 1");
   $stmt->bind_param('s',$token); $stmt->execute(); $programme=$stmt->get_result()->fetch_assoc(); $stmt->close();
   if(!$programme){http_response_code(404); exit('Programme not found or no longer available.');}
-  ?><!doctype html><html lang="en"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, interactive-widget=resizes-content"><title><?=gp_h($programme['title'])?> | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css">
+  ?><!doctype html><html lang="en"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, interactive-widget=resizes-content"><title><?=gp_h($programme['title'])?> | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <style>

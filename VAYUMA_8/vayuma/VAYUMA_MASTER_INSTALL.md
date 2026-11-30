@@ -28,6 +28,15 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 9. `database/migrations/subscription_commercial_core.sql` (suspended status, trial days, price history, provider events, negotiated agreements, entitlement rules, audit log)
 10. `database/migrations/password_recovery.sql` (optional — password reset)
 11. `database/migrations/agronomy_intelligence_core.sql` (knowledge base, scheduling rules, farm calendar, weather cache, recommendations, notifications — idempotent, includes sourced seed data)
+12. `database/migrations/farmer_identity_and_monthly_access.sql` (encrypted farmer ID column, monthly dashboard-day access)
+13. `database/migrations/profile_onboarding_tables.sql` (onboarding profile tables)
+14. `database/migrations/categories.sql` (marketplace produce categories)
+15. `database/migrations/saved_items.sql` (saved produce items)
+16. `database/migrations/bank_payments.sql` (bank transfer payment verification)
+17. `database/migrations/subscription_trial_paybill.sql` (trial/paybill billing fields, if not already applied by step 9)
+18. `database/migrations/funnel_measurement.sql` (optional — privacy-respecting daily funnel counters; aggregate only, no user data)
+
+All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 
 The M-Pesa migration is designed to add the missing callback fields to an existing `payments` table rather than replacing your existing payment records.
 
@@ -62,7 +71,7 @@ php -r "echo base64_encode(random_bytes(32));"   # generate once
 # then set VAYUMA_FARMER_ID_KEY to that value in your environment
 ```
 
-Keep the key backed up separately from the database. Losing or changing it makes previously saved IDs unreadable. If it is missing, saving the farmer profile fails with "ID encryption is not configured".
+Keep the key backed up separately from the database. Losing or changing it makes previously saved IDs unreadable. If it is missing, farmer onboarding still completes — the National ID simply is not stored (never in plaintext) and identity features stay unavailable until the key is configured and the member adds their ID.
 
 ## First run
 1. Extract this project into your XAMPP `htdocs` folder.
@@ -71,6 +80,6 @@ Keep the key backed up separately from the database. Losing or changing it makes
 4. Apply the required migrations above.
 5. Set `VAYUMA_ADMIN_USER_IDS` and `VAYUMA_FARMER_ID_KEY` in the environment.
 6. Open `index.php`.
-7. Test registration → category selection (farmer-first) → farm profile → dashboard.
-7. Test marketplace → order → accept → payment.
+7. Test the full farmer flow: registration → category selection (farmer-first) → guided farm setup → personal details → subscription page (claim the 30-day free access) → farmer dashboard.
+8. Test marketplace → order → accept → payment.
 8. When ready for M-Pesa, configure a public HTTPS callback URL and test Daraja Sandbox.

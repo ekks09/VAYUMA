@@ -11,6 +11,8 @@ $showNav = false;
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
+require_once __DIR__ . '/includes/activation_checklist.php';
+require_once __DIR__ . '/lib/trial_reminders.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -116,6 +118,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
       <?php
       echo render_subscription_banner($conn, $user_id);
+      $vayumaActivation = vayuma_activation_steps($conn, (int)$user_id, (string)($_SESSION['role'] ?? ''));
+      if ($vayumaActivation && !$vayumaActivation['all_done']) {
+          echo vayuma_activation_checklist_render($vayumaActivation['steps']);
+      }
+      vayuma_trial_reminders_sync($conn, (int)$user_id);
       ?>
 
       <section class="dashboard-quick-links va-mb-6" aria-labelledby="buyer-quick-title">

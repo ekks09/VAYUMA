@@ -9,6 +9,7 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/subscription_lib.php';
+require_once __DIR__ . '/lib/trial_reminders.php';
 require_once __DIR__ . '/mpesa_lib.php';
 require_once __DIR__ . '/includes/role_routes.php';
 
@@ -18,7 +19,17 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) 
 }
 
 $requestedRole = (string)($_SESSION['role'] ?? '');
-$subscription = ensure_user_subscription($conn, (int)$_SESSION['user_id'], $requestedRole);
+$subscriptionUnavailable = false;
+try {
+    $subscription = ensure_user_subscription($conn, (int)$_SESSION['user_id'], $requestedRole);
+} catch (Throwable $subscriptionException) {
+    /* Missing migrations or a database fault must not fatal the page. Show an
+       honest, actionable state instead (admins see the log; members are never
+       shown SQL or stack traces). */
+    error_log('VAYUMA subscription page unavailable: ' . $subscriptionException->getMessage());
+    $subscription = null;
+    $subscriptionUnavailable = true;
+}
 $receipts = []; $receiptsUnavailable = false;
 try {
     // Read only this member's confirmed payment history; receipt endpoint rechecks ownership.
@@ -42,8 +53,22 @@ function h($v) {
     return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 }
 
-$trialNotice = (string)($_SESSION['trial_notice'] ?? '');
-unset($_SESSION['trial_notice']);
+/* Notices arrive as translation keys + safe arguments so Swahili members see
+   Swahili copy; unknown keys fall back through t(). */
+$trialNoticeKey = (string)($_SESSION['trial_notice_key'] ?? '');
+$trialNoticeArg1 = $_SESSION['trial_notice_arg1'] ?? null;
+$trialNoticeArg2 = $_SESSION['trial_notice_arg2'] ?? null;
+unset($_SESSION['trial_notice'], $_SESSION['trial_notice_key'], $_SESSION['trial_notice_arg1'], $_SESSION['trial_notice_arg2']);
+$trialNotice = '';
+if ($trialNoticeKey !== '') {
+    $trialNotice = $trialNoticeArg1 !== null && $trialNoticeArg2 !== null
+        ? sprintf(t($trialNoticeKey), (int)$trialNoticeArg1, (string)$trialNoticeArg2)
+        : ($trialNoticeArg1 !== null ? sprintf(t($trialNoticeKey), (int)$trialNoticeArg1) : t($trialNoticeKey));
+}
+$onboardingNoticeKey = (string)($_SESSION['onboarding_notice_key'] ?? '');
+unset($_SESSION['onboarding_notice'], $_SESSION['onboarding_notice_key']);
+$onboardingNotice = $onboardingNoticeKey !== '' ? t($onboardingNoticeKey) : '';
+vayuma_trial_reminders_sync($conn, (int)$_SESSION['user_id']);
 $paid = $subscription && $subscription['plan_type'] === 'paid';
 $status = $subscription['status'] ?? 'payment_due';
 $billingInterval = $subscription['plan_billing_interval'] ?? $subscription['billing_interval'] ?? 'monthly';
@@ -52,6 +77,20 @@ $profileRoute = vayuma_role_route($role, 'profile');
 $profileUrl = $profileRoute !== null ? $profileRoute . '?from=subscription.php' : 'role.php';
 $dashboardUrl = vayuma_role_route($role, 'dashboard');
 $dashboardAccessible = subscription_is_accessible($subscription) || subscription_dashboard_day_accessible($subscription);
+/* "What your plan gives you": REAL capabilities of this platform for the
+   member's own category — no invented features, no testimonials. */
+$valueMap = [
+    'farmer' => ['value_farmer_1', 'value_farmer_2', 'value_farmer_3', 'value_farmer_4'],
+    'buyer' => ['value_buyer_1', 'value_buyer_2', 'value_buyer_3', 'value_buyer_4'],
+    'consumer' => ['value_buyer_1', 'value_buyer_2', 'value_buyer_3', 'value_buyer_4'],
+    'retailer' => ['value_buyer_1', 'value_buyer_2', 'value_buyer_3', 'value_buyer_4'],
+    'agribusiness' => ['value_buyer_1', 'value_buyer_2', 'value_buyer_3', 'value_buyer_4'],
+    'input_supplier' => ['value_buyer_1', 'value_buyer_2', 'value_buyer_3', 'value_buyer_4'],
+    'manufacturer' => ['value_buyer_1', 'value_buyer_2', 'value_buyer_3', 'value_buyer_4'],
+    'warehouse_provider' => ['value_buyer_1', 'value_buyer_2', 'value_buyer_3', 'value_buyer_4'],
+    'transport_provider' => ['value_transport_1', 'value_transport_2', 'value_transport_3'],
+];
+$valueKeys = $valueMap[$role] ?? ['value_generic_1', 'value_generic_2', 'value_generic_3', 'value_generic_4'];
 $freeMonth = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m');
 $freeDayUsed = ($subscription['dashboard_free_month'] ?? null) === $freeMonth;
 $platformHomeUrl = $dashboardAccessible && $dashboardUrl !== null
@@ -83,18 +122,29 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 
 <style>
-.vy-trial-hero{box-sizing:border-box;background:linear-gradient(130deg,#064e3b,#087d42);color:#fff;border-radius:20px;padding:clamp(20px,4vw,34px);margin:0 0 24px;overflow-wrap:anywhere}.vy-trial-hero h2{color:#fff;font-size:clamp(28px,5vw,44px);margin:8px 0}.vy-trial-hero p{max-width:64ch;line-height:1.5}.vy-trial-hero .vy-trial-tag{display:inline-block;background:#dcfce7;color:#166534;padding:6px 12px;border-radius:999px;font-weight:800}.vy-trial-hero .va-btn{background:#fff;color:#065f46;border:0;white-space:normal}.vy-trial-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 24px}.vy-trial-card{box-sizing:border-box;min-width:0;background:#fff;border:1px solid #d9ebdf;border-radius:14px;padding:18px;overflow-wrap:anywhere}.vy-trial-card h3{margin:0 0 8px}.vy-trial-card ul{padding-left:20px;line-height:1.6}.vy-trial-card p{line-height:1.5}
+.vy-trial-hero{box-sizing:border-box;background:var(--va-premium-gradient,linear-gradient(130deg,#063B24,#066A36 52%,#087D42));color:#fff;border-radius:20px;padding:clamp(20px,4vw,34px);margin:0 0 24px;overflow-wrap:anywhere;box-shadow:var(--va-shadow-premium,0 18px 48px rgba(6,59,36,.22))}.vy-trial-hero h2{color:#fff;font-size:clamp(28px,5vw,44px);margin:8px 0}.vy-trial-hero p{max-width:64ch;line-height:1.5}.vy-trial-hero .vy-trial-tag{display:inline-block;background:#E2B93B;color:#173D2A;padding:6px 12px;border-radius:999px;font-weight:800}.vy-trial-hero .va-btn{background:#fff;color:#066A36;border:0;white-space:normal}.vy-trial-hero .va-btn--accent{background:#E2B93B;color:#173D2A}.vy-trial-hero .va-btn--accent:hover{background:#C9A22E}.vy-trial-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 24px}.vy-trial-card{box-sizing:border-box;min-width:0;background:#fff;border:1px solid #DCE8DD;border-radius:14px;padding:18px;overflow-wrap:anywhere}.vy-trial-card h3{margin:0 0 8px}.vy-trial-card ul{padding-left:20px;line-height:1.6}.vy-trial-card p{line-height:1.5}
 </style>
 <section class="vy-trial-hero" aria-labelledby="trial-hero-title">
-  <span class="vy-trial-tag">1 MONTH FREE · 30 DAYS</span>
+  <span class="vy-trial-tag"><?= h(t('join_tag')) ?></span>
   <h2 id="trial-hero-title">Discover VAYUMA with a free trial</h2>
   <p>Eligible paid-category accounts can claim one 30-day trial. Explore your category dashboard and eligible climate and soil tools. VAYUMA TRIX AI is available to signed-in accounts, including without a trial.</p>
-  <?php if ($subscription && $paid && (int)($subscription['trial_days'] ?? 0) > 0 && empty($subscription['has_used_trial']) && !subscription_is_accessible($subscription)): ?>
-    <form method="post" action="claim_trial.php"><?= vayuma_csrf_field() ?><button class="va-btn va-btn--primary" type="submit">Claim <?= (int)($subscription['trial_days'] ?? 30) ?> days free</button></form>
+  <?php if ($subscriptionUnavailable): ?>
+    <p>The subscription system is not available right now, so plan details and trials cannot be shown. This usually means the database migrations have not finished. Please try again later or contact the administrator.</p>
+  <?php elseif ($subscription && $paid && (int)($subscription['trial_days'] ?? 0) > 0 && empty($subscription['has_used_trial']) && !subscription_is_accessible($subscription)): ?>
+    <form method="post" action="claim_trial.php"><?= vayuma_csrf_field() ?><button class="va-btn va-btn--accent" type="submit"><?= h(sprintf(t('claim_cta'), (int)($subscription['trial_days'] ?? 30))) ?></button></form>
+    <p style="margin-top:8px;"><?= h(t('claim_note')) ?></p>
+  <?php elseif ($subscription && $paid && (int)($subscription['trial_days'] ?? 0) > 0 && empty($subscription['has_used_trial'])): ?>
+    <form method="post" action="claim_trial.php"><?= vayuma_csrf_field() ?><button class="va-btn va-btn--accent" type="submit"><?= h(sprintf(t('claim_cta'), (int)($subscription['trial_days'] ?? 30))) ?></button></form>
   <?php elseif ($subscription && $status === 'trialing'): ?>
-    <p><strong>Your 30-day trial is active.</strong></p>
+    <p><strong><?= h(sprintf(t('trial_active_copy'), (int)($subscription['trial_days'] ?? 30))) ?></strong></p>
+    <?php if ($dashboardAccessible && $dashboardUrl !== null): ?>
+      <p style="margin-top:14px;"><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--accent"><?= h(sprintf(t('get_started_cta'), strtolower((string)($subscription['stakeholder_name'] ?? 'VAYUMA')))) ?> →</a></p>
+    <?php endif; ?>
   <?php elseif ($subscription && !$paid): ?>
     <p>This category uses a <?= $subscription['plan_type'] === 'free' ? 'free' : 'negotiated' ?> plan rather than a paid-plan trial.</p>
+    <?php if ($dashboardAccessible && $dashboardUrl !== null): ?>
+      <p style="margin-top:14px;"><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--accent"><?= h(sprintf(t('get_started_cta'), 'VAYUMA')) ?> →</a></p>
+    <?php endif; ?>
   <?php elseif ($subscription): ?>
     <p>Your plan details and current access status are shown below.</p>
   <?php else: ?>
@@ -103,6 +153,10 @@ require_once __DIR__ . '/includes/ui_simple.php';
   <p>Trial access ends after 30 days, with no automatic charges. Plan pricing and access depend on your category.</p>
 </section>
 <div class="vy-trial-cards" aria-label="Plan details">
+  <section class="vy-trial-card"><h3><?= h(t('value_title')) ?></h3>
+    <ul><?php foreach ($valueKeys as $valueKey): ?><li><?= h(t($valueKey)) ?></li><?php endforeach; ?></ul>
+    <p class="va-text-xs" style="margin-top:8px;color:#69786E;"><?= h(t('value_note')) ?></p>
+  </section>
   <section class="vy-trial-card"><h3>Your category plan</h3>
     <?php if ($subscription && $paid): ?><p><strong>KSh <?= number_format((float)($subscription['monthly_price'] ?? 0), 2) ?></strong> / <?= h(str_replace('_', ' ', $billingInterval)) ?></p><p>Your category’s configured plan price.</p>
     <?php elseif ($subscription && $subscription['plan_type'] === 'free'): ?><p><strong>Free plan</strong></p><p>No subscription payment required for this category.</p>
@@ -143,6 +197,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 <?php endif; ?>
 
 <?php if ($trialNotice !== ''): ?><p role="status"><?= h($trialNotice) ?></p><?php endif; ?>
+<?php if ($onboardingNotice !== ''): ?><p role="status"><?= h($onboardingNotice) ?></p><?php endif; ?>
 
 <?php if (!$subscription): ?>
   <div class="va-toast va-toast--error" role="alert">
