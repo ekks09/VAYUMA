@@ -41,7 +41,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
-<link rel="stylesheet" href="assets/css/style.css?v=login-1">
+<link rel="stylesheet" href="assets/css/style.css?v=login-2">
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
 
 </head>
@@ -130,12 +130,9 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                     </div>
 
                     <div class="login-field">
-                        <div class="password-label-row">
-                            <label for="loginPassword">
-                                <?= htmlspecialchars(t('password'), ENT_QUOTES, 'UTF-8') ?>
-                            </label>
-                            <a class="password-help" href="forgot_password.php"><?= htmlspecialchars(t('forgot_password'), ENT_QUOTES, 'UTF-8') ?></a>
-                        </div>
+                        <label for="loginPassword">
+                            <?= htmlspecialchars(t('password'), ENT_QUOTES, 'UTF-8') ?>
+                        </label>
                         <div class="password-wrapper">
                             <input
                                 type="password"
@@ -157,6 +154,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                                 <svg class="password-eye-hide" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="m3 3 18 18"/><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.4 3.8-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
                             </button>
                         </div>
+                        <p class="login-forgot"><a class="password-help" href="forgot_password.php"><?= htmlspecialchars(t('forgot_password'), ENT_QUOTES, 'UTF-8') ?></a></p>
                     </div>
 
                     <button type="submit" class="login-button" data-busy-label="Signing in…">

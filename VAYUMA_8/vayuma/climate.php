@@ -168,7 +168,7 @@ $full_name = $_SESSION['full_name'] ?? 'Farmer';
                     class="weather-icon"
                     id="weatherIcon"
                 >
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-weather"/></svg>️
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-weather"/></svg>️
                 </div>
 
                 <div>
@@ -221,7 +221,7 @@ $full_name = $_SESSION['full_name'] ?? 'Farmer';
         <div class="card">
 
             <h3>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-weather"/></svg>️ Rainfall
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-weather"/></svg>️ Rainfall
             </h3>
 
             <div
@@ -273,7 +273,7 @@ $full_name = $_SESSION['full_name'] ?? 'Farmer';
         <div class="advice">
 
             <h2>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Farming Recommendation
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Farming Recommendation
             </h2>
 
             <p id="farmingAdvice">
@@ -291,7 +291,7 @@ Choose a location to see general, unreviewed decision-support guidance.
         <div class="forecast">
 
             <h2>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> 5-Day Forecast
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> 5-Day Forecast
             </h2>
 
 

@@ -17,7 +17,7 @@ $dashboard = vayuma_dashboard_return_route();
 <link rel="stylesheet" href="frontend/css/ai-chat.css?v=11">
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 <meta name="vayuma-ui-lang" content="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
-<script src="frontend/js/ai-chat.js?v=13" defer></script>
+<script src="frontend/js/ai-chat.js?v=14" defer></script>
 </head>
 <body class="vayuma-ai-page vy-chat-viewport" data-dashboard="<?= htmlspecialchars($dashboard, ENT_QUOTES, 'UTF-8') ?>" data-return="<?= htmlspecialchars($returnTo, ENT_QUOTES, 'UTF-8') ?>">
 <main class="vayuma-ai-page-main"><div id="vayuma-ai-page" data-ai-page></div></main>

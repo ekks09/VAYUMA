@@ -166,7 +166,7 @@ if ($phonePrefill === '') {
 <?php if ($image): ?>
 <img src="<?= $image ?>" alt="Produce" class="va-product-image">
 <?php else: ?>
-<div class="va-product-image"><svg class="va-icon-lg" width="40" height="40"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></div>
+<div class="va-product-image"><svg class="va-icon-lg" width="40" height="40"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></div>
 <?php endif; ?>
 <div class="va-product-details">
 <h2><?= htmlspecialchars($order['produce_name']) ?></h2>

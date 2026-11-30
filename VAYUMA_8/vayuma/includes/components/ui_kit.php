@@ -40,7 +40,7 @@ if (!function_exists('vayuma_icon')) {
     function vayuma_icon(string $name, int $size = 20): string
     {
         $name = preg_replace('/[^a-z0-9-]/', '', strtolower($name)) ?: 'dashboard';
-        return '<svg class="va-icon" width="' . $size . '" height="' . $size . '" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg#va-icon-' . $name . '"/></svg>';
+        return '<svg class="va-icon" width="' . $size . '" height="' . $size . '" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261201#va-icon-' . $name . '"/></svg>';
     }
 }
 

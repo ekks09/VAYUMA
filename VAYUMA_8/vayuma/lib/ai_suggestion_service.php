@@ -25,10 +25,8 @@ require_once __DIR__ . '/free_weather_service.php';
 /** Same availability rule as the daily checklist (env flag + key + model). */
 function vayuma_ais_ai_configured(): bool
 {
-    if (getenv('VAYUMA_AI_EXTERNAL_ENABLED') !== '1') return false;
-    $config = require __DIR__ . '/../config/ai.php';
-    $model = trim((string)($config['model'] ?? ''));
-    return trim((string)($config['api_key'] ?? '')) !== '' && $model !== '' && preg_match('/^[a-zA-Z0-9_.\/-]{1,150}$/', $model) === 1;
+    require_once __DIR__ . '/ai/enabled.php';
+    return vayuma_ai_external_enabled();
 }
 
 /** Agronomic consent from onboarding gates any AI use of farm data. */

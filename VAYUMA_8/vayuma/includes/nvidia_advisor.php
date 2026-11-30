@@ -52,6 +52,8 @@ function vayuma_nvidia_payload(string $model, string $question, string $language
     $payload = ['model'=>$model, 'messages'=>$messages, 'temperature'=>0.2,'max_tokens'=>2048,'stream'=>false];
     // This model's default thinking mode can consume the output budget before an answer.
     if ($model === 'nvidia/nemotron-3.5-bolt-e4b') $payload['chat_template_kwargs'] = ['enable_thinking'=>false];
+    // Nemotron 3 Nano Omni: keep thinking short so the answer fits inside max_tokens.
+    if (stripos($model, 'nemotron-3-nano-omni') !== false) { $payload['reasoning_budget'] = 512; $payload['chat_template_kwargs'] = ['enable_thinking'=>true]; }
     return $payload;
 }
 function vayuma_nvidia_answer($result): ?string
@@ -60,22 +62,53 @@ function vayuma_nvidia_answer($result): ?string
     $choice=$result['choices'][0] ?? null;
     if (!is_array($choice) || ($choice['finish_reason'] ?? '') !== 'stop') return null;
     $text=$choice['message']['content'] ?? null;
-    if (!is_string($text) || trim($text)==='' || mb_strlen($text)>16000) return null;
+    if (!is_string($text)) return null;
+    // Final answer only: drop any inline reasoning trace (…</think>).
+    $text=(string)preg_replace('#<think>.*?</think>#is','',$text);
+    $close=strripos($text,'</think>'); if ($close!==false) $text=substr($text,$close+8);
+    if (stripos($text,'<think>')!==false || trim($text)==='' || mb_strlen($text)>16000) return null;
     return trim($text);
 }
 /** Counts attempted external calls, atomically, across sessions and instances. */
-function vayuma_reserve_ai_request($conn, int $userId): bool
+function vayuma_reserve_ai_request($conn, int $userId, bool $healed = false): bool
 {
     try {
         $date=gmdate('Y-m-d');
         $insert=$conn->prepare('INSERT INTO ai_daily_usage (user_id, usage_date, request_count) VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE user_id=user_id');
-        if (!$insert) return false;
+        if (!$insert) return vayuma_ai_usage_missing_table($conn, (int)($conn->errno ?? 0), $userId, $healed);
         $insert->bind_param('is',$userId,$date); $ok=$insert->execute(); $insert->close(); if (!$ok) return false;
         $update=$conn->prepare('UPDATE ai_daily_usage SET request_count=request_count+1 WHERE user_id=? AND usage_date=? AND request_count<10000');
         if (!$update) return false;
         $update->bind_param('is',$userId,$date); $ok=$update->execute(); $allowed=$ok && $update->affected_rows===1; $update->close(); return $allowed;
-    } catch (Throwable $ignored) { error_log('VAYUMA TRIX AI usage check unavailable.'); return false; }
+    } catch (Throwable $e) {
+        if ((int)$e->getCode() === 1146) return vayuma_ai_usage_missing_table($conn, 1146, $userId, $healed);
+        error_log('VAYUMA TRIX AI usage check unavailable.'); return false;
+    }
 }
+
+/**
+ * The ai_daily_usage table was never migrated (MySQL error 1146), which used to
+ * make every AI feature report "unavailable". Create it once (same definition
+ * as identity_and_onboarding.sql). If that is not allowed, fall back to a
+ * per-session daily cap so AI keeps working with bounded cost. Every other
+ * database error still fails closed.
+ */
+function vayuma_ai_usage_missing_table($conn, int $errno, int $userId, bool $healed): bool
+{
+    if ($errno !== 1146) return false;
+    if (!$healed) {
+        try {
+            $created = $conn->query('CREATE TABLE IF NOT EXISTS ai_daily_usage (user_id INT NOT NULL, usage_date DATE NOT NULL, request_count INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, usage_date), CONSTRAINT fk_ai_usage_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)');
+            if ($created) { error_log('VAYUMA TRIX AI usage table was missing and has been created.'); return vayuma_reserve_ai_request($conn, $userId, true); }
+        } catch (Throwable $ignored) { /* no CREATE privilege: use the session cap */ }
+    }
+    error_log('VAYUMA TRIX AI usage table missing; using the per-session cap. Run database/migrations/identity_and_onboarding.sql.');
+    if (session_status() !== PHP_SESSION_ACTIVE) return false;
+    $key = 'vayuma_ai_usage_' . gmdate('Ymd');
+    $_SESSION[$key] = (int)($_SESSION[$key] ?? 0) + 1;
+    return $_SESSION[$key] <= VAYUMA_AI_SESSION_DAILY_CAP;
+}
+if (!defined('VAYUMA_AI_SESSION_DAILY_CAP')) define('VAYUMA_AI_SESSION_DAILY_CAP', 200);
 
 /** Minimise provider data: omit coordinates, names, free-text context and lab metadata. */
 function vayuma_nvidia_minimized_evidence(array $context, string $language): string
