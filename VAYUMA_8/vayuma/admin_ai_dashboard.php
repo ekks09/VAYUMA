@@ -7,6 +7,7 @@
  * "unavailable" (migration not applied / query failed) from a real zero.
  */
 session_start();
+require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/admin.php';

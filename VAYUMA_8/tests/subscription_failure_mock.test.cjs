@@ -3,8 +3,9 @@ const {test}=require('node:test');const assert=require('node:assert/strict');con
 const php=process.env.VAYUMA_PHP||'php',root=path.resolve(__dirname,'../vayuma');
 test('subscription guard handles driver false returns and mysqli exceptions without granting access',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vy-subfail-'));try{
- fs.mkdirSync(path.join(dir,'config'));fs.mkdirSync(path.join(dir,'lib'));
+ fs.mkdirSync(path.join(dir,'config'));fs.mkdirSync(path.join(dir,'lib'));fs.mkdirSync(path.join(dir,'includes'));
  fs.copyFileSync(path.join(root,'subscription_guard.php'),path.join(dir,'subscription_guard.php'));
+ for(const dep of ['schema_guard.php','access_unavailable.php'])fs.copyFileSync(path.join(root,'includes',dep),path.join(dir,'includes',dep));
  // The fake driver is not an actual mysqli connection; strip the type only in this isolated test copy.
  fs.writeFileSync(path.join(dir,'lib/subscription_lib.php'),fs.readFileSync(path.join(root,'lib/subscription_lib.php'),'utf8').replace(/mysqli \$conn/g,'$conn'));
  fs.writeFileSync(path.join(dir,'config/db.php'),`<?php

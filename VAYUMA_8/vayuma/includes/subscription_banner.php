@@ -3,7 +3,7 @@
  * VAYUMA — Subscription Status Banner (reusable component)
  * Displays the authenticated user's actual subscription state.
  * Include on any dashboard page:
- *   require_once __DIR__ . '/includes/subscription_banner.php';
+ *   require_once 'includes/subscription_banner.php';
  *   echo render_subscription_banner($conn, $userId);
  */
 require_once __DIR__ . '/../lib/subscription_lib.php';

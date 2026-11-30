@@ -3,6 +3,7 @@
  * VAYUMA — Farmer Dashboard (clean design).
  */
 session_start();
+require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 $simpleShellOnly = true;
 $showSidebarMenu = true;

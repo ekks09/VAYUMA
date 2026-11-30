@@ -62,12 +62,14 @@ $selectedCrop = null;
 foreach ($crops as $cropItem) if ($selectedCropId !== null && (int)$cropItem['id'] === $selectedCropId) $selectedCrop = $cropItem;
 
 $consentAt = null;
-$stmt = $conn->prepare('SELECT agronomic_consent_at FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
-if ($stmt) {
+try {
+    $stmt = $conn->prepare('SELECT agronomic_consent_at FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
     $stmt->bind_param('i', $userId);
     $stmt->execute();
     $consentAt = $stmt->get_result()->fetch_assoc()['agronomic_consent_at'] ?? null;
     $stmt->close();
+} catch (Throwable $e) {
+    error_log('VAYUMA agronomic consent lookup unavailable: ' . $e->getMessage());
 }
 $aiEnabled = getenv('VAYUMA_AI_EXTERNAL_ENABLED') === '1';
 

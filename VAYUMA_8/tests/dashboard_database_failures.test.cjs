@@ -39,6 +39,7 @@ test('subscription guard fails closed on mysqli exception instead of leaking or 
   fs.writeFileSync(path.join(dir,'config/db.php'),'<?php $conn=new stdClass;');
   fs.writeFileSync(path.join(dir,'lib/subscription_lib.php'),"<?php function ensure_user_subscription($c,$u,$r){throw new mysqli_sql_exception('PRIVATE_SQL_EXAMPLE');} function subscription_is_accessible($s){return true;}");
   fs.copyFileSync(path.join(root,'subscription_guard.php'),path.join(dir,'subscription_guard.php'));
+  fs.mkdirSync(path.join(dir,'includes'));fs.copyFileSync(path.join(root,'includes/access_unavailable.php'),path.join(dir,'includes/access_unavailable.php'));
   const code=`$_SESSION=['user_id'=>1,'logged_in'=>true,'role'=>'farmer'];require ${JSON.stringify(path.join(dir,'subscription_guard.php'))};echo 'GUARD_PASSED';`;
   const result=spawnSync(php,['-r',code],{encoding:'utf8',env:{...process.env,SUBSCRIPTION_ENFORCEMENT:'1'}});assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/temporarily unavailable/);assert.doesNotMatch(result.stdout,/PRIVATE_SQL_EXAMPLE|GUARD_PASSED|Fatal error/);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}

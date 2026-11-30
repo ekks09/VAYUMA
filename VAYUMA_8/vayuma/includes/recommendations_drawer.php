@@ -7,6 +7,7 @@
  * advisor page. Expects $conn and $userId (farmer pages). No-JS fallback:
  * the trigger links to the calendar's server-rendered suggestions section.
  */
+require_once __DIR__ . '/escape.php';
 if (!isset($conn, $userId) || (int)$userId < 1) return;
 if (empty($_SESSION['vayuma_csrf_token'])) $_SESSION['vayuma_csrf_token'] = bin2hex(random_bytes(32));
 

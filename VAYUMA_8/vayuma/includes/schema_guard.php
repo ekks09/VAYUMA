@@ -1,0 +1,156 @@
+<?php
+/**
+ * VAYUMA — schema introspection helpers.
+ *
+ * Production databases are migrated by hand, so the code cannot assume every
+ * migration has been applied. These helpers let core flows (subscription
+ * guard, dashboards, signup) adapt to the columns and tables that actually
+ * exist instead of failing with "temporarily unavailable" when a newer
+ * column is missing.
+ *
+ * Results are cached per request. Names are validated before use, so they
+ * are never interpolated from user input.
+ */
+
+if (!function_exists('vayuma_schema_columns')) {
+    /**
+     * Lower-cased column names of $table; null when the table is known to be
+     * missing (MySQL error 1146); 'unknown' when the schema could not be
+     * inspected for any other reason.
+     *
+     * @return array<string,bool>|string|null
+     */
+    function vayuma_schema_inspect($conn, string $table)
+    {
+        static $cache = [];
+        $key = (is_object($conn) ? spl_object_id($conn) : 0) . ':' . strtolower($table);
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
+        }
+        if (!preg_match('/^[A-Za-z0-9_]{1,64}$/', $table)) {
+            return $cache[$key] = null;
+        }
+        $columns = 'unknown';
+        try {
+            $result = $conn->query('SHOW COLUMNS FROM `' . $table . '`');
+            if ($result instanceof mysqli_result) {
+                $columns = [];
+                while ($row = $result->fetch_assoc()) {
+                    $name = (string)($row['Field'] ?? reset($row));
+                    $columns[strtolower($name)] = true;
+                }
+                $result->free();
+            } elseif (is_object($conn) && (int)($conn->errno ?? 0) === 1146) {
+                $columns = null;
+            }
+        } catch (mysqli_sql_exception $e) {
+            $columns = $e->getCode() === 1146 ? null : 'unknown';
+        } catch (Throwable $e) {
+            $columns = 'unknown';
+        }
+        return $cache[$key] = $columns;
+    }
+
+    /** Column map of $table, or null if missing or not inspectable. */
+    function vayuma_schema_columns($conn, string $table): ?array
+    {
+        $columns = vayuma_schema_inspect($conn, $table);
+        return is_array($columns) ? $columns : null;
+    }
+
+    /*
+     * When the schema cannot be inspected the helpers assume the object
+     * EXISTS: code then behaves exactly as it did before these guards, and
+     * only a positively confirmed gap switches to a fallback.
+     */
+    function vayuma_schema_has_table($conn, string $table): bool
+    {
+        return vayuma_schema_inspect($conn, $table) !== null;
+    }
+
+    function vayuma_schema_has_column($conn, string $table, string $column): bool
+    {
+        $columns = vayuma_schema_inspect($conn, $table);
+        if ($columns === null) return false;
+        if (!is_array($columns)) return true;
+        return isset($columns[strtolower($column)]);
+    }
+
+    /**
+     * Build a SELECT expression for an optional column: the qualified column
+     * when present, otherwise a SQL fallback literal, aliased to $alias.
+     */
+    function vayuma_schema_select($conn, string $table, string $tableAlias, string $column, string $fallbackSql, ?string $alias = null): string
+    {
+        $alias = $alias ?? $column;
+        if (vayuma_schema_has_column($conn, $table, $column)) {
+            return $tableAlias . '.`' . $column . '` AS `' . $alias . '`';
+        }
+        return $fallbackSql . ' AS `' . $alias . '`';
+    }
+
+    /**
+     * Columns/tables the current code depends on, grouped by the migration
+     * file that creates them. Used by the admin system-health page.
+     *
+     * @return array<string,array{tables?:list<string>,columns?:array<string,list<string>>}>
+     */
+    function vayuma_schema_requirements(): array
+    {
+        return [
+            'subscription_commercial_core.sql' => [
+                'tables' => ['subscription_audit_log', 'subscription_entitlement_rules'],
+                'columns' => ['subscription_plans' => ['trial_days']],
+            ],
+            'subscription_trial_paybill.sql' => [
+                'columns' => ['user_subscriptions' => ['has_used_trial', 'trial_ends_at']],
+            ],
+            'farmer_identity_and_monthly_access.sql' => [
+                'columns' => ['user_subscriptions' => ['dashboard_free_until_utc']],
+            ],
+            '07_fresh_subscriptions_REVIEW.sql' => [
+                'columns' => [
+                    'subscription_plans' => ['billing_interval', 'currency', 'paystack_plan_code'],
+                    'user_subscriptions' => ['billing_interval', 'negotiated_approved', 'grace_period_ends_at', 'next_billing_date', 'payment_provider'],
+                ],
+            ],
+            'farms_core.sql' => [
+                'tables' => ['farms', 'farm_locations', 'farm_crops', 'farm_activities', 'farmer_onboarding_progress'],
+            ],
+            'agronomy_intelligence_core.sql' => [
+                'tables' => ['agro_knowledge_records', 'farm_calendar_activities', 'weather_cache', 'farm_recommendations', 'farm_notifications'],
+            ],
+            'ai_intelligence_core.sql' => [
+                'tables' => ['ai_platform_events', 'ai_notification_prefs'],
+            ],
+            'farm_objectives.sql' => ['tables' => ['farm_objectives']],
+            'marketplace_bulletins.sql' => ['tables' => ['marketplace_bulletins']],
+            'categories.sql' => ['tables' => ['produce_categories']],
+        ];
+    }
+
+    /**
+     * Missing schema pieces, keyed by migration file.
+     *
+     * @return array<string,list<string>>
+     */
+    function vayuma_schema_missing(mysqli $conn): array
+    {
+        $missing = [];
+        foreach (vayuma_schema_requirements() as $file => $req) {
+            foreach ($req['tables'] ?? [] as $table) {
+                if (!vayuma_schema_has_table($conn, $table)) {
+                    $missing[$file][] = 'table ' . $table;
+                }
+            }
+            foreach ($req['columns'] ?? [] as $table => $columns) {
+                foreach ($columns as $column) {
+                    if (!vayuma_schema_has_column($conn, $table, $column)) {
+                        $missing[$file][] = $table . '.' . $column;
+                    }
+                }
+            }
+        }
+        return $missing;
+    }
+}

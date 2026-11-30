@@ -4,6 +4,7 @@
  * Produce marketplace with search, category filters, and genuine listings.
  */
 session_start();
+require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 $simpleShellOnly = true;
 $showSidebarMenu = isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true;
@@ -77,7 +78,10 @@ $sql .= " ORDER BY " . $sortSql;
 
 /* Step 5C: real pagination — a COUNT for the true total, then one page of rows
    from the database. Filters never load the whole marketplace into memory. */
-$countSql = "SELECT COUNT(*) AS n FROM produce_listings pl WHERE pl.status = 'available'" . substr($sql, strpos($sql, "WHERE pl.status = 'available'"), strpos($sql, " ORDER BY") - strpos($sql, "WHERE pl.status = 'available'"));
+$whereStart = strpos($sql, "WHERE pl.status = 'available'");
+$whereEnd = strpos($sql, " ORDER BY");
+// The filters only reference pl.* columns, so the count needs no join.
+$countSql = "SELECT COUNT(*) AS n FROM produce_listings pl " . substr($sql, $whereStart, $whereEnd - $whereStart);
 $countStmt = $conn->prepare($countSql);
 if ($params) {
     $countStmt->bind_param($types, ...$params);

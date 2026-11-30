@@ -147,8 +147,13 @@ try {
                 >
                 <?php /* Step 5C: suggestions come from THIS farmer's real crop records only —
                          a listing stays a commercial record; no crop state is changed by it. */
-                $enterpriseStmt = $conn->prepare('SELECT DISTINCT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? ORDER BY fc.crop_name LIMIT 50');
                 $enterpriseOptions = [];
+                try {
+                    $enterpriseStmt = $conn->prepare('SELECT DISTINCT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? ORDER BY fc.crop_name LIMIT 50');
+                } catch (Throwable $e) {
+                    // Suggestions are optional; the form works without the farm records.
+                    $enterpriseStmt = false;
+                }
                 if ($enterpriseStmt) {
                     $enterpriseUserId = (int)($_SESSION['user_id'] ?? 0);
                     $enterpriseStmt->bind_param('i', $enterpriseUserId);

@@ -35,10 +35,6 @@ try {
     $granted = $stmt->affected_rows === 1;
     $stmt->close();
     if ($granted) {
-        require_once __DIR__ . '/funnel_measurement.php';
-        vayuma_funnel_measure($conn, 'trial_claimed');
-        require_once __DIR__ . '/ai/events.php';
-        vayuma_ai_event_publish($conn, 'trial_claimed', $userId, 'user_subscription', $subId ?? null, []);
         $subId = 0;
         $lookup = $conn->prepare('SELECT id FROM user_subscriptions WHERE user_id=? LIMIT 1');
         if ($lookup) {
@@ -56,6 +52,16 @@ try {
                 $history->close();
             }
             vayuma_audit($conn, $userId, 'trial_granted', 'user_subscription', $subId, $days . '-day trial claimed.', 'trial_claim');
+        }
+        // Measurement and AI events are best-effort: the trial is already
+        // granted, so a failure here must never turn the claim into an error.
+        try {
+            require_once __DIR__ . '/lib/funnel_measurement.php';
+            vayuma_funnel_measure($conn, 'trial_claimed');
+            require_once __DIR__ . '/lib/ai/events.php';
+            vayuma_ai_event_publish($conn, 'trial_claimed', $userId, 'user_subscription', $subId > 0 ? $subId : null, []);
+        } catch (Throwable $e) {
+            error_log('Trial claim follow-up skipped: ' . $e->getMessage());
         }
         $_SESSION['trial_notice_key'] = 'trial_started_notice';
         $_SESSION['trial_notice_arg1'] = $days;

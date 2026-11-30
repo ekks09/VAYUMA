@@ -411,18 +411,25 @@ function vayuma_calendar_sync_statuses($conn, int $userId): void
     if (!$rows) return;
     $today = date('Y-m-d');
     $from = vayuma_date_add($today, -60);
-    $rows->bind_param('iss', $userId, $from, vayuma_date_add($today, 30));
+    $to = vayuma_date_add($today, 30);
+    $rows->bind_param('iss', $userId, $from, $to);
     $rows->execute();
+    // Buffer the rows and release the statement before preparing the writes:
+    // MySQL rejects new statements while a result set is still pending.
+    $pending = $rows->get_result()->fetch_all(MYSQLI_ASSOC);
+    $rows->close();
+    $changes = [];
+    foreach ($pending as $row) {
+        $new = vayuma_activity_effective_status($row['status'], $row['scheduled_date'], $today);
+        if ($new !== $row['status']) $changes[] = [(int)$row['id'], $new];
+    }
+    if (!$changes) return;
     $update = $conn->prepare('UPDATE farm_calendar_activities SET status=? WHERE id=? AND status NOT IN ("completed","skipped","cancelled")');
     $event = $conn->prepare('INSERT INTO farm_activity_events (activity_id, action, detail, actor_user_id) VALUES (?,"status_changed",?,NULL)');
-    while ($row = $rows->get_result()->fetch_assoc()) {
-        $new = vayuma_activity_effective_status($row['status'], $row['scheduled_date'], $today);
-        if ($new !== $row['status']) {
-            if ($update) { $update->bind_param('si', $new, $row['id']); $update->execute(); }
-            if ($event) { $detail = 'Status refreshed to ' . $new; $event->bind_param('is', $row['id'], $detail); $event->execute(); }
-        }
+    foreach ($changes as [$activityId, $new]) {
+        if ($update) { $update->bind_param('si', $new, $activityId); $update->execute(); }
+        if ($event) { $detail = 'Status refreshed to ' . $new; $event->bind_param('is', $activityId, $detail); $event->execute(); }
     }
     if ($update) $update->close();
     if ($event) $event->close();
-    $rows->close();
 }

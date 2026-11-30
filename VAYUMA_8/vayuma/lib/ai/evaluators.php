@@ -17,8 +17,8 @@
  *   - rules exist ONLY for events that the real modules publish.
  */
 
-require_once __DIR__ . '/ai/events.php';
-require_once __DIR__ . '/farm_notifications.php';
+require_once __DIR__ . '/events.php';
+require_once __DIR__ . '/../farm_notifications.php';
 
 const VAYUMA_AI_EVALUATOR_BATCH = 10;
 

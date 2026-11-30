@@ -5,6 +5,7 @@
  * $userId. Renders description, provenance ("why"), and the farmer actions
  * with required confirmations for consequential ones.
  */
+require_once __DIR__ . '/escape.php';
 $isPending = in_array($activity['status'], ['scheduled', 'due_soon', 'due_today', 'overdue', 'rescheduled'], true);
 ?>
 <div class="fc-activity-card">
