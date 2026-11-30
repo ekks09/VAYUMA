@@ -59,6 +59,10 @@ function vayuma_ai_event_publish(
     }
     if ($actorUserId !== null && $actorUserId < 1) $actorUserId = null;
     $payloadJson = $payload === [] ? '' : json_encode($payload, JSON_UNESCAPED_UNICODE);
+    // The dedupe key covers WHO and WHAT, not only the payload: otherwise one
+    // member's 'farm_setup_completed' (empty payload) would block everyone
+    // else's, and two crops registered on the same farm would collide.
+    $payloadJson = ($actorUserId ?? 0) . '|' . $entityType . '|' . ($entityId ?? 0) . '|' . $payloadJson;
     $md5 = md5($payloadJson);
     try {
         $stmt = $conn->prepare(

@@ -48,7 +48,7 @@ function vayuma_ai_recommendation_upsert(
             return false;
         }
         $confidence = 'deterministic';
-        $stmt->bind_param('iissssssssss', $userId, $cropId, $role, $type, $title, $body, $suggestedAction, $confidence, $dedupeKey, $priority, $expiresAt);
+        $stmt->bind_param('iisssssssss', $userId, $cropId, $role, $type, $title, $body, $suggestedAction, $confidence, $dedupeKey, $priority, $expiresAt);
         $stmt->execute();
         $inserted = $stmt->affected_rows === 1;
         $stmt->close();

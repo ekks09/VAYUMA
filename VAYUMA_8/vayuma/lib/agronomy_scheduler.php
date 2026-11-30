@@ -261,7 +261,8 @@ function vayuma_schedule_commit_blueprint($conn, int $farmId, int $userId, int $
             if ($event) {
                 $activityId = $ins->insert_id;
                 $detail = 'From rule "' . $r['title'] . '" (' . $reason . ')';
-                $event->bind_param('issi', $activityId, $action = 'created', $detail, $actorId);
+                $action = 'created'; // bind_param binds by reference: never pass an expression
+                $event->bind_param('issi', $activityId, $action, $detail, $actorId);
                 $event->execute();
             }
         }

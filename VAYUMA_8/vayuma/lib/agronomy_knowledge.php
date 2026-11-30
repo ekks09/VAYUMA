@@ -173,7 +173,8 @@ function vayuma_knowledge_ingest_sections($conn, array $sections, array $meta, ?
         $date = ($meta['source_date'] ?? null) !== null ? (string)$meta['source_date'] : null;
         $publicationDate = ($meta['source_publication_date'] ?? null) !== null ? (string)$meta['source_publication_date'] : null;
         $geographicScope = ($meta['geographic_scope'] ?? null) !== null ? (string)$meta['geographic_scope'] : null;
-        $stmt->bind_param('ssssssssssssssssi', $slug, $title, $category, $cropName, $cropCategory, $growthStage, $content, $recommendation, $institution, $document, $url, $date, $publicationDate, $geographicScope, $status = 'pending_review', $actorId);
+        $status = 'pending_review'; // bind_param binds by reference
+        $stmt->bind_param('sssssssssssssssi', $slug, $title, $category, $cropName, $cropCategory, $growthStage, $content, $recommendation, $institution, $document, $url, $date, $publicationDate, $geographicScope, $status, $actorId);
         if ($stmt->execute()) $created++;
         $stmt->close();
     }

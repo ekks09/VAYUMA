@@ -33,6 +33,8 @@ return [
         'summary' => [],
         'blueprint_review' => [],
         'classification' => [],
+        // Personalised daily checklist suggestions (lib/farm_daily_plan.php).
+        'daily_plan' => ['max_tokens' => 700, 'temperature' => 0.3],
     ],
 
     // Optional second provider (e.g. OpenAI-compatible). Left empty by

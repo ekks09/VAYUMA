@@ -150,71 +150,121 @@ try {
         $countyName = trim((string)($_POST['county_name'] ?? ''));
         $subCountyName = trim((string)($_POST['sub_county_name'] ?? ''));
         $wardName = trim((string)($_POST['ward_name'] ?? ''));
+        $latRaw = trim((string)($_POST['latitude'] ?? ''));
+        $lonRaw = trim((string)($_POST['longitude'] ?? ''));
 
         $old = ['location_mode' => $manualMode ? 'manual' : 'catalogue', 'county_id' => $countyId,
             'sub_county_id' => $subCountyId, 'ward_id' => $wardId, 'village' => $village,
-            'county_name' => $countyName, 'sub_county_name' => $subCountyName, 'ward_name' => $wardName];
+            'county_name' => $countyName, 'sub_county_name' => $subCountyName, 'ward_name' => $wardName,
+            'latitude' => $latRaw, 'longitude' => $lonRaw];
         $errors = [];
         if (mb_strlen($village, 'UTF-8') > 150) $errors['village'] = 'Village/estate can be up to 150 characters.';
 
+        // Device location (GPS). Captured by the browser on the farmer's tap and
+        // posted as decimal degrees. It must fall inside Kenya.
+        $lat = null; $lon = null;
+        if ($latRaw !== '' || $lonRaw !== '') {
+            if (vayuma_kenya_coordinates_valid($latRaw, $lonRaw)) {
+                $lat = round((float)$latRaw, 6);
+                $lon = round((float)$lonRaw, 6);
+            } else {
+                $errors['gps'] = 'That location is outside Kenya. Stand on the farm and capture it again, or choose the county below.';
+                $old['latitude'] = ''; $old['longitude'] = '';
+            }
+        }
+        $hasGps = $lat !== null;
+
+        $saveCountyId = null; $saveSubId = null; $saveWardId = null;
+        $names = ['county' => '', 'sub_county' => '', 'ward' => ''];
+        $source = $manualMode ? 'manual' : 'catalogue';
+
         if ($manualMode) {
             // Clearly labelled manual fallback — names only, no verified lookup.
-            $static = vayuma_kenya_counties_static();
-            $countyOk = false;
-            foreach ($static as $c) if (strcasecmp($c, $countyName) === 0) { $countyName = $c; $countyOk = true; break; }
-            if (!$countyOk) $errors['county_name'] = 'Select the county your farm is in.';
+            if ($countyName !== '') {
+                $countyOk = false;
+                foreach (vayuma_kenya_counties_static() as $c) if (vayuma_county_key($c) === vayuma_county_key($countyName)) { $countyName = $c; $countyOk = true; break; }
+                if (!$countyOk) $errors['county_name'] = 'Select the county your farm is in.';
+            } elseif (!$hasGps) {
+                $errors['county_name'] = 'Select the county your farm is in, or use your current location.';
+            }
             if (mb_strlen($subCountyName, 'UTF-8') > 120) $errors['sub_county_name'] = 'Sub-county can be up to 120 characters.';
             if (mb_strlen($wardName, 'UTF-8') > 120) $errors['ward_name'] = 'Ward can be up to 120 characters.';
             if ($errors) { $conn->rollback(); farm_setup_fail($step, $errors, $old, $farmId); }
-            $stmt = $conn->prepare(
-                'INSERT INTO farm_locations (farm_id, county_name, sub_county_name, ward_name, village, location_source)
-                 VALUES (?,?,?,?,?, "manual")
-                 ON DUPLICATE KEY UPDATE county_id=NULL, sub_county_id=NULL, ward_id=NULL,
-                   county_name=VALUES(county_name), sub_county_name=VALUES(sub_county_name),
-                   ward_name=VALUES(ward_name), village=VALUES(village), location_source="manual"'
-            );
-            if (!$stmt) throw new RuntimeException('Location save unavailable');
-            $stmt->bind_param('issss', $farmId, $countyName, $subCountyName, $wardName, $village);
+            $names = ['county' => $countyName, 'sub_county' => $subCountyName, 'ward' => $wardName];
         } else {
-            // Verified catalogue path: county → sub-county → ward must form a valid chain.
-            if ($countyId < 1) $errors['county_id'] = 'Select the county your farm is in.';
-            if ($subCountyId < 1) $errors['sub_county_id'] = 'Select the sub-county.';
-            if ($wardId < 1) $errors['ward_id'] = 'Select the ward.';
-            if ($errors) { $conn->rollback(); farm_setup_fail($step, $errors, $old, $farmId); }
-            $check = $conn->prepare(
-                "SELECT c.id FROM administrative_units c
-                 INNER JOIN administrative_units s ON s.parent_id=c.id AND s.unit_type='sub_county'
-                 INNER JOIN administrative_units w ON w.parent_id=s.id AND w.unit_type='ward'
-                 WHERE c.id=? AND c.unit_type='county' AND s.id=? AND w.id=? AND c.is_active=1 AND s.is_active=1 AND w.is_active=1 LIMIT 1"
-            );
-            if (!$check) throw new RuntimeException('Location validation unavailable');
-            $check->bind_param('iii', $countyId, $subCountyId, $wardId);
-            $check->execute();
-            $chain = $check->get_result()->fetch_assoc();
-            $check->close();
-            if (!$chain) {
-                $conn->rollback();
-                farm_setup_fail($step, ['ward_id' => 'The selected county, sub-county and ward do not match. Choose again or use manual entry.'], $old, $farmId);
+            // Verified catalogue path. Without GPS the full county → sub-county →
+            // ward chain is required. With GPS the coordinates already pin the
+            // farm, so the chain may be partial (any selected level is still
+            // validated against its parent).
+            if (!$hasGps) {
+                if ($countyId < 1) $errors['county_id'] = 'Select the county your farm is in, or use your current location.';
+                if ($subCountyId < 1) $errors['sub_county_id'] = 'Select the sub-county.';
+                if ($wardId < 1) $errors['ward_id'] = 'Select the ward.';
+            } elseif ($countyId < 1 && ($subCountyId > 0 || $wardId > 0)) {
+                $errors['county_id'] = 'Select the county for the sub-county you chose.';
             }
-            $stmt = $conn->prepare(
-                'INSERT INTO farm_locations (farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, location_source)
-                 VALUES (?,?,?,?,?,?,?,?,"catalogue")
-                 ON DUPLICATE KEY UPDATE county_id=VALUES(county_id), sub_county_id=VALUES(sub_county_id),
-                   ward_id=VALUES(ward_id), county_name=VALUES(county_name), sub_county_name=VALUES(sub_county_name),
-                   ward_name=VALUES(ward_name), village=VALUES(village), location_source="catalogue"'
-            );
-            if (!$stmt) throw new RuntimeException('Location save unavailable');
-            $nameSql = 'SELECT unit_type, name FROM administrative_units WHERE id IN (?,?,?)';
-            $nameStmt = $conn->prepare($nameSql);
-            if (!$nameStmt) throw new RuntimeException('Location names unavailable');
-            $nameStmt->bind_param('iii', $countyId, $subCountyId, $wardId);
-            $nameStmt->execute();
-            $nameRes = $nameStmt->get_result();
-            $names = ['county' => '', 'sub_county' => '', 'ward' => ''];
-            while ($r = $nameRes->fetch_assoc()) $names[$r['unit_type']] = (string)$r['name'];
-            $nameStmt->close();
-            $stmt->bind_param('iiiissss', $farmId, $countyId, $subCountyId, $wardId, $names['county'], $names['sub_county'], $names['ward'], $village);
+            if ($errors) { $conn->rollback(); farm_setup_fail($step, $errors, $old, $farmId); }
+            if ($countyId > 0) {
+                $units = [];
+                $unitStmt = $conn->prepare('SELECT id, parent_id, unit_type, name FROM administrative_units WHERE id IN (?,?,?) AND is_active=1');
+                if (!$unitStmt) throw new RuntimeException('Location validation unavailable');
+                $unitStmt->bind_param('iii', $countyId, $subCountyId, $wardId);
+                $unitStmt->execute();
+                $unitRes = $unitStmt->get_result();
+                while ($r = $unitRes->fetch_assoc()) $units[(int)$r['id']] = $r;
+                $unitStmt->close();
+                $chainOk = isset($units[$countyId]) && $units[$countyId]['unit_type'] === 'county';
+                if ($chainOk && $subCountyId > 0) {
+                    $chainOk = isset($units[$subCountyId]) && $units[$subCountyId]['unit_type'] === 'sub_county' && (int)$units[$subCountyId]['parent_id'] === $countyId;
+                }
+                if ($chainOk && $wardId > 0) {
+                    $chainOk = $subCountyId > 0 && isset($units[$wardId]) && $units[$wardId]['unit_type'] === 'ward' && (int)$units[$wardId]['parent_id'] === $subCountyId;
+                }
+                if (!$chainOk) {
+                    $conn->rollback();
+                    farm_setup_fail($step, ['ward_id' => 'The selected county, sub-county and ward do not match. Choose again or use manual entry.'], $old, $farmId);
+                }
+                $saveCountyId = $countyId;
+                $names['county'] = (string)$units[$countyId]['name'];
+                if ($subCountyId > 0) { $saveSubId = $subCountyId; $names['sub_county'] = (string)$units[$subCountyId]['name']; }
+                if ($wardId > 0) { $saveWardId = $wardId; $names['ward'] = (string)$units[$wardId]['name']; }
+            }
         }
+
+        // GPS with no county chosen: derive the county from the fix, and link
+        // the official county row when the catalogue has it.
+        if ($hasGps && $names['county'] === '') {
+            $nearest = vayuma_nearest_county($lat, $lon);
+            if ($nearest) {
+                $names['county'] = $nearest['name'];
+                if (!$manualMode) {
+                    $cStmt = $conn->prepare("SELECT id, name FROM administrative_units WHERE unit_type='county' AND is_active=1");
+                    if ($cStmt) {
+                        $cStmt->execute();
+                        $cRes = $cStmt->get_result();
+                        while ($r = $cRes->fetch_assoc()) {
+                            if (vayuma_county_key((string)$r['name']) === vayuma_county_key($nearest['name'])) { $saveCountyId = (int)$r['id']; $names['county'] = (string)$r['name']; break; }
+                        }
+                        $cStmt->close();
+                    }
+                }
+            }
+        }
+        if ($hasGps) $source = 'gps';
+
+        $stmt = $conn->prepare(
+            'INSERT INTO farm_locations (farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?)
+             ON DUPLICATE KEY UPDATE county_id=VALUES(county_id), sub_county_id=VALUES(sub_county_id),
+               ward_id=VALUES(ward_id), county_name=VALUES(county_name), sub_county_name=VALUES(sub_county_name),
+               ward_name=VALUES(ward_name), village=VALUES(village), latitude=VALUES(latitude),
+               longitude=VALUES(longitude), location_source=VALUES(location_source)'
+        );
+        if (!$stmt) throw new RuntimeException('Location save unavailable');
+        $countyNameSave = $names['county'] !== '' ? $names['county'] : null;
+        $subNameSave = $names['sub_county'] !== '' ? $names['sub_county'] : null;
+        $wardNameSave = $names['ward'] !== '' ? $names['ward'] : null;
+        $stmt->bind_param('iiiissssdds', $farmId, $saveCountyId, $saveSubId, $saveWardId, $countyNameSave, $subNameSave, $wardNameSave, $village, $lat, $lon, $source);
         if (!$stmt->execute()) throw new RuntimeException('Location save failed');
         $stmt->close();
 
@@ -235,73 +285,151 @@ try {
         $primaryOther = trim((string)($_POST['primary_crop_other'] ?? ''));
         $customType = (string)($_POST['primary_crop_type'] ?? '');
         $plantationType = trim((string)($_POST['plantation_type'] ?? ''));
-        $establishmentDate = vayuma_farm_date_valid($_POST['establishment_date'] ?? '');
-        $plantingDate = vayuma_farm_date_valid($_POST['planting_date'] ?? '');
+        $establishmentRaw = trim((string)($_POST['establishment_date'] ?? ''));
+        $plantingRaw = trim((string)($_POST['planting_date'] ?? ''));
+        $establishmentDate = vayuma_farm_date_valid($establishmentRaw);
+        $plantingDate = vayuma_farm_planting_date_valid($plantingRaw);
         $consent = ($_POST['agronomic_consent'] ?? '') === '1';
-        $secondary = $_POST['secondary_crops'] ?? [];
-        if (!is_array($secondary)) $secondary = [];
-        $secondary = array_slice(array_map('strval', $secondary), 0, 6);
-
-        $old = ['primary_crop' => $primaryCatalogue, 'primary_crop_other' => $primaryOther,
-            'primary_crop_type' => $customType, 'plantation_type' => $plantationType,
-            'establishment_date' => (string)($_POST['establishment_date'] ?? ''),
-            'planting_date' => (string)($_POST['planting_date'] ?? ''), 'secondary_crops' => $secondary];
+        $secondaryRaw = $_POST['secondary_crops'] ?? [];
+        if (!is_array($secondaryRaw)) $secondaryRaw = [];
+        $secondaryDatesRaw = $_POST['secondary_dates'] ?? [];
+        if (!is_array($secondaryDatesRaw)) $secondaryDatesRaw = [];
 
         $errors = [];
         $entry = vayuma_crop_catalogue_entry($primaryCatalogue);
-        $usingCatalogue = $entry !== null && strcasecmp($primaryCatalogue, '__other__') !== 0 && $primaryCatalogue !== '';
+        $usingCatalogue = $entry !== null && $primaryCatalogue !== '__other__' && $primaryCatalogue !== '';
         if (!$usingCatalogue && $primaryOther === '') {
             $errors['primary_crop'] = 'Choose your main crop or livestock, or type it under “Other”.';
         }
         if ($usingCatalogue) {
             $cropName = $entry['name'];
-            $category = $entry['crop_category'] === 'livestock' ? 'livestock' : 'crop';
+            $category = $entry['crop_category'];
             $productionType = $entry['production_type'];
         } else {
             $cropName = mb_substr($primaryOther, 0, 120, 'UTF-8');
-            $category = 'crop';
-            $productionType = $customType === 'perennial' ? 'perennial' : ($customType === 'livestock' ? 'perennial' : 'seasonal');
-            if ($customType === 'livestock') $category = 'livestock';
+            if ($primaryOther !== '' && !in_array($customType, ['seasonal', 'perennial', 'livestock'], true)) {
+                $errors['primary_crop_type'] = 'Tell us whether this is a seasonal crop, a perennial crop or livestock.';
+            }
+            $category = $customType === 'livestock' ? 'livestock' : 'crop';
+            $productionType = ($customType === 'perennial' || $customType === 'livestock') ? 'perennial' : 'seasonal';
         }
-        if ($productionType === 'perennial' && $category === 'crop') {
+        $primaryKey = mb_strtolower(trim($cropName), 'UTF-8');
+        $isPerennialCrop = $productionType === 'perennial' && $category === 'crop';
+        $isSeasonalCrop = $productionType === 'seasonal' && $category === 'crop';
+        if ($isPerennialCrop) {
             if ($plantationType === '' || !in_array($plantationType, vayuma_plantation_type_options(), true)) $errors['plantation_type'] = 'Choose the plantation type for this perennial crop.';
-            if ($establishmentDate === null) $errors['establishment_date'] = 'Enter the year/date the plantation was established.';
+            if ($establishmentDate === null) $errors['establishment_date'] = 'Enter the date the plantation was established (today or earlier).';
         }
+        if ($isSeasonalCrop && $plantingRaw !== '' && $plantingDate === null) {
+            $errors['planting_date'] = 'Enter a planting date within the last 5 years, or up to 120 days ahead if you are planning it.';
+        }
+
+        // Other crops: catalogue names only, unique, never the main crop, max 10.
+        $secondary = [];
+        foreach ($secondaryRaw as $rawName) {
+            if (!is_string($rawName)) continue;
+            $secEntry = vayuma_crop_catalogue_entry($rawName);
+            if (!$secEntry) continue;
+            $key = mb_strtolower($secEntry['name'], 'UTF-8');
+            if ($key === $primaryKey || isset($secondary[$key])) continue;
+            $secDate = null;
+            if ($secEntry['crop_category'] === 'crop' && $secEntry['production_type'] === 'seasonal') {
+                $dateRaw = $secondaryDatesRaw[$secEntry['name']] ?? '';
+                $secDate = is_string($dateRaw) ? vayuma_farm_planting_date_valid($dateRaw) : null;
+            }
+            $secondary[$key] = $secEntry + ['planting_date' => $secDate];
+            if (count($secondary) >= 10) break;
+        }
+
+        $old = ['primary_crop' => $primaryCatalogue, 'primary_crop_other' => $primaryOther,
+            'primary_crop_type' => $customType, 'plantation_type' => $plantationType,
+            'establishment_date' => $establishmentRaw, 'planting_date' => $plantingRaw,
+            'secondary_crops' => array_values(array_map(static fn($r) => $r['name'], $secondary)),
+            'secondary_dates' => array_map('strval', array_filter($secondaryDatesRaw, 'is_string')),
+            'agronomic_consent' => $consent ? '1' : ''];
         if (!$consent) $errors['agronomic_consent'] = 'VAYUMA needs your permission to use this information for recommendations.';
         if ($errors) { $conn->rollback(); farm_setup_fail($step, $errors, $old, $farmId); }
 
-        // Replace the farm's crop set atomically (idempotent re-submits).
-        $del = $conn->prepare('DELETE FROM farm_crops WHERE farm_id=?');
-        if (!$del) throw new RuntimeException('Crop save unavailable');
-        $del->bind_param('i', $farmId); $del->execute(); $del->close();
-        $ins = $conn->prepare('INSERT INTO farm_crops (farm_id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date) VALUES (?,?,?,?,1,?,?,?)');
-        if (!$ins) throw new RuntimeException('Crop save unavailable');
-        $pp = $plantingDate; $pt = ($category === 'crop' && $productionType === 'perennial') ? $plantationType : null; $ed = ($category === 'crop' && $productionType === 'perennial') ? $establishmentDate : null;
-        $ins->bind_param('issssss', $farmId, $cropName, $category, $productionType, $pp, $pt, $ed);
-        if (!$ins->execute()) throw new RuntimeException('Crop save failed');
-        $ins->close();
-        $ins2 = $conn->prepare('INSERT INTO farm_crops (farm_id, crop_name, crop_category, production_type, is_primary) VALUES (?,?,?,?,0)');
-        if (!$ins2) throw new RuntimeException('Crop save unavailable');
-        $catalogue = vayuma_crop_catalogue();
-        $savedCropIds = [(int)$conn->insert_id];
-        foreach ($secondary as $name) {
-            $secEntry = vayuma_crop_catalogue_entry($name);
-            if (!$secEntry) continue;
-            $secName = $secEntry['name'];
-            $secCategory = $secEntry['crop_category'];
-            $secType = $secEntry['production_type'];
-            $ins2->bind_param('isss', $farmId, $secName, $secCategory, $secType);
-            if (!$ins2->execute()) throw new RuntimeException('Crop save failed');
-            $savedCropIds[] = (int)$ins2->insert_id;
+        // Desired crop set, keyed by lower-cased name.
+        $desired = [$primaryKey => [
+            'name' => $cropName, 'category' => $category, 'type' => $productionType, 'primary' => 1,
+            'planting' => $isSeasonalCrop ? $plantingDate : null,
+            'plantation' => $isPerennialCrop ? $plantationType : null,
+            'established' => $isPerennialCrop ? $establishmentDate : null,
+        ]];
+        foreach ($secondary as $key => $sec) {
+            $desired[$key] = ['name' => $sec['name'], 'category' => $sec['crop_category'], 'type' => $sec['production_type'], 'primary' => 0,
+                'planting' => $sec['planting_date'], 'plantation' => null, 'established' => null];
         }
-        $ins2->close();
+
+        // Reconcile in place (upsert by name) instead of delete + insert, so a
+        // re-save keeps crop ids — and the calendar rows that cascade from them.
+        $existing = [];
+        $cur = $conn->prepare('SELECT id, crop_name, planting_date, establishment_date FROM farm_crops WHERE farm_id=? FOR UPDATE');
+        if (!$cur) throw new RuntimeException('Crop save unavailable');
+        $cur->bind_param('i', $farmId); $cur->execute();
+        $curRes = $cur->get_result();
+        while ($r = $curRes->fetch_assoc()) {
+            $k = mb_strtolower(trim((string)$r['crop_name']), 'UTF-8');
+            if (isset($existing[$k])) { $existing[$k]['dupes'][] = (int)$r['id']; continue; }
+            $existing[$k] = ['id' => (int)$r['id'], 'planting' => $r['planting_date'], 'established' => $r['establishment_date'], 'dupes' => []];
+        }
+        $cur->close();
+
+        $upd = $conn->prepare('UPDATE farm_crops SET crop_name=?, crop_category=?, production_type=?, is_primary=?, planting_date=?, plantation_type=?, establishment_date=? WHERE id=? AND farm_id=?');
+        $ins = $conn->prepare('INSERT INTO farm_crops (farm_id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date) VALUES (?,?,?,?,?,?,?,?)');
+        $del = $conn->prepare('DELETE FROM farm_crops WHERE id=? AND farm_id=?');
+        if (!$upd || !$ins || !$del) throw new RuntimeException('Crop save unavailable');
+        $newCropIds = []; $reanchoredCropIds = []; $keepIds = [];
+        foreach ($desired as $key => $row) {
+            if (isset($existing[$key])) {
+                $id = $existing[$key]['id'];
+                $upd->bind_param('sssisssii', $row['name'], $row['category'], $row['type'], $row['primary'], $row['planting'], $row['plantation'], $row['established'], $id, $farmId);
+                if (!$upd->execute()) throw new RuntimeException('Crop save failed');
+                $oldAnchor = $row['type'] === 'perennial' ? $existing[$key]['established'] : $existing[$key]['planting'];
+                $newAnchor = $row['type'] === 'perennial' ? $row['established'] : $row['planting'];
+                if ((string)$oldAnchor !== (string)$newAnchor) $reanchoredCropIds[$id] = $row['name'];
+                $keepIds[$id] = true;
+                foreach ($existing[$key]['dupes'] as $dupeId) { $del->bind_param('ii', $dupeId, $farmId); $del->execute(); }
+            } else {
+                $ins->bind_param('isssisss', $farmId, $row['name'], $row['category'], $row['type'], $row['primary'], $row['planting'], $row['plantation'], $row['established']);
+                if (!$ins->execute()) throw new RuntimeException('Crop save failed');
+                $id = (int)$ins->insert_id;
+                $newCropIds[$id] = $row['name'];
+                $keepIds[$id] = true;
+            }
+        }
+        foreach ($existing as $ex) {
+            foreach (array_merge([$ex['id']], $ex['dupes']) as $exId) {
+                if (isset($keepIds[$exId])) continue;
+                $del->bind_param('ii', $exId, $farmId);
+                if (!$del->execute()) throw new RuntimeException('Crop save failed');
+            }
+        }
+        $upd->close(); $ins->close(); $del->close();
 
         $now = date('Y-m-d H:i:s');
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'review', 'baseline_done' => 1, 'active_farm_id' => $farmId, 'agronomic_consent_at' => $now]);
         $conn->commit();
         require_once __DIR__ . '/../lib/ai/events.php';
-        foreach ($savedCropIds as $savedCropId) {
+        foreach ($newCropIds as $savedCropId => $savedName) {
             vayuma_ai_event_publish($conn, 'crop_registered', $userId, 'farm_crop', $savedCropId, ['farm_id' => $farmId]);
+        }
+        // Build the deterministic calendar for every new or re-dated crop so the
+        // dashboard and daily checklist have real activities from day one. A
+        // missing rules table never blocks onboarding.
+        try {
+            require_once __DIR__ . '/../lib/agronomy_scheduler.php';
+            foreach ($newCropIds as $savedCropId => $savedName) {
+                try { vayuma_schedule_generate($conn, $farmId, $userId, (int)$savedCropId, 'Farm setup', $userId); }
+                catch (Throwable $scheduleError) { error_log('VAYUMA setup schedule skipped: ' . $scheduleError->getMessage()); }
+            }
+            foreach ($reanchoredCropIds as $savedCropId => $savedName) {
+                try { vayuma_schedule_recalculate($conn, $farmId, $userId, (int)$savedCropId, 'Planting/establishment date changed during farm setup', $userId); }
+                catch (Throwable $scheduleError) { error_log('VAYUMA setup reschedule skipped: ' . $scheduleError->getMessage()); }
+            }
+        } catch (Throwable $schedulerError) {
+            error_log('VAYUMA setup scheduler unavailable: ' . $schedulerError->getMessage());
         }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
         header('Location: ../farm_setup.php?step=review&farm_id=' . $farmId . '&saved=1');
@@ -327,8 +455,15 @@ try {
         vayuma_funnel_measure($conn, 'farm_setup_complete');
         require_once __DIR__ . '/../lib/ai/events.php';
         vayuma_ai_event_publish($conn, 'farm_setup_completed', $userId, 'farm', $farmId, []);
+        // Tell the farmer everything is ready, and seed today's checklist.
+        try {
+            require_once __DIR__ . '/../lib/farm_daily_plan.php';
+            vayuma_daily_plan_setup_complete($conn, $userId, $farmId, (string)$farm['farm_name']);
+        } catch (Throwable $planError) {
+            error_log('VAYUMA setup-complete follow-up skipped: ' . $planError->getMessage());
+        }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
-        header('Location: ../farmer_dashboard.php?farm=' . $farmId);
+        header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . '&setup=done');
         exit;
     }
 

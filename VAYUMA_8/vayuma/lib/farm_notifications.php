@@ -10,7 +10,7 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
 {
     // farm_notifications ships with farms_core.sql; never break a page if it is absent.
     try {
-        $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder', 'marketplace_bulletin'];
+        $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder', 'marketplace_bulletin', 'setup_complete', 'daily_checklist', 'agenda_reminder'];
         if (!in_array($type, $allowed, true) || $userId < 1 || $dedupeKey === '') return false;
         /* Optional intelligence options (Phase 7): priority affects ordering and
            bypasses quiet hours only when 'urgent'; expires_at stops stale rows

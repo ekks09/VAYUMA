@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_
 
 $notifications = vayuma_notifications_list($conn, $userId, 60, false);
 $unread = vayuma_notifications_unread_count($conn, $userId);
-$counts = ['activities' => 0, 'weather' => 0, 'recommendations' => 0];
+$counts = ['activities' => 0, 'weather' => 0, 'recommendations' => 0, 'subscription' => 0];
 foreach ($notifications as $notification) {
     if (str_starts_with((string)$notification['type'], 'activity_')) $counts['activities']++;
     elseif ($notification['type'] === 'weather_warning') $counts['weather']++;
@@ -86,6 +86,8 @@ function vayuma_notif_group(string $type): string
     if ($type === 'weather_warning') return 'Weather warnings';
     if ($type === 'schedule_change') return 'Schedule changes';
     if ($type === 'trial_ending' || $type === 'trial_ended') return 'Subscription';
+    if ($type === 'setup_complete') return t('notif_group_setup');
+    if ($type === 'daily_checklist' || $type === 'agenda_reminder') return t('notif_group_plan');
     return 'Recommendations';
 }
 

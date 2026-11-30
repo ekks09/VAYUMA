@@ -89,13 +89,95 @@ function vayuma_crop_catalogue(): array {
     ];
 }
 
+/**
+ * Catalogue lookup (case-insensitive). The catalogue stores positional
+ * [category, production_type] pairs, so the named keys are mapped explicitly
+ * — save handlers read 'crop_category' and 'production_type', which are
+ * NOT NULL columns in farm_crops. Positional keys stay for older callers.
+ */
 function vayuma_crop_catalogue_entry(string $name): ?array {
     $catalogue = vayuma_crop_catalogue();
     $name = trim($name);
+    if ($name === '') return null;
     foreach ($catalogue as $crop => $meta) {
-        if (strcasecmp($crop, $name) === 0) return ['name' => $crop] + $meta;
+        if (strcasecmp($crop, $name) === 0) {
+            $category = ($meta[0] ?? 'crop') === 'livestock' ? 'livestock' : 'crop';
+            $type = ($meta[1] ?? 'seasonal') === 'perennial' ? 'perennial' : 'seasonal';
+            return ['name' => $crop, 'crop_category' => $category, 'production_type' => $type, 0 => $category, 1 => $type];
+        }
     }
     return null;
+}
+
+/** Catalogue grouped for the compact searchable picker: group => [names]. */
+function vayuma_crop_catalogue_groups(): array {
+    $groups = ['seasonal' => [], 'perennial' => [], 'livestock' => []];
+    foreach (vayuma_crop_catalogue() as $name => [$category, $type]) {
+        if ($category === 'livestock') $groups['livestock'][] = $name;
+        elseif ($type === 'perennial') $groups['perennial'][] = $name;
+        else $groups['seasonal'][] = $name;
+    }
+    return $groups;
+}
+
+/** Kenya's bounding box (WGS84) — the same bounds farm_edit / update_farm use. */
+function vayuma_kenya_coordinates_valid($lat, $lon): bool {
+    if (!is_numeric($lat) || !is_numeric($lon)) return false;
+    $lat = (float)$lat; $lon = (float)$lon;
+    return is_finite($lat) && is_finite($lon) && $lat >= -5.1 && $lat <= 5.7 && $lon >= 33.4 && $lon <= 42.1;
+}
+
+/** Normalised county key ("Murang'a" / "Muranga" / "muranga" → "muranga"). */
+function vayuma_county_key(string $name): string {
+    return preg_replace('/[^a-z]/', '', strtolower($name)) ?? '';
+}
+
+/**
+ * County centroids keyed by normalised name, from config/kenya_counties.php.
+ * Name-keyed on purpose: farm_locations.county_id holds administrative_units
+ * ids, which are a different id space from the config file's keys.
+ */
+function vayuma_county_centroids(): array {
+    static $map = null;
+    if ($map !== null) return $map;
+    $map = [];
+    $config = require __DIR__ . '/../config/kenya_counties.php';
+    foreach ($config as $region => $list) {
+        foreach ($list as $c) {
+            if (!isset($c['name'], $c['latitude'], $c['longitude'])) continue;
+            $map[vayuma_county_key((string)$c['name'])] = ['name' => (string)$c['name'], 'region' => (string)$region, 'lat' => (float)$c['latitude'], 'lon' => (float)$c['longitude']];
+        }
+    }
+    return $map;
+}
+
+/** Centroid for a county name, or null when the name is unknown. */
+function vayuma_county_centroid(?string $name): ?array {
+    $key = vayuma_county_key((string)$name);
+    if ($key === '') return null;
+    return vayuma_county_centroids()[$key] ?? null;
+}
+
+/**
+ * Nearest county to a GPS fix, by great-circle distance to county centroids.
+ * Returns the canonical static county name (e.g. "Murang'a") and distance in
+ * km. A centroid match is an estimate near county borders — the farmer can
+ * always change it before saving.
+ */
+function vayuma_nearest_county(float $lat, float $lon): ?array {
+    $best = null;
+    foreach (vayuma_county_centroids() as $c) {
+        $dLat = deg2rad($c['lat'] - $lat); $dLon = deg2rad($c['lon'] - $lon);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat)) * cos(deg2rad($c['lat'])) * sin($dLon / 2) ** 2;
+        $km = 6371 * 2 * atan2(sqrt($a), sqrt(1 - $a));
+        if ($best === null || $km < $best['km']) $best = ['name' => $c['name'], 'km' => $km];
+    }
+    if ($best === null) return null;
+    foreach (vayuma_kenya_counties_static() as $static) {
+        if (vayuma_county_key($static) === vayuma_county_key($best['name'])) { $best['name'] = $static; break; }
+    }
+    $best['km'] = round($best['km'], 1);
+    return $best;
 }
 
 /** The 47 counties of Kenya (Constitution of Kenya, 2010) — manual fallback only. */
@@ -119,15 +201,21 @@ function vayuma_farm_size_valid($raw): ?float {
     return round($value, 2);
 }
 
-/** Validate a date string as a calendar date within a sane range. */
-function vayuma_farm_date_valid($raw, int $maxYearsBack = 80): ?string {
+/** Validate a date string as a calendar date within a sane range.
+ * $maxDaysAhead allows planned dates (e.g. a planting booked for next week). */
+function vayuma_farm_date_valid($raw, int $maxYearsBack = 80, int $maxDaysAhead = 0): ?string {
     if (!is_string($raw)) return null;
     $raw = trim($raw);
     if ($raw === '') return null;
     $t = strtotime($raw);
     if ($t === false) return null;
     $earliest = strtotime('-' . $maxYearsBack . ' years');
-    $latest = time();
+    $latest = strtotime('today 23:59:59') + max(0, $maxDaysAhead) * 86400;
     if ($t < $earliest || $t > $latest) return null;
     return date('Y-m-d', $t);
+}
+
+/** Planting dates may be recorded up to 120 days ahead (planned planting). */
+function vayuma_farm_planting_date_valid($raw): ?string {
+    return vayuma_farm_date_valid($raw, 5, 120);
 }

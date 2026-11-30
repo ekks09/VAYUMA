@@ -39,15 +39,30 @@ function vayuma_weather_location($conn, array $farm): array
     if ($loc && $loc['latitude'] !== null && $loc['longitude'] !== null) {
         return ['mode' => 'gps', 'lat' => (float)$loc['latitude'], 'lon' => (float)$loc['longitude'], 'label' => $label ?: 'Saved farm coordinates', 'approximate' => false];
     }
-    // Fallback: county centroid from the existing Kenya counties catalogue.
-    if ($loc && $loc['county_id']) {
-        $counties = require __DIR__ . '/../config/kenya_counties.php';
-        $countyId = (string)(int)$loc['county_id'];
-        foreach ($counties as $region) {
-            if (isset($region[$countyId]['latitude'], $region[$countyId]['longitude'])) {
-                return ['mode' => 'county', 'lat' => (float)$region[$countyId]['latitude'], 'lon' => (float)$region[$countyId]['longitude'],
-                        'label' => ($loc['county_name'] ?: $region[$countyId]['name']) . ' (county centre)', 'approximate' => true];
+    // Fallback: county centroid, resolved by county NAME. farm_locations.county_id
+    // holds administrative_units ids (a different id space from the config
+    // file's region-scoped keys), so ids cannot be used for this lookup.
+    $countyName = trim((string)($loc['county_name'] ?? ''));
+    if ($countyName === '' && $loc && $loc['county_id']) {
+        try {
+            $cn = $conn->prepare("SELECT name FROM administrative_units WHERE id=? AND unit_type='county' LIMIT 1");
+            if ($cn) {
+                $cid = (int)$loc['county_id'];
+                $cn->bind_param('i', $cid);
+                $cn->execute();
+                $countyName = (string)($cn->get_result()->fetch_assoc()['name'] ?? '');
+                $cn->close();
             }
+        } catch (Throwable $e) {
+            $countyName = '';
+        }
+    }
+    if ($countyName !== '') {
+        require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
+        $centroid = vayuma_county_centroid($countyName);
+        if ($centroid) {
+            return ['mode' => 'county', 'lat' => $centroid['lat'], 'lon' => $centroid['lon'],
+                    'label' => $countyName . ' (county centre)', 'approximate' => true];
         }
     }
     return ['mode' => 'none', 'label' => $label, 'approximate' => true];

@@ -133,6 +133,66 @@ fieldset.fs-field { margin-inline: 0; }
 .fs-footer { margin-top: 26px; text-align: center; }
 .fs-footer p { color: var(--va-text-secondary, #69786E); font-size: 12px; }
 
+/* ---------- Step 2: device location card ---------- */
+.fs-subhead { font-size: 15px; color: #173D2A; margin: 4px 0 4px; }
+.fs-area-note { margin: 0 0 12px; }
+.fs-gps { margin: 0 0 20px; padding: 16px; border-radius: var(--va-radius-lg); background: var(--va-primary-light); border: 1px solid #cfe8d8; }
+.fs-gps__row { display: flex; gap: 12px; align-items: flex-start; }
+.fs-gps__icon { flex: 0 0 auto; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #fff; color: var(--va-primary); }
+.fs-gps__body { min-width: 0; }
+.fs-gps__title { display: block; font-size: 15px; color: #173D2A; }
+.fs-gps__status { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: #2c4638; overflow-wrap: anywhere; }
+.fs-gps__actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.fs-gps__btn { flex: 1; min-height: 48px; }
+.fs-gps__btn[disabled] { opacity: .8; cursor: progress; }
+.fs-gps__spin { display: none; }
+.fs-gps[data-state="locating"] .fs-gps__spin { display: block; animation: fs-spin .8s linear infinite; }
+@keyframes fs-spin { to { transform: rotate(360deg); } }
+.fs-gps__clear { font: inherit; font-size: 13px; font-weight: 700; color: #a32121; background: none; border: 0; padding: 10px 6px; cursor: pointer; }
+.fs-gps__privacy { margin: 10px 0 0; font-size: 12px; color: var(--va-text-secondary, #69786E); }
+.fs-gps[data-state="ok"] .fs-gps__icon { background: var(--va-primary); color: #fff; }
+.fs-gps[data-state="low"] { background: #fff7e0; border-color: #ecd98a; }
+.fs-gps[data-state="error"] { background: #fdf0f0; border-color: #f0c6c6; }
+.fs-gps[data-state="error"] .fs-gps__status { color: #8a1f1f; }
+.is-gps .fs-req--gps { visibility: hidden; }
+.fs-verified { color: #17663a; font-style: normal; font-size: 12px; font-weight: 700; }
+.fs-hint--block { margin: -8px 0 16px; }
+.fs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Step 3: compact searchable crop picker ---------- */
+.fs-picker { background: var(--va-bg, #F4F8F5); border-radius: var(--va-radius-lg); padding: 14px; }
+.fs-picker legend { float: left; width: 100%; padding: 0; }
+.fs-picker__hint { clear: both; margin: 0 0 10px; }
+.fs-picker__selected { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.fs-picker__pill { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 12px; border-radius: 999px; background: #fff; border: 1px solid #bfe4cc; font-size: 13px; font-weight: 700; color: #17663a; }
+.fs-picker__pill-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-picker__date { display: inline-flex !important; align-items: center; gap: 4px; margin: 0 !important; font-size: 11px !important; font-weight: 600 !important; color: var(--va-text-secondary, #69786E) !important; }
+.fs-field .fs-picker__date input[type="date"] { width: auto; padding: 3px 6px; font-size: 13px; border-radius: 8px; min-height: 30px; }
+.fs-picker__remove { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--va-primary-light); color: #17663a; cursor: pointer; }
+.fs-picker__none { font-size: 13px; color: var(--va-text-secondary, #69786E); padding: 4px 0; }
+.fs-picker__tools { display: grid; gap: 8px; margin-bottom: 8px; }
+.fs-picker__search { position: relative; display: block !important; margin: 0 !important; }
+.fs-picker__search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--va-text-secondary, #69786E); pointer-events: none; }
+.fs-picker__search input { width: 100%; padding: 11px 12px 11px 36px; font: inherit; font-size: 16px; color: #173D2A; background: #fff; border: 1px solid var(--va-border); border-radius: var(--va-radius-md); -webkit-appearance: none; appearance: none; }
+.fs-picker__search input:focus { outline: none; border-color: var(--va-border-focus); box-shadow: 0 0 0 3px rgba(10, 138, 73, 0.12); }
+.fs-picker__filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.fs-picker__filters::-webkit-scrollbar { display: none; }
+.fs-picker__filter { flex: 0 0 auto; padding: 7px 12px; font: inherit; font-size: 12px; font-weight: 700; color: var(--va-text-secondary, #69786E); background: #fff; border: 1px solid var(--va-border-light); border-radius: 999px; cursor: pointer; }
+.fs-picker__filter.is-active { color: #fff; background: var(--va-primary); border-color: var(--va-primary); }
+.fs-picker__list { max-height: 248px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: #fff; border: 1px solid var(--va-border-light); border-radius: var(--va-radius-md); padding: 4px 0; }
+.fs-picker__group-title { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 12px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--va-text-secondary, #69786E); background: #fff; }
+.fs-picker__opt { display: flex !important; align-items: center; gap: 10px; margin: 0 !important; padding: 9px 12px; min-height: 44px; font-size: 14px !important; font-weight: 600 !important; color: #2c4638 !important; cursor: pointer; border-top: 1px solid #eef3ef; }
+.fs-picker__opt input { width: 18px; height: 18px; accent-color: var(--va-primary); flex: 0 0 auto; }
+.fs-picker__opt:has(input:checked) { background: var(--va-primary-light); }
+.fs-picker__opt:has(input:disabled:not(:checked)) { opacity: .55; cursor: not-allowed; }
+.fs-picker__opt-name { flex: 1; min-width: 0; }
+.fs-picker__opt-main { font-size: 11px; font-weight: 800; color: #17663a; background: var(--va-primary-light); border-radius: 999px; padding: 2px 8px; }
+.fs-picker__opt.is-main { opacity: 1 !important; }
+.fs-picker__empty { margin: 0; padding: 14px 12px; font-size: 13px; color: var(--va-text-secondary, #69786E); }
+.fs-picker__count { margin-top: 8px; }
+.fs-picker__limit { color: #8a5a00; font-weight: 700; }
+[hidden] { display: none !important; }
+
 @media (max-width: 480px) {
     .fs-page { width: calc(100% - 20px); }
     .fs-card { padding: 18px 14px; }

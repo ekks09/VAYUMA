@@ -36,7 +36,7 @@ if (!function_exists('vayuma_ai_config')) {
     }
 }
 
-const VAYUMA_AI_TASKS = ['chat', 'recommendation_interpret', 'summary', 'blueprint_review', 'classification', 'vision_interpret'];
+const VAYUMA_AI_TASKS = ['chat', 'recommendation_interpret', 'summary', 'blueprint_review', 'classification', 'vision_interpret', 'daily_plan'];
 const VAYUMA_AI_CIRCUIT_THRESHOLD = 5;
 const VAYUMA_AI_CIRCUIT_WINDOW_SECONDS = 120;
 const VAYUMA_AI_MAX_RETRIES = 1;

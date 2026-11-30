@@ -38,6 +38,7 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 19. `database/migrations/ai_intelligence_core.sql` (Phase 7 AI foundation — event queue, metadata request log, notification preferences, recommendation lifecycle widening; REQUIRED for AI operational intelligence)
 20. `database/migrations/ai_answer_feedback.sql` (Phase 7 — persists in-chat helpful/not-helpful ratings; optional)
 21. `database/migrations/ai_chat_uploads.sql` (Phase 7 — tracks farmer-attached crop photos for vision-assisted advice; required for image attach)
+22. `database/migrations/farm_daily_plan.sql` (farm setup column hardening, notification types for setup/checklist/agenda reminders, and the personalised daily checklist tables; idempotent — required for Today's checklist)
 22. `database/migrations/farm_objectives.sql` (Phase 7 UX — farmer-owned season objectives tracker)
 23. `database/migrations/marketplace_bulletins.sql` (Phase 7 UX — admin/staff marketplace bulletins + farmer alerts)
 
@@ -64,6 +65,9 @@ Expiry must not depend on users visiting the dashboard. Schedule the lifecycle p
 
 # every 15 minutes — farm calendar lifecycle: due statuses, notifications, weather checks
 */15 * * * * /usr/bin/php /path/to/vayuma/cron/farm_calendar_tick.php >> /path/to/logs/farm_calendar_tick.log 2>&1
+
+# daily at 05:30 EAT — builds each farm's checklist and sends the morning checklist / agenda reminder
+30 5 * * * /usr/bin/php /path/to/vayuma/cron/daily_plan_tick.php --network >> /path/to/logs/daily_plan_tick.log 2>&1
 ```
 
 There is no unauthenticated web endpoint; where cron is unavailable, an administrator can run the same audited check from Admin → Subscriptions & Pricing ("Run lifecycle check now").

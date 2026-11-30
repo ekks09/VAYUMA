@@ -41,7 +41,7 @@ try {
         $customType = (string)($_POST['crop_type'] ?? '');
         $plantationType = trim((string)($_POST['plantation_type'] ?? ''));
         $establishmentDate = vayuma_farm_date_valid($_POST['establishment_date'] ?? '');
-        $plantingDate = vayuma_farm_date_valid($_POST['planting_date'] ?? '');
+        $plantingDate = vayuma_farm_planting_date_valid($_POST['planting_date'] ?? '');
 
         $entry = $catalogueName !== '' ? vayuma_crop_catalogue_entry($catalogueName) : null;
         $usingCatalogue = $entry !== null;

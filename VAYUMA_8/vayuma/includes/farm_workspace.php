@@ -52,7 +52,7 @@ function vayuma_owned_farm(mysqli $conn, int $farmId, int $userId): ?array {
         $farm = $stmt->get_result()->fetch_assoc();
         $stmt->close();
         if (!$farm) return null;
-        $loc = $conn->prepare('SELECT farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, location_source, updated_at FROM farm_locations WHERE farm_id=? LIMIT 1');
+        $loc = $conn->prepare('SELECT farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source, updated_at FROM farm_locations WHERE farm_id=? LIMIT 1');
         if ($loc) {
             $loc->bind_param('i', $farmId);
             $loc->execute();

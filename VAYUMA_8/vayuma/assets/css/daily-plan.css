@@ -1,0 +1,154 @@
+/* =====================================================================
+   VAYUMA — Today's checklist (farmer dashboard)
+   Markup: lib/farm_daily_plan.php · Behaviour: assets/js/daily-plan.js
+   Reads only the global tokens (assets/css/vayuma-tokens.css). Solid
+   scrolling surface; motion is transform/opacity only; honours reduced
+   motion. Rules are scoped under #vy-plan so global form styles never win.
+   ===================================================================== */
+
+#vy-plan.vy-plan {
+  display: grid; gap: 12px; margin: 0 0 20px; padding: 16px;
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  border-radius: var(--radius-outer);
+  color: var(--text-primary);
+}
+#vy-plan[aria-busy="true"] .vy-plan__list { opacity: 0.72; }
+
+#vy-plan .vy-plan__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+#vy-plan .vy-plan__head h2 { margin: 0; font-size: 1.125rem; font-weight: 800; letter-spacing: -0.01em; color: var(--text-primary); }
+#vy-plan .vy-plan__sub { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--text-secondary); }
+
+#vy-plan .vy-plan__refresh {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 12px; margin: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: var(--accent-gold-soft); color: var(--accent-gold);
+  font: inherit; font-size: 0.8125rem; font-weight: 700; cursor: pointer;
+  transition: transform var(--dur-tap) var(--ease-spring), opacity var(--dur-tap) ease;
+}
+#vy-plan .vy-plan__refresh:active { transform: scale(0.96); }
+#vy-plan .vy-plan__refresh:disabled { opacity: 0.6; cursor: default; }
+#vy-plan .vy-plan__refresh.is-busy svg { animation: vy-plan-spin 1.1s linear infinite; }
+@media (max-width: 420px) { #vy-plan .vy-plan__refresh span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } #vy-plan .vy-plan__refresh { width: 40px; padding: 0; justify-content: center; } }
+
+#vy-plan .vy-plan__progress { display: flex; align-items: center; gap: 10px; }
+#vy-plan .vy-plan__bar { position: relative; flex: 1 1 auto; height: 6px; border-radius: var(--radius-pill); background: var(--bg-surface-sunken); overflow: hidden; }
+#vy-plan .vy-plan__bar span {
+  position: absolute; inset: 0; transform-origin: left center;
+  background: var(--accent-emerald); border-radius: inherit;
+  transition: transform var(--dur-reveal) var(--ease-spring);
+}
+#vy-plan .vy-plan__count { flex: 0 0 auto; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); }
+#vy-plan .vy-plan__status { margin: 0; min-height: 0; font-size: 0.8125rem; color: var(--accent-gold); }
+#vy-plan .vy-plan__status:empty { display: none; }
+#vy-plan .vy-plan__empty { margin: 0; padding: 12px; border-radius: var(--radius-inner); background: var(--bg-surface-sunken); color: var(--text-secondary); font-size: 0.875rem; }
+
+#vy-plan .vy-plan__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; transition: opacity var(--dur-tap) ease; }
+#vy-plan .vy-plan__item {
+  position: relative; display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 8px 10px 10px; min-width: 0;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  transition: opacity var(--dur-reveal) ease, transform var(--dur-reveal) var(--ease-spring);
+}
+#vy-plan .vy-plan__item.is-leaving { opacity: 0; transform: translateX(16px); }
+#vy-plan .vy-plan__item.is-saving .vy-plan__check { opacity: 0.6; }
+
+#vy-plan .vy-plan__check {
+  flex: 0 0 auto; display: grid; place-items: center;
+  width: 44px; height: 44px; margin: -8px -6px -8px -8px; padding: 0;
+  background: none; border: 0; color: transparent; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#vy-plan .vy-plan__check svg {
+  box-sizing: content-box; width: 16px; height: 16px; padding: 3px;
+  border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 8px;
+  background: var(--bg-surface);
+  transition: transform var(--dur-tap) var(--ease-spring);
+}
+#vy-plan .vy-plan__check:active svg { transform: scale(0.88); }
+#vy-plan .vy-plan__item.is-done .vy-plan__check { color: var(--accent-emerald-ink); }
+#vy-plan .vy-plan__item.is-done .vy-plan__check svg { background: var(--accent-emerald); border-color: var(--accent-emerald); animation: vy-plan-pop 260ms var(--ease-spring); }
+#vy-plan .vy-plan__check:focus-visible svg,
+#vy-plan .vy-plan__remove:focus-visible,
+#vy-plan .vy-plan__refresh:focus-visible,
+#vy-plan .vy-plan__add input:focus-visible,
+#vy-plan .vy-plan__add button:focus-visible { outline: 2px solid var(--accent-emerald); outline-offset: 2px; }
+
+#vy-plan .vy-plan__body { display: grid; gap: 3px; min-width: 0; flex: 1 1 auto; }
+#vy-plan .vy-plan__title { font-size: 0.9375rem; font-weight: 700; line-height: 1.3; color: var(--text-primary); overflow-wrap: anywhere; }
+#vy-plan .vy-plan__detail { font-size: 0.8125rem; line-height: 1.4; color: var(--text-secondary); overflow-wrap: anywhere; }
+#vy-plan .vy-plan__item.is-done .vy-plan__title { color: var(--text-muted); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.3); }
+#vy-plan .vy-plan__item.is-done .vy-plan__detail { opacity: 0.7; }
+#vy-plan .vy-plan__link { justify-self: start; margin-top: 2px; font-size: 0.8125rem; font-weight: 700; color: var(--accent-emerald); text-decoration: none; }
+#vy-plan .vy-plan__link:hover { text-decoration: underline; }
+
+#vy-plan .vy-plan__badge {
+  justify-self: start; display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: var(--radius-pill);
+  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.02em;
+  background: var(--accent-emerald-soft); color: #6EE7B7;
+}
+#vy-plan .vy-plan__badge.is-wx { background: var(--accent-info-soft); color: var(--accent-info); }
+#vy-plan .vy-plan__badge.is-ai { background: var(--accent-gold-soft); color: var(--accent-gold); }
+#vy-plan .vy-plan__badge.is-own { background: rgba(255, 255, 255, 0.08); color: var(--text-primary); }
+#vy-plan .vy-plan__badge.is-habit { background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
+
+#vy-plan .vy-plan__remove {
+  flex: 0 0 auto; display: grid; place-items: center;
+  width: 36px; height: 36px; margin: -6px -2px -6px 0; padding: 0;
+  border: 0; border-radius: var(--radius-control);
+  background: none; color: var(--text-muted); cursor: pointer;
+}
+#vy-plan .vy-plan__remove:hover { color: var(--text-primary); }
+
+#vy-plan .vy-plan__add { display: flex; gap: 8px; margin: 0; }
+#vy-plan .vy-plan__add input {
+  flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; margin: 0;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--edge-strong);
+  background: var(--bg-surface-sunken); color: var(--text-primary);
+  font: inherit; font-size: 1rem;
+}
+#vy-plan .vy-plan__add input::placeholder { color: var(--text-muted); }
+#vy-plan .vy-plan__add button[type="submit"] {
+  flex: 0 0 auto; min-height: 44px; min-width: 0; width: auto; padding: 0 16px; margin: 0;
+  border: 0; border-radius: var(--radius-control);
+  background: var(--accent-emerald); color: var(--text-on-accent);
+  font: inherit; font-size: 0.875rem; font-weight: 800; cursor: pointer; box-shadow: none;
+  transition: transform var(--dur-tap) var(--ease-spring), opacity var(--dur-tap) ease;
+}
+#vy-plan .vy-plan__add button[type="submit"]:active { transform: scale(0.96); }
+#vy-plan .vy-plan__add button[type="submit"]:disabled { opacity: 0.6; }
+#vy-plan .vy-plan__basis { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+
+/* Setup-complete banner + dashboard group headings */
+.vy-setup-done {
+  display: flex; align-items: flex-start; gap: 12px; margin: 0 0 16px; padding: 14px 16px;
+  border-radius: var(--radius-inner);
+  background: var(--accent-emerald-soft); border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--text-primary);
+}
+.vy-setup-done svg { flex: 0 0 auto; color: var(--accent-emerald); margin-top: 2px; }
+.vy-setup-done strong { display: block; font-size: 0.9375rem; }
+.vy-setup-done p { margin: 2px 0 0; font-size: 0.8125rem; color: var(--text-secondary); }
+.vy-dash-group { scroll-margin-top: 72px; }
+.vy-dash-group__title {
+  display: flex; align-items: center; gap: 8px; margin: 22px 0 10px;
+  font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.vy-dash-group__title::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--edge); }
+
+@keyframes vy-plan-pop { 0% { transform: scale(0.7); } 100% { transform: scale(1); } }
+@keyframes vy-plan-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #vy-plan *, #vy-plan *::before, #vy-plan *::after { animation: none !important; transition: none !important; }
+}
