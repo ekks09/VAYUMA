@@ -80,6 +80,9 @@ $recsByBasis = vayuma_ai_metric_rows($conn, "SELECT basis, COUNT(*) AS n FROM fa
 // ---- Notifications (real rows, real types) --------------------------------
 $notifByType = vayuma_ai_metric_rows($conn, "SELECT type, COUNT(*) AS n FROM farm_notifications GROUP BY type ORDER BY n DESC LIMIT 12");
 
+// ---- Answer feedback (persisted helpful/not-helpful ratings) --------------
+$feedbackAgg = vayuma_ai_metric($conn, "SELECT SUM(helpful = 1) AS helpful, SUM(helpful = 0) AS not_helpful FROM ai_answer_feedback");
+
 // ---- Knowledge base coverage (review status is real, not fabricated) ------
 $kbByStatus = vayuma_ai_metric_rows($conn, "SELECT verification_status, COUNT(*) AS n FROM agro_knowledge_records GROUP BY verification_status");
 
@@ -170,6 +173,16 @@ function vayuma_ai_render_metric(string $label, ?array $row, string $key = 'n'):
       <?php foreach ($recsByBasis as $row): ?><tr><td><?= htmlspecialchars((string)$row['basis'], ENT_QUOTES, 'UTF-8') ?></td><td><?= (int)$row['n'] ?></td></tr><?php endforeach; ?>
     </table></div>
     <?php endif; ?>
+
+    <h2 style="font-size:16px;color:#173D2A;">Answer feedback (members rating AI responses)</h2>
+    <div class="va-admin-metrics">
+      <?php if ($feedbackAgg === null): ?>
+        <div class="va-admin-metric"><strong>Unavailable</strong><span>ai_answer_feedback not applied yet</span></div>
+      <?php else: ?>
+        <div class="va-admin-metric"><strong><?= (int)($feedbackAgg['helpful'] ?? 0) ?></strong><span>Marked helpful</span></div>
+        <div class="va-admin-metric"><strong><?= (int)($feedbackAgg['not_helpful'] ?? 0) ?></strong><span>Marked not helpful</span></div>
+      <?php endif; ?>
+    </div>
 
     <h2 style="font-size:16px;color:#173D2A;">Knowledge base coverage</h2>
     <?php if (is_array($kbByStatus) && $kbByStatus !== []): ?>

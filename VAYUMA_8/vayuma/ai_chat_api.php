@@ -69,6 +69,18 @@ if ($action === 'feedback') {
     if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D',$id) || !in_array($rating,['up','down','clear'],true) || !isset($_SESSION['ai_feedback_ids'][$id])) respond(400,['success'=>false,'error'=>'Feedback could not be saved.']);
     $_SESSION['ai_feedback_ids'][$id]=$rating;
     error_log('VAYUMA AI feedback: ' . $rating . ' response=' . $id);
+    /* Phase 7: persist the rating for the administrator quality dashboard.
+       Still gated by the session registry above (no forged ids). A missing
+       migration degrades to the session-only behaviour, never an error. */
+    try {
+        $fbStmt=$conn->prepare('INSERT INTO ai_answer_feedback (user_id, message_id, helpful) VALUES (?,?,?) ON DUPLICATE KEY UPDATE helpful=VALUES(helpful)');
+        if ($fbStmt) {
+            $fbUser=(int)$_SESSION['user_id'];
+            $fbHelpful=$rating==='down'?0:1;
+            $fbStmt->bind_param('isi',$fbUser,$id,$fbHelpful);
+            $fbStmt->execute(); $fbStmt->close();
+        }
+    } catch (Throwable $fbError) { error_log('VAYUMA AI feedback storage unavailable.'); }
     respond(200,['success'=>true]);
 }
 if ($action !== 'chat') respond(400,['success'=>false,'error'=>'Invalid request.']);
@@ -160,16 +172,24 @@ $messageId = bin2hex(random_bytes(16));
 $ids = $_SESSION['ai_feedback_ids'] ?? []; if (!is_array($ids)) $ids=[];
 $ids[$messageId]=''; $_SESSION['ai_feedback_ids']=array_slice($ids,-100,null,true);
 // Close the session before network I/O; all context has already been selected and copied.
+$chatUserId = (int)$_SESSION['user_id'];
 session_write_close();
+/* Phase 7 Milestone 7.2: the model call goes through the provider abstraction
+   (metadata-only logging, circuit breaker, one retry). Prompt assembly stays
+   exactly as before; the session is closed so nothing session-dependent runs
+   during network I/O. */
+require_once __DIR__ . '/lib/ai/provider.php';
 $providerEvidence = vayuma_nvidia_minimized_evidence($context, $language);
 $payload = vayuma_nvidia_payload($model, $question, $language, $providerEvidence, $history, $sessionRole, $mode);
-$ch=curl_init('https://integrate.api.nvidia.com/v1/chat/completions');
-curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_HTTPHEADER=>['Content-Type: application/json','Authorization: Bearer '.$apiKey],CURLOPT_POSTFIELDS=>json_encode($payload,JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>(int)$config['timeout']]);
-$response=curl_exec($ch); $status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE); curl_close($ch);
-$result = is_string($response) && strlen($response) <= 200000 ? json_decode($response,true) : null;
-$answer = ($status>=200 && $status<300) ? vayuma_nvidia_answer($result) : null;
-if ($answer === null) {
-    error_log('VAYUMA NVIDIA AI unavailable or incomplete. HTTP status '.$status);
+$chatResult = vayuma_ai_complete($conn, 'chat', [
+    'messages' => is_array($payload['messages'] ?? null) ? $payload['messages'] : [],
+    'temperature' => isset($payload['temperature']) ? (float)$payload['temperature'] : null,
+    'max_tokens' => isset($payload['max_tokens']) ? (int)$payload['max_tokens'] : null,
+    'user_id' => $chatUserId,
+]);
+if (!$chatResult['ok'] || !is_string($chatResult['text']) || $chatResult['text'] === '') {
+    error_log('VAYUMA AI chat unavailable. Status: ' . $chatResult['status']);
     respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is temporarily unavailable. Please try again later.']);
 }
+$answer = $chatResult['text'];
 respond(200,['success'=>true,'answer'=>$answer,'language'=>$language,'mode'=>'ai_support','context_used'=>$contextUsed,'navigation_links'=>$navigationLinks,'status'=>'ok','reply'=>$answer,'message_id'=>$messageId]);

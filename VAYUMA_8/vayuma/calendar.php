@@ -105,6 +105,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dbFailed) {
             $evt->bind_param('isi', $activityId, $detail, $userId);
             $evt->execute();
             $evt->close();
+            require_once __DIR__ . '/lib/ai/events.php';
+            vayuma_ai_event_publish($conn, 'activity_completed', $userId, 'calendar_activity', $activityId, ['farm_id' => (int)$activity['farm_id']]);
             $_SESSION['calendar_flash'] = 'Activity marked as completed. It stays in your farm history.';
         } elseif ($action === 'activity_skip') {
             $reason = mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 300);
@@ -119,6 +121,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dbFailed) {
                 $evt->bind_param('isi', $activityId, $reason, $userId);
                 $evt->execute();
                 $evt->close();
+                require_once __DIR__ . '/lib/ai/events.php';
+                vayuma_ai_event_publish($conn, 'activity_skipped', $userId, 'calendar_activity', $activityId, ['farm_id' => (int)$activity['farm_id']]);
                 $_SESSION['calendar_flash'] = 'Activity skipped with reason. The reason stays in your farm record.';
             }
         } elseif ($action === 'activity_reschedule') {

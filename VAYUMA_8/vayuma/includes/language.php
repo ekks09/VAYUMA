@@ -181,6 +181,18 @@ $translations['en'] += [
  'value_generic_3' => 'In-app notifications',
  'value_generic_4' => 'Billing history and receipts',
  'value_note' => 'Feature access depends on your category and plan.',
+ 'eval_listing_opportunity_title' => 'List %1$s on the marketplace',
+ 'eval_listing_opportunity_body' => 'You registered %1$s but it is not listed yet. Creating a listing lets buyers discover and request it — nothing is published automatically.',
+ 'eval_listing_opportunity_action' => 'Review and prepare a listing from Add Produce — you confirm everything before it goes live.',
+ 'eval_order_followup_title' => 'Follow up on produce request #%1$d',
+ 'eval_order_followup_body' => 'You accepted this request. Arrange delivery and confirm payment details through My Orders.',
+ 'eval_order_followup_action' => 'Open My Orders to manage the accepted request.',
+ 'prefs_title' => 'Notification preferences',
+ 'prefs_intro' => 'Choose when VAYUMA may notify you. Urgent alerts always reach you.',
+ 'prefs_quiet_start' => 'Quiet hours start (optional)',
+ 'prefs_quiet_end' => 'Quiet hours end (optional)',
+ 'prefs_cap' => 'Maximum notifications per day',
+ 'prefs_save' => 'Save preferences',
 ];
 $translations['sw'] += [
  'join_tag' => 'MWEZI 1 BURE · WANACHAMA WAPYA',
@@ -248,6 +260,18 @@ $translations['sw'] += [
  'value_generic_3' => 'Arifa za ndani',
  'value_generic_4' => 'Historia ya malipo na risiti',
  'value_note' => 'Ufikiaji wa huduma unategemea aina yako ya akaunti na mfumo.',
+ 'eval_listing_opportunity_title' => 'Weka %1$s sokoni',
+ 'eval_listing_opportunity_body' => 'Umesajili %1$s lakini baiado haijawekwa sokoni. Kuweka listing kunawawezesha wanunuzi kuipata na kuomba — hakuna kinachochapishwa kiotomatiki.',
+ 'eval_listing_opportunity_action' => 'Kagua na aandaa listing kutoka Ongeza Mazao — unathibitisha kila kitu kabla ya kuwachapisha.',
+ 'eval_order_followup_title' => 'Fuatilia ombi la mazao #%1$d',
+ 'eval_order_followup_body' => 'Umekubali ombi hili. Panga usafirishaji na uthibitishe maelezo ya malipo kupitia Maagizo Yangu.',
+ 'eval_order_followup_action' => 'Fungua Maagizo Yangu ili kusimamia ombi lililokubaliwa.',
+ 'prefs_title' => 'Mipangilio ya arifa',
+ 'prefs_intro' => 'Chagua wakati VAYUMA inaweza kukuarifu. Arifa za dharura hufika kila wakati.',
+ 'prefs_quiet_start' => 'Muda wa utulivu unaanza (si lazima)',
+ 'prefs_quiet_end' => 'Muda wa utulivu unaisha (si lazima)',
+ 'prefs_cap' => 'Idadi ya juu ya arifa kwa siku',
+ 'prefs_save' => 'Hifadhi mipangilio',
 ];
 
 $translations['sw'] += [

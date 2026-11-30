@@ -14,6 +14,7 @@ require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/activation_checklist.php';
 require_once __DIR__ . '/lib/trial_reminders.php';
+require_once __DIR__ . '/lib/ai/evaluators.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
 require_once __DIR__ . '/includes/workspace_components.php';
 
@@ -163,7 +164,8 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       if ($vayumaActivation && !$vayumaActivation['all_done']) {
           echo vayuma_activation_checklist_render($vayumaActivation['steps']);
       }
-      vayuma_trial_reminders_sync($conn, $userId); ?>
+      vayuma_trial_reminders_sync($conn, $userId);
+      vayuma_ai_evaluator_sync($conn, $userId, (string)($_SESSION['role'] ?? 'farmer')); ?>
 
       <header class="fw-header va-mb-4">
         <h1 class="fw-greet">Good day, <?= htmlspecialchars($greetName, ENT_QUOTES, 'UTF-8') ?></h1>

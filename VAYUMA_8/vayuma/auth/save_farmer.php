@@ -132,6 +132,8 @@ try {
     unset($_SESSION['farm_profile_old']);
     require_once __DIR__ . '/../lib/funnel_measurement.php';
     vayuma_funnel_measure($conn, 'profile_saved');
+    require_once __DIR__ . '/../lib/ai/events.php';
+    vayuma_ai_event_publish($conn, 'profile_saved', $userId, 'user', null, []);
     /* Onboarding funnel: personal details are saved, so the next step is the
        Billing/Subscription page where the member claims their one-time free
        access (registered against this account, once) before the dashboard. */

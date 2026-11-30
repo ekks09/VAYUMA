@@ -386,8 +386,10 @@ session_regenerate_id(true);
 $_SESSION['registration_success'] = true;
 /* Account created — sign-in continues the setup (secure by design: the
    password must be verified before any profile or billing step). */
+require_once __DIR__ . '/../lib/ai/events.php';
 require_once __DIR__ . '/../lib/funnel_measurement.php';
 vayuma_funnel_measure($conn, 'signup_complete');
+vayuma_ai_event_publish($conn, 'account_registered', (int)($_SESSION['user_id'] ?? 0), 'user', null, []);
 $_SESSION['registration_notice_key'] = 'registered_login_to_continue';
 header('Location: ../login.php?created=1');
 exit;

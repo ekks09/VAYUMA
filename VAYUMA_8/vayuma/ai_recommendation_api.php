@@ -79,13 +79,18 @@ if ($action === 'to_activity') {
     // Idempotent: the recommendation's batch tag guards duplicate conversions.
     require_once __DIR__ . '/lib/agronomy_scheduler.php';
     $recommendationId = (int)($_POST['recommendation_id'] ?? 0);
-    $stmt = $conn->prepare('SELECT r.*, f.farm_name FROM farm_recommendations r INNER JOIN farms f ON f.id=r.farm_id WHERE r.id=? AND r.user_id=? AND r.status IN ("pending","accepted") LIMIT 1');
+    /* LEFT JOIN: account-scope recommendations (farm_id NULL, Milestone 7.3)
+       are valid rows; converting to a calendar activity remains farm-only. */
+    $stmt = $conn->prepare('SELECT r.*, f.farm_name FROM farm_recommendations r LEFT JOIN farms f ON f.id=r.farm_id WHERE r.id=? AND r.user_id=? AND r.status IN ("pending","accepted") LIMIT 1');
     $stmt->bind_param('ii', $recommendationId, $userId);
     $stmt->execute();
     $recommendation = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     if (!$recommendation) {
         reply(200, ['success' => false, 'message' => 'That suggestion was not found or was already handled.'], $wantsJson);
+    }
+    if ($recommendation['farm_id'] === null) {
+        reply(200, ['success' => false, 'message' => 'This suggestion is account-level and does not create a calendar activity.'], $wantsJson);
     }
     $batchTag = 'rec:' . $recommendationId;
     $existing = $conn->prepare('SELECT id FROM farm_calendar_activities WHERE farm_id=? AND generation_batch=? LIMIT 1');

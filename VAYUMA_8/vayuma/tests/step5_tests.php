@@ -509,6 +509,76 @@ check('notifications keep working before the migration (legacy fallback insert)'
 check('new intelligence notification types are allow-listed', strpos($notifSrc, "'ai_insight', 'marketplace_opportunity', 'operational_reminder'") !== false);
 
 
+echo "\n== Part S: Phase 7 Stage C — operational intelligence and conversational generalisation ==\n";
+$publisherMap = [
+    'auth/register_process.php' => "'account_registered'",
+    'auth/save_role.php' => "'role_chosen'",
+    'auth/save_farm_step.php' => "'farm_registered'",
+    'auth/save_farmer.php' => "'profile_saved'",
+    'claim_trial.php' => "'trial_claimed'",
+    'auth/save_produce_listing.php' => "'listing_created'",
+    'auth/update_listing.php' => "'listing_paused'",
+    'auth/remove_produce.php' => "'listing_removed'",
+    'place_order.php' => "'order_requested'",
+    'update_order_status.php' => "'order_accepted'",
+    'auth/cancel_order.php' => "'order_cancelled'",
+    'calendar.php' => "'activity_completed'",
+];
+foreach ($publisherMap as $publisherPage => $eventTypeNeedle) {
+    $publisherSrc = file_get_contents($appRoot . '/' . $publisherPage);
+    check("{$publisherPage} publishes {$eventTypeNeedle}", strpos($publisherSrc, 'vayuma_ai_event_publish') !== false && strpos($publisherSrc, $eventTypeNeedle) !== false);
+}
+$saveFarmSrc = file_get_contents($appRoot . '/auth/save_farm_step.php');
+check('farm setup publishes setup completion and per-crop events', strpos($saveFarmSrc, "'farm_setup_completed'") !== false && strpos($saveFarmSrc, "'crop_registered'") !== false);
+$updateListingSrc = file_get_contents($appRoot . '/auth/update_listing.php');
+check('listing pause and reactivate both publish events', strpos($updateListingSrc, "'listing_reactivated'") !== false);
+$orderStatusSrc = file_get_contents($appRoot . '/update_order_status.php');
+check('order rejection publishes too', strpos($orderStatusSrc, "'order_rejected'") !== false);
+$calendarSrc = file_get_contents($appRoot . '/calendar.php');
+check('calendar skipped activities publish as well', strpos($calendarSrc, "'activity_skipped'") !== false);
+
+$evalSrc = file_get_contents($appRoot . '/lib/ai/evaluators.php');
+check('evaluator is deterministic-only (no provider dependency)', strpos($evalSrc, 'vayuma_ai_complete') === false && strpos($evalSrc, 'Deterministic platform evaluators') !== false);
+check('evaluator reads only this member\'s events with an attempts guard', strpos($evalSrc, 'actor_user_id = ?') !== false && strpos($evalSrc, 'attempts < 5') !== false);
+check('evaluator verifies the crop still belongs to the member before advising', strpos($evalSrc, 'WHERE fc.id = ? AND f.user_id = ?') !== false);
+check('account recommendations dedupe by semantic key', strpos($evalSrc, "'listing_opportunity_crop_'") !== false && strpos($evalSrc, "'order_followup_'") !== false);
+check('events always reach a terminal state (done with note, or failed)', strpos($evalSrc, "'no deterministic rule for this role'") !== false && strpos($evalSrc, "'failed', 'rule error'") !== false);
+check('account-scope recommendations store role and NULL farm', strpos($evalSrc, 'crop_id, scope, role_key') !== false && strpos($evalSrc, 'VALUES (NULL') !== false);
+check('evaluator strings are translated', strpos($evalSrc, "t('eval_listing_opportunity_title')") !== false && strpos($evalSrc, "t('eval_order_followup_title')") !== false);
+$dashSrcR = file_get_contents($appRoot . '/farmer_dashboard.php');
+check('farmer dashboard runs the evaluator opportunistically', strpos($dashSrcR, 'vayuma_ai_evaluator_sync') !== false);
+
+$apiSrc = file_get_contents($appRoot . '/ai_recommendation_api.php');
+check('calendar conversion uses LEFT JOIN and guards account-scope rows', strpos($apiSrc, 'LEFT JOIN farms f ON f.id=r.farm_id') !== false && strpos($apiSrc, 'does not create a calendar activity') !== false);
+
+$feedbackSrc = file_get_contents($appRoot . '/ai_chat_api.php');
+check('chat answers persist helpful/not-helpful ratings behind the session gate', strpos($feedbackSrc, 'ai_answer_feedback') !== false && strpos($feedbackSrc, 'ai_feedback_ids') !== false);
+check('chat model call goes through the provider abstraction (logging + circuit breaker)', strpos($feedbackSrc, "vayuma_ai_complete(" . '$conn, ' . "'chat'") !== false && strpos($feedbackSrc, "curl_init('https://integrate.api.nvidia.com") === false);
+check('chat keeps its own quota, consent gate and session-close discipline', strpos($feedbackSrc, 'vayuma_reserve_ai_request') !== false && strpos($feedbackSrc, 'external_consent') !== false && strpos($feedbackSrc, 'session_write_close()') !== false);
+check('answer feedback migration is additive and text-free', strpos(file_get_contents($appRoot . '/database/migrations/ai_answer_feedback.sql'), 'CREATE TABLE IF NOT EXISTS ai_answer_feedback') !== false && strpos(file_get_contents($appRoot . '/database/migrations/ai_answer_feedback.sql'), 'No conversation text is stored') !== false);
+
+$notifSrcS = file_get_contents($appRoot . '/lib/farm_notifications.php');
+check('notification push honours quiet hours with an overnight window', strpos($notifSrcS, '$nowMinutes >= $startMinutes || $nowMinutes < $endMinutes') !== false);
+check('urgent priority bypasses quiet hours and the daily cap', strpos($notifSrcS, "if (" . '$priority' . " !== 'urgent')") !== false);
+check('preferences unavailable = deliver as before (no suppression)', strpos($notifSrcS, 'deliver as before') !== false);
+
+$prefsEndpoint = file_get_contents($appRoot . '/auth/save_notification_prefs.php');
+check('notification preferences endpoint validates times, cap and pairing', strpos($prefsEndpoint, 'between 1 and 50') !== false && strpos($prefsEndpoint, 'Set both quiet-hours times, or clear both') !== false);
+$notifPageSrc = file_get_contents($appRoot . '/notifications.php');
+check('notifications page offers the preferences form with honest migration notice', strpos($notifPageSrc, 'auth/save_notification_prefs.php') !== false && strpos($notifPageSrc, "t('prefs_title')") !== false);
+$langSrcS = file_get_contents($appRoot . '/includes/language.php');
+check('preferences and evaluator strings exist in both languages', substr_count($langSrcS, "'prefs_title'") === 2 && substr_count($langSrcS, "'eval_listing_opportunity_body'") === 2);
+
+$adminSrcS = file_get_contents($appRoot . '/admin_ai_dashboard.php');
+check('admin dashboard shows persisted answer feedback aggregates', strpos($adminSrcS, 'ai_answer_feedback') !== false && strpos($adminSrcS, 'Marked helpful') !== false);
+$providerSrcS = file_get_contents($appRoot . '/lib/ai/provider.php');
+check('AI config accessor serves the plain-array config (no fatal on first AI call)', strpos($providerSrcS, 'function vayuma_ai_config(): array') !== false && strpos($providerSrcS, '/../../config/ai.php') !== false && strpos($providerSrcS, "function_exists(") !== false && strpos($providerSrcS, "'vayuma_ai_config'") !== false);
+check('register publisher casts the session id safely', strpos(file_get_contents($appRoot . '/auth/register_process.php'), "user_id'] ?? 0") !== false);
+
+$installSrcS = file_get_contents($appRoot . '/VAYUMA_MASTER_INSTALL.md');
+check('install doc lists the AI migrations (19 and 20)', strpos($installSrcS, 'ai_intelligence_core.sql') !== false && strpos($installSrcS, 'ai_answer_feedback.sql') !== false);
+
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);

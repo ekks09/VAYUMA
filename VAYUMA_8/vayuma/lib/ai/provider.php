@@ -22,7 +22,18 @@
  */
 
 if (!function_exists('vayuma_ai_config')) {
-    require_once __DIR__ . '/../../config/ai.php';
+    /**
+     * Stable accessor for the plain-array configuration in config/ai.php
+     * (an app-level definition of this function, if present, wins).
+     */
+    function vayuma_ai_config(): array
+    {
+        static $vayumaAiConfig = null;
+        if ($vayumaAiConfig === null) {
+            $vayumaAiConfig = require __DIR__ . '/../../config/ai.php';
+        }
+        return is_array($vayumaAiConfig) ? $vayumaAiConfig : [];
+    }
 }
 
 const VAYUMA_AI_TASKS = ['chat', 'recommendation_interpret', 'summary', 'blueprint_review', 'classification'];

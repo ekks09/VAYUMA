@@ -41,6 +41,18 @@ $navLinks = [
 ];
 
 $category = trim((string)($_GET['type'] ?? ''));
+$vayumaPrefs = [];
+try {
+    $prefsRead = $conn->prepare('SELECT quiet_hours_start, quiet_hours_end, max_per_day FROM ai_notification_prefs WHERE user_id = ? LIMIT 1');
+    if ($prefsRead) {
+        $prefsRead->bind_param('i', $userId);
+        $prefsRead->execute();
+        $vayumaPrefs = $prefsRead->get_result()->fetch_assoc() ?: [];
+        $prefsRead->close();
+    }
+} catch (Throwable $prefsReadError) {
+    $vayumaPrefs = []; // migration not applied: form still renders, saving explains why
+}
 $validTypes = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change'];
 if (!in_array($category, $validTypes, true)) $category = '';
 
@@ -98,6 +110,28 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <p class="va-text-muted va-text-sm"><?= $unread ? (int)$unread . ' unread.' : 'You are all caught up.' ?> In-app only — VAYUMA does not claim SMS or email delivery.</p>
         </div>
       </header>
+
+      <?php $prefsNotice = (string)($_SESSION['notif_prefs_notice'] ?? ''); $prefsOk = !empty($_SESSION['notif_prefs_ok']); unset($_SESSION['notif_prefs_notice'], $_SESSION['notif_prefs_ok']); ?>
+      <?php if ($prefsNotice !== ''): ?>
+        <p class="<?= $prefsOk ? 'success' : 'va-profile-error' ?>" role="status" style="margin:8px 0;"><?= h($prefsNotice) ?></p>
+      <?php endif; ?>
+      <details class="va-card va-card--p" style="margin:10px 0;">
+        <summary style="cursor:pointer;font-weight:700;color:#173D2A;"><?= h(t('prefs_title')) ?></summary>
+        <form method="post" action="auth/save_notification_prefs.php" style="margin-top:10px;display:grid;gap:10px;max-width:420px;">
+          <?= vayuma_csrf_field() ?>
+          <p class="va-text-sm va-text-muted" style="margin:0;"><?= h(t('prefs_intro')) ?></p>
+          <label class="va-text-sm"><?= h(t('prefs_quiet_start')) ?>
+            <input class="va-profile-input" type="time" name="quiet_hours_start" value="<?= h((string)($vayumaPrefs['quiet_hours_start'] ?? '')) ?>">
+          </label>
+          <label class="va-text-sm"><?= h(t('prefs_quiet_end')) ?>
+            <input class="va-profile-input" type="time" name="quiet_hours_end" value="<?= h((string)($vayumaPrefs['quiet_hours_end'] ?? '')) ?>">
+          </label>
+          <label class="va-text-sm"><?= h(t('prefs_cap')) ?>
+            <input class="va-profile-input" type="number" name="max_per_day" min="1" max="50" value="<?= (int)($vayumaPrefs['max_per_day'] ?? 20) ?>">
+          </label>
+          <button type="submit" class="va-btn va-btn--primary va-btn--sm" data-busy-label="<?= h(t('prefs_save')) ?>…"><?= h(t('prefs_save')) ?></button>
+        </form>
+      </details>
 
       <div class="m-context-chips" role="navigation" aria-label="Notification categories">
         <a class="m-chip <?= $category === '' ? 'is-active' : '' ?>" href="notifications.php">All</a>

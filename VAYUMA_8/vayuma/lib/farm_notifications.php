@@ -21,6 +21,48 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
     if (isset($options['expires_at']) && is_string($options['expires_at']) && $options['expires_at'] !== '') {
         $expiresAt = $options['expires_at'];
     }
+    /* Phase 7: member preferences (quiet hours + daily cap). 'urgent'
+       bypasses both, so safety-critical alerts are never suppressed.
+       Missing migration/faults degrade to delivering normally. */
+    if ($priority !== 'urgent') {
+        try {
+            $prefsStmt = $conn->prepare('SELECT quiet_hours_start, quiet_hours_end, max_per_day FROM ai_notification_prefs WHERE user_id = ? LIMIT 1');
+            if ($prefsStmt) {
+                $prefsStmt->bind_param('i', $userId);
+                $prefsStmt->execute();
+                $prefs = $prefsStmt->get_result()->fetch_assoc();
+                $prefsStmt->close();
+                if ($prefs) {
+                    $nowMinutes = (int)date('H') * 60 + (int)date('i');
+                    $startRaw = (string)($prefs['quiet_hours_start'] ?? '');
+                    $endRaw = (string)($prefs['quiet_hours_end'] ?? '');
+                    if ($startRaw !== '' && $endRaw !== '') {
+                        $startParts = array_map('intval', explode(':', $startRaw));
+                        $endParts = array_map('intval', explode(':', $endRaw));
+                        $startMinutes = ($startParts[0] ?? 0) * 60 + ($startParts[1] ?? 0);
+                        $endMinutes = ($endParts[0] ?? 0) * 60 + ($endParts[1] ?? 0);
+                        $inQuiet = $startMinutes <= $endMinutes
+                            ? ($nowMinutes >= $startMinutes && $nowMinutes < $endMinutes)
+                            : ($nowMinutes >= $startMinutes || $nowMinutes < $endMinutes);
+                        if ($inQuiet) return false;
+                    }
+                    $maxPerDay = (int)($prefs['max_per_day'] ?? 0);
+                    if ($maxPerDay > 0) {
+                        $countStmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_notifications WHERE user_id = ? AND created_at >= CURDATE()');
+                        if ($countStmt) {
+                            $countStmt->bind_param('i', $userId);
+                            $countStmt->execute();
+                            $sentToday = (int)($countStmt->get_result()->fetch_assoc()['n'] ?? 0);
+                            $countStmt->close();
+                            if ($sentToday >= $maxPerDay) return false;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable $prefsError) {
+            // Preferences unavailable: deliver as before.
+        }
+    }
     /* Prefer the Phase 7 columns when the migration has been applied; fall
        back to the legacy insert otherwise so existing deployments that have
        not run ai_intelligence_core.sql keep working unchanged. */

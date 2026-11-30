@@ -37,6 +37,8 @@ try {
     if ($granted) {
         require_once __DIR__ . '/funnel_measurement.php';
         vayuma_funnel_measure($conn, 'trial_claimed');
+        require_once __DIR__ . '/ai/events.php';
+        vayuma_ai_event_publish($conn, 'trial_claimed', $userId, 'user_subscription', $subId ?? null, []);
         $subId = 0;
         $lookup = $conn->prepare('SELECT id FROM user_subscriptions WHERE user_id=? LIMIT 1');
         if ($lookup) {

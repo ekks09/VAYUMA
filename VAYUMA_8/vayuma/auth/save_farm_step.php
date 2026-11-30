@@ -127,6 +127,10 @@ try {
 
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'location', 'identity_done' => 1, 'active_farm_id' => $farmId]);
         $conn->commit();
+        if (!$farm) {
+            require_once __DIR__ . '/../lib/ai/events.php';
+            vayuma_ai_event_publish($conn, 'farm_registered', $userId, 'farm', $farmId, ['name' => $farmName]);
+        }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
         header('Location: ../farm_setup.php?step=location&farm_id=' . $farmId . '&saved=1');
         exit;
@@ -279,6 +283,7 @@ try {
         $ins2 = $conn->prepare('INSERT INTO farm_crops (farm_id, crop_name, crop_category, production_type, is_primary) VALUES (?,?,?,?,0)');
         if (!$ins2) throw new RuntimeException('Crop save unavailable');
         $catalogue = vayuma_crop_catalogue();
+        $savedCropIds = [(int)$conn->insert_id];
         foreach ($secondary as $name) {
             $secEntry = vayuma_crop_catalogue_entry($name);
             if (!$secEntry) continue;
@@ -287,12 +292,17 @@ try {
             $secType = $secEntry['production_type'];
             $ins2->bind_param('isss', $farmId, $secName, $secCategory, $secType);
             if (!$ins2->execute()) throw new RuntimeException('Crop save failed');
+            $savedCropIds[] = (int)$ins2->insert_id;
         }
         $ins2->close();
 
         $now = date('Y-m-d H:i:s');
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'review', 'baseline_done' => 1, 'active_farm_id' => $farmId, 'agronomic_consent_at' => $now]);
         $conn->commit();
+        require_once __DIR__ . '/../lib/ai/events.php';
+        foreach ($savedCropIds as $savedCropId) {
+            vayuma_ai_event_publish($conn, 'crop_registered', $userId, 'farm_crop', $savedCropId, ['farm_id' => $farmId]);
+        }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
         header('Location: ../farm_setup.php?step=review&farm_id=' . $farmId . '&saved=1');
         exit;
@@ -315,6 +325,8 @@ try {
         $conn->commit();
         require_once __DIR__ . '/../lib/funnel_measurement.php';
         vayuma_funnel_measure($conn, 'farm_setup_complete');
+        require_once __DIR__ . '/../lib/ai/events.php';
+        vayuma_ai_event_publish($conn, 'farm_setup_completed', $userId, 'farm', $farmId, []);
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
         header('Location: ../farmer_dashboard.php?farm=' . $farmId);
         exit;
