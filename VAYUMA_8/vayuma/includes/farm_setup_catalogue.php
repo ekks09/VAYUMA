@@ -8,8 +8,10 @@
  *    generic commodity names).
  *  - Counties: the 47 counties established by the Constitution of Kenya,
  *    2010 (public domain legal text). Used only as the manual-entry fallback
- *    when the administrative_units catalogue (database/migrations/
- *    phase1_location_foundation.sql) is unavailable.
+ *    when the administrative_units catalogue is unavailable. That catalogue
+ *    now holds every county, constituency (sub-county) and IEBC ward
+ *    (config/kenya_admin_units.php, seeded by lib/admin_units_seed.php or
+ *    database/migrations/2026_12_kenya_admin_units.sql).
  *  - Prefer the administrative_units catalogue (via api/location_options.php)
  *    for county/sub-county/ward; this file is the documented fallback.
  */

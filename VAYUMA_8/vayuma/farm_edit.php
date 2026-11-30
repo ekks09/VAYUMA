@@ -215,7 +215,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     </section>
 </main>
 
-<script src="frontend/js/farm-setup.js?v=2" defer></script>
+<script src="frontend/js/farm-setup.js?v=3" defer></script>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 </body>

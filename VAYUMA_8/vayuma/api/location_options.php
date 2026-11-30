@@ -4,6 +4,7 @@
 // GET /api/location_options.php?type=ward&parent_id=...
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../lib/admin_units_seed.php';
 
 $type = $_GET['type'] ?? '';
 $parentId = isset($_GET['parent_id']) ? (int)$_GET['parent_id'] : 0;
@@ -13,6 +14,9 @@ if (!in_array($type, ['county', 'sub_county', 'ward'], true)) {
     echo json_encode(['success' => false, 'message' => 'Invalid location type.']);
     exit;
 }
+
+// Fill in any missing sub-counties/wards from the bundled IEBC list (one-time).
+vayuma_admin_units_ensure($conn);
 
 if ($type === 'county') {
     $stmt = $conn->prepare("SELECT id, name FROM administrative_units WHERE unit_type='county' AND parent_id IS NULL AND is_active=1 ORDER BY name");

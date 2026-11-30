@@ -85,7 +85,7 @@
       var note = manWrap.querySelector('.fs-note');
       if (note && !note.dataset.shown) {
         note.dataset.shown = '1';
-        note.textContent = 'The official list is unavailable right now, so manual entry is active. Your sub-county and ward are typed, not verified.';
+        note.textContent = 'The official location list could not load (check your connection and reload to try again), so manual entry is active. Your sub-county and ward are typed, not verified.';
       }
     };
 
@@ -101,7 +101,7 @@
         .then(function (r) { return r.json(); })
         .then(function (data) {
           if (!data || !data.success || !data.items || !data.items.length) {
-            emptySelect(targetSel, 'No official list for this area — use manual entry', true);
+            emptySelect(targetSel, 'Could not load this list — use manual entry', true);
             // With a GPS fix the coordinates already pin the farm: keep the
             // verified county instead of forcing manual entry.
             if (!hasGpsFix()) { setMode('manual'); noteManual(); }

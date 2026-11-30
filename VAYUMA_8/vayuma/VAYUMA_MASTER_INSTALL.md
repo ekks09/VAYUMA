@@ -43,6 +43,8 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 23. `database/migrations/marketplace_bulletins.sql` (Phase 7 UX — admin/staff marketplace bulletins + farmer alerts)
 24. `database/migrations/2026_11_ai_preferences_weather_triggers.sql` (farmer AI preferences, free farm weather cache, backend AI triggers, acknowledged AI suggestion log, `farm_locations.region_code`, `farm_notifications.action_url` and the `ai_alert` notification type; idempotent — required for AI Preferences and the dashboard AI Suggestions & Alerts card)
 25. `database/migrations/2026_12_notification_center.sql` (notification centre: `farm_notifications.dismissed_at`, the header-badge inbox index and the `order_new`, `order_accepted`, `order_rejected` and `setup_reminder` notification types; idempotent — required for dismissing notifications, marketplace order notices and smart setup reminders. Before it runs, dismiss falls back to mark-as-read and those types are not stored)
+26. `database/migrations/2026_12_kenya_admin_units.sql` (official Kenyan location catalogue: all 47 counties, 290 constituencies stored as sub-counties and 1,450 IEBC wards; idempotent, and existing ids are never changed. Recommended: the app also tops up the catalogue on its own the first time a location list loads (`lib/admin_units_seed.php`), so farm setup stops falling back to manual entry even before this runs)
+27. `database/migrations/2026_12_staff_account_admin.sql` (Staff Access → Accounts: test-account flags, admin notes, the account admin audit log and the admin-passphrase attempt limit; idempotent. Required for the admin actions. Without it the Accounts list stays read-only)
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 
@@ -57,6 +59,17 @@ The M-Pesa migration is designed to add the missing callback fields to an existi
 
 ## Admin verification
 Set `VAYUMA_ADMIN_USER_IDS` in the PHP/Apache environment to the numeric user IDs that should access `admin.php`, for example `1,7`.
+
+## Staff Access account admin
+Staff Access → **Accounts** (`staff_accounts.php`) lists every registered account and marks each one as self-registered, staff-enrolled (claimed a staff record), staff, test, deactivated or setup-unfinished. Unlocked staff can view it read-only.
+
+To turn on the admin actions (edit details, change category, deactivate/reactivate, test flag, notes, permanent deletion of test accounts), set a separate passphrase in **Render → Environment**:
+
+```
+VAYUMA_STAFF_ADMIN_KEY=<a long passphrase, different from VAYUMA_STAFF_ONBOARD_KEY>
+```
+
+Then run migration 27. Admin tools ask for this passphrase after the normal staff unlock (5 attempts per 15 minutes) and lock again after 30 minutes without activity. Every change is written to `account_admin_audit`. A deactivated person is signed out everywhere and cannot sign in or reset their password until reactivated. Accounts in `VAYUMA_ADMIN_USER_IDS` and your own account cannot be deactivated or deleted from here. Deletion is limited to accounts marked as test accounts with no payments, orders or staff records.
 
 ## Subscription lifecycle scheduling (required)
 Expiry must not depend on users visiting the dashboard. Schedule the lifecycle processor with cron (or an equivalent scheduler):

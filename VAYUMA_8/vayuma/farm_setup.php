@@ -651,7 +651,7 @@ $todayIso = date('Y-m-d');
     </footer>
 </main>
 
-<script src="frontend/js/farm-setup.js?v=2" defer></script>
+<script src="frontend/js/farm-setup.js?v=3" defer></script>
 <script src="assets/js/vayuma-language.js" defer></script>
 </body>
 </html>

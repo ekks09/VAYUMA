@@ -27,7 +27,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
             $hash=hash('sha256',$token); $newHash=password_hash($password,PASSWORD_DEFAULT);
             if (!is_string($newHash) || !$conn->begin_transaction()) throw new RuntimeException('Reset unavailable');
             $inTransaction=true;
-            $stmt=$conn->prepare('SELECT t.user_id,u.email FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.expires_at>UTC_TIMESTAMP() AND u.email_identity=t.email_identity LIMIT 1 FOR UPDATE');
+            $stmt=$conn->prepare('SELECT t.user_id,u.email FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.expires_at>UTC_TIMESTAMP() AND u.email_identity=t.email_identity AND u.password NOT LIKE \'!vayuma-disabled:%\' LIMIT 1 FOR UPDATE');
             if (!$stmt) throw new RuntimeException('Reset lookup unavailable');
             $stmt->bind_param('s',$hash); if (!$stmt->execute()) throw new RuntimeException('Reset lookup unavailable');
             $result=$stmt->get_result(); if (!$result) throw new RuntimeException('Reset lookup unavailable');
