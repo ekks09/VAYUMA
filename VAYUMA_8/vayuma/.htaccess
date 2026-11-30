@@ -4,6 +4,8 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteRule ^(?:backups|config|lib|includes|database)(?:/|$) - [F,L,NC]
+  # AI chat attachments are read by the API only; never served directly.
+  RewriteRule ^uploads/ai(?:/|$) - [F,L,NC]
 </IfModule>
 
 # Block access to database migration files

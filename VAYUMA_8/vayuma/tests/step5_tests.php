@@ -217,7 +217,7 @@ foreach (['stakeholder_dashboard_core.php', 'stakeholder_dashboard.php', 'cooper
 check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=3') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
 check('farmer dashboard has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmerSrc) === 0);
 $swSrc2 = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped for shared styles (v32)', strpos($swSrc2, 'vayuma-public-v32') !== false);
+check('cache version bumped for shared styles (v33)', strpos($swSrc2, 'vayuma-public-v33') !== false);
 
 echo "\n== Part M: Step 5C — marketplace consolidation and farm management ==\n";
 $marketSrc = file_get_contents($appRoot . '/market_connect.php');
@@ -280,7 +280,7 @@ check('fields (farm sections) remain a documented dependency — no fabricated m
 
 echo "\n== Part K: Step 5A — PWA and service worker preservation ==\n";
 $swSrc = file_get_contents($appRoot . '/sw.js');
-check('cache version bumped deliberately (v32, current)', strpos($swSrc, 'vayuma-public-v32') !== false);
+check('cache version bumped deliberately (v33, current)', strpos($swSrc, 'vayuma-public-v33') !== false);
 check('no stale cache version remains', strpos($swSrc, 'vayuma-public-v26') === false && strpos($swSrc, 'vayuma-public-v25') === false && strpos($swSrc, 'vayuma-public-v24') === false);
 check('navigations always go to network (no authenticated HTML ever cached)', strpos($swSrc, "request.mode === 'navigate'") !== false && strpos($swSrc, 'fetch(request).catch') !== false);
 check('feedback layer precached for offline recovery pages', strpos($swSrc, 'shell-feedback.js') !== false);
@@ -365,7 +365,7 @@ $splashSrc = file_get_contents($appRoot . '/frontend/css/pwa-splash.css');
 check('loading screen refreshed on brand palette (honest, no fake progress)', strpos($splashSrc, '#111814') !== false && strpos($splashSrc, 'no fake percentages') !== false);
 check('splash stylesheet cache-busted', strpos(file_get_contents($appRoot . '/includes/pwa.php'), 'pwa-splash.css?v=4') !== false);
 $swSrc3 = file_get_contents($appRoot . '/sw.js');
-check('service worker bumped for the refreshed chat assets (v32)', strpos($swSrc3, 'vayuma-public-v32') !== false && strpos($swSrc3, 'vayuma-public-v31') === false);
+check('service worker bumped for the refreshed chat assets (v33)', strpos($swSrc3, 'vayuma-public-v33') !== false && strpos($swSrc3, 'vayuma-public-v32') === false);
 check('intro slide images stay precached for offline first launch', substr_count($swSrc3, 'assets/images/pwa/slide-') >= 8);
 
 
@@ -687,8 +687,8 @@ check('service worker never intercepts non-GET requests', strpos($swSrcW, "reque
 check('service worker public allow-list contains no server pages', strpos($swSrcW, ".php',") === false);
 check('offline document is the only navigation fallback', strpos($swSrcW, "'navigate'") !== false && strpos($swSrcW, 'match(OFFLINE)') !== false);
 $chatJsW = file_get_contents($appRoot . '/frontend/js/ai-chat.js');
-check('chat refuses to fake answers while offline and keeps the question', strpos($chatJsW, '!navigator.onLine') !== false && substr_count($chatJsW, "offline:'") === 2 && strpos($chatJsW, 'kept in the box') !== false);
-check('chat failure path stays honest when the offline probe is wrong', strpos($chatJsW, 'err&&err.userMessage?err.userMessage:words[language].error') !== false);
+check('chat refuses to fake answers while offline and keeps the question', strpos($chatJsW, '!navigator.onLine') !== false && substr_count($chatJsW, "offline: '") === 3 && strpos($chatJsW, 'Your question and files are kept') !== false);
+check('chat failure path stays honest when the offline probe is wrong', strpos($chatJsW, 'err && err.userMessage ? err.userMessage : t().error') !== false);
 
 /* --- security sweep --- */
 $prefsSrcW = file_get_contents($appRoot . '/auth/save_notification_prefs.php');
@@ -735,14 +735,15 @@ $chatJsX = file_get_contents($appRoot . '/frontend/js/ai-chat.js');
 check('voice input is fully removed from the chatbot', strpos($chatJsX, 'SpeechRecognition') === false && strpos($chatJsX, 'vai-voice') === false && strpos($chatJsX, 'voiceError') === false);
 check('chat has no emoji icons — SVG only', strpos($chatJsX, '👍') === false && strpos($chatJsX, '👎') === false && strpos($chatJsX, '🎙') === false && strpos($chatJsX, '✨') === false && strpos($chatJsX, '➜') === false && strpos($chatJsX, '<svg') !== false);
 check('chatbot supports attaching crop photos', strpos($chatJsX, 'ai_chat_upload.php') !== false && strpos($chatJsX, '.vai-file') !== false && strpos($chatJsX, 'attachment_id') !== false);
-check('upload errors and vision fallback are honest and bilingual', substr_count($chatJsX, "attachError:'") === 2 && substr_count($chatJsX, "visionUnavailable:'") === 2);
+check('upload errors and vision fallback are honest and localised (EN/SW/Sheng)', substr_count($chatJsX, "uploadError: '") === 3 && substr_count($chatJsX, "visionUnavailable: '") === 3);
 $chatApiX = file_get_contents($appRoot . '/ai_chat_api.php');
 check('chat API verifies attachment ownership and single use', strpos($chatApiX, 'attachment_id = ? AND user_id = ? AND used_at IS NULL') !== false && strpos($chatApiX, 'used_at = NOW()') !== false);
 check('vision runs through the provider abstraction with its own model', strpos($chatApiX, "vayuma_ai_complete(" . '$conn, ' . "'vision_interpret'") !== false && strpos($chatApiX, 'vision model observation (an estimate, not a diagnosis)') !== false);
-check('vision quota is reserved separately (cost control)', strpos($chatApiX, '$extraReserve = vayuma_reserve_ai_request') !== false);
+check('vision quota is reserved separately (cost control)', strpos($chatApiX, "if (!vayuma_reserve_ai_request(\$conn, \$chatUserId)) { \$vayumaVisionStatus = 'unavailable_quota'") !== false);
 check('vision status is disclosed to the member', strpos($chatApiX, "'vision_status'=>\$vayumaVisionStatus") !== false);
 $uploadSrcX = file_get_contents($appRoot . '/ai_chat_upload.php');
-check('upload endpoint is session+CSRF gated with content-validated images', strpos($uploadSrcX, 'vayuma_csrf_token') !== false && strpos($uploadSrcX, 'FILEINFO_MIME_TYPE') !== false && strpos($uploadSrcX, '5 * 1024 * 1024') !== false);
+$attachLibX = file_get_contents($appRoot . '/lib/ai/attachments.php');
+check('upload endpoint is session+CSRF gated with content-validated files', strpos($uploadSrcX, 'vayuma_csrf_token') !== false && strpos($attachLibX, 'FILEINFO_MIME_TYPE') !== false && strpos($attachLibX, 'VAYUMA_AI_MAX_UPLOAD_BYTES = 8 * 1024 * 1024') !== false && strpos($attachLibX, 'imagecreatefromstring') !== false);
 check('untracked uploads are never kept', strpos($uploadSrcX, 'unlink($target)') !== false);
 check('uploads migration is additive and tracks single use', strpos(file_get_contents($appRoot . '/database/migrations/ai_chat_uploads.sql'), 'CREATE TABLE IF NOT EXISTS ai_chat_uploads') !== false && strpos(file_get_contents($appRoot . '/database/migrations/ai_chat_uploads.sql'), 'used_at') !== false);
 $provSrcX = file_get_contents($appRoot . '/lib/ai/provider.php');
@@ -760,7 +761,7 @@ check('farmer dashboard carries the elevation layer', strpos($dashSrcX, 'fronten
 $loginSrcX = file_get_contents($appRoot . '/login.php');
 check('sign-in page carries the elevation layer', strpos($loginSrcX, 'frontend/css/elevate.css') !== false);
 $swSrcX = file_get_contents($appRoot . '/sw.js');
-check('service worker bumped and serves the new stylesheet', strpos($swSrcX, 'vayuma-public-v32') !== false && strpos($swSrcX, "['frontend/css/elevate.css', 'text/css']") !== false);
+check('service worker bumped and serves the new stylesheet', strpos($swSrcX, 'vayuma-public-v33') !== false && strpos($swSrcX, "['frontend/css/elevate.css', 'text/css']") !== false);
 
 /* --- objectives --- */
 check('objectives migration is farmer-owned and self-reported', strpos(file_get_contents($appRoot . '/database/migrations/farm_objectives.sql'), "status ENUM('open','achieved','closed')") !== false && strpos(file_get_contents($appRoot . '/database/migrations/farm_objectives.sql'), 'progress') !== false);
@@ -788,7 +789,7 @@ check('install doc lists the objectives and bulletins migrations', strpos($insta
 echo "\n== Part Y: Phase 7 UX tranche 2 — PWA research fixes, weather v2, stacked plan, billing history, moderation, farm-scoped objectives ==\n";
 /* --- PWA research-driven fixes --- */
 $swSrcY = file_get_contents($appRoot . '/sw.js');
-check('service worker activates updates immediately (skipWaiting)', strpos($swSrcY, 'self.skipWaiting()') !== false && strpos($swSrcY, 'vayuma-public-v32') !== false);
+check('service worker activates updates immediately (skipWaiting)', strpos($swSrcY, 'self.skipWaiting()') !== false && strpos($swSrcY, 'vayuma-public-v33') !== false);
 $pwaJsY = file_get_contents($appRoot . '/frontend/js/pwa.js');
 check('honest connectivity indicator exists and never claims background sync', strpos($pwaJsY, 'va-offline-banner') !== false && strpos($pwaJsY, "addEventListener('offline'") !== false && strpos($pwaJsY, 'pages will not load until the connection returns') !== false && strpos($pwaJsY, 'Hauna mtandao') !== false);
 check('offline banner is bilingual', strpos($pwaJsY, 'Hauna mtandao') !== false);
@@ -847,9 +848,10 @@ check('role dashboard headings become branded heroes', strpos($cssZ, '.va-contai
 check('signup wizard receives the brand treatment', strpos($cssZ, '.fs-step-dot') !== false && strpos($cssZ, '.fs-steps li.is-current') !== false);
 $farmSetupZ = file_get_contents($appRoot . '/farm_setup.php');
 check('farm setup wizard loads the elevation layer', strpos($farmSetupZ, 'frontend/css/elevate.css?v=3') !== false);
-foreach (['farmer_dashboard.php', 'login.php', 'calendar.php', 'notifications.php', 'ai_advisor.php', 'includes/ui_simple.php'] as $elevPage) {
+foreach (['farmer_dashboard.php', 'login.php', 'calendar.php', 'notifications.php', 'includes/ui_simple.php'] as $elevPage) {
     check('elevation layer at v3: ' . $elevPage, strpos(file_get_contents($appRoot . '/' . $elevPage), 'frontend/css/elevate.css?v=3') !== false);
 }
+check('AI chat page uses the dark chat stylesheet only (no light elevation layer)', strpos(file_get_contents($appRoot . '/ai_advisor.php'), 'frontend/css/elevate.css') === false && strpos(file_get_contents($appRoot . '/ai_advisor.php'), 'frontend/css/ai-chat.css?v=') !== false);
 
 
 echo "\n== Part AB: Phase 7 UX tranche 4 — role intelligence cards, billing glance, offline-draft decision ==\n";
@@ -874,7 +876,7 @@ check('glance band degrades honestly when the plan is unavailable', strpos($subZ
 
 $chatZ4 = file_get_contents($appRoot . '/frontend/js/ai-chat.js');
 check('composer drafts persist on this device only', strpos($chatZ4, 'vayuma-ai-composer-draft') !== false && strpos($chatZ4, 'localStorage.getItem(draftKey)') !== false && strpos($chatZ4, 'Never auto-submitted') !== false);
-check('drafts clear on send and on chat clear', substr_count($chatZ4, "localStorage.removeItem(draftKey)") >= 3);
+check('drafts clear on send and on chat clear', strpos($chatZ4, 'function clearDraft() { try { localStorage.removeItem(draftKey)') !== false && substr_count($chatZ4, 'clearDraft();') >= 2);
 check('no server sync of drafts exists', strpos($chatZ4, "body:JSON.stringify({draft") === false && strpos($chatZ4, 'draftKey') !== false);
 $recZ4 = file_get_contents($appRoot . '/docs/phase7_ux_tranche4_record.md');
 check('offline-draft decision and push deferral are recorded with reasons', strpos($recZ4, 'server-authoritative') !== false && strpos($recZ4, 'push notifications') !== false && strpos($recZ4, 'VAPID') !== false);

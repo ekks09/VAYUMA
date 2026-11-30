@@ -11,10 +11,10 @@ $dashboard = vayuma_dashboard_return_route();
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>VAYUMA TRIX AI</title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="frontend/css/ai-chat.css?v=9">
-<link rel="stylesheet" href="frontend/css/elevate.css?v=3">
+<link rel="stylesheet" href="frontend/css/ai-chat.css?v=10">
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-<script src="frontend/js/ai-chat.js?v=11" defer></script>
+<meta name="vayuma-ui-lang" content="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
+<script src="frontend/js/ai-chat.js?v=12" defer></script>
 </head>
 <body class="vayuma-ai-page" data-dashboard="<?= htmlspecialchars($dashboard, ENT_QUOTES, 'UTF-8') ?>">
 <header class="vayuma-ai-page-header"><?php require __DIR__ . '/includes/workspace_back.php'; ?></header>
