@@ -276,6 +276,33 @@ require_once __DIR__ . '/includes/ui_simple.php';
 </div>
 <?php endif; ?>
 
+<section class="va-card va-card--p va-mb-6" aria-labelledby="billing-glance-title">
+  <h2 id="billing-glance-title">Your billing at a glance</h2>
+  <?php if ($subscriptionUnavailable || !$subscription): ?>
+    <p class="va-text-muted va-text-sm">Plan details are temporarily unavailable. Your receipts below remain accurate.</p>
+  <?php else: ?>
+    <div class="va-admin-metrics" style="margin:10px 0 4px;">
+      <div class="va-admin-metric">
+        <strong><?= ($subscription['plan_type'] ?? '') === 'free' ? 'Free' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Negotiated' : 'KSh ' . number_format((float)($subscription['monthly_price'] ?? 0), 2)) ?></strong>
+        <span><?= ($subscription['plan_type'] ?? '') === 'free' ? 'No payment required for your category' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Custom terms agreed with VAYUMA' : 'Per month — your category plan price') ?></span>
+      </div>
+      <div class="va-admin-metric">
+        <strong><?= h(ucfirst(str_replace('_', ' ', (string)$status))) ?></strong>
+        <span>Current subscription state</span>
+      </div>
+      <div class="va-admin-metric">
+        <strong><?= !empty($subscription['trial_ends_at']) && ($status ?? '') === 'trialing' ? h(date('d M Y', strtotime((string)$subscription['trial_ends_at']))) : '—' ?></strong>
+        <span>Trial ends (no automatic charge)</span>
+      </div>
+      <div class="va-admin-metric">
+        <strong><?= !empty($subscription['expires_at']) ? h(date('d M Y', strtotime((string)$subscription['expires_at']))) : '—' ?></strong>
+        <span>Paid access until</span>
+      </div>
+    </div>
+    <p class="va-text-xs va-text-muted" style="margin:4px 0 0;">Dates come from your subscription record; a dash means that state does not apply to you.</p>
+  <?php endif; ?>
+</section>
+
 <section class="va-card va-card--p va-mb-6" aria-labelledby="subscription-receipts-title">
   <h2 id="subscription-receipts-title">Billing history</h2>
   <p class="va-text-muted va-text-sm" style="margin-top:0;">Confirmed payments only. Every row links to a full receipt.</p>

@@ -852,6 +852,34 @@ foreach (['farmer_dashboard.php', 'login.php', 'calendar.php', 'notifications.ph
 }
 
 
+echo "\n== Part AB: Phase 7 UX tranche 4 — role intelligence cards, billing glance, offline-draft decision ==\n";
+$pulseLib = file_get_contents($appRoot . '/lib/role_intelligence.php');
+check('market pulse is deterministic-only over real orders', strpos($pulseLib, 'vayuma_ai_complete') === false && strpos($pulseLib, 'curl_init') === false && strpos($pulseLib, 'INTERVAL 30 DAY') !== false);
+check('pulse threshold is honest (no noise below real demand)', strpos($pulseLib, 'VAYUMA_MARKET_PULSE_MIN_DEMAND = 2') !== false);
+check('personal rows stay user-scoped while pulse stays aggregate', strpos($pulseLib, 'WHERE buyer_id = ?') !== false && strpos($pulseLib, 'WHERE user_id = ?') !== false);
+check('pulse prose states counts come from real orders', strpos($pulseLib, 'never estimated') !== false);
+check('sparse market renders an honest wait state', strpos($pulseLib, 'Not enough marketplace activity yet') !== false);
+check('role card degrades to empty on any fault', strpos($pulseLib, "return '';") !== false);
+$buyerZ4 = file_get_contents($appRoot . '/buyer_dashboard.php');
+check('buyer dashboard carries the market pulse card', strpos($buyerZ4, 'lib/role_intelligence.php') !== false && strpos($buyerZ4, 'vayuma_market_pulse_render($conn, (int)$user_id)') !== false);
+$consumerZ4 = file_get_contents($appRoot . '/consumer_dashboard.php');
+check('consumer dashboard carries the market pulse card', strpos($consumerZ4, 'vayuma_market_pulse_render($conn, (int)$user_id)') !== false);
+$coreZ4 = file_get_contents($appRoot . '/stakeholder_dashboard_core.php');
+check('stakeholder dashboards (5+ roles) get the pulse through the shared core', strpos($coreZ4, 'lib/role_intelligence.php') !== false && strpos($coreZ4, "['buyer','retailer','agribusiness','input_supplier','manufacturer','warehouse_provider','consumer']") !== false);
+
+$subZ4 = file_get_contents($appRoot . '/subscription.php');
+check('billing page gains the at-a-glance band', strpos($subZ4, 'Your billing at a glance') !== false && strpos($subZ4, 'Per month — your category plan price') !== false);
+check('glance band shows real subscription dates with honest dashes', strpos($subZ4, 'Paid access until') !== false && strpos($subZ4, 'a dash means that state does not apply to you') !== false);
+check('glance band degrades honestly when the plan is unavailable', strpos($subZ4, 'Plan details are temporarily unavailable') !== false);
+
+$chatZ4 = file_get_contents($appRoot . '/frontend/js/ai-chat.js');
+check('composer drafts persist on this device only', strpos($chatZ4, 'vayuma-ai-composer-draft') !== false && strpos($chatZ4, 'localStorage.getItem(draftKey)') !== false && strpos($chatZ4, 'Never auto-submitted') !== false);
+check('drafts clear on send and on chat clear', substr_count($chatZ4, "localStorage.removeItem(draftKey)") >= 3);
+check('no server sync of drafts exists', strpos($chatZ4, "body:JSON.stringify({draft") === false && strpos($chatZ4, 'draftKey') !== false);
+$recZ4 = file_get_contents($appRoot . '/docs/phase7_ux_tranche4_record.md');
+check('offline-draft decision and push deferral are recorded with reasons', strpos($recZ4, 'server-authoritative') !== false && strpos($recZ4, 'push notifications') !== false && strpos($recZ4, 'VAPID') !== false);
+
+
 if (!$withDb) {
     echo "\nSummary: $pass passed, $fail failed (pure tests; add --with-db for read-only DB checks)\n";
     exit($fail === 0 ? 0 : 1);

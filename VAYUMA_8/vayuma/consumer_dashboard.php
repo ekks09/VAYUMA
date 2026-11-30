@@ -64,6 +64,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
       if ($vayumaActivation && !$vayumaActivation['all_done']) {
           echo vayuma_activation_checklist_render($vayumaActivation['steps']);
       }
+      require_once __DIR__ . '/lib/role_intelligence.php';
+      echo vayuma_market_pulse_render($conn, (int)$user_id);
       ?>
 
       <section class="dashboard-quick-links va-mb-6" aria-labelledby="consumer-quick-title">

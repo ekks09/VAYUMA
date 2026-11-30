@@ -89,7 +89,7 @@
     });
     if (nav.childElementCount) { messages.appendChild(nav); }
   }
-  function clear(){stopSpeech();prompts.hidden=false;root.classList.remove('vai-conversation-started');conversation=[];chatId=newChatId();by('.vai-history').hidden=true;bottom.hidden=true;requestId++; if(controller) controller.abort();controller=null;history=[];typing.hidden=true;form.querySelector('[type=submit]').disabled=false;messages.replaceChildren();const welcome=document.createElement('div');welcome.className='vai-welcome';welcome.dataset.text='welcome';messages.appendChild(welcome);text.value='';resize();translate();text.focus();}
+  function clear(){stopSpeech();try{localStorage.removeItem(draftKey);}catch(_){}prompts.hidden=false;root.classList.remove('vai-conversation-started');conversation=[];chatId=newChatId();by('.vai-history').hidden=true;bottom.hidden=true;requestId++; if(controller) controller.abort();controller=null;history=[];typing.hidden=true;form.querySelector('[type=submit]').disabled=false;messages.replaceChildren();const welcome=document.createElement('div');welcome.className='vai-welcome';welcome.dataset.text='welcome';messages.appendChild(welcome);text.value='';resize();translate();text.focus();}
   by('.vai-clear').addEventListener('click',clear);
   by('.vai-new').addEventListener('click',clear);by('.vai-history-new').addEventListener('click',clear);
   by('.vai-history-close').addEventListener('click',()=>{by('.vai-history').hidden=true;by('.vai-history-toggle').focus();});
@@ -109,6 +109,12 @@
   const fileInput=by('.vai-file');
   by('.vai-attach').addEventListener('click',()=>fileInput.click());
   fileInput.addEventListener('change',()=>{const f=fileInput.files[0];by('.vai-attach-status').textContent=f?('Attached: '+f.name):'';if(f&&f.size>5*1024*1024){by('.vai-attach-status').textContent=words[language].attachError;fileInput.value='';}});
+  /* Offline-drafts decision (tranche 4): drafts stay on this device only.
+     Saved to localStorage, restored on return, cleared once sent or cleared.
+     Never auto-submitted, never synced anywhere. */
+  const draftKey='vayuma-ai-composer-draft';
+  try{const savedDraft=localStorage.getItem(draftKey);if(savedDraft){text.value=savedDraft.slice(0,8000);resize();}}catch(_){}
+  text.addEventListener('input',()=>{try{if(text.value)localStorage.setItem(draftKey,text.value.slice(0,8000));else localStorage.removeItem(draftKey);}catch(_){}});
   text.addEventListener('input',resize);
   text.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit();}});
   form.addEventListener('submit',async e=>{
@@ -126,7 +132,7 @@
        and keep the question in the box. (navigator.onLine is best-effort; the
        failure path below remains the honest fallback when it is wrong.) */
     if(!navigator.onLine){addMessage(words[language].offline,'error');return;}
-    addMessage(question,'user'); fileInput.value='';attachStatus.textContent='';text.value='';resize();text.blur();root.classList.add('vai-conversation-started');typing.hidden=false;form.querySelector('[type=submit]').disabled=true;
+    addMessage(question,'user'); fileInput.value='';attachStatus.textContent='';text.value='';try{localStorage.removeItem(draftKey);}catch(_){}resize();text.blur();root.classList.add('vai-conversation-started');typing.hidden=false;form.querySelector('[type=submit]').disabled=true;
     const id=++requestId;controller=new AbortController();
     const data={question,language,mode:by('.vai-mode').value,history:history.slice(-6)};
     if(attachmentId)data.attachment_id=attachmentId;
