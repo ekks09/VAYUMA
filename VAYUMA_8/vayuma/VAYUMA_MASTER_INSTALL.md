@@ -26,7 +26,7 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 7. `database/migrations/identity_and_onboarding.sql` (signup identity columns, onboarding tables)
 8. `database/migrations/farms_core.sql` (farms, farm locations, farm crops, farm activities, onboarding progress)
 9. `database/migrations/subscription_commercial_core.sql` (suspended status, trial days, price history, provider events, negotiated agreements, entitlement rules, audit log)
-10. `database/migrations/password_recovery.sql` (optional — password reset)
+10. `database/migrations/password_recovery.sql` (optional — password reset; superseded by step 28)
 11. `database/migrations/agronomy_intelligence_core.sql` (knowledge base, scheduling rules, farm calendar, weather cache, recommendations, notifications — idempotent, includes sourced seed data)
 12. `database/migrations/farmer_identity_and_monthly_access.sql` (encrypted farmer ID column, monthly dashboard-day access)
 13. `database/migrations/profile_onboarding_tables.sql` (onboarding profile tables)
@@ -45,6 +45,7 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 25. `database/migrations/2026_12_notification_center.sql` (notification centre: `farm_notifications.dismissed_at`, the header-badge inbox index and the `order_new`, `order_accepted`, `order_rejected` and `setup_reminder` notification types; idempotent — required for dismissing notifications, marketplace order notices and smart setup reminders. Before it runs, dismiss falls back to mark-as-read and those types are not stored)
 26. `database/migrations/2026_12_kenya_admin_units.sql` (official Kenyan location catalogue: all 47 counties, 290 constituencies stored as sub-counties and 1,450 IEBC wards; idempotent, and existing ids are never changed. Recommended: the app also tops up the catalogue on its own the first time a location list loads (`lib/admin_units_seed.php`), so farm setup stops falling back to manual entry even before this runs)
 27. `database/migrations/2026_12_staff_account_admin.sql` (Staff Access → Accounts: test-account flags, admin notes, the account admin audit log and the admin-passphrase attempt limit; idempotent. Required for the admin actions. Without it the Accounts list stays read-only)
+28. `database/migrations/2026_12_password_reset_tokens.sql` (email password reset: single-use hashed tokens with `used_at`, `email_snapshot` and `request_ip`, plus the request-limit table; idempotent. It replaces the old one-row-per-user `password_reset_tokens` table if found. Required before turning on password reset. See "Email password reset (Brevo)")
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 
@@ -70,6 +71,19 @@ VAYUMA_STAFF_ADMIN_KEY=<a long passphrase, different from VAYUMA_STAFF_ONBOARD_K
 ```
 
 Then run migration 27. Admin tools ask for this passphrase after the normal staff unlock (5 attempts per 15 minutes) and lock again after 30 minutes without activity. Every change is written to `account_admin_audit`. A deactivated person is signed out everywhere and cannot sign in or reset their password until reactivated. Accounts in `VAYUMA_ADMIN_USER_IDS` and your own account cannot be deactivated or deleted from here. Deletion is limited to accounts marked as test accounts with no payments, orders or staff records.
+
+## Email password reset (Brevo)
+"Forgot password?" on the sign-in page emails a one-time link using the Brevo transactional template **2** (it must contain `{{ params.reset_url }}`). Set these in **Render → Environment**, then run migration 28:
+
+```
+VAYUMA_PASSWORD_RESET_ENABLED=1
+BREVO_API_KEY=<Brevo API v3 key>
+BREVO_RESET_TEMPLATE_ID=2            # optional, defaults to 2
+VAYUMA_PUBLIC_URL=https://<your-domain>   # optional on Render (RENDER_EXTERNAL_URL is used)
+BREVO_SENDER_EMAIL=<verified sender>      # optional, enables the "password changed" notice
+```
+
+Links expire after 45 minutes and work once. Requesting a new link voids older ones. The page always shows the same neutral message, so it never reveals whether an email is registered. Deactivated accounts receive no link, cannot use one, and are never reactivated by a reset. In Brevo, turn **click tracking off** for this template so the link is not rewritten. The token is kept in the URL fragment (`#token=`), which browsers do not send to servers.
 
 ## Subscription lifecycle scheduling (required)
 Expiry must not depend on users visiting the dashboard. Schedule the lifecycle processor with cron (or an equivalent scheduler):

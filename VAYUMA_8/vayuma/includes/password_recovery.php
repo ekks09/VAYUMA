@@ -1,16 +1,79 @@
 <?php
-/** Server-side recovery settings. Reset links never use the request Host header. */
+/**
+ * Email password reset via Brevo (transactional template, default ID 2, which
+ * uses {{ params.reset_url }}).
+ *
+ * - Reset links never use the request Host header. The base URL comes from
+ *   VAYUMA_PUBLIC_URL or Render's RENDER_EXTERNAL_URL and must be https.
+ * - Tokens: 32 random bytes, hex-encoded. Only sha256(token) is stored, in
+ *   password_reset_tokens. Valid for VAYUMA_RESET_TTL_MINUTES, single use
+ *   (used_at), and issuing a new link voids older unused ones.
+ * - Deactivated accounts (Staff Access) get no link and cannot use one.
+ *   Reset never clears deactivation.
+ * - The Brevo API key and provider responses stay server-side. Only an HTTP
+ *   status is logged.
+ *
+ * Env: BREVO_API_KEY (required), BREVO_RESET_TEMPLATE_ID (default 2),
+ *      VAYUMA_PUBLIC_URL or RENDER_EXTERNAL_URL, optional BREVO_SENDER_EMAIL /
+ *      BREVO_SENDER_NAME (for the "password changed" notice), and
+ *      VAYUMA_PASSWORD_RESET_ENABLED=1 to switch the feature on.
+ */
+
+const VAYUMA_RESET_TTL_MINUTES = 45;
+const VAYUMA_RESET_DISABLED_PREFIX = '!vayuma-disabled:';
+
+/** Server-side recovery settings, or null when reset is unavailable (fails closed). */
 function vayuma_recovery_config(): ?array {
     if (getenv('VAYUMA_PASSWORD_RESET_ENABLED') !== '1' || !defined('VAYUMA_SESSION_GUARD_ACTIVE')) return null;
     $key = trim((string)getenv('BREVO_API_KEY'));
     $sender = trim((string)(getenv('BREVO_SENDER_EMAIL') ?: getenv('BREVO_FROM_EMAIL')));
     $senderName = trim((string)(getenv('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
-    $templateId = trim((string)getenv('BREVO_RESET_TEMPLATE_ID'));
+    $templateRaw = getenv('BREVO_RESET_TEMPLATE_ID');
+    $templateId = ($templateRaw === false || trim((string)$templateRaw) === '') ? '2' : trim((string)$templateRaw);
     $url = rtrim(trim((string)(getenv('VAYUMA_PUBLIC_URL') ?: getenv('RENDER_EXTERNAL_URL'))), '/');
     $parsed = parse_url($url);
     if (strlen($key) < 10 || preg_match('/[\r\n]/', $key) || ($sender !== '' && (!filter_var($sender, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $sender))) || strlen($senderName) > 100 || preg_match('/[\r\n]/', $senderName) || !preg_match('/^[1-9][0-9]{0,8}$/D', $templateId)) return null;
     if (!is_array($parsed) || !filter_var($url, FILTER_VALIDATE_URL) || strtolower($parsed['scheme'] ?? '') !== 'https' || empty($parsed['host']) || isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['query']) || isset($parsed['fragment']) || (isset($parsed['port']) && $parsed['port'] !== 443) || !empty($parsed['path'])) return null;
     return ['key'=>$key, 'sender'=>$sender, 'sender_name'=>$senderName, 'template_id'=>(int)$templateId, 'url'=>$url];
+}
+
+/**
+ * Client address for rate limits and the token audit column.
+ * On Render, Apache only sees the proxy, which is a private address, and the
+ * proxy appends the real client as the LAST X-Forwarded-For entry.
+ * Earlier entries can be forged by the client, so only the last is trusted,
+ * and only when the direct peer is private.
+ */
+function vayuma_recovery_client_ip(): string {
+    $remote = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    $isPrivatePeer = $remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) && !filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    if ($isPrivatePeer) {
+        $parts = array_map('trim', explode(',', (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')));
+        $last = (string)end($parts);
+        if ($last !== '' && filter_var($last, FILTER_VALIDATE_IP)) return $last;
+    }
+    return $remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) ? $remote : 'unknown';
+}
+
+/**
+ * True when Staff Access has deactivated the account: the locked password
+ * prefix, or a recorded deactivation reason in user_account_flags (the table
+ * is optional).
+ */
+function vayuma_recovery_account_deactivated($conn, int $userId, $passwordHash): bool {
+    if (is_string($passwordHash) && strncmp($passwordHash, VAYUMA_RESET_DISABLED_PREFIX, strlen(VAYUMA_RESET_DISABLED_PREFIX)) === 0) return true;
+    try {
+        $stmt = $conn->prepare('SELECT deactivated_reason FROM user_account_flags WHERE user_id=? LIMIT 1');
+        if (!$stmt) return false;
+        $stmt->bind_param('i', $userId);
+        if (!$stmt->execute()) return false;
+        $result = $stmt->get_result();
+        $row = $result ? $result->fetch_assoc() : null;
+        $stmt->close();
+        return is_array($row) && trim((string)($row['deactivated_reason'] ?? '')) !== '';
+    } catch (Throwable $e) {
+        return false;
+    }
 }
 
 /** Shared atomic, database-backed limits; keys contain no raw identifiers. */
@@ -49,10 +112,13 @@ function vayuma_recovery_notice(array $config, string $email): bool {
 
 function vayuma_recovery_brevo_send(array $config, array $body): bool {
     $ch=curl_init('https://api.brevo.com/v3/smtp/email');
-    if (!$ch) return false;
+    if (!$ch) { error_log('VAYUMA Brevo send failed: client unavailable.'); return false; }
     curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
         CURLOPT_HTTPHEADER=>['accept: application/json','content-type: application/json','api-key: '.$config['key']],
         CURLOPT_POSTFIELDS=>json_encode($body,JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_TIMEOUT=>3]);
     $response=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
-    return is_string($response) && $status>=200 && $status<300;
+    $ok = is_string($response) && $status>=200 && $status<300;
+    // Status only: never the key, the recipient or the provider's response body.
+    if (!$ok) error_log('VAYUMA Brevo send failed: HTTP ' . $status . (isset($body['templateId']) ? ' (template ' . (int)$body['templateId'] . ')' : ''));
+    return $ok;
 }
