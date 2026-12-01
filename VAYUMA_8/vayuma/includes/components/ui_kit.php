@@ -16,6 +16,8 @@
  *   vayuma_icon(string $name, int $size = 20): string
  */
 
+require_once __DIR__ . '/../subscription_state.php';
+
 if (!function_exists('vayuma_ui_h')) {
     function vayuma_ui_h($value): string
     {
@@ -198,7 +200,11 @@ if (!function_exists('vayuma_trial_banner')) {
 
         $status = (string)($subscription['status'] ?? 'payment_due');
         $planType = (string)($subscription['plan_type'] ?? 'paid');
-        $accessible = function_exists('subscription_is_accessible') ? subscription_is_accessible($subscription) : in_array($status, ['active', 'trialing', 'free_account'], true);
+        // Canonical state (includes/subscription_state.php): the account menu
+        // and the dashboard cards read the same label for the same row.
+        $state = vayuma_subscription_state($subscription);
+        $accessible = function_exists('subscription_is_accessible') ? subscription_is_accessible($subscription) : $state['accessible'];
+        if ($state['key'] === 'trial') $accessible = true;
         $dayPass = !$accessible && function_exists('subscription_dashboard_day_accessible') && subscription_dashboard_day_accessible($subscription);
         $now = time();
         $fmtDate = static fn($ts) => date('j M Y', $ts);
@@ -232,8 +238,9 @@ if (!function_exists('vayuma_trial_banner')) {
             $until = !empty($subscription['dashboard_free_until_utc']) ? strtotime((string)$subscription['dashboard_free_until_utc'] . ' UTC') : false;
             $sub = $until ? sprintf(vayuma_ui_t('trial_ends_on', 'Ends %s'), date('j M, H:i', $until)) : '';
             $actions = '<a href="subscription.php#subscription-details" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_renew', 'Renew')) . '</a>';
-        } elseif ($status === 'trialing' && $accessible) {
-            $pill = vayuma_ui_t('trial_pill_trial', 'FREE MONTH');
+        } elseif ($state['key'] === 'trial') {
+            // e.g. "Free Trial (29d left)" — the same words as the account menu.
+            $pill = $state['label'];
             $title = vayuma_ui_t('trial_title_trial', 'Your free month is running');
             $ends = !empty($subscription['trial_ends_at']) ? strtotime((string)$subscription['trial_ends_at']) : false;
             $totalDays = max(1, (int)($subscription['trial_days'] ?? 30));
@@ -270,10 +277,13 @@ if (!function_exists('vayuma_trial_banner')) {
                     ? '<form method="post" action="claim_trial.php"><input type="hidden" name="csrf_token" value="' . vayuma_ui_h($csrf) . '"><button type="submit" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_claim', 'Claim free month')) . '</button></form>'
                     : '<a href="subscription.php" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_claim', 'Claim free month')) . '</a>';
             } else {
-                $expired = $status === 'expired';
+                $expired = $state['key'] === 'expired';
                 $legacy = $expired ? 'va-sub-banner--expired' : 'va-sub-banner--payment-due';
                 $tone = $expired ? 'danger' : 'gold';
-                $pill = $expired ? vayuma_ui_t('trial_pill_expired', 'EXPIRED') : vayuma_ui_t('trial_pill_due', 'PAYMENT DUE');
+                // "PAYMENT DUE" only for a genuinely past-due plan; grace,
+                // suspension and pending approval say exactly that.
+                $pill = $expired ? vayuma_ui_t('trial_pill_expired', 'EXPIRED')
+                    : ($state['payment_due'] ? vayuma_ui_t('trial_pill_due', 'PAYMENT DUE') : $state['label']);
                 $title = $expired ? vayuma_ui_t('trial_title_expired', 'Your plan has ended') : vayuma_ui_t('trial_title_due', 'Renew to keep full access');
                 $sub = vayuma_ui_t('trial_sub_records', 'Your records are safe. Renew via M-Pesa Paybill to reopen everything.');
                 $actions = '<a href="subscription.php#subscription-details" class="va-btn va-btn--accent va-btn--sm" data-renew-trigger>' . vayuma_ui_h(vayuma_ui_t('trial_cta_renew', 'Renew')) . '</a>';

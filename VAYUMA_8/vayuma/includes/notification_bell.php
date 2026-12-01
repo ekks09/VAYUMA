@@ -47,6 +47,7 @@ $vyNcH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     'page' => $vyNcPage,
     'onCentre' => $vyNcPage === 'notifications.php',
     'poll' => 120,
+    'setupPush' => ($GLOBALS['vayumaNcSetupPush'] ?? true) !== false,
     'counts' => $vyNcCounts,
     'items' => array_map('vayuma_nc_client_item', $vyNcState['items']),
     'strings' => [
@@ -61,5 +62,5 @@ $vyNcH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         'dismissed' => vayuma_nc_tr('nc_dismissed_ok'),
     ],
 ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
-<script src="assets/js/notification-center.js?v=2" defer></script>
+<script src="assets/js/notification-center.js?v=3" defer></script>
 <?php endif; ?>

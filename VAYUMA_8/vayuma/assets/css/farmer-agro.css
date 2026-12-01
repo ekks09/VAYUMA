@@ -141,6 +141,7 @@
 .vy-day[aria-selected="true"] .vy-wx-icon { color: var(--accent-emerald-ink); }
 .vy-day__noicon { width: 20px; height: 20px; }
 .vy-day__temp { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; }
+.vy-day__count { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600; min-height: 1em; color: var(--accent-emerald-ink, #10B981); font-variant-numeric: tabular-nums; }
 .vy-day__dots { display: flex; gap: 3px; min-height: 6px; }
 .vy-day__dots i { width: 6px; height: 6px; border-radius: 50%; }
 .vy-day__dots .is-done { background: var(--accent-emerald); }

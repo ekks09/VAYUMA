@@ -460,8 +460,8 @@ $dash = $src('farmer_dashboard.php');
 check('dashboard renders the hub right after the header', strpos($dash, 'vayuma_td_render_hub(') > strpos($dash, '</header>') && strpos($dash, 'vayuma_td_render_hub(') < strpos($dash, 'id="dash-farms"'));
 check('dashboard hub is guarded (never breaks the page)', (bool)preg_match('/try \{\s*require_once __DIR__ \. \'\/lib\/today_hub\.php\';/', $dash));
 check('dashboard loads the hub CSS and JS', str_contains($dash, 'assets/css/today-hub.css') && str_contains($dash, 'assets/js/today-hub.js'));
-check('legacy weather card kept (m-weather--v2, Rain outlook)', str_contains($dash, 'm-weather--v2') && str_contains($dash, 'Rain outlook, next three days'));
-check('legacy "Use farm weather instead" kept', str_contains($dash, 'weather_here=clear') && str_contains($dash, 'Use farm weather instead'));
+check('the legacy weather card is gone (one Weather & Spray Advisory block)', !str_contains($dash, 'm-weather--v2') && !str_contains($dash, 'Rain outlook, next three days'));
+check('no second location-weather flow on the dashboard', !str_contains($dash, 'weather_here=clear') && !str_contains($dash, 'Use farm weather instead'));
 
 /* --- Weather cache with an older table shape never breaks a page --- */
 require_once $appRoot . '/lib/weather_service.php';

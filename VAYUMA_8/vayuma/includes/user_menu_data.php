@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/role_routes.php';
+require_once __DIR__ . '/subscription_state.php';
 
 function vayuma_user_initials(string $name): string {
     $words = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
@@ -9,19 +10,14 @@ function vayuma_user_initials(string $name): string {
     }
     return $initials === '' ? 'V' : (function_exists('mb_strtoupper') ? mb_strtoupper($initials, 'UTF-8') : strtoupper($initials));
 }
+/**
+ * [label, css class, date] for the account menu, from the canonical
+ * subscription state (includes/subscription_state.php). A running free trial
+ * reads "Free Trial (29d left)"; "Payment due" only for a real past-due plan.
+ */
 function vayuma_menu_plan(?array $plan, ?int $now = null): array {
-    $now = $now ?? time();
-    if (!$plan) return ['Unavailable', 'unavailable', null];
-    $status = $plan['status'] ?? '';
-    $end = $plan['expires_at'] ?? null;
-    if ($status === 'payment_due' && !empty($plan['grace_period_ends_at'])) {
-        if (strtotime($plan['grace_period_ends_at']) >= $now) return ['Grace Period', 'grace', $plan['grace_period_ends_at']];
-        return ['Expired', 'unavailable', $plan['grace_period_ends_at']];
-    }
-    if ($status === 'active' && (empty($end) || strtotime($end) >= $now)) return ['Active', 'active', $end];
-    if ($status === 'free_account') return ['Free', 'active', $end];
-    if ($status === 'negotiated_plan' && (int)($plan['negotiated_approved'] ?? 0) === 1) return ['Negotiated', 'active', $end];
-    return [$status === 'expired' || ($status === 'active' && !empty($end)) ? 'Expired' : 'Payment due', 'unavailable', $end];
+    $state = vayuma_subscription_state($plan, $now ?? time());
+    return [$state['label'], $state['class'], $state['date']];
 }
 function vayuma_menu_data($conn): array {
     $user = ['full_name' => $_SESSION['full_name'] ?? 'Member', 'email' => $_SESSION['email'] ?? '', 'phone' => $_SESSION['phone'] ?? '', 'avatar_url' => null];
@@ -40,11 +36,19 @@ function vayuma_menu_data($conn): array {
                 $user = $stmt->get_result()->fetch_assoc() ?: $user; $stmt->close();
             } catch (Throwable $ignored) { error_log('VAYUMA user menu: user lookup unavailable.'); }
         }
+        // The same row the access guard reads (trial columns included), so the
+        // menu, the plan banner and the dashboard cards always agree.
         try {
-            $stmt = $conn->prepare('SELECT s.status, s.expires_at, s.grace_period_ends_at, s.negotiated_approved, p.stakeholder_name FROM user_subscriptions s JOIN subscription_plans p ON p.id=s.plan_id WHERE s.user_id=? LIMIT 1');
-            $id = (int)$_SESSION['user_id']; $stmt->bind_param('i', $id); $stmt->execute();
-            $plan = $stmt->get_result()->fetch_assoc() ?: null; $stmt->close();
-        } catch (Throwable $e) { error_log('VAYUMA user menu: subscription lookup unavailable.'); }
+            require_once __DIR__ . '/../lib/subscription_lib.php';
+            $plan = subscription_for_user($conn, (int)$_SESSION['user_id']);
+        } catch (Throwable $e) {
+            $plan = null;
+            try {
+                $stmt = $conn->prepare('SELECT s.status, s.expires_at, s.grace_period_ends_at, s.negotiated_approved, p.stakeholder_name FROM user_subscriptions s JOIN subscription_plans p ON p.id=s.plan_id WHERE s.user_id=? LIMIT 1');
+                $id = (int)$_SESSION['user_id']; $stmt->bind_param('i', $id); $stmt->execute();
+                $plan = $stmt->get_result()->fetch_assoc() ?: null; $stmt->close();
+            } catch (Throwable $ignored) { error_log('VAYUMA user menu: subscription lookup unavailable.'); }
+        }
     }
     return [$user, $plan];
 }

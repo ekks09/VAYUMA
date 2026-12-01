@@ -493,6 +493,9 @@ function vayuma_agro_render_calendar(array $model): string
             $line = vayuma_agro_tr('agro_day_n', 'Day %d', $st['day']) . ($st['key'] ? ' (' . vayuma_agro_stage_label($st['key']) . ')' : '');
         } elseif ($st['has_date']) {
             $line = vayuma_agro_stage_label('not_planted');
+        } elseif (($st['type'] ?? '') === 'enterprise') {
+            // Livestock and other enterprises never need a planting date.
+            $line = '';
         } else {
             $line = vayuma_agro_tr('agro_no_date', 'Planting date not set');
         }
@@ -508,20 +511,22 @@ function vayuma_agro_render_calendar(array $model): string
     foreach ($model['crops'] as $c) {
         $selCrop = $c['id'] === $model['crop_id'];
         $html .= '<div class="vy-crop-panel" role="tabpanel" id="vy-crop-panel-' . $c['id'] . '" data-crop-panel="' . $c['id'] . '" aria-labelledby="vy-crop-tab-' . $c['id'] . '"' . ($selCrop ? '' : ' hidden') . '>';
-        if (!$c['stage']['has_date'] && $c['stage']['type'] !== 'enterprise') {
-            $html .= '<a class="vy-crop-panel__note" href="crops_enterprises.php?farm_id=' . (int)$model['farm']['id'] . '">' . $h(vayuma_agro_tr('agro_set_date', 'Add planting date')) . vayuma_agro_arrow() . '</a>';
-        }
+        // A missing planting date is prompted once, by the dashboard's
+        // "Today & Next 7 Days" timeline / Farm Setup Progress card — the crop
+        // pill above already reads "Planting date not set".
         $html .= '<div class="vy-days" role="tablist" aria-label="' . $h(vayuma_agro_tr('agro_days_select', 'Choose a day')) . '">';
         foreach ($model['days'] as $key => $d) {
             $sel = $key === $model['day'];
             $tasks = vayuma_agro_day_tasks($model, $key, $c['id']);
             $dots = vayuma_agro_dots($tasks);
             $dow = $key === $model['today'] ? vayuma_agro_tr('agro_today', 'Today') : vayuma_agro_tr('day_short_' . $d['dow'], strtoupper(date('D', strtotime($key))));
-            $html .= '<button type="button" role="tab" class="vy-day" data-day="' . $h($key) . '" aria-selected="' . ($sel ? 'true' : 'false') . '" aria-controls="vy-day-' . $c['id'] . '-' . $h($key) . '"' . ($sel ? '' : ' tabindex="-1"') . '>'
+            $openN = count(array_filter($tasks, static fn($t) => !$t['done']));
+            // Day chips carry scheduled farm items only — weather lives in the
+            // single Weather & Spray Advisory block.
+            $html .= '<button type="button" role="tab" class="vy-day" data-day="' . $h($key) . '" data-items="' . count($tasks) . '" aria-selected="' . ($sel ? 'true' : 'false') . '" aria-controls="vy-day-' . $c['id'] . '-' . $h($key) . '"' . ($sel ? '' : ' tabindex="-1"') . '>'
                 . '<span class="vy-day__dow">' . $h($dow) . '</span>'
                 . '<span class="vy-day__num vy-num">' . (int)$d['num'] . '</span>'
-                . ($d['condition'] ? vayuma_agro_icon($d['condition'], 20) : '<span class="vy-day__noicon" aria-hidden="true"></span>')
-                . '<span class="vy-day__temp vy-num">' . ($d['t_max'] !== null ? ($model['weather']['source'] === 'normal' ? '≈' : '') . $d['t_max'] . '°' : '—') . '</span>'
+                . '<span class="vy-day__count vy-num">' . ($openN > 0 ? $openN : '') . '</span>'
                 . '<span class="vy-day__dots" aria-hidden="true">' . $dots . '</span>'
                 . '</button>';
         }
@@ -583,8 +588,12 @@ function vayuma_agro_render(array $model, array $options = []): string
         . ' data-msg-undo="' . $h(vayuma_agro_tr('agro_undo_toast', 'Task reopened')) . '"'
         . ' data-msg-fail="' . $h(vayuma_agro_tr('agro_save_failed', 'Could not save. Check your connection and try again.')) . '"'
         . ' aria-label="' . $h(vayuma_agro_tr('agro_title', 'Farm weather')) . '"';
+    /* The dashboard has ONE Weather & Spray Advisory block (lib/today_hub.php).
+       This module is the crop calendar only: no second weather hero or
+       "seasonal norm" source strip. vayuma_agro_render_hero() stays available
+       for callers that explicitly ask for it (options['hero'] = true). */
     $html = '<section' . $attrs . '>';
-    $html .= vayuma_agro_render_hero($model);
+    if (!empty($options['hero'])) $html .= vayuma_agro_render_hero($model);
     if (!$model['crops']) {
         $html .= vayuma_agro_onboard_card(
             'assets/images/agro/crop-maize.webp',
@@ -597,7 +606,7 @@ function vayuma_agro_render(array $model, array $options = []): string
         $html .= vayuma_agro_render_calendar($model);
     }
     $w = $model['weather'];
-    if ($w['source'] !== 'none') {
+    if (!empty($options['hero']) && $w['source'] !== 'none') {
         $html .= '<p class="vy-agro-source">' . $h($w['source'] === 'normal' ? vayuma_agro_tr('agro_source_normal', 'Seasonal norm — live forecast unavailable') : (string)$w['attribution'])
             . ($w['fetched_at'] ? ' · <span class="vy-num">' . $h(substr((string)$w['fetched_at'], 0, 16)) . '</span>' : '') . ' · <a href="weather.php">' . $h(vayuma_agro_tr('agro_full_forecast', 'Full forecast')) . vayuma_agro_arrow() . '</a></p>';
     }

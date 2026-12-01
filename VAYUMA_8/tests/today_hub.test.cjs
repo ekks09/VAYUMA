@@ -35,12 +35,11 @@ test('no forced GPS: geolocation only behind the opt-in button', () => {
   assert.doesNotMatch(read('farmer_dashboard.php').split('today_hub.php')[1].split('dash-farms')[0], /geolocation/);
 });
 
-test('dashboard keeps the legacy weather card and adds the hub after the header', () => {
+test('dashboard has one Weather & Spray Advisory block, after the header', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.indexOf('vayuma_td_render_hub(') > dash.indexOf('</header>'));
-  assert.match(dash, /m-weather--v2/);
-  assert.match(dash, /Rain outlook, next three days/);
-  assert.match(dash, /Use farm weather instead/);
+  assert.doesNotMatch(dash, /m-weather--v2|Rain outlook, next three days|Use farm weather instead|Weather for planning/);
+  assert.doesNotMatch(dash, /vayuma_aic_render\(/, 'no second "Free weather — live + 7 days" card');
 });
 
 test('dark tokens, radii, tabular numbers and small-screen rules', () => {

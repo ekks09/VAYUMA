@@ -67,7 +67,7 @@ function vayuma_dp_tr(string $key, ?string $lang = null, ...$args): string
         $fallback = @vsprintf($dict['en'][$key] ?? $key, $args);
         return $fallback !== false ? $fallback : $text;
     }
-    return $text;
+    return str_replace('%%', '%', $text); // sprintf templates: "80%%" reads "80%"
 }
 
 /** Short localised date, e.g. "3 Dec" / "3 Des". */
@@ -226,8 +226,9 @@ function vayuma_dp_build_items(mysqli $conn, int $userId, array $farm, array $cr
             continue;
         }
         if ($plantDate === null) {
-            $add('crop:' . $cropId . ':nodate', 'crop', 'dp_crop_nodate', [$name], 48 + $index);
-            $cropItems++;
+            // No checklist item: the dashboard shows ONE "set planting date"
+            // prompt (Farm Setup Progress / "Today & Next 7 Days") instead of
+            // repeating it here every day.
             continue;
         }
         $until = vayuma_days_between($date, $plantDate); // >0 = planting is in the future
@@ -807,7 +808,9 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     if (!$farm || empty($state['plan'])) return '';
     $farmId = (int)$farm['id'];
     $plan = $state['plan'];
-    $items = $state['items'];
+    // Legacy "set planting date" rows saved before the dashboard took over
+    // that prompt are hidden, so it is never shown twice.
+    $items = array_values(array_filter((array)$state['items'], static fn($item) => (string)($item['msg_key'] ?? '') !== 'dp_crop_nodate'));
     $total = count($items);
     $done = $total - vayuma_dp_open_count($items);
     $pct = $total > 0 ? (int)round($done / $total * 100) : 0;
@@ -824,7 +827,7 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
         . ' data-msg-done-all="' . $h(vayuma_dp_tr('plan_done_all')) . '"'
         . ' data-msg-progress="' . $h(vayuma_dp_tr('plan_progress')) . '"';
     $html = '<section' . $attrs . ' aria-labelledby="vy-plan-title">';
-    $html .= '<header class="vy-plan__head"><div><h2 id="vy-plan-title">' . $h(vayuma_dp_tr('plan_title')) . '</h2>'
+    $html .= '<header class="vy-plan__head"><div><h3 id="vy-plan-title">' . $h(vayuma_dp_tr('plan_title')) . '</h3>'
         . '<p class="vy-plan__sub">' . $h(vayuma_dp_tr('plan_sub')) . '</p></div>';
     if ($ai) {
         $html .= '<button type="button" class="vy-plan__refresh" data-plan-refresh>' . $spark . '<span>' . $h(vayuma_dp_tr('plan_refresh')) . '</span></button>';

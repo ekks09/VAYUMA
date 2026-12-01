@@ -43,7 +43,11 @@ $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'gen
   <!-- Skip to content link for keyboard users -->
   <a href="#va-main-content" class="va-skip-link">Skip to main content</a>
 <?php require_once __DIR__ . '/language.php'; ?>
-<?php $topbarLanguage = empty($dashboardShell); ?>
+<?php
+/* Dashboard shells keep the full selector in the sidebar; a page may also opt
+   into the compact top-bar switch ($topbarLanguage = 'compact'). */
+$topbarLanguage = $topbarLanguage ?? empty($dashboardShell);
+?>
 
 <?php require __DIR__ . '/dashboard_topbar.php'; ?>
 

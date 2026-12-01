@@ -416,19 +416,29 @@ function vayuma_nc_setup_prefix(int $userId, string $step): string
  * One nudge at a time — the next appears once the current one is done.
  * Throttled per session unless $force (30 min; 20 s while a setup
  * reminder is open, so a finished step disappears almost straight away).
+ *
+ * A page that already shows its own setup card (the farmer dashboard's Farm
+ * Setup Progress / "Getting started") sets $GLOBALS['vayumaNcSetupPush'] =
+ * false before the header renders: completed steps are still resolved, but
+ * no new reminder is written, so loading that page inserts nothing.
  * Returns ['checked' => bool, 'pushed' => ?step, 'resolved' => int].
  */
 function vayuma_nc_setup_sync(mysqli $conn, int $userId, string $role, bool $force = false, ?array $counts = null): array
 {
     $result = ['checked' => false, 'pushed' => null, 'resolved' => 0];
     if ($userId < 1) return $result;
+    $mayPush = ($GLOBALS['vayumaNcSetupPush'] ?? true) !== false;
     // An open setup reminder is re-checked every 20 s so a finished step
     // clears by the time the save redirect lands; otherwise every 30 min.
+    // Resolve-only checks keep their own clock, so they never delay the
+    // next reminder on a page that may push one.
     $hasOpenSetup = $counts !== null && (int)($counts['setup'] ?? 0) > 0;
+    if (!$mayPush && !$hasOpenSetup && !$force) return $result; // nothing to resolve
     $interval = $hasOpenSetup ? VAYUMA_NC_SETUP_RECHECK : VAYUMA_NC_SETUP_INTERVAL;
-    $last = (int)($_SESSION['vy_nc_setup_at'] ?? 0);
+    $clock = $mayPush ? 'vy_nc_setup_at' : 'vy_nc_setup_resolve_at';
+    $last = (int)($_SESSION[$clock] ?? 0);
     if (!$force && $last > time() - $interval) return $result;
-    if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['vy_nc_setup_at'] = time();
+    if (session_status() === PHP_SESSION_ACTIVE) $_SESSION[$clock] = time();
 
     $steps = vayuma_nc_setup_steps($conn, $userId, $role);
     $result['checked'] = true;
@@ -441,7 +451,7 @@ function vayuma_nc_setup_sync(mysqli $conn, int $userId, string $role, bool $for
             $next = $step;
         }
     }
-    if ($next === null) return $result;
+    if ($next === null || !$mayPush) return $result;
 
     $prefix = vayuma_nc_setup_prefix($userId, (string)$next['key']);
     $latest = vayuma_nc_select($conn, ["SELECT id, read_at, created_at FROM farm_notifications WHERE user_id = ? AND type = 'setup_reminder' AND dedupe_key LIKE ? ORDER BY id DESC LIMIT 1"], 'is', [$userId, $prefix . '%']);

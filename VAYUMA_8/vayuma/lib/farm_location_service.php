@@ -195,7 +195,8 @@ function vayuma_fls_label(array $loc, ?string $lang = null): string
         'farm_region' => 'aip_loc_farm_region', 'preference_county' => 'aip_loc_pref_county',
         'preference_region' => 'aip_loc_pref_region', 'default_fallback' => 'aip_loc_default',
     ];
-    $place = implode(', ', array_filter([$loc['ward'] ?? null, $loc['county'] ?? null, $loc['region_label'] ?? null]));
+    require_once __DIR__ . '/../includes/escape.php';
+    $place = implode(', ', array_filter(array_map('vayuma_display_label', [$loc['ward'] ?? null, $loc['county'] ?? null, $loc['region_label'] ?? null])));
     $head = vayuma_aip_tr($keys[$loc['source']] ?? 'aip_loc_default', $lang);
     return $place !== '' ? $head . ' · ' . $place : $head;
 }

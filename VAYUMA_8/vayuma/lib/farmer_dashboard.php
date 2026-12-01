@@ -1,0 +1,572 @@
+<?php
+/**
+ * VAYUMA — Farmer dashboard cards (deterministic, no AI, no writes).
+ *
+ *   • Farm Setup Progress  — ONE card for every setup nudge (profile, free
+ *     month, farm location, first crop, planting dates, first listing).
+ *   • Today & Next 7 Days  — the daily checklist plus the calendar rows of the
+ *     coming week, with a single "set planting date" prompt.
+ *   • Marketplace          — zero state ("No produce listed yet") until the
+ *     farmer has listings; category counts only once listings exist.
+ *   • VAYUMA TRIX AI Support availability, checked at render time.
+ *   • Quick actions        — at most six, never repeating the hero or cards.
+ *
+ * Builders are PURE (arrays in, arrays out) so tests run without a database;
+ * renderers escape every value with htmlspecialchars(…, ENT_QUOTES, 'UTF-8')
+ * and only link to real routes. Nothing here inserts notifications or calls
+ * an AI service. Strings: includes/lang_dashboard.php (en / sw).
+ */
+
+require_once __DIR__ . '/../includes/escape.php';
+
+const VAYUMA_FD_MAX_QUICK = 6;
+const VAYUMA_FD_TIMELINE_DAYS = 7;
+const VAYUMA_FD_ROWS_PER_DAY = 3;
+
+/* ------------------------------------------------------------- i18n */
+
+function vayuma_fd_dict(): array
+{
+    static $dict = null;
+    if ($dict === null) {
+        $translations = [];
+        include __DIR__ . '/../includes/lang_dashboard.php';
+        $dict = is_array($translations) ? $translations : [];
+    }
+    return $dict;
+}
+
+function vayuma_fd_lang(?string $lang = null): string
+{
+    $lang = $lang ?? (string)($GLOBALS['current_language'] ?? 'en');
+    if ($lang === 'sheng') return 'sw'; // retired option reads as Kiswahili
+    return in_array($lang, ['en', 'sw'], true) ? $lang : 'en';
+}
+
+/** Translate (sw → en fallback) and fill %s / %d placeholders. */
+function vayuma_fd_tr(string $key, ?string $lang = null, ...$args): string
+{
+    $dict = vayuma_fd_dict();
+    $lang = vayuma_fd_lang($lang);
+    $text = $dict[$lang][$key] ?? ($dict['en'][$key] ?? $key);
+    if (!$args) return str_replace('%%', '%', $text);
+    $out = @vsprintf($text, $args);
+    return is_string($out) ? $out : $text;
+}
+
+function vayuma_fd_h($value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+function vayuma_fd_arrow(): string
+{
+    return '<svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+}
+
+function vayuma_fd_sprite(string $icon): string
+{
+    return '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . vayuma_fd_h($icon) . '"/></svg>';
+}
+
+/** Short date label: "Today", "Tomorrow", else "Wed 2 Dec" (en / sw). */
+function vayuma_fd_date_label(string $date, string $today, ?string $lang = null): string
+{
+    $ts = strtotime($date);
+    $base = strtotime($today);
+    if ($ts === false || $base === false) return $date;
+    $diff = (int)round(($ts - $base) / 86400);
+    if ($diff === 0) return vayuma_fd_tr('fd_tl_today', $lang);
+    if ($diff === 1) return vayuma_fd_tr('fd_tl_tomorrow', $lang);
+    $days = explode(',', vayuma_fd_tr('fd_tl_days', $lang));
+    $months = explode(',', vayuma_fd_tr('fd_tl_months', $lang));
+    return ($days[(int)date('N', $ts) - 1] ?? '') . ' ' . (int)date('j', $ts) . ' ' . ($months[(int)date('n', $ts) - 1] ?? '');
+}
+
+/**
+ * A stored date as 'Y-m-d', or null when it is empty, unparseable or a
+ * MySQL zero date ('0000-00-00', '0000-00-00 00:00:00') / before 1900.
+ */
+function vayuma_fd_valid_date($value): ?string
+{
+    $raw = trim((string)($value ?? ''));
+    if ($raw === '' || !preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $raw, $m)) return null;
+    if ((int)$m[1] < 1900 || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) return null;
+    return $m[1] . '-' . $m[2] . '-' . $m[3];
+}
+
+/** "1 Oct 2026" (en / sw month names) or "—" for a missing / zero date. */
+function vayuma_fd_date_display($value, ?string $lang = null): string
+{
+    $date = vayuma_fd_valid_date($value);
+    if ($date === null) return '—';
+    $ts = strtotime($date);
+    $months = explode(',', vayuma_fd_tr('fd_tl_months', $lang));
+    return (int)date('j', $ts) . ' ' . ($months[(int)date('n', $ts) - 1] ?? date('M', $ts)) . ' ' . date('Y', $ts);
+}
+
+/* ---------------------------------------------------- Farm profile card */
+
+/** Localised land-tenure label (the setup catalogue stores English words). */
+function vayuma_fd_tenure_label($value, ?string $lang = null): string
+{
+    $raw = trim((string)($value ?? ''));
+    if ($raw === '') return vayuma_fd_tr('fd_farm_not_set', $lang);
+    $map = ['owned' => 'owned', 'leased' => 'leased', 'rented' => 'leased', 'family land' => 'family', 'family' => 'family',
+        'communal land' => 'communal', 'communal' => 'communal', 'other' => 'other'];
+    $key = $map[strtolower($raw)] ?? null;
+    return $key !== null ? vayuma_fd_tr('fd_farm_tenure_' . $key, $lang) : vayuma_display_label($raw, vayuma_fd_tr('fd_farm_not_set', $lang));
+}
+
+/**
+ * The selected farm's profile card (PURE). $farm is a vayuma_farmer_farms()
+ * row; $opts: farms_count (int), taken (hrefs another card on the page
+ * already offers — e.g. the setup card's CTA — so they are not repeated).
+ */
+function vayuma_fd_render_farm(array $farm, array $opts = [], ?string $lang = null): string
+{
+    $h = 'vayuma_fd_h';
+    $id = (int)($farm['id'] ?? 0);
+    if ($id < 1) return '';
+    $notSet = vayuma_fd_tr('fd_farm_not_set', $lang);
+    $name = vayuma_display_label((string)($farm['farm_name'] ?? ''), vayuma_fd_tr('fd_qa_my_farms', $lang));
+    $place = vayuma_display_label((string)($farm['county_name'] ?? ''), vayuma_display_label((string)($farm['village'] ?? ''), $notSet));
+    $manual = ($farm['location_source'] ?? '') === 'manual' && $place !== $notSet;
+    $size = $notSet;
+    if (isset($farm['farm_size']) && $farm['farm_size'] !== '' && is_numeric($farm['farm_size']) && (float)$farm['farm_size'] > 0) {
+        $num = rtrim(rtrim(number_format((float)$farm['farm_size'], 2, '.', ''), '0'), '.');
+        $size = trim($num . ' ' . vayuma_display_label((string)($farm['farm_size_unit'] ?? '')));
+    }
+    $count = max(0, (int)($farm['crop_count'] ?? 0));
+    $main = vayuma_display_label((string)($farm['primary_crop'] ?? ''));
+    $taken = [];
+    foreach ((array)($opts['taken'] ?? []) as $href) $taken[vayuma_fd_href_key((string)$href)] = true;
+    $actions = [
+        ['farm_edit.php?id=' . $id, vayuma_fd_tr('fd_farm_edit', $lang)],
+        ['crops_enterprises.php?farm_id=' . $id, vayuma_fd_tr('fd_setup_cta_crops', $lang)],
+    ];
+
+    $html = '<section class="fd-card fd-farm" id="fd-farm" data-fd-farm="' . $id . '" aria-labelledby="fd-farm-title">'
+        . '<header class="fd-row fd-farm__head"><div class="fd-row__text"><h2 id="fd-farm-title" class="fd-wrap">' . $h($name) . '</h2>'
+        . '<p class="fd-card__sub">' . $h(vayuma_fd_tr((int)($opts['farms_count'] ?? 1) > 1 ? 'fd_farm_selected' : 'fd_farm_your', $lang)) . '</p></div>'
+        . '<a class="fd-row__action fd-card__more" href="farm.php?id=' . $id . '">' . $h(vayuma_fd_tr('fd_farm_open', $lang)) . vayuma_fd_arrow() . '</a></header>'
+        . '<dl class="fd-spec">'
+        . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_location', $lang)) . '</dt><dd class="fd-wrap">' . $h($place)
+        . ($manual ? ' <span class="fd-spec__tag">' . $h(vayuma_fd_tr('fd_farm_manual', $lang)) . '</span>' : '') . '</dd></div>'
+        . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_size', $lang)) . '</dt><dd class="fd-wrap tnum">' . $h($size) . '</dd></div>'
+        . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_tenure', $lang)) . '</dt><dd class="fd-wrap">' . $h(vayuma_fd_tenure_label($farm['land_tenure'] ?? null, $lang)) . '</dd></div>'
+        . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_enterprises', $lang)) . '</dt><dd class="fd-wrap"><span class="tnum">' . $h(vayuma_fd_tr('fd_farm_ent_n', $lang, $count)) . '</span>'
+        . ($main !== '' ? '<span class="fd-spec__sub">' . $h(vayuma_fd_tr('fd_farm_main', $lang, mb_substr($main, 0, 60))) . '</span>' : '') . '</dd></div>'
+        . '</dl>';
+    $links = '';
+    foreach ($actions as [$href, $label]) {
+        if (isset($taken[vayuma_fd_href_key($href)])) continue;
+        $links .= '<a class="va-btn va-btn--outline va-btn--sm" href="' . $h($href) . '">' . $h($label) . '</a>';
+    }
+    if ($links !== '') $html .= '<div class="fd-card__actions">' . $links . '</div>';
+    return $html . '</section>';
+}
+
+/* ------------------------------------------------- Farm Setup Progress */
+
+/** Livestock and other non-planted enterprises never need a planting date. */
+function vayuma_fd_is_planted_crop(array $crop): bool
+{
+    $category = strtolower(trim((string)($crop['crop_category'] ?? 'crop')));
+    if ($category === '' || in_array($category, ['crop', 'crops', 'horticulture', 'cereal', 'cereals', 'vegetable', 'vegetables', 'fruit', 'fruits', 'legume', 'legumes', 'tuber', 'tubers', 'cash_crop', 'perennial'], true)) return true;
+    return !preg_match('/livestock|poultry|dairy|cattle|goat|sheep|pig|fish|aqua|bee|api|rabbit/', $category);
+}
+
+/** Crops (not livestock) with neither a planting nor an establishment date. */
+function vayuma_fd_crops_missing_planting(array $crops): array
+{
+    $out = [];
+    foreach ($crops as $crop) {
+        if (!is_array($crop) || !vayuma_fd_is_planted_crop($crop)) continue;
+        $planted = trim((string)($crop['planting_date'] ?? ''));
+        $established = trim((string)($crop['establishment_date'] ?? ''));
+        $valid = static fn(string $d): bool => $d !== '' && $d >= '1900-01-01';
+        if (!$valid($planted) && !$valid($established)) $out[] = $crop;
+    }
+    return $out;
+}
+
+/** The crop a "Sell produce" link should prefill (primary first). */
+function vayuma_fd_sell_crop_id(array $crops): int
+{
+    foreach ($crops as $crop) if ((int)($crop['is_primary'] ?? 0) === 1 && (int)($crop['id'] ?? 0) > 0) return (int)$crop['id'];
+    foreach ($crops as $crop) if ((int)($crop['id'] ?? 0) > 0) return (int)$crop['id'];
+    return 0;
+}
+
+/**
+ * Farm Setup Progress (PURE). $in:
+ *   profile, access, location (bool|null — null = unknown, step omitted),
+ *   crops (array of farm_crops rows for the selected farm),
+ *   listings (int|null — the farmer's listing count), farm_id (int).
+ * Returns ['steps', 'done', 'total', 'open', 'active', 'primary', 'secondary',
+ * 'missing_planting' (crop rows)]. A step whose state is unknown is left out,
+ * so the card never claims progress it cannot verify.
+ */
+function vayuma_fd_setup_state(array $in, ?string $lang = null): array
+{
+    $farmId = max(0, (int)($in['farm_id'] ?? 0));
+    $crops = array_values(array_filter((array)($in['crops'] ?? []), 'is_array'));
+    $missing = vayuma_fd_crops_missing_planting($crops);
+    $sellId = vayuma_fd_sell_crop_id($crops);
+    $cropsHref = 'crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId : '');
+    $sellHref = 'add_produce.php' . ($sellId > 0 ? '?crop=' . $sellId : '');
+
+    $steps = [];
+    $push = static function (string $key, $done, string $label, string $href, string $cta) use (&$steps): void {
+        if ($done === null) return;
+        $steps[] = ['key' => $key, 'done' => (bool)$done, 'label' => $label, 'href' => $href, 'cta' => $cta];
+    };
+    $push('profile', $in['profile'] ?? null, vayuma_fd_tr('fd_setup_step_profile', $lang), 'profile_setup.php', vayuma_fd_tr('fd_setup_cta_profile', $lang));
+    $push('access', $in['access'] ?? null, vayuma_fd_tr('fd_setup_step_access', $lang), 'subscription.php', vayuma_fd_tr('fd_setup_cta_access', $lang));
+    if ($farmId > 0) {
+        $push('location', $in['location'] ?? null, vayuma_fd_tr('fd_setup_step_location', $lang), 'farm_edit.php?id=' . $farmId . '#location', vayuma_fd_tr('fd_setup_cta_location', $lang));
+        $push('crop', $crops !== [], vayuma_fd_tr('fd_setup_step_crop', $lang), $cropsHref . ($farmId > 0 ? '&add=1' : ''), vayuma_fd_tr('fd_setup_cta_crops', $lang));
+        if ($crops) {
+            if (count($missing) === 1) $plantLabel = vayuma_fd_tr('fd_setup_step_planting_1', $lang, mb_substr((string)($missing[0]['crop_name'] ?? ''), 0, 60));
+            elseif ($missing) $plantLabel = vayuma_fd_tr('fd_setup_step_planting_n', $lang, count($missing));
+            else $plantLabel = vayuma_fd_tr('fd_setup_step_planting_done', $lang);
+            $push('planting', $missing === [], $plantLabel, $cropsHref, vayuma_fd_tr('fd_setup_cta_crops', $lang));
+        }
+    }
+    $listings = $in['listings'] ?? null;
+    $push('listing', $listings === null ? null : (int)$listings > 0, vayuma_fd_tr('fd_setup_step_listing', $lang), $sellHref, vayuma_fd_tr('fd_setup_cta_sell', $lang));
+
+    $done = count(array_filter($steps, static fn($s) => $s['done']));
+    $active = null;
+    foreach ($steps as $s) { if (!$s['done']) { $active = $s; break; } }
+
+    $primary = null;
+    $secondary = null;
+    if ($active) {
+        $primary = in_array($active['key'], ['crop', 'planting'], true)
+            ? ['href' => $active['href'], 'label' => vayuma_fd_tr('fd_setup_cta_crops', $lang)]
+            : ['href' => $active['href'], 'label' => $active['cta']];
+        $listingOpen = false;
+        foreach ($steps as $s) if ($s['key'] === 'listing' && !$s['done']) $listingOpen = true;
+        if ($active['key'] === 'listing') {
+            if ($farmId > 0) $secondary = ['href' => $cropsHref, 'label' => vayuma_fd_tr('fd_setup_cta_crops', $lang)];
+        } elseif ($listingOpen && $crops) {
+            $secondary = ['href' => $sellHref, 'label' => vayuma_fd_tr('fd_setup_cta_sell', $lang)];
+        } elseif (!in_array($active['key'], ['crop', 'planting'], true) && $farmId > 0) {
+            $secondary = ['href' => $cropsHref, 'label' => vayuma_fd_tr('fd_setup_cta_crops', $lang)];
+        }
+    }
+    return [
+        'steps' => $steps, 'done' => $done, 'total' => count($steps), 'open' => $active !== null,
+        'active' => $active, 'primary' => $primary, 'secondary' => $secondary, 'missing_planting' => $missing,
+        'farm_id' => $farmId,
+    ];
+}
+
+/** Next-step keys the open setup card already covers (never shown twice). */
+function vayuma_fd_setup_skip_keys(array $state): array
+{
+    if (empty($state['open'])) return [];
+    $keys = [];
+    foreach ($state['steps'] as $s) if (!$s['done']) $keys[] = $s['key'];
+    return $keys;
+}
+
+function vayuma_fd_render_setup(array $state, ?string $lang = null): string
+{
+    if (empty($state['open']) || empty($state['steps'])) return '';
+    $h = 'vayuma_fd_h';
+    $pct = $state['total'] > 0 ? (int)round($state['done'] / $state['total'] * 100) : 0;
+    $html = '<section class="fd-card fd-setup" id="fd-setup" data-fd-setup data-done="' . (int)$state['done'] . '" data-total="' . (int)$state['total'] . '" aria-labelledby="fd-setup-title">'
+        . '<header class="fd-row fd-card__head"><div class="fd-row__text"><h2 id="fd-setup-title">' . $h(vayuma_fd_tr('fd_setup_title', $lang)) . '</h2>'
+        . '<p class="fd-card__sub fd-wrap">' . $h(vayuma_fd_tr('fd_setup_next', $lang, (string)$state['active']['label'])) . '</p></div>'
+        . '<span class="fd-row__action fd-setup__count tnum" aria-hidden="true">' . (int)$state['done'] . '/' . (int)$state['total'] . '</span></header>'
+        . '<div class="fd-progress"><div class="fd-progress__meta"><span class="fd-progress__label">' . $h(vayuma_fd_tr('fd_setup_count', $lang, (int)$state['done'], (int)$state['total'])) . '</span>'
+        . '<span class="fd-progress__pct tnum" aria-hidden="true">' . $pct . '%</span></div>'
+        . '<div class="fd-setup__bar" role="progressbar" aria-valuemin="0" aria-valuemax="' . (int)$state['total'] . '" aria-valuenow="' . (int)$state['done'] . '" aria-valuetext="' . $h(vayuma_fd_tr('fd_setup_count', $lang, (int)$state['done'], (int)$state['total']) . ' · ' . vayuma_fd_tr('fd_setup_pct_label', $lang, $pct)) . '"><span style="width:' . $pct . '%"></span></div></div>'
+        . '<ol class="fd-setup__steps">';
+    foreach ($state['steps'] as $s) {
+        $isActive = $state['active'] && $s['key'] === $state['active']['key'];
+        $html .= '<li class="fd-setup__step' . ($s['done'] ? ' is-done' : '') . ($isActive ? ' is-active' : '') . '" data-step="' . $h($s['key']) . '">'
+            . '<span class="fd-setup__dot" aria-hidden="true">' . ($s['done'] ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : '') . '</span>'
+            . '<span class="fd-setup__label fd-wrap">' . $h($s['label']) . '<span class="vy-sr"> — ' . $h(vayuma_fd_tr($s['done'] ? 'fd_setup_done' : 'fd_setup_todo', $lang)) . '</span></span></li>';
+    }
+    $html .= '</ol><div class="fd-card__actions">';
+    if ($state['primary']) $html .= '<a class="va-btn va-btn--primary va-btn--sm" data-fd-primary href="' . $h($state['primary']['href']) . '">' . $h($state['primary']['label']) . vayuma_fd_arrow() . '</a>';
+    if ($state['secondary']) $html .= '<a class="va-btn va-btn--outline va-btn--sm" data-fd-secondary href="' . $h($state['secondary']['href']) . '">' . $h($state['secondary']['label']) . '</a>';
+    return $html . '</div></section>';
+}
+
+/* ------------------------------------------------- Today & Next 7 Days */
+
+/**
+ * Timeline model (PURE). $in:
+ *   activities  calendar rows (id, title, scheduled_date, effective_status,
+ *               activity_category, priority, farm_name),
+ *   today       'Y-m-d' (Africa/Nairobi),
+ *   exclude_ids activity ids the daily checklist already lists,
+ *   missing_planting crop rows without a planting date (one prompt total),
+ *   planting_prompt  bool — false when the setup card already asks for it,
+ *   farm_id     int.
+ * Returns ['overdue' => rows, 'days' => [date => rows], 'planting' => ?array,
+ * 'count' => int].
+ */
+function vayuma_fd_timeline(array $in, ?string $lang = null): array
+{
+    $today = (string)($in['today'] ?? date('Y-m-d'));
+    $last = date('Y-m-d', strtotime($today . ' +' . VAYUMA_FD_TIMELINE_DAYS . ' days'));
+    $exclude = array_map('intval', (array)($in['exclude_ids'] ?? []));
+    $farmId = max(0, (int)($in['farm_id'] ?? 0));
+    $overdue = [];
+    $days = [];
+    $seen = [];
+    foreach ((array)($in['activities'] ?? []) as $row) {
+        if (!is_array($row)) continue;
+        $id = (int)($row['id'] ?? 0);
+        if ($id > 0 && (in_array($id, $exclude, true) || isset($seen[$id]))) continue;
+        $date = vayuma_fd_valid_date($row['scheduled_date'] ?? null); // '0000-00-00' / NULL never schedule
+        if ($date === null) continue;
+        $status = (string)($row['effective_status'] ?? $row['status'] ?? 'scheduled');
+        if (in_array($status, ['completed', 'skipped', 'cancelled'], true)) continue;
+        if ($id > 0) $seen[$id] = true;
+        if ($date < $today || $status === 'overdue') { $overdue[] = $row; continue; }
+        if ($date > $last) continue;
+        $days[$date][] = $row;
+    }
+    ksort($days);
+    usort($overdue, static fn($a, $b) => strcmp((string)$a['scheduled_date'], (string)$b['scheduled_date']));
+
+    $planting = null;
+    $missing = array_values((array)($in['missing_planting'] ?? []));
+    if ($missing && !empty($in['planting_prompt'])) {
+        $planting = [
+            'count' => count($missing),
+            'text' => count($missing) === 1
+                ? vayuma_fd_tr('fd_tl_planting_1', $lang, mb_substr((string)($missing[0]['crop_name'] ?? ''), 0, 60))
+                : vayuma_fd_tr('fd_tl_planting_n', $lang, count($missing)),
+            'href' => 'crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId : ''),
+        ];
+    }
+    $count = count($overdue);
+    foreach ($days as $rows) $count += count($rows);
+    return ['today' => $today, 'overdue' => $overdue, 'days' => $days, 'planting' => $planting, 'count' => $count, 'farm_id' => $farmId];
+}
+
+function vayuma_fd_status_chip(string $status, ?string $lang = null): string
+{
+    $known = ['overdue', 'due_today', 'due_soon', 'scheduled', 'rescheduled'];
+    $key = in_array($status, $known, true) ? $status : 'scheduled';
+    $class = $key === 'overdue' ? 'fc-chip--overdue' : ($key === 'due_today' ? 'fc-status--scheduled' : 'fc-status--upcoming');
+    return '<span class="fc-chip ' . $class . '">' . vayuma_fd_h(vayuma_fd_tr('fd_tl_status_' . $key, $lang)) . '</span>';
+}
+
+function vayuma_fd_timeline_row(array $row, ?string $lang = null, ?callable $categoryLabel = null): string
+{
+    $h = 'vayuma_fd_h';
+    $date = substr((string)$row['scheduled_date'], 0, 10);
+    $status = (string)($row['effective_status'] ?? 'scheduled');
+    $meta = [];
+    $category = (string)($row['activity_category'] ?? '');
+    if ($category !== '') $meta[] = $categoryLabel ? (string)$categoryLabel($category) : ucfirst(str_replace('_', ' ', $category));
+    if (!empty($row['farm_name'])) $meta[] = vayuma_display_label((string)$row['farm_name']);
+    if ((int)($row['priority'] ?? 0) === 1) $meta[] = vayuma_fd_tr('fd_tl_high', $lang);
+    $meta = array_values(array_filter($meta, static fn($m) => $m !== ''));
+    return '<li><a class="va-agenda--row fd-tl__row' . ($status === 'overdue' ? ' is-overdue' : '') . '" href="calendar.php?view=day&amp;date=' . $h($date) . '">'
+        . '<span class="va-agenda--body"><strong>' . $h(mb_substr((string)($row['title'] ?? ''), 0, 140)) . '</strong>'
+        . ($meta ? '<span class="va-text-xs va-text-muted">' . $h(implode(' · ', $meta)) . '</span>' : '') . '</span>'
+        . vayuma_fd_status_chip($status, $lang) . '</a></li>';
+}
+
+/**
+ * The merged timeline. $planHtml is the interactive daily checklist (may be
+ * ''); when it is missing, today's calendar rows are listed instead.
+ */
+function vayuma_fd_render_timeline(array $tl, string $planHtml = '', ?string $lang = null, ?callable $categoryLabel = null): string
+{
+    $h = 'vayuma_fd_h';
+    $today = (string)$tl['today'];
+    $html = '<section class="fd-card fd-tl" id="fd-timeline" data-fd-timeline aria-labelledby="fd-tl-title">'
+        . '<header class="fd-card__head"><div><h2 id="fd-tl-title">' . $h(vayuma_fd_tr('fd_tl_title', $lang)) . '</h2>'
+        . '<p class="fd-card__sub">' . $h(vayuma_fd_tr('fd_tl_sub', $lang)) . '</p></div>'
+        . '<a class="fd-card__more" href="calendar.php">' . $h(vayuma_fd_tr('fd_tl_open_calendar', $lang)) . vayuma_fd_arrow() . '</a></header>';
+
+    if ($tl['planting']) {
+        $html .= '<p class="fd-tl__prompt" data-fd-planting><span>' . $h($tl['planting']['text']) . '</span>'
+            . '<a href="' . $h($tl['planting']['href']) . '">' . $h(vayuma_fd_tr('fd_tl_planting_cta', $lang)) . vayuma_fd_arrow() . '</a></p>';
+    }
+
+    if ($tl['overdue']) {
+        $html .= '<div class="fd-tl__day is-overdue"><h3 class="fd-tl__date">' . $h(vayuma_fd_tr('fd_tl_overdue', $lang)) . ' <span class="tnum">' . count($tl['overdue']) . '</span></h3><ul class="va-agenda fd-tl__list">';
+        foreach (array_slice($tl['overdue'], 0, VAYUMA_FD_ROWS_PER_DAY) as $row) $html .= vayuma_fd_timeline_row($row, $lang, $categoryLabel);
+        if (count($tl['overdue']) > VAYUMA_FD_ROWS_PER_DAY) {
+            $html .= '<li class="fd-tl__more"><a href="calendar.php?filter=overdue#fc-overdue-h">' . $h(vayuma_fd_tr('fd_tl_more', $lang, count($tl['overdue']) - VAYUMA_FD_ROWS_PER_DAY)) . '</a></li>';
+        }
+        $html .= '</ul></div>';
+    }
+
+    // Today: the checklist (calendar + weather + crop stages) or today's rows.
+    $todayRows = $tl['days'][$today] ?? [];
+    if ($planHtml !== '') {
+        $html .= '<div class="fd-tl__day is-today" data-fd-today>' . $planHtml;
+        if ($todayRows) {
+            $html .= '<ul class="va-agenda fd-tl__list">';
+            foreach ($todayRows as $row) $html .= vayuma_fd_timeline_row($row, $lang, $categoryLabel);
+            $html .= '</ul>';
+        }
+        $html .= '</div>';
+    } else {
+        $html .= '<div class="fd-tl__day is-today" data-fd-today><h3 class="fd-tl__date">' . $h(vayuma_fd_tr('fd_tl_today', $lang)) . '</h3>';
+        if ($todayRows) {
+            $html .= '<ul class="va-agenda fd-tl__list">';
+            foreach ($todayRows as $row) $html .= vayuma_fd_timeline_row($row, $lang, $categoryLabel);
+            $html .= '</ul>';
+        } else {
+            $html .= '<p class="fd-tl__none">' . $h(vayuma_fd_tr('fd_tl_today_none', $lang)) . '</p>';
+        }
+        $html .= '</div>';
+    }
+
+    $later = array_filter($tl['days'], static fn($k) => $k > $today, ARRAY_FILTER_USE_KEY);
+    foreach ($later as $date => $rows) {
+        $html .= '<div class="fd-tl__day" data-fd-day="' . $h($date) . '"><h3 class="fd-tl__date">' . $h(vayuma_fd_date_label((string)$date, $today, $lang)) . '</h3><ul class="va-agenda fd-tl__list">';
+        foreach (array_slice($rows, 0, VAYUMA_FD_ROWS_PER_DAY) as $row) $html .= vayuma_fd_timeline_row($row, $lang, $categoryLabel);
+        if (count($rows) > VAYUMA_FD_ROWS_PER_DAY) {
+            $html .= '<li class="fd-tl__more"><a href="calendar.php?view=day&amp;date=' . $h($date) . '">' . $h(vayuma_fd_tr('fd_tl_more', $lang, count($rows) - VAYUMA_FD_ROWS_PER_DAY)) . '</a></li>';
+        }
+        $html .= '</ul></div>';
+    }
+    if (!$later) {
+        $html .= '<p class="fd-tl__empty" data-fd-empty>' . $h(vayuma_fd_tr('fd_tl_empty', $lang))
+            . ' <a href="calendar.php?focus=plan#fc-enterprises-h">' . $h(vayuma_fd_tr('fd_tl_plan', $lang)) . vayuma_fd_arrow() . '</a></p>';
+    }
+    return $html . '</section>';
+}
+
+/* ------------------------------------------------------- Marketplace */
+
+/**
+ * 'unavailable' (both counts unknown), 'zero' (no listings and no buyer
+ * requests) or 'active'.
+ */
+function vayuma_fd_market_mode(array $summary): string
+{
+    $listings = $summary['listings'] ?? null;
+    $requests = $summary['requests'] ?? null;
+    if ($listings === null && $requests === null) return 'unavailable';
+    if ((int)$listings === 0 && (int)$requests === 0) return 'zero';
+    return 'active';
+}
+
+/** Categories with at least one listing (zero-count cards are never shown). */
+function vayuma_fd_listed_categories(array $categoryStats): array
+{
+    return array_values(array_filter($categoryStats, static fn($c) => is_array($c) && (int)($c['listing_count'] ?? 0) > 0));
+}
+
+function vayuma_fd_render_market_empty(string $mode, ?string $lang = null): string
+{
+    $h = 'vayuma_fd_h';
+    $title = $mode === 'unavailable' ? vayuma_fd_tr('fd_mk_title', $lang) : vayuma_fd_tr('fd_mk_empty_title', $lang);
+    $body = $mode === 'unavailable' ? vayuma_fd_tr('fd_mk_unavailable', $lang) : vayuma_fd_tr('fd_mk_empty_body', $lang);
+    return '<section class="fd-card fd-market fd-market--empty" id="fd-market" data-fd-market="' . $h($mode) . '" aria-labelledby="fd-market-title">'
+        . '<div class="fd-market__icon" aria-hidden="true">' . vayuma_fd_sprite('marketplace') . '</div>'
+        . '<div class="fd-market__body"><h2 id="fd-market-title">' . $h($title) . '</h2><p>' . $h($body) . '</p>'
+        . '<div class="fd-card__actions"><a class="va-btn va-btn--primary va-btn--sm" href="add_produce.php">' . $h(vayuma_fd_tr('fd_mk_sell', $lang)) . '</a>'
+        . '<a class="va-btn va-btn--outline va-btn--sm" href="market_connect.php">' . $h(vayuma_fd_tr('fd_mk_browse', $lang)) . '</a></div></div></section>';
+}
+
+function vayuma_fd_render_categories(array $categoryStats, ?string $lang = null): string
+{
+    $listed = vayuma_fd_listed_categories($categoryStats);
+    if (!$listed) return '';
+    $h = 'vayuma_fd_h';
+    $html = '<div class="fd-cats"><h3 class="fd-cats__title">' . $h(vayuma_fd_tr('fd_mk_by_category', $lang)) . '</h3><ul class="fd-cats__list">';
+    foreach ($listed as $cat) {
+        $color = preg_match('/^#[0-9a-fA-F]{3,8}$/', (string)($cat['color_hex'] ?? '')) ? (string)$cat['color_hex'] : '#10B981';
+        $html .= '<li><a href="market_connect.php?category_id=' . (int)$cat['id'] . '"><span class="fd-cats__dot" style="background:' . $h($color) . '" aria-hidden="true"></span>'
+            . '<span>' . $h(vayuma_display_label((string)($cat['name'] ?? ''))) . '</span><span class="fd-cats__n tnum">' . $h(vayuma_fd_tr('fd_mk_category_n', $lang, (int)$cat['listing_count'])) . '</span></a></li>';
+    }
+    return $html . '</ul></div>';
+}
+
+/* ----------------------------------------- VAYUMA TRIX AI Support state */
+
+/**
+ * Availability card. $enabled is checked at render time by the caller
+ * (vayuma_dp_ai_available(): the external AI service is configured and on).
+ */
+function vayuma_fd_render_ai(bool $enabled, ?string $lang = null): string
+{
+    $h = 'vayuma_fd_h';
+    $html = '<section class="fd-card fd-ai farmer-services-note' . ($enabled ? ' is-on' : ' is-off') . '" id="fd-ai" data-fd-ai="' . ($enabled ? 'on' : 'off') . '" aria-labelledby="fd-ai-title">'
+        . '<h2 id="fd-ai-title">' . $h(vayuma_fd_tr('fd_ai_title', $lang)) . '</h2>';
+    if ($enabled) {
+        $html .= '<p>' . $h(vayuma_fd_tr('fd_ai_on', $lang)) . '</p>'
+            . '<a class="va-btn va-btn--primary va-btn--sm" data-fd-ai-launch href="feature_access.php?feature=ai">' . $h(vayuma_fd_tr('fd_ai_launch', $lang)) . vayuma_fd_arrow() . '</a>';
+    } else {
+        $html .= '<p class="fd-ai__off" role="status">' . $h(vayuma_fd_tr('fd_ai_off', $lang)) . '</p>'
+            . '<a class="fd-card__more" href="help_support.php">' . $h(vayuma_fd_tr('fd_ai_help', $lang)) . vayuma_fd_arrow() . '</a>';
+    }
+    return $html . '<p class="fd-ai__note">' . $h(vayuma_fd_tr('fd_ai_channels', $lang)) . '</p></section>';
+}
+
+/* ------------------------------------------------------- Quick actions */
+
+/** Compare links without HTML escaping or a trailing slash. */
+function vayuma_fd_href_key(string $href): string
+{
+    return rtrim(html_entity_decode(trim($href), ENT_QUOTES, 'UTF-8'), '/');
+}
+
+/**
+ * At most VAYUMA_FD_MAX_QUICK actions ([icon, label, href]) in priority order,
+ * dropping any link that the hero, header or a card already shows ($taken).
+ */
+function vayuma_fd_quick_actions(array $candidates, array $taken, int $max = VAYUMA_FD_MAX_QUICK): array
+{
+    $max = max(0, min(VAYUMA_FD_MAX_QUICK, $max));
+    $used = [];
+    foreach ($taken as $href) $used[vayuma_fd_href_key((string)$href)] = true;
+    $out = [];
+    foreach ($candidates as $action) {
+        if (!is_array($action) || count($action) < 3) continue;
+        $key = vayuma_fd_href_key((string)$action[2]);
+        if ($key === '' || isset($used[$key])) continue;
+        $used[$key] = true;
+        $out[] = [(string)$action[0], (string)$action[1], (string)$action[2]];
+        if (count($out) >= $max) break;
+    }
+    return $out;
+}
+
+/** The farmer dashboard's candidate list (labels in en / sw). */
+function vayuma_fd_quick_candidates(int $farmId, ?string $lang = null): array
+{
+    $list = [];
+    if ($farmId > 0) $list[] = ['calendar-days', vayuma_fd_tr('fd_qa_record', $lang), 'calendar.php#fc-add-h'];
+    if ($farmId > 0) $list[] = ['soil', vayuma_fd_tr('fd_qa_update_farm', $lang), 'farm_edit.php?id=' . $farmId];
+    $list[] = ['orders', vayuma_fd_tr('fd_qa_orders', $lang), 'seller_orders.php'];
+    $list[] = ['tag', vayuma_fd_tr('fd_qa_listings', $lang), 'my_produce.php'];
+    $list[] = ['agricultural-services', vayuma_fd_tr('fd_qa_services', $lang), 'services.php'];
+    $list[] = ['help', vayuma_fd_tr('fd_qa_help', $lang), 'help_support.php'];
+    $list[] = ['target', vayuma_fd_tr('fd_qa_insights', $lang), 'intelligence.php'];
+    $list[] = ['ai', vayuma_fd_tr('fd_qa_ai_prefs', $lang), 'ai_preferences.php'];
+    $list[] = ['bell', vayuma_fd_tr('fd_qa_notifications', $lang), 'notifications.php'];
+    $list[] = ['subscription', vayuma_fd_tr('fd_qa_subscription', $lang), 'subscription.php'];
+    $list[] = ['crops', vayuma_fd_tr('fd_qa_add_farm', $lang), 'farm_setup.php?step=identity&intent=new'];
+    $list[] = ['dashboard', vayuma_fd_tr('fd_qa_my_farms', $lang), 'my_farms.php'];
+    $list[] = ['maize', vayuma_fd_tr('fd_qa_crops', $lang), 'crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId : '')];
+    return $list;
+}
+
+function vayuma_fd_render_quick(array $actions, ?string $lang = null): string
+{
+    if (!$actions) return '';
+    $h = 'vayuma_fd_h';
+    $html = '<section class="fw-section fd-quick" id="fd-quick" data-fd-quick="' . count($actions) . '"><div class="fw-section--head"><div><h2>' . $h(vayuma_fd_tr('fd_qa_title', $lang)) . '</h2></div></div><div class="fw-quick">';
+    foreach ($actions as [$icon, $label, $href]) {
+        $html .= '<a href="' . $h($href) . '">' . vayuma_fd_sprite($icon) . ' ' . $h($label) . '</a>';
+    }
+    return $html . '</div></section>';
+}
