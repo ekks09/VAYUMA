@@ -9,6 +9,6 @@ $categoryLinkSw = function_exists('vayuma_lang_is_sw') ? vayuma_lang_is_sw() : i
 $personalLinkLabel = $categoryLinkSw ? 'Badili taarifa binafsi' : 'Edit personal details';
 $categoryLinkLabel = $categoryLinkSw ? 'Chagua aina ya akaunti' : 'Select account category';
 ?>
-<a class="<?= $categoryLinkClass ?> va-category-link" href="role.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg><span><?= htmlspecialchars($categoryLinkLabel, ENT_QUOTES, 'UTF-8') ?></span></a>
-<a class="<?= $categoryLinkClass ?> va-personal-details-link" href="<?= htmlspecialchars($categoryProfileUrl, ENT_QUOTES, 'UTF-8') ?>"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg><span><?= htmlspecialchars($personalLinkLabel, ENT_QUOTES, 'UTF-8') ?></span></a>
+<a class="<?= $categoryLinkClass ?> va-category-link" href="role.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg><span><?= htmlspecialchars($categoryLinkLabel, ENT_QUOTES, 'UTF-8') ?></span></a>
+<a class="<?= $categoryLinkClass ?> va-personal-details-link" href="<?= htmlspecialchars($categoryProfileUrl, ENT_QUOTES, 'UTF-8') ?>"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg><span><?= htmlspecialchars($personalLinkLabel, ENT_QUOTES, 'UTF-8') ?></span></a>
 <?php unset($categoryLinkSw, $categoryLinkClass, $categoryLinkLabel, $categoryLinkStyle, $categoryLinkDashboard, $categoryProfileUrl, $personalLinkLabel); ?>

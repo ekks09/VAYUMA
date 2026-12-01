@@ -75,7 +75,7 @@ $auth = $data['authorization'] ?? null;
 <?php vayuma_payment_navigation('my_orders.php', 'My Orders'); ?>
 <div class="wrap">
     <div class="va-profile-card">
-        <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Complete Paystack Payment</h1>
+        <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Complete Paystack Payment</h1>
         <p>Order #<?= $orderId ?> · Paystack channel: <strong><?= strtoupper($channel) ?></strong></p>
         <div class="amount">KSh <?= number_format((float)$display['amount'], 2) ?></div>
         <div class="va-profile-label">Paystack reference</div>

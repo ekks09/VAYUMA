@@ -76,14 +76,43 @@ function vayuma_reserve_ai_request($conn, int $userId, bool $healed = false): bo
         $date=gmdate('Y-m-d');
         $insert=$conn->prepare('INSERT INTO ai_daily_usage (user_id, usage_date, request_count) VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE user_id=user_id');
         if (!$insert) return vayuma_ai_usage_missing_table($conn, (int)($conn->errno ?? 0), $userId, $healed);
-        $insert->bind_param('is',$userId,$date); $ok=$insert->execute(); $insert->close(); if (!$ok) return false;
+        $insert->bind_param('is',$userId,$date); $ok=$insert->execute(); $insert->close();
+        if (!$ok) return vayuma_ai_usage_schema_fallback((int)($conn->errno ?? 0), $userId);
         $update=$conn->prepare('UPDATE ai_daily_usage SET request_count=request_count+1 WHERE user_id=? AND usage_date=? AND request_count<10000');
-        if (!$update) return false;
+        if (!$update) return vayuma_ai_usage_schema_fallback((int)($conn->errno ?? 0), $userId);
         $update->bind_param('is',$userId,$date); $ok=$update->execute(); $allowed=$ok && $update->affected_rows===1; $update->close(); return $allowed;
     } catch (Throwable $e) {
         if ((int)$e->getCode() === 1146) return vayuma_ai_usage_missing_table($conn, 1146, $userId, $healed);
-        error_log('VAYUMA TRIX AI usage check unavailable.'); return false;
+        return vayuma_ai_usage_schema_fallback((int)$e->getCode(), $userId);
     }
+}
+
+/**
+ * The usage table exists but cannot be written for a schema/permission
+ * reason (e.g. 1452 foreign key to users, 1142 INSERT denied, 1054 unknown
+ * column, TiDB 8xxx). That used to block every AI feature with "usage
+ * control is unavailable". Use the bounded per-session daily cap instead.
+ * Connection-level failures (server gone, timeouts) and unknown codes still
+ * fail closed.
+ */
+function vayuma_ai_usage_schema_fallback(int $errno, int $userId): bool
+{
+    $schemaErrors = [1005, 1036, 1044, 1045, 1054, 1062, 1064, 1142, 1143, 1216, 1217, 1364, 1366, 1451, 1452, 1690, 3819];
+    if (!in_array($errno, $schemaErrors, true) && !($errno >= 8000 && $errno < 9000)) {
+        error_log('VAYUMA TRIX AI usage check unavailable (MySQL ' . $errno . ').');
+        return false;
+    }
+    error_log('VAYUMA TRIX AI usage table not writable (MySQL ' . $errno . '); using the per-session cap.');
+    return vayuma_ai_usage_session_cap();
+}
+
+/** Per-session daily cap used only when the shared counter cannot be written. */
+function vayuma_ai_usage_session_cap(): bool
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) return false;
+    $key = 'vayuma_ai_usage_' . gmdate('Ymd');
+    $_SESSION[$key] = (int)($_SESSION[$key] ?? 0) + 1;
+    return $_SESSION[$key] <= VAYUMA_AI_SESSION_DAILY_CAP;
 }
 
 /**
@@ -103,10 +132,7 @@ function vayuma_ai_usage_missing_table($conn, int $errno, int $userId, bool $hea
         } catch (Throwable $ignored) { /* no CREATE privilege: use the session cap */ }
     }
     error_log('VAYUMA TRIX AI usage table missing; using the per-session cap. Run database/migrations/identity_and_onboarding.sql.');
-    if (session_status() !== PHP_SESSION_ACTIVE) return false;
-    $key = 'vayuma_ai_usage_' . gmdate('Ymd');
-    $_SESSION[$key] = (int)($_SESSION[$key] ?? 0) + 1;
-    return $_SESSION[$key] <= VAYUMA_AI_SESSION_DAILY_CAP;
+    return vayuma_ai_usage_session_cap();
 }
 if (!defined('VAYUMA_AI_SESSION_DAILY_CAP')) define('VAYUMA_AI_SESSION_DAILY_CAP', 200);
 

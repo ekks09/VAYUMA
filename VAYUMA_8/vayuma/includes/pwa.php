@@ -67,9 +67,9 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <script src="frontend/js/user-menu.js?v=1" defer></script>
 <script src="frontend/js/feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
-<script src="frontend/js/dashboard-sidebar-icons.js?v=2" defer></script>
+<script src="frontend/js/dashboard-sidebar-icons.js?v=3" defer></script>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=4">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=7">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=8">
 <script src="assets/js/vayuma-motion.js?v=1" defer></script>
 <script src="frontend/js/page-loader.js?v=1" defer></script>
 <?php
@@ -79,6 +79,6 @@ if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) &&
 ?>
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 <meta name="vayuma-ui-lang" content="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="frontend/css/ai-chat.css?v=12">
+<link rel="stylesheet" href="frontend/css/ai-chat.css?v=13">
 <script src="frontend/js/ai-chat.js?v=14" defer></script>
 <?php endif; ?>

@@ -40,7 +40,7 @@ $platformHomeUrl = vayuma_platform_home_route();
     <div class="va-topbar--actions">
       <button class="va-mobile-menu-btn" aria-label="Open menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
       <button class="va-theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
-        <svg class="va-icon" width="18" height="18"><use href="frontend/images/icons.svg?v=20261201#va-icon-weather"/></svg>
+        <svg class="va-icon" width="18" height="18"><use href="frontend/images/icons.svg?v=20261202#va-icon-weather"/></svg>
       </button>
       <?php
       $accountProfileUrl = vayuma_role_route((string)$userRole, 'profile') ?? 'profile_setup.php';

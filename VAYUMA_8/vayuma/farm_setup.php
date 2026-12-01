@@ -199,7 +199,7 @@ $todayIso = date('Y-m-d');
 
     <?php if ($flash !== ''): ?><div class="fs-flash" role="alert"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
     <?php if ($step !== 'review' && ($farmErr = $err('farm'))): ?><div class="fs-flash" role="alert"><?= $h($farmErr) ?></div><?php endif; ?>
-    <?php if ($saved): ?><div class="fs-saved" role="status">Saved <svg class="va-icon" width="12" height="12" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg></div><?php endif; ?>
+    <?php if ($saved): ?><div class="fs-saved" role="status">Saved <svg class="va-icon" width="12" height="12" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></div><?php endif; ?>
 
     <?php if ($step !== 'welcome'): ?>
     <nav class="fs-steps" aria-label="Setup progress">
@@ -231,14 +231,14 @@ $todayIso = date('Y-m-d');
         </ul>
 
         <div class="fs-checklist" aria-label="Your setup checklist">
-            <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg></span> Account created</div>
+            <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></span> Account created</div>
             <?php if ($idRecorded === true): ?>
-                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg></span> National ID recorded</div>
+                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></span> National ID recorded</div>
             <?php elseif ($idRecorded === false): ?>
                 <a class="fs-chip fs-chip--todo" href="profile_setup.php">Add your National ID <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             <?php endif; ?>
             <?php if ($progress['review_done']): ?>
-                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg></span> Farm details complete</div>
+                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></span> Farm details complete</div>
             <?php elseif ($progress['identity_done']): ?>
                 <div class="fs-chip fs-chip--todo">Farm details in progress</div>
             <?php else: ?>

@@ -191,11 +191,15 @@ $apiKey = trim((string)($config['api_key'] ?? ''));
 $model = trim((string)($config['model'] ?? ''));
 // VAYUMA_AI_EXTERNAL_ENABLED=0 switches AI off; unset means on when NVIDIA_API_KEY is set (lib/ai/enabled.php).
 require_once __DIR__ . '/lib/ai/enabled.php';
-if (!vayuma_ai_external_enabled() || $apiKey === '' || $model === '') respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is not available right now. Please try again later.']);
-if (!preg_match('/^[a-zA-Z0-9_.\/-]{1,150}$/D', $model) || preg_match('/[\r\n]/', $apiKey)) respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is not available right now. Please try again later.']);
+if (!vayuma_ai_external_enabled() || $apiKey === '' || $model === '' || !preg_match('/^[a-zA-Z0-9_.\/-]{1,150}$/D', $model) || preg_match('/[\r\n]/', $apiKey)) {
+    // Short reference only (never the key): AI-OFF = switched off by
+    // VAYUMA_AI_EXTERNAL_ENABLED, AI-KEY = NVIDIA_API_KEY missing/invalid on the server.
+    $vyOffRef = stripos(vayuma_ai_off_reason(), 'VAYUMA_AI_EXTERNAL_ENABLED') !== false ? 'AI-OFF' : 'AI-KEY';
+    respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is not available right now (ref ' . $vyOffRef . '). Please try again later.','error_code'=>'not_configured','ref'=>$vyOffRef,'retryable'=>false]);
+}
 require_once __DIR__.'/includes/nvidia_advisor.php';
-try { $vayumaDbReadinessProbe = true; require_once __DIR__.'/config/db.php'; if (!isset($conn) || !$conn) throw new RuntimeException(); } catch (Throwable $ignored) { respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is temporarily unavailable. Please try again later.']); }
-if (!vayuma_reserve_ai_request($conn, (int)$_SESSION['user_id'])) respond(503,['success'=>false,'error'=>'AI daily limit reached or usage control is unavailable. Please try again later.']);
+try { $vayumaDbReadinessProbe = true; require_once __DIR__.'/config/db.php'; if (!isset($conn) || !$conn) throw new RuntimeException(); } catch (Throwable $ignored) { error_log('VAYUMA AI chat: database connection unavailable.'); respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is temporarily unavailable (ref AI-DB). Please try again later.','ref'=>'AI-DB']); }
+if (!vayuma_reserve_ai_request($conn, (int)$_SESSION['user_id'])) respond(503,['success'=>false,'error'=>'AI daily limit reached or usage control is unavailable (ref AI-QUOTA). Please try again later.','ref'=>'AI-QUOTA']);
 // Use only the signed-in session role; never trust a role supplied by the client.
 $sessionRole = is_string($_SESSION['role'] ?? null) ? $_SESSION['role'] : '';
 require_once __DIR__ . '/includes/ai_navigation.php';
@@ -412,6 +416,9 @@ if (!$chatResult['ok'] || !is_string($chatResult['text']) || $chatResult['text']
     error_log('VAYUMA AI chat unavailable. Status: ' . $chatResult['status'] . ' code: ' . (string)($chatResult['error_code'] ?? ''));
     $failStatus = (string)$chatResult['status'];
     $sw = $language !== 'en';
+    // Short member-visible reference so support can tell causes apart, e.g.
+    // AI-HTTP_401 (key rejected), AI-HTTP_404 (model not available to this key).
+    $failRef = 'AI-' . strtoupper(preg_replace('/[^a-z0-9_]/i', '', (string)($chatResult['error_code'] ?? '') ?: $failStatus));
     if ($failStatus === 'timeout') {
         $failMessage = $sw ? 'VAYUMA TRIX AI imechukua muda mrefu kujibu. Tafadhali jaribu tena.' : 'VAYUMA TRIX AI took too long to answer. Please try again.';
     } elseif ($failStatus === 'circuit_open' || ($chatResult['error_code'] ?? '') === 'http_429') {
@@ -421,7 +428,8 @@ if (!$chatResult['ok'] || !is_string($chatResult['text']) || $chatResult['text']
     } else {
         $failMessage = $sw ? 'VAYUMA TRIX AI haikuweza kujibu wakati huu. Tafadhali jaribu tena.' : 'VAYUMA TRIX AI could not answer this time. Please try again.';
     }
-    respond($failStatus === 'timeout' ? 504 : 503, ['success'=>false,'error'=>$failMessage,'retryable'=>$failStatus !== 'not_configured','error_code'=>$failStatus === 'timeout' ? 'timeout' : 'unavailable','message_id'=>$messageId]);
+    $failMessage .= ' (ref ' . $failRef . ')';
+    respond($failStatus === 'timeout' ? 504 : 503, ['success'=>false,'error'=>$failMessage,'ref'=>$failRef,'retryable'=>$failStatus !== 'not_configured','error_code'=>$failStatus === 'timeout' ? 'timeout' : 'unavailable','message_id'=>$messageId]);
 }
 $answer = $chatResult['text'];
 respond(200,['success'=>true,'answer'=>$answer,'language'=>$language,'mode'=>'ai_support','context_used'=>$contextUsed,'navigation_links'=>$navigationLinks,'status'=>'ok','reply'=>$answer,'message_id'=>$messageId,'vision_status'=>$vayumaVisionStatus,'attachments_used'=>count($attachedImages)+count($attachedDocuments),'attachments_missing'=>$attachmentsMissing]);

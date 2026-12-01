@@ -36,7 +36,7 @@ if (!function_exists('vayuma_workspace_summary_card')) {
     function vayuma_workspace_summary_card(string $icon, string $label, string $value, string $href, string $sub = ''): string
     {
         $out = '<a class="va-ws-card" href="' . vayuma_ws_h($href) . '">'
-            . '<span class="va-ws-card--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-' . vayuma_ws_h($icon) . '"/></svg></span>'
+            . '<span class="va-ws-card--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . vayuma_ws_h($icon) . '"/></svg></span>'
             . '<span class="va-ws-card--body"><strong>' . vayuma_ws_h($value) . '</strong>'
             . '<span class="va-ws-card--label">' . vayuma_ws_h($label) . '</span>';
         if ($sub !== '') {
@@ -64,7 +64,7 @@ if (!function_exists('vayuma_workspace_quick_actions')) {
         if (!$actions) return '';
         $out = '<div class="fw-quick va-ws-quick">';
         foreach ($actions as [$icon, $label, $href]) {
-            $out .= '<a href="' . vayuma_ws_h($href) . '"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-'
+            $out .= '<a href="' . vayuma_ws_h($href) . '"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-'
                 . vayuma_ws_h($icon) . '"/></svg> ' . vayuma_ws_h($label) . '</a>';
         }
         return $out . '</div>';

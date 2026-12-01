@@ -91,7 +91,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <div class="fw-svcgrid">
             <?php foreach ($available as [$name, $icon, $desc, $href]): ?>
             <article class="fw-svc">
-              <span class="fw-svc--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-<?= htmlspecialchars($icon, ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
+              <span class="fw-svc--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= htmlspecialchars($icon, ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
               <h3><?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></h3>
               <p><?= htmlspecialchars($desc, ENT_QUOTES, 'UTF-8') ?></p>
               <a class="va-btn va-btn--outline va-btn--sm" href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>">Open <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>

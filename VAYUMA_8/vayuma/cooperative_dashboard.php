@@ -116,7 +116,7 @@ try {
         href="cooperative_dashboard.php"
         class="va-dash-sidebar--nav-item va-dash-sidebar--nav-item--active"
     >
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dashboard"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg></span>
         Dashboard
     </a>
 
@@ -127,31 +127,31 @@ try {
 
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Member management is not available yet">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></span>
         Members <small>Planned</small>
     </span>
 
 
     <a class="va-dash-sidebar--nav-item" href="my_produce.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></span>
         Produce
     </a>
 
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Cooperative inventory is not available yet">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg></span>
         Inventory <small>Planned</small>
     </span>
 
 
     <a class="va-dash-sidebar--nav-item" href="market_connect.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg></span>
         Market Connect
     </a>
 
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Cooperative transport coordination is not available yet">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-transport"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg></span>
         Transport <small>Planned</small>
     </span>
 
@@ -162,19 +162,19 @@ try {
 
 
     <a class="va-dash-sidebar--nav-item" href="climate.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-weather"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-weather"/></svg></span>
         Climate Guidance
     </a>
 
 
     <a class="va-dash-sidebar--nav-item" href="feature_access.php?feature=ai">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg></span>
         VAYUMA TRIX AI
     </a>
 
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Cooperative reporting is not available yet">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></span>
         Reports <small>Planned</small>
     </span>
 
@@ -185,7 +185,7 @@ try {
 
 
     <a class="va-dash-sidebar--nav-item" href="cooperative_profile.php?from=cooperative_dashboard.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg></span>
         My Profile
     </a>
 
@@ -196,9 +196,9 @@ try {
     <?php vayuma_language_selector(); ?>
 
     <div class="va-sidebar--bottom" aria-label="Account utilities">
-      <a class="va-dash-sidebar--nav-item" href="subscription.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-subscription"/></svg> <span>Subscription</span></a>
+      <a class="va-dash-sidebar--nav-item" href="subscription.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-subscription"/></svg> <span>Subscription</span></a>
       <a class="va-dash-sidebar--nav-item" href="auth/logout.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-logout"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-logout"/></svg></span>
         Logout
     </a>
     </div>
@@ -216,7 +216,7 @@ try {
 
 
         <div class="va-dash-search">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> &nbsp; Search VAYUMA · Planned
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> &nbsp; Search VAYUMA · Planned
         </div>
 
 
@@ -279,7 +279,7 @@ try {
             <div class="va-dash-feature">
 
                 <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>
                 </div>
 
                 <div>
@@ -300,7 +300,7 @@ try {
             <div class="va-dash-feature">
 
                 <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>
                 </div>
 
                 <div>
@@ -321,7 +321,7 @@ try {
             <div class="va-dash-feature">
 
                 <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg>
                 </div>
 
                 <div>
@@ -342,7 +342,7 @@ try {
             <div class="va-dash-feature">
 
                 <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-transport"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg>
                 </div>
 
                 <div>
@@ -363,7 +363,7 @@ try {
             <div class="va-dash-feature">
 
                 <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>
                 </div>
 
                 <div>
@@ -408,35 +408,35 @@ try {
 
 
             <span class="va-dash-action" aria-disabled="true" title="Member management is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> &nbsp; Manage Members
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> &nbsp; Manage Members
                 <small>Planned</small>
             </span>
 
 
             <a class="va-dash-action" href="add_produce.php">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> &nbsp; Add Produce
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> &nbsp; Add Produce
             </a>
 
 
             <a class="va-dash-action" href="market_connect.php">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg> &nbsp; Find Buyers
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> &nbsp; Find Buyers
             </a>
 
 
             <span class="va-dash-action" aria-disabled="true" title="Transport coordination is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-transport"/></svg> &nbsp; Arrange Transport
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg> &nbsp; Arrange Transport
                 <small>Planned</small>
             </span>
 
 
             <span class="va-dash-action" aria-disabled="true" title="Cooperative reporting is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> &nbsp; View Reports
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> &nbsp; View Reports
                 <small>Planned</small>
             </span>
 
 
             <a class="va-dash-action" href="feature_access.php?feature=ai">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg> &nbsp; Ask VAYUMA TRIX AI
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg> &nbsp; Ask VAYUMA TRIX AI
             </a>
 
 

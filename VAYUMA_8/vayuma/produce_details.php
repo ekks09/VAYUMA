@@ -64,13 +64,13 @@ $navLinks = [
         <?php foreach ($navLinks as $label => $href): ?>
           <?php $isActive = ($activePage === $href); ?>
           <a href="<?= htmlspecialchars($href) ?>" class="va-nav-item<?= $isActive ? ' va-nav-item--active' : '' ?>" <?= $isActive ? 'aria-current="page"' : '' ?>>
-            <span class="va-nav-icon"><?= $label === 'Dashboard' ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dashboard"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg>' ?></span>
+            <span class="va-nav-icon"><?= $label === 'Dashboard' ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg>' ?></span>
             <span><?= htmlspecialchars($label) ?></span>
           </a>
         <?php endforeach; ?>
       </nav>
       <div class="va-sidebar--bottom">
-        <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261201#va-icon-logout"/></svg>Logout</a>
+        <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-logout"/></svg>Logout</a>
       </div>
     </aside>
     <?php endif; ?>
@@ -148,7 +148,7 @@ $navLinks = [
         </div>
 
         <div class="va-card va-card--p va-mb-6" style="background:#ecfdf5;border-color:#d1fae5;">
-          <h3 class="va-font-semibold va-text-success va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Farmer Information</h3>
+          <h3 class="va-font-semibold va-text-success va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Farmer Information</h3>
           <div class="va-text-sm va-text-secondary va-mb-1">
             <strong>Name:</strong> <?= h($produce['farmer_name'] ?? 'Farmer') ?>
           </div>
@@ -167,7 +167,7 @@ $navLinks = [
 
         <?php if ($currentUserId > 0 && $canPlaceOrder && (int)$produce['farmer_id'] !== $currentUserId && $produce['status'] === 'available'): ?>
         <div class="va-card va-card--p va-mb-6" id="request-produce" style="background:#f8fafc;border-color:#e2e8f0;">
-          <h3 class="va-font-semibold va-text-primary va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg> Request This Produce</h3>
+          <h3 class="va-font-semibold va-text-primary va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Request This Produce</h3>
           <p class="va-text-muted va-text-sm va-mb-3">Enter the quantity you need. Your request will be sent to the farmer for confirmation.</p>
           <form action="place_order.php" method="POST" class="va-d-flex va-gap-3 va-wrap va-mb-4">
             <?= vayuma_csrf_field() ?>

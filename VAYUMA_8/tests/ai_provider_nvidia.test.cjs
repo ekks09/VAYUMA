@@ -80,7 +80,10 @@ test('timeouts are not retried; 5xx retried once; 429 and 4xx never',()=>{
   x=complete(OMNI,'chat',chatPayload,[{http:502,body:{}},ok('second try')]);assert.equal(x.res.ok,true);assert.equal(x.sent.length,2);
   x=complete(OMNI,'chat',chatPayload,[{http:503,body:{}},{http:503,body:{}},ok('never')]);assert.equal(x.res.status,'provider_error');assert.equal(x.sent.length,2);
   x=complete(OMNI,'chat',chatPayload,[{http:429,body:{}},ok('never')]);assert.equal(x.res.error_code,'http_429');assert.equal(x.sent.length,1);
-  x=complete(OMNI,'chat',chatPayload,[{http:400,body:{error:'bad'}},ok('never')]);assert.equal(x.res.error_code,'http_400');assert.equal(x.sent.length,1);
+  // With the fallback switched off, a 4xx is final (never retried as-is).
+  x=complete(OMNI,'chat',chatPayload,[{http:400,body:{error:'bad'}},ok('never')],{NVIDIA_FALLBACK_MODEL:'0'});assert.equal(x.res.error_code,'http_400');assert.equal(x.sent.length,1);
+  // 401 (key rejected) never switches model.
+  x=complete(OMNI,'chat',chatPayload,[{http:401,body:{detail:'Authentication failed'}},ok('never')]);assert.equal(x.res.error_code,'http_401');assert.equal(x.sent.length,1);
   x=complete(OMNI,'chat',chatPayload,[{errno:7},ok('reconnected')]);assert.equal(x.res.ok,true);assert.equal(x.sent.length,2);
 });
 
@@ -103,9 +106,18 @@ test('one AI switch: unset flag + key = on, 0 = off, odd values and missing key 
   assert.equal(JSON.parse(run(code,{...base,VAYUMA_AI_EXTERNAL_ENABLED:''})),true);
   assert.equal(JSON.parse(run(code,{...base,VAYUMA_AI_EXTERNAL_ENABLED:'1'})),true);
   assert.equal(JSON.parse(run(code,{...base,VAYUMA_AI_EXTERNAL_ENABLED:'0'})),false);
-  assert.equal(JSON.parse(run(code,{...base,VAYUMA_AI_EXTERNAL_ENABLED:'yes'})),false);
+  // Common dashboard spellings work; only explicit "off" words disable AI.
+  for(const v of ['yes','true','TRUE','on',' 1 ','"1"'])assert.equal(JSON.parse(run(code,{...base,VAYUMA_AI_EXTERNAL_ENABLED:v})),true,v);
+  for(const v of ['false','no','off','OFF'])assert.equal(JSON.parse(run(code,{...base,VAYUMA_AI_EXTERNAL_ENABLED:v})),false,v);
   assert.equal(JSON.parse(run(code,{VAYUMA_AI_EXTERNAL_ENABLED:'1',NVIDIA_API_KEY:'',NVIDIA_MODEL:OMNI})),false);
-  assert.equal(JSON.parse(run(code,{...base,NVIDIA_MODEL:'bad model; rm'})),false);
+  // A bad NVIDIA_MODEL falls back to the default model instead of switching AI off.
+  assert.equal(JSON.parse(run(code,{...base,NVIDIA_MODEL:'bad model; rm'})),true);
+  const cfg=f=>JSON.parse(run(`echo json_encode((require ${JSON.stringify(path.join(root,'config/ai.php'))}));`,f));
+  assert.equal(cfg({NVIDIA_MODEL:'bad model; rm'}).model,OMNI);
+  // Pasted quotes / spaces / "Bearer " are cleaned; the key never keeps them.
+  const c=cfg({NVIDIA_API_KEY:'  "Bearer nvapi-abc123"\n',NVIDIA_MODEL:"'meta/llama-3.3-70b-instruct' "});
+  assert.equal(c.api_key,'nvapi-abc123');assert.equal(c.model,'meta/llama-3.3-70b-instruct');
+  assert.equal(cfg({}).fallback_model,'meta/llama-3.3-70b-instruct');assert.equal(cfg({NVIDIA_FALLBACK_MODEL:'0'}).fallback_model,'');
   // Default model when NVIDIA_MODEL is unset.
   assert.equal(JSON.parse(run(`echo json_encode((require ${JSON.stringify(path.join(root,'config/ai.php'))})['model']);`,{NVIDIA_MODEL:''})),OMNI);
   for(const f of ['lib/farm_daily_plan.php','lib/ai_suggestion_service.php','lib/ai_advisor.php','intelligence.php','includes/recommendations_drawer.php','ai_chat_api.php']){
@@ -138,10 +150,28 @@ test('missing ai_daily_usage table self-heals or falls back to a session cap; ot
     $out['cap_first']=$caps[0]; $out['cap_200']=$caps[199]; $out['cap_201']=$caps[200]; $out['other']=vayuma_reserve_ai_request(new Other(),7);
     echo json_encode($out);`;
   assert.deepEqual(JSON.parse(run(code)),{healed:true,created:true,cap_first:true,cap_200:true,cap_201:false,other:false});
+  // Schema/permission errors on an existing table (FK 1452, INSERT denied 1142) use the session cap instead of blocking AI.
+  const fk=`require ${JSON.stringify(helper)};
+    class Fk { public $errno=0; function prepare($q){ throw new mysqli_sql_exception('Cannot add or update a child row',1452); } }
+    session_start(); $o=[]; for($i=0;$i<201;$i++) $o[]=vayuma_reserve_ai_request(new Fk(),7); echo json_encode([$o[0],$o[199],$o[200]]);`;
+  assert.deepEqual(JSON.parse(run(fk)),[true,true,false]);
 });
 
 test('legacy NVIDIA helper strips reasoning and budgets omni thinking',()=>{
   const helper=path.join(root,'includes/nvidia_advisor.php');
   const r=JSON.parse(run(`require ${JSON.stringify(helper)}; echo json_encode([vayuma_nvidia_answer(['choices'=>[['finish_reason'=>'stop','message'=>['content'=>'<think>SECRET</think>Mulch now.']]]]),vayuma_nvidia_answer(['choices'=>[['finish_reason'=>'stop','message'=>['content'=>'<think>SECRET']]]]),vayuma_nvidia_payload('${OMNI}','q','en','')]);`));
   assert.equal(r[0],'Mulch now.');assert.equal(r[1],null);assert.equal(r[2].stream,false);assert.equal(r[2].reasoning_budget,512);assert.equal(r[2].max_tokens,2048);
+});
+
+test('model rejected (400/404): one text-only retry with the fallback model, photos described not sent',()=>{
+  for(const http of [400,404]){
+    const {res,sent}=complete(OMNI,'chat',chatPayload,[{http,body:{detail:'Function not found for account'}},ok('Answer from fallback')]);
+    assert.equal(res.ok,true);assert.equal(res.text,'Answer from fallback');assert.equal(sent.length,2);
+    assert.equal(sent[0].body.model,OMNI);assert.equal(sent[1].body.model,'meta/llama-3.3-70b-instruct');
+    assert.equal(sent[1].body.reasoning_budget,undefined);assert.equal(sent[1].body.stream,false);
+    assert.equal(typeof sent[1].body.messages[1].content,'string');assert.match(sent[1].body.messages[1].content,/What is wrong with this leaf\?[\s\S]*photo/);
+  }
+  // Fallback is used once only; vision_interpret never falls back.
+  let x=complete(OMNI,'chat',chatPayload,[{http:404,body:{}},{http:404,body:{}},ok('never')]);assert.equal(x.res.ok,false);assert.equal(x.sent.length,2);
+  x=complete(OMNI,'vision_interpret',chatPayload,[{http:404,body:{}},ok('never')],{NVIDIA_VISION_MODEL:OMNI});assert.equal(x.sent.length,1);
 });

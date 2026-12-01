@@ -25,7 +25,7 @@ if (!function_exists('vayuma_empty_state')) {
             $cta = '<a class="va-btn va-btn--outline va-btn--sm" href="' . $hd($ctaHref) . '">' . $hd($ctaLabel) . '</a>';
         }
         return '<section class="va-empty">'
-            . '<svg class="va-icon" width="34" height="34" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-' . $hd($icon) . '"/></svg>'
+            . '<svg class="va-icon" width="34" height="34" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . $hd($icon) . '"/></svg>'
             . '<h3>' . $hd($title) . '</h3>'
             . '<p>' . $hd($why) . '</p>'
             . $cta

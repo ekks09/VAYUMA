@@ -213,7 +213,7 @@ $other_roles = [
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="role" value="farmer">
                     <button type="submit" class="farmer-hero-card">
-                        <span class="farmer-hero-icon" aria-hidden="true"><svg class="va-icon" width="26" height="26"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></span>
+                        <span class="farmer-hero-icon" aria-hidden="true"><svg class="va-icon" width="26" height="26"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></span>
                         <span class="farmer-hero-copy">
                             <h2><?= $hasCurrentRole && $currentRole !== 'farmer' ? 'Switch to a farmer account' : htmlspecialchars(t('role_farmer_question'), ENT_QUOTES, 'UTF-8') ?></h2>
                             <p>Plan, grow, monitor and sell your produce. Set-up takes about a minute: your name, National ID number, phone number, county, farm size and what you grow. No documents or uploads needed.</p>

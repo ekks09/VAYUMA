@@ -34,11 +34,11 @@ $vyNcTone = (string)$vyNcCounts['tone'];
 $vyNcH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 ?>
 <a class="vy-bell vy-bell--<?= $vyNcH($vyNcTone) ?><?= $vyNcPage === 'notifications.php' ? ' is-current' : '' ?>" href="notifications.php" data-vy-bell aria-label="<?= $vyNcH(vayuma_nc_bell_label($vyNcCounts)) ?>"<?= $vyNcPage === 'notifications.php' ? ' aria-current="page"' : '' ?>>
-  <svg class="vy-bell__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+  <svg class="vy-bell__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.8v2.2"/><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.8 2.2H4.2z"/><path d="M9.8 21a2.3 2.3 0 0 0 4.4 0"/></svg>
   <span class="vy-bell__badge" data-vy-bell-badge<?= $vyNcTotal > 0 ? '' : ' hidden' ?>><?= $vyNcTotal > 9 ? '9+' : (int)$vyNcTotal ?></span>
 </a>
 <?php if (!defined('VAYUMA_NC_ASSETS')): define('VAYUMA_NC_ASSETS', true); ?>
-<link rel="stylesheet" href="assets/css/notification-center.css?v=2">
+<link rel="stylesheet" href="assets/css/notification-center.css?v=3">
 <script type="application/json" id="vyNcConfig"><?= json_encode([
     'endpoint' => 'api/notification_center.php',
     'centre' => 'notifications.php',
@@ -61,5 +61,5 @@ $vyNcH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         'dismissed' => vayuma_nc_tr('nc_dismissed_ok'),
     ],
 ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
-<script src="assets/js/notification-center.js?v=1" defer></script>
+<script src="assets/js/notification-center.js?v=2" defer></script>
 <?php endif; ?>
