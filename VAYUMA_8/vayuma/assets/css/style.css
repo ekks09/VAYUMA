@@ -2872,10 +2872,30 @@ body {
     gap: 12px;
 }
 
-.password-help {
-    color: #7a8880;
-    font-size: 0.7rem;
-    text-align: right;
+/* "Forgot password?" sits under the password box, right-aligned, on every
+   screen size (it used to share the label row and stack between the label
+   and the input on phones). */
+.login-forgot {
+    display: flex;
+    justify-content: flex-end;
+    margin: 6px 0 0;
+}
+
+.login-forgot .password-help {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 0;
+    color: #087d42;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    text-underline-offset: 3px;
+}
+
+.login-forgot .password-help:hover,
+.login-forgot .password-help:focus-visible {
+    text-decoration: underline;
 }
 
 .password-toggle:focus-visible,
@@ -2990,9 +3010,6 @@ body {
         gap: 4px;
     }
 
-    .password-help {
-        text-align: left;
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {

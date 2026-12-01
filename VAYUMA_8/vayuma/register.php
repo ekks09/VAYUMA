@@ -88,7 +88,7 @@ if (vayuma_lang_is_sw()) {
 
                 <div class="brand-message">
 
-                    <span><svg class="va-icon" width="24" height="24"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></span>
+                    <span><svg class="va-icon" width="24" height="24"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></span>
 
                     <p>
                         <?= htmlspecialchars(t('register_brand_message'), ENT_QUOTES, 'UTF-8') ?>

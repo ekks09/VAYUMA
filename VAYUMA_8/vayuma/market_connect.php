@@ -144,7 +144,7 @@ $navLinks = [
             <h1 class="va-section--title">Fresh Produce Marketplace</h1>
             <p class="va-section--sub">Discover agricultural products directly from farmers on the VAYUMA ecosystem.</p>
           </div>
-          <a href="add_produce.php" class="va-btn va-btn--primary"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Add Produce</a>
+          <a href="add_produce.php" class="va-btn va-btn--primary"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Add Produce</a>
         </div>
       </div>
       <?php else: ?>
@@ -160,7 +160,7 @@ $navLinks = [
         <div class="va-stat-card">
           <div class="va-stat-card--header">
             <div><div class="va-stat-card--label">Available Listings</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></div>
+            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></div>
           </div>
           <div class="va-stat-card--value"><?= number_format($totalListings) ?></div>
           <div class="va-stat-card--sub">produce listings</div>
@@ -168,7 +168,7 @@ $navLinks = [
         <div class="va-stat-card">
           <div class="va-stat-card--header">
             <div><div class="va-stat-card--label">Produce Categories</div></div>
-            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></div>
+            <div class="va-stat-card--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></div>
           </div>
           <div class="va-stat-card--value"><?= number_format($totalCategories) ?></div>
           <div class="va-stat-card--sub">categories</div>
@@ -176,7 +176,7 @@ $navLinks = [
       </div>
 
       <div class="va-card va-card--p va-mb-6">
-        <h2 class="va-section--title"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-marketplace"/></svg> Search VAYUMA Market</h2>
+        <h2 class="va-section--title"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg> Search VAYUMA Market</h2>
         <form method="GET" action="market_connect.php" class="va-d-flex va-gap-2 va-wrap va-mb-4">
           <input type="text" name="search" placeholder="Search maize, beans, tomatoes, location..." value="<?= vayuma_market_h($search) ?>" class="va-input va-w-full" style="max-width:260px;">
           <input type="text" name="location" placeholder="Location" value="<?= vayuma_market_h($location) ?>" class="va-input va-text-sm" style="max-width:140px;">
@@ -263,7 +263,7 @@ $navLinks = [
                 <div style="width:100%;height:200px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);">
                   <?php
                   $cat = strtolower($product['category'] ?? '');
-                  echo strpos($cat, 'vegetable') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-vegetables"/></svg>' : (strpos($cat, 'fruit') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-apple"/></svg>' : (strpos($cat, 'livestock') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-cattle"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>'));
+                  echo strpos($cat, 'vegetable') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-vegetables"/></svg>' : (strpos($cat, 'fruit') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-apple"/></svg>' : (strpos($cat, 'livestock') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-cattle"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>'));
                   ?>
                 </div>
               <?php endif; ?>
@@ -306,7 +306,7 @@ $navLinks = [
             <?php endwhile; ?>
           <?php else: ?>
             <div class="va-empty">
-              <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></div>
+              <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></div>
               <div class="va-empty--title">No produce available yet</div>
               <div class="va-empty--desc">
                 <?php if ($search !== '' || $categoryId > 0): ?>

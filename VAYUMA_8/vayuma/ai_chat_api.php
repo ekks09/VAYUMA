@@ -189,7 +189,9 @@ if (($data['share_soil'] ?? false) === true) {
 $config = require __DIR__ . '/config/ai.php';
 $apiKey = trim((string)($config['api_key'] ?? ''));
 $model = trim((string)($config['model'] ?? ''));
-if (getenv('VAYUMA_AI_EXTERNAL_ENABLED') !== '1' || $apiKey === '' || $model === '') respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is not available right now. Please try again later.']);
+// VAYUMA_AI_EXTERNAL_ENABLED=0 switches AI off; unset means on when NVIDIA_API_KEY is set (lib/ai/enabled.php).
+require_once __DIR__ . '/lib/ai/enabled.php';
+if (!vayuma_ai_external_enabled() || $apiKey === '' || $model === '') respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is not available right now. Please try again later.']);
 if (!preg_match('/^[a-zA-Z0-9_.\/-]{1,150}$/D', $model) || preg_match('/[\r\n]/', $apiKey)) respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is not available right now. Please try again later.']);
 require_once __DIR__.'/includes/nvidia_advisor.php';
 try { $vayumaDbReadinessProbe = true; require_once __DIR__.'/config/db.php'; if (!isset($conn) || !$conn) throw new RuntimeException(); } catch (Throwable $ignored) { respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is temporarily unavailable. Please try again later.']); }
@@ -296,9 +298,10 @@ $attachmentsMissing = 0;
 foreach ($vayumaAttachments as $att) {
     $attPath = __DIR__ . '/uploads/ai/' . $att['file'];
     if ($att['kind'] === 'image') {
-        $bytes = is_file($attPath) ? @file_get_contents($attPath) : false;
-        if ($bytes === false || $bytes === '' || strlen($bytes) > VAYUMA_AI_MAX_UPLOAD_BYTES) { $attachmentsMissing++; continue; }
-        $attachedImages[] = ['name' => $att['name'], 'url' => 'data:' . $att['mime'] . ';base64,' . base64_encode($bytes)];
+        // GD-compressed JPEG data URL (data:image/jpeg;base64,…) placed in messages[i].content.
+        $dataUrl = vayuma_ai_image_data_url($attPath, $att['mime']);
+        if ($dataUrl === null) { $attachmentsMissing++; continue; }
+        $attachedImages[] = ['name' => $att['name'], 'url' => $dataUrl];
     } else {
         $docText = is_file($attPath . '.txt') ? @file_get_contents($attPath . '.txt') : false;
         if (($docText === false || trim($docText) === '') && is_file($attPath)) $docText = vayuma_ai_extract_text($attPath, $att['mime']);
@@ -405,8 +408,20 @@ if ($chatResult === null) {
     $chatResult = $runChat($buildUserContent(false, $note));
 }
 if (!$chatResult['ok'] || !is_string($chatResult['text']) || $chatResult['text'] === '') {
-    error_log('VAYUMA AI chat unavailable. Status: ' . $chatResult['status']);
-    respond(503,['success'=>false,'error'=>'VAYUMA TRIX AI is temporarily unavailable. Please try again later.']);
+    // Internal detail stays in the log (status/code only, never prompt or reply).
+    error_log('VAYUMA AI chat unavailable. Status: ' . $chatResult['status'] . ' code: ' . (string)($chatResult['error_code'] ?? ''));
+    $failStatus = (string)$chatResult['status'];
+    $sw = $language !== 'en';
+    if ($failStatus === 'timeout') {
+        $failMessage = $sw ? 'VAYUMA TRIX AI imechukua muda mrefu kujibu. Tafadhali jaribu tena.' : 'VAYUMA TRIX AI took too long to answer. Please try again.';
+    } elseif ($failStatus === 'circuit_open' || ($chatResult['error_code'] ?? '') === 'http_429') {
+        $failMessage = $sw ? 'VAYUMA TRIX AI ina shughuli nyingi sasa hivi. Tafadhali jaribu tena baada ya dakika moja.' : 'VAYUMA TRIX AI is busy right now. Please try again in a minute.';
+    } elseif ($failStatus === 'not_configured') {
+        $failMessage = $sw ? 'VAYUMA TRIX AI haipatikani kwa sasa.' : 'VAYUMA TRIX AI is not available right now.';
+    } else {
+        $failMessage = $sw ? 'VAYUMA TRIX AI haikuweza kujibu wakati huu. Tafadhali jaribu tena.' : 'VAYUMA TRIX AI could not answer this time. Please try again.';
+    }
+    respond($failStatus === 'timeout' ? 504 : 503, ['success'=>false,'error'=>$failMessage,'retryable'=>$failStatus !== 'not_configured','error_code'=>$failStatus === 'timeout' ? 'timeout' : 'unavailable','message_id'=>$messageId]);
 }
 $answer = $chatResult['text'];
 respond(200,['success'=>true,'answer'=>$answer,'language'=>$language,'mode'=>'ai_support','context_used'=>$contextUsed,'navigation_links'=>$navigationLinks,'status'=>'ok','reply'=>$answer,'message_id'=>$messageId,'vision_status'=>$vayumaVisionStatus,'attachments_used'=>count($attachedImages)+count($attachedDocuments),'attachments_missing'=>$attachmentsMissing]);

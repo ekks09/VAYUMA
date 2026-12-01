@@ -71,7 +71,8 @@ try {
 } catch (Throwable $e) {
     error_log('VAYUMA agronomic consent lookup unavailable: ' . $e->getMessage());
 }
-$aiEnabled = getenv('VAYUMA_AI_EXTERNAL_ENABLED') === '1';
+require_once __DIR__ . '/lib/ai/enabled.php';
+$aiEnabled = vayuma_ai_external_enabled();
 
 $flash = (string)($_SESSION['intel_flash'] ?? '');
 $flashError = (string)($_SESSION['intel_flash_error'] ?? '');

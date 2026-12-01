@@ -205,7 +205,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           </form>
           <?php endif; ?>
           <a class="m-header--action" href="notifications.php" aria-label="Notifications<?= $unread ? ', ' . (int)$unread . ' unread' : '' ?>" title="Notifications">
-            <svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-bell"/></svg>
+            <svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-bell"/></svg>
             <?php if (!empty($unread)): ?><span class="m-header--badge"><?= (int)$unread ?></span><?php endif; ?>
           </a>
           <a class="va-btn va-btn--outline va-btn--sm" href="farm_setup.php?step=identity&intent=new">+ Add another farm</a>
@@ -218,6 +218,25 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           <a class="vy-quick__item" href="weather.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/></svg></span><span>Weather</span></a>
         </nav>
       </header>
+
+      <?php /* ---- Today hub: date strip + calendar drawer, weather places and
+         forecast, "How to read this weather" (lib/today_hub.php). Cache-only
+         render; never asks for GPS; the browser refreshes after paint. ---- */
+      $todayHubHtml = '';
+      if (!$dbFailed) {
+          try {
+              require_once __DIR__ . '/lib/today_hub.php';
+              $todayHubHtml = vayuma_td_render_hub(vayuma_td_hub_state($conn, $userId, $current_language ?? null, ['csrf' => (string)$_SESSION['vayuma_csrf_token']]));
+          } catch (Throwable $e) {
+              error_log('VAYUMA today hub unavailable: ' . get_class($e));
+              $todayHubHtml = '';
+          }
+      }
+      if ($todayHubHtml !== ''): ?>
+      <link rel="stylesheet" href="assets/css/today-hub.css?v=1">
+      <?= $todayHubHtml ?>
+      <script src="assets/js/today-hub.js?v=1" defer></script>
+      <?php endif; ?>
 
       <?php /* ---- Farm setup just finished (auth/save_farm_step.php review) ---- */
       if (($_GET['setup'] ?? '') === 'done' && !$dbFailed && $farms): ?>
@@ -298,7 +317,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
             <ul class="fw-checklist">
               <?php foreach ($completeness['items'] as $item): ?>
               <li class="<?= $item['done'] ? 'is-done' : 'is-todo' ?>">
-                <span class="fw-dot" aria-hidden="true"><?= $item['done'] ? '<svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg>' : '!' ?></span>
+                <span class="fw-dot" aria-hidden="true"><?= $item['done'] ? '<svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>' : '!' ?></span>
                 <span><?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?></span>
                 <?php if (!$item['done']): ?><a href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>">Complete <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><?php endif; ?>
               </li>
@@ -344,7 +363,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
             <?php $shown = 0; foreach ($crops as $c): if ($shown >= 6) break; $shown++; ?>
             <?php $cropStatus = vayuma_crop_display_status($c); ?>
             <div class="fw-ent">
-              <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-<?= htmlspecialchars(vayuma_enterprise_icon((string)$c['crop_name'], (string)$c['crop_category']), ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
+              <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-<?= htmlspecialchars(vayuma_enterprise_icon((string)$c['crop_name'], (string)$c['crop_category']), ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
               <div class="fw-ent--body">
                 <strong><?= htmlspecialchars((string)$c['crop_name'], ENT_QUOTES, 'UTF-8') ?></strong>
                 <span>
@@ -615,7 +634,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <?php if ($recentNotifications): ?>
           <?php foreach ($recentNotifications as $rn): ?>
           <a class="m-priorities--row" href="notifications.php">
-            <span class="m-priorities--num <?= empty($rn['read_at']) ? 'is-due' : 'is-upcoming' ?>"><svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-bell"/></svg></span>
+            <span class="m-priorities--num <?= empty($rn['read_at']) ? 'is-due' : 'is-upcoming' ?>"><svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-bell"/></svg></span>
             <span><strong><?= h(mb_substr((string)$rn['title'], 0, 70)) ?></strong><span><?= h(mb_substr((string)$rn['body'], 0, 110)) ?><?= mb_strlen((string)$rn['body']) > 110 ? '…' : '' ?></span></span>
           </a>
           <?php endforeach; ?>
@@ -656,15 +675,15 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <section class="fw-section">
           <div class="fw-section--head"><div><h2>Quick actions</h2></div></div>
           <div class="fw-quick">
-            <a href="farm_setup.php?step=identity&intent=new"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Add a farm</a>
-            <a href="my_farms.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-dashboard"/></svg> View my farms</a>
-            <?php if ($farmId > 0): ?><a href="farm_edit.php?id=<?= $farmId ?>"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-soil"/></svg> Update farm details</a><?php endif; ?>
-            <a href="crops_enterprises.php<?= $farmId > 0 ? '?farm_id=' . $farmId : '' ?>"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-maize"/></svg> Manage crops &amp; enterprises</a>
-            <a href="services.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-agricultural-services"/></svg> Explore agricultural services</a>
-            <?php if ($farmId > 0): ?><a href="crops_enterprises.php?farm_id=<?= $farmId ?>&add=1"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-maize"/></svg> Register a crop</a><?php endif; ?>
-            <?php if ($farmId > 0): ?><a href="calendar.php#fc-add-h"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-calendar-days"/></svg> Record farm activity</a><?php endif; ?>
-            <a href="notifications.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-bell"/></svg> Notifications</a>
-            <a href="help_support.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-help"/></svg> Help &amp; support</a>
+            <a href="farm_setup.php?step=identity&intent=new"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Add a farm</a>
+            <a href="my_farms.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-dashboard"/></svg> View my farms</a>
+            <?php if ($farmId > 0): ?><a href="farm_edit.php?id=<?= $farmId ?>"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-soil"/></svg> Update farm details</a><?php endif; ?>
+            <a href="crops_enterprises.php<?= $farmId > 0 ? '?farm_id=' . $farmId : '' ?>"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-maize"/></svg> Manage crops &amp; enterprises</a>
+            <a href="services.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-agricultural-services"/></svg> Explore agricultural services</a>
+            <?php if ($farmId > 0): ?><a href="crops_enterprises.php?farm_id=<?= $farmId ?>&add=1"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-maize"/></svg> Register a crop</a><?php endif; ?>
+            <?php if ($farmId > 0): ?><a href="calendar.php#fc-add-h"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-calendar-days"/></svg> Record farm activity</a><?php endif; ?>
+            <a href="notifications.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-bell"/></svg> Notifications</a>
+            <a href="help_support.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-help"/></svg> Help &amp; support</a>
           </div>
         </section>
 

@@ -107,7 +107,7 @@ try {
         href="finance_dashboard.php"
         class="va-dash-sidebar--nav-item va-dash-sidebar--nav-item--active"
     >
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-dashboard"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dashboard"/></svg></span>
         Dashboard
     </a>
 
@@ -118,31 +118,31 @@ try {
 
 
     <a class="va-dash-sidebar--nav-item" href="stakeholder_directory.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></span>
         Partner Directory
     </a>
 
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Loan request management is not available yet">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-bank"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-bank"/></svg></span>
         Loan Requests <small>Planned</small>
     </span>
 
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Financing management is not available yet">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-money"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-money"/></svg></span>
         Financing <small>Planned</small>
     </span>
 
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Insurance management is not available yet">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg></span>
         Insurance <small>Planned</small>
     </span>
 
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Financing portfolio is not available yet">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg></span>
         Portfolio <small>Planned</small>
     </span>
 
@@ -153,7 +153,7 @@ try {
 
 
     <a class="va-dash-sidebar--nav-item" href="stakeholder_directory.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></span>
         Partner Directory
     </a>
 
@@ -165,7 +165,7 @@ try {
 
 
     <a class="va-dash-sidebar--nav-item" href="feature_access.php?feature=ai">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-ai"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg></span>
         VAYUMA TRIX AI
     </a>
 
@@ -176,7 +176,7 @@ try {
 
 
     <a class="va-dash-sidebar--nav-item" href="finance_profile.php?from=finance_dashboard.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-profile"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg></span>
         My Profile
     </a>
 
@@ -187,9 +187,9 @@ try {
     <?php vayuma_language_selector(); ?>
 
     <div class="va-sidebar--bottom" aria-label="Account utilities">
-      <a class="va-dash-sidebar--nav-item" href="subscription.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-subscription"/></svg> <span>Subscription</span></a>
+      <a class="va-dash-sidebar--nav-item" href="subscription.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-subscription"/></svg> <span>Subscription</span></a>
       <a class="va-dash-sidebar--nav-item" href="auth/logout.php">
-        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-logout"/></svg></span>
+        <span class="va-dash-sidebar--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-logout"/></svg></span>
         Logout
     </a>
     </div>
@@ -207,7 +207,7 @@ try {
 
 
         <div class="va-dash-search">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> &nbsp; Search VAYUMA · Planned
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> &nbsp; Search VAYUMA · Planned
         </div>
 
 
@@ -270,7 +270,7 @@ try {
             <div class="service">
 
                 <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>
                 </div>
 
                 <div>
@@ -292,7 +292,7 @@ try {
             <div class="service">
 
                 <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-bank"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-bank"/></svg>
                 </div>
 
                 <div>
@@ -314,7 +314,7 @@ try {
             <div class="service">
 
                 <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>
                 </div>
 
                 <div>
@@ -336,7 +336,7 @@ try {
             <div class="service">
 
                 <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>
                 </div>
 
                 <div>
@@ -358,7 +358,7 @@ try {
             <div class="service">
 
                 <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg>
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>
                 </div>
 
                 <div>
@@ -408,36 +408,36 @@ try {
 
 
             <a class="va-dash-action" href="stakeholder_directory.php">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> &nbsp; Browse Partner Directory
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> &nbsp; Browse Partner Directory
             </a>
 
 
             <span class="va-dash-action" aria-disabled="true" title="Loan request management is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-bank"/></svg> &nbsp; Review Loan Requests
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-bank"/></svg> &nbsp; Review Loan Requests
                 <small>Planned</small>
             </span>
 
 
             <span class="va-dash-action" aria-disabled="true" title="Financing management is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-money"/></svg> &nbsp; Manage Financing
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-money"/></svg> &nbsp; Manage Financing
                 <small>Planned</small>
             </span>
 
 
             <span class="va-dash-action" aria-disabled="true" title="Insurance management is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> &nbsp; Manage Insurance
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> &nbsp; Manage Insurance
                 <small>Planned</small>
             </span>
 
 
             <span class="va-dash-action" aria-disabled="true" title="Finance reports are not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> &nbsp; View Reports
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> &nbsp; View Reports
                 <small>Planned</small>
             </span>
 
 
             <a class="va-dash-action" href="feature_access.php?feature=ai">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-ai"/></svg> &nbsp; Ask VAYUMA TRIX AI
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg> &nbsp; Ask VAYUMA TRIX AI
             </a>
 
 

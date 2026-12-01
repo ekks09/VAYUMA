@@ -58,12 +58,13 @@ $recsCropsByFarm = [];
 foreach ($recsFarms as $recsFarm) {
     $recsCropsByFarm[(int)$recsFarm['id']] = function_exists('vayuma_farm_crops') ? (vayuma_farm_crops($conn, (int)$recsFarm['id']) ?? []) : [];
 }
-$recsAiEnabled = getenv('VAYUMA_AI_EXTERNAL_ENABLED') === '1';
+require_once __DIR__ . '/../lib/ai/enabled.php';
+$recsAiEnabled = vayuma_ai_external_enabled();
 $recsReturn = basename($_SERVER['PHP_SELF']) . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '');
 ?>
 <a href="calendar.php?recs=1#va-recs-section" class="va-recs-fab" data-recs-open
    aria-label="Open suggestions<?= $recsPendingCount ? ', ' . $recsPendingCount . ' pending' : '' ?>">
-  <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-ai"/></svg>
+  <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg>
   <span class="va-recs-fab--label">Suggestions</span>
   <?php if ($recsPendingCount): ?><span class="va-recs-badge"><?= (int)$recsPendingCount ?></span><?php endif; ?>
 </a>
@@ -71,7 +72,7 @@ $recsReturn = basename($_SERVER['PHP_SELF']) . (!empty($_SERVER['QUERY_STRING'])
 <dialog class="va-recs-drawer" id="vaRecsDrawer" aria-labelledby="va-recs-title">
   <div class="va-recs-drawer--head">
     <h2 id="va-recs-title" class="va-text-base va-font-semibold">
-      <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-ai"/></svg>
+      <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg>
       Suggestions &amp; recommendations
       <?php if ($recsPendingCount): ?><span class="va-recs-badge"><?= (int)$recsPendingCount ?> pending</span><?php endif; ?>
     </h2>

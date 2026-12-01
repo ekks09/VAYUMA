@@ -153,6 +153,42 @@ function vayuma_ai_reencode_image(string $path, string $mime): ?array
     return $out !== '' ? [$out, $mime, $w, $h] : null;
 }
 
+/** Longest edge and JPEG quality of photos SENT to the model (smaller than storage). */
+const VAYUMA_AI_SEND_MAX_EDGE = 1280;
+const VAYUMA_AI_SEND_JPEG_QUALITY = 80;
+
+/**
+ * A stored chat photo as a compact data URL for messages[i].content:
+ * GD-decoded, scaled to VAYUMA_AI_SEND_MAX_EDGE, flattened on white and
+ * re-encoded as JPEG → "data:image/jpeg;base64,…". Without GD a stored JPEG is
+ * sent as-is (other types keep their own MIME type). Returns null when the
+ * file is missing or unreadable.
+ */
+function vayuma_ai_image_data_url(string $path, string $mime): ?string
+{
+    $bytes = is_file($path) ? @file_get_contents($path) : false;
+    if ($bytes === false || $bytes === '' || strlen($bytes) > VAYUMA_AI_MAX_UPLOAD_BYTES) return null;
+    if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+        $img = @imagecreatefromstring($bytes);
+        if ($img) {
+            $w = imagesx($img); $h = imagesy($img);
+            $scale = min(1, VAYUMA_AI_SEND_MAX_EDGE / max(1, $w, $h));
+            $nw = max(1, (int)round($w * $scale)); $nh = max(1, (int)round($h * $scale));
+            $canvas = imagecreatetruecolor($nw, $nh);
+            imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255)); // PNG/WebP transparency → white
+            imagecopyresampled($canvas, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            imagedestroy($img);
+            ob_start();
+            $ok = imagejpeg($canvas, null, VAYUMA_AI_SEND_JPEG_QUALITY);
+            $jpeg = (string)ob_get_clean();
+            imagedestroy($canvas);
+            if ($ok && $jpeg !== '') return 'data:image/jpeg;base64,' . base64_encode($jpeg);
+        }
+    }
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) return null;
+    return 'data:' . $mime . ';base64,' . base64_encode($bytes);
+}
+
 /** Normalise extracted text to valid UTF-8 with tidy whitespace. */
 function vayuma_ai_tidy_text(string $text): string
 {

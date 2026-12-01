@@ -316,6 +316,7 @@ require __DIR__ . '/lang_ui.php';
 require __DIR__ . '/lang_farm.php';
 require __DIR__ . '/lang_ai_prefs.php';
 require __DIR__ . '/lang_notifications.php';
+require __DIR__ . '/lang_today.php';
 
 function t(string $key): string {
     global $translations, $current_language;

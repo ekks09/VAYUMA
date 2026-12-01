@@ -181,7 +181,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <?php foreach ($sensitiveActivities as $activity): ?>
                 <a class="m-priorities--row m-priorities" style="border-radius:12px;" href="<?= h('calendar.php?view=day&date=' . $activity['scheduled_date'] . '&activity=' . (int)$activity['id']) ?>">
                   <span class="m-priorities--num is-alert">
-                    <svg class="va-icon" width="16" height="16" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-weather"/></svg>
+                    <svg class="va-icon" width="16" height="16" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-weather"/></svg>
                   </span>
                   <span><strong><?= h((string)$activity['title']) ?></strong><span><?= h(date('D j M', strtotime((string)$activity['scheduled_date']))) ?> · <?= h(vayuma_activity_category_label((string)$activity['activity_category'])) ?></span></span>
                 </a>

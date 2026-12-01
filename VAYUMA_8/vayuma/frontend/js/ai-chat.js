@@ -28,7 +28,9 @@
   const MAX_CHARS = 8000;
   const INPUT_MAX_HEIGHT = 132;
   const FOLLOW_THRESHOLD = 80;
-  const REQUEST_TIMEOUT_MS = 120000;
+  // Slightly above the server's provider deadline (45s by default), so the
+  // server's own clean message normally arrives first.
+  const REQUEST_TIMEOUT_MS = 75000;
   const ATTACH_MARK = /(?:^|\n\n)\[Attached: ([^\]\n]{1,400})\]$/;
 
   const words = {
@@ -259,7 +261,7 @@
   const historyList = by('.vy-history-list'), cropOptions = by('.vy-crop-options'), cropInput = by('#vy-crop-input');
   const lightbox = by('.vy-lightbox'), drop = by('.vy-drop');
 
-  let controller = null, requestId = 0, slowTimer = 0, active = null;
+  let controller = null, requestId = 0, slowTimer = 0, active = null, uploadWait = null;
   let isUserScrolledUp = false, latest = null; // latest: {user, assistant, question, attachments, inHistory}
   let history = [], conversation = [], chatId = newChatId(), saveChain = Promise.resolve();
   let pending = []; // composer photos: {key,file,name,size,status,id,error,preview,progress,promise,xhr}
@@ -327,7 +329,7 @@
   }
   /** Empty -> disabled muted; Ready -> emerald arrow; Generating -> stop square. */
   function updateComposerState() {
-    const generating = busy();
+    const generating = busy() || uploadWait !== null;
     const hasContent = input.value.trim().length > 0 || pending.some(p => p.status !== 'error');
     sendBtn.classList.toggle('is-generating', generating);
     sendBtn.classList.toggle('is-ready', !generating && hasContent);
@@ -646,8 +648,10 @@
     const w = t();
     turn.classList.remove('is-pending'); turn.removeAttribute('aria-busy');
     turn.querySelector('.vy-assistant-avatar')?.classList.remove('is-thinking');
+    // Idempotent: a turn finalised twice (e.g. Stop racing a reply) is rebuilt, never half-updated.
+    turn.querySelectorAll(':scope > .vy-assistant-actions, :scope > .vy-assistant-notice, :scope > .vy-assistant-context, :scope > nav').forEach(n => n.remove());
     const head = turn.querySelector('.vy-assistant-head');
-    const oldStatus = head.querySelector('.vy-assistant-status');
+    const oldStatus = head && head.querySelector('.vy-assistant-status');
     const context = reply && Array.isArray(reply.context_used) ? reply.context_used.filter(x => typeof x === 'string').slice(0, 8) : [];
     let status;
     if (context.length) {
@@ -657,9 +661,9 @@
       const details = el('ul', 'vy-assistant-context'); details.hidden = true;
       context.forEach(item => details.appendChild(el('li', '', item)));
       status.addEventListener('click', () => { const open = details.hidden; details.hidden = !open; status.setAttribute('aria-expanded', String(open)); });
-      head.after(details);
+      if (head) head.after(details);
     } else status = el('span', 'vy-assistant-status', w.appName);
-    oldStatus.replaceWith(status);
+    if (oldStatus) oldStatus.replaceWith(status); else if (head) head.appendChild(status);
 
     const body = turn.querySelector('.vy-assistant-body');
     body.replaceChildren();
@@ -697,12 +701,14 @@
     updateComposerState();
   }
   function stopGenerating() {
-    if (!controller) return;
+    if (uploadWait) { uploadWait.cancelled = true; uploadWait = null; setStatus(''); updateComposerState(); return; }
+    if (!controller) { setGenerating(false); return; }
     const c = controller, ctx = active;
     c.vyReason = 'user'; requestId++; controller = null; active = null;
-    c.abort();
-    if (ctx) finalizeAssistantTurn(ctx.turn, 'stopped', '');
+    // Reset the button first: Stop must respond instantly whatever happens next.
     setGenerating(false);
+    try { c.abort(); } catch (_) { /* already settled */ }
+    try { if (ctx) finalizeAssistantTurn(ctx.turn, 'stopped', ''); } catch (_) { /* the composer is already usable */ }
   }
 
   /** Send one question. attachments: [{id,name,preview}] already uploaded.
@@ -736,7 +742,10 @@
       let reply = null; try { reply = await res.json(); } catch (_) {}
       if (id !== requestId) return false;
       if (!res.ok || !reply || reply.success !== true || typeof reply.answer !== 'string') {
-        const issue = new Error('AI request failed'); issue.userMessage = reply && typeof reply.error === 'string' ? reply.error : t().error; throw issue;
+        const issue = new Error('AI request failed');
+        // Server messages are already clean and retryable; a proxy page (no JSON) gets our own.
+        issue.userMessage = reply && typeof reply.error === 'string' ? reply.error : ((res.status === 504 || res.status === 524) ? t().timeout : t().error);
+        throw issue;
       }
       finalizeAssistantTurn(turn, 'answer', reply.answer, reply);
       const userText = withAttachNote(question, attachments);
@@ -751,7 +760,8 @@
     } catch (err) {
       if (id !== requestId) return false;
       const timedOut = myController.vyReason === 'timeout';
-      finalizeAssistantTurn(turn, 'error', timedOut ? t().timeout : (err && err.userMessage ? err.userMessage : t().error));
+      const message = timedOut ? t().timeout : (err && err.userMessage ? err.userMessage : t().error);
+      try { finalizeAssistantTurn(turn, 'error', message); } catch (_) { /* the composer still resets below */ }
       return false;
     } finally {
       clearTimeout(timer);
@@ -768,9 +778,15 @@
     if (busy()) { stopGenerating(); return; }
     const typed = input.value.trim();
     if (!typed && !pending.length) return;
+    if (uploadWait) { stopGenerating(); return; }
     if (pending.some(p => p.status === 'uploading' || p.status === 'preparing')) {
-      setStatus(t().waitUploads); sendBtn.disabled = true;
+      // The button turns into Stop while photos finish, so the wait can be cancelled.
+      const wait = { cancelled: false }; uploadWait = wait;
+      setStatus(t().waitUploads); updateComposerState();
       await Promise.all(pending.map(p => p.promise).filter(Boolean));
+      if (uploadWait === wait) uploadWait = null;
+      updateComposerState();
+      if (wait.cancelled) return;
       setStatus('');
     }
     if (pending.some(p => p.status === 'error')) { setStatus(t().fixUploads, true); updateComposerState(); return; }

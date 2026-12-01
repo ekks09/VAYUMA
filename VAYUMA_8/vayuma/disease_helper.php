@@ -76,7 +76,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 
 <header class="header">
 
-    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> VAYUMA TRIX</h1>
+    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> VAYUMA TRIX</h1>
 
     <p>
         Smart Farming Ecosystem
@@ -95,7 +95,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
     <div class="page-title">
 
         <h2>
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> VAYUMA TRIX Health Helper
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> VAYUMA TRIX Health Helper
         </h2>
 
         <p>
@@ -136,7 +136,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
         >
 
             <div class="mode-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>
             </div>
 
             <h3>
@@ -161,7 +161,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
         >
 
             <div class="mode-icon">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-cattle"/></svg>
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-cattle"/></svg>
             </div>
 
             <h3>
@@ -215,7 +215,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     </option>
 
                     <option value="maize">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-maize"/></svg> Maize
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-maize"/></svg> Maize
                     </option>
 
                     <option value="beans">
@@ -223,18 +223,18 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     </option>
 
                     <option value="tomatoes">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-tomato"/></svg> Tomatoes
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-tomato"/></svg> Tomatoes
                     </option>
 
                     <option value="potatoes">🥔 Irish potatoes</option>
                     <option value="kale">🥬 Kale / Sukuma wiki</option>
                     <option value="cabbage">🥬 Cabbage</option>
-                    <option value="rice"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Rice</option>
-                    <option value="banana"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-banana"/></svg> Banana</option>
-                    <option value="cassava"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-herbs"/></svg> Cassava</option>
+                    <option value="rice"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Rice</option>
+                    <option value="banana"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-banana"/></svg> Banana</option>
+                    <option value="cassava"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-herbs"/></svg> Cassava</option>
                     <option value="onions">🧅 Onions</option>
-                    <option value="sweet_potato"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-tomato"/></svg> Sweet potato</option>
-                    <option value="sorghum"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Sorghum</option>
+                    <option value="sweet_potato"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-tomato"/></svg> Sweet potato</option>
+                    <option value="sorghum"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Sorghum</option>
 
                 </select>
 
@@ -260,25 +260,25 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     </option>
 
                     <option value="cattle">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-cattle"/></svg> Cattle
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-cattle"/></svg> Cattle
                     </option>
 
                     <option value="goat">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-goat"/></svg> Goat
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-goat"/></svg> Goat
                     </option>
 
                     <option value="sheep">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-sheep"/></svg> Sheep
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-sheep"/></svg> Sheep
                     </option>
 
                     <option value="pig">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-pig"/></svg> Pig
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-pig"/></svg> Pig
                     </option>
 
-                    <option value="poultry"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-chicken"/></svg> Poultry (chickens, layers and broilers)</option>
-                    <option value="rabbit"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-rabbit"/></svg> Rabbits</option>
+                    <option value="poultry"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-chicken"/></svg> Poultry (chickens, layers and broilers)</option>
+                    <option value="rabbit"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-rabbit"/></svg> Rabbits</option>
                     <option value="fish">🐟 Farmed fish (tilapia/catfish)</option>
-                    <option value="dogs"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-dog"/></svg> Dogs (farm/domestic)</option>
+                    <option value="dogs"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dog"/></svg> Dogs (farm/domestic)</option>
 
                 </select>
 
@@ -303,7 +303,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     onclick="analyzeHealth()"
                 >
 
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Check Health Concern
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Check Health Concern
 
                 </button>
 
@@ -341,7 +341,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 <div class="result-section">
 
                     <h3>
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Priority
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Priority
                     </h3>
 
                     <span
@@ -366,12 +366,12 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 
 
                 <div class="result-section">
-                    <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Main health concern</h3>
+                    <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Main health concern</h3>
                     <p id="concern"></p>
                 </div>
 
                 <div class="result-section">
-                    <h3>👩‍<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> What the farmer should do</h3>
+                    <h3>👩‍<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> What the farmer should do</h3>
                     <div class="precaution"><span id="action"></span></div>
                 </div>
 
@@ -421,7 +421,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
    Guidance is educational and should be confirmed by an extension/veterinary professional. */
 const healthCatalog = {
   crop: {
-    maize: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-maize"/></svg> Maize', cases:[
+    maize: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-maize"/></svg> Maize', cases:[
       ['yellow_streaks','Yellow streaks along leaves','Maize streak disease (MSV) may be involved','A virus transmitted by leafhoppers can cause yellow or white streaks, stunting and poor cob formation.','Remove heavily affected volunteer maize where advised, control grass weeds around fields, monitor leafhoppers and use locally recommended tolerant varieties. Ask an extension officer to confirm.','Do not assume it is a nutrient deficiency or spray an unverified pesticide.'],
       ['leaf_spots','Brown, grey or oval leaf spots','Northern corn leaf blight, grey leaf spot or other leaf-spot disease','Fungal leaf diseases can reduce green leaf area and grain filling, especially in humid conditions.','Inspect both sides of leaves, avoid working in wet crops, manage crop residues and seek local advice on resistant varieties and approved control options.','Avoid overhead irrigation late in the day and avoid repeated use of the same fungicide without advice.'],
       ['rust','Orange-brown powdery pustules','Common or southern rust','Rust fungi produce raised orange, reddish or dark pustules on leaves and may reduce photosynthesis.','Check whether the spots rub off as powder, monitor spread and consult an extension officer about variety susceptibility and locally registered fungicides.','Do not apply household chemicals or unlabelled products.'],
@@ -437,7 +437,7 @@ const healthCatalog = {
       ['holes','Leaves with holes or rolled/tied leaflets','Bean fly, leaf miner or foliage-feeding insects','Insect feeding can reduce leaf area; bean fly larvae may damage stems and cause wilting.','Inspect stems and leaf undersides, use recommended planting dates and integrated pest management, and seek local advice on suitable controls.','Do not spray without identifying the pest and checking the product label.'],
       ['pod_spots','Dark spots or lesions on pods','Anthracnose or other pod disease','Pod lesions may affect seed quality and spread through infected seed or crop residues.','Use clean seed, rotate crops, remove infected residues and avoid working in wet crops.','Do not save seed from badly affected plants.']
     ]},
-    tomatoes: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-tomato"/></svg> Tomatoes', cases:[
+    tomatoes: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-tomato"/></svg> Tomatoes', cases:[
       ['dark_blight','Dark water-soaked or expanding leaf lesions','Late blight or early blight (needs confirmation)','Blight diseases can spread quickly in wet conditions and may affect leaves, stems and fruit.','Remove badly affected plant material where safe, avoid overhead watering, improve spacing and seek prompt extension advice on locally approved control.','Do not compost heavily diseased material or mix pesticides without label approval.'],
       ['curling','Upward curling, yellowing or small leaves','Tomato yellow leaf curl virus, heat stress or herbicide injury','Leaf curl has several causes; viral disease may also cause stunting and reduced fruit set.','Inspect for whiteflies, remove severely affected plants if viral disease is confirmed, control weeds/volunteer hosts and use healthy seedlings.','Do not assume every curled leaf is a virus or apply insecticide without checking for pests.'],
       ['wilting','Whole plant wilts despite moist soil','Bacterial wilt, Fusarium wilt or root damage','Vascular disease can block water movement; plants may wilt rapidly and roots/stems may show discoloration.','Remove and isolate suspect plants, avoid moving contaminated soil/water, clean tools and request diagnosis.','Do not replant tomatoes or related crops in the same affected spot without rotation advice.'],
@@ -463,19 +463,19 @@ const healthCatalog = {
       ['yellow_wilt','Yellowing, one-sided wilting or stunted plants','Fusarium yellows, clubroot or nutrient/water stress','Soil-borne disease and root damage can cause uneven growth and yellowing.','Inspect roots and field drainage, remove severely affected plants and rotate with non-brassica crops after professional advice.','Do not move contaminated soil or seedlings to clean fields.'],
       ['soft_rot','Head becomes soft, wet and foul-smelling','Bacterial soft rot','Bacteria enter through wounds and thrive in wet, poorly ventilated conditions.','Remove rotting heads, reduce injuries, improve drainage and airflow and sanitize tools.','Do not store or sell rotting heads with healthy produce.']
     ]},
-    rice: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Rice', cases:[
+    rice: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Rice', cases:[
       ['diamond_spots','Diamond-shaped lesions on leaves','Rice blast','Blast can affect leaves, nodes and panicles and may cause poor grain filling.','Use clean seed, balanced nitrogen, appropriate water management and resistant varieties recommended locally. Seek extension advice promptly.','Avoid excessive nitrogen and do not rely on an unverified pesticide.'],
       ['brown_spots','Brown spots on leaves or grain','Brown spot disease or nutrient stress','Brown spot may be associated with fungal infection and stressed or nutrient-deficient plants.','Check soil fertility and water management, use clean seed and request soil/plant diagnosis.','Do not treat nutrient problems with fungicide alone.'],
       ['dead_tillers','Deadheart or whitehead tillers','Stem borers','Larvae can bore into stems, killing central shoots or emptying panicles.','Monitor moths and egg masses, remove affected tillers where practical and use integrated pest management advice.','Avoid unnecessary insecticide applications that harm natural enemies.'],
       ['yellow_streaks','Yellowing or orange discoloration in patches','Bacterial leaf blight or nutrient/water issue','Bacterial leaf blight may cause yellow-to-white lesions and drying from leaf tips.','Use clean seed, avoid excessive nitrogen, maintain field hygiene and seek diagnosis if patches spread.','Do not move infected seedlings or irrigation water to clean plots.']
     ]},
-    banana: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-banana"/></svg> Banana', cases:[
+    banana: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-banana"/></svg> Banana', cases:[
       ['yellow_wilt','Yellowing, wilting and splitting pseudostem','Fusarium wilt (Panama disease) or bacterial wilt','Serious wilt diseases can spread through infected planting material, tools and soil.','Stop sharing suckers from affected mats, disinfect tools, mark affected plants and contact county agricultural officers for diagnosis and containment.','Do not cut and distribute suckers from suspect plants.'],
       ['leaf_spots','Brown streaks or cigar-shaped leaf spots','Black Sigatoka or other leaf-spot disease','Leaf diseases reduce functional leaf area and can lower bunch weight.','Remove badly affected leaves appropriately, improve spacing and drainage and seek local disease-management advice.','Avoid moving infected leaves or planting material between farms.'],
       ['small_bunch','Small bunches or poor fruit development','Nutrient, water or weevil/root damage','Poor bunch development can result from low nutrients, drought, root damage or pests.','Check mulch, soil moisture, drainage, mat density and corm health; seek soil and pest assessment.','Do not apply fertilizer blindly without checking the field.'],
       ['holes','Holes or tunnels in corm/pseudostem','Banana weevil','Weevil larvae tunnel in corms and can weaken plants and reduce bunch production.','Use clean planting material, remove old residues, inspect corms and seek integrated pest management guidance.','Do not use damaged suckers as planting material.']
     ]},
-    cassava: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-herbs"/></svg> Cassava', cases:[
+    cassava: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-herbs"/></svg> Cassava', cases:[
       ['mosaic','Mosaic yellow-green leaf patterns and distortion','Cassava mosaic disease','A viral disease spread mainly through infected cuttings and whiteflies can reduce root yield.','Plant clean certified cuttings, remove severely affected plants and control volunteer cassava; seek extension advice.','Do not share cuttings from symptomatic plants.'],
       ['brown_streak','Yellowing and brown corky patches in roots','Cassava brown streak disease','The disease can cause internal root necrosis even when leaves look relatively normal.','Use clean planting material, inspect roots at harvest and obtain diagnosis; remove and destroy infected planting material according to local guidance.','Do not distribute cuttings from suspect plants.'],
       ['wilting','Sudden wilt, stem lesions or root rot','Bacterial blight or root rot','Bacterial and fungal diseases can cause leaf blight, stem dieback and root decay.','Use healthy cuttings, improve drainage, remove affected plants and rotate crops where advised.','Avoid moving infected stems and tools between fields.'],
@@ -486,19 +486,19 @@ const healthCatalog = {
       ['purple_spots','Purple or brown oval lesions on leaves','Purple blotch','Fungal lesions can expand and cause leaf dieback in humid conditions.','Use clean planting material, improve airflow, avoid prolonged leaf wetness and consult extension services.','Do not irrigate overhead late in the day.'],
       ['bulb_rot','Soft or mouldy bulbs','Neck rot or bacterial bulb rot','Infection may develop during wet conditions or poor curing and storage.','Harvest at maturity, cure bulbs thoroughly, handle gently and store in dry ventilated conditions.','Do not store damaged or rotten bulbs with healthy ones.']
     ]},
-    sweet_potato: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-tomato"/></svg> Sweet potato', cases:[
+    sweet_potato: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-tomato"/></svg> Sweet potato', cases:[
       ['yellow_wilt','Yellowing, wilting or poor vine growth','Virus complex, nutrient stress or root problems','Several viruses and growing conditions can cause stunting and leaf discoloration.','Use healthy vines, remove severely affected plants, control volunteer hosts and check soil moisture and fertility.','Do not keep planting vines from weak or symptomatic plants.'],
       ['holes','Holes, tunnels or bitter damaged roots','Sweet potato weevils','Weevil larvae tunnel in roots and vines and can cause severe quality loss.','Earth up to prevent exposed roots, harvest on time, rotate crops and destroy infested residues.','Do not store infested roots with healthy harvest.'],
       ['leaf_spots','Leaf spots or blighted patches','Leaf-spot disease','Fungal leaf diseases may cause spots and defoliation in wet conditions.','Improve airflow, remove badly affected residues and seek local identification if spread is rapid.','Avoid unnecessary pesticide use.']
     ]},
-    sorghum: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Sorghum', cases:[
+    sorghum: {label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Sorghum', cases:[
       ['red_leaf','Reddening, streaking or leaf yellowing','Sorghum diseases or nutrient/moisture stress','Reddening may be associated with disease, stress or nutrient imbalance.','Check field pattern, roots, moisture and insect presence; seek extension diagnosis before treatment.','Do not assume red leaves identify one disease.'],
       ['head_mould','Mouldy or discoloured grain heads','Grain moulds','Fungi may colonize grain heads in wet conditions, reducing quality and sometimes creating food-safety risks.','Harvest promptly when mature, dry grain thoroughly and store in clean, dry, ventilated conditions.','Do not consume visibly mouldy grain or feed it to livestock.'],
       ['holes','Dead central shoot or stem tunnelling','Stem borers','Larvae may tunnel inside stems and weaken plants or reduce grain formation.','Inspect stems, remove badly damaged residues after harvest and seek integrated pest-management advice.','Avoid unlabelled insecticides.']
     ]}
   },
   animal: {
-    cattle:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-cattle"/></svg> Cattle',cases:[
+    cattle:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-cattle"/></svg> Cattle',cases:[
       ['cough','Coughing, nasal discharge or fever','Respiratory infection complex, including pneumonia','Infections, dust, poor ventilation and other conditions can cause coughing and fever.','Separate sick animals where practical, improve ventilation, provide clean water and arrange veterinary examination, especially with fever or fast breathing.','Do not give human cough medicines or antibiotics without a veterinarian.'],
       ['breathing','Laboured or open-mouth breathing','Severe respiratory distress or other emergency','Breathing difficulty can become life-threatening and has several possible causes.','Seek veterinary help immediately, minimize handling and keep the animal calm in a well-ventilated place.','Do not force-feed, drench or transport an animal in severe distress unless advised.'],
       ['diarrhoea','Watery or bloody diarrhoea','Gastrointestinal infection, parasites, feed problem or calf scours','Fluid loss can cause rapid dehydration, especially in calves.','Provide clean water, isolate where possible, keep bedding clean and contact a vet promptly if blood, fever, weakness or persistent diarrhoea occurs.','Do not use random antibiotics or anti-diarrhoeal drugs.'],
@@ -508,7 +508,7 @@ const healthCatalog = {
       ['wounds','Wounds, maggots or foul-smelling skin lesions','Wound infection or myiasis','Open wounds can become infected and attract flies.','Protect the animal from flies, keep the area clean and seek veterinary wound care, especially for deep wounds or maggots.','Do not pour fuel, used oil or harsh chemicals on wounds.'],
       ['abortion','Abortion, retained placenta or reproductive discharge','Reproductive infection or other pregnancy complication','Some causes can spread to people or other animals, including zoonotic infections.','Isolate the animal, use gloves, keep people away from aborted material and contact a veterinarian/public veterinary officer promptly.','Do not handle or dispose of aborted material casually; do not drink raw milk from suspect animals.']
     ]},
-    goat:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-goat"/></svg> Goats',cases:[
+    goat:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-goat"/></svg> Goats',cases:[
       ['cough','Coughing, nasal discharge, fever or mouth sores','Peste des petits ruminants (PPR) or other respiratory disease','PPR is a serious contagious disease in goats and sheep; signs may include fever, mouth lesions, diarrhoea and pneumonia.','Isolate the animal, stop movement of the herd and contact a veterinary officer immediately if PPR is suspected.','Do not move, sell or mix sick animals; do not self-medicate.'],
       ['diarrhoea','Diarrhoea, weakness or soiling around tail','Worm burden, coccidiosis, PPR or feed-related illness','Young goats can dehydrate quickly; several diseases cause similar signs.','Provide clean water, keep kids warm and dry, isolate sick animals and arrange veterinary assessment and faecal testing.','Do not deworm repeatedly without weight-based veterinary advice.'],
       ['bloat','Swollen abdomen, discomfort or difficulty breathing','Bloat / ruminal tympany','Rapid gas build-up can be fatal.','Call a veterinarian urgently, especially if swelling is rapid or breathing is affected.','Do not force oil, water or other liquids into a distressed goat.'],
@@ -516,14 +516,14 @@ const healthCatalog = {
       ['lameness','Limping, swollen feet or foul smell between claws','Foot rot or hoof injury','Infection and overgrown hooves can cause pain and reduced feeding.','Keep the goat on dry ground and arrange hoof examination and treatment by a trained person.','Avoid cutting live tissue or sharing contaminated hoof tools.'],
       ['neurological','Staggering, circling, head pressing or seizures','Neurological emergency: poisoning, infection or metabolic disease','These signs can indicate serious and sometimes zoonotic conditions.','Keep people and other animals safe, avoid contact with saliva, isolate and call a veterinarian urgently.','Do not put hands in the mouth or attempt oral dosing.']
     ]},
-    sheep:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-sheep"/></svg> Sheep',cases:[
+    sheep:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-sheep"/></svg> Sheep',cases:[
       ['cough','Fever, nasal discharge, coughing or mouth sores','PPR or contagious respiratory disease','PPR can affect sheep and goats and may cause fever, mouth lesions, diarrhoea and pneumonia.','Isolate the flock, stop animal movement and contact a veterinary officer promptly if suspected.','Do not sell or move affected animals.'],
       ['diarrhoea','Diarrhoea, weakness or sudden weight loss','Worms, coccidiosis or infectious enteritis','Parasites and infections can cause poor condition and dehydration.','Provide clean water, isolate sick sheep and request faecal testing and a treatment plan.','Do not guess dewormer doses or use the same drug repeatedly without advice.'],
       ['skin','Wool loss, rubbing, scabs or intense itching','Sheep scab, lice or other skin parasites','Contagious parasites can spread through flock contact and shared equipment.','Separate affected sheep, avoid sharing equipment and seek veterinary diagnosis and flock-level control advice.','Do not use dips or pesticides at unlabelled concentrations.'],
       ['lameness','Limping, swollen feet or foul-smelling hoof','Foot rot or foot scald','Bacterial hoof infections spread in wet, muddy conditions.','Move affected sheep to dry footing and arrange hoof inspection and veterinary advice.','Do not trim aggressively or allow untreated sheep to mix with the flock.'],
       ['sudden_death','Sudden death, sometimes with bleeding or bloating','Possible anthrax or another notifiable disease','Sudden unexplained death may be a serious animal and public-health emergency.','Do not open the carcass or touch blood/tissues; keep people and animals away and contact veterinary authorities immediately.','Never butcher, eat, sell or move the carcass.']
     ]},
-    poultry:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-chicken"/></svg> Poultry (chickens, layers and broilers)',cases:[
+    poultry:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-chicken"/></svg> Poultry (chickens, layers and broilers)',cases:[
       ['breathing','Sneezing, coughing, gasping or swollen face','Newcastle disease, infectious bronchitis or other respiratory disease','Several contagious poultry diseases cause respiratory signs and egg-production drops.','Separate sick birds, improve ventilation, restrict visitors and contact a veterinary/livestock officer if many birds are affected.','Do not mix birds from different sources or use antibiotics without diagnosis.'],
       ['green_diarrhoea','Green, watery or bloody droppings','Newcastle disease, coccidiosis or other gut disease','Droppings alone cannot identify the cause; dehydration and rapid spread are concerns.','Provide clean water, isolate sick birds, clean drinkers and seek veterinary diagnosis, especially if blood or high mortality occurs.','Do not assume all diarrhoea is worms or administer random drugs.'],
       ['sudden_death','Sudden deaths or sharp fall in egg production','Possible Newcastle disease, avian influenza or other serious outbreak','Rapid deaths or unusual flock illness may require official investigation.','Stop movement of birds, eggs, manure and equipment; keep visitors away and contact veterinary authorities immediately.','Do not sell, slaughter, eat or transport sick/dead birds pending official advice.'],
@@ -531,14 +531,14 @@ const healthCatalog = {
       ['mites','Pale combs, feather damage, irritation or tiny crawling insects','Red mites, lice or other external parasites','External parasites can cause irritation, anaemia and reduced production.','Inspect birds and housing at night and during the day, clean housing and seek a poultry-safe control plan.','Never apply livestock dips or household insecticides directly to birds unless specifically labelled.'],
       ['lameness','Lameness, swollen joints or foot sores','Bumblefoot, joint infection or leg disorder','Foot injuries, infection and housing conditions can cause pain and reduced movement.','Provide dry, clean litter, check perches and flooring and seek veterinary assessment for swelling or severe pain.','Do not cut into swollen feet or give human painkillers.']
     ]},
-    pig:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-pig"/></svg> Pigs',cases:[
+    pig:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-pig"/></svg> Pigs',cases:[
       ['fever','High fever, red skin, weakness or sudden deaths','Possible African swine fever (ASF) or other serious infection','ASF is a highly contagious pig disease; fever, weakness, skin discoloration and deaths may occur.','Stop all movement of pigs, pork, feed equipment and visitors; isolate the unit and contact veterinary authorities immediately.','Do not slaughter, sell, eat or transport sick/dead pigs; do not attempt treatment for suspected ASF.'],
       ['diarrhoea','Watery or bloody diarrhoea, especially in piglets','Infectious enteritis, parasites or feed-related disease','Piglets can dehydrate rapidly and some infections spread quickly.','Keep piglets warm, provide clean water, improve hygiene and call a veterinarian promptly if blood, vomiting or deaths occur.','Do not use human medicines or random antibiotics.'],
       ['cough','Coughing, laboured breathing or poor growth','Enzootic pneumonia or other respiratory disease','Respiratory infections and poor ventilation can cause coughing and reduced weight gain.','Improve ventilation, reduce overcrowding and arrange veterinary examination if persistent or affecting several pigs.','Do not mix new pigs without quarantine.'],
       ['skin','Diamond-shaped red/purple skin patches or raised lesions','Erysipelas or other skin/systemic infection','Some bacterial infections cause skin lesions, fever and joint pain.','Isolate the pig and seek veterinary assessment quickly; use gloves when handling sick animals.','Do not handle or consume meat from a sick pig without veterinary/public-health clearance.'],
       ['lameness','Stiff walking, swollen joints or reluctance to stand','Joint infection, injury or nutritional problem','Painful joints may follow infection, injury or poor flooring.','Provide dry non-slip flooring, limit movement and arrange veterinary examination.','Do not give human painkillers or inject medicines without professional advice.']
     ]},
-    rabbit:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-rabbit"/></svg> Rabbits',cases:[
+    rabbit:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-rabbit"/></svg> Rabbits',cases:[
       ['diarrhoea','Wet stool, soiling or sudden change in droppings','Enteritis, coccidiosis or diet-related digestive upset','Rabbits can deteriorate quickly from gut disease; true watery diarrhoea is urgent.','Seek veterinary help promptly, keep the rabbit warm and quiet, provide fresh water and its usual hay if it is eating.','Do not fast a rabbit or give human anti-diarrhoea medicine.'],
       ['not_eating','Not eating, few/no droppings or hunched posture','Gastrointestinal stasis or dental disease','A rabbit that stops eating can develop a life-threatening gut slowdown.','Treat as urgent: contact a rabbit-experienced veterinarian immediately and keep the animal calm.','Do not wait overnight or force-feed if obstruction/bloating is possible.'],
       ['sneezing','Sneezing, nasal discharge or noisy breathing','Respiratory infection or dental-related nasal disease','Respiratory infections can spread and may become chronic.','Separate from other rabbits, keep bedding dust-free and arrange veterinary examination.','Do not use human cold medicines or leftover antibiotics.'],
@@ -551,7 +551,7 @@ const healthCatalog = {
       ['not_feeding','Fish stop feeding or swim abnormally','Water-quality problem, stress or disease','Poor appetite is an early warning sign but does not identify one disease.','Check dissolved oxygen, temperature, pH and ammonia where possible; remove uneaten feed and seek aquaculture advice.','Do not increase feed or medicate the pond blindly.'],
       ['sudden_death','Many fish die suddenly','Oxygen crash, toxic contamination or infectious outbreak','Mass mortality may be caused by oxygen depletion, toxins or contagious disease.','Stop feeding, aerate, record water conditions and contact an aquaculture/veterinary officer urgently.','Do not sell or eat fish from a suspected chemical contamination or unexplained mass-death event until cleared.']
     ]},
-    dogs:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-dog"/></svg> Dogs (farm/domestic)',cases:[
+    dogs:{label:'<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dog"/></svg> Dogs (farm/domestic)',cases:[
       ['vomiting','Repeated vomiting, diarrhoea or blood in stool','Gastrointestinal infection, poisoning or obstruction','Repeated vomiting or bloody diarrhoea can cause rapid dehydration and may be an emergency.','Keep the dog away from suspected toxins, provide access to water if alert and contact a veterinarian urgently.','Do not induce vomiting or give human medicines unless instructed by a vet.'],
       ['cough','Persistent cough, nasal discharge or fever','Kennel cough, pneumonia or other respiratory illness','Respiratory infections can spread between dogs and may become severe.','Separate from other dogs and arrange veterinary assessment, especially with fever or breathing changes.','Do not give human cough syrups.'],
       ['skin','Itching, hair loss, scabs or wounds','Mange, fleas, ticks, ringworm or allergy','Some causes are contagious to animals or people.','Use gloves, limit contact with other animals and seek diagnosis and a dog-safe treatment plan.','Do not use livestock pesticides or random home remedies.'],
@@ -566,7 +566,7 @@ function selectMode(mode) {
   document.getElementById('helperCard').style.display = 'block';
   document.getElementById('cropMode').classList.toggle('active', mode === 'crop');
   document.getElementById('animalMode').classList.toggle('active', mode === 'animal');
-  document.getElementById('helperTitle').textContent = mode === 'crop' ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Crop Health Check' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-cattle"/></svg> Animal Health Check';
+  document.getElementById('helperTitle').textContent = mode === 'crop' ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Crop Health Check' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-cattle"/></svg> Animal Health Check';
   document.getElementById('cropGroup').style.display = mode === 'crop' ? 'flex' : 'none';
   document.getElementById('animalGroup').style.display = mode === 'animal' ? 'flex' : 'none';
   document.getElementById('result').style.display = 'none';

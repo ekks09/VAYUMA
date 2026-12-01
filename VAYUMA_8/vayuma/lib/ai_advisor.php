@@ -191,7 +191,8 @@ function vayuma_ai_recommendation($conn, int $userId, int $farmId, ?int $cropId,
     $config = require __DIR__ . '/../config/ai.php';
     $apiKey = trim((string)($config['api_key'] ?? ''));
     $model = trim((string)($config['model'] ?? ''));
-    if (getenv('VAYUMA_AI_EXTERNAL_ENABLED') !== '1' || $apiKey === '' || $model === '') {
+    require_once __DIR__ . '/ai/enabled.php';
+    if (!vayuma_ai_external_enabled() || $apiKey === '' || $model === '') {
         return ['ok' => false, 'message' => 'The AI advisor is not available right now. The knowledge base and calendar remain available.'];
     }
     if (!preg_match('/^[a-zA-Z0-9_.\/-]{1,150}$/', $model)) {

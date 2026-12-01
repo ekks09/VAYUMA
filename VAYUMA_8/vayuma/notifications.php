@@ -127,7 +127,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=1">
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
-      <link rel="stylesheet" href="assets/css/notification-center.css?v=1">
+      <link rel="stylesheet" href="assets/css/notification-center.css?v=2">
 
       <nav class="fw-subnav" aria-label="<?= h(vayuma_nc_tr('nc_sections_aria')) ?>">
         <?php foreach ($navLinks as $label => $href): ?>
@@ -195,7 +195,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="nc-list">
           <?php foreach ($visible as $notification): ?>
             <article class="m-notif nc-item nc-item--<?= h($notification['tone']) ?> <?= $notification['unread'] ? 'is-unread' : '' ?> <?= $notification['dismissed'] ? 'is-dismissed' : '' ?>" id="n<?= (int)$notification['id'] ?>">
-              <span class="m-notif--dot" aria-hidden="true"></span>
+              <span class="nc-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><?php if ($notification['unread']): ?><span class="nc-item__pip"></span><?php endif; ?></span>
               <div class="m-notif--body">
                 <p class="nc-item__meta va-text-xs">
                   <span class="nc-item__cat"><?= h($notification['category_label']) ?></span>

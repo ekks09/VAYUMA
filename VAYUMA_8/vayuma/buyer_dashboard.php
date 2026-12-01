@@ -130,11 +130,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <section class="dashboard-quick-links va-mb-6" aria-labelledby="buyer-quick-title">
         <div><h2 id="buyer-quick-title">Quick access</h2><p>Open the tools you use most.</p></div>
         <nav aria-label="Buyer quick access">
-          <a href="market_connect.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-marketplace"/></svg> Marketplace</a>
-          <a href="my_orders.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-orders"/></svg> My Orders</a>
-          <a href="deliveries.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-transport"/></svg> Deliveries</a>
-          <a href="feature_access.php?feature=ai"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-ai"/></svg> VAYUMA TRIX AI</a>
-          <a href="profile.php?return_to=buyer_dashboard.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-profile"/></svg> Profile &amp; settings</a>
+          <a href="market_connect.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg> Marketplace</a>
+          <a href="my_orders.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg> My Orders</a>
+          <a href="deliveries.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-transport"/></svg> Deliveries</a>
+          <a href="feature_access.php?feature=ai"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg> VAYUMA TRIX AI</a>
+          <a href="profile.php?return_to=buyer_dashboard.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg> Profile &amp; settings</a>
         </nav>
       </section>
 
@@ -175,7 +175,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     <div style="width:100%;height:140px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);">
                       <?php
                       $cat = strtolower($row['category'] ?? '');
-                      echo strpos($cat, 'vegetable') !== false ? '🥬' : (strpos($cat, 'fruit') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-apple"/></svg>' : (strpos($cat, 'livestock') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-cattle"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg>'));
+                      echo strpos($cat, 'vegetable') !== false ? '🥬' : (strpos($cat, 'fruit') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-apple"/></svg>' : (strpos($cat, 'livestock') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-cattle"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>'));
                       ?>
                     </div>
                   <?php endif; ?>
@@ -188,7 +188,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         }
         if (!$hasListings): ?>
             <div class="va-empty">
-              <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></div>
+              <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></div>
               <div class="va-empty--title"><?= $listingsResult ? 'No produce available' : 'Produce listings unavailable' ?></div>
               <div class="va-empty--desc"><?= $listingsResult ? 'No produce is currently available.' : 'Please try again later.' ?></div>
               <a href="market_connect.php" class="va-btn va-btn--primary va-btn--sm">Open Market Connect</a>
@@ -208,7 +208,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <?php if (!empty($saved['image'])): ?>
           <img src="<?= h($saved['image']) ?>" alt="<?= h($saved['produce_name']) ?>" style="width:100%;height:140px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-3);background:#edf4ed;">
           <?php else: ?>
-          <div style="width:100%;height:140px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg></div>
+          <div style="width:100%;height:140px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg></div>
           <?php endif; ?>
           <div class="va-font-semibold va-text-primary va-text-lg"><?= h($saved['produce_name']) ?></div>
           <div class="va-text-muted va-text-sm"><?= h($saved['quantity'] ?? '1') ?> <?= h($saved['unit']) ?> · KSh <?= number_format((float)$saved['price_per_unit'], 2) ?>/<?= h($saved['unit']) ?></div>
@@ -228,11 +228,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <h2 class="va-section--title">Quick Actions</h2>
       </div>
       <div class="va-d-grid va-gap-3 va-mb-6" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
-        <a href="market_connect.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-marketplace"/></svg> Browse Marketplace</a>
-        <a href="my_orders.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-orders"/></svg> My Orders</a>
-        <a href="deliveries.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-transport"/></svg> View accepted orders</a>
-        <a href="buyer_profile.php?from=buyer_dashboard.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-profile"/></svg> My Profile</a>
-        <a href="feature_access.php?feature=ai" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-ai"/></svg> Ask VAYUMA TRIX AI</a>
+        <a href="market_connect.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg> Browse Marketplace</a>
+        <a href="my_orders.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg> My Orders</a>
+        <a href="deliveries.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-transport"/></svg> View accepted orders</a>
+        <a href="buyer_profile.php?from=buyer_dashboard.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg> My Profile</a>
+        <a href="feature_access.php?feature=ai" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg> Ask VAYUMA TRIX AI</a>
       </div>
 
       <!-- Recent Orders Timeline -->
@@ -244,7 +244,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <?php if (!$ordersAvailable): ?><p role="status">Recent orders are temporarily unavailable.</p>
         <?php elseif (empty($recentOrders)): ?>
         <div class="va-empty">
-          <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-orders"/></svg></div>
+          <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg></div>
           <div class="va-empty--title">No orders yet</div>
           <div class="va-empty--desc">Browse Market Connect and request produce when you find something you need.</div>
           <a href="market_connect.php" class="va-btn va-btn--primary va-btn--sm">Browse Marketplace</a>

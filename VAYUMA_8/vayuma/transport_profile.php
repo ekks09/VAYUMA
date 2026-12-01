@@ -86,7 +86,7 @@ function transport_h($value) { return htmlspecialchars((string)$value, ENT_QUOTE
 <?php require __DIR__ . '/includes/profile_navigation.php'; ?>
 <main class="va-form-page">
 <div class="va-form-brand">VAYUMA TRIX<small>AGRITECH INNOVATIONS KENYA</small></div>
-<h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-transport"/></svg> Transport Provider Profile</h1>
+<h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-transport"/></svg> Transport Provider Profile</h1>
 <p class="intro">Welcome, <?=transport_h($full_name)?>. Tell farmers, buyers and other stakeholders where your transport business is based, what vehicles you operate and the areas you serve.</p>
 <?php if ($error): ?><div class="alert"><?=transport_h($error)?></div><?php endif; ?>
 <form action="auth/save_transport.php" method="post"><?= vayuma_csrf_field() ?>

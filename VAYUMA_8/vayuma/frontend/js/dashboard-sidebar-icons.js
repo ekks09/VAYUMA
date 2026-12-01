@@ -20,7 +20,8 @@
     card:'M3 6h18v12H3z M3 10h18 M7 15h4',
     exit:'M10 4H5v16h5 M14 8l4 4-4 4 M8 12h10',
     download:'M12 3v12 M8 11l4 4 4-4 M4 18v3h16v-3',
-    settings:'M4 6h16 M4 12h16 M4 18h16 M9 4v4 M15 10v4 M10 16v4'
+    settings:'M4 6h16 M4 12h16 M4 18h16 M9 4v4 M15 10v4 M10 16v4',
+    bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0'
   };
   function kind(el) {
     const href=(el.getAttribute('href')||'').toLowerCase();
@@ -34,6 +35,7 @@
     if(/logout|sign out/.test(value)) return 'exit';
     if(/dashboard|dashibodi/.test(value)) return 'home';
     if(/subscription|billing|usajili/.test(value)) return 'card';
+    if(/notif|arifa|alert|bell/.test(value)) return 'bell';
     if(/profile|account|settings|wasifu/.test(value)) return 'profile';
     if(/climate|weather|forecast|hewa/.test(value)) return 'weather';
     if(/soil|udongo/.test(value)) return 'soil';

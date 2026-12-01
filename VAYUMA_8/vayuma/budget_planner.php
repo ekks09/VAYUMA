@@ -72,7 +72,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 
 <header class="header">
 
-    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> VAYUMA TRIX</h1>
+    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> VAYUMA TRIX</h1>
 
     <p>Smart Farming Ecosystem</p>
 
@@ -88,7 +88,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 
     <div class="page-title">
 
-        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-money"/></svg> Budget Planner</h2>
+        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-money"/></svg> Budget Planner</h2>
 
         <p>
 
@@ -112,7 +112,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 
         <section class="va-profile-card">
 
-            <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-crops"/></svg> Farm Information</h3>
+            <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Farm Information</h3>
 
 
             <div class="va-profile-form-group">
@@ -128,7 +128,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     </option>
 
                     <option value="Maize">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-maize"/></svg> Maize
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-maize"/></svg> Maize
                     </option>
 
                     <option value="Beans">
@@ -136,7 +136,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     </option>
 
                     <option value="Tomatoes">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-tomato"/></svg> Tomatoes
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-tomato"/></svg> Tomatoes
                     </option>
 
                     <option value="Potatoes">
@@ -212,7 +212,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 
         <section class="va-profile-card">
 
-            <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-money"/></svg> Farm Expenses</h3>
+            <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-money"/></svg> Farm Expenses</h3>
 
 
             <div class="expense-row">
@@ -347,7 +347,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 onclick="calculateBudget()"
             >
 
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Calculate Farm Budget
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Calculate Farm Budget
 
             </button>
 
@@ -366,7 +366,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
         style="display:none;"
     >
 
-        <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Your Farm Budget</h3>
+        <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Your Farm Budget</h3>
 
 
         <div class="result-grid">
@@ -431,7 +431,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
         <div class="breakdown">
 
             <h3>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Expense Breakdown
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Expense Breakdown
             </h3>
 
 
@@ -822,7 +822,7 @@ function calculateBudget() {
             "budgetTip"
         ).innerHTML =
 
-            '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> <strong>VAYUMA Warning:</strong> ' +
+            '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> <strong>VAYUMA Warning:</strong> ' +
 
             "Your estimated expenses are higher than " +
 

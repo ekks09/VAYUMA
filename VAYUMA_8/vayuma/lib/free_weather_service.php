@@ -85,7 +85,8 @@ function vayuma_fws_normalise_open_meteo(array $data): ?array
     if (!$days) return null;
     $c = is_array($data['current'] ?? null) ? $data['current'] : [];
     $code = isset($c['weather_code']) && is_numeric($c['weather_code']) ? (int)$c['weather_code'] : null;
-    return [
+    $hours = vayuma_fws_normalise_hours($data['hourly'] ?? null, is_string($c['time'] ?? null) ? $c['time'] : null);
+    $out = [
         'current' => [
             'temp_c' => vayuma_fws_n($c['temperature_2m'] ?? null),
             'humidity_pct' => vayuma_fws_n($c['relative_humidity_2m'] ?? null),
@@ -97,6 +98,37 @@ function vayuma_fws_normalise_open_meteo(array $data): ?array
         ],
         'days' => $days,
     ];
+    // Optional: the next 24 hours (added for the dashboard Today hub). Older
+    // cached payloads simply have no "hours" key.
+    if ($hours) $out['hours'] = $hours;
+    return $out;
+}
+
+/**
+ * Hourly rows from the current hour on (max 24): time (local
+ * "YYYY-MM-DDTHH:00"), temp_c, rain_prob, rain_mm, wind_kmh, condition.
+ * $from is Open-Meteo's current.time; without it every row is kept.
+ */
+function vayuma_fws_normalise_hours($hourly, ?string $from): array
+{
+    if (!is_array($hourly) || !is_array($hourly['time'] ?? null)) return [];
+    $fromHour = $from !== null && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}/', $from) ? substr($from, 0, 13) : '';
+    $rows = [];
+    foreach ($hourly['time'] as $i => $time) {
+        if (!is_string($time) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $time)) continue;
+        if ($fromHour !== '' && substr($time, 0, 13) < $fromHour) continue;
+        $code = isset($hourly['weather_code'][$i]) && is_numeric($hourly['weather_code'][$i]) ? (int)$hourly['weather_code'][$i] : null;
+        $mm = vayuma_fws_n($hourly['precipitation'][$i] ?? null);
+        $prob = vayuma_fws_n($hourly['precipitation_probability'][$i] ?? null);
+        $rows[] = [
+            'time' => $time, 'temp_c' => vayuma_fws_n($hourly['temperature_2m'][$i] ?? null),
+            'rain_prob' => $prob, 'rain_mm' => $mm,
+            'wind_kmh' => vayuma_fws_n($hourly['wind_speed_10m'][$i] ?? null),
+            'condition' => vayuma_fws_condition($code, $mm, $prob),
+        ];
+        if (count($rows) >= 24) break;
+    }
+    return $rows;
 }
 
 /** One live Open-Meteo request within the strict budget. Null on failure. */
@@ -106,8 +138,9 @@ function vayuma_fws_fetch_live(float $lat, float $lon): ?array
     $query = http_build_query([
         'latitude' => round($lat, 4), 'longitude' => round($lon, 4),
         'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
+        'hourly' => 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m',
         'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max',
-        'timezone' => 'Africa/Nairobi', 'forecast_days' => 7,
+        'timezone' => 'Africa/Nairobi', 'forecast_days' => 7, 'forecast_hours' => 30,
     ]);
     try {
         $ch = curl_init(VAYUMA_FWS_URL . '?' . $query);

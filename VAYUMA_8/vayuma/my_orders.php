@@ -162,7 +162,7 @@ $orders = $stmt->get_result();
 
 
 <h1 class="title">
-    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-orders"/></svg> My Orders
+    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg> My Orders
 </h1>
 
 
@@ -388,7 +388,7 @@ KSh
     href="payment.php?order_id=<?= (int)$o['id'] ?>"
     class="btn payment"
 >
-    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg#va-icon-checkmark"/></svg> Pay Now
+    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Pay Now
 </a>
 
 

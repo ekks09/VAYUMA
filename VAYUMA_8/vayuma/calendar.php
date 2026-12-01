@@ -458,7 +458,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </div>
         <details class="fc-bell">
           <summary class="va-btn va-btn--outline va-btn--sm" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>">
-            <svg class="va-icon" width="16" height="16" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-bell"/></svg>
+            <svg class="va-icon" width="16" height="16" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-bell"/></svg>
             Notifications<?= $unread ? ' (' . (int)$unread . ')' : '' ?>
           </summary>
           <div class="fc-bell--panel" role="region" aria-label="Notifications list">
@@ -579,7 +579,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php if ($selectedFarm): ?>
         <section class="fc-panel fc-weather" aria-labelledby="fc-weather-h">
           <h2 id="fc-weather-h" class="va-text-base va-font-semibold">
-            <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg#va-icon-weather"/></svg>
+            <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-weather"/></svg>
             Weather for planning — <?= h((string)($weather['label'] ?? $selectedFarm['farm_name'])) ?>
           </h2>
           <?php if ($weather === null || $weather['status'] === 'unavailable'): ?>

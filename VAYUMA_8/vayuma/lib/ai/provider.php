@@ -40,6 +40,9 @@ const VAYUMA_AI_TASKS = ['chat', 'recommendation_interpret', 'summary', 'bluepri
 const VAYUMA_AI_CIRCUIT_THRESHOLD = 5;
 const VAYUMA_AI_CIRCUIT_WINDOW_SECONDS = 120;
 const VAYUMA_AI_MAX_RETRIES = 1;
+const VAYUMA_AI_MAX_TOKENS_CAP = 2048;          // never ask for more output than this
+const VAYUMA_AI_REASONING_BUDGET = 512;         // nemotron-3-nano-omni thinking budget
+const VAYUMA_AI_DEFAULT_ANSWER_TOKENS = 1024;   // answer room when a task sets none
 
 function vayuma_ai_task_config(string $task): array
 {
@@ -57,7 +60,72 @@ function vayuma_ai_task_config(string $task): array
         'timeout' => (int)($taskConfig['timeout'] ?? $config['timeout']),
         'max_tokens' => (int)($taskConfig['max_tokens'] ?? 0),
         'temperature' => (float)($taskConfig['temperature'] ?? 0.4),
+        'max_tokens_cap' => max(256, (int)($config['max_tokens_cap'] ?? VAYUMA_AI_MAX_TOKENS_CAP)),
+        'reasoning_budget' => max(0, (int)($taskConfig['reasoning_budget'] ?? $config['reasoning_budget'] ?? VAYUMA_AI_REASONING_BUDGET)),
     ];
+}
+
+/** NVIDIA Nemotron 3 Nano Omni reasoning models (multimodal, thinking on by default). */
+function vayuma_ai_is_omni_reasoning(string $model): bool
+{
+    return stripos($model, 'nemotron-3-nano-omni') !== false;
+}
+
+/**
+ * The OpenAI-compatible request body. Always non-streaming; output is capped.
+ * Only for nemotron-3-nano-omni: thinking stays on with a small
+ * reasoning_budget, and max_tokens leaves room for the answer AFTER the
+ * reasoning. $thinking=false asks for a direct answer (used once as a fallback
+ * when the reasoning used the whole budget and no answer came back).
+ */
+function vayuma_ai_request_body(array $cfg, array $messages, array $payload, bool $thinking = true): array
+{
+    $cap = (int)$cfg['max_tokens_cap'];
+    $answerTokens = $cfg['max_tokens'] > 0 ? (int)$cfg['max_tokens'] : VAYUMA_AI_DEFAULT_ANSWER_TOKENS;
+    if (isset($payload['max_tokens']) && (int)$payload['max_tokens'] > 0) $answerTokens = (int)$payload['max_tokens'];
+    $temperature = isset($payload['temperature']) && $payload['temperature'] !== null ? (float)$payload['temperature'] : (float)$cfg['temperature'];
+    $body = ['model' => $cfg['model'], 'messages' => $messages, 'temperature' => $temperature, 'stream' => false];
+    if (vayuma_ai_is_omni_reasoning($cfg['model'])) {
+        $budget = min((int)$cfg['reasoning_budget'], intdiv($cap, 2));
+        if ($thinking && $budget > 0) {
+            $body['max_tokens'] = min($cap, $answerTokens + $budget);
+            $body['reasoning_budget'] = $budget;
+            $body['chat_template_kwargs'] = ['enable_thinking' => true];
+        } else {
+            $body['max_tokens'] = min($cap, $answerTokens);
+            $body['chat_template_kwargs'] = ['enable_thinking' => false];
+        }
+    } else {
+        $body['max_tokens'] = min($cap, $answerTokens);
+        // This model's default thinking mode can consume the output budget before an answer.
+        if ($cfg['model'] === 'nvidia/nemotron-3.5-bolt-e4b') $body['chat_template_kwargs'] = ['enable_thinking' => false];
+    }
+    return $body;
+}
+
+/**
+ * The member-facing answer from choices[0].message.content ONLY. The separate
+ * reasoning fields (reasoning, reasoning_content) are never read, and any
+ * inline <think> trace is removed. Returns '' when only reasoning came back.
+ */
+function vayuma_ai_clean_content($content): string
+{
+    if (is_array($content)) {
+        $text = '';
+        foreach ($content as $part) {
+            if (is_array($part) && ($part['type'] ?? '') === 'text' && is_string($part['text'] ?? null)) $text .= $part['text'];
+        }
+        $content = $text;
+    }
+    if (!is_string($content)) return '';
+    // Complete <think>…</think> blocks anywhere in the text.
+    $content = (string)preg_replace('#<think>.*?</think>#is', '', $content);
+    // The chat template may open <think> in the prompt, so only "</think>" arrives.
+    $close = strripos($content, '</think>');
+    if ($close !== false) $content = substr($content, $close + strlen('</think>'));
+    // An unclosed <think> means the reply was cut off inside the reasoning.
+    if (stripos($content, '<think>') !== false) $content = (string)substr($content, 0, (int)stripos($content, '<think>'));
+    return trim($content);
 }
 
 /** Circuit breaker: consecutive recent failures for this task (stateless). */
@@ -201,11 +269,13 @@ function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
                 'latency_ms' => 0, 'usage' => [], 'status' => 'validation_failed', 'error_code' => 'no_valid_messages'];
     }
 
-    $body = ['model' => $cfg['model'], 'messages' => $messages, 'temperature' => $cfg['temperature']];
-    if ($cfg['max_tokens'] > 0) $body['max_tokens'] = $cfg['max_tokens'];
-    if (isset($payload['max_tokens']) && (int)$payload['max_tokens'] > 0) $body['max_tokens'] = (int)$payload['max_tokens'];
-    if (isset($payload['temperature'])) $body['temperature'] = (float)$payload['temperature'];
+    $body = vayuma_ai_request_body($cfg, $messages, $payload, true);
+    $thinkingFallbackUsed = false;
 
+    // One deadline for the whole call (all attempts). A timeout is never
+    // retried, so the member waits at most ~timeout seconds before seeing a
+    // clean "try again" message.
+    $deadline = microtime(true) + max(5, (int)$cfg['timeout']);
     $attempt = 0;
     $lastStatus = 'provider_error';
     $lastError = 'unknown';
@@ -213,10 +283,15 @@ function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
     $promptTokens = null;
     $completionTokens = null;
     $text = null;
+    $started = (int)(microtime(true) * 1000);
 
-    while ($attempt <= VAYUMA_AI_MAX_RETRIES) {
+    while ($attempt <= VAYUMA_AI_MAX_RETRIES + 1) {
+        $remaining = (int)floor($deadline - microtime(true));
+        if ($remaining < 3) {
+            if ($attempt === 0) { $lastStatus = 'timeout'; $lastError = 'deadline'; }
+            break;
+        }
         $attempt++;
-        $started = (int)(microtime(true) * 1000);
         $ch = curl_init($cfg['api_url']);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
@@ -225,26 +300,33 @@ function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
                 'Authorization: Bearer ' . $cfg['api_key'],
                 'Accept: application/json',
             ],
-            CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE),
+            CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $cfg['timeout'],
-            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_TIMEOUT => $remaining,
+            CURLOPT_CONNECTTIMEOUT => min(8, $remaining),
         ]);
         $raw = curl_exec($ch);
-        $curlErr = curl_errno($ch) ? curl_error($ch) : '';
+        $curlErrNo = curl_errno($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
         $latencyMs = max(0, (int)(microtime(true) * 1000) - $started);
 
-        if ($raw === false || $curlErr !== '') {
-            $lastStatus = ($httpCode === 0 && strpos($curlErr, 'timed out') !== false) ? 'timeout' : 'provider_error';
+        if ($raw === false || $curlErrNo !== 0) {
+            if ($curlErrNo === 28) { // CURLE_OPERATION_TIMEDOUT
+                $lastStatus = 'timeout';
+                $lastError = 'timeout';
+                break; // waiting again would double the delay; the member can retry
+            }
+            $lastStatus = 'provider_error';
             $lastError = 'transport';
-            continue; // transport error: retry once
+            if ($attempt > VAYUMA_AI_MAX_RETRIES) break;
+            continue; // connection-level failure: retry once if time remains
         }
         if ($httpCode === 429 || $httpCode >= 500) {
-            $lastStatus = $httpCode === 429 ? 'provider_error' : 'provider_error';
+            $lastStatus = 'provider_error';
             $lastError = 'http_' . $httpCode;
-            if ($httpCode === 429) break; // rate limited: do not retry immediately
+            if ($httpCode === 429 || $attempt > VAYUMA_AI_MAX_RETRIES) break; // rate limited: never hammer
             continue;
         }
         if ($httpCode !== 200) {
@@ -254,14 +336,23 @@ function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
         }
 
         $decoded = json_decode((string)$raw, true);
-        $text = is_array($decoded) ? ($decoded['choices'][0]['message']['content'] ?? null) : null;
-        if (!is_string($text) || $text === '') {
-            $lastStatus = 'validation_failed';
-            $lastError = 'unexpected_response_shape';
-            break;
-        }
+        $choice = is_array($decoded) ? ($decoded['choices'][0] ?? null) : null;
+        // Only the final answer: choices[0].message.content, reasoning removed.
+        $text = is_array($choice) ? vayuma_ai_clean_content($choice['message']['content'] ?? null) : '';
         $promptTokens = isset($decoded['usage']['prompt_tokens']) ? (int)$decoded['usage']['prompt_tokens'] : null;
         $completionTokens = isset($decoded['usage']['completion_tokens']) ? (int)$decoded['usage']['completion_tokens'] : null;
+        if ($text === '') {
+            $lastStatus = 'validation_failed';
+            $lastError = is_array($choice) && ($choice['finish_reason'] ?? '') === 'length' ? 'reasoning_exhausted' : 'unexpected_response_shape';
+            // The reasoning used the whole budget: ask once more for a direct answer.
+            if (!$thinkingFallbackUsed && vayuma_ai_is_omni_reasoning($cfg['model'])) {
+                $thinkingFallbackUsed = true;
+                $body = vayuma_ai_request_body($cfg, $messages, $payload, false);
+                continue;
+            }
+            $text = null;
+            break;
+        }
         $lastStatus = 'ok';
         $lastError = '';
         break;

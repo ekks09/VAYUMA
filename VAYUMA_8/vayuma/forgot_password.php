@@ -76,7 +76,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
     <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
     <link rel="stylesheet" href="frontend/css/layout.css">
     <link rel="stylesheet" href="frontend/css/pages.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=login-1">
+    <link rel="stylesheet" href="assets/css/style.css?v=login-2">
 </head>
 <body class="login-body">
 <?php vayuma_language_selector(); ?>
