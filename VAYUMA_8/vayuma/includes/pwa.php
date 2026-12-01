@@ -1,4 +1,6 @@
-<?php // Shared PWA metadata. Paths are relative to the application document root. ?>
+<?php // Shared PWA metadata. Paths are relative to the application document root.
+// A fatal error later in the page shows a Reload card + searchable log ref instead of a silent dark page.
+require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="manifest" href="manifest.json?v=brand-3">
 <link rel="icon" href="assets/images/brand/favicon.ico?v=brand-2" sizes="any">
 <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -67,7 +69,7 @@
 <link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
 <script src="frontend/js/dashboard-sidebar-icons.js?v=2" defer></script>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=4">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=6">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=7">
 <script src="assets/js/vayuma-motion.js?v=1" defer></script>
 <script src="frontend/js/page-loader.js?v=1" defer></script>
 <?php
@@ -77,6 +79,6 @@ if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) &&
 ?>
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 <meta name="vayuma-ui-lang" content="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="frontend/css/ai-chat.css?v=11">
+<link rel="stylesheet" href="frontend/css/ai-chat.css?v=12">
 <script src="frontend/js/ai-chat.js?v=14" defer></script>
 <?php endif; ?>
