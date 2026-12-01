@@ -176,7 +176,7 @@ if ((float)$produce["quantity"] <= 0) {
 
 <header class="header">
 
-    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> VAYUMA TRIX</h1>
+    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> VAYUMA TRIX</h1>
 
 </header>
 
@@ -209,7 +209,7 @@ if ((float)$produce["quantity"] <= 0) {
                 <?php else: ?>
 
                     <div class="no-image">
-                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>
+                        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>
                     </div>
 
                 <?php endif; ?>
@@ -359,7 +359,7 @@ if ((float)$produce["quantity"] <= 0) {
 
             <button type="submit" class="va-profile-btn">
 
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg> Place Produce Request
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Place Produce Request
 
             </button>
 

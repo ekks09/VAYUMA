@@ -21,7 +21,7 @@
     exit:'M10 4H5v16h5 M14 8l4 4-4 4 M8 12h10',
     download:'M12 3v12 M8 11l4 4 4-4 M4 18v3h16v-3',
     settings:'M4 6h16 M4 12h16 M4 18h16 M9 4v4 M15 10v4 M10 16v4',
-    bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0'
+    bell:'M12 2.8v2.2 M6 16.5V11a6 6 0 0 1 12 0v5.5l1.8 2.2H4.2z M9.8 21a2.3 2.3 0 0 0 4.4 0'
   };
   function kind(el) {
     const href=(el.getAttribute('href')||'').toLowerCase();

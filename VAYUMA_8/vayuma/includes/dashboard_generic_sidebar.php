@@ -9,7 +9,7 @@
         $isActive = basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === $href;
         $iconName = str_contains($href, 'dashboard') ? 'dashboard' : (str_contains($href, 'profile') ? 'profile' : (str_contains($href, 'market') || str_contains($href, 'offer') ? 'marketplace' : (str_contains($href, 'delivery') ? 'transport' : 'checkmark')));
       ?>
-      <a class="va-dash-sidebar--nav-item" href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>"<?= $isActive ? ' aria-current="page"' : '' ?>><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-<?= htmlspecialchars($iconName, ENT_QUOTES, 'UTF-8') ?>"/></svg><span><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></span></a>
+      <a class="va-dash-sidebar--nav-item" href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>"<?= $isActive ? ' aria-current="page"' : '' ?>><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= htmlspecialchars($iconName, ENT_QUOTES, 'UTF-8') ?>"/></svg><span><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></span></a>
     <?php endforeach; ?>
   </nav>
   <?php vayuma_language_selector(); ?>

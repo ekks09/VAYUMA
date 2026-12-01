@@ -91,7 +91,7 @@ try {
 
 <header class="header">
 
-    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> VAYUMA TRIX</h1>
+    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> VAYUMA TRIX</h1>
 
     <p>Smart Farming Ecosystem</p>
 
@@ -102,7 +102,7 @@ try {
 
     <div class="page-title">
 
-        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> List Your Produce</h2>
+        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> List Your Produce</h2>
 
         <p>
             Hello

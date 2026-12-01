@@ -95,25 +95,25 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
     <div class="menu">
 
         <a class="va-dash-sidebar--nav-item va-dash-sidebar--nav-item--active" href="transport_dashboard.php" aria-current="page">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dashboard"/></svg> Dashboard
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg> Dashboard
         </a>
 
         <a class="va-dash-sidebar--nav-item" href="transport_deliveries.php">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg> Transport Requests
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg> Transport Requests
         </a>
 
         <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Vehicle management is not available yet">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-transport"/></svg> My Vehicles
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg> My Vehicles
             <small>Planned</small>
         </span>
 
         <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Delivery status management is not available yet">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Active Deliveries
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Active Deliveries
             <small>Planned</small>
         </span>
 
         <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Delivery history is not available yet">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Delivery History
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Delivery History
             <small>Planned</small>
         </span>
 
@@ -127,17 +127,17 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
     <div class="menu">
 
         <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Farmer directory is not available yet">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Farmers
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Farmers
             <small>Planned</small>
         </span>
 
         <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Buyer directory is not available yet">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg> Buyers
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Buyers
             <small>Planned</small>
         </span>
 
         <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Earnings tracking is not available yet">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Earnings
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Earnings
             <small>Planned</small>
         </span>
 
@@ -151,7 +151,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
     <div class="menu">
 
         <a class="va-dash-sidebar--nav-item" href="transport_profile.php?from=transport_dashboard.php">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg> My Profile
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg> My Profile
         </a>
 
 
@@ -161,9 +161,9 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
     <?php vayuma_language_selector(); ?>
 
     <div class="va-sidebar--bottom" aria-label="Account utilities">
-      <a class="va-dash-sidebar--nav-item" href="subscription.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-subscription"/></svg> <span>Subscription</span></a>
+      <a class="va-dash-sidebar--nav-item" href="subscription.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-subscription"/></svg> <span>Subscription</span></a>
       <a class="va-dash-sidebar--nav-item" href="auth/logout.php">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-logout"/></svg> Logout
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-logout"/></svg> Logout
         </a>
     </div>
 </aside>
@@ -179,7 +179,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
     <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
 
         <div class="va-dash-search">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Search VAYUMA · Planned
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Search VAYUMA · Planned
         </div>
 
         <?php require __DIR__ . '/includes/header_user_menu.php'; ?>
@@ -235,7 +235,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
             <div class="service">
 
                 <h3>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Farm to Market
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Farm to Market
                 </h3>
 
                 <p>
@@ -249,7 +249,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
             <div class="service">
 
                 <h3>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-tractor"/></svg> Farm to Buyer
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-tractor"/></svg> Farm to Buyer
                 </h3>
 
                 <p>
@@ -263,7 +263,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
             <div class="service">
 
                 <h3>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-factory"/></svg> Farm to Warehouse
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-factory"/></svg> Farm to Warehouse
                 </h3>
 
                 <p>
@@ -277,7 +277,7 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
             <div class="service">
 
                 <h3>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg> General Agricultural Transport
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg> General Agricultural Transport
                 </h3>
 
                 <p>

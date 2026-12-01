@@ -128,7 +128,7 @@ $callbackAt = !empty($receipt['callback_received_at']) ? date('d M Y, h:i A', st
   <div class="va-receipt-body">
     <?php if ($isPaid): ?>
     <div class="va-receipt-success-badge">
-      <svg class="va-icon" width="16" height="16"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>
+      <svg class="va-icon" width="16" height="16"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>
       Payment confirmed by Safaricom
     </div>
     <?php else: ?>

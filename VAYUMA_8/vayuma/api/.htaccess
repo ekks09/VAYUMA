@@ -9,7 +9,11 @@
     Deny from all
   </IfModule>
 </Files>
-<FilesMatch "^(location_options|order_payment_status|subscription_status)\.php$">
+# Every endpoint below is called by the browser (fetch/XHR from the signed-in
+# pages) and enforces its own session, role, ownership and CSRF checks in PHP.
+# Add new browser endpoints here, or Apache answers 403 ("client denied by
+# server configuration") before PHP runs.
+<FilesMatch "^(location_options|order_payment_status|subscription_status|notification_center|calendar_events|weather_locations|calendar_task|daily_plan|farm_agro|ai_preferences_save|ai_notifications_feed|ai_suggestions_generate|ai_triggers_evaluate)\.php$">
   <IfModule mod_authz_core.c>
     Require all granted
   </IfModule>

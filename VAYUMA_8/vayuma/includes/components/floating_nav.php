@@ -21,7 +21,7 @@ if (!function_exists('vayuma_floating_nav')) {
             if (function_exists('t')) { $v = t($key); if ($v !== $key) return $v; }
             return $english;
         };
-        $icon = static fn(string $name): string => '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261201#va-icon-' . $h(preg_replace('/[^a-z0-9-]/', '', $name)) . '"/></svg>';
+        $icon = static fn(string $name): string => '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . $h(preg_replace('/[^a-z0-9-]/', '', $name)) . '"/></svg>';
         $current = (string)strtok($current, '?');
         $hasMore = !empty($nav['more']);
 

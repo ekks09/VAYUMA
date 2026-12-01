@@ -634,3 +634,37 @@ html body .vy-staff-entry:hover, html body .vy-staff-entry:focus-visible { backg
 
 /* Role-conditional grids that render nothing for this role take no space. */
 .vy-grid-collapsible:empty { display: none; }
+
+/* ---------------------------------------------------------------------------
+   Brand mark in headers and sidebars. app-icon-192.png is now a clean,
+   full-bleed rounded tile with transparent corners (no white corners or
+   glossy rim), so it fits the same 10px-radius tile family as the rest of
+   the icon set in every browser — no object-view-box crop needed.
+   ------------------------------------------------------------------------ */
+html body :is(.va-topbar--brand, .va-sidebar--logo, .va-dash-brand, .va-dash-sidebar--logo, .va-payment-navigation__brand, .logo-area) img[src*="brand/app-icon-192"] {
+  width: 36px; height: 36px; flex: 0 0 36px;
+  border-radius: var(--radius-control, 10px);
+  object-fit: contain; object-view-box: none;
+  background: transparent; outline: 0; padding: 0; border: 0;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, .28), 0 6px 16px -10px rgba(16, 185, 129, .6);
+}
+@media (max-width: 560px) {
+  html body .va-topbar--brand img[src*="brand/app-icon-192"] { width: 32px; height: 32px; flex-basis: 32px; }
+}
+
+/* ---------------------------------------------------------------------------
+   Notification bell (header): a dark rounded-square tile like the other
+   header actions, with a clear emerald bell glyph (knob, dome, rim, clapper).
+   The old light-theme pale circle looked out of place on the dark shell.
+   ------------------------------------------------------------------------ */
+html body .vy-bell { width: 44px; height: 44px; border-radius: 12px; color: #6EE7B7; }
+html body .vy-bell::before { inset: 4px; border-radius: 12px; background: var(--bg-surface-elevated, #18221D); border: 1px solid var(--edge-strong, rgba(255,255,255,.14)); box-shadow: none; }
+html body .vy-bell:hover::before, html body .vy-bell:focus-visible::before { background: #1F2B25; border-color: rgba(16, 185, 129, .55); }
+html body .vy-bell.is-current::before { border-color: var(--accent-emerald, #10B981); background: rgba(16, 185, 129, .14); }
+html body .vy-bell__icon { width: 22px; height: 22px; stroke-width: 1.9; transform-origin: 50% 3px; }
+html body .vy-bell--red { color: #FCA5A5; }
+html body .vy-bell--red::before { border-color: rgba(248, 113, 113, .6); background: rgba(220, 38, 38, .16); }
+html body .vy-bell--amber { color: #FCD34D; }
+html body .vy-bell--amber::before { border-color: rgba(245, 158, 11, .6); background: rgba(245, 158, 11, .14); }
+html body .vy-bell__badge { top: 0; right: -1px; box-shadow: 0 0 0 2px var(--bg-base, #090D0B); font-variant-numeric: tabular-nums; }
+html body .m-header--action .va-icon { width: 22px; height: 22px; }

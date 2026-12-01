@@ -122,7 +122,7 @@ $email = $_SESSION['email'] ?? '';
         <span>FARMER PROFILE</span>
 
         <h1>
-            Set up your farm profile <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>
+            Set up your farm profile <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>
         </h1>
 
         <p>
@@ -144,7 +144,7 @@ $email = $_SESSION['email'] ?? '';
 
             <div class="card-title">
 
-                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg> Personal Information</h2>
+                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg> Personal Information</h2>
 
                 <p>
                     Your information from your VAYUMA account.
@@ -209,7 +209,7 @@ $email = $_SESSION['email'] ?? '';
 
             <div class="card-title">
 
-                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-tractor"/></svg> Farm Essentials</h2>
+                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-tractor"/></svg> Farm Essentials</h2>
 
                 <p>
                     Where your farm is and how big it is.
@@ -358,7 +358,7 @@ $email = $_SESSION['email'] ?? '';
 
             <div class="card-title">
 
-                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> What You Grow</h2>
+                <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> What You Grow</h2>
 
                 <p>
                     Used for matching, recommendations and market opportunities.

@@ -161,12 +161,12 @@ $locationLabel = $locationParts ? implode(", ", $locationParts) : "Your farm loc
 <body>
 <?php vayuma_language_selector(); ?>
 <header class="header">
-    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> VAYUMA TRIX</h1>
+    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> VAYUMA TRIX</h1>
     <p>Smart Farming Ecosystem</p>
 </header>
 <main class="container"><?php require __DIR__ . '/includes/workspace_back.php'; ?>
     <div class="page-title">
-        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Crop Calendar</h2>
+        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Crop Calendar</h2>
         <p>Hello <?php echo htmlspecialchars((string)$full_name, ENT_QUOTES, "UTF-8"); ?>. Use this guide to plan key activities throughout the growing season.</p>
         <p class="location-line"><strong>Farm location:</strong> <?php echo htmlspecialchars($locationLabel, ENT_QUOTES, "UTF-8"); ?></p>
     </div>
@@ -186,7 +186,7 @@ $locationLabel = $locationParts ? implode(", ", $locationParts) : "Your farm loc
     </form>
 
     <section class="current-card">
-        <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Your Farming Plan</h3>
+        <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Your Farming Plan</h3>
         <div class="current-info">
             <div>
                 <h2><?php echo htmlspecialchars($selectedCrop, ENT_QUOTES, "UTF-8"); ?></h2>
@@ -198,7 +198,7 @@ $locationLabel = $locationParts ? implode(", ", $locationParts) : "Your farm loc
     </section>
 
     <section class="timeline">
-        <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Farming Timeline for <?php echo htmlspecialchars($selectedCrop, ENT_QUOTES, "UTF-8"); ?></h3>
+        <h3><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Farming Timeline for <?php echo htmlspecialchars($selectedCrop, ENT_QUOTES, "UTF-8"); ?></h3>
         <?php foreach ($plan["steps"] as $index => $step): ?>
             <div class="step">
                 <div class="step-number"><?php echo $index + 1; ?></div>

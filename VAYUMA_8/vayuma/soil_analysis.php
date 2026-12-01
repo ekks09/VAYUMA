@@ -151,7 +151,7 @@ function soilOptionSelected(string $option, string $saved): string {
     <div class="form-card">
 
         <h2>
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> Soil Information
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Soil Information
         </h2>
 
 
@@ -317,7 +317,7 @@ function soilOptionSelected(string $option, string $saved): string {
                 type="submit"
                 class="button"
             >
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg> Show General Guidance
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Show General Guidance
             </button>
 
 
@@ -330,7 +330,7 @@ function soilOptionSelected(string $option, string $saved): string {
         >
 
             <h2>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg> General Soil Guidance
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> General Soil Guidance
             </h2>
 
             <p id="resultText"></p>

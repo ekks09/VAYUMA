@@ -12,4 +12,4 @@ $farmerIcons = [
     'Weather'=>'weather', 'Notifications'=>'bell', 'AI Preferences'=>'ai',
 ];
 $farmerIcon = $farmerIcons[$label] ?? 'checkmark';
-?><span class="va-nav-icon"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261201#va-icon-<?= htmlspecialchars($farmerIcon, ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
+?><span class="va-nav-icon"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= htmlspecialchars($farmerIcon, ENT_QUOTES, 'UTF-8') ?>"/></svg></span>

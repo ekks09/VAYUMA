@@ -200,6 +200,39 @@ function vayuma_ai_log_request(
  *           ['messages' => [['role'=>'system'|'user'|'assistant','content'=>...], ...]]
  *           plus optional ['temperature' => float, 'max_tokens' => int].
  */
+/** Short, secret-free reason from a provider error body (for the server log only). */
+function vayuma_ai_provider_error_snippet($raw): string
+{
+    $decoded = is_string($raw) ? json_decode($raw, true) : null;
+    $msg = '';
+    if (is_array($decoded)) {
+        $err = $decoded['error'] ?? $decoded['detail'] ?? $decoded['message'] ?? $decoded['title'] ?? '';
+        $msg = is_array($err) ? (string)($err['message'] ?? json_encode($err)) : (string)$err;
+    } elseif (is_string($raw)) {
+        $msg = strip_tags($raw);
+    }
+    $msg = (string)preg_replace('/nvapi-[A-Za-z0-9_\-]+/', 'nvapi-***', (string)preg_replace('/\s+/', ' ', $msg));
+    return substr(trim($msg), 0, 220);
+}
+
+/** Same conversation without image parts (for the text-only fallback model). */
+function vayuma_ai_text_only_messages(array $messages): array
+{
+    $out = [];
+    foreach ($messages as $m) {
+        if (!is_array($m['content'] ?? null)) { $out[] = $m; continue; }
+        $text = []; $images = 0;
+        foreach ($m['content'] as $part) {
+            if (($part['type'] ?? '') === 'text') $text[] = (string)$part['text'];
+            elseif (($part['type'] ?? '') === 'image_url') $images++;
+        }
+        if ($images) $text[] = '(The user attached ' . $images . ' photo(s) that cannot be viewed right now. Do not pretend to see them; ask the user to describe what the photo shows.)';
+        $joined = trim(implode("\n\n", $text));
+        if ($joined !== '') $out[] = ['role' => $m['role'], 'content' => $joined];
+    }
+    return $out;
+}
+
 function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
 {
     $userId = isset($payload['user_id']) ? (int)$payload['user_id'] : null;
@@ -271,6 +304,10 @@ function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
 
     $body = vayuma_ai_request_body($cfg, $messages, $payload, true);
     $thinkingFallbackUsed = false;
+    // NVIDIA_FALLBACK_MODEL (config 'fallback_model'): one retry when the main
+    // model is rejected. Never for vision_interpret (explicit model only).
+    $modelFallback = $task === 'vision_interpret' ? '' : trim((string)(vayuma_ai_config()['fallback_model'] ?? ''));
+    $modelFallbackUsed = false;
 
     // One deadline for the whole call (all attempts). A timeout is never
     // retried, so the member waits at most ~timeout seconds before seeing a
@@ -326,13 +363,27 @@ function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
         if ($httpCode === 429 || $httpCode >= 500) {
             $lastStatus = 'provider_error';
             $lastError = 'http_' . $httpCode;
+            error_log('VAYUMA AI provider HTTP ' . $httpCode . ' (task ' . $task . ', model ' . $cfg['model'] . '): ' . vayuma_ai_provider_error_snippet($raw));
             if ($httpCode === 429 || $attempt > VAYUMA_AI_MAX_RETRIES) break; // rate limited: never hammer
             continue;
         }
         if ($httpCode !== 200) {
             $lastStatus = 'provider_error';
             $lastError = 'http_' . $httpCode;
-            break; // 4xx: our request is wrong; retrying cannot help
+            // 401/403 = key rejected (wrong, expired or not activated on build.nvidia.com).
+            error_log('VAYUMA AI provider HTTP ' . $httpCode . ' (task ' . $task . ', model ' . $cfg['model'] . '): ' . vayuma_ai_provider_error_snippet($raw));
+            // 400/404/422 = this model id or one of its options is not accepted
+            // for this key: answer once with the plain text fallback model.
+            if (in_array($httpCode, [400, 404, 422], true) && !$modelFallbackUsed && $modelFallback !== '' && $modelFallback !== $cfg['model']) {
+                $modelFallbackUsed = true;
+                error_log('VAYUMA AI: retrying task ' . $task . ' with fallback model ' . $modelFallback . '.');
+                $cfg['model'] = $modelFallback;
+                $messages = vayuma_ai_text_only_messages($messages);
+                $body = vayuma_ai_request_body($cfg, $messages, $payload, true);
+                $attempt = min($attempt, VAYUMA_AI_MAX_RETRIES); // the fallback gets a full attempt
+                continue;
+            }
+            break; // other 4xx: our request is wrong; retrying cannot help
         }
 
         $decoded = json_decode((string)$raw, true);

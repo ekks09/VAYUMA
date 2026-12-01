@@ -20,41 +20,41 @@ $navItems = [];
 
 if ($userRole === 'farmer') {
   $navItems = [
-    ['label' => 'Dashboard', 'href' => 'farmer_dashboard.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dashboard"/></svg>'],
-    ['label' => 'Climate Guidance', 'href' => 'climate.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-weather"/></svg>'],
-    ['label' => 'Soil Analysis', 'href' => 'soil_analysis.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>'],
-    ['label' => 'Farming Score', 'href' => 'farming_score.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>'],
-    ['label' => 'Crop Opportunities', 'href' => 'crop_opportunities.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>'],
-    ['label' => 'Crop Calendar', 'href' => 'crop_calendar.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>'],
-    ['label' => 'Disease Helper', 'href' => 'disease_helper.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>'],
-    ['label' => 'Budget Planner', 'href' => 'budget_planner.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>'],
-    ['label' => 'Market Connect', 'href' => 'market_connect.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg>'],
-    ['label' => 'Add Produce', 'href' => 'add_produce.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>'],
-    ['label' => 'My Produce', 'href' => 'my_produce.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-crops"/></svg>'],
-    ['label' => 'My Orders', 'href' => 'my_orders.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg>'],
-    ['label' => 'Produce Requests', 'href' => 'seller_orders.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>'],
-    ['label' => 'VAYUMA TRIX AI', 'href' => 'ai_advisor.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg>'],
+    ['label' => 'Dashboard', 'href' => 'farmer_dashboard.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg>'],
+    ['label' => 'Climate Guidance', 'href' => 'climate.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-weather"/></svg>'],
+    ['label' => 'Soil Analysis', 'href' => 'soil_analysis.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>'],
+    ['label' => 'Farming Score', 'href' => 'farming_score.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>'],
+    ['label' => 'Crop Opportunities', 'href' => 'crop_opportunities.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>'],
+    ['label' => 'Crop Calendar', 'href' => 'crop_calendar.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>'],
+    ['label' => 'Disease Helper', 'href' => 'disease_helper.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>'],
+    ['label' => 'Budget Planner', 'href' => 'budget_planner.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>'],
+    ['label' => 'Market Connect', 'href' => 'market_connect.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg>'],
+    ['label' => 'Add Produce', 'href' => 'add_produce.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>'],
+    ['label' => 'My Produce', 'href' => 'my_produce.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>'],
+    ['label' => 'My Orders', 'href' => 'my_orders.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg>'],
+    ['label' => 'Produce Requests', 'href' => 'seller_orders.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>'],
+    ['label' => 'VAYUMA TRIX AI', 'href' => 'ai_advisor.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg>'],
     ['label' => 'Settings', 'href' => 'service_placeholder.php?service=Settings', 'icon' => '⚙'],
   ];
 } elseif ($userRole === 'buyer') {
   $navItems = [
-    ['label' => 'Dashboard', 'href' => 'buyer_dashboard.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dashboard"/></svg>'],
-    ['label' => 'Marketplace', 'href' => 'market_connect.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg>'],
-    ['label' => 'My Orders', 'href' => 'my_orders.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg>'],
-    ['label' => 'Deliveries', 'href' => 'deliveries.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-transport"/></svg>'],
-    ['label' => 'Agricultural Products', 'href' => 'market_connect.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-maize"/></svg>'],
-    ['label' => 'Recommended', 'href' => 'recommended.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-checkmark"/></svg>'],
-    ['label' => 'VAYUMA TRIX AI', 'href' => 'ai_advisor.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg>'],
-    ['label' => 'My Profile', 'href' => 'buyer_profile.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg>'],
+    ['label' => 'Dashboard', 'href' => 'buyer_dashboard.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg>'],
+    ['label' => 'Marketplace', 'href' => 'market_connect.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg>'],
+    ['label' => 'My Orders', 'href' => 'my_orders.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg>'],
+    ['label' => 'Deliveries', 'href' => 'deliveries.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg>'],
+    ['label' => 'Agricultural Products', 'href' => 'market_connect.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-maize"/></svg>'],
+    ['label' => 'Recommended', 'href' => 'recommended.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>'],
+    ['label' => 'VAYUMA TRIX AI', 'href' => 'ai_advisor.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg>'],
+    ['label' => 'My Profile', 'href' => 'buyer_profile.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg>'],
   ];
 } else {
   // Generic fallback for other roles
   $navItems = [
-    ['label' => 'Dashboard', 'href' => 'dashboard.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-dashboard"/></svg>'],
-    ['label' => 'Market Connect', 'href' => 'market_connect.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-marketplace"/></svg>'],
-    ['label' => 'My Orders', 'href' => 'my_orders.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-orders"/></svg>'],
-    ['label' => 'Profile', 'href' => 'profile_setup.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-profile"/></svg>'],
-    ['label' => 'VAYUMA TRIX AI', 'href' => 'ai_advisor.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261201#va-icon-ai"/></svg>'],
+    ['label' => 'Dashboard', 'href' => 'dashboard.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg>'],
+    ['label' => 'Market Connect', 'href' => 'market_connect.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg>'],
+    ['label' => 'My Orders', 'href' => 'my_orders.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg>'],
+    ['label' => 'Profile', 'href' => 'profile_setup.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg>'],
+    ['label' => 'VAYUMA TRIX AI', 'href' => 'ai_advisor.php', 'icon' => '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg>'],
   ];
 }
 ?>
@@ -88,7 +88,7 @@ if ($userRole === 'farmer') {
 
   <div class="va-sidebar--bottom">
     <a href="auth/logout.php" class="va-logout-item">
-      <svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261201#va-icon-logout"/></svg>
+      <svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-logout"/></svg>
       Logout
     </a>
   </div>
