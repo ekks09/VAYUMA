@@ -246,8 +246,7 @@ function vayuma_ais_ask_ai(mysqli $conn, int $userId, array $ctx): array
     if (!vayuma_reserve_ai_request($conn, $userId)) return ['error' => 'ai_failed'];
     $lang = $ctx['lang'];
     $rule = $lang === 'sw' ? 'Write every title, detail and alert in clear, simple Kiswahili.'
-        : ($lang === 'sheng' ? 'Write every title, detail and alert in friendly Nairobi Sheng (natural Kiswahili–English mix) any Kenyan farmer understands.'
-        : 'Write every title, detail and alert in clear, simple English.');
+        : 'Write every title, detail and alert in clear, simple English.';
     $system = "You are VAYUMA TRIX AI, a farm advisor for Kenyan smallholders. $rule "
         . 'Use ONLY the BACKEND CONTEXT JSON. It holds the farmer\'s saved preferences (focus areas and alert thresholds), the registered farm location (live GPS is never used), a free 7-day forecast with a spray advisory, crop stages and active alerts. '
         . 'Respect the farmer\'s thresholds exactly; never invent weather values, prices, diagnoses, product names or chemical rates (tell the farmer to follow the label or an extension officer). '

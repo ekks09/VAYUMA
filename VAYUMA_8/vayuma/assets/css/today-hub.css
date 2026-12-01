@@ -133,6 +133,7 @@
 .td-now__icon { grid-area: icon; color: var(--td-gold); display: flex; }
 .td-now__temp { grid-area: temp; font-size: 2.6rem; font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .td-deg { font-size: .55em; vertical-align: top; color: var(--td-text-2); }
+.td-approx { font-size: .6em; font-weight: 600; margin-right: .08em; color: var(--td-text-2); vertical-align: .18em; }
 .td-now__main { grid-area: main; display: grid; gap: 2px; min-width: 0; }
 .td-now__cond { font-size: 1rem; font-weight: 800; }
 .td-now__meta, .td-now__range { font-size: .78rem; color: var(--td-text-2); overflow: hidden; text-overflow: ellipsis; }
@@ -329,6 +330,16 @@ html.td-lock, html.td-lock body { overflow: hidden; }
 .td-form__hint { margin: 4px 0 0; font-size: .75rem; color: var(--td-text-2); font-weight: 500; }
 .td-form__error { grid-column: 1 / -1; margin: 0; padding: 8px 10px; border-radius: var(--td-r-ctl); background: var(--td-red-soft); color: #FCA5A5; font-size: .82rem; font-weight: 600; }
 .td-form__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* one-tap device location (saves itself; no name) */
+.td-here { display: grid; gap: 6px; margin: 0 0 12px; padding: 14px; border-radius: var(--td-r-inner); background: var(--td-emerald-soft); border: 1px solid rgba(16, 185, 129, .28); }
+.td-here__btn { width: 100%; justify-content: center; min-height: 48px; }
+.td-here .td-form__hint { margin: 0; text-align: center; }
+.td-here .td-form__hint.is-error { color: #FCA5A5; }
+.td-or { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--td-muted); font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.td-or::before, .td-or::after { content: ""; flex: 1; height: 1px; background: var(--td-edge); }
+.td-link { padding: 0; border: 0; background: none; color: var(--td-emerald); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.td-link:disabled { opacity: .6; cursor: progress; }
 @media (max-width: 399px) {
   .td-form { grid-template-columns: minmax(0, 1fr); }
   .td-hide-xs { display: none; }

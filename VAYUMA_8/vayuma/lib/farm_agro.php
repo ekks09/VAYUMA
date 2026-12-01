@@ -399,12 +399,15 @@ function vayuma_agro_render_hero(array $model): string
     $windMax = $today['wind_max'] ?? null;
     $windShow = $wind ?? $windMax;
     $condition = vayuma_agro_condition($today, $humidity !== null ? (float)$humidity : null);
+    $normal = $source === 'normal';
+    // Normals are a monthly average, not today's sky: neutral icon and label.
+    $conditionLabel = $normal ? vayuma_agro_tr('agro_typical', 'Typical for the season') : vayuma_agro_condition_label($condition);
+    if ($normal) $condition = 'partly';
     $rainP = $today['rain_probability'] ?? null;
     $rainMm = $today['rain_mm'] ?? null;
     $sprayBad = ($windShow !== null && (float)$windShow > VAYUMA_AGRO_SPRAY_WIND_KMH) || ($windMax !== null && (float)$windMax > VAYUMA_AGRO_SPRAY_WIND_KMH);
     $rainAdvisory = $rainP !== null && (float)$rainP >= VAYUMA_AGRO_RAIN_ADVISORY_PCT;
     $advisory = $sprayBad || $rainAdvisory;
-    $normal = $source === 'normal';
     $approx = $normal ? '≈' : '';
 
     // Field status from the next three days of rain and evaporation demand.
@@ -424,7 +427,7 @@ function vayuma_agro_render_hero(array $model): string
         . '<div class="vy-agro-hero__content">'
         . '<p class="vy-agro-hero__loc"><span class="vy-live-dot vy-live-dot--' . $dotTone . '" aria-hidden="true"></span><span class="vy-agro-hero__place">' . $h($label) . '</span></p>'
         . '<div class="vy-agro-hero__now"><span class="vy-agro-hero__temp vy-num">' . ($temp !== null ? $approx . (int)round((float)$temp) . '<span class="vy-deg">°</span>' : '—') . '</span>'
-        . '<span class="vy-agro-hero__cond">' . vayuma_agro_icon($condition, 26) . '<span>' . $h(vayuma_agro_condition_label($condition)) . '</span></span></div>'
+        . '<span class="vy-agro-hero__cond">' . vayuma_agro_icon($condition, 26) . '<span>' . $h($conditionLabel) . '</span></span></div>'
         . '<p class="vy-agro-hero__status"><span class="vy-agro-hero__state vy-agro-hero__state--' . $dotTone . '">' . $h($statusText) . '</span><span class="vy-agro-hero__src">' . $h($sourceText) . '</span></p>'
         . '</div>'
         . '<div class="vy-agro-metrics" role="list">'

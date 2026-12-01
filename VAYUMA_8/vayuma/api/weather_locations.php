@@ -9,6 +9,9 @@
  *   units        county → { subcounties: [{ name, wards[] }] } (IEBC catalogue)
  *   create       label, county?, subcounty?, ward?, latitude?, longitude?
  *                → { id, locations[], primary }
+ *   here         latitude, longitude (device location the member just
+ *                shared; no name) → saves/updates the one "My location"
+ *                place, makes it open first → { id, locations[], primary }
  *   set_primary  id ('farm' returns the farm to first place) → { locations[], primary }
  *   delete       id → { locations[], primary }
  * → JSON { ok, … } or { ok:false, error, code, field? }
@@ -50,7 +53,7 @@ if (!vayuma_csrf_valid()) {
 
 $userId = (int)$_SESSION['user_id'];
 $action = (string)($_POST['action'] ?? 'list');
-if (!in_array($action, ['list', 'weather', 'units', 'create', 'set_primary', 'delete'], true)) {
+if (!in_array($action, ['list', 'weather', 'units', 'create', 'here', 'set_primary', 'delete'], true)) {
     vayuma_wl_json(400, ['ok' => false, 'code' => 'invalid', 'error' => 'Invalid request.']);
 }
 
@@ -106,11 +109,23 @@ if ($action === 'create') {
     // Check the table and the limit before spending time on a place-name lookup.
     $saved = vayuma_td_saved_locations($conn, $userId);
     if (!$saved['ok']) $fail($saved['error']);
-    if (count($saved['rows']) >= VAYUMA_TD_MAX_LOCATIONS) $fail('limit');
+    $manualRows = array_filter($saved['rows'], static fn($r) => (string)($r['coord_source'] ?? '') !== 'here');
+    if (count($manualRows) >= VAYUMA_TD_MAX_LOCATIONS) $fail('limit');
     $point = vayuma_td_resolve_point($input['data']);
     $res = vayuma_td_location_create($conn, $userId, $input['data'], $point);
     if (!$res['ok']) $fail($res['error']);
     vayuma_wl_json(201, ['ok' => true, 'id' => (string)$res['id'], 'message' => vayuma_td_tr('td_loc_saved', $lang)] + $listPayload());
+}
+
+if ($action === 'here') {
+    session_write_close();
+    $input = vayuma_td_here_input($_POST, $lang);
+    if (!$input['ok']) {
+        vayuma_wl_json(422, ['ok' => false, 'code' => 'invalid', 'field' => 'latitude', 'error' => vayuma_td_tr($input['errors']['latitude'], $lang)]);
+    }
+    $res = vayuma_td_location_save_here($conn, $userId, $input['data']);
+    if (!$res['ok']) $fail($res['error']);
+    vayuma_wl_json($res['updated'] ? 200 : 201, ['ok' => true, 'id' => (string)$res['id'], 'message' => vayuma_td_tr('td_loc_here_saved', $lang)] + $listPayload());
 }
 
 $id = vayuma_td_location_id($_POST['id'] ?? '');

@@ -9,7 +9,7 @@
  * Pure phase covers: severity contract (red = AI, amber = marketplace),
  * bell tone priority, legacy filter mapping, destination links for every
  * type (safe relative paths only), re-localised setup/order notices, the
- * en/sw/sheng dictionary parity, the allow-list ⊆ migration ENUM guard (the
+ * en/sw dictionary parity, the allow-list ⊆ migration ENUM guard (the
  * order_accepted/order_rejected regression), idempotent migration, API
  * guards, no-JS fallbacks and static guards on the pop-up script and CSS.
  */
@@ -89,8 +89,7 @@ $GLOBALS['current_language'] = 'sw';
 $p = vayuma_nc_present(['id' => 6, 'type' => 'order_accepted', 'title' => 'Produce request #12 accepted', 'body' => 'x', 'dedupe_key' => 'order_status_12_accepted', 'created_at' => date('Y-m-d H:i:s')]);
 check('order notice re-localised (sw) with id', $p['title'] === 'Ombi la mazao #12 limekubaliwa' && $p['category_label'] === 'Soko' && $p['tone'] === 'amber');
 $GLOBALS['current_language'] = 'sheng';
-check('sheng uses its own string', vayuma_nc_tr('nc_setup_profile_title') === 'Maliza ku-set up details zako');
-check('sheng falls back to sw', vayuma_nc_tr('nc_mark_read') === 'Weka kama imesomwa');
+check('a stored Sheng preference reads in Kiswahili', vayuma_nc_tr('nc_mark_read') === 'Weka kama imesomwa');
 $GLOBALS['current_language'] = 'en';
 $p = vayuma_nc_present(['id' => 7, 'type' => 'ai_alert', 'title' => 'Plan for rain', 'body' => 'b', 'dedupe_key' => 'aisug:1', 'priority' => 'high']);
 check('other rows keep stored text', $p['title'] === 'Plan for rain' && $p['tone'] === 'red');
@@ -103,9 +102,9 @@ check('client key is a stable 12-char hash, distinct per member', vayuma_nc_clie
 $dict = vayuma_nc_dict();
 $missingSw = array_diff(array_keys($dict['en']), array_keys($dict['sw']));
 check('every English key has Kiswahili (' . count($dict['en']) . ' keys)', $missingSw === []);
-check('Sheng keys all exist in English', array_diff(array_keys($dict['sheng']), array_keys($dict['en'])) === []);
+check('English and Kiswahili only (Sheng retired)', array_keys($dict) === ['en', 'sw']);
 $fmtOk = true;
-foreach (['sw', 'sheng'] as $lang) {
+foreach (['sw'] as $lang) {
     foreach ($dict[$lang] as $k => $v) {
         if (substr_count($v, '%d') !== substr_count($dict['en'][$k] ?? '', '%d')) { $fmtOk = false; echo "    $lang:$k placeholders differ\n"; }
     }

@@ -34,6 +34,27 @@ try {
     error_log('Produce category lookup failed: ' . $exception->getMessage());
     $categoryLoadError = true;
 }
+
+/* ?crop=<id> (next step "List harvest"): prefill the produce name from one of
+   this farmer's own crop records. Only a positive integer is accepted and the
+   name comes from the database, never from the URL. */
+$prefillProduceName = '';
+$prefillCropId = isset($_GET['crop']) && is_string($_GET['crop']) && ctype_digit($_GET['crop']) ? (int)$_GET['crop'] : 0;
+if ($prefillCropId > 0) {
+    try {
+        $prefillStmt = $conn->prepare('SELECT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE fc.id = ? AND f.user_id = ? LIMIT 1');
+        if ($prefillStmt) {
+            $prefillUserId = (int)$_SESSION['user_id'];
+            $prefillStmt->bind_param('ii', $prefillCropId, $prefillUserId);
+            if ($prefillStmt->execute()) {
+                $prefillProduceName = mb_substr((string)($prefillStmt->get_result()->fetch_assoc()['crop_name'] ?? ''), 0, 100);
+            }
+            $prefillStmt->close();
+        }
+    } catch (Throwable $e) {
+        $prefillProduceName = '';
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -140,6 +161,7 @@ try {
                     type="text"
                     id="produce_name"
                     name="produce_name"
+                    value="<?= htmlspecialchars($prefillProduceName, ENT_QUOTES, 'UTF-8') ?>"
                     placeholder="e.g. Maize"
                     required
                     list="enterprise-options"

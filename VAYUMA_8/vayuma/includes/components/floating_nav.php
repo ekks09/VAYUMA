@@ -5,7 +5,7 @@
  * A frosted-glass dock floating 14px from the screen edges and above the
  * home-indicator safe area. Five primary destinations plus a "More" bottom
  * sheet; the active route is an emerald pill. Labels are translated through
- * the platform dictionary (English / Kiswahili / Sheng). Styling:
+ * the platform dictionary (English / Kiswahili). Styling:
  * frontend/css/brand-system.css §6; <main> reserves 96px + safe area so no
  * content ever sits behind the dock (assets/css/vayuma-tokens.css §9).
  *

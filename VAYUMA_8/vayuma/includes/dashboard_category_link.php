@@ -5,7 +5,7 @@ $categoryLinkClass = ($categoryLinkStyle ?? '') === 'simple' ? 'va-nav-item' : '
 require_once __DIR__ . '/role_routes.php';
 $categoryLinkDashboard = vayuma_role_route((string)($_SESSION['role'] ?? ''), 'dashboard');
 $categoryProfileUrl = 'profile.php' . ($categoryLinkDashboard !== null ? '?return_to=' . rawurlencode($categoryLinkDashboard) : '');
-$categoryLinkSw = function_exists('vayuma_lang_is_sw') ? vayuma_lang_is_sw() : in_array($current_language ?? 'en', ['sw', 'sheng'], true);
+$categoryLinkSw = function_exists('vayuma_lang_is_sw') ? vayuma_lang_is_sw() : ($current_language ?? 'en') === 'sw';
 $personalLinkLabel = $categoryLinkSw ? 'Badili taarifa binafsi' : 'Edit personal details';
 $categoryLinkLabel = $categoryLinkSw ? 'Chagua aina ya akaunti' : 'Select account category';
 ?>

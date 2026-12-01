@@ -124,6 +124,8 @@ require_once __DIR__ . '/includes/language.php';
         .pw-btn--primary:hover { background: var(--pw-dark); }
         .pw-btn--ghost { background: transparent; color: var(--pw-green); border-color: #bcd9c6; }
         .pw-btn--ghost:hover { background: var(--pw-light); }
+        .pw-btn--login { font-weight: 600; gap: 6px; flex-wrap: wrap; }
+        .pw-btn--login strong { font-weight: 850; }
         .pw-arrowrow { display: flex; gap: 10px; }
         .pw-arrowrow .pw-btn { width: auto; flex: 1; }
         .pw-hidden { display: none !important; }
@@ -207,7 +209,7 @@ require_once __DIR__ . '/includes/language.php';
             <button type="button" class="pw-btn pw-btn--ghost pw-hidden" id="pwBack"><?= htmlspecialchars(t('intro_back'), ENT_QUOTES, 'UTF-8') ?></button>
             <button type="button" class="pw-btn pw-btn--primary" id="pwNext"><?= htmlspecialchars(t('intro_next'), ENT_QUOTES, 'UTF-8') ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </div>
-        <a class="pw-btn pw-btn--ghost" id="pwLogin" href="login.php"><?= htmlspecialchars(t('join_existing_cta'), ENT_QUOTES, 'UTF-8') ?></a>
+        <a class="pw-btn pw-btn--ghost pw-btn--login" id="pwLogin" href="login.php"><span><?= htmlspecialchars(t('join_have_account'), ENT_QUOTES, 'UTF-8') ?></span> <strong><?= htmlspecialchars(t('join_proceed_login'), ENT_QUOTES, 'UTF-8') ?></strong></a>
     </nav>
 
     <p class="pw-sr" id="pwLive" aria-live="polite"></p>

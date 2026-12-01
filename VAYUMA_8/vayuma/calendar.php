@@ -329,6 +329,11 @@ if ($cropFilter !== null && $cropFilter < 1) $cropFilter = null;
 $categoryFilter = trim((string)($_GET['category'] ?? ''));
 $statusFilter = trim((string)($_GET['status'] ?? ''));
 $search = trim((string)($_GET['q'] ?? ''));
+/* Deep links from next steps (lib/next_steps.php): an allowlisted section to
+   highlight. Only these fixed values are used; the raw parameter is never echoed. */
+$focusSection = in_array($_GET['focus'] ?? '', ['today', 'weather', 'plan'], true) ? (string)$_GET['focus']
+    : (($_GET['filter'] ?? '') === 'overdue' ? 'overdue' : '');
+$focusClass = static fn(string $section): string => $focusSection === $section ? ' is-focus' : '';
 
 if (!$dbFailed) vayuma_calendar_sync_statuses($conn, $userId);
 
@@ -492,6 +497,12 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php if ($dbFailed): ?>
         <div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">The calendar could not be loaded. Please try again shortly.</div></div>
       <?php endif; ?>
+      <?php if (!$dbFailed) {
+          // One-line next step that is not about this page (nothing when nothing is waiting).
+          require_once __DIR__ . '/lib/next_steps.php';
+          echo vayuma_ns_render(vayuma_ns_steps($conn, $userId, 'farmer', ['current_page' => 'calendar.php', 'active_farm_id' => (int)($farmFilter ?? 0)]), ['compact' => true]);
+      } ?>
+      <style>.fc-panel { scroll-margin-top: 84px; } .fc-panel.is-focus { outline: 2px solid var(--va-accent, #E2B93B); outline-offset: 3px; }</style>
 
       <?php if ($reviewDraft && !$dbFailed): ?>
         <section class="fc-panel" aria-labelledby="fc-review-h" style="border:2px solid #E2B93B;">
@@ -524,7 +535,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php endif; ?>
 
       <?php if ($overdue): ?>
-        <section class="fc-panel fc-panel--alert" aria-labelledby="fc-overdue-h">
+        <section class="fc-panel fc-panel--alert<?= $focusClass('overdue') ?>" aria-labelledby="fc-overdue-h">
           <h2 id="fc-overdue-h" class="va-text-base va-font-semibold">Overdue activities (<?= count($overdue) ?>)</h2>
           <p class="va-text-muted va-text-sm">These passed their planned date in the last 60 days. Complete, reschedule or skip them to keep your record true.</p>
           <ul class="fc-list">
@@ -577,7 +588,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php endif; ?>
 
       <?php if ($selectedFarm): ?>
-        <section class="fc-panel fc-weather" aria-labelledby="fc-weather-h">
+        <section class="fc-panel fc-weather<?= $focusClass('weather') ?>" aria-labelledby="fc-weather-h">
           <h2 id="fc-weather-h" class="va-text-base va-font-semibold">
             <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-weather"/></svg>
             Weather for planning — <?= h((string)($weather['label'] ?? $selectedFarm['farm_name'])) ?>
@@ -622,7 +633,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <a class="va-btn va-btn--primary" href="my_farms.php">Go to My Farms</a>
         </section>
       <?php else: ?>
-        <section class="fc-panel" aria-labelledby="fc-enterprises-h">
+        <section class="fc-panel<?= $focusClass('plan') ?>" aria-labelledby="fc-enterprises-h">
           <h2 id="fc-enterprises-h" class="va-text-base va-font-semibold">Enterprise schedules</h2>
           <p class="va-text-muted va-text-sm">Generate the activity plan for an enterprise from verified rules. Generating twice never duplicates activities. Changing a planting or establishment date on the crop page re-plans future activities and keeps completed history.</p>
           <?php foreach ($farms as $farmItem): ?>
@@ -650,7 +661,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <?php endforeach; ?>
         </section>
 
-        <section class="fc-panel" aria-label="Calendar">
+        <section class="fc-panel<?= $focusClass('today') ?>" id="fc-day" aria-label="Calendar">
           <?php if ($view === 'day'): ?>
           <?php /* Mobile-first date strip: tap a day to move the agenda. Dots show real activity presence. */ ?>
           <div class="m-datestrip" role="navigation" aria-label="Pick a day">

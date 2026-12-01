@@ -271,7 +271,7 @@ try {
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'baseline', 'location_done' => 1, 'active_farm_id' => $farmId]);
         $conn->commit();
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
-        header('Location: ../farm_setup.php?step=baseline&farm_id=' . $farmId . '&saved=1');
+        header('Location: ../farm_setup.php?step=baseline&farm_id=' . $farmId . '&saved=1#add-crop'); // farm saved → straight to its first crop
         exit;
     }
 

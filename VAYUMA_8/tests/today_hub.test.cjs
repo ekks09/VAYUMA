@@ -26,7 +26,12 @@ test('writes go to the two endpoints with the CSRF token, POST only', () => {
 test('no forced GPS: geolocation only behind the opt-in button', () => {
   const js = read('assets/js/today-hub.js');
   assert.equal((js.match(/getCurrentPosition/g) || []).length, 1);
-  assert.match(js, /gpsBtn\.addEventListener\('click', function \(\) \{\s*if \(!navigator\.geolocation\)/);
+  // One-tap "Use my current location": the only caller of getCurrentPosition
+  // is useMyLocation(), reached from the opt-in button or the fallback link.
+  assert.match(js, /function useMyLocation\(trigger\) \{[\s\S]*?if \(!navigator\.geolocation\)[\s\S]*?getCurrentPosition/);
+  assert.match(js, /gpsBtn\.addEventListener\('click', function \(\) \{ useMyLocation\(null\); \}\);/);
+  assert.equal((js.match(/useMyLocation\(/g) || []).length, 3, 'declaration + button + fallback link only');
+  assert.match(js, /action: 'here'/, 'device location saves itself (no name, no Save)');
   assert.doesNotMatch(read('farmer_dashboard.php').split('today_hub.php')[1].split('dash-farms')[0], /geolocation/);
 });
 

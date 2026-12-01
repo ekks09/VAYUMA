@@ -1,8 +1,9 @@
 /* ==========================================================================
    VAYUMA TRIX AI — Gemini-style mobile chat shell (page + drawer)
    Dark organic tokens; glass only on floating layers (jump pill, settings
-   sheet, lightbox). Motion animates transform/opacity only and is removed
-   under prefers-reduced-motion. Text + photo input only (no voice surface).
+   sheet, lightbox). Motion animates transform/opacity only (plus the one
+   small text shimmer on the waiting label) and is removed under
+   prefers-reduced-motion. Text + photo input only (no voice surface).
    ========================================================================== */
 
 .vy-chat-shell, .vy-chat-overlay, .vayuma-ai-fab {
@@ -255,8 +256,10 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
   border-radius: 999px; border: 1px solid transparent; background: transparent;
   font-size: 12.5px; font-weight: 600; color: var(--chat-text-muted); line-height: 1.2;
 }
-.is-pending .vy-assistant-status { background: var(--chat-surface); border-color: var(--chat-border); animation: vyBreathe 1.6s ease-in-out infinite; }
-@keyframes vyBreathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.is-pending .vy-assistant-status {
+  background: var(--chat-surface); border-color: var(--chat-border); border-radius: 14px;
+  min-width: 0; max-width: calc(100% - 33px); padding: 5px 11px; gap: 0;
+}
 .vy-assistant-status.is-collapsible { cursor: pointer; padding-left: 8px; }
 .vy-assistant-status.is-collapsible:hover { background: var(--chat-surface); border-color: var(--chat-border); }
 .vy-assistant-status.is-collapsible .vy-ico { transition: transform 200ms var(--chat-ease); }
@@ -305,6 +308,41 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 /* Answer blocks reveal top-down (45ms stagger, 12px rise). */
 .vy-reveal { animation: vyBlockIn 240ms var(--chat-ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
 @keyframes vyBlockIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* Waiting experience: narrated steps, clock, honest long-wait note, tip */
+.is-pending .vy-assistant-avatar .vy-ico { animation: vyLeafSway 2.4s ease-in-out infinite; transform-origin: 30% 70%; }
+@keyframes vyLeafSway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-12deg); } }
+.vy-loader-label {
+  min-width: 0; overflow-wrap: anywhere;
+  background: linear-gradient(90deg, var(--chat-text-muted) 0%, var(--chat-text-muted) 38%, #ECFDF5 50%, var(--chat-text-muted) 62%, var(--chat-text-muted) 100%);
+  background-size: 260% 100%; -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+  animation: vyTextShimmer 2.2s linear infinite;
+}
+.vy-loader-label.is-in { animation: vyLabelIn 320ms var(--chat-ease) both, vyTextShimmer 2.2s linear infinite; }
+@keyframes vyTextShimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+@keyframes vyLabelIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.vy-loader-clock {
+  flex: none; margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--chat-border);
+  font-weight: 500; color: var(--chat-text-faint); font-variant-numeric: tabular-nums;
+}
+.vy-loader-trail { list-style: none; margin: 0 0 12px; padding: 0 0 0 2px; display: flex; flex-direction: column; gap: 6px; }
+.vy-loader-trail li {
+  display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.35; color: var(--chat-text-faint);
+  animation: vyStepIn 260ms var(--chat-ease) both;
+}
+.vy-loader-trail li .vy-ico { color: var(--chat-emerald); flex: none; }
+@keyframes vyStepIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.vy-loader-note { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--chat-text-muted); }
+.vy-loader-tip {
+  display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 8px; max-width: 440px; margin: 12px 0 0; padding: 10px 12px;
+  border-radius: 14px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.22);
+  color: #FCD9A0; font-size: 13px; line-height: 1.45;
+}
+.vy-loader-tip .vy-ico { color: var(--chat-gold); margin-top: 1px; }
+.vy-loader-tip strong { color: var(--chat-gold); font-weight: 700; }
+.vy-loader-tip span { flex: 1 1 100%; }
+.vy-loader-tip.is-in { animation: vyLabelIn 360ms var(--chat-ease) both; }
 
 /* Thinking skeleton (shimmer moves with transform only) */
 .vy-thinking-bars { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 320px; padding-top: 4px; }
@@ -525,7 +563,9 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 @media (prefers-reduced-motion: reduce) {
   .vy-chat-stream { scroll-behavior: auto; }
   .vy-msg-turn, .vy-chat-welcome, .vy-reveal, .vy-att-thumb, .vy-thinking-bar::after, .vy-assistant-avatar::after,
-  .is-pending .vy-assistant-status, .vy-att-ring svg, .vy-sheet, .vy-sheet-backdrop, .vy-chat-backdrop,
+  .is-pending .vy-assistant-status, .vy-loader-label, .vy-loader-trail li, .vy-loader-tip,
+  .is-pending .vy-assistant-avatar .vy-ico, .vy-att-ring svg, .vy-sheet, .vy-sheet-backdrop, .vy-chat-backdrop,
   .vy-chat-shell--drawer, .vy-jump-bottom, .vy-lightbox { animation: none !important; }
   .vy-chat-shell *, .vayuma-ai-fab { transition: none !important; }
+  .vy-loader-label { background: none; color: var(--chat-text-muted); -webkit-text-fill-color: currentColor; }
 }

@@ -1,0 +1,80 @@
+/* VAYUMA — Shared non-farmer dashboard layer (includes/role_dashboard.php).
+   Builds on farm-workspace.css (.fw-*), daily-plan.css (.vy-dash-group) and
+   brand-system.css (header, quick links, KPI grid). Tokens only; no new
+   colours. Mobile first: one column down to 360px, two columns on desktop. */
+
+.vy-rd { min-width: 0; max-width: 1180px; }
+.vy-rd > * { min-width: 0; }
+
+/* Header kicker (role label above the greeting) */
+html body .fw-header .vy-rd-kicker {
+  grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 6px; margin: 0;
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-secondary, #69786E);
+}
+html body .fw-header .vy-rd-kicker .va-icon { width: 16px; height: 16px; color: var(--accent-emerald, #10B981); }
+.vy-rd-header .fw-greet { overflow-wrap: anywhere; }
+/* Bell: pinned top-right on every shell (some role pages do not load mobile-app.css) */
+.vy-rd-header { position: relative; }
+.vy-rd-header .fw-headerrow { position: absolute; top: 14px; right: 14px; margin: 0; }
+.vy-rd-header .vy-rd-kicker, .vy-rd-header .fw-greet, .vy-rd-header .fw-greet-sub { padding-right: 56px; }
+.vy-rd-header .m-header--action { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; color: inherit; }
+.vy-rd-header .m-header--action:focus-visible { outline: 2px solid #F59E0B; outline-offset: 2px; }
+.vy-rd-header .m-header--badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #F59E0B; color: #090D0B; font-size: 0.7rem; font-weight: 800; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+/* Shortcut block reuses the shell class but sits inside a section card */
+.vy-rd .dashboard-quick-links.vy-rd-tools { padding: 0; border: 0; background: none; }
+
+/* Section grid inside a group */
+.vy-rd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.vy-rd-grid > .fw-section, .vy-rd-slot > .fw-section { margin-bottom: 0; min-width: 0; }
+.vy-rd-slot { min-width: 0; }
+@media (min-width: 1024px) {
+  .vy-rd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+.vy-rd-section { padding: 16px; }
+.vy-rd-section .fw-section--head { margin-bottom: 10px; }
+.vy-rd-section .fw-section--head > div { min-width: 0; }
+
+/* Lists */
+.vy-rd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.vy-rd-item {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 11px 0; border-bottom: 1px solid var(--edge, var(--va-border-light));
+  min-width: 0;
+}
+.vy-rd-item:last-child { border-bottom: 0; padding-bottom: 2px; }
+.vy-rd-item__body { min-width: 0; flex: 1 1 auto; display: grid; gap: 2px; }
+.vy-rd-item__title {
+  font-size: 0.92rem; font-weight: 700; color: var(--text-primary, #173D2A);
+  text-decoration: none; overflow-wrap: anywhere; line-height: 1.35;
+}
+a.vy-rd-item__title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vy-rd-item__meta { font-size: 0.8rem; color: var(--text-secondary, #69786E); overflow-wrap: anywhere; line-height: 1.45; }
+.vy-rd-item__side { flex: 0 0 auto; display: grid; justify-items: end; gap: 4px; text-align: right; }
+.vy-rd-item__side time { font-size: 0.76rem; color: var(--text-secondary, #69786E); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html body .vy-rd-tag--bad { background: var(--accent-danger-soft, #fde7e7); color: #FCA5A5; }
+
+/* Profile facts */
+.vy-rd-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 16px; margin: 0; }
+.vy-rd-facts dt { font-size: 0.74rem; font-weight: 700; color: var(--text-secondary, #69786E); text-transform: uppercase; letter-spacing: 0.03em; }
+.vy-rd-facts dd { margin: 2px 0 0; font-size: 0.92rem; font-weight: 600; color: var(--text-primary, #173D2A); overflow-wrap: anywhere; }
+.vy-rd-facts dd.is-empty { color: var(--text-muted, #8C958E); font-weight: 500; }
+
+/* Empty states sit inside a section card: keep them light */
+.vy-rd-section .vy-rd-empty { border-style: dashed; padding: 18px 14px; text-align: center; background: transparent; }
+.vy-rd-section .vy-rd-empty h3 { font-size: 0.95rem; }
+.vy-rd-section .vy-rd-empty p { font-size: 0.85rem; margin-bottom: 12px; }
+
+/* Legacy panels kept below the new layout */
+.vy-rd .va-dash-content-grid { margin-top: 8px; }
+
+/* Small phones (360px): tighter padding, stacked list side column */
+@media (max-width: 420px) {
+  .vy-rd-section { padding: 14px 12px; }
+  .vy-rd-item { flex-wrap: wrap; }
+  .vy-rd-item__side { width: 100%; grid-auto-flow: column; justify-content: start; justify-items: start; text-align: left; }
+  .vy-rd .vy-stat-grid { gap: 8px; }
+  .vy-rd .vy-stat { padding: 12px; }
+  .vy-rd .vy-stat__value { font-size: 1.25rem; }
+  .vy-rd .fw-section--head .fw-more { white-space: normal; }
+}

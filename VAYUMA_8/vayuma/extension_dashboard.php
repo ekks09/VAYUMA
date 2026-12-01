@@ -29,6 +29,14 @@ if ($role !== 'extension_officer') {
 
 /* User information */
 $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
+require_once __DIR__ . '/includes/role_dashboard.php';
+$rdUserId = (int)$_SESSION['user_id'];
+$rdKpi = [
+    'farmers' => vayuma_rd_count($conn, "SELECT COUNT(DISTINCT requester_id) AS n FROM extension_support_requests WHERE provider_id = ? AND status IN ('accepted','in_progress','completed')", 'i', $rdUserId),
+    'visits' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM extension_field_visits WHERE extension_officer_id = ? AND status = 'planned'", 'i', $rdUserId),
+    'reports' => vayuma_rd_count($conn, 'SELECT COUNT(*) AS n FROM extension_field_reports WHERE extension_officer_id = ?', 'i', $rdUserId),
+    'support' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM extension_support_requests WHERE provider_id = ? AND status = 'pending'", 'i', $rdUserId),
+];
 
 ?>
 
@@ -87,18 +95,32 @@ $full_name = $_SESSION['full_name'] ?? 'Extension Officer';
     <a href="agricultural_support_requests.php?view=received"><svg aria-hidden="true"><use href="frontend/images/icons.svg#va-ext-advice"></use></svg>Manage farmer support requests</a>
     <a href="agricultural_support_requests.php?view=sent"><svg aria-hidden="true"><use href="frontend/images/icons.svg#va-ext-report"></use></svg>My sent requests</a>
   </nav>
-  <div class="va-dash-role-label">AGRICULTURAL EXTENSION OFFICER</div>
-  <h1 class="va-dash-page-title"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($full_name, ENT_QUOTES, 'UTF-8') ?></h1>
-  <p class="va-dash-subtitle">Support farmers with practical agricultural knowledge, field visits, crop advice and climate-smart farming guidance through VAYUMA.</p>
+  <?= vayuma_rd_assets() ?>
+  <div class="vy-rd" data-rd-role="extension_officer">
+  <?= vayuma_rd_header([
+      'kicker' => vayuma_rd_t('k_extension_officer'),
+      'title_html' => htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') . ', ' . htmlspecialchars($full_name, ENT_QUOTES, 'UTF-8'),
+      'sub' => vayuma_rd_t('sub_extension_officer'),
+      'unread' => vayuma_rd_unread($conn, $rdUserId),
+      'quick' => vayuma_rd_quick('extension_officer'),
+  ]) ?>
   <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"], true); ?>
+    <?php /* Next step from real records (lib/next_steps.php); renders nothing when nothing is waiting. */
+    require_once __DIR__ . '/lib/next_steps.php';
+    echo vayuma_ns_render(vayuma_ns_steps($conn, (int)$_SESSION['user_id'], 'extension_officer')); ?>
     <?php require_once __DIR__ . '/includes/components/ui_kit.php';
 echo vayuma_stat_grid([
-    ['icon_id' => 'va-ext-farmers', 'label' => 'Farmers Supported', 'value' => null, 'value_aria' => 'Count not available', 'hint' => 'Support count not available yet.', 'href' => 'extension_farmers.php', 'cta' => 'Browse farmers'],
-    ['icon_id' => 'va-ext-visit', 'label' => 'Farm Visits', 'value' => null, 'value_aria' => 'Count not available', 'hint' => 'Visit count not available yet.', 'href' => 'extension_visits.php', 'cta' => 'View visits'],
-    ['icon_id' => 'va-ext-report', 'label' => 'Farm Reports', 'value' => null, 'value_aria' => 'Count not available', 'hint' => 'Report count not available yet.', 'href' => 'extension_reports.php', 'cta' => 'View reports'],
-    ['icon_id' => 'va-ext-advice', 'label' => 'Farmer Advisories', 'value' => null, 'value_aria' => 'Count not available', 'hint' => 'Advisory count not available yet.', 'href' => 'feature_access.php?feature=ai', 'cta' => 'Open crop advisory'],
+    ['icon_id' => 'va-ext-farmers', 'label' => 'Farmers Supported', 'value' => $rdKpi['farmers'], 'value_aria' => $rdKpi['farmers'] === null ? 'Count not available' : '', 'hint' => $rdKpi['farmers'] === null ? 'Support count not available yet.' : 'Farmers whose requests you accepted.', 'href' => 'extension_farmers.php', 'cta' => 'Browse farmers'],
+    ['icon_id' => 'va-ext-visit', 'label' => 'Farm Visits', 'value' => $rdKpi['visits'], 'value_aria' => $rdKpi['visits'] === null ? 'Count not available' : '', 'hint' => $rdKpi['visits'] === null ? 'Visit count not available yet.' : 'Visits planned and not yet recorded.', 'href' => 'extension_visits.php', 'cta' => 'View visits'],
+    ['icon_id' => 'va-ext-report', 'label' => 'Farm Reports', 'value' => $rdKpi['reports'], 'value_aria' => $rdKpi['reports'] === null ? 'Count not available' : '', 'hint' => $rdKpi['reports'] === null ? 'Report count not available yet.' : 'Field reports you have written.', 'href' => 'extension_reports.php', 'cta' => 'View reports'],
+    ['icon_id' => 'va-ext-advice', 'label' => 'Farmer Advisories', 'value' => $rdKpi['support'], 'value_aria' => $rdKpi['support'] === null ? 'Count not available' : '', 'hint' => $rdKpi['support'] === null ? 'Advisory count not available yet.' : 'Support requests waiting for your reply.', 'href' => 'agricultural_support_requests.php?view=received', 'cta' => 'Open crop advisory', 'tone' => (int)($rdKpi['support'] ?? 0) > 0 ? 'warn' : ''],
 ], 'Extension activity summaries'); ?>
-    <?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('extension_officer'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
+
+  <?= vayuma_rd_role_groups($conn, $rdUserId, 'extension_officer') ?>
+
+  <div class="vy-dash-group vy-rd-group" id="rd-tools-group">
+  <h2 class="vy-dash-group__title"><?= htmlspecialchars(vayuma_rd_t('grp_tools'), ENT_QUOTES, 'UTF-8') ?></h2>
+  <?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('extension_officer'); if ($vaQuick): ?><?= vayuma_rd_section('rd-shortcuts', vayuma_rd_t('sec_short_t'), vayuma_rd_t('sec_short_s'), vayuma_workspace_quick_actions($vaQuick)) ?><?php endif; ?>
   <div class="va-dash-content-grid va-ext-content-grid">
     <section class="va-dash-panel va-ext-activities" aria-labelledby="extension-activities-title">
       <h2 id="extension-activities-title">Extension Activities</h2>
@@ -121,6 +143,8 @@ echo vayuma_stat_grid([
       <h2 id="extension-mission-title">VAYUMA TRIX Mission</h2>
       <p>Help connect agricultural knowledge with farmers so they can make better, climate-smart and profitable decisions.</p>
     </section>
+  </div>
+  </div>
   </div>
 </main>
 </div>

@@ -27,7 +27,7 @@ function render(lang) {
 }
 
 (async () => {
-  for (const lang of ['en', 'sw', 'sheng']) {
+  for (const lang of ['en', 'sw']) {
     const hubHtml = render(lang);
     const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body><main>${hubHtml}</main></body></html>`, { url: 'https://example.test/farmer_dashboard.php', runScripts: 'outside-only', pretendToBeVisual: true });
     const w = dom.window, d = w.document, q = s => d.querySelector(s), qa = s => [...d.querySelectorAll(s)];

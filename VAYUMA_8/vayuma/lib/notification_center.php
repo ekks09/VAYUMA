@@ -21,7 +21,7 @@
 require_once __DIR__ . '/farm_notifications.php';
 
 const VAYUMA_NC_URL_RE = '#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#';
-const VAYUMA_NC_LANGS = ['en', 'sw', 'sheng'];
+const VAYUMA_NC_LANGS = ['en', 'sw'];
 const VAYUMA_NC_SETUP_INTERVAL = 1800;       // seconds between setup checks per session
 const VAYUMA_NC_SETUP_RECHECK = 20;          // seconds, while a setup reminder is open
 const VAYUMA_NC_SETUP_SNOOZE_DAYS = 7;       // re-remind a dismissed/read step after a week
@@ -42,15 +42,16 @@ function vayuma_nc_dict(): array
 function vayuma_nc_lang(?string $lang = null): string
 {
     $lang = $lang ?? (string)($GLOBALS['current_language'] ?? ($_SESSION['vayuma_language'] ?? 'en'));
+    if ($lang === 'sheng') return 'sw'; // retired option: read as Kiswahili
     return in_array($lang, VAYUMA_NC_LANGS, true) ? $lang : 'en';
 }
 
-/** Translate (sheng → sw → en) and fill sprintf placeholders. */
+/** Translate (sw → en) and fill sprintf placeholders. */
 function vayuma_nc_tr(string $key, ...$args): string
 {
     $lang = vayuma_nc_lang();
     $dict = vayuma_nc_dict();
-    $text = $dict[$lang][$key] ?? ($lang === 'sheng' ? ($dict['sw'][$key] ?? null) : null) ?? $dict['en'][$key] ?? $key;
+    $text = $dict[$lang][$key] ?? $dict['en'][$key] ?? $key;
     if (!$args) return $text;
     try {
         return vsprintf($text, $args);

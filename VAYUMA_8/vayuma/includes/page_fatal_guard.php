@@ -31,7 +31,7 @@ if (!function_exists('vayuma_page_fatal_guard')) {
         foreach (headers_list() as $h) {
             if (stripos($h, 'content-type:') === 0 && stripos($h, 'text/html') === false) return;
         }
-        $sw = in_array(strtolower((string)($GLOBALS['current_language'] ?? 'en')), ['sw', 'sheng'], true);
+        $sw = strtolower((string)($GLOBALS['current_language'] ?? 'en')) === 'sw';
         $title = $sw ? 'Ukurasa huu haukumaliza kupakia' : 'This page did not finish loading';
         $body = $sw
             ? 'Tafadhali pakia upya. Tatizo likiendelea, tuma nambari hii kwa msaada:'

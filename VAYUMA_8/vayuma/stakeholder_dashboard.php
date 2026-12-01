@@ -81,9 +81,21 @@ $dashboardLinks = ['Dashboard' => 'stakeholder_dashboard.php', 'Marketplace' => 
 require __DIR__ . '/includes/dashboard_generic_sidebar.php'; ?>
     <main class="shell va-generic-main">
         <header class="top vy-user-menu__stakeholder-header"><button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><div class="brand">VAYUMA TRIX<small>AGRITECH INNOVATIONS KENYA</small></div><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
-        <section class="hero"><small><?php echo htmlspecialchars(strtoupper($role_name), ENT_QUOTES, "UTF-8"); ?> DASHBOARD</small><h1>Welcome, <?php echo htmlspecialchars($full_name, ENT_QUOTES, "UTF-8"); ?> <svg class="va-icon" width="26" height="26" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?php echo htmlspecialchars($icon, ENT_QUOTES, "UTF-8"); ?>"/></svg></h1><p><?php echo htmlspecialchars($intro, ENT_QUOTES, "UTF-8"); ?></p></section>
+        <?php require_once __DIR__ . '/includes/role_dashboard.php'; echo vayuma_rd_assets(); ?>
+        <div class="vy-rd" data-rd-role="strategic_partner">
+        <?= vayuma_rd_header([
+            'kicker' => vayuma_rd_t('k_generic', $role_name),
+            'title' => vayuma_greeting() . ', ' . $full_name,
+            'sub' => $intro . ' ' . vayuma_rd_t('sub_generic'),
+            'unread' => vayuma_rd_unread($conn, $user_id),
+            'quick' => vayuma_rd_quick($role),
+        ]) ?>
         <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
-    <?php $vaQuick = vayuma_role_quick_actions($role); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?><section class="profile"><div><h2><?php echo htmlspecialchars($profile["organization_name"], ENT_QUOTES, "UTF-8"); ?></h2><p><?php echo htmlspecialchars($profile["county"], ENT_QUOTES, "UTF-8"); ?><?php echo $profile["service_focus"] ? " · " . htmlspecialchars($profile["service_focus"], ENT_QUOTES, "UTF-8") : ""; ?></p></div><a class="va-dash-sidebar--nav-item button" href="stakeholder_profile.php?from=stakeholder_dashboard.php">Edit Profile</a></section>
+        <?php /* Next step from real records (lib/next_steps.php); renders nothing when nothing is waiting. */
+        require_once __DIR__ . '/lib/next_steps.php';
+        echo vayuma_ns_render(vayuma_ns_steps($conn, $user_id, $role, ['current_page' => 'stakeholder_dashboard.php'])); ?>
+        <?= vayuma_rd_role_groups($conn, $user_id, $role) ?>
+        <?php $vaQuick = vayuma_role_quick_actions($role); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?><section class="profile"><div><h2><?php echo htmlspecialchars($profile["organization_name"], ENT_QUOTES, "UTF-8"); ?></h2><p><?php echo htmlspecialchars($profile["county"], ENT_QUOTES, "UTF-8"); ?><?php echo $profile["service_focus"] ? " · " . htmlspecialchars($profile["service_focus"], ENT_QUOTES, "UTF-8") : ""; ?></p></div><a class="va-dash-sidebar--nav-item button" href="stakeholder_profile.php?from=stakeholder_dashboard.php">Edit Profile</a></section>
         <h2 class="section-title">Your workspace</h2>
         <?php require_once __DIR__ . '/includes/components/ui_kit.php';
         echo vayuma_bento_grid([
@@ -91,6 +103,7 @@ require __DIR__ . '/includes/dashboard_generic_sidebar.php'; ?>
             vayuma_bento_card(['icon' => 'target', 'title' => 'Impact reporting', 'text' => 'Partnership impact tracking is not available yet.', 'badge' => ['Planned', 'info'], 'stagger' => 1]),
             vayuma_bento_card(['icon' => 'globe', 'title' => 'Stakeholder directory', 'text' => 'Browse stakeholder profiles and their verification status.', 'href' => 'stakeholder_directory.php', 'cta' => 'Browse directory', 'stagger' => 2]),
         ], 'Your workspace'); ?>
+        </div>
     </main>
 </div>
 <?php $activePage = basename($_SERVER['PHP_SELF']); require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>

@@ -11,7 +11,7 @@
  * four spray states, cache keys, location priority labels (no live GPS), the
  * AI response contract (must acknowledge preferences/location/weather), the
  * rule-based fallback with explicit acknowledgement and missing data, the
- * en/sw/sheng dictionary parity, and static guards (no geolocation in the
+ * en/sw dictionary parity, and static guards (no geolocation in the
  * weather/AI path, idempotent migration).
  */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit("CLI only.\n"); }
@@ -69,7 +69,7 @@ check('every county maps to a known region', $unmapped === []);
 check('default fallback is Kiambu / Central Highlands', ($regions['default']['county'] ?? '') === 'Kiambu' && ($regions['default']['region_code'] ?? '') === 'central_highlands');
 $labelsOk = true;
 foreach ($regions['regions'] as $r) foreach (VAYUMA_AIP_LANGS as $l) if (empty($r['labels'][$l])) $labelsOk = false;
-check('every region has en/sw/sheng labels', $labelsOk);
+check('every region has en/sw labels', $labelsOk && VAYUMA_AIP_LANGS === ['en', 'sw']);
 
 echo "\n== Part C: free weather (mocked Open-Meteo, no network) ==\n";
 $today = date('Y-m-d');
@@ -162,12 +162,12 @@ check('trigger candidates carry a dedupe basis', $cands !== [] && isset($cands[0
 check('context hash ignores last_check_at', vayuma_ate_context_hash($ctx)
     === vayuma_ate_context_hash(array_replace_recursive($ctx, ['preferences' => ['last_check_at' => date('Y-m-d H:i:s')]])));
 
-echo "\n== Part G: dictionary parity (en / sw / sheng) ==\n";
+echo "\n== Part G: dictionary parity (en / sw) ==\n";
 $translations = [];
 require $appRoot . '/includes/lang_ai_prefs.php';
 $en = $translations['en'] ?? [];
 check('dictionary loaded', count($en) > 100);
-foreach (['sw', 'sheng'] as $l) {
+foreach (['sw'] as $l) {
     $missing = array_diff(array_keys($en), array_keys($translations[$l] ?? []));
     check("$l has every English key", $missing === []);
     $bad = [];
@@ -179,7 +179,8 @@ foreach (['sw', 'sheng'] as $l) {
     }
     check("$l placeholders match English", $bad === []);
 }
-check('nav label localised', isset($translations['sw']['nav:AI Preferences'], $translations['sheng']['nav:AI Preferences']));
+check('nav label localised', isset($translations['sw']['nav:AI Preferences']));
+check('no Sheng dictionary', !isset($translations['sheng']));
 
 echo "\n== Part H: static guards ==\n";
 $noGps = true;

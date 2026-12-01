@@ -68,8 +68,12 @@ function vayuma_aic_weather_card(array $ctx, string $lang): string
     $badgeClass = $src === 'open_meteo_live' ? 'is-live' : ($src === 'cached' ? 'is-cached' : 'is-fallback');
     $c = $wx['current'] ?? [];
     $d0 = $wx['days'][0] ?? null;
-    $temp = $c['temp_c'] ?? ($d0['t_max'] ?? null);
-    $cond = ($c['condition'] ?? 'unknown') !== 'unknown' ? $c['condition'] : ($d0['condition'] ?? 'unknown');
+    $hasNow = ($c['temp_c'] ?? null) !== null;
+    $estimate = $src === 'regional_fallback';
+    $temp = $hasNow ? $c['temp_c'] : ($d0['t_max'] ?? null);
+    // No live reading: show today's high (normals: a neutral seasonal icon),
+    // never a monthly average dressed up as "Rain · Now".
+    $cond = $hasNow ? (string)($c['condition'] ?? 'unknown') : ($estimate ? 'seasonal' : (string)($d0['condition'] ?? 'unknown'));
 
     ob_start(); ?>
 <section class="vy-aic__card vy-aic__wx" aria-labelledby="vy-aic-wx-h">
@@ -87,8 +91,8 @@ function vayuma_aic_weather_card(array $ctx, string $lang): string
   <div class="vy-aic__now">
     <span class="vy-aic__now-ico"><?= vayuma_aic_icon($cond, 36) ?></span>
     <div class="vy-aic__now-main">
-      <strong><?= $temp !== null ? vayuma_aic_h(vayuma_aip_num($temp)) . '°' : '—' ?></strong>
-      <span><?= vayuma_aic_h(vayuma_aip_tr('aip_cond_' . $cond, $lang)) ?><?= $src === 'regional_fallback' ? '' : ' · ' . vayuma_aic_h(vayuma_aip_tr('aip_wx_now', $lang)) ?></span>
+      <strong><?= $temp !== null ? ($estimate ? '≈' : '') . vayuma_aic_h(vayuma_aip_num($temp)) . '°' : '—' ?></strong>
+      <span><?= vayuma_aic_h(vayuma_aip_tr('aip_cond_' . $cond, $lang)) ?><?= $hasNow ? ' · ' . vayuma_aic_h(vayuma_aip_tr('aip_wx_now', $lang)) : '' ?></span>
     </div>
     <dl class="vy-aic__meta">
       <div><dt><?= vayuma_aic_icon('drop', 14) ?><span><?= vayuma_aic_h(vayuma_aip_tr('aip_wx_humidity', $lang)) ?></span></dt><dd><?= vayuma_aic_h(vayuma_aip_num($c['humidity_pct'] ?? null)) ?>%</dd></div>
@@ -300,6 +304,25 @@ function vayuma_aic_state_from_run(mysqli $conn, int $userId, array $run, bool $
     if ($latest === null) $latest = vayuma_ais_recent($conn, $userId, 1)[0] ?? null;
     return [
         'ctx' => $run['context'], 'latest' => $latest, 'highlight' => isset($run['suggestion']),
+        'triggers' => vayuma_ate_active_triggers($conn, $userId, 4),
+        'csrf' => (string)($_SESSION['vayuma_csrf_token'] ?? ''),
+        'lang' => vayuma_aip_lang(), 'refresh' => false, 'on_prefs_page' => $onPrefsPage,
+    ];
+}
+
+/**
+ * Last-resort state when a full run fails (live weather, trigger storage or
+ * the AI provider): cache-only context and deterministic rule-based advice,
+ * so "Generate now" still answers instead of returning an error.
+ */
+function vayuma_aic_fallback_state(mysqli $conn, int $userId, bool $onPrefsPage = false): array
+{
+    require_once __DIR__ . '/../lib/ai_trigger_engine.php';
+    require_once __DIR__ . '/../lib/ai_suggestion_service.php';
+    $ctx = vayuma_ate_context($conn, $userId, ['network' => false]);
+    $suggestion = vayuma_ais_generate($conn, $userId, $ctx, 'on_demand', null, ['use_ai' => false]);
+    return [
+        'ctx' => $ctx, 'latest' => $suggestion, 'highlight' => true,
         'triggers' => vayuma_ate_active_triggers($conn, $userId, 4),
         'csrf' => (string)($_SESSION['vayuma_csrf_token'] ?? ''),
         'lang' => vayuma_aip_lang(), 'refresh' => false, 'on_prefs_page' => $onPrefsPage,

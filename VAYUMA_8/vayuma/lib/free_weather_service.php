@@ -12,6 +12,14 @@
  * The location always comes from lib/farm_location_service.php (registered
  * farm / chosen county / flagged default) — never from live browser GPS.
  *
+ * Accuracy: Open-Meteo returns MODEL forecasts (ECMWF IFS ~9 km and other
+ * national models blended by "best_match"), not station readings. Temperature
+ * is usually within 1–2 °C; rain timing at one farm is the weakest part —
+ * a model cell can show rain that falls a few kilometres away. So:
+ *   - "now" is always the current model hour, never a cached snapshot that
+ *     has gone old (vayuma_fws_current_now);
+ *   - seasonal normals are labelled "seasonal" (never "Rain"/"Now").
+ *
  * Open-Meteo's free tier is for non-commercial use; commercial production
  * use needs an Open-Meteo plan (see VAYUMA_MASTER_INSTALL.md).
  */
@@ -19,7 +27,9 @@
 require_once __DIR__ . '/ai_preferences.php';
 
 const VAYUMA_FWS_URL = 'https://api.open-meteo.com/v1/forecast';
-const VAYUMA_FWS_TTL_MINUTES = 45;
+const VAYUMA_FWS_TTL_MINUTES = 30;
+/** A cached "current" reading older than this is re-read from the hourly rows. */
+const VAYUMA_FWS_CURRENT_MAX_AGE_MINUTES = 75;
 const VAYUMA_FWS_STALE_MAX_HOURS = 48;
 const VAYUMA_FWS_CONNECT_TIMEOUT = 2;
 const VAYUMA_FWS_TIMEOUT = 4;
@@ -36,7 +46,7 @@ function vayuma_fws_cache_key(float $lat, float $lon, ?string $regionCode): stri
     return substr('region_' . $region . '_lat_' . $fmt($lat) . '_lon_' . $fmt($lon), 0, 128);
 }
 
-/** WMO weather code → condition key. */
+/** WMO weather code → condition key ('seasonal' is only set by the normals fallback). */
 function vayuma_fws_condition(?int $code, ?float $rainMm = null, ?float $rainProb = null): string
 {
     if ($code === null) {
@@ -106,7 +116,8 @@ function vayuma_fws_normalise_open_meteo(array $data): ?array
 
 /**
  * Hourly rows from the current hour on (max 24): time (local
- * "YYYY-MM-DDTHH:00"), temp_c, rain_prob, rain_mm, wind_kmh, condition.
+ * "YYYY-MM-DDTHH:00"), temp_c, rain_prob, rain_mm, wind_kmh, condition,
+ * humidity_pct.
  * $from is Open-Meteo's current.time; without it every row is kept.
  */
 function vayuma_fws_normalise_hours($hourly, ?string $from): array
@@ -125,6 +136,7 @@ function vayuma_fws_normalise_hours($hourly, ?string $from): array
             'rain_prob' => $prob, 'rain_mm' => $mm,
             'wind_kmh' => vayuma_fws_n($hourly['wind_speed_10m'][$i] ?? null),
             'condition' => vayuma_fws_condition($code, $mm, $prob),
+            'humidity_pct' => vayuma_fws_n($hourly['relative_humidity_2m'][$i] ?? null),
         ];
         if (count($rows) >= 24) break;
     }
@@ -138,7 +150,7 @@ function vayuma_fws_fetch_live(float $lat, float $lon): ?array
     $query = http_build_query([
         'latitude' => round($lat, 4), 'longitude' => round($lon, 4),
         'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
-        'hourly' => 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m',
+        'hourly' => 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,relative_humidity_2m',
         'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max',
         'timezone' => 'Africa/Nairobi', 'forecast_days' => 7, 'forecast_hours' => 30,
     ]);
@@ -179,8 +191,9 @@ function vayuma_fws_regional_fallback(?string $regionCode, string $today): array
         $monthRain = (float)$n['rain'][$m];
         $rainMm = round($monthRain / 30, 1);
         $prob = (float)min(85, round($monthRain / ($monthRain + 60) * 100));
+        // Normals are a monthly average, not a forecast: never claim "Rain".
         $days[] = [
-            'date' => $date, 'weather_code' => null, 'condition' => vayuma_fws_condition(null, $rainMm, $prob),
+            'date' => $date, 'weather_code' => null, 'condition' => 'seasonal',
             't_max' => (float)$n['tmax'][$m], 't_min' => (float)$n['tmin'][$m],
             'rain_prob' => $prob, 'rain_mm' => $rainMm, 'wind_max' => (float)$n['wind'][$m],
         ];
@@ -192,7 +205,44 @@ function vayuma_fws_regional_fallback(?string $regionCode, string $today): array
             'wind_kmh' => null, 'weather_code' => null, 'condition' => 'unknown', 'observed_at' => null,
         ],
         'days' => $days,
+        'estimate' => true,
     ];
+}
+
+/**
+ * Keep "now" honest for a cached payload (PURE). When the stored current
+ * reading is older than VAYUMA_FWS_CURRENT_MAX_AGE_MINUTES, it is replaced
+ * by the model's row for the current hour; with no such row the reading is
+ * cleared (shown as "—"), so an old snapshot is never presented as now.
+ * $nowLocal is Africa/Nairobi "Y-m-d H:i".
+ */
+function vayuma_fws_current_now(array $payload, string $nowLocal): array
+{
+    $c = is_array($payload['current'] ?? null) ? $payload['current'] : [];
+    $nowTs = strtotime($nowLocal) ?: time();
+    $obs = is_string($c['observed_at'] ?? null) ? strtotime(str_replace('T', ' ', $c['observed_at'])) : false;
+    if ($obs && $obs <= $nowTs + 900 && $obs >= $nowTs - VAYUMA_FWS_CURRENT_MAX_AGE_MINUTES * 60) return $payload;
+    if (($c['temp_c'] ?? null) === null && $obs === false && empty($payload['hours'])) return $payload;
+    $hourKey = substr(str_replace(' ', 'T', date('Y-m-d H', $nowTs)), 0, 13);
+    $row = null;
+    foreach (($payload['hours'] ?? []) as $h) {
+        if (is_array($h) && substr((string)($h['time'] ?? ''), 0, 13) === $hourKey) { $row = $h; break; }
+    }
+    if ($row !== null) {
+        $payload['current'] = [
+            'temp_c' => $row['temp_c'] ?? null,
+            'humidity_pct' => $row['humidity_pct'] ?? null,
+            'precip_mm' => $row['rain_mm'] ?? null,
+            'wind_kmh' => $row['wind_kmh'] ?? null,
+            'weather_code' => null,
+            'condition' => (string)($row['condition'] ?? 'unknown'),
+            'observed_at' => (string)$row['time'],
+        ];
+    } else {
+        $payload['current'] = ['temp_c' => null, 'humidity_pct' => null, 'precip_mm' => null, 'wind_kmh' => null,
+            'weather_code' => null, 'condition' => 'unknown', 'observed_at' => null];
+    }
+    return $payload;
 }
 
 /** Read the DB cache row (payload + timestamps) or null. */
@@ -268,13 +318,15 @@ function vayuma_fws_get(mysqli $conn, array $location, array $options = []): arr
     $lon = (float)($location['lon'] ?? 36.8356);
     $key = vayuma_fws_cache_key($lat, $lon, $location['region_code'] ?? null);
     $now = time();
-    $finish = static function (array $payload, string $source, ?string $fetchedAt, bool $stale) use ($key, $location, $started): array {
+    $finish = static function (array $payload, string $source, ?string $fetchedAt, bool $stale) use ($key, $location, $started, $options): array {
         unset($payload['source']);
+        if ($source === 'cached') $payload = vayuma_fws_current_now($payload, (string)($options['now'] ?? date('Y-m-d H:i')));
         return $payload + [
             'source' => $source, 'is_live' => $source === 'open_meteo_live', 'stale' => $stale,
             'fetched_at' => $fetchedAt, 'cache_key' => $key,
             'location_label' => (string)($location['label'] ?? ''),
             'attribution' => 'Open-Meteo (open-meteo.com) model estimates',
+            'estimate' => $source === 'regional_fallback',
             'elapsed_ms' => (int)round((microtime(true) - $started) * 1000),
         ];
     };

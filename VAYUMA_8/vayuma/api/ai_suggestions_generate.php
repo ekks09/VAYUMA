@@ -38,5 +38,18 @@ try {
     ]);
 } catch (Throwable $e) {
     error_log('VAYUMA AI suggestion generation failed: ' . get_class($e));
-    vayuma_aip_json(503, ['ok' => false, 'error' => vayuma_aip_tr('aip_err_generic')]);
+    // Degrade to cached weather + rule-based advice instead of an error.
+    try {
+        $fallback = vayuma_aic_fallback_state($conn, $userId, ($_POST['surface'] ?? '') === 'prefs');
+    } catch (Throwable $fallbackError) {
+        error_log('VAYUMA AI rule-based fallback failed: ' . get_class($fallbackError));
+        vayuma_aip_json(503, ['ok' => false, 'error' => vayuma_aip_tr('aip_err_generic')]);
+    }
+    vayuma_aip_json(200, [
+        'ok' => true,
+        'degraded' => true,
+        'suggestion' => $fallback['latest'],
+        'message' => vayuma_aip_tr('aip_fb_ai_failed'),
+        'html' => vayuma_aic_render($fallback),
+    ]);
 }

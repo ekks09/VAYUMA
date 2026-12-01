@@ -5,9 +5,9 @@
  * smart "finish setting up" reminders.
  *
  * Merged into $translations by includes/language.php and loaded directly by
- * lib/notification_center.php for API contexts. Three registers: en, sw
- * (Kiswahili sanifu) and sheng (falls back to Kiswahili, then English, per
- * key). Placeholders use sprintf syntax.
+ * lib/notification_center.php for API contexts. Two languages: en and sw
+ * (Kiswahili sanifu); a missing sw key falls back to English. Placeholders
+ * use sprintf syntax.
  */
 
 $vayumaNotifStrings = [
@@ -188,46 +188,6 @@ $vayumaNotifStrings = [
   'nc_order_accepted_body' => 'Mkulima amekubali ombi lako. Oda zilizokubaliwa na taarifa za usafirishaji ziko kwenye Oda Zangu.',
   'nc_order_rejected_title' => 'Ombi la mazao #%d limekataliwa',
   'nc_order_rejected_body' => 'Mkulima hakuweza kukubali ombi hili. Unaweza kuomba mazao mengine sokoni.',
- ],
- 'sheng' => [
-  'nc_bell_unread_one' => 'Notification 1 hujasoma',
-  'nc_bell_unread' => 'Notifications %d hujasoma',
-  'nc_bell_none' => 'Notifications — hakuna kitu mpya',
-  'nc_bell_label' => 'Notifications',
-  'nc_bell_ai' => 'kuna AI alerts za kushughulikia',
-  'nc_bell_market' => 'kuna updates za soko',
-  'nc_region' => 'Notifications mpya',
-  'nc_hide' => 'Ficha kwanza (itabaki kwa notifications)',
-  'nc_dismissed_ok' => 'Notification imetolewa.',
-  'nc_more_one' => 'Notification 1 ingine mpya',
-  'nc_more' => 'Notifications %d zingine mpya',
-  'nc_view_all' => 'Cheki zote',
-  'nc_cat_ai' => 'AI alert',
-  'nc_chip_ai' => 'AI alerts',
-  'nc_title' => 'Notifications',
-  'nc_unread_n' => '%d hujasoma.',
-  'nc_caught_up' => 'Uko sawa, umesoma zote.',
-  'nc_legend' => 'Red ni AI alerts za kushughulikia; amber ni updates za soko.',
-  'nc_empty_title' => 'Hakuna notifications hapa bado',
-  'nc_empty_body' => 'AI alerts, updates za soko, reminders za shamba na tips za setup zitaonekana hapa.',
-  'nc_act_setup' => 'Maliza sai',
-  'nc_act_ai' => 'Cheki ushauri',
-  'nc_act_order' => 'Cheki orders zangu',
-  'nc_act_order_in' => 'Cheki request',
-  'nc_setup_profile_title' => 'Maliza ku-set up details zako',
-  'nc_setup_profile_body' => 'Profile ya shamba yako bado haijaisha. Ijaze ndio ushauri, weather na mabuyer wa-match na shamba yako.',
-  'nc_setup_farm_title' => 'Maliza ku-register shamba yako',
-  'nc_setup_farm_body' => 'Ongeza shamba na county yake ndio weather alerts na calendar zi-work kwa area yako.',
-  'nc_setup_crop_title' => 'Ongeza unachokuza',
-  'nc_setup_crop_body' => 'Register crop yako ya kwanza upate reminders za kupanda na ushauri wa AI.',
-  'nc_setup_gps_title' => 'Pin shamba yako kwa map',
-  'nc_setup_gps_body' => 'GPS ya shamba inafanya weather na spray alerts ziwe sharp zaidi. Ni sekunde chache tu.',
-  'nc_setup_ai_prefs_title' => 'Ambia AI i-watch nini',
-  'nc_setup_ai_prefs_body' => 'Chagua lugha ya alerts, crops na risk levels ndio ushauri u-fit shamba yako.',
-  'nc_order_new_title' => 'Request mpya ya mazao #%d',
-  'nc_order_new_body' => 'Buyer ame-request mazao yako. Icheki u-accept ama u-decline kwa Produce Requests.',
-  'nc_order_accepted_title' => 'Request #%d imekubaliwa',
-  'nc_order_rejected_title' => 'Request #%d imekataliwa',
  ],
 ];
 

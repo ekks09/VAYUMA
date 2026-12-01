@@ -14,6 +14,7 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/activation_checklist.php';
+require_once __DIR__ . '/lib/next_steps.php';
 require_once __DIR__ . '/lib/trial_reminders.php';
 require_once __DIR__ . '/lib/ai/evaluators.php';
 require_once __DIR__ . '/lib/ai/marketplace_signals.php';
@@ -252,9 +253,9 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           }
       }
       if ($todayHubHtml !== ''): ?>
-      <link rel="stylesheet" href="assets/css/today-hub.css?v=1">
+      <link rel="stylesheet" href="assets/css/today-hub.css?v=2">
       <?= $todayHubHtml ?>
-      <script src="assets/js/today-hub.js?v=1" defer></script>
+      <script src="assets/js/today-hub.js?v=2" defer></script>
       <?php endif; ?>
 
       <?php /* ---- Farm setup just finished (auth/save_farm_step.php review) ---- */
@@ -264,8 +265,18 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
       <?php echo render_subscription_banner($conn, $userId);
       $vayumaActivation = vayuma_activation_steps($conn, $userId, (string)($_SESSION['role'] ?? 'farmer'));
-      if ($vayumaActivation && !$vayumaActivation['all_done']) {
+      $vayumaChecklistOpen = $vayumaActivation && !$vayumaActivation['all_done'];
+      if ($vayumaChecklistOpen) {
           echo vayuma_activation_checklist_render($vayumaActivation['steps']);
+      }
+      /* Next step (lib/next_steps.php): one primary action + at most two
+         follow-ups from real records; setup steps the checklist already shows
+         and the farm-registration step (empty state below) are skipped. */
+      if (!$dbFailed) {
+          echo vayuma_ns_render(vayuma_ns_steps($conn, $userId, 'farmer', [
+              'lang' => $current_language ?? null,
+              'skip' => array_merge(['farm'], $vayumaChecklistOpen ? VAYUMA_NS_CHECKLIST_KEYS : []),
+          ]));
       }
       vayuma_trial_reminders_sync($conn, $userId);
       vayuma_ai_evaluator_sync($conn, $userId, (string)($_SESSION['role'] ?? 'farmer'));

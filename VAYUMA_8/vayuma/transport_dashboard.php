@@ -41,6 +41,9 @@ if (
 $full_name = $_SESSION['full_name'] ?? "Transport Provider";
 require_once __DIR__ . '/includes/workspace_components.php';
 $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
+require_once __DIR__ . '/includes/role_dashboard.php';
+$transportUserId = (int)$_SESSION['user_id'];
+$transportDelivered = vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM delivery_requests WHERE transport_provider_id = ? AND status = 'delivered'", 'i', $transportUserId);
 
 ?>
 
@@ -187,112 +190,32 @@ $transportSummary = vayuma_transport_summary($conn, (int)$_SESSION['user_id']);
     </div>
 
 
-    <section class="welcome va-transport-welcome">
-
-        <small>
-            TRANSPORT PROVIDER DASHBOARD
-        </small>
-
-        <h2>
-            <?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>,
-            <?php echo htmlspecialchars($full_name); ?>
-
-        </h2>
-
-        <p>
-            Connect with farmers and buyers and manage
-            agricultural deliveries through VAYUMA.
-        </p>
-
-    </section>
-
-
-    <!-- SUMMARY CARDS -->
+    <?= vayuma_rd_assets() ?>
+    <div class="vy-rd" data-rd-role="transport_provider">
+    <?= vayuma_rd_header([
+        'kicker' => vayuma_rd_t('k_transport_provider'),
+        'title' => vayuma_greeting() . ', ' . $full_name,
+        'sub' => vayuma_rd_t('sub_transport_provider'),
+        'unread' => vayuma_rd_unread($conn, $transportUserId),
+        'quick' => vayuma_rd_quick('transport_provider'),
+    ]) ?>
 
     <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+    <?php /* Next step from real records (lib/next_steps.php); renders nothing when nothing is waiting. */
+    require_once __DIR__ . '/lib/next_steps.php';
+    echo vayuma_ns_render(vayuma_ns_steps($conn, (int)$_SESSION['user_id'], 'transport_provider')); ?>
     <?php require_once __DIR__ . '/includes/components/ui_kit.php';
         echo vayuma_stat_grid([
             ['icon' => 'transport', 'label' => 'Available Requests', 'value' => $transportSummary['open'] !== null ? (int)$transportSummary['open'] : null, 'hint' => $transportSummary['open'] !== null ? 'open request' . ((int)$transportSummary['open'] === 1 ? '' : 's') . ' on the network.' : 'Browse available transport requests.', 'href' => 'transport_deliveries.php', 'cta' => 'View transport requests', 'tone' => (int)($transportSummary['open'] ?? 0) > 0 ? 'warn' : ''],
             ['icon' => 'checkmark', 'label' => 'Active Deliveries', 'value' => $transportSummary['active'] !== null ? (int)$transportSummary['active'] : null, 'hint' => $transportSummary['active'] !== null ? 'assigned to you and in progress.' : 'Deliveries assigned to you appear here.', 'href' => 'transport_deliveries.php', 'cta' => 'Manage deliveries', 'tone' => (int)($transportSummary['active'] ?? 0) > 0 ? 'ok' : ''],
+            ['icon' => 'checkmark', 'label' => 'Completed', 'value' => $transportDelivered, 'hint' => $transportDelivered === null ? 'Delivery history is not available right now.' : 'deliveries you have completed.', 'href' => 'transport_deliveries.php'],
             ['icon' => 'money', 'label' => 'Earnings', 'value' => null, 'hint' => 'Earnings and delivery history are planned and not available yet.'],
         ], 'Transport summary'); ?>
 
-    <?= vayuma_workspace_quick_actions_section(vayuma_role_quick_actions('transport_provider')) ?>
+    <?= vayuma_rd_role_groups($conn, $transportUserId, 'transport_provider') ?>
 
-
-    <!-- SERVICES -->
-
-    <section class="section">
-
-        <h2>
-            Transport Services
-        </h2>
-
-
-        <div class="service-grid">
-
-
-            <div class="service">
-
-                <h3>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Farm to Market
-                </h3>
-
-                <p>
-                    Help farmers transport their
-                    produce to local markets.
-                </p>
-
-            </div>
-
-
-            <div class="service">
-
-                <h3>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-tractor"/></svg> Farm to Buyer
-                </h3>
-
-                <p>
-                    Deliver agricultural products
-                    directly to buyers.
-                </p>
-
-            </div>
-
-
-            <div class="service">
-
-                <h3>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-factory"/></svg> Farm to Warehouse
-                </h3>
-
-                <p>
-                    Transport harvested produce
-                    to storage facilities.
-                </p>
-
-            </div>
-
-
-            <div class="service">
-
-                <h3>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg> General Agricultural Transport
-                </h3>
-
-                <p>
-                    Provide flexible transportation
-                    services across the agricultural
-                    ecosystem.
-                </p>
-
-            </div>
-
-
-        </div>
-
-    </section>
-
+    <?= vayuma_rd_section('rd-tools', vayuma_rd_t('sec_tools_t'), vayuma_rd_t('sec_tools_s'), vayuma_workspace_quick_actions(vayuma_role_quick_actions('transport_provider'))) ?>
+    </div>
 
 </main>
 </div>
