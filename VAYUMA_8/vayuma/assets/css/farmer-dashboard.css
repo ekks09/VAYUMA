@@ -1,0 +1,161 @@
+/* =============================================================================
+   VAYUMA — Farmer dashboard layout and cards: the two-column workspace, the
+   farm profile, Farm Setup Progress, "Today & Next 7 Days", marketplace zero
+   state, VAYUMA TRIX AI Support, Quick actions and Farm tools.
+   Markup: lib/farmer_dashboard.php. Dark system tokens with literal fallbacks
+   (#090D0B / #111814 / #18221D, emerald #10B981, gold #F59E0B); radii
+   22 / 14 / 10; tabular numbers; fits 360 px.
+   ========================================================================== */
+
+.fd-card {
+  --fd-surface: var(--bg-surface, #111814);
+  --fd-raised: var(--bg-surface-elevated, #18221D);
+  --fd-sunken: var(--bg-surface-sunken, #0D130F);
+  --fd-emerald: var(--accent-emerald, #10B981);
+  --fd-emerald-soft: var(--accent-emerald-soft, rgba(16, 185, 129, .14));
+  --fd-gold: var(--accent-gold, #F59E0B);
+  --fd-gold-soft: var(--accent-gold-soft, rgba(245, 158, 11, .14));
+  --fd-red: var(--accent-danger, #EF4444);
+  --fd-text: var(--text-primary, #F3F6F4);
+  --fd-text-2: var(--text-secondary, #9CAFA4);
+  --fd-muted: var(--text-muted, #64786D);
+  --fd-edge: var(--edge, rgba(255, 255, 255, .08));
+  display: grid; gap: 12px; min-width: 0;
+  margin: 0 0 20px; padding: 16px;
+  background: var(--fd-surface);
+  border: 1px solid var(--fd-edge);
+  border-top-color: var(--edge-top, rgba(255, 255, 255, .16));
+  border-radius: var(--radius-outer, 22px);
+  color: var(--fd-text);
+}
+.fd-card h2 { margin: 0; font-size: 1.125rem; font-weight: 800; letter-spacing: -.01em; color: var(--fd-text); }
+.fd-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+/* Overflow rules shared by every card row: the text block shrinks and wraps,
+   the action never squeezes (it drops under the text on very narrow cards). */
+.fd-row { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.fd-row__text { flex: 1 1 0; min-width: 0; }
+.fd-row__action { flex-shrink: 0; white-space: nowrap; }
+.fd-wrap { overflow-wrap: anywhere; word-break: normal; }
+.fd-card h2, .fd-card__sub { overflow-wrap: anywhere; word-break: normal; }
+.fd-card__sub { margin: 4px 0 0; font-size: .8125rem; line-height: 1.4; color: var(--fd-text-2); }
+.fd-card__more { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: .8125rem; font-weight: 700; color: var(--fd-emerald); text-decoration: none; min-height: 40px; }
+.fd-card__more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fd-card__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-card a:focus-visible { outline: 3px solid var(--fd-emerald); outline-offset: 2px; border-radius: var(--radius-control, 10px); }
+
+/* Farm Setup Progress */
+.fd-setup__count { flex: none; white-space: nowrap; font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.25rem; font-weight: 700; color: var(--fd-emerald); font-variant-numeric: tabular-nums; }
+.fd-setup__bar { height: 8px; border-radius: 999px; background: var(--fd-sunken); overflow: hidden; }
+.fd-setup__bar span { display: block; height: 100%; background: var(--fd-emerald); border-radius: inherit; }
+.fd-setup__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fd-setup__step { display: flex; align-items: flex-start; gap: 10px; min-height: 36px; padding-top: 6px; font-size: .875rem; color: var(--fd-text); min-width: 0; }
+.fd-setup__label { flex: 1 1 0; min-width: 0; line-height: 1.4; }
+.fd-setup__step > a, .fd-setup__step .va-btn { flex-shrink: 0; white-space: nowrap; }
+.fd-progress { display: grid; gap: 6px; min-width: 0; }
+.fd-progress__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: .8125rem; color: var(--fd-text-2); }
+.fd-progress__label { min-width: 0; overflow-wrap: anywhere; word-break: normal; }
+.fd-progress__pct { white-space: nowrap; font-weight: 800; color: var(--fd-text); font-variant-numeric: tabular-nums; }
+.fd-setup__dot { flex: none; width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center; border: 2px solid var(--fd-edge); color: #fff; }
+.fd-setup__step.is-done .fd-setup__dot { background: var(--fd-emerald); border-color: var(--fd-emerald); }
+.fd-setup__step.is-done .fd-setup__label { color: var(--fd-muted); text-decoration: line-through; text-decoration-color: rgba(156, 175, 164, .35); }
+.fd-setup__step.is-active .fd-setup__dot { border-color: var(--fd-gold); box-shadow: 0 0 0 3px var(--fd-gold-soft); }
+.fd-setup__step.is-active .fd-setup__label { font-weight: 700; }
+
+/* Today & Next 7 Days */
+.fd-tl__prompt { min-width: 0; overflow-wrap: anywhere; word-break: normal; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 10px 12px; border-radius: var(--radius-inner, 14px); background: var(--fd-gold-soft); border: 1px solid rgba(245, 158, 11, .3); font-size: .8125rem; line-height: 1.4; color: var(--fd-text); }
+.fd-tl__prompt a { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--fd-gold); text-decoration: none; min-height: 36px; }
+.fd-tl__day { display: grid; gap: 6px; }
+.fd-tl__date { margin: 4px 0 0; font-size: .75rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--fd-text-2); }
+.fd-tl__day.is-overdue .fd-tl__date { color: var(--fd-red); }
+.fd-tl__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fd-tl__row { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: var(--radius-inner, 14px); background: var(--fd-raised); border: 1px solid var(--fd-edge); color: var(--fd-text); text-decoration: none; min-height: 44px; }
+.fd-tl__row:hover { border-color: rgba(16, 185, 129, .4); }
+.fd-tl__row.is-overdue { border-left: 3px solid var(--fd-red); }
+.fd-tl__row .va-agenda--body { display: grid; gap: 2px; min-width: 0; flex: 1 1 0; }
+.fd-tl__row .va-agenda--body span { overflow-wrap: anywhere; word-break: normal; }
+.fd-tl__row > :last-child:not(.va-agenda--body) { flex-shrink: 0; white-space: nowrap; }
+.fd-tl__row strong { font-size: .875rem; overflow-wrap: anywhere; }
+.fd-tl__more a, .fd-tl__empty a { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; font-weight: 700; color: var(--fd-emerald); text-decoration: none; min-height: 36px; }
+.fd-tl__none, .fd-tl__empty { margin: 0; font-size: .8125rem; line-height: 1.45; color: var(--fd-text-2); }
+.fd-tl #vy-plan.vy-plan { margin: 0; padding: 12px; background: var(--fd-sunken); border-radius: var(--radius-inner, 14px); }
+
+/* Marketplace */
+.fd-market--empty { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.fd-market__icon { width: 44px; height: 44px; border-radius: var(--radius-inner, 14px); display: grid; place-items: center; background: var(--fd-emerald-soft); color: var(--fd-emerald); }
+.fd-market__icon svg { width: 22px; height: 22px; }
+.fd-market__body { display: grid; gap: 8px; min-width: 0; }
+.fd-market__body p { margin: 0; font-size: .8125rem; line-height: 1.45; color: var(--fd-text-2); }
+.fd-cats { margin-top: 14px; }
+.fd-cats__title { margin: 0 0 8px; font-size: .8125rem; font-weight: 800; }
+.fd-cats__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 8px; }
+.fd-cats__list a { min-width: 0; overflow-wrap: anywhere; word-break: normal; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-control, 10px); border: 1px solid var(--va-border, rgba(255, 255, 255, .08)); text-decoration: none; color: inherit; font-size: .8125rem; font-weight: 600; }
+.fd-cats__dot { width: 10px; height: 10px; border-radius: 999px; flex: none; }
+.fd-cats__n { flex-shrink: 0; white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; opacity: .8; }
+
+/* VAYUMA TRIX AI Support */
+.fd-ai p { margin: 0; font-size: .875rem; line-height: 1.45; color: var(--fd-text-2); }
+.fd-ai .va-btn { justify-self: start; }
+.fd-ai__off { color: var(--fd-gold) !important; font-weight: 700; }
+.fd-ai__note { font-size: .75rem !important; color: var(--fd-muted) !important; }
+
+/* ---------------------------------------------------------------------------
+   Workspace layout. The dashboard content pane is a size container, so the
+   two columns appear only when the pane itself (not the viewport) has room —
+   the desktop sidebar takes ~260 px. Main column: farm profile + setup
+   progress (+ other farms, enterprises, crop calendar). Side column: the
+   week, the marketplace and AI support. One column on phones and tablets.
+   ------------------------------------------------------------------------- */
+.fd-dash { container: fd-dash / inline-size; }
+.fd-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 24px; align-items: start; min-width: 0; }
+.fd-workspace__main, .fd-workspace__side { min-width: 0; }
+.fd-workspace .fw-section, .fd-workspace .fd-card, .fd-workspace .m-sec { min-width: 0; }
+@container fd-dash (min-width: 900px) {
+  .fd-workspace { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+}
+@supports not (container-type: inline-size) {
+  @media (min-width: 1240px) { .fd-workspace { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+}
+
+/* Farm profile + setup progress: one stacked pair in the main column. */
+.fd-farmpair { display: grid; gap: 0; min-width: 0; }
+.fd-farmpair > .fd-card + .fd-card { margin-top: -8px; }
+
+/* Farm profile card */
+.fd-farm { border-left: 4px solid var(--fd-emerald); }
+.fd-farm__head { justify-content: space-between; }
+.fd-spec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.fd-spec__cell { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.fd-spec dt { font-size: .75rem; font-weight: 700; letter-spacing: .02em; color: var(--fd-text-2); }
+.fd-spec dd { margin: 0; min-width: 0; font-size: .9375rem; font-weight: 600; line-height: 1.35; color: var(--fd-text); overflow-wrap: anywhere; word-break: normal; }
+.fd-spec__tag { display: inline-block; margin-left: 2px; font-size: .6875rem; font-weight: 700; color: var(--fd-gold); white-space: nowrap; }
+.fd-spec__sub { display: block; font-size: .75rem; font-weight: 500; color: var(--fd-text-2); overflow-wrap: anywhere; }
+/* Four tracks when the card is wide; two when it sits in the desktop main
+   column (900–1279 px pane) or on tablets / phones; one below 380 px. */
+@container fd-dash (min-width: 900px) and (max-width: 1279px) { .fd-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container fd-dash (max-width: 640px) { .fd-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .fd-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Farm tools: one quiet row under Quick actions. */
+.fd-tools { margin: 0 0 24px; min-width: 0; }
+.fd-tools__title { margin: 0 0 8px; font-size: .8125rem; font-weight: 800; color: var(--text-secondary, #9CAFA4); }
+.fd-tools__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-tools__list li { min-width: 0; }
+.fd-tools__list a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--edge, rgba(255, 255, 255, .08)); color: var(--text-primary, #F3F6F4); font-size: .8125rem; font-weight: 700; text-decoration: none; }
+.fd-tools__list a:hover { border-color: var(--accent-emerald, #10B981); }
+.fd-tools__list a:focus-visible { outline: 3px solid var(--accent-emerald, #10B981); outline-offset: 2px; }
+.fd-tools__list svg { width: 16px; height: 16px; flex: none; color: var(--accent-emerald, #10B981); }
+.fd-tools__list span { overflow-wrap: anywhere; word-break: normal; }
+.fd-tools__note { margin: 8px 0 0; font-size: .75rem; line-height: 1.45; color: var(--text-muted, #64786D); }
+
+@media (max-width: 420px) {
+  .fd-card { padding: 14px; }
+  .fd-row { flex-wrap: wrap; }
+  .fd-row__action { margin-left: auto; }
+  .fd-setup__step { flex-wrap: wrap; }
+  .fd-market--empty { grid-template-columns: 1fr; }
+  .fd-tl__row { flex-wrap: wrap; }
+}
+@media (max-width: 379px) {
+  .fd-spec { grid-template-columns: minmax(0, 1fr); }
+}

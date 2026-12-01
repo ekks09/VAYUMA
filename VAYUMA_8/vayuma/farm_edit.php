@@ -49,7 +49,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <link rel="stylesheet" href="frontend/css/components.css">
     <link rel="stylesheet" href="frontend/css/farm-setup.css?v=2">
-    <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=1">
+    <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=2">
 </head>
 <body class="fs-body">
 <main class="fs-page">

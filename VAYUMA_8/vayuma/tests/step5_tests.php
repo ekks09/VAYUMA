@@ -801,17 +801,18 @@ check('honest connectivity indicator exists and never claims background sync', s
 check('offline banner is bilingual', strpos($pwaJsY, 'Hauna mtandao') !== false);
 check('elevation layer carries the offline banner and weather styles', strpos(file_get_contents($appRoot . '/frontend/css/elevate.css'), '.va-offline-banner') !== false && strpos(file_get_contents($appRoot . '/frontend/css/elevate.css'), '.mw-days') !== false);
 
-/* --- weather v2 on the farmer dashboard --- */
+/* --- weather on the farmer dashboard: ONE Weather & Spray Advisory block --- */
 $dashSrcY = file_get_contents($appRoot . '/farmer_dashboard.php');
-check('weather card is the v2 visual with a rain outlook strip', strpos($dashSrcY, 'm-weather--v2') !== false && strpos($dashSrcY, 'Rain outlook, next three days') !== false);
-check('weather icon reflects the real forecast probability', strpos($dashSrcY, '$wd0Prob') !== false && strpos($dashSrcY, '<svg viewBox="0 0 24 24"') !== false);
-check('weather honesty markers survive the redesign', strpos($dashSrcY, 'Approximate — county centre') !== false && strpos($dashSrcY, "attribution") !== false && strpos($dashSrcY, 'Cached forecast') !== false);
-check('weather keeps real values only (no invented numbers)', strpos($dashSrcY, 'round($wDay[') !== false && strpos($dashSrcY, "— mm'") !== false);
+$hubSrcY = file_get_contents($appRoot . '/lib/today_hub.php');
+check('the dashboard has no second weather card (one Weather & Spray Advisory block)', strpos($dashSrcY, 'm-weather--v2') === false && strpos($dashSrcY, 'Weather for planning') === false && strpos($dashSrcY, 'vayuma_aic_render(') === false && strpos($dashSrcY, 'vayuma_td_render_hub(') !== false);
+check('weather honesty markers live in the single block (approximate place, source line, fallback label)', strpos($hubSrcY, 'td_wx_approx') !== false && strpos($hubSrcY, 'vayuma_td_source_line') !== false && strpos($hubSrcY, 'data-td-fallback') !== false);
+check('weather keeps real values only (no invented numbers)', strpos($hubSrcY, "vayuma_aip_num(") !== false && strpos($dashSrcY, 'round($wDay[') === false);
 
-/* --- stacked working plan --- */
-check('dashboard stacks the next 7 days from real calendar rows', strpos($dashSrcY, 'Working plan — next 7 days') !== false && strpos($dashSrcY, '$priorities[\'overdue\'], $priorities[\'due_today\'], $priorities[\'upcoming\']') !== false);
-check('agenda rows carry real date, category, farm and status', strpos($dashSrcY, 'vayuma_activity_category_label') !== false && strpos($dashSrcY, '$agendaRow[\'farm_name\']') !== false && strpos($dashSrcY, 'effective_status') !== false);
-check('agenda empty state is honest and points to planning', strpos($dashSrcY, 'No scheduled activities in the next 7 days') !== false && strpos($dashSrcY, 'Plan activities') !== false);
+/* --- Today & Next 7 Days timeline --- */
+$fdLibY = file_get_contents($appRoot . '/lib/farmer_dashboard.php');
+check('dashboard merges the checklist and the next 7 days from real calendar rows', strpos($dashSrcY, 'vayuma_fd_render_timeline(vayuma_fd_timeline(') !== false && strpos($dashSrcY, 'array_merge($priorities[\'overdue\'], $priorities[\'due_today\'], $priorities[\'upcoming\'])') !== false);
+check('timeline rows carry real date, category, farm and status', strpos($dashSrcY, 'vayuma_activity_category_label') !== false && strpos($fdLibY, "\$row['farm_name']") !== false && strpos($fdLibY, 'effective_status') !== false);
+check('timeline empty state is honest and points to planning', strpos($fdLibY, "'fd_tl_empty'") !== false && strpos($fdLibY, "'fd_tl_plan'") !== false && strpos(file_get_contents($appRoot . '/includes/lang_dashboard.php'), 'No scheduled activities in the next 7 days.') !== false);
 
 /* --- billing history --- */
 $subSrcY = file_get_contents($appRoot . '/subscription.php');
@@ -842,12 +843,8 @@ check('weather is session-held for 12 hours, never written to the profile', strp
 check('endpoint fails honestly when the provider is unavailable', strpos($hereZ, 'Weather is temporarily unavailable for your location') !== false);
 
 $dashZ = file_get_contents($appRoot . '/farmer_dashboard.php');
-check('location weather is strictly opt-in behind the member tap', strpos($dashZ, 'navigator.geolocation.getCurrentPosition') !== false && strpos($dashZ, "'Fetching weather…'") !== false);
-check('permission denial keeps farm weather with honest copy', strpos($dashZ, 'Location permission was not granted. Farm weather stays in use.') !== false);
-check('privacy microcopy travels with the opt-in control', substr_count($dashZ, 'never stored with your profile') >= 2);
-check('members can always return to farm weather', strpos($dashZ, 'weather_here=clear') !== false && strpos($dashZ, 'Use farm weather instead') !== false);
-check('location card renders the same honest rain outlook structure', strpos($dashZ, 'Rain outlook at your location') !== false && strpos($dashZ, 'round($wDay[') !== false);
-check('session state expires after 12 hours', strpos($dashZ, '43200') !== false);
+check('the dashboard never asks for GPS itself (the Weather block owns "use my location")', strpos($dashZ, 'navigator.geolocation') === false && strpos($dashZ, 'weather_here.php') === false);
+check('device location stays opt-in inside the Weather & Spray Advisory block', strpos(file_get_contents($appRoot . '/assets/js/today-hub.js'), 'function useMyLocation(') !== false);
 
 $cssZ = file_get_contents($appRoot . '/frontend/css/elevate.css');
 check('role dashboard headings become branded heroes', strpos($cssZ, '.va-container > h1.va-section--title') !== false && strpos($cssZ, 'h1.va-section--title::after') !== false);

@@ -281,7 +281,8 @@
   function poll() {
     if (stopped || document.visibilityState === 'hidden') return schedule();
     lastPoll = Date.now();
-    post('feed').then(function (r) {
+    // A page with its own setup card asks the poll not to write setup reminders.
+    post('feed', cfg.setupPush === false ? { setup_push: '0' } : null).then(function (r) {
       if (r.status === 401 || r.status === 403) { stopped = true; return; }
       if (r.status === 200 && r.json.ok) {
         pollMs = Math.max(30000, (cfg.poll | 0 || 120) * 1000);

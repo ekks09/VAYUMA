@@ -108,7 +108,18 @@ function vayuma_aic_weather_card(array $ctx, string $lang): string
     <?php endif; ?></span>
   </p>
   <ol class="vy-aic__days" aria-label="<?= vayuma_aic_h(vayuma_aip_tr('aip_wx_title', $lang)) ?>">
-    <?php foreach (array_slice($wx['days'], 0, 7) as $day): ?>
+    <?php
+    // Seasonal normals repeat the same numbers for every day of a month: list
+    // each run of identical days once instead of seven identical rows.
+    $aicDays = [];
+    $aicPrev = null;
+    foreach (array_slice($wx['days'], 0, 7) as $day) {
+        $sig = implode('|', [$day['t_max'] ?? '', $day['t_min'] ?? '', $day['rain_prob'] ?? '', $day['rain_mm'] ?? '', $day['wind_max'] ?? '']);
+        if ($estimate && $sig === $aicPrev) continue;
+        $aicPrev = $sig;
+        $aicDays[] = $day;
+    }
+    foreach ($aicDays as $day): ?>
       <li>
         <span class="vy-aic__day"><?= vayuma_aic_h(vayuma_aip_date_label($day['date'], $lang)) ?></span>
         <?= vayuma_aic_icon($day['condition'], 22) ?>

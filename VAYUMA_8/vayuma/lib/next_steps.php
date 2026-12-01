@@ -574,7 +574,11 @@ function vayuma_ns_signals($conn, int $userId, string $role, array $ctx = []): a
             'access' => vayuma_ns_access($conn, $userId),
             'farms' => $farms,
             'crops' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ?', 'i', $userId),
-            'undated' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? AND (fc.planting_date IS NULL OR fc.planting_date < "1900-01-01") AND (fc.establishment_date IS NULL OR fc.establishment_date < "1900-01-01")', 'i', $userId),
+            // Livestock and other enterprises never need a planting date (same
+            // rule as the dashboard's Farm Setup Progress card); older schemas
+            // without crop_category fall back to counting every enterprise.
+            'undated' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? AND (fc.planting_date IS NULL OR fc.planting_date < "1900-01-01") AND (fc.establishment_date IS NULL OR fc.establishment_date < "1900-01-01") AND (fc.crop_category IS NULL OR LOWER(fc.crop_category) NOT REGEXP "livestock|poultry|dairy|cattle|goat|sheep|pig|fish|aqua|bee|api|rabbit")', 'i', $userId)
+                ?? vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? AND (fc.planting_date IS NULL OR fc.planting_date < "1900-01-01") AND (fc.establishment_date IS NULL OR fc.establishment_date < "1900-01-01")', 'i', $userId),
             'places' => vayuma_ns_count($conn, 'SELECT (SELECT COUNT(*) FROM user_weather_locations WHERE user_id = ?) + (SELECT COUNT(*) FROM farm_locations fl INNER JOIN farms f ON f.id = fl.farm_id WHERE f.user_id = ? AND fl.latitude IS NOT NULL) AS n', 'ii', $userId, $userId),
             'listings' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM produce_listings WHERE farmer_id = ?', 'i', $userId),
             'weather_conflict' => null, 'harvest_ready' => null, 'planting_soon' => null,

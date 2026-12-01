@@ -25,6 +25,7 @@
  *     error "migrate"; the hub still shows farm weather and the date strip.
  */
 
+require_once __DIR__ . '/../includes/escape.php';
 require_once __DIR__ . '/ai_preferences.php';
 require_once __DIR__ . '/farm_location_service.php';
 require_once __DIR__ . '/free_weather_service.php';
@@ -61,7 +62,8 @@ function vayuma_td_tr(string $key, ?string $lang = null, ...$args): string
     $lang = vayuma_td_lang($lang);
     $dict = vayuma_td_dict();
     $text = $dict[$lang][$key] ?? $dict['en'][$key] ?? $key;
-    if (!$args) return $text;
+    // Strings are sprintf templates: "80%%" must read "80%" even without arguments.
+    if (!$args) return str_replace('%%', '%', $text);
     try {
         return vsprintf($text, $args);
     } catch (Throwable $e) {
@@ -696,8 +698,9 @@ function vayuma_td_locations($conn, int $userId, ?string $lang = null): array
     $items = [[
         'id' => 'farm',
         'kind' => 'farm',
-        'label' => $farm['farm_name'] ? (string)$farm['farm_name'] : vayuma_td_tr('td_loc_farm', $lang),
-        'place' => implode(', ', array_filter([$farm['ward'] ?? null, $farm['county'] ?? null])),
+        // Internal test tags ("[Test Locations]") never reach the farmer.
+        'label' => vayuma_display_label($farm['farm_name'] ?? '', vayuma_td_tr('td_loc_farm', $lang)),
+        'place' => implode(', ', array_filter(array_map('vayuma_display_label', [$farm['ward'] ?? null, $farm['county'] ?? null]))),
         'precision' => $farmPrecision,
         'approximate' => (bool)$farm['approximate'],
         'fallback' => (bool)$farm['is_fallback'],
@@ -710,12 +713,13 @@ function vayuma_td_locations($conn, int $userId, ?string $lang = null): array
         $id = (string)(int)$r['id'];
         if ((int)$r['is_primary'] === 1 && $primary === 'farm') $primary = $id;
         $source = in_array($r['coord_source'], ['here', 'gps', 'ward', 'subcounty', 'county'], true) ? (string)$r['coord_source'] : 'county';
+        if ($source !== 'here' && vayuma_is_test_label($r['label'] ?? '')) continue; // test-only rows stay internal
         $items[] = [
             'id' => $id,
             'kind' => $source === 'here' ? 'here' : 'saved',
             // The device-location row always reads "My location" in the current language.
-            'label' => $source === 'here' ? vayuma_td_tr('td_loc_here_label', $lang) : (string)$r['label'],
-            'place' => implode(', ', array_filter([$r['ward'] ?? null, $r['subcounty'] ?? null, $r['county'] ?? null])),
+            'label' => $source === 'here' ? vayuma_td_tr('td_loc_here_label', $lang) : vayuma_display_label($r['label'] ?? '', vayuma_td_tr('td_loc_farm', $lang)),
+            'place' => implode(', ', array_filter(array_map('vayuma_display_label', [$r['ward'] ?? null, $r['subcounty'] ?? null, $r['county'] ?? null]))),
             'precision' => $source,
             'approximate' => $source === 'county',
             'fallback' => false,
@@ -917,7 +921,9 @@ function vayuma_td_hm(?string $value): string
 function vayuma_td_source_line(array $wx, string $lang, string $today): string
 {
     $src = (string)($wx['source'] ?? 'regional_fallback');
-    if ($src === 'regional_fallback') return vayuma_td_tr('td_wx_src_normals', $lang);
+    // The panel already carries the "Seasonal Fallback (Live Feed Offline)"
+    // badge; the footer explains what that means instead of repeating it.
+    if ($src === 'regional_fallback') return vayuma_td_tr('td_wx_fallback_note', $lang);
     $fetched = (string)($wx['fetched_at'] ?? '');
     $when = vayuma_td_hm($fetched);
     if (substr($fetched, 0, 10) !== $today && vayuma_td_valid_date(substr($fetched, 0, 10))) $when = vayuma_td_date_label(substr($fetched, 0, 10), $lang) . ' ' . $when;
@@ -985,7 +991,16 @@ function vayuma_td_render_weather(array $state): string
     $uid = 'td-fc-' . preg_replace('/[^a-z0-9]/', '', strtolower((string)$loc['id']));
     $needsRefresh = $src !== 'open_meteo_live' && ($src !== 'cached' || !empty($wx['stale']));
 
+    // Seasonal normals (or a week of identical numbers) are summarised once;
+    // real day-to-day variance is the only thing listed day by day.
+    $week = array_slice($days, 0, 7);
+    $groups = vayuma_td_day_groups($week);
+    $baseline = $week && ($estimate || (count($week) > 1 && count($groups) === 1));
+
     $html = '<div class="td-wx__panel" data-td-panel data-td-loc-id="' . vayuma_td_h($loc['id']) . '" data-source="' . vayuma_td_h($src) . '" data-needs-refresh="' . ($needsRefresh ? '1' : '0') . '">';
+    if ($estimate) {
+        $html .= '<p class="td-fallback" data-td-fallback>' . vayuma_td_icon('refresh', 14) . '<strong>' . vayuma_td_h(vayuma_td_tr('td_wx_src_normals', $lang)) . '</strong></p>';
+    }
 
     // A. Current conditions — the summary opens the forecast (works without JS).
     $html .= '<details class="td-wx__card" data-td-forecast><summary class="td-now">'
@@ -1001,11 +1016,15 @@ function vayuma_td_render_weather(array $state): string
         . '<span>' . vayuma_td_icon('wind', 14) . '<span class="td-sr">' . vayuma_td_h(vayuma_td_tr('td_wx_wind', $lang)) . ' </span>' . vayuma_td_h($num($c['wind_kmh'] ?? ($d0['wind_max'] ?? null))) . ' km/h</span>'
         . '<span>' . vayuma_td_icon('humidity', 14) . '<span class="td-sr">' . vayuma_td_h(vayuma_td_tr('td_wx_humidity', $lang)) . ' </span>' . vayuma_td_h($num($c['humidity_pct'] ?? null)) . '%</span>'
         . '</span>'
-        . '<span class="td-now__cta"><span class="td-now__open">' . vayuma_td_h(vayuma_td_tr('td_wx_open_forecast', $lang)) . '</span><span class="td-now__close">' . vayuma_td_h(vayuma_td_tr('td_wx_close_forecast', $lang)) . '</span>' . vayuma_td_icon('chevron', 16) . '</span>'
+        . '<span class="td-now__cta"><span class="td-now__open">' . vayuma_td_h(vayuma_td_tr($baseline ? 'td_wx_open_baseline' : 'td_wx_open_forecast', $lang)) . '</span><span class="td-now__close">' . vayuma_td_h(vayuma_td_tr('td_wx_close_forecast', $lang)) . '</span>' . vayuma_td_icon('chevron', 16) . '</span>'
         . '</summary>';
 
+    if ($baseline) {
+        $html .= '<div class="td-fc td-fc--baseline" id="' . vayuma_td_h($uid) . '" data-td-baseline><h4 class="td-fc__title">' . vayuma_td_h(vayuma_td_tr('td_wx_baseline_h', $lang)) . '</h4>'
+            . vayuma_td_render_baseline($groups, $thr, $lang, $today) . '</div></details>';
+    } else {
     $html .= '<div class="td-fc" id="' . vayuma_td_h($uid) . '"><h4 class="td-fc__title">' . vayuma_td_h(vayuma_td_tr('td_wx_forecast', $lang)) . '</h4><ol class="td-fc__list">';
-    foreach (array_slice($days, 0, 7) as $i => $day) {
+    foreach ($week as $i => $day) {
         $reading = vayuma_td_reading($day, $i === 0 ? $c : null, $thr, $lang, vayuma_td_rain3($days, $i));
         $label = (string)$day['date'] === $today ? vayuma_td_tr('td_today', $lang) : vayuma_td_date_label((string)$day['date'], $lang);
         $html .= '<li><details class="td-fc__day"><summary class="td-fc__row tnum">'
@@ -1019,6 +1038,7 @@ function vayuma_td_render_weather(array $state): string
         $html .= '</ul></div></details></li>';
     }
     $html .= '</ol></div></details>';
+    }
 
     // B. Next hours (live payloads only).
     $nowHour = substr(str_replace(' ', 'T', $nowStamp), 0, 13);
@@ -1067,13 +1087,92 @@ function vayuma_td_render_weather(array $state): string
     return $html . '</div>';
 }
 
+/**
+ * Consecutive days with the same numbers, as [['start' => i, 'days' => [...]]]
+ * (PURE). Seasonal normals give one group per calendar month.
+ */
+function vayuma_td_day_groups(array $days): array
+{
+    $sig = static function (array $d): string {
+        $parts = [];
+        foreach (['t_max', 't_min', 'rain_prob', 'rain_mm', 'wind_max'] as $k) {
+            $parts[] = isset($d[$k]) && is_numeric($d[$k]) ? (string)round((float)$d[$k], 1) : '-';
+        }
+        return implode('|', $parts);
+    };
+    $groups = [];
+    foreach (array_values($days) as $i => $day) {
+        if (!is_array($day)) continue;
+        $key = $sig($day);
+        $last = count($groups) - 1;
+        if ($last < 0 || $groups[$last]['sig'] !== $key) $groups[] = ['sig' => $key, 'start' => $i, 'days' => []];
+        $groups[count($groups) - 1]['days'][] = $day;
+    }
+    return $groups;
+}
+
+/** Tone-flagged (caution/bad) guidance lines for one day (PURE). */
+function vayuma_td_flag_lines(array $day, array $thr, string $lang): array
+{
+    $out = [];
+    foreach (vayuma_td_reading($day, null, $thr, $lang) as $item) {
+        if (!in_array($item['tone'], ['caution', 'bad'], true)) continue;
+        foreach ($item['lines'] as $line) $out[] = ['tone' => $item['tone'], 'key' => $item['key'], 'line' => $line];
+    }
+    return $out;
+}
+
+/**
+ * The seasonal baseline, summarised once: one line per run of identical
+ * days, then only the threshold callouts that a LATER run adds (today's
+ * guidance is already in "How to read this weather").
+ */
+function vayuma_td_render_baseline(array $groups, array $thr, string $lang, string $today): string
+{
+    $num = static fn($v, int $d = 0): string => vayuma_aip_num($v, $d);
+    $html = '<ul class="td-base">';
+    foreach ($groups as $gi => $g) {
+        $d = $g['days'][0];
+        $args = [$num($d['t_max'] ?? null), $num($d['t_min'] ?? null), $num($d['rain_prob'] ?? null), $num($d['rain_mm'] ?? null, 1), $num($d['wind_max'] ?? null)];
+        if (count($groups) === 1) {
+            $line = vayuma_td_tr('td_wx_baseline', $lang, ...$args);
+        } else {
+            $date = (string)($d['date'] ?? '');
+            $label = $date === $today || $gi === 0 ? vayuma_td_tr('td_today', $lang) : (vayuma_td_valid_date($date) ? vayuma_td_date_label($date, $lang) : $date);
+            $line = vayuma_td_tr('td_wx_baseline_from', $lang, $label, ...$args);
+        }
+        $html .= '<li class="td-base__row tnum">' . vayuma_td_icon('seasonal', 18) . '<span>' . vayuma_td_h($line) . '</span></li>';
+    }
+    $html .= '</ul>';
+    // Callouts only where a later run of days crosses a limit today does not.
+    $seen = [];
+    foreach (vayuma_td_flag_lines($groups[0]['days'][0] ?? [], $thr, $lang) as $f) $seen[$f['line']] = true;
+    $extra = [];
+    foreach (array_slice($groups, 1) as $g) {
+        foreach (vayuma_td_flag_lines($g['days'][0], $thr, $lang) as $f) {
+            if (isset($seen[$f['line']])) continue;
+            $seen[$f['line']] = true;
+            $extra[] = $f;
+        }
+    }
+    if ($extra) {
+        $html .= '<p class="td-fc__more-h">' . vayuma_td_h(vayuma_td_tr('td_wx_baseline_flags', $lang)) . '</p><ul class="td-base__flags">';
+        foreach ($extra as $f) $html .= '<li class="is-' . vayuma_td_h($f['tone']) . '" data-td-flag="' . vayuma_td_h($f['key']) . '">' . vayuma_td_h($f['line']) . '</li>';
+        $html .= '</ul>';
+    }
+    return $html;
+}
+
 /** Strings the browser needs (guidance text stays server-rendered). */
 function vayuma_td_client_strings(string $lang): array
 {
     $out = [];
-    foreach (array_keys(vayuma_td_dict()['en'] ?? []) as $key) {
+    $dict = vayuma_td_dict();
+    $lang = vayuma_td_lang($lang);
+    foreach (array_keys($dict['en'] ?? []) as $key) {
         if (preg_match('/^td_(rain|wind|temp|hum|rule|read)_/', $key)) continue;
-        $out[$key] = vayuma_td_tr($key, $lang);
+        // Raw templates: the browser's formatter fills %s / %d and reads "%%".
+        $out[$key] = (string)($dict[$lang][$key] ?? $dict['en'][$key]);
     }
     return $out;
 }

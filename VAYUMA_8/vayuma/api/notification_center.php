@@ -65,7 +65,10 @@ try {
     }
 
     if ($action === 'feed') {
-        // Also runs the throttled smart setup check (its timestamp lives in the session).
+        // Also runs the throttled smart setup check (its timestamp lives in the
+        // session). setup_push=0 comes from a page that shows its own setup
+        // card (farmer dashboard): finished steps still resolve, nothing is written.
+        if (($_POST['setup_push'] ?? '') === '0') $GLOBALS['vayumaNcSetupPush'] = false;
         $state = vayuma_nc_state($conn, $userId, $role);
     } else {
         $counts = vayuma_nc_counts($conn, $userId);

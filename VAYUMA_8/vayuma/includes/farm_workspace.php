@@ -7,6 +7,7 @@
  * vayuma_farm_completeness() is intentionally pure (no database) so it can be
  * unit-tested without a connection (see tests/step2_tests.php).
  */
+require_once __DIR__ . '/escape.php';
 
 /** All active farms owned by a farmer, with location + crop counts in one
  * grouped query (no N+1). Returns null on database failure (distinct from
@@ -32,7 +33,15 @@ function vayuma_farmer_farms(mysqli $conn, int $userId): ?array {
         if (!$stmt->execute()) { $stmt->close(); return null; }
         $res = $stmt->get_result();
         $farms = [];
-        while ($row = $res->fetch_assoc()) $farms[] = $row;
+        while ($row = $res->fetch_assoc()) {
+            // Farmer-facing lists and selectors never show internal test tags.
+            foreach (['farm_name', 'county_name', 'sub_county_name', 'ward_name', 'village'] as $labelKey) {
+                if (isset($row[$labelKey]) && is_string($row[$labelKey])) {
+                    $row[$labelKey] = vayuma_display_label($row[$labelKey], $labelKey === 'farm_name' ? 'Farm ' . (int)$row['id'] : '') ?: null;
+                }
+            }
+            $farms[] = $row;
+        }
         $stmt->close();
         return $farms;
     } catch (Throwable $e) {

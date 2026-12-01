@@ -43,7 +43,7 @@ function vayuma_aip_tr(string $key, ?string $lang = null, ...$args): string
     $lang = vayuma_aip_lang($lang);
     $dict = vayuma_aip_dict();
     $text = $dict[$lang][$key] ?? $dict['en'][$key] ?? $key;
-    if (!$args) return $text;
+    if (!$args) return str_replace('%%', '%', $text); // sprintf templates: "80%%" reads "80%"
     try {
         return vsprintf($text, $args);
     } catch (Throwable $e) {
