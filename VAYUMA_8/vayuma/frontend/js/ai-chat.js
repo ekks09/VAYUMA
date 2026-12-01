@@ -144,6 +144,63 @@
     }
   };
 
+  /* Waiting copy: what the server is really doing while it prepares an answer
+     (ai_chat_api.php gathers the account summary, saved weather, soil records
+     and any photos before the model writes). Labels stay short for 360px. */
+  const loadingWords = {
+    en: {
+      connect: 'Connecting to TRIX AI', photo: 'Studying your photo', photos: 'Studying your photos',
+      photoDetail: 'Checking for pest and disease signs', profile: 'Reading your farm profile',
+      weather: 'Checking your local weather', soil: 'Looking at your soil records', crop: 'Focusing on {crop}',
+      agri: 'Applying agronomy guidance', think: 'Thinking it through', write: 'Writing your answer',
+      longer: 'Still working on it', almost: 'Almost there',
+      noteLonger: 'Detailed answers can take a little longer.',
+      noteSlow: 'Taking longer than usual. You can keep waiting or tap Stop.',
+      tipLabel: 'While you wait',
+      tips: [
+        'Scout your crop early in the morning: pests are easiest to spot before the heat.',
+        'Spray only when wind is below 15 km/h so the mix lands on your crop.',
+        'A clear, close photo of one leaf, top and underside, gives the best diagnosis.',
+        'Plant once the rains settle and the top soil stays moist.',
+        'Keep a simple record of inputs and costs. It makes every season easier to plan.'
+      ]
+    },
+    sw: {
+      connect: 'Inaunganisha na TRIX AI', photo: 'Inachunguza picha yako', photos: 'Inachunguza picha zako',
+      photoDetail: 'Inatafuta dalili za wadudu na magonjwa', profile: 'Inasoma wasifu wa shamba lako',
+      weather: 'Inakagua hali ya hewa ya eneo lako', soil: 'Inaangalia rekodi za udongo wako', crop: 'Inazingatia {crop}',
+      agri: 'Inatumia mwongozo wa kilimo', think: 'Inafikiria kwa makini', write: 'Inaandika jibu lako',
+      longer: 'Bado inaendelea', almost: 'Karibu tayari',
+      noteLonger: 'Majibu ya kina huchukua muda kidogo zaidi.',
+      noteSlow: 'Inachukua muda zaidi ya kawaida. Unaweza kusubiri au kubonyeza Simamisha.',
+      tipLabel: 'Ukisubiri',
+      tips: [
+        'Kagua zao lako asubuhi mapema: wadudu huonekana kwa urahisi kabla ya joto.',
+        'Nyunyiza dawa upepo ukiwa chini ya km 15 kwa saa ili dawa ibaki kwenye zao lako.',
+        'Picha wazi ya karibu ya jani moja, juu na chini, hutoa utambuzi bora zaidi.',
+        'Panda mvua zikishatulia na udongo wa juu ukiwa na unyevu.',
+        'Weka rekodi rahisi ya pembejeo na gharama. Inarahisisha kupanga kila msimu.'
+      ]
+    },
+    sheng: {
+      connect: 'Ina-connect na TRIX AI', photo: 'Inacheki picha yako', photos: 'Inacheki picha zako',
+      photoDetail: 'Inatafuta signs za wadudu na magonjwa', profile: 'Inasoma profile ya shamba yako',
+      weather: 'Inacheki weather ya area yako', soil: 'Inacheki records za udongo', crop: 'Ina-focus kwa {crop}',
+      agri: 'Inatumia guidance ya kilimo', think: 'Inafikiria poa', write: 'Inaandika jibu yako',
+      longer: 'Bado iko kazi', almost: 'Karibu inamaliza',
+      noteLonger: 'Jibu ya detail huchukua time kidogo.',
+      noteSlow: 'Inachukua time kuliko kawaida. Unaweza wait ama ubonyeze Stop.',
+      tipLabel: 'Ukingoja',
+      tips: [
+        'Cheki crop yako asubuhi mapema: wadudu huonekana fiti kabla jua ikali.',
+        'Spray tu wind ikiwa chini ya 15 km/h, dawa ishikane na crop yako.',
+        'Picha clear ya jani moja karibu, juu na chini, inasaidia diagnosis poa.',
+        'Panda mvua ikishasettle na udongo wa juu uko na unyevu.',
+        'Andika inputs na gharama zako. Inakusaidia kupanga kila msimu.'
+      ]
+    }
+  };
+
   const paths = {
     back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -261,7 +318,7 @@
   const historyList = by('.vy-history-list'), cropOptions = by('.vy-crop-options'), cropInput = by('#vy-crop-input');
   const lightbox = by('.vy-lightbox'), drop = by('.vy-drop');
 
-  let controller = null, requestId = 0, slowTimer = 0, active = null, uploadWait = null;
+  let controller = null, requestId = 0, active = null, uploadWait = null;
   let isUserScrolledUp = false, latest = null; // latest: {user, assistant, question, attachments, inHistory}
   let history = [], conversation = [], chatId = newChatId(), saveChain = Promise.resolve();
   let pending = []; // composer photos: {key,file,name,size,status,id,error,preview,progress,promise,xhr}
@@ -596,20 +653,113 @@
     streamInner.insertBefore(turn, anchor);
     return turn;
   }
-  function appendAssistantPlaceholder(attachments) {
+  function appendAssistantPlaceholder(attachments = [], question = '') {
     const w = t();
     const turn = el('article', 'vy-msg-turn is-pending'); turn.dataset.role = 'assistant'; turn.setAttribute('aria-busy', 'true');
     const head = el('div', 'vy-assistant-head');
     const avatar = el('span', 'vy-assistant-avatar is-thinking'); avatar.setAttribute('aria-hidden', 'true'); avatar.innerHTML = svg('leaf', 14);
-    const status = el('span', 'vy-assistant-status', attachments.length ? (attachments.length > 1 ? w.lookingMany : w.looking) : w.thinking);
-    head.append(avatar, status);
+    const status = el('span', 'vy-assistant-status');
+    const live = el('span', 'vy-sr vy-loader-live', attachments.length ? (attachments.length > 1 ? w.lookingMany : w.looking) : w.thinking);
+    live.setAttribute('role', 'status');
+    head.append(avatar, status, live);
     const body = el('div', 'vy-assistant-body');
     const bars = el('div', 'vy-thinking-bars'); bars.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < 3; i++) bars.appendChild(el('div', 'vy-thinking-bar'));
     body.appendChild(bars);
     turn.append(head, body);
     streamInner.insertBefore(turn, anchor);
+    startLoader(turn, question, attachments);
     return turn;
+  }
+
+  /* ---------- Waiting experience ----------
+     Answers can take 10-40 s. The pending turn narrates the steps the server
+     really takes, ticks finished steps off, shows a clock, adds an honest
+     note on long waits and a farming tip to read meanwhile. Nothing claims the
+     answer is ready before it is, and Stop is always one tap away. */
+  const STEP_GAPS_MS = [900, 1400, 1700, 2000, 2300, 2600, 3000, 3400, 3800];
+  const LATE_STEPS = [[25000, 'longer', 'noteLonger'], [40000, 'almost', 'noteLonger'], [55000, 'almost', 'noteSlow']];
+  const TIP_AFTER_MS = 9000, TIP_EVERY_MS = 8000, TRAIL_MAX = 3;
+  function loadingPlan(question, attachments) {
+    const plan = ['connect'];
+    if (attachments.length) plan.push(attachments.length > 1 ? 'photos' : 'photo', 'photoDetail');
+    plan.push('profile', 'weather');
+    if (mode === 'agri-pro' || /soil|udongo|mbolea|fertili[sz]|manure|samadi|\bph\b/i.test(question)) plan.push('soil');
+    if (crop) plan.push('crop');
+    if (mode === 'agri-pro') plan.push('agri');
+    plan.push('think', 'write');
+    return plan;
+  }
+  function stepStartsAt(i) { let ms = 0; for (let k = 0; k < i; k++) ms += STEP_GAPS_MS[Math.min(k, STEP_GAPS_MS.length - 1)]; return ms; }
+  function formatElapsed(sec) { return sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+  function startLoader(turn, question, attachments) {
+    const plan = loadingPlan(question, attachments);
+    const status = turn.querySelector('.vy-assistant-status'), live = turn.querySelector('.vy-loader-live');
+    const body = turn.querySelector('.vy-assistant-body');
+    const label = el('span', 'vy-loader-label'), clock = el('span', 'vy-loader-clock');
+    clock.hidden = true;
+    status.replaceChildren(label, clock);
+    const trail = el('ol', 'vy-loader-trail'); trail.setAttribute('aria-hidden', 'true');
+    const note = el('p', 'vy-loader-note'); note.hidden = true;
+    const tip = el('p', 'vy-loader-tip'); tip.hidden = true;
+    const tipLabel = el('strong', ''), tipText = el('span', '');
+    tip.innerHTML = svg('sprout', 15); tip.append(tipLabel, tipText);
+    body.prepend(trail); body.append(note, tip);
+    const started = Date.now();
+    let done = 0, shownKey = '', shownNote = '', shownLang = '', tipIndex = -1, tipAt = 0;
+    const lw = () => loadingWords[language] || loadingWords.en;
+    const say = key => {
+      if (key === 'crop') return lw().crop.replace('{crop}', crop);
+      if (key === 'noteLonger' && attachments.length) return t().slow;
+      return lw()[key] || '';
+    };
+    function tick() {
+      if (!turn.isConnected || !turn.classList.contains('is-pending')) { stop(); return; }
+      const ms = Date.now() - started;
+      let step = 0;
+      while (step + 1 < plan.length && ms >= stepStartsAt(step + 1)) step++;
+      let key = plan[step], noteKey = '';
+      LATE_STEPS.forEach(([at, k, n]) => { if (ms >= at) { key = k; noteKey = n; } });
+      const langChanged = shownLang !== language; shownLang = language;
+      // Finished steps are ticked off; only the newest few stay visible.
+      while (done < step) {
+        const li = el('li', ''); li.dataset.key = plan[done];
+        li.innerHTML = svg('check', 13); li.appendChild(el('span', '', say(plan[done])));
+        trail.appendChild(li);
+        while (trail.children.length > TRAIL_MAX) trail.firstElementChild.remove();
+        done++;
+      }
+      if (langChanged) trail.querySelectorAll('li').forEach(li => { li.lastElementChild.textContent = say(li.dataset.key); });
+      if (key !== shownKey || langChanged) {
+        label.textContent = say(key);
+        if (key !== shownKey) { label.classList.remove('is-in'); void label.offsetWidth; label.classList.add('is-in'); }
+        shownKey = key;
+      }
+      if (noteKey !== shownNote || langChanged) {
+        note.textContent = noteKey ? say(noteKey) : ''; note.hidden = !noteKey;
+        if (noteKey === 'noteSlow' && shownNote !== 'noteSlow') live.textContent = say('noteSlow');
+        shownNote = noteKey;
+      }
+      const sec = Math.floor(ms / 1000);
+      clock.hidden = sec < 3; clock.textContent = formatElapsed(sec);
+      if (ms >= TIP_AFTER_MS) {
+        const tips = lw().tips, due = tipIndex < 0 || ms - tipAt >= TIP_EVERY_MS;
+        if (due) {
+          tipIndex = tipIndex < 0 ? Math.floor(Math.random() * tips.length) : (tipIndex + 1) % tips.length;
+          tipAt = ms; tip.hidden = false;
+          tip.classList.remove('is-in'); void tip.offsetWidth; tip.classList.add('is-in');
+        }
+        if (due || langChanged) { tipLabel.textContent = lw().tipLabel; tipText.textContent = tips[tipIndex % tips.length]; }
+      }
+    }
+    const timer = setInterval(tick, 400);
+    function stop() { clearInterval(timer); }
+    turn.vyStopLoader = stop;
+    tick();
+  }
+  function stopLoader(turn) {
+    if (typeof turn.vyStopLoader === 'function') { turn.vyStopLoader(); delete turn.vyStopLoader; }
+    turn.querySelector('.vy-loader-live')?.remove();
   }
   function copyButton(content) {
     const w = t();
@@ -646,6 +796,7 @@
   /** state: answer | error | stopped. */
   function finalizeAssistantTurn(turn, state, content, reply = null) {
     const w = t();
+    stopLoader(turn);
     turn.classList.remove('is-pending'); turn.removeAttribute('aria-busy');
     turn.querySelector('.vy-assistant-avatar')?.classList.remove('is-thinking');
     // Idempotent: a turn finalised twice (e.g. Stop racing a reply) is rebuilt, never half-updated.
@@ -694,9 +845,7 @@
   }
 
   /* ---------- Sending ---------- */
-  function setGenerating(on, attachments = []) {
-    clearTimeout(slowTimer);
-    if (on) slowTimer = setTimeout(() => { const s = active && active.turn.querySelector('.vy-assistant-status'); if (s && active.turn.classList.contains('is-pending')) s.textContent = t().slow; }, attachments.length ? 12000 : 20000);
+  function setGenerating(on) {
     shell.classList.toggle('is-generating', on);
     updateComposerState();
   }
@@ -724,7 +873,7 @@
       userTurn = latest.user;
       latest.assistant.remove(); // links and context details live inside the turn
     }
-    const turn = appendAssistantPlaceholder(attachments);
+    const turn = appendAssistantPlaceholder(attachments, question);
     latest = { user: userTurn, assistant: turn, question, attachments, inHistory: false };
     dropOlderRegenerate();
     pinTurn(userTurn);
@@ -733,7 +882,7 @@
     const myController = new AbortController(); controller = myController;
     active = { id, turn };
     const timer = setTimeout(() => { myController.vyReason = 'timeout'; myController.abort(); }, REQUEST_TIMEOUT_MS);
-    setGenerating(true, attachments);
+    setGenerating(true);
     const data = { question, language, mode, history: history.slice(-6) };
     if (crop) data.crop = crop;
     if (attachments.length) data.attachments = attachments.map(a => ({ id: a.id, name: a.name }));
