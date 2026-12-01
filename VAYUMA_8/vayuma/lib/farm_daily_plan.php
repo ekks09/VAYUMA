@@ -34,7 +34,7 @@ const VAYUMA_DP_SOURCES = ['calendar', 'weather', 'crop', 'livestock', 'routine'
 
 /* ------------------------------------------------------------- i18n */
 
-/** Farm dictionary (en/sw/sheng) — usable from web pages and CLI cron. */
+/** Farm dictionary (en/sw) — usable from web pages and CLI cron. */
 function vayuma_dp_dict(): array
 {
     static $dict = null;
@@ -51,15 +51,16 @@ function vayuma_dp_dict(): array
 function vayuma_dp_lang(?string $lang = null): string
 {
     $lang = $lang ?? (string)($GLOBALS['current_language'] ?? 'en');
-    return in_array($lang, ['en', 'sw', 'sheng'], true) ? $lang : 'en';
+    if ($lang === 'sheng') return 'sw'; // retired option: read as Kiswahili
+    return in_array($lang, ['en', 'sw'], true) ? $lang : 'en';
 }
 
-/** Translate a key in a given register (sheng → sw → en) and fill %s/%d. */
+/** Translate a key (sw → en) and fill %s/%d. */
 function vayuma_dp_tr(string $key, ?string $lang = null, ...$args): string
 {
     $lang = vayuma_dp_lang($lang);
     $dict = vayuma_dp_dict();
-    $text = $dict[$lang][$key] ?? ($lang === 'sheng' ? ($dict['sw'][$key] ?? null) : null) ?? $dict['en'][$key] ?? $key;
+    $text = $dict[$lang][$key] ?? $dict['en'][$key] ?? $key;
     if ($args) {
         $formatted = @vsprintf($text, $args);
         if ($formatted !== false) return $formatted;
@@ -601,8 +602,7 @@ function vayuma_daily_plan_ai_refresh(mysqli $conn, int $userId, int $farmId, ?s
     if ($knowledge === null) return ['ok' => false, 'code' => 404, 'added' => 0, 'message' => vayuma_dp_tr('plan_not_found', $lang)];
 
     $languageRule = $lang === 'sw' ? 'Write every title and reason in clear, simple Kiswahili.'
-        : ($lang === 'sheng' ? 'Write every title and reason in friendly Nairobi Sheng (a natural mix of Kiswahili and English) that any Kenyan farmer understands.'
-        : 'Write every title and reason in clear, simple English.');
+        : 'Write every title and reason in clear, simple English.';
     $system = "You are VAYUMA TRIX AI, a daily farm planner for Kenyan smallholder farmers. $languageRule "
         . 'Using ONLY the FARM CONTEXT, the forecast inside it and the KNOWLEDGE EXTRACTS, suggest up to 3 practical tasks the farmer should do TODAY that are NOT already in the EXISTING CHECKLIST. '
         . 'Each task must be safe, specific to this farm (crop stage, planting date or forecast) and doable within one day. '

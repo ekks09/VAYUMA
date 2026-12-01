@@ -37,6 +37,13 @@ if ($role !== 'financial_institution') {
 
 
 $full_name = $_SESSION['full_name'] ?? 'Financial Institution';
+require_once __DIR__ . '/includes/role_dashboard.php';
+$rdUserId = (int)$_SESSION['user_id'];
+$rdKpi = [
+    'pending' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM stakeholder_offer_requests r INNER JOIN stakeholder_offers o ON o.id = r.offer_id WHERE o.provider_id = ? AND r.status = 'pending'", 'i', $rdUserId),
+    'accepted' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM stakeholder_offer_requests r INNER JOIN stakeholder_offers o ON o.id = r.offer_id WHERE o.provider_id = ? AND r.status IN ('accepted','completed')", 'i', $rdUserId),
+    'offers' => vayuma_rd_count($conn, 'SELECT COUNT(*) AS n FROM stakeholder_offers WHERE provider_id = ?', 'i', $rdUserId),
+];
 $verifiedCooperatives = null;
 try {
     $cooperativeResult = $conn->query("SELECT COUNT(*) AS total FROM stakeholder_profiles WHERE role='cooperative' AND verification_status='verified'");
@@ -217,236 +224,32 @@ try {
     </div>
 
 
-    <div class="va-dash-role-label">
-        FINANCIAL INSTITUTION
-    </div>
-
-
-    <h1 class="va-dash-page-title">
-
-        Welcome,
-        <?php
-        echo htmlspecialchars($full_name);
-        ?>
-
-    </h1>
-
-
-    <p class="va-dash-subtitle">
-
-        Connect agricultural finance with farmers,
-        cooperatives and businesses across the VAYUMA
-        ecosystem.
-
-    </p>
-
-
-    <!-- STATS -->
-
+    <?= vayuma_rd_assets() ?>
+    <div class="vy-rd" data-rd-role="financial_institution">
+    <?= vayuma_rd_header([
+        'kicker' => vayuma_rd_t('k_financial_institution'),
+        'title' => vayuma_greeting() . ', ' . $full_name,
+        'sub' => vayuma_rd_t('sub_financial_institution'),
+        'unread' => vayuma_rd_unread($conn, $rdUserId),
+        'quick' => vayuma_rd_quick('financial_institution'),
+    ]) ?>
     <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+    <?php /* Next step from real records (lib/next_steps.php); renders nothing when nothing is waiting. */
+    require_once __DIR__ . '/lib/next_steps.php';
+    echo vayuma_ns_render(vayuma_ns_steps($conn, (int)$_SESSION['user_id'], 'financial_institution')); ?>
     <?php require_once __DIR__ . '/includes/components/ui_kit.php';
             echo vayuma_stat_grid([
-                ['icon' => 'crops', 'label' => 'Farmer Applications', 'value' => null, 'hint' => 'Financing records are not connected yet'],
-                ['icon' => 'money', 'label' => 'Active Financing', 'value' => null, 'hint' => 'Financing records are not connected yet'],
-                ['icon' => 'checkmark', 'label' => 'Insurance', 'value' => null, 'hint' => 'Insurance records are not connected yet'],
+                ['icon' => 'orders', 'label' => 'Financing requests', 'value' => $rdKpi['pending'], 'hint' => 'Pending requests on your financing offers', 'href' => 'stakeholder_requests.php', 'tone' => (int)($rdKpi['pending'] ?? 0) > 0 ? 'warn' : ''],
+                ['icon' => 'checkmark', 'label' => 'Accepted requests', 'value' => $rdKpi['accepted'], 'hint' => 'Requests you accepted or completed', 'href' => 'stakeholder_requests.php'],
+                ['icon' => 'money', 'label' => 'Your offers', 'value' => $rdKpi['offers'], 'hint' => 'Financing and insurance offers you published', 'href' => 'stakeholder_offers.php?view=manage'],
                 ['icon' => 'bank', 'label' => 'Cooperatives', 'value' => $verifiedCooperatives === null ? null : number_format((int)$verifiedCooperatives), 'hint' => $verifiedCooperatives === null ? 'Partner data is unavailable' : 'Verified cooperatives on VAYUMA', 'href' => 'stakeholder_directory.php?role=cooperative'],
             ], 'Finance summary'); ?>
-    <?php require_once __DIR__ . '/includes/workspace_components.php'; $vaQuick = vayuma_role_quick_actions('financial_institution'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
+    <?= vayuma_rd_role_groups($conn, $rdUserId, 'financial_institution') ?>
 
-    <!-- CONTENT -->
-
-    <div class="va-dash-content-grid">
-
-
-        <div class="va-dash-panel">
-
-
-            <h2>
-                Agricultural Finance Services · Planned
-            </h2>
-
-
-            <div class="service">
-
-                <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Farmer Financing
-                    </strong>
-
-                    <span>
-                        Review financing opportunities and
-                        support farmers with agricultural credit.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="service">
-
-                <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-bank"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Loan Management
-                    </strong>
-
-                    <span>
-                        Manage agricultural loan applications
-                        and financing decisions.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="service">
-
-                <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Agricultural Insurance
-                    </strong>
-
-                    <span>
-                        Provide farmers with agricultural
-                        insurance and risk-management solutions.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="service">
-
-                <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Cooperative Financing
-                    </strong>
-
-                    <span>
-                        Connect registered cooperatives with
-                        suitable agricultural finance options.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="service">
-
-                <div class="service-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Agricultural Risk Insights
-                    </strong>
-
-                    <span>
-                        Use VAYUMA agricultural and market
-                        information to support better financing
-                        decisions.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="va-dash-info">
-
-                <h3>
-                    VAYUMA Agricultural Finance
-                </h3>
-
-                <p>
-                    These financing and insurance tools are not available yet. VAYUMA is designed
-                    to connect farmers and agricultural
-                    organizations with appropriate financing,
-                    insurance and financial services.
-                </p>
-
-            </div>
-
-
-        </div>
-
-
-        <!-- QUICK ACTIONS -->
-
-        <div class="va-dash-panel">
-
-
-            <h2>
-                Quick Actions
-            </h2>
-
-
-            <a class="va-dash-action" href="stakeholder_directory.php">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> &nbsp; Browse Partner Directory
-            </a>
-
-
-            <span class="va-dash-action" aria-disabled="true" title="Loan request management is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-bank"/></svg> &nbsp; Review Loan Requests
-                <small>Planned</small>
-            </span>
-
-
-            <span class="va-dash-action" aria-disabled="true" title="Financing management is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-money"/></svg> &nbsp; Manage Financing
-                <small>Planned</small>
-            </span>
-
-
-            <span class="va-dash-action" aria-disabled="true" title="Insurance management is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> &nbsp; Manage Insurance
-                <small>Planned</small>
-            </span>
-
-
-            <span class="va-dash-action" aria-disabled="true" title="Finance reports are not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> &nbsp; View Reports
-                <small>Planned</small>
-            </span>
-
-
-            <a class="va-dash-action" href="feature_access.php?feature=ai">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg> &nbsp; Ask VAYUMA TRIX AI
-            </a>
-
-
-        </div>
-
-
+    <?php require_once __DIR__ . '/includes/workspace_components.php'; ?>
+    <?= vayuma_rd_section('rd-tools', vayuma_rd_t('sec_tools_t'), vayuma_rd_t('sec_tools_s'), vayuma_workspace_quick_actions(vayuma_role_quick_actions('financial_institution'))) ?>
     </div>
-
-
 </main>
 
 

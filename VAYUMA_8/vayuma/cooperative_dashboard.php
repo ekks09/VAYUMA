@@ -38,6 +38,12 @@ if ($role !== 'cooperative') {
 
 
 $full_name = $_SESSION['full_name'] ?? 'Cooperative User';
+require_once __DIR__ . '/includes/role_dashboard.php';
+$rdUserId = (int)$_SESSION['user_id'];
+$rdPending = vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM stakeholder_offer_requests r INNER JOIN stakeholder_offers o ON o.id = r.offer_id WHERE o.provider_id = ? AND r.status = 'pending'", 'i', $rdUserId);
+$rdMembers = null;
+$rdCoopProfile = vayuma_rd_rows($conn, 'SELECT member_count FROM cooperative_profiles WHERE user_id = ? LIMIT 1', 'i', [$rdUserId], 1);
+if (!empty($rdCoopProfile[0]) && is_numeric($rdCoopProfile[0]['member_count'] ?? null)) $rdMembers = number_format((int)$rdCoopProfile[0]['member_count']);
 $userId = (int)$_SESSION['user_id'];
 $cooperativeStats = null;
 try {
@@ -226,226 +232,33 @@ try {
     </div>
 
 
-    <div class="va-dash-role-label">
-        COOPERATIVE
-    </div>
-
-
-    <h1 class="va-dash-page-title">
-
-        Welcome,
-        <?php
-        echo htmlspecialchars($full_name);
-        ?>
-
-    </h1>
-
-
-    <p class="va-dash-subtitle">
-
-        Manage cooperative members, agricultural produce,
-        market opportunities and farmer services through
-        the VAYUMA ecosystem.
-
-    </p>
-
-
-    <!-- STATS -->
-
+    <?= vayuma_rd_assets() ?>
+    <div class="vy-rd" data-rd-role="cooperative">
+    <?= vayuma_rd_header([
+        'kicker' => vayuma_rd_t('k_cooperative'),
+        'title' => vayuma_greeting() . ', ' . $full_name,
+        'sub' => vayuma_rd_t('sub_cooperative'),
+        'unread' => vayuma_rd_unread($conn, $rdUserId),
+        'quick' => vayuma_rd_quick('cooperative'),
+    ]) ?>
     <?php require_once __DIR__ . "/includes/subscription_banner.php"; echo render_subscription_banner($conn, (int)$_SESSION["user_id"]); ?>
+    <?php /* Next step from real records (lib/next_steps.php); renders nothing when nothing is waiting. */
+    require_once __DIR__ . '/lib/next_steps.php';
+    echo vayuma_ns_render(vayuma_ns_steps($conn, (int)$_SESSION['user_id'], 'cooperative')); ?>
     <?php require_once __DIR__ . '/includes/components/ui_kit.php';
             echo vayuma_stat_grid([
-                ['icon' => 'cooperative', 'label' => 'Members', 'value' => null, 'hint' => 'Member records are not connected yet'],
+                ['icon' => 'cooperative', 'label' => 'Members', 'value' => $rdMembers, 'hint' => $rdMembers === null ? 'Add your member count to your cooperative profile' : 'Members on your cooperative profile', 'href' => 'cooperative_profile.php'],
+                ['icon' => 'orders', 'label' => 'Member requests', 'value' => $rdPending, 'hint' => 'Pending requests on your offers', 'href' => 'stakeholder_requests.php', 'tone' => (int)($rdPending ?? 0) > 0 ? 'warn' : ''],
                 ['icon' => 'crops', 'label' => 'Produce', 'value' => $cooperativeStats === null ? null : number_format((int)$cooperativeStats['listing_count']), 'hint' => $cooperativeStats === null ? 'Listing data is unavailable' : 'Available listings on your account', 'href' => 'my_produce.php'],
                 ['icon' => 'marketplace', 'label' => 'Market Orders', 'value' => $cooperativeStats === null ? null : number_format((int)$cooperativeStats['order_count']), 'hint' => $cooperativeStats === null ? 'Order data is unavailable' : 'Orders for your listings'],
                 ['icon' => 'money', 'label' => 'Sales', 'value' => $cooperativeStats === null ? null : 'KSh ' . number_format((float)$cooperativeStats['sales_total'], 2), 'hint' => $cooperativeStats === null ? 'Payment data is unavailable' : 'Verified paid orders', 'tone' => $cooperativeStats !== null && (float)$cooperativeStats['sales_total'] > 0 ? 'ok' : ''],
             ], 'Cooperative summary'); ?>
-    <?php $vaQuick = vayuma_role_quick_actions('cooperative'); if ($vaQuick): ?><div class="va-ws-quickwrap"><h2>Quick actions</h2><?= vayuma_workspace_quick_actions($vaQuick) ?></div><?php endif; ?>
 
+    <?= vayuma_rd_role_groups($conn, $rdUserId, 'cooperative') ?>
 
-    <!-- CONTENT -->
-
-    <div class="va-dash-content-grid">
-
-
-        <div class="va-dash-panel">
-
-
-            <h2>
-                Cooperative Services
-            </h2>
-
-
-            <div class="va-dash-feature">
-
-                <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Member Management
-                    </strong>
-
-                    <span>
-                        Member management is planned and not available yet.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="va-dash-feature">
-
-                <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Produce Management
-                    </strong>
-
-                    <span>
-                        Manage produce listings published by your account.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="va-dash-feature">
-
-                <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Market Connect
-                    </strong>
-
-                    <span>
-                        Explore the marketplace and connect with agricultural buyers.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="va-dash-feature">
-
-                <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Transport Coordination
-                    </strong>
-
-                    <span>
-                        Transport coordination is planned and not available yet.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="va-dash-feature">
-
-                <div class="va-dash-feature-icon">
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>
-                </div>
-
-                <div>
-
-                    <strong>
-                        Cooperative Reports
-                    </strong>
-
-                    <span>
-                        Cooperative reporting is planned and not available yet.
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="va-dash-info">
-
-                <h3>
-                    VAYUMA Cooperative Network
-                </h3>
-
-                <p>
-                    Use Market Connect and your produce listings. Member, transport and reporting tools are planned.
-                </p>
-
-            </div>
-
-
-        </div>
-
-
-        <!-- QUICK ACTIONS -->
-
-        <div class="va-dash-panel">
-
-
-            <h2>
-                Quick Actions
-            </h2>
-
-
-            <span class="va-dash-action" aria-disabled="true" title="Member management is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> &nbsp; Manage Members
-                <small>Planned</small>
-            </span>
-
-
-            <a class="va-dash-action" href="add_produce.php">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> &nbsp; Add Produce
-            </a>
-
-
-            <a class="va-dash-action" href="market_connect.php">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> &nbsp; Find Buyers
-            </a>
-
-
-            <span class="va-dash-action" aria-disabled="true" title="Transport coordination is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg> &nbsp; Arrange Transport
-                <small>Planned</small>
-            </span>
-
-
-            <span class="va-dash-action" aria-disabled="true" title="Cooperative reporting is not available yet">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> &nbsp; View Reports
-                <small>Planned</small>
-            </span>
-
-
-            <a class="va-dash-action" href="feature_access.php?feature=ai">
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg> &nbsp; Ask VAYUMA TRIX AI
-            </a>
-
-
-        </div>
-
-
+    <?php require_once __DIR__ . '/includes/workspace_components.php'; ?>
+    <?= vayuma_rd_section('rd-tools', vayuma_rd_t('sec_tools_t'), vayuma_rd_t('sec_tools_s'), vayuma_workspace_quick_actions(vayuma_role_quick_actions('cooperative'))) ?>
     </div>
-
-
 </main>
 
 

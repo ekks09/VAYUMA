@@ -688,7 +688,7 @@ check('service worker never intercepts non-GET requests', strpos($swSrcW, "reque
 check('service worker public allow-list contains no server pages', strpos($swSrcW, ".php',") === false);
 check('offline document is the only navigation fallback', strpos($swSrcW, "'navigate'") !== false && strpos($swSrcW, 'match(OFFLINE)') !== false);
 $chatJsW = file_get_contents($appRoot . '/frontend/js/ai-chat.js');
-check('chat refuses to fake answers while offline and keeps the question', strpos($chatJsW, '!navigator.onLine') !== false && substr_count($chatJsW, "offline: '") === 3 && strpos($chatJsW, 'Your question and photos are kept') !== false);
+check('chat refuses to fake answers while offline and keeps the question', strpos($chatJsW, '!navigator.onLine') !== false && substr_count($chatJsW, "offline: '") === 2 && strpos($chatJsW, 'Your question and photos are kept') !== false);
 check('chat failure path stays honest when the offline probe is wrong', strpos($chatJsW, 'err && err.userMessage ? err.userMessage : t().error') !== false);
 
 /* --- security sweep --- */
@@ -741,7 +741,7 @@ check('photo-only questions use the default crop-inspection prompt', strpos(file
 check('photos reach the chat model directly as multimodal image_url parts', strpos(file_get_contents($appRoot . '/ai_chat_api.php'), "\$parts[] = ['type' => 'image_url', 'image_url' => ['url' => \$img['url']]];") !== false);
 check('chat page is keyboard-safe (viewport-fit=cover, visualViewport sync)', strpos(file_get_contents($appRoot . '/ai_advisor.php'), 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover') !== false && strpos($chatJsX, "'--vy-vv-height'") !== false && strpos($chatJsX, 'window.visualViewport') !== false);
 check('no speech, microphone or TTS surface in the chat', strpos($chatJsX, 'speechSynthesis') === false && strpos($chatJsX, 'getUserMedia') === false && strpos($chatJsX, 'SpeechSynthesisUtterance') === false && !preg_match('/\\.(vy|vai)-[a-z-]*(voice|mic|tts|speak)/i', file_get_contents($appRoot . '/frontend/css/ai-chat.css') . $chatJsX));
-check('upload errors and vision fallback are honest and localised (EN/SW/Sheng)', substr_count($chatJsX, "uploadError: '") === 3 && substr_count($chatJsX, "visionUnavailable: '") === 3);
+check('upload errors and vision fallback are honest and localised (EN/SW)', substr_count($chatJsX, "uploadError: '") === 2 && substr_count($chatJsX, "visionUnavailable: '") === 2);
 $chatApiX = file_get_contents($appRoot . '/ai_chat_api.php');
 check('chat API verifies attachment ownership and single use', strpos($chatApiX, 'attachment_id = ? AND user_id = ? AND used_at IS NULL') !== false && strpos($chatApiX, 'used_at = NOW()') !== false);
 check('vision runs through the provider abstraction with its own model', strpos($chatApiX, "vayuma_ai_complete(" . '$conn, ' . "'vision_interpret'") !== false && strpos($chatApiX, 'vision model observation (an estimate, not a diagnosis)') !== false);

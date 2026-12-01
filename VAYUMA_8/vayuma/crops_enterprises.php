@@ -64,6 +64,15 @@ $cropOld = $_SESSION['crops_old'] ?? []; unset($_SESSION['crops_old']);
 if (!is_array($cropErrors)) $cropErrors = [];
 if (!is_array($cropOld)) $cropOld = [];
 $saved = isset($_GET['saved']);
+/* After a crop with a planting/establishment date is saved, its calendar is
+   generated automatically; offer the one-tap way there (owned farm only). */
+$cropsNext = $_SESSION['crops_next'] ?? null; unset($_SESSION['crops_next']);
+$cropsNextUrl = null;
+if (is_array($cropsNext) && in_array((int)($cropsNext['farm_id'] ?? 0), $ownedIds, true) && (int)($cropsNext['crop_id'] ?? 0) > 0) {
+    $cropsNextUrl = !empty($cropsNext['planned'])
+        ? 'calendar.php?' . http_build_query(['view' => 'agenda', 'farm' => (int)$cropsNext['farm_id'], 'crop' => (int)$cropsNext['crop_id']])
+        : 'calendar.php?' . http_build_query(['farm' => (int)$cropsNext['farm_id'], 'focus' => 'plan']) . '#fc-enterprises-h';
+}
 
 /* Catalogue grouped for the picker */
 $catalogue = vayuma_crop_catalogue();
@@ -99,6 +108,9 @@ require_once __DIR__ . '/includes/ui_simple.php';
       </nav>
 
       <?php if ($flash !== ''): ?><div class="fw-savednote" role="status"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+      <?php if ($cropsNextUrl !== null): ?>
+        <p class="fw-nextstep" data-crops-next><a class="va-btn va-btn--primary va-btn--sm" href="<?= htmlspecialchars($cropsNextUrl, ENT_QUOTES, 'UTF-8') ?>"><?= !empty($cropsNext['planned']) ? 'Open your calendar' : 'Plan activities in the calendar' ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+      <?php endif; ?>
       <?php if ($saved && $flash === ''): ?><div class="fw-savednote" role="status">Saved to your account ✓</div><?php endif; ?>
 
       <header class="fw-header va-mb-4">
@@ -196,7 +208,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </section>
         <?php endif; ?>
 
-        <details class="fw-form" style="max-width:none;" <?= isset($_GET['add']) || $cropErrors ? 'open' : '' ?>>
+        <details class="fw-form" id="add-crop" style="max-width:none;" <?= isset($_GET['add']) || $cropErrors ? 'open' : '' ?>>
             <summary style="cursor:pointer;font-weight:800;color:var(--va-primary);margin-bottom:12px;">+ Add an enterprise to <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? 'this farm'), ENT_QUOTES, 'UTF-8') ?></summary>
             <form method="POST" action="auth/update_farm_crops.php" novalidate>
                 <?= vayuma_csrf_field() ?>

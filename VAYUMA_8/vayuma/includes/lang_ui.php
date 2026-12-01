@@ -3,19 +3,15 @@
  * VAYUMA — UI dictionary for the design system, floating dock, trial banner
  * and the Farmer Agro-Weather & Crop Calendar module.
  *
- * Merged into $translations by includes/language.php. Three registers:
- *   en    — English
- *   sw    — Kiswahili sanifu
- *   sheng — Nairobi Sheng (falls back to Kiswahili, then English, per key)
- * Sheng copy is deliberately short and conversational; it should be
- * reviewed by native speakers before large campaigns.
+ * Merged into $translations by includes/language.php. Two languages:
+ *   en — English
+ *   sw — Kiswahili sanifu (a missing key falls back to English)
  */
 
 $vayumaUiStrings = [
  'en' => [
   'agro_set_location' => 'Set farm location', 'agro_session_expired' => 'Your session expired. Refresh the page and try again.', 'agro_not_open' => 'That activity is not open for changes.',
   'trial_no_plan' => 'No subscription plan', 'trial_no_plan_sub' => 'Contact VAYUMA support to configure your account.', 'dismiss' => 'Dismiss', 'dock_primary' => 'Primary',
-  'language_sheng' => 'Sheng',
   // Floating dock
   'dock_more' => 'More', 'dock_more_title' => 'All services & tools', 'dock_done' => 'Done',
   'nav:Home' => 'Home', 'nav:My Farms' => 'My Farms', 'nav:Calendar' => 'Calendar', 'nav:Intelligence' => 'Insights',
@@ -45,6 +41,7 @@ $vayumaUiStrings = [
   // Agro-weather hero
   'agro_title' => 'Farm weather', 'agro_live_optimal' => 'Good field conditions', 'agro_live_advisory' => 'Weather advisory',
   'agro_live_unknown' => 'Seasonal estimate',
+  'agro_typical' => 'Typical for the season',
   'agro_rain' => 'Rain', 'agro_soil' => 'Soil moisture', 'agro_humidity' => 'Humidity', 'agro_wind' => 'Wind',
   'agro_avoid_spray' => 'Avoid spraying', 'agro_spray_ok' => 'OK to spray',
   'agro_field_ready' => 'Field ready', 'agro_field_wet' => 'Waterlogged risk', 'agro_field_dry' => 'Dry — irrigate',
@@ -82,7 +79,6 @@ $vayumaUiStrings = [
  'sw' => [
   'agro_set_location' => 'Weka eneo la shamba', 'agro_session_expired' => 'Muda wa kikao umeisha. Onyesha upya ukurasa ujaribu tena.', 'agro_not_open' => 'Shughuli hiyo haiwezi kubadilishwa.',
   'trial_no_plan' => 'Hakuna mpango wa usajili', 'trial_no_plan_sub' => 'Wasiliana na VAYUMA kusanidi akaunti yako.', 'dismiss' => 'Ondoa', 'dock_primary' => 'Urambazaji mkuu',
-  'language_sheng' => 'Sheng',
   'dock_more' => 'Zaidi', 'dock_more_title' => 'Huduma na zana zote', 'dock_done' => 'Funga',
   'nav:Home' => 'Nyumbani', 'nav:My Farms' => 'Mashamba', 'nav:Calendar' => 'Kalenda', 'nav:Intelligence' => 'Maarifa',
   'nav:Profile' => 'Wasifu', 'nav:Marketplace' => 'Soko', 'nav:My Orders' => 'Maagizo', 'nav:Deliveries' => 'Usafirishaji',
@@ -108,6 +104,7 @@ $vayumaUiStrings = [
   'trial_title_daypass' => 'Pasi ya dashibodi inaendelea',
   'agro_title' => 'Hali ya hewa shambani', 'agro_live_optimal' => 'Hali nzuri ya shamba', 'agro_live_advisory' => 'Tahadhari ya hali ya hewa',
   'agro_live_unknown' => 'Makadirio ya msimu',
+  'agro_typical' => 'Kawaida kwa msimu huu',
   'agro_rain' => 'Mvua', 'agro_soil' => 'Unyevu wa udongo', 'agro_humidity' => 'Unyevu hewani', 'agro_wind' => 'Upepo',
   'agro_avoid_spray' => 'Usinyunyize dawa', 'agro_spray_ok' => 'Unaweza kunyunyiza',
   'agro_field_ready' => 'Shamba liko tayari', 'agro_field_wet' => 'Hatari ya maji kutuama', 'agro_field_dry' => 'Kavu — mwagilia',
@@ -137,70 +134,6 @@ $vayumaUiStrings = [
   'stage_establishment' => 'Kuota', 'stage_vegetative' => 'Ukuaji wa majani', 'stage_flowering' => 'Kuchanua',
   'stage_fruiting' => 'Kuzaa', 'stage_maturity' => 'Kukomaa', 'stage_harvest' => 'Wakati wa mavuno',
   'stage_established' => 'Imestawi', 'stage_not_planted' => 'Bado haijapandwa',
-  'day_short_1' => 'JTT', 'day_short_2' => 'JNN', 'day_short_3' => 'JTN', 'day_short_4' => 'ALH',
-  'day_short_5' => 'IJM', 'day_short_6' => 'JMS', 'day_short_7' => 'JPL',
- ],
- 'sheng' => [
-  'agro_set_location' => 'Weka location ya shamba', 'agro_session_expired' => 'Session imeisha. Refresh page ujaribu tena.', 'agro_not_open' => 'Hiyo task haiwezi kubadilishwa.',
-  'trial_no_plan' => 'Hakuna plan', 'trial_no_plan_sub' => 'Ongea na VAYUMA wakusetupie account.', 'dismiss' => 'Toa', 'dock_primary' => 'Menu kuu',
-  'language' => 'Lugha', 'language_sheng' => 'Sheng', 'welcome' => 'Karibu', 'welcome_back' => 'Karibu tena',
-  'dashboard' => 'Dashboard', 'home' => 'Base', 'profile' => 'Profile', 'settings' => 'Settings', 'logout' => 'Toka',
-  'login' => 'Ingia', 'register' => 'Jiandikishe', 'save' => 'Save', 'cancel' => 'Wacha', 'search' => 'Tafuta',
-  'marketplace' => 'Market', 'orders' => 'Ma-order', 'payments' => 'Malipo', 'notifications' => 'Notifications', 'help' => 'Usaidizi',
-  'dock_more' => 'Zingine', 'dock_more_title' => 'Huduma zote', 'dock_done' => 'Sawa',
-  'nav:Home' => 'Base', 'nav:My Farms' => 'Shamba', 'nav:Calendar' => 'Kalenda', 'nav:Intelligence' => 'Insights',
-  'nav:Profile' => 'Profile', 'nav:Marketplace' => 'Market', 'nav:My Orders' => 'Ma-order', 'nav:Deliveries' => 'Delivery',
-  'nav:Requests' => 'Ma-request', 'nav:Directory' => 'Directory', 'nav:Exchange' => 'Exchange', 'nav:Weather' => 'Weather',
-  'nav:Verify' => 'Verify', 'nav:Billing' => 'Bill', 'nav:Library' => 'Library', 'nav:Payments' => 'Malipo ya benki', 'nav:Categories' => 'Ma-category', 'nav:Agronomy Rules' => 'Rules za kilimo', 'nav:AI Operations' => 'AI ops', 'nav:Marketplace Review' => 'Check soko',
-  'nav:Notifications' => 'Notifications', 'nav:Market Connect' => 'Connect na Market', 'nav:Climate Guidance' => 'Ushauri wa Climate',
-  'nav:Soil Analysis' => 'Check Udongo', 'nav:Crop Calendar' => 'Kalenda ya Crops', 'nav:Disease Helper' => 'Doc wa Magonjwa',
-  'nav:Farming Score' => 'Score ya Shamba', 'nav:Help & Support' => 'Usaidizi', 'nav:VAYUMA TRIX AI' => 'VAYUMA TRIX AI',
-  'nav:Subscription' => 'Subscription', 'nav:Crops & Enterprises' => 'Crops na Biashara', 'nav:Farm Profile' => 'Profile ya Shamba',
-  'nav:Agricultural Services' => 'Huduma za Shamba', 'nav:Recommended' => 'Za Kwako', 'nav:My Buyer Profile' => 'Profile ya Buyer',
-  'nav:Support Requests' => 'Ma-request ya Usaidizi', 'nav:Extension Resources' => 'Resources za Extension',
-  'dl_view_my_orders' => 'Cheki oda zangu', 'dl_browse_market' => 'Cheki soko',
-  'greet_morning' => 'Niaje, asubuhi njema', 'greet_afternoon' => 'Sasa, mchana poa', 'greet_evening' => 'Niaje, jioni poa',
-  'trial_pill_trial' => 'MWEZI FREE', 'trial_pill_active' => 'IKO ON', 'trial_pill_due' => 'LIPA SASA',
-  'trial_pill_expired' => 'IMEISHA', 'trial_pill_free' => 'NI FREE', 'trial_pill_negotiated' => 'PARTNER', 'trial_pill_daypass' => 'PASS YA 24HRS',
-  'trial_days_left' => 'Zimebaki siku %d', 'trial_day_left' => 'Imebaki siku 1', 'trial_ends_on' => 'Inaisha %s',
-  'trial_title_trial' => 'Mwezi yako free iko on', 'trial_title_active' => 'Plan yako iko on',
-  'trial_title_due' => 'Renew ubaki ndani', 'trial_title_expired' => 'Plan yako imeisha',
-  'trial_title_free' => 'Ni free — hakuna kulipa', 'trial_title_negotiated' => 'Plan ya partner',
-  'trial_title_claim' => 'Mwezi free inakungoja', 'trial_sub_claim' => 'Claim mara moja tu — hakuna kadi, hakuna M-Pesa, hakuna makato.',
-  'trial_sub_records' => 'Records zako ziko safe. Lipa na M-Pesa Paybill ufungue kila kitu.',
-  'trial_cta_renew' => 'Renew', 'trial_cta_claim' => 'Claim mwezi free', 'trial_cta_view' => 'Cheki plan',
-  'trial_title_daypass' => 'Pass ya dashboard iko on',
-  'agro_title' => 'Weather ya shamba', 'agro_live_optimal' => 'Shamba iko poa leo', 'agro_live_advisory' => 'Chunga weather leo',
-  'agro_live_unknown' => 'Makadirio ya msimu',
-  'agro_rain' => 'Mvua', 'agro_soil' => 'Unyevu wa udongo', 'agro_humidity' => 'Unyevu', 'agro_wind' => 'Upepo',
-  'agro_avoid_spray' => 'Usispray leo', 'agro_spray_ok' => 'Unaeza spray',
-  'agro_field_ready' => 'Shamba iko ready', 'agro_field_wet' => 'Maji imezidi', 'agro_field_dry' => 'Kavu — pea maji',
-  'agro_source_live' => 'Forecast ya live', 'agro_source_cached' => 'Forecast ya stoo',
-  'agro_source_normal' => 'Kawaida ya msimu — live forecast haiko', 'agro_approx' => 'katikati ya county',
-  'agro_location_unset' => 'Weka location ya shamba upate weather ya mtaa',
-  'agro_full_forecast' => 'Forecast yote',
-  'wx_clear' => 'Jua kali, anga safi', 'wx_partly' => 'Mawingu kiasi', 'wx_cloudy' => 'Mawingu', 'wx_fog' => 'Ukungu',
-  'wx_drizzle' => 'Manyunyu', 'wx_rain' => 'Mvua', 'wx_heavy_rain' => 'Mvua noma', 'wx_showers' => 'Rasharasha',
-  'wx_thunder' => 'Radi na mvua', 'wx_typical' => 'Kawaida ya msimu',
-  'agro_cal_title' => 'Kalenda ya crops', 'agro_today' => 'Leo', 'agro_tasks_for' => 'Ma-task · %s',
-  'agro_progress' => '%1$d kati ya %2$d zimeisha', 'agro_day_n' => 'Siku %d', 'agro_no_date' => 'Date ya kupanda haiko',
-  'agro_set_date' => 'Weka date ya kupanda', 'agro_whole_farm' => 'Shamba yote',
-  'agro_rest_title' => 'Leo ni chill', 'agro_rest_body' => 'Hakuna task leo. Next ni: %1$s, %2$s.',
-  'agro_rest_none' => 'Hakuna task siku 30 zinakuja. Panga kwa kalenda.',
-  'agro_done_toast' => 'Task imeisha — fiti sana!', 'agro_undo_toast' => 'Task imefunguliwa tena',
-  'agro_save_failed' => 'Haijasave. Cheki network ujaribu tena.',
-  'agro_mark_done' => 'Weka imeisha', 'agro_mark_open' => 'Weka haijaisha', 'agro_overdue' => 'Imechelewa',
-  'agro_open_calendar' => 'Fungua kalenda', 'agro_plan_week' => 'Panga ma-task',
-  'agro_tag_good' => 'Time poa', 'agro_tag_rain' => 'Mvua inakuja', 'agro_tag_wind' => 'Upepo mob', 'agro_tag_heat' => 'Joto kali',
-  'agro_no_crops_title' => 'Anza crop yako ya kwanza',
-  'agro_no_crops_body' => 'Weka unachopanda na VAYUMA inakupangia task za kila siku kulingana na weather.',
-  'agro_no_crops_cta' => 'Anza crop ya kwanza',
-  'agro_no_farm_title' => 'Register shamba yako', 'agro_no_farm_body' => 'Ni dakika tatu tu. Inasave kila step.',
-  'agro_no_farm_cta' => 'Anza setup ya shamba',
-  'agro_crop_select' => 'Chagua crop', 'agro_days_select' => 'Chagua siku',
-  'stage_establishment' => 'Inaota', 'stage_vegetative' => 'Inamea majani', 'stage_flowering' => 'Inatoa maua',
-  'stage_fruiting' => 'Inazaa', 'stage_maturity' => 'Inakomaa', 'stage_harvest' => 'Time ya kuvuna',
-  'stage_established' => 'Imeshika', 'stage_not_planted' => 'Bado haijapandwa',
   'day_short_1' => 'JTT', 'day_short_2' => 'JNN', 'day_short_3' => 'JTN', 'day_short_4' => 'ALH',
   'day_short_5' => 'IJM', 'day_short_6' => 'JMS', 'day_short_7' => 'JPL',
  ],

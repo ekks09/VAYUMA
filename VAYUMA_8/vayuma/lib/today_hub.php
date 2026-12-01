@@ -7,7 +7,7 @@
  *              vayuma_td_render_weather()  (also returned by the API on switch)
  *   APIs       api/calendar_events.php, api/weather_locations.php
  *   Behaviour  assets/js/today-hub.js · Styles assets/css/today-hub.css
- *   Strings    includes/lang_today.php (en / sw / sheng)
+ *   Strings    includes/lang_today.php (en / sw)
  *   Tables     user_weather_locations, user_calendar_events
  *              (database/migrations/2026_12_weather_locations_and_events.sql)
  *
@@ -16,7 +16,8 @@
  *   • Weather never needs browser GPS. The default place is the primary
  *     registered farm (lib/farm_location_service.php) unless the member made
  *     a saved place "open first". Device location is only used when the
- *     member taps the optional button while adding a place.
+ *     member taps "Use my current location": that saves one device place
+ *     (no name needed, coord_source 'here') and opens its weather.
  *   • Weather comes from lib/free_weather_service.php: live Open-Meteo,
  *     then cache, then stale cache, then regional climate normals. The page
  *     render never waits on the network; the browser refreshes after paint.
@@ -54,12 +55,12 @@ function vayuma_td_lang(?string $lang = null): string
     return vayuma_aip_lang($lang);
 }
 
-/** Translate (sheng → sw → en) and fill sprintf placeholders. */
+/** Translate (sw → en) and fill sprintf placeholders. */
 function vayuma_td_tr(string $key, ?string $lang = null, ...$args): string
 {
     $lang = vayuma_td_lang($lang);
     $dict = vayuma_td_dict();
-    $text = $dict[$lang][$key] ?? ($lang === 'sheng' ? ($dict['sw'][$key] ?? null) : null) ?? $dict['en'][$key] ?? $key;
+    $text = $dict[$lang][$key] ?? $dict['en'][$key] ?? $key;
     if (!$args) return $text;
     try {
         return vsprintf($text, $args);
@@ -456,6 +457,65 @@ function vayuma_td_location_input(array $in): array
     ];
 }
 
+/**
+ * "Use my location" input (PURE): device coordinates inside Kenya, no name.
+ * The county (and nothing finer) is derived from the point; the label is the
+ * localised "My location". ['ok', 'errors', 'data'] like the manual form.
+ */
+function vayuma_td_here_input(array $in, ?string $lang = null): array
+{
+    $latRaw = trim(vayuma_td_str($in['latitude'] ?? ''));
+    $lonRaw = trim(vayuma_td_str($in['longitude'] ?? ''));
+    if (!vayuma_kenya_coordinates_valid($latRaw, $lonRaw)) {
+        return ['ok' => false, 'errors' => ['latitude' => 'td_err_here_outside'], 'data' => []];
+    }
+    $lat = round((float)$latRaw, 5);
+    $lon = round((float)$lonRaw, 5);
+    $near = vayuma_nearest_county($lat, $lon);
+    $county = $near ? vayuma_td_county($near['name']) : null;
+    if ($county === null) return ['ok' => false, 'errors' => ['latitude' => 'td_err_here_outside'], 'data' => []];
+    return ['ok' => true, 'errors' => [], 'data' => [
+        'label' => vayuma_td_tr('td_loc_here_label', $lang), 'county' => $county, 'subcounty' => null, 'ward' => null,
+        'lat' => $lat, 'lon' => $lon,
+    ]];
+}
+
+/**
+ * Save the member's current device location (one row per member, marked
+ * coord_source = 'here'): updates that row when it exists, otherwise adds it,
+ * then makes it the place that opens first. ['ok', 'id', 'updated'] or
+ * ['ok' => false, 'error' => 'limit'|'migrate'|'db'].
+ */
+function vayuma_td_location_save_here($conn, int $userId, array $data): array
+{
+    $saved = vayuma_td_saved_locations($conn, $userId);
+    if (!$saved['ok']) return ['ok' => false, 'error' => $saved['error']];
+    $existing = null;
+    foreach ($saved['rows'] as $r) if ((string)$r['coord_source'] === 'here') { $existing = (int)$r['id']; break; }
+    $lat = (float)$data['lat'];
+    $lon = (float)$data['lon'];
+    if ($existing !== null) {
+        try {
+            $stmt = vayuma_td_prepare($conn, 'UPDATE user_weather_locations SET label=?, county=?, subcounty=NULL, ward=NULL, latitude=?, longitude=? WHERE id=? AND user_id=?');
+            $stmt->bind_param('ssddii', $data['label'], $data['county'], $lat, $lon, $existing, $userId);
+            $stmt->execute();
+            $stmt->close();
+        } catch (Throwable $e) {
+            return ['ok' => false, 'error' => vayuma_td_db_error($conn, $e)];
+        }
+        $id = $existing;
+        $updated = true;
+    } else {
+        $res = vayuma_td_location_create($conn, $userId, $data, ['lat' => $lat, 'lon' => $lon, 'source' => 'here']);
+        if (!$res['ok']) return $res;
+        $id = (int)$res['id'];
+        $updated = false;
+    }
+    $primary = vayuma_td_location_set_primary($conn, $userId, $id);
+    if (!$primary['ok']) error_log('VAYUMA weather: could not make the device location primary');
+    return ['ok' => true, 'id' => $id, 'updated' => $updated];
+}
+
 /** Great-circle distance in km. */
 function vayuma_td_km(float $lat1, float $lon1, float $lat2, float $lon2): float
 {
@@ -553,7 +613,10 @@ function vayuma_td_location_create($conn, int $userId, array $data, array $point
 {
     $saved = vayuma_td_saved_locations($conn, $userId);
     if (!$saved['ok']) return ['ok' => false, 'error' => $saved['error']];
-    if (count($saved['rows']) >= VAYUMA_TD_MAX_LOCATIONS) return ['ok' => false, 'error' => 'limit'];
+    // The single device-location row ('here') never counts against the limit:
+    // "Use my current location" must always save.
+    $manual = array_filter($saved['rows'], static fn($r) => (string)($r['coord_source'] ?? '') !== 'here');
+    if (($point['source'] ?? '') !== 'here' && count($manual) >= VAYUMA_TD_MAX_LOCATIONS) return ['ok' => false, 'error' => 'limit'];
     $order = 0;
     foreach ($saved['rows'] as $r) $order = max($order, (int)$r['sort_order']);
     $order++;
@@ -646,11 +709,12 @@ function vayuma_td_locations($conn, int $userId, ?string $lang = null): array
     foreach ($saved['rows'] as $r) {
         $id = (string)(int)$r['id'];
         if ((int)$r['is_primary'] === 1 && $primary === 'farm') $primary = $id;
-        $source = in_array($r['coord_source'], ['gps', 'ward', 'subcounty', 'county'], true) ? (string)$r['coord_source'] : 'county';
+        $source = in_array($r['coord_source'], ['here', 'gps', 'ward', 'subcounty', 'county'], true) ? (string)$r['coord_source'] : 'county';
         $items[] = [
             'id' => $id,
-            'kind' => 'saved',
-            'label' => (string)$r['label'],
+            'kind' => $source === 'here' ? 'here' : 'saved',
+            // The device-location row always reads "My location" in the current language.
+            'label' => $source === 'here' ? vayuma_td_tr('td_loc_here_label', $lang) : (string)$r['label'],
             'place' => implode(', ', array_filter([$r['ward'] ?? null, $r['subcounty'] ?? null, $r['county'] ?? null])),
             'precision' => $source,
             'approximate' => $source === 'county',
@@ -670,7 +734,7 @@ function vayuma_td_locations_client(array $locs, ?string $lang = null): array
 {
     $out = [];
     foreach ($locs['items'] as $item) {
-        $precisionKey = ['gps' => 'td_loc_precision_gps', 'ward' => 'td_loc_precision_ward', 'subcounty' => 'td_loc_precision_subcounty', 'county' => 'td_loc_precision_county'][$item['precision']] ?? null;
+        $precisionKey = ['here' => 'td_loc_precision_here', 'gps' => 'td_loc_precision_gps', 'ward' => 'td_loc_precision_ward', 'subcounty' => 'td_loc_precision_subcounty', 'county' => 'td_loc_precision_county'][$item['precision']] ?? null;
         $out[] = [
             'id' => $item['id'], 'kind' => $item['kind'], 'label' => $item['label'], 'place' => $item['place'],
             'primary' => $item['primary'], 'approximate' => $item['approximate'], 'fallback' => $item['fallback'],
@@ -715,8 +779,9 @@ function vayuma_td_weather($conn, int $userId, ?string $locationId, ?string $lan
     if ($item === null) foreach ($locs['items'] as $candidate) if ($candidate['id'] === $locs['primary']) $item = $candidate;
     $item = $item ?? $locs['items'][0];
     $point = $item['point'];
+    $nowLocal = $options['now'] ?? vayuma_td_now()->format('Y-m-d H:i');
     $wx = vayuma_fws_get($conn, ['lat' => $point['lat'], 'lon' => $point['lon'], 'region_code' => $point['region_code'],
-        'county' => $point['county'], 'label' => $item['label']], ['network' => (bool)($options['network'] ?? false), 'force' => !empty($options['force'])]);
+        'county' => $point['county'], 'label' => $item['label']], ['network' => (bool)($options['network'] ?? false), 'force' => !empty($options['force']), 'now' => $nowLocal]);
     $thr = vayuma_td_thresholds($locs['prefs']);
     return [
         'location' => $item,
@@ -724,7 +789,7 @@ function vayuma_td_weather($conn, int $userId, ?string $locationId, ?string $lan
         'wx' => $wx,
         'thresholds' => $thr,
         'lang' => $lang,
-        'now' => $options['now'] ?? vayuma_td_now()->format('Y-m-d H:i'),
+        'now' => $nowLocal,
     ];
 }
 
@@ -818,6 +883,7 @@ function vayuma_td_icon(string $name, int $size = 20): string
         'heavy_rain' => '<path d="M17.5 13a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/><path d="M7 15l-1.5 4M11 15l-1.5 5M15 15l-1.5 4M19 15l-1.5 4"/>',
         'thunder' => '<path d="M17.5 14a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/><path d="M13 12l-3 5h4l-3 5"/>',
         'unknown' => '<path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/>',
+        'seasonal' => '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18"/><path d="M8 15h2M14 15h2"/>',
         'drop' => '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
         'wind' => '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h16a3 3 0 1 1-3 3"/><path d="M3 16h7"/>',
         'humidity' => '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9.5 14.5h5"/>',
@@ -898,9 +964,24 @@ function vayuma_td_render_weather(array $state): string
     $num = static fn($v, int $d = 0): string => vayuma_aip_num($v, $d);
     $src = (string)($wx['source'] ?? 'regional_fallback');
     $hasNow = ($c['temp_c'] ?? null) !== null;
+    $estimate = $src === 'regional_fallback';
+    // Without a current model reading, show today's HIGH and say so — and for
+    // seasonal normals a neutral "seasonal average", never "Rain"/"Now".
     $temp = $hasNow ? $c['temp_c'] : ($d0['t_max'] ?? null);
-    $cond = ($c['condition'] ?? 'unknown') !== 'unknown' ? (string)$c['condition'] : (string)($d0['condition'] ?? 'unknown');
+    if ($hasNow) {
+        $cond = ($c['condition'] ?? 'unknown') !== 'unknown' ? (string)$c['condition'] : 'unknown';
+    } else {
+        $cond = $estimate ? 'seasonal' : (string)($d0['condition'] ?? 'unknown');
+    }
     $observed = vayuma_td_hm($c['observed_at'] ?? null) ?: substr($nowStamp, 11, 5);
+    if ($hasNow) {
+        $nowMeta = vayuma_td_tr('td_wx_now_at', $lang, $observed);
+    } elseif ($estimate) {
+        $monthIdx = (int)substr($today, 5, 2) - 1;
+        $nowMeta = vayuma_td_tr('td_wx_typical', $lang, vayuma_td_names($lang)['mon_full'][$monthIdx] ?? '');
+    } else {
+        $nowMeta = vayuma_td_tr('td_wx_day_high', $lang);
+    }
     $uid = 'td-fc-' . preg_replace('/[^a-z0-9]/', '', strtolower((string)$loc['id']));
     $needsRefresh = $src !== 'open_meteo_live' && ($src !== 'cached' || !empty($wx['stale']));
 
@@ -909,10 +990,10 @@ function vayuma_td_render_weather(array $state): string
     // A. Current conditions — the summary opens the forecast (works without JS).
     $html .= '<details class="td-wx__card" data-td-forecast><summary class="td-now">'
         . '<span class="td-now__icon">' . vayuma_td_icon($cond, 44) . '</span>'
-        . '<span class="td-now__temp tnum">' . ($temp !== null ? vayuma_td_h($num($temp)) . '<span class="td-deg">°</span>' : '—') . '</span>'
+        . '<span class="td-now__temp tnum">' . ($temp !== null ? ($estimate ? '<span class="td-approx" title="' . vayuma_td_h(vayuma_td_tr('td_wx_estimate', $lang)) . '">≈</span>' : '') . vayuma_td_h($num($temp)) . '<span class="td-deg">°</span>' : '—') . '</span>'
         . '<span class="td-now__main">'
         . '<strong class="td-now__cond">' . vayuma_td_h(vayuma_aip_tr('aip_cond_' . $cond, $lang)) . '</strong>'
-        . '<span class="td-now__meta tnum">' . vayuma_td_h($hasNow ? vayuma_td_tr('td_wx_now_at', $lang, $observed) : vayuma_td_tr('td_today', $lang)) . ' · ' . vayuma_td_h($loc['place'] !== '' ? $loc['place'] : $loc['label']) . '</span>'
+        . '<span class="td-now__meta tnum">' . vayuma_td_h($nowMeta) . ' · ' . vayuma_td_h($loc['place'] !== '' ? $loc['place'] : $loc['label']) . '</span>'
         . ($d0 ? '<span class="td-now__range tnum">' . vayuma_td_h(vayuma_td_tr('td_wx_today_range', $lang, $num($d0['t_max'] ?? null), $num($d0['t_min'] ?? null))) . '</span>' : '')
         . '</span>'
         . '<span class="td-now__stats tnum">'
@@ -957,7 +1038,8 @@ function vayuma_td_render_weather(array $state): string
 
     // C. Precision notes.
     if (!empty($loc['fallback'])) {
-        $html .= '<p class="td-note td-note--warn">' . vayuma_td_h(vayuma_td_tr('td_wx_default_region', $lang)) . '</p>';
+        $html .= '<p class="td-note td-note--warn">' . vayuma_td_h(vayuma_td_tr('td_wx_default_region', $lang))
+            . ' <button type="button" class="td-link" data-td-here>' . vayuma_td_h(vayuma_td_tr('td_loc_gps', $lang)) . '</button></p>';
     } elseif (!empty($loc['approximate']) && !empty($loc['point']['county'])) {
         $html .= '<p class="td-note">' . vayuma_td_h(vayuma_td_tr('td_wx_approx', $lang, (string)$loc['point']['county'])) . '</p>';
     }
@@ -1111,13 +1193,16 @@ function vayuma_td_render_hub(array $s): string
         . '<button type="button" class="td-icon-btn" data-td-close aria-label="' . $tr('td_close') . '">' . vayuma_td_icon('close', 18) . '</button></header>'
         . '<div class="td-sheet__body"><p class="td-sheet__intro">' . $tr('td_loc_intro', VAYUMA_TD_MAX_LOCATIONS) . '</p>'
         . '<ul class="td-loclist" data-td-loclist></ul>'
+        // One tap: device location saves itself (no name) and opens first.
+        . '<div class="td-here"><button type="button" class="td-btn td-btn--primary td-here__btn" data-td-gps>' . vayuma_td_icon('pin', 16) . '<span>' . $tr('td_loc_gps') . '</span></button>'
+        . '<p class="td-form__hint" data-td-gps-status role="status">' . $tr('td_loc_gps_hint') . '</p></div>'
+        . '<p class="td-or"><span>' . $tr('td_loc_or') . '</span></p>'
         . '<form class="td-form" data-td-loc-form novalidate><p class="td-form__title" id="td-loc-add-h">' . $tr('td_loc_add') . '</p>'
         . '<label class="td-field td-field--wide"><span>' . $tr('td_loc_label') . '</span><input name="label" maxlength="60" required autocomplete="off" placeholder="' . $tr('td_loc_label_ph') . '"></label>'
         . '<label class="td-field"><span>' . $tr('td_loc_county') . '</span><select name="county" data-td-county>' . $countyOptions . '</select></label>'
         . '<label class="td-field"><span>' . $tr('td_loc_subcounty') . ' <small>(' . $tr('td_optional') . ')</small></span><select name="subcounty" data-td-subcounty disabled><option value="">' . $tr('td_loc_choose') . '</option></select></label>'
         . '<label class="td-field"><span>' . $tr('td_loc_ward') . ' <small>(' . $tr('td_optional') . ')</small></span><select name="ward" data-td-ward disabled><option value="">' . $tr('td_loc_choose') . '</option></select></label>'
         . '<input type="hidden" name="latitude" value=""><input type="hidden" name="longitude" value="">'
-        . '<div class="td-field td-field--wide"><button type="button" class="td-btn td-btn--ghost td-btn--sm" data-td-gps>' . vayuma_td_icon('pin', 15) . '<span>' . $tr('td_loc_gps') . '</span></button><p class="td-form__hint" data-td-gps-status role="status"></p></div>'
         . '<p class="td-form__error" data-td-form-error role="alert" hidden></p>'
         . '<div class="td-form__actions"><button type="submit" class="td-btn td-btn--primary">' . vayuma_td_icon('plus', 15) . '<span>' . $tr('td_loc_save') . '</span></button></div></form>'
         . '</div></div></div>';

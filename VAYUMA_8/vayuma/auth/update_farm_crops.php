@@ -119,6 +119,10 @@ try {
                 $cropRow->close();
                 if ($newCropId > 0) {
                     $schedule = vayuma_schedule_generate($conn, $farmId, $userId, $newCropId, 'Enterprise added', $userId);
+                    // Next: open the calendar for this crop (crops_enterprises.php shows the button).
+                    if ($pd !== null || $ed !== null) {
+                        $_SESSION['crops_next'] = ['farm_id' => $farmId, 'crop_id' => $newCropId, 'planned' => $schedule['ok'] && $schedule['created'] > 0];
+                    }
                     if ($schedule['ok'] && $schedule['created'] > 0) {
                         $_SESSION['crops_flash'] .= ' ' . $schedule['message'] . ' Open Suggestions for a contextual advisory.';
                     }
@@ -169,6 +173,7 @@ try {
         try {
             require_once __DIR__ . '/../lib/agronomy_scheduler.php';
             $schedule = vayuma_schedule_recalculate($conn, $farmId, $userId, $cropId, 'Planting/establishment date changed from ' . ($oldDate ?: 'none') . ' to ' . $newDate, $userId);
+            $_SESSION['crops_next'] = ['farm_id' => $farmId, 'crop_id' => $cropId, 'planned' => !empty($schedule['ok'])];
     $_SESSION['crops_flash'] .= ' ' . $schedule['message'] . ' Open Suggestions for a contextual advisory.';
             if ($schedule['superseded'] > 0) {
                 $_SESSION['crops_flash'] .= ' ' . $schedule['superseded'] . ' future planned activit' . ($schedule['superseded'] === 1 ? 'y was' : 'ies were') . ' re-planned (completed history kept).';

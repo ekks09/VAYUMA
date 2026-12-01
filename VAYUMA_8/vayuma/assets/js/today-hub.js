@@ -7,9 +7,10 @@
  *   • Weather: place chips switch the panel (server-rendered HTML from
  *     api/weather_locations.php); a cached or seasonal panel refreshes once
  *     after paint; the forecast opens from the weather card (<details>).
- *   • Places drawer: add (county → sub-county → ward, or opt-in device
- *     location), set the one that opens first, remove. Never asks for GPS
- *     unless the member taps that button.
+ *   • Places drawer: "Use my current location" saves the device place by
+ *     itself (no name) and shows its weather; or add a named place (county →
+ *     sub-county → ward) with Save. Set the one that opens first, remove.
+ *     Never asks for GPS unless the member taps that button.
  * Markup: lib/today_hub.php · Styles: assets/css/today-hub.css
  */
 (function () {
@@ -533,6 +534,8 @@
   });
   wxBody.addEventListener('click', function (e) {
     if (e.target.closest('[data-td-refresh]')) loadWeather(active, true);
+    var here = e.target.closest('[data-td-here]');
+    if (here) useMyLocation(here);
   });
   hub.querySelector('[data-td-loc-manage]').addEventListener('click', function () { openPlaces(false); });
 
@@ -550,8 +553,9 @@
   var selCounty = locForm.querySelector('[data-td-county]');
   var selSub = locForm.querySelector('[data-td-subcounty]');
   var selWard = locForm.querySelector('[data-td-ward]');
-  var gpsBtn = locForm.querySelector('[data-td-gps]');
-  var gpsStatus = locForm.querySelector('[data-td-gps-status]');
+  var gpsBtn = placeSheet.querySelector('[data-td-gps]');
+  var gpsStatus = placeSheet.querySelector('[data-td-gps-status]');
+  var gpsHint = gpsStatus.textContent;
   var unitsCache = {};
 
   function renderPlaceList() {
@@ -588,7 +592,7 @@
       if (actions.childNodes.length) li.appendChild(actions);
       placeList.appendChild(li);
     });
-    var saved = places.filter(function (p) { return p.kind !== 'farm'; }).length;
+    var saved = places.filter(function (p) { return p.kind !== 'farm' && p.kind !== 'here'; }).length;
     var full = saved >= (boot.maxLocations || 8);
     locForm.querySelector('[type="submit"]').disabled = full;
     var limitMsg = t('td_err_loc_limit', boot.maxLocations || 8);
@@ -653,27 +657,50 @@
     fillSelect(selWard, hit ? hit.wards : []);
   });
 
-  gpsBtn.addEventListener('click', function () {
-    if (!navigator.geolocation) { gpsStatus.textContent = t('td_loc_gps_fail'); return; }
-    gpsBtn.disabled = true;
-    gpsStatus.textContent = t('td_loading');
+  // "Use my current location": one tap — no name, no Save. The server keeps a
+  // single "My location" place, makes it open first, and we show its weather.
+  var locating = false;
+  function gpsMessage(text, isError) {
+    gpsStatus.textContent = text;
+    gpsStatus.classList.toggle('is-error', !!isError);
+  }
+  function useMyLocation(trigger) {
+    if (locating) return;
+    var buttons = [gpsBtn, trigger].filter(Boolean);
+    var fail = function (msg) {
+      locating = false;
+      buttons.forEach(function (b) { b.disabled = false; });
+      gpsMessage(msg, true);
+      if (openSheetEl !== placeSheet) openPlaces(false);
+      toast(msg, true);
+    };
+    if (!navigator.geolocation) { fail(t('td_loc_gps_fail')); return; }
+    locating = true;
+    buttons.forEach(function (b) { b.disabled = true; });
+    gpsMessage(t('td_loc_gps_wait'));
     navigator.geolocation.getCurrentPosition(function (pos) {
-      var lat = pos.coords.latitude.toFixed(5), lon = pos.coords.longitude.toFixed(5);
-      locForm.elements.latitude.value = lat;
-      locForm.elements.longitude.value = lon;
-      gpsStatus.textContent = t('td_loc_gps_ok', lat, lon);
-      gpsBtn.disabled = false;
+      post(API_PLACES, {
+        action: 'here', latitude: pos.coords.latitude.toFixed(5), longitude: pos.coords.longitude.toFixed(5)
+      }, 15000).then(function (res) {
+        locating = false;
+        buttons.forEach(function (b) { b.disabled = false; });
+        gpsMessage(gpsHint);
+        setPlaces(res.locations, res.primary);
+        toast(res.message || t('td_loc_here_saved'));
+        if (openSheetEl === placeSheet) closeSheet();
+        loadWeather(res.id);
+      }).catch(function (err) { fail(err.message); });
     }, function () {
-      gpsStatus.textContent = t('td_loc_gps_fail');
-      gpsBtn.disabled = false;
-    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
-  });
+      fail(t('td_loc_gps_fail'));
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
+  }
+  gpsBtn.addEventListener('click', function () { useMyLocation(null); });
 
   locForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = locForm.elements;
     if (!f.label.value.trim()) { formError(locForm, t('td_err_label'), 'label'); return; }
-    if (!f.county.value && !f.latitude.value) { formError(locForm, t('td_err_county'), 'county'); return; }
+    if (!f.county.value) { formError(locForm, t('td_err_county'), 'county'); return; }
     formError(locForm, '');
     var submit = locForm.querySelector('[type="submit"]');
     submit.disabled = true;
@@ -686,7 +713,6 @@
       fillSelect(selWard, []);
       f.latitude.value = '';
       f.longitude.value = '';
-      gpsStatus.textContent = '';
       setPlaces(res.locations, res.primary);
       toast(res.message || t('td_loc_saved'));
       closeSheet();
@@ -694,12 +720,14 @@
     }).catch(function (err) {
       formError(locForm, err.message, err.payload && err.payload.field);
     }).finally(function () {
-      var saved = places.filter(function (p) { return p.kind !== 'farm'; }).length;
+      var saved = places.filter(function (p) { return p.kind !== 'farm' && p.kind !== 'here'; }).length;
       submit.disabled = saved >= (boot.maxLocations || 8);
     });
   });
 
-  // Deep link: farmer_dashboard.php#td-cal=2026-12-03 opens the drawer on that day.
+  // Deep links: farmer_dashboard.php#td-cal=2026-12-03 opens the drawer on
+  // that day; #td-locs opens the weather places sheet (next-steps guidance).
   var m = /^#td-cal=(\d{4}-\d{2}-\d{2})$/.exec(location.hash || '');
   if (m) openCalendar(m[1]);
+  else if (location.hash === '#td-locs') openPlaces(false);
 })();

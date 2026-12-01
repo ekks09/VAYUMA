@@ -1,15 +1,19 @@
 <?php
 /**
- * VAYUMA TRIX language service — English, Kiswahili and Sheng.
+ * VAYUMA TRIX language service — English and Kiswahili.
  * Add future Kenyan languages by extending the supported list and dictionaries.
- * Sheng resolves per key: Sheng → Kiswahili → English, so a missing Sheng
- * string never breaks a page.
+ * A missing Kiswahili string falls back to English, so it never breaks a page.
+ * The retired 'sheng' option (old sessions, bookmarked ?lang=sheng links)
+ * is read as Kiswahili.
  */
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$supported_languages = ['en', 'sw', 'sheng'];
+$supported_languages = ['en', 'sw'];
+if (($_SESSION['vayuma_language'] ?? null) === 'sheng') {
+    $_SESSION['vayuma_language'] = 'sw';
+}
 if (!isset($_SESSION['vayuma_language']) || !in_array($_SESSION['vayuma_language'], $supported_languages, true)) {
     $_SESSION['vayuma_language'] = 'en';
 }
@@ -20,6 +24,7 @@ if (!isset($_SESSION['vayuma_language']) || !in_array($_SESSION['vayuma_language
 // cookies are available for subsequent pages.
 if (isset($_GET['lang']) && is_string($_GET['lang'])) {
     $requested = strtolower(trim($_GET['lang']));
+    if ($requested === 'sheng') $requested = 'sw';
     if (in_array($requested, $supported_languages, true)) {
         $_SESSION['vayuma_language'] = $requested;
     }
@@ -122,14 +127,18 @@ $translations['en'] += [
 $translations['en'] += [
  'join_tag' => '1 MONTH FREE · NEW MEMBERS',
  'join_title' => 'Getting started',
- 'join_hero' => 'Create your free account, choose your category, add your details — then claim your one-time free month on paid categories from the Billing page before you start.',
- 'join_new_title' => 'I am new here',
- 'join_new_sub' => 'Create your free VAYUMA account. Takes about a minute — no documents or uploads needed.',
+ 'join_hero' => 'Join Kenya\'s connected farming network. Choose your category, add your details and you are ready to go.',
+ 'join_new_title' => 'Create your free account',
+ 'join_new_sub' => 'For farmers, buyers and every agricultural partner.',
+ 'join_perk_fast' => 'About 1 minute',
+ 'join_perk_docs' => 'No documents needed',
+ 'join_perk_trial' => '1 free month on paid plans',
+ 'join_have_account' => 'Already have an account?',
+ 'join_proceed_login' => 'Proceed to Login',
+ 'join_plans_link' => 'Plan details',
  'join_new_cta' => 'Start for free',
- 'join_existing_title' => 'I already have an account',
- 'join_existing_sub' => 'Log in to continue where you left off — your farm, marketplace and subscription are waiting.',
- 'join_existing_cta' => 'Log in',
- 'join_fineprint' => 'New members on paid categories can claim one 30-day free access period, registered once per account. Free and negotiated categories do not use trials. See plan details.',
+ 'join_existing_sub' => 'Pick up where you left off — your farm, orders and subscription are waiting.',
+ 'join_fineprint' => 'New members on paid categories can claim one 30-day free access period, once per account. Free and negotiated categories do not use trials.',
  'intro_pill' => '1 MONTH FREE · NEW MEMBERS',
  'intro_s1_title' => 'Agriculture, connected.',
  'intro_s1_copy' => 'Your agricultural journey starts here. Discover a smarter way to organise your farm and connect with the agricultural ecosystem.',
@@ -207,14 +216,18 @@ $translations['en'] += [
 $translations['sw'] += [
  'join_tag' => 'MWEZI 1 BURE · WANACHAMA WAPYA',
  'join_title' => 'Kuanza',
- 'join_hero' => 'Fungua akaunti yako ya bure, chagua aina yako ya akaunti, kamilisha maelezo yako — kisha dai mwezi wako wa bure wa mara moja kwenye ukurasa wa Malipo kabla ya kuanza.',
- 'join_new_title' => 'Mimi ni mgeni hapa',
- 'join_new_sub' => 'Fungua akaunti yako ya bure ya VAYUMA. Huchukua dakika moja tu — hakuna hati wala faili zinazohitajika.',
+ 'join_hero' => 'Jiunge na mtandao wa kilimo uliounganishwa wa Kenya. Chagua aina ya akaunti, weka maelezo yako na uko tayari kuanza.',
+ 'join_new_title' => 'Fungua akaunti yako ya bure',
+ 'join_new_sub' => 'Kwa wakulima, wanunuzi na kila mdau wa kilimo.',
+ 'join_perk_fast' => 'Takriban dakika 1',
+ 'join_perk_docs' => 'Hakuna hati zinazohitajika',
+ 'join_perk_trial' => 'Mwezi 1 bure kwa mipango ya kulipia',
+ 'join_have_account' => 'Una akaunti tayari?',
+ 'join_proceed_login' => 'Endelea Kuingia',
+ 'join_plans_link' => 'Maelezo ya mipango',
  'join_new_cta' => 'Anza bila malipo',
- 'join_existing_title' => 'Nina akaunti tayari',
- 'join_existing_sub' => 'Ingia ili uendelee ulipofika — shamba lako, soko na usajili wako vinakusubiri.',
- 'join_existing_cta' => 'Ingia',
- 'join_fineprint' => 'Wanachama wapya wa makundi ya kulipa wanaweza kupata siku 30 za bure za mara moja, zilizosajiliwa mara moja kwa kila akaunti. Makundi ya bure na yaliyopangwa hayatumii kipindi cha jaribio. Tazama maelezo ya mfumo.',
+ 'join_existing_sub' => 'Endelea ulipoachia — shamba lako, maagizo na usajili wako vinakusubiri.',
+ 'join_fineprint' => 'Wanachama wapya wa makundi ya kulipia wanaweza kupata siku 30 za bure mara moja kwa kila akaunti. Makundi ya bure na yaliyokubaliwa hayatumii kipindi cha majaribio.',
  'intro_pill' => 'MWEZI 1 BURE · WANACHAMA WAPYA',
  'intro_s1_title' => 'Kilimo, kilichounganishwa.',
  'intro_s1_copy' => 'Safari yako ya kilimo inaanza hapa. Gundua njia bora ya kupanga shamba lako na kuungana na mfumo wa kilimo.',
@@ -320,27 +333,24 @@ require __DIR__ . '/lang_today.php';
 
 function t(string $key): string {
     global $translations, $current_language;
-    if ($current_language === 'sheng') {
-        return $translations['sheng'][$key] ?? $translations['sw'][$key] ?? $translations['en'][$key] ?? $key;
-    }
     return $translations[$current_language][$key] ?? $translations['en'][$key] ?? $key;
 }
 
-/** True for every Kiswahili-based register (Kiswahili and Sheng). Pages with
- * inline bilingual copy use this so Sheng readers get Kiswahili, not English. */
+/** True when the interface is in Kiswahili. Pages with inline bilingual copy
+ * use this to pick the Kiswahili text. */
 function vayuma_lang_is_sw(): bool {
     global $current_language;
-    return in_array($current_language ?? 'en', ['sw', 'sheng'], true);
+    return ($current_language ?? 'en') === 'sw';
 }
 
-/** Valid BCP-47 value for <html lang> (Sheng has no registered subtag). */
+/** Valid BCP-47 value for <html lang>. */
 function vayuma_html_lang(): string {
     global $current_language;
     return vayuma_lang_is_sw() ? 'sw' : 'en';
 }
 
 /** Translate a navigation label defined in includes/workspace_nav.php. */
-/** Time-of-day greeting in Nairobi time, through the dictionary (en/sw/sheng). */
+/** Time-of-day greeting in Nairobi time, through the dictionary (en/sw). */
 function vayuma_greeting(): string {
     $hour = (int)(new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('G');
     $key = $hour < 12 ? 'greet_morning' : ($hour < 17 ? 'greet_afternoon' : 'greet_evening');
@@ -413,7 +423,6 @@ function vayuma_language_selector(): void {
         <span><?= htmlspecialchars(t('language'), ENT_QUOTES, 'UTF-8') ?>:</span>
         <a href="<?= htmlspecialchars(vayuma_language_url('en'), ENT_QUOTES, 'UTF-8') ?>" lang="en" hreflang="en" class="<?= $current_language === 'en' ? 'active' : '' ?>"<?= $current_language === 'en' ? ' aria-current="true"' : '' ?>>English</a>
         <a href="<?= htmlspecialchars(vayuma_language_url('sw'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" class="<?= $current_language === 'sw' ? 'active' : '' ?>"<?= $current_language === 'sw' ? ' aria-current="true"' : '' ?>>Kiswahili</a>
-        <a href="<?= htmlspecialchars(vayuma_language_url('sheng'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" data-lang="sheng" class="<?= $current_language === 'sheng' ? 'active' : '' ?>"<?= $current_language === 'sheng' ? ' aria-current="true"' : '' ?>>Sheng</a>
     </nav>
     <script src="assets/js/vayuma-language.js?v=language-3" defer></script>
     <?php

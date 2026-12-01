@@ -2,7 +2,8 @@
 /**
  * VAYUMA — Getting started choice (onboarding funnel step).
  * The intro carousel's "Getting Started" button lands here: the visitor
- * chooses to create a free account (Start for free) or log in. Server-rendered,
+ * creates a free account (Start for free) or, if they already have one,
+ * proceeds to log in. Server-rendered,
  * no data collection on this page, brand palette only.
  */
 require_once __DIR__ . '/includes/language.php';
@@ -24,9 +25,10 @@ require_once __DIR__ . '/includes/language.php';
             --jn-light: #E5F5E9;
             --jn-bg: #F4F8F5;
             --jn-text: #173D2A;
-            --jn-muted: #69786E;
+            --jn-muted: #5F6F65;
+            --jn-line: #DCE8DD;
             --jn-gold: #E2B93B;
-            --jn-gold-dark: #C9A22E;
+            --jn-gold-soft: #FBF3DA;
         }
         * { box-sizing: border-box; }
         html, body { height: 100%; }
@@ -59,7 +61,7 @@ require_once __DIR__ . '/includes/language.php';
             margin: 6px 16px 0;
             background: linear-gradient(135deg, #063B24 0%, #066A36 52%, #087D42 100%);
             border-radius: 22px;
-            padding: clamp(20px, 5vw, 30px);
+            padding: clamp(20px, 5vw, 28px);
             color: #fff;
             box-shadow: 0 18px 48px rgba(6, 59, 36, 0.22);
         }
@@ -68,33 +70,60 @@ require_once __DIR__ . '/includes/language.php';
             padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 12px;
             letter-spacing: .05em;
         }
-        .jn-hero h1 { margin: 10px 0 8px; font-size: clamp(24px, 6vw, 32px); line-height: 1.2; color: #fff; }
+        .jn-hero h1 { margin: 12px 0 8px; font-size: clamp(24px, 6vw, 30px); line-height: 1.2; color: #fff; }
         .jn-hero p { margin: 0; max-width: 46ch; line-height: 1.55; color: #E5F5E9; font-size: 15px; }
         .jn-choices {
             flex: 1 1 auto;
-            display: grid; gap: 14px; align-content: start;
-            padding: 20px 16px calc(18px + env(safe-area-inset-bottom));
+            display: grid; gap: 12px; align-content: start;
+            padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
             max-width: 520px; width: 100%; margin: 0 auto;
         }
         .jn-card {
-            display: flex; flex-direction: column; gap: 6px;
-            width: 100%;
-            background: #fff; border: 1px solid #DCE8DD; border-radius: 18px;
-            padding: 18px; cursor: pointer;
-            font: inherit; text-align: left;
+            display: block; width: 100%; color: inherit; text-decoration: none;
+            background: #fff; border: 1px solid var(--jn-line); border-radius: 22px;
             transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+            -webkit-tap-highlight-color: transparent;
         }
-        .jn-card:hover { border-color: var(--jn-green); box-shadow: 0 10px 30px rgba(6, 59, 36, 0.12); }
-        .jn-card:focus-visible { outline: 3px solid var(--jn-accent, #E2B93B); outline-offset: 2px; }
-        .jn-card--primary { background: var(--jn-green); border-color: var(--jn-green); color: #fff; }
-        .jn-card--primary:hover { background: var(--jn-green-dark); }
-        .jn-card--primary .jn-card--title, .jn-card--primary .jn-card--sub { color: #fff; }
-        .jn-card--title { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; color: var(--jn-text); min-height: 44px; }
-        .jn-card--sub { color: var(--jn-muted); font-size: 14px; line-height: 1.5; }
-        .jn-card--cta { margin-top: 6px; font-weight: 800; font-size: 14px; color: var(--jn-green-dark); display: inline-flex; align-items: center; gap: 6px; }
-        .jn-card--primary .jn-card--cta { color: var(--jn-gold); }
-        .jn-fineprint { color: var(--jn-muted); font-size: 12.5px; line-height: 1.55; padding: 0 4px; }
-        .jn-fineprint a { color: var(--jn-green-dark); font-weight: 700; }
+        .jn-card:hover { border-color: var(--jn-green); box-shadow: 0 12px 32px rgba(6, 59, 36, 0.12); }
+        .jn-card:active { transform: scale(.99); }
+        .jn-card:focus-visible { outline: 3px solid var(--jn-gold); outline-offset: 3px; }
+        .jn-ico {
+            flex: 0 0 auto; display: grid; place-items: center;
+            width: 46px; height: 46px; border-radius: 14px;
+            background: var(--jn-light); color: var(--jn-green);
+        }
+        /* New account: the main choice */
+        .jn-card--new { padding: 18px; box-shadow: 0 10px 28px rgba(6, 59, 36, 0.08); }
+        .jn-new__head { display: flex; align-items: center; gap: 12px; }
+        .jn-new__title { display: block; margin: 0; font-size: 18px; font-weight: 850; line-height: 1.25; }
+        .jn-new__sub { display: block; margin: 3px 0 0; color: var(--jn-muted); font-size: 14px; line-height: 1.45; }
+        .jn-perks { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+        .jn-perks li {
+            display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px;
+            border-radius: 999px; background: var(--jn-bg); border: 1px solid var(--jn-line);
+            font-size: 12.5px; font-weight: 700; color: var(--jn-text);
+        }
+        .jn-perks svg { color: var(--jn-green); }
+        .jn-cta {
+            margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 8px;
+            min-height: 52px; border-radius: 14px; background: var(--jn-green); color: #fff;
+            font-weight: 850; font-size: 16px; letter-spacing: .01em;
+        }
+        .jn-card--new:hover .jn-cta { background: var(--jn-green-dark); }
+        /* Returning member: one clear line */
+        .jn-card--login { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+        .jn-card--login .jn-ico { background: var(--jn-gold-soft); color: #9A7414; width: 42px; height: 42px; border-radius: 12px; }
+        .jn-login__text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+        .jn-login__ask { font-size: 13.5px; color: var(--jn-muted); font-weight: 600; }
+        .jn-login__go { font-size: 16px; font-weight: 850; color: var(--jn-green-dark); }
+        .jn-login__sub { font-size: 12.5px; color: var(--jn-muted); line-height: 1.4; }
+        .jn-chev {
+            flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px;
+            border-radius: 999px; background: var(--jn-light); color: var(--jn-green-dark);
+        }
+        .jn-fineprint { margin: 4px 0 0; color: var(--jn-muted); font-size: 12.5px; line-height: 1.55; padding: 0 4px; }
+        .jn-fineprint a { color: var(--jn-green-dark); font-weight: 800; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        @media (prefers-reduced-motion: reduce) { .jn-card { transition: none; } .jn-card:active { transform: none; } }
         @media (min-width: 760px) {
             body { display: grid; place-items: center; background: linear-gradient(180deg, #E7F2EA, var(--jn-bg)); }
             .jn-shell { width: min(480px, 92vw); height: auto; border-radius: 26px; overflow: hidden; background: var(--jn-bg); box-shadow: 0 24px 60px rgba(23, 61, 42, 0.18); padding: 8px 0 6px; }
@@ -102,43 +131,56 @@ require_once __DIR__ . '/includes/language.php';
     </style>
 </head>
 <body>
+<?php
+$jnH = static fn(string $key): string => htmlspecialchars(t($key), ENT_QUOTES, 'UTF-8');
+$jnCheck = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+$jnArrow = '<svg class="vy-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+?>
 <div class="jn-shell">
     <header class="jn-topbar">
         <a class="jn-brand" href="welcome.php">
             <img src="assets/images/brand/shield-source.png" alt="">VAYUMA TRIX
         </a>
-        <a class="jn-link" href="welcome.php"><?= htmlspecialchars(t('intro_back'), ENT_QUOTES, 'UTF-8') ?></a>
+        <a class="jn-link" href="welcome.php"><?= $jnH('intro_back') ?></a>
     </header>
 
     <section class="jn-hero" aria-labelledby="jn-title">
-        <span class="jn-hero--tag"><?= htmlspecialchars(t('join_tag'), ENT_QUOTES, 'UTF-8') ?></span>
+        <span class="jn-hero--tag"><?= $jnH('join_tag') ?></span>
         <h1 id="jn-title"><?= htmlspecialchars(t('join_title'), ENT_QUOTES, 'UTF-8') ?></h1>
         <p><?= htmlspecialchars(t('join_hero'), ENT_QUOTES, 'UTF-8') ?></p>
     </section>
 
-    <div class="jn-choices">
-        <a class="jn-card jn-card--primary" href="register.php">
-            <span class="jn-card--title">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
-                <?= htmlspecialchars(t('join_new_title'), ENT_QUOTES, 'UTF-8') ?>
+    <main class="jn-choices">
+        <a class="jn-card jn-card--new" href="register.php">
+            <span class="jn-new__head">
+                <span class="jn-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></span>
+                <span>
+                    <span class="jn-new__title"><?= $jnH('join_new_title') ?></span>
+                    <span class="jn-new__sub"><?= $jnH('join_new_sub') ?></span>
+                </span>
             </span>
-            <span class="jn-card--sub"><?= htmlspecialchars(t('join_new_sub'), ENT_QUOTES, 'UTF-8') ?></span>
-            <span class="jn-card--cta"><?= htmlspecialchars(t('join_new_cta'), ENT_QUOTES, 'UTF-8') ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            <ul class="jn-perks">
+                <li><?= $jnCheck ?><?= $jnH('join_perk_fast') ?></li>
+                <li><?= $jnCheck ?><?= $jnH('join_perk_docs') ?></li>
+                <li><?= $jnCheck ?><?= $jnH('join_perk_trial') ?></li>
+            </ul>
+            <span class="jn-cta"><?= htmlspecialchars(t('join_new_cta'), ENT_QUOTES, 'UTF-8') ?> <?= $jnArrow ?></span>
         </a>
 
-        <a class="jn-card" href="login.php">
-            <span class="jn-card--title">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
-                <?= htmlspecialchars(t('join_existing_title'), ENT_QUOTES, 'UTF-8') ?>
+        <a class="jn-card jn-card--login" href="login.php">
+            <span class="jn-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></span>
+            <span class="jn-login__text">
+                <span class="jn-login__ask"><?= $jnH('join_have_account') ?></span>
+                <span class="jn-login__go"><?= $jnH('join_proceed_login') ?></span>
+                <span class="jn-login__sub"><?= htmlspecialchars(t('join_existing_sub'), ENT_QUOTES, 'UTF-8') ?></span>
             </span>
-            <span class="jn-card--sub"><?= htmlspecialchars(t('join_existing_sub'), ENT_QUOTES, 'UTF-8') ?></span>
-            <span class="jn-card--cta"><?= htmlspecialchars(t('join_existing_cta'), ENT_QUOTES, 'UTF-8') ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            <span class="jn-chev"><?= $jnArrow ?></span>
         </a>
 
         <p class="jn-fineprint">
-            <?= htmlspecialchars(t('join_fineprint'), ENT_QUOTES, 'UTF-8') ?> <a href="subscription.php"><svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            <?= htmlspecialchars(t('join_fineprint'), ENT_QUOTES, 'UTF-8') ?> <a href="subscription.php"><?= $jnH('join_plans_link') ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </p>
-    </div>
+    </main>
 </div>
 </body>
 </html>

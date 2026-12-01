@@ -138,7 +138,8 @@ $language = (string)($data['language'] ?? $data['lang'] ?? 'en');
 $mode = $data['mode'] ?? 'general';
 if (!is_string($mode) || !in_array($mode, ['general','agri-pro'], true)) respond(400,['success'=>false,'error'=>'Invalid chat mode.']);
 
-if (!in_array($language, ['en', 'sw', 'sheng'], true)) {
+if ($language === 'sheng') $language = 'sw'; // retired option: read as Kiswahili
+if (!in_array($language, ['en', 'sw'], true)) {
     $language = 'en';
 }
 
@@ -203,7 +204,7 @@ if (!vayuma_reserve_ai_request($conn, (int)$_SESSION['user_id'])) respond(503,['
 // Use only the signed-in session role; never trust a role supplied by the client.
 $sessionRole = is_string($_SESSION['role'] ?? null) ? $_SESSION['role'] : '';
 require_once __DIR__ . '/includes/ai_navigation.php';
-$navigationLinks = vayuma_ai_navigation_links($question, $sessionRole, $language === 'sheng' ? 'sw' : $language);
+$navigationLinks = vayuma_ai_navigation_links($question, $sessionRole, $language);
 /* Phase 7 Milestone 7.2: role-aware server context for general questions.
    Farmers who shared farm details stay on the established farm-question path
    (unchanged); every other question gets the member's own permission-aware,

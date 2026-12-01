@@ -95,6 +95,9 @@ $stmt->close();
 
 require_once __DIR__ . '/includes/workspace_components.php';
 $buyerSummary = vayuma_buyer_summary($conn, $user_id);
+require_once __DIR__ . '/includes/role_dashboard.php';
+require_once __DIR__ . '/includes/components/ui_kit.php';
+$buyerUnread = vayuma_rd_unread($conn, $user_id);
 
 $mobileNav = true;
 require_once __DIR__ . '/includes/ui_simple.php';
@@ -107,14 +110,15 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <?php endif; ?>
 
     <div class="va-main--content">
-      <div class="va-section va-mb-4">
-        <div class="va-d-flex va-justify-between va-items-center">
-          <div>
-            <h1 class="va-section--title">Buyer Dashboard</h1>
-            <p class="va-section--sub"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= h($full_name) ?>. Find quality agricultural products through VAYUMA.</p>
-          </div>
-        </div>
-      </div>
+      <?= vayuma_rd_assets() ?>
+      <div class="vy-rd" data-rd-role="buyer">
+      <?= vayuma_rd_header([
+          'kicker' => vayuma_rd_t('k_buyer'),
+          'title' => vayuma_greeting() . ', ' . $full_name,
+          'sub' => vayuma_rd_t('sub_buyer'),
+          'unread' => $buyerUnread,
+          'quick' => vayuma_rd_quick('buyer'),
+      ]) ?>
 
       <?php
       echo render_subscription_banner($conn, $user_id);
@@ -122,164 +126,90 @@ require_once __DIR__ . '/includes/ui_simple.php';
       if ($vayumaActivation && !$vayumaActivation['all_done']) {
           echo vayuma_activation_checklist_render($vayumaActivation['steps']);
       }
-      vayuma_trial_reminders_sync($conn, (int)$user_id);
-      require_once __DIR__ . '/lib/role_intelligence.php';
-      echo vayuma_market_pulse_render($conn, (int)$user_id);
-      ?>
+      require_once __DIR__ . '/lib/next_steps.php';
+      echo vayuma_ns_render(vayuma_ns_steps($conn, (int)$user_id, 'buyer', [
+          'skip' => $vayumaActivation && !$vayumaActivation['all_done'] ? VAYUMA_NS_CHECKLIST_KEYS : [],
+          'current_page' => 'buyer_dashboard.php',
+      ]));
+      try { vayuma_trial_reminders_sync($conn, (int)$user_id); } catch (Throwable $e) { error_log('Buyer trial reminders skipped: ' . get_class($e)); }
 
-      <section class="dashboard-quick-links va-mb-6" aria-labelledby="buyer-quick-title">
-        <div><h2 id="buyer-quick-title">Quick access</h2><p>Open the tools you use most.</p></div>
-        <nav aria-label="Buyer quick access">
-          <a href="market_connect.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Marketplace</a>
-          <a href="my_orders.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg> My Orders</a>
-          <a href="deliveries.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg> Deliveries</a>
-          <a href="feature_access.php?feature=ai"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg> VAYUMA TRIX AI</a>
-          <a href="profile.php?return_to=buyer_dashboard.php"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg> Profile &amp; settings</a>
-        </nav>
-      </section>
-
-      <?php require_once __DIR__ . '/includes/components/ui_kit.php';
       echo vayuma_stat_grid([
-          ['icon' => 'marketplace', 'label' => 'Marketplace', 'value' => 'Browse', 'hint' => 'Agricultural products', 'href' => 'market_connect.php'],
           ['icon' => 'orders', 'label' => 'My Orders', 'value' => $buyerSummary['pending'] !== null ? (int)$buyerSummary['pending'] : null, 'hint' => 'Orders awaiting seller response', 'href' => 'my_orders.php', 'tone' => (int)($buyerSummary['pending'] ?? 0) > 0 ? 'warn' : ''],
           ['icon' => 'transport', 'label' => 'Deliveries', 'value' => $buyerSummary['deliveries'] !== null ? (int)$buyerSummary['deliveries'] : null, 'hint' => 'Accepted orders to receive; live tracking unavailable', 'href' => 'deliveries.php'],
-          ['icon' => 'money', 'label' => 'Payments', 'value' => 'Unavailable', 'hint' => 'Online payment processing is paused'],
           ['icon' => 'checkmark', 'label' => 'Saved Items', 'value' => $savedCount === null ? 'Unavailable' : (int)$savedCount, 'hint' => 'Recent saved listings shown (up to 6)', 'href' => '#buyer-saved-items'],
-      ], 'Buyer summary'); ?>
+          ['icon' => 'money', 'label' => 'Payments', 'value' => 'Unavailable', 'hint' => 'Online payment processing is paused'],
+      ], 'Buyer summary');
 
+      // Recent orders with status (buyer timeline). One card: a failure here never blanks the page.
+      $recentOrdersHtml = vayuma_rd_card('rd-recent-orders', vayuma_rd_t('sec_orders_t'), static function () use ($ordersAvailable, $recentOrders): string {
+          if (!$ordersAvailable) {
+              $body = '<p class="fw-errorbox" role="status">' . vayuma_rd_h(vayuma_rd_t('orders_unavailable')) . '</p>';
+          } elseif (empty($recentOrders)) {
+              $body = vayuma_rd_empty(vayuma_rd_t('sec_orders_et'), vayuma_rd_t('sec_orders_eb'), vayuma_rd_t('cta_market'), 'market_connect.php');
+          } else {
+              $body = vayuma_rd_list(array_map(static function (array $order): array {
+                  $status = (string)($order['status'] ?? '');
+                  return [
+                      'title' => vayuma_rd_t('order_n', (int)($order['id'] ?? 0)) . ((string)($order['produce_name'] ?? '') !== '' ? ' · ' . $order['produce_name'] : ''),
+                      'meta' => [
+                          trim(($order['quantity'] ?? '') . ' ' . ($order['unit'] ?? '')),
+                          'KSh ' . number_format((float)($order['total_amount'] ?? 0), 2),
+                          !empty($order['seller_name']) ? vayuma_rd_t('seller', $order['seller_name']) : '',
+                          $status === 'accepted' ? vayuma_rd_t('review_payment') : '',
+                      ],
+                      'href' => $status === 'accepted' ? 'payment.php?order_id=' . (int)($order['id'] ?? 0) : 'my_orders.php',
+                      'status' => $status,
+                      'date' => $order['created_at'] ?? null,
+                  ];
+              }, $recentOrders), vayuma_rd_t('sec_orders_t'));
+          }
+          return vayuma_rd_section('rd-recent-orders', vayuma_rd_t('sec_orders_t'), vayuma_rd_t('sec_orders_s'), $body, !empty($recentOrders) ? 'my_orders.php' : '');
+      });
+      echo vayuma_rd_group('rd-orders', vayuma_rd_t('grp_orders'), vayuma_rd_card_open_requests($conn, (int)$user_id)
+          . '<div class="vy-rd-slot" id="buyer-recent-orders">' . $recentOrdersHtml . '</div>');
 
-      <div class="va-section va-mb-6">
-        <h2 class="va-section--title">Agricultural Marketplace</h2>
-        <a href="market_connect.php" class="va-text-sm va-font-semibold va-text-primary va-mb-2" style="display:inline-block;">View all <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      <div class="va-d-grid va-gap-4 va-mb-6" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));">
-        <?php
-        $listingsSql = "
-            SELECT pl.id, pl.produce_name, pl.category, pl.image, pl.location,
-                   pl.quantity, pl.unit, pl.price_per_unit, u.full_name AS farmer_name
-            FROM produce_listings pl
-            LEFT JOIN users u ON pl.farmer_id = u.id
-            WHERE pl.status = 'available'
-            ORDER BY pl.created_at DESC
-            LIMIT 4";
-        try { $listingsResult = $conn->query($listingsSql); if (!$listingsResult) throw new RuntimeException('Listings query failed'); } catch (Throwable $e) { error_log('Buyer listings unavailable: '.$e->getMessage()); $listingsResult=false; }
-        $hasListings = false;
-        if ($listingsResult) {
-            while ($row = $listingsResult->fetch_assoc()) {
-                $hasListings = true;
-                ?>
-                <div class="va-card va-card--p va-mb-4">
-                  <?php if (!empty($row['image'])): ?>
-                    <img src="<?= h($row['image']) ?>" alt="<?= h($row['produce_name']) ?>" style="width:100%;height:140px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-3);background:#edf4ed;">
-                  <?php else: ?>
-                    <div style="width:100%;height:140px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);">
-                      <?php
-                      $cat = strtolower($row['category'] ?? '');
-                      echo strpos($cat, 'vegetable') !== false ? '🥬' : (strpos($cat, 'fruit') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-apple"/></svg>' : (strpos($cat, 'livestock') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-cattle"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>'));
-                      ?>
-                    </div>
-                  <?php endif; ?>
-                  <div class="va-font-semibold va-text-primary va-text-lg"><?= h($row['produce_name']) ?></div>
-                  <div class="va-text-muted va-text-sm"><?= h($row['quantity']) ?> <?= h($row['unit']) ?> · KSh <?= number_format((float)$row['price_per_unit'], 2) ?>/<?= h($row['unit']) ?></div>
-                  <a href="produce_details.php?id=<?= (int)$row['id'] ?>" class="va-btn va-btn--outline va-btn--sm va-w-full va-mt-3" aria-label="View <?= h($row['produce_name']) ?> details">View details</a>
-                </div>
-                <?php
-            }
-        }
-        if (!$hasListings): ?>
-            <div class="va-empty">
-              <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></div>
-              <div class="va-empty--title"><?= $listingsResult ? 'No produce available' : 'Produce listings unavailable' ?></div>
-              <div class="va-empty--desc"><?= $listingsResult ? 'No produce is currently available.' : 'Please try again later.' ?></div>
-              <a href="market_connect.php" class="va-btn va-btn--primary va-btn--sm">Open Market Connect</a>
-            </div>
-        <?php endif; ?>
-      </div>
+      // Saved produce (up to 6) with a CSRF-protected remove action.
+      $savedHtml = vayuma_rd_card('buyer-saved-items', vayuma_rd_t('sec_saved_t'), static function () use ($savedAvailable, $savedCount, $savedItems): string {
+          if (!$savedAvailable) {
+              $body = '<p class="fw-errorbox" role="status">' . vayuma_rd_h(vayuma_rd_t('saved_unavailable')) . '</p>';
+          } elseif ($savedCount < 1) {
+              $body = vayuma_rd_empty(vayuma_rd_t('sec_saved_et'), vayuma_rd_t('sec_saved_eb'), vayuma_rd_t('cta_market'), 'market_connect.php');
+          } else {
+              require_once __DIR__ . '/includes/csrf.php';
+              $body = '<ul class="vy-rd-list" aria-label="' . vayuma_rd_h(vayuma_rd_t('sec_saved_t')) . '">';
+              foreach ($savedItems as $saved) {
+                  $name = (string)($saved['produce_name'] ?? '');
+                  $body .= '<li class="vy-rd-item"><div class="vy-rd-item__body">'
+                      . '<a class="vy-rd-item__title" href="produce_details.php?id=' . (int)($saved['listing_id'] ?? 0) . '">' . vayuma_rd_h($name) . '</a>'
+                      . '<span class="vy-rd-item__meta">' . vayuma_rd_h(implode(' · ', array_filter([
+                          vayuma_rd_t('per_unit', number_format((float)($saved['price_per_unit'] ?? 0), 2), (string)($saved['unit'] ?? '')),
+                          (string)($saved['location'] ?? ''),
+                          !empty($saved['farmer_name']) ? vayuma_rd_t('farmer', $saved['farmer_name']) : '',
+                      ]))) . '</span></div><div class="vy-rd-item__side">'
+                      . '<form action="auth/toggle_saved_item.php" method="POST" onsubmit="return confirm(this.dataset.confirm)" data-confirm="' . vayuma_rd_h(vayuma_rd_t('remove_confirm')) . '">'
+                      . vayuma_csrf_field()
+                      . '<input type="hidden" name="produce_listing_id" value="' . (int)($saved['listing_id'] ?? 0) . '"><input type="hidden" name="action" value="remove">'
+                      . '<button type="submit" class="va-btn va-btn--outline va-btn--sm" aria-label="' . vayuma_rd_h(vayuma_rd_t('remove_label', $name)) . '">' . vayuma_rd_h(vayuma_rd_t('remove')) . '</button>'
+                      . '</form></div></li>';
+              }
+              $body .= '</ul>';
+          }
+          return vayuma_rd_section('buyer-saved-items', vayuma_rd_t('sec_saved_t'), vayuma_rd_t('sec_saved_s'), $body);
+      });
+      echo vayuma_rd_group('rd-saved-group', vayuma_rd_t('grp_saved'), $savedHtml);
 
-      <?php if (!$savedAvailable): ?><p role="status">Saved items are temporarily unavailable.</p><?php endif; ?>
-      <?php if ($savedCount > 0): ?>
-      <div class="va-section va-mb-6">
-        <h2 class="va-section--title" id="buyer-saved-items">Saved Items</h2>
-        <p class="va-text-muted va-text-sm">Your saved produce listings. Use View to open a listing.</p>
-      </div>
-      <div class="va-d-grid va-gap-4 va-mb-6" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));">
-        <?php foreach ($savedItems as $saved): ?>
-        <div class="va-card va-card--p va-mb-4">
-          <?php if (!empty($saved['image'])): ?>
-          <img src="<?= h($saved['image']) ?>" alt="<?= h($saved['produce_name']) ?>" style="width:100%;height:140px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-3);background:#edf4ed;">
-          <?php else: ?>
-          <div style="width:100%;height:140px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></div>
-          <?php endif; ?>
-          <div class="va-font-semibold va-text-primary va-text-lg"><?= h($saved['produce_name']) ?></div>
-          <div class="va-text-muted va-text-sm"><?= h($saved['quantity'] ?? '1') ?> <?= h($saved['unit']) ?> · KSh <?= number_format((float)$saved['price_per_unit'], 2) ?>/<?= h($saved['unit']) ?></div>
-          <form action="auth/toggle_saved_item.php" method="POST" style="display:inline;">
-            <?= vayuma_csrf_field() ?>
-            <input type="hidden" name="produce_listing_id" value="<?= (int)$saved['listing_id'] ?>">
-            <input type="hidden" name="action" value="remove">
-            <button type="submit" class="va-btn va-btn--outline va-btn--sm va-w-full va-mt-3" aria-label="Remove <?= h($saved['produce_name']) ?> from saved items" onclick="return confirm('Remove this saved item?')">Remove</button>
-          </form>
-          <a href="produce_details.php?id=<?= (int)$saved['listing_id'] ?>" class="va-btn va-btn--primary va-btn--sm va-w-full va-mt-2" aria-label="View <?= h($saved['produce_name']) ?> details">View details</a>
-        </div>
-        <?php endforeach; ?>
-      </div>
-      <?php endif; ?>
+      require_once __DIR__ . '/lib/role_intelligence.php';
+      $pulseHtml = vayuma_rd_card('rd-pulse', vayuma_rd_t('sec_ins_t'), static fn(): string => vayuma_market_pulse_render($conn, (int)$user_id));
+      echo vayuma_rd_group('rd-market', vayuma_rd_t('grp_market'), vayuma_rd_card_listings($conn) . $pulseHtml);
 
-      <div class="va-section va-mb-6">
-        <h2 class="va-section--title">Quick Actions</h2>
-      </div>
-      <div class="va-d-grid va-gap-3 va-mb-6" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
-        <a href="market_connect.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Browse Marketplace</a>
-        <a href="my_orders.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg> My Orders</a>
-        <a href="deliveries.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-transport"/></svg> View accepted orders</a>
-        <a href="buyer_profile.php?from=buyer_dashboard.php" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg> My Profile</a>
-        <a href="feature_access.php?feature=ai" class="va-btn va-btn--outline va-btn--sm va-w-full"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-ai"/></svg> Ask VAYUMA TRIX AI</a>
-      </div>
-
-      <!-- Recent Orders Timeline -->
-      <div class="va-mb-6">
-        <h2 class="va-section--title" id="buyer-recent-orders">Recent Orders</h2>
-        <p class="va-text-muted va-text-sm">Your order history and status timeline.</p>
-      </div>
-      <div class="va-card va-card--p va-mb-6">
-        <?php if (!$ordersAvailable): ?><p role="status">Recent orders are temporarily unavailable.</p>
-        <?php elseif (empty($recentOrders)): ?>
-        <div class="va-empty">
-          <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-orders"/></svg></div>
-          <div class="va-empty--title">No orders yet</div>
-          <div class="va-empty--desc">Browse Market Connect and request produce when you find something you need.</div>
-          <a href="market_connect.php" class="va-btn va-btn--primary va-btn--sm">Browse Marketplace</a>
-        </div>
-        <?php else: ?>
-        <div class="va-d-grid va-gap-4" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));">
-          <?php foreach ($recentOrders as $order): ?>
-          <div class="va-card va-card--p va-mb-4">
-            <div class="va-d-flex va-justify-between va-items-start va-mb-3">
-              <div>
-                <h3 class="va-text-lg va-font-bold va-text-primary va-mb-1">Order #<?= (int)$order['id'] ?></h3>
-                <div class="va-text-xs va-text-muted"><?= h($order['produce_name'] ?? 'Produce') ?></div>
-              </div>
-              <span class="va-badge va-badge--<?= $order['status'] === 'paid' ? 'active' : ($order['status'] === 'pending' ? 'warning' : ($order['status'] === 'completed' ? 'active' : 'danger')) ?>" style="font-size:var(--va-font-size-xs);"><?= h(ucfirst($order['status'])) ?></span>
-            </div>
-            <div class="va-text-muted va-text-sm va-mb-3">
-              <?= h($order['quantity']) ?> <?= h($order['unit']) ?> · KSh <?= number_format((float)$order['total_amount'], 2) ?>
-              <?php if (!empty($order['seller_name'])): ?> · Seller: <?= h($order['seller_name']) ?><?php endif; ?>
-            </div>
-            <div style="font-size:var(--va-font-size-xs);color:var(--va-text-muted);">
-              <?= h($order['created_at']) ?>
-            </div>
-            <?php if ($order['status'] === 'accepted'): ?>
-            <a href="payment.php?order_id=<?= (int)$order['id'] ?>" class="va-btn va-btn--primary va-btn--sm va-w-full va-mt-3">Review order payment</a>
-            <?php elseif ($order['status'] === 'paid'): ?>
-            <span class="va-btn va-btn--outline va-btn--sm va-w-full va-mt-3" style="cursor:default;">✓ Paid</span>
-            <?php elseif ($order['status'] === 'completed'): ?>
-            <span class="va-btn va-btn--outline va-btn--sm va-w-full va-mt-3" style="cursor:default;">✓ Completed</span>
-            <?php else: ?>
-            <span class="va-btn va-btn--outline va-btn--sm va-w-full va-mt-3" style="cursor:default;"><?= h(ucfirst((string)$order['status'])) ?></span>
-            <?php endif; ?>
-          </div>
-          <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
+      // .dashboard-quick-links: shared shortcut block (profile + AI) used by the dashboard shell tests.
+      echo '<div class="dashboard-quick-links vy-rd-tools">';
+      echo vayuma_rd_tools(array_merge(vayuma_role_quick_actions('buyer'), [
+          ['ai', vayuma_rd_t('tool_ai'), 'feature_access.php?feature=ai'],
+          ['profile', vayuma_rd_t('tool_settings'), 'profile.php?return_to=buyer_dashboard.php'],
+      ]), 'buyer-tools');
+      echo '</div>';
+      ?>
       </div>
     </div>
   </div>

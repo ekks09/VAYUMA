@@ -7,7 +7,7 @@
  *
  * Covers Nairobi dates and the strip, event and place validation against the
  * IEBC catalogue, place-name lookups (injected), the reading rules (wind over
- * 15 km/h is flagged), en/sw/sheng rendering and escaping, event/place CRUD
+ * 15 km/h is flagged), en/sw rendering and escaping, event/place CRUD
  * ownership through an in-memory connection (incl. the missing-table path),
  * the hourly normaliser, the migration, API guards and dashboard wiring.
  */
@@ -105,6 +105,12 @@ final class TdFakeConn {
                 'ward' => $v[4], 'latitude' => $v[5], 'longitude' => $v[6], 'coord_source' => $v[7], 'is_primary' => 0, 'sort_order' => $v[8]];
             return [null, 1];
         }
+        if (str_starts_with($sql, 'UPDATE user_weather_locations SET label=?')) {
+            $p = $this->places[$v[4]] ?? null;
+            if (!$p || $p['user_id'] !== $v[5]) return $none;
+            $this->places[$v[4]] = ['label' => $v[0], 'county' => $v[1], 'subcounty' => null, 'ward' => null, 'latitude' => $v[2], 'longitude' => $v[3]] + $p;
+            return [null, 1];
+        }
         if (str_starts_with($sql, 'SELECT id FROM user_weather_locations')) {
             $p = $this->places[$v[0]] ?? null;
             return [new TdFakeResult($p && $p['user_id'] === $v[1] ? [['id' => $p['id']]] : []), 0];
@@ -144,7 +150,7 @@ check('Monday strip starts on itself', vayuma_td_strip_dates('2026-11-30')[0] ==
 check('Sunday strip starts 6 days back', vayuma_td_strip_dates('2026-12-06')[0] === '2026-11-30');
 check('valid date check', vayuma_td_valid_date('2028-02-29') && !vayuma_td_valid_date('2026-02-29') && !vayuma_td_valid_date('2026-1-5') && !vayuma_td_valid_date(['x']));
 check('English and Kiswahili date labels', vayuma_td_date_label('2026-12-03', 'en') === 'Thu 3 Dec'
-    && vayuma_td_date_label('2026-12-03', 'sw', true) === 'Alhamisi, 3 Desemba' && vayuma_td_date_label('2026-12-03', 'sheng', true) === 'Alhamisi, 3 Desemba');
+    && vayuma_td_date_label('2026-12-03', 'sw', true) === 'Alhamisi, 3 Desemba');
 
 echo "\n== Part B: event validation ==\n";
 $today = '2026-11-30';
@@ -231,9 +237,8 @@ check('34° hot + 8° cold night both explained', $tone($hot, 'temp')['tone'] ==
     && str_contains(implode(' ', $tone($hot, 'temp')['lines']), 'Cold night'));
 check('missing numbers never throw', count(vayuma_td_reading([], null, $thr, 'en')) === 3);
 $sw = vayuma_td_reading($dry, ['wind_kmh' => 16], $thr, 'sw');
-$sh = vayuma_td_reading($dry, ['wind_kmh' => 16], $thr, 'sheng');
-check('Kiswahili and Sheng readings differ from English', $tone($sw, 'wind')['lines'][0] !== $tone($windy, 'wind')['lines'][0]
-    && $tone($sh, 'wind')['lines'][0] !== $tone($sw, 'wind')['lines'][0]);
+check('Kiswahili readings differ from English', $tone($sw, 'wind')['lines'][0] !== $tone($windy, 'wind')['lines'][0]);
+check('a stored Sheng preference reads in Kiswahili', $tone(vayuma_td_reading($dry, ['wind_kmh' => 16], $thr, 'sheng'), 'wind')['lines'][0] === $tone($sw, 'wind')['lines'][0]);
 check('rain total over three days', vayuma_td_rain3([['rain_mm' => 2], ['rain_mm' => 3.5], ['rain_mm' => null], ['rain_mm' => 9]]) === 5.5 && vayuma_td_rain3([]) === null);
 
 echo "\n== Part F: weather rendering ==\n";
@@ -269,10 +274,12 @@ $normals['wx'] = ['current' => ['temp_c' => null, 'condition' => 'unknown'], 'da
 $nh = vayuma_td_render_weather($normals);
 check('offline: seasonal normals render (no current reading) and ask for a refresh', str_contains($nh, 'Seasonal average') && str_contains($nh, 'data-needs-refresh="1"')
     && str_contains($nh, '25<span class="td-deg">°</span>'));
+check('offline normals are marked as an estimate (≈, "Typical high for …"), never "Rain · Now"', str_contains($nh, 'td-approx') && str_contains($nh, '≈')
+    && str_contains($nh, 'Typical high for') && !str_contains($nh, 'td-now__cond">Rain<'));
 $stale = $state;
 $stale['wx']['source'] = 'cached'; $stale['wx']['stale'] = true; $stale['wx']['fetched_at'] = '2026-11-29 18:00:00';
 check('stale cache names the day it was saved', str_contains(vayuma_td_render_weather($stale), 'Offline — last saved forecast from Sun 29 Nov 18:00'));
-foreach (['sw' => 'Jinsi ya kusoma', 'sheng' => 'Vile ya kusoma'] as $l => $needle) {
+foreach (['sw' => 'Jinsi ya kusoma'] as $l => $needle) {
     $s2 = $state; $s2['lang'] = $l;
     $h2 = vayuma_td_render_weather($s2);
     check("$l weather renders in $l", str_contains($h2, $needle) || !str_contains($h2, 'How to read this weather'));
@@ -303,7 +310,7 @@ check('guidance text stays server-side (not duplicated into JS strings)', !isset
 check('place chips: farm + add', str_contains($hub, 'data-td-loc="farm"') && str_contains($hub, 'data-td-loc-add'));
 check('places drawer: county list + IEBC sub-county/ward selects + optional GPS button', str_contains($hub, '<option value="Nyeri">Nyeri</option>')
     && str_contains($hub, 'data-td-subcounty disabled') && str_contains($hub, 'data-td-ward disabled') && str_contains($hub, 'data-td-gps'));
-foreach (['sw' => 'Ongeza tukio', 'sheng' => 'Ongeza event'] as $l => $needle) {
+foreach (['sw' => 'Ongeza tukio'] as $l => $needle) {
     $hs = $hubState; $hs['lang'] = $l; $hs['weather']['lang'] = $l;
     $hh = vayuma_td_render_hub($hs);
     check("$l hub renders localised dates and labels", str_contains($hh, $needle) && str_contains($hh, 'Alhamisi, 3 Desemba') && !str_contains($hh, '>Add event<'));
@@ -347,6 +354,19 @@ check('delete my place', vayuma_td_location_delete($db, 7, $a1['id'])['ok'] && c
 for ($i = 0; $i < VAYUMA_TD_MAX_LOCATIONS; $i++) vayuma_td_location_create($db, 9, $pd, ['lat' => -0.42, 'lon' => 36.95, 'source' => 'county']);
 check('place limit enforced', vayuma_td_location_create($db, 9, $pd, ['lat' => -0.42, 'lon' => 36.95, 'source' => 'county'])['error'] === 'limit');
 check('missing table: create says migrate', vayuma_td_location_create($missing, 7, $pd, ['lat' => 0, 'lon' => 37, 'source' => 'county'])['error'] === 'migrate');
+// "Use my current location": one tap, no name, saved automatically.
+$here = vayuma_td_here_input(['latitude' => '-0.42', 'longitude' => '36.95'], 'en');
+check('device location needs no name: label "My location", county derived', $here['ok'] && $here['data']['label'] === 'My location' && $here['data']['county'] === 'Nyeri' && $here['data']['ward'] === null);
+check('device location in Kiswahili is "Eneo langu"', vayuma_td_here_input(['latitude' => '-0.42', 'longitude' => '36.95'], 'sw')['data']['label'] === 'Eneo langu');
+check('device location outside Kenya is refused', vayuma_td_here_input(['latitude' => '51.5', 'longitude' => '-0.12'], 'en')['errors'] === ['latitude' => 'td_err_here_outside']);
+$h1 = vayuma_td_location_save_here($db, 9, $here['data']);
+check('device location saves even when the manual place limit is full', $h1['ok'] && $h1['updated'] === false && $db->places[$h1['id']]['coord_source'] === 'here');
+check('device location opens first (primary)', $db->places[$h1['id']]['is_primary'] === 1);
+$before = count($db->places);
+$h2 = vayuma_td_location_save_here($db, 9, ['lat' => -0.5, 'lon' => 37.0] + $here['data']);
+check('using it again updates the same place (one per member)', $h2['ok'] && $h2['updated'] === true && $h2['id'] === $h1['id'] && count($db->places) === $before && $db->places[$h1['id']]['latitude'] === -0.5);
+check('device location does not unlock extra manual places', vayuma_td_location_create($db, 9, $pd, ['lat' => -0.42, 'lon' => 36.95, 'source' => 'county'])['error'] === 'limit');
+check('missing table: device location says migrate', vayuma_td_location_save_here($missing, 7, $here['data'])['error'] === 'migrate');
 $client = vayuma_td_locations_client(['items' => [$farmItem]], 'en');
 check('client place list has no coordinates', !array_key_exists('point', $client[0]) && $client[0]['precision'] === 'county centre (approximate)');
 
@@ -354,15 +374,26 @@ echo "\n== Part J: hourly forecast normaliser ==\n";
 $hourly = ['time' => [], 'temperature_2m' => [], 'precipitation_probability' => [], 'precipitation' => [], 'weather_code' => [], 'wind_speed_10m' => []];
 for ($h = 0; $h < 30; $h++) {
     $hourly['time'][] = date('Y-m-d\TH:00', strtotime("2026-11-30 00:00 +$h hour"));
-    $hourly['temperature_2m'][] = 15 + $h % 10; $hourly['precipitation_probability'][] = 20; $hourly['precipitation'][] = 0; $hourly['weather_code'][] = 0; $hourly['wind_speed_10m'][] = 7;
+    $hourly['temperature_2m'][] = 15 + $h % 10; $hourly['precipitation_probability'][] = 20; $hourly['precipitation'][] = 0; $hourly['weather_code'][] = 0; $hourly['wind_speed_10m'][] = 7; $hourly['relative_humidity_2m'][] = 70;
 }
 $hrs = vayuma_fws_normalise_hours($hourly, '2026-11-30T09:15');
 check('hours start at the current hour', $hrs[0]['time'] === '2026-11-30T09:00');
 check('at most 24 hours kept', count($hrs) === 21 || count($hrs) === 24);
-check('hour shape', array_keys($hrs[0]) === ['time', 'temp_c', 'rain_prob', 'rain_mm', 'wind_kmh', 'condition']);
+check('hour shape', array_keys($hrs[0]) === ['time', 'temp_c', 'rain_prob', 'rain_mm', 'wind_kmh', 'condition', 'humidity_pct']);
 check('malformed hourly → []', vayuma_fws_normalise_hours(['time' => 'x'], null) === [] && vayuma_fws_normalise_hours(null, null) === []);
+// "Now" stays honest for cached forecasts (the "24° and Rain" report).
+$cachedWx = ['current' => ['temp_c' => 24, 'condition' => 'rain', 'observed_at' => '2026-11-30T06:00', 'humidity_pct' => 80, 'wind_kmh' => 5],
+    'hours' => [['time' => '2026-11-30T09:00', 'temp_c' => 19.5, 'rain_prob' => 10, 'rain_mm' => 0, 'wind_kmh' => 8, 'condition' => 'partly_cloudy', 'humidity_pct' => 61]]];
+$fresh = vayuma_fws_current_now($cachedWx, '2026-11-30 06:40');
+check('fresh current reading is kept', $fresh['current']['temp_c'] === 24 && $fresh['current']['condition'] === 'rain');
+$moved = vayuma_fws_current_now($cachedWx, '2026-11-30 09:20');
+check('old current reading is replaced by the model row for this hour', $moved['current']['temp_c'] === 19.5 && $moved['current']['condition'] === 'partly_cloudy'
+    && $moved['current']['humidity_pct'] === 61 && $moved['current']['observed_at'] === '2026-11-30T09:00');
+$gone = vayuma_fws_current_now($cachedWx, '2026-11-30 15:00');
+check('old reading with no hour row is cleared, never shown as now', $gone['current']['temp_c'] === null && $gone['current']['condition'] === 'unknown');
+check('seasonal normals never claim rain', vayuma_fws_current_now(['current' => ['temp_c' => null, 'observed_at' => null], 'hours' => []], '2026-11-30 09:00')['current']['temp_c'] === null);
 $fws = $src('lib/free_weather_service.php');
-check('Open-Meteo request asks for current, hourly and daily in Africa/Nairobi', str_contains($fws, "'hourly' => 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m'")
+check('Open-Meteo request asks for current, hourly and daily in Africa/Nairobi', str_contains($fws, "'hourly' => 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,relative_humidity_2m'")
     && str_contains($fws, "'timezone' => 'Africa/Nairobi'"));
 
 echo "\n== Part K: migration ==\n";
@@ -389,18 +420,18 @@ foreach (['api/calendar_events.php', 'api/weather_locations.php'] as $api) {
 }
 $hubSrc = $src('lib/today_hub.php');
 preg_match_all("/'([^']*\\b(?:FROM|INTO|UPDATE) user_(?:calendar_events|weather_locations)\\b[^']*)'/", $hubSrc, $sqls);
-check('every event/place query is scoped by user_id (' . count($sqls[1]) . ' statements)', count($sqls[1]) === 12
+check('every event/place query is scoped by user_id (' . count($sqls[1]) . ' statements)', count($sqls[1]) === 13
     && count(array_filter($sqls[1], static fn($q) => !str_contains($q, 'user_id'))) === 0);
 check('no browser GPS in the server markup by default (button only)', !str_contains($hubSrc, 'getCurrentPosition'));
 
 echo "\n== Part M: dictionary + front end + dashboard ==\n";
 $dict = vayuma_td_dict();
-check('en/sw/sheng present', isset($dict['en'], $dict['sw'], $dict['sheng']));
-check('same keys in all three languages', array_keys($dict['en']) == array_keys($dict['sw']) && array_keys($dict['en']) == array_keys($dict['sheng']));
+check('English and Kiswahili only (Sheng retired)', isset($dict['en'], $dict['sw']) && !isset($dict['sheng']) && count($dict) === 2);
+check('same keys in both languages', array_keys($dict['en']) == array_keys($dict['sw']));
 $ph = true;
 foreach ($dict['en'] as $k => $v) {
     preg_match_all('/%(?:%|[sd])/', $v, $e);
-    foreach (['sw', 'sheng'] as $l) { preg_match_all('/%(?:%|[sd])/', $dict[$l][$k], $o); if ($e[0] !== $o[0]) { $ph = false; echo "    $l:$k\n"; } }
+    foreach (['sw'] as $l) { preg_match_all('/%(?:%|[sd])/', $dict[$l][$k], $o); if ($e[0] !== $o[0]) { $ph = false; echo "    $l:$k\n"; } }
 }
 check('placeholders match across languages', $ph);
 check('every key used in PHP exists', (function () use ($hubSrc, $dict, $src) {

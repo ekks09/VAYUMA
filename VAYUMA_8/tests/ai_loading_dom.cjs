@@ -80,7 +80,8 @@ const tick=(ms=460)=>new Promise(r=>setTimeout(r,ms));
  assert.equal(btn.classList.contains('is-generating'),false);
 
  const js=fs.readFileSync(path.join(__dirname,'../vayuma/frontend/js/ai-chat.js'),'utf8');
- for(const lang of ['en','sw','sheng'])assert.match(js,new RegExp(`\\n    ${lang}: \\{\\n      connect: '`),`loading copy exists for ${lang}`);
+ for(const lang of ['en','sw'])assert.match(js,new RegExp(`\\n    ${lang}: \\{\\n      connect: '`),`loading copy exists for ${lang}`);
+ assert.doesNotMatch(js,/\bsheng\b/i,'Sheng is retired from the chat');
  const css=fs.readFileSync(path.join(__dirname,'../vayuma/frontend/css/ai-chat.css'),'utf8');
  assert.match(css,/prefers-reduced-motion[\s\S]*\.vy-loader-label/,'loader motion is removed under reduced motion');
  console.log('ai_loading_dom: all checks passed');

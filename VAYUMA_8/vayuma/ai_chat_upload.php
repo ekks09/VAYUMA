@@ -23,7 +23,7 @@ function upload_respond(int $status, array $data): void
     exit;
 }
 
-$sw = in_array((string)($_POST['language'] ?? ''), ['sw', 'sheng'], true);
+$sw = (string)($_POST['language'] ?? '') === 'sw';
 $msg = static fn(string $en, string $swText): string => $sw ? $swText : $en;
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {

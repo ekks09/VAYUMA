@@ -105,42 +105,6 @@
       filesMissing: 'Baadhi ya picha hazikupatikana tena na zimerukwa.',
       photoAlt: 'Picha yako', openPhoto: 'Fungua picha', closePhoto: 'Funga picha', dropHint: 'Achia picha hapa kuambatisha', chars: 'herufi',
       links: 'Viungo vya VAYUMA'
-    },
-    sheng: {
-      appName: 'VAYUMA TRIX AI', general: 'Kawaida',
-      openSettings: 'Settings: crop, mode na lugha', settings: 'Settings za chat', closeSettings: 'Funga settings',
-      cropFocus: 'Crop ya focus', cropNone: 'Hakuna crop special', cropOther: 'Andika crop ingine', cropUse: 'Tumia',
-      cropHint: 'Jina ya crop pekee ndio hutumwa kwa AI, na tu ikiwa imechaguliwa.',
-      mode: 'Mode', modeGeneral: 'Kawaida', modeAgri: 'Agri-Pro', lang: 'Lugha',
-      recent: 'Chats za juzi', emptyHistory: 'Hakuna chats zimesaviwa kwa session hii bado.', sessionNotice: 'Chats zinasaviwa kwa session hii pekee.',
-      saveError: 'Chat hii haikusaviwa kwa session hii.', deleteChat: 'Futa chat', historyError: 'Chats zilizosaviwa hazikuload.',
-      newChat: 'Chat mpya', back: 'Rudi dashboard', backPrev: 'Rudi ulipokuwa', close: 'Funga chat', open: 'Fungua VAYUMA TRIX AI',
-      welcomeTitle: 'Nikusaidie aje leo?',
-      welcome: 'Niaje! Uliza kuhusu crops, mifugo, soko ama account yako ya VAYUMA. Tuma picha ya jani, mdudu ama mnyama tucheki poa.',
-      chips: [
-        { icon: 'sprout', title: 'Panga planting yangu', sub: 'Kwa mvua zinakuja', prompt: 'Nisaidie kupanga nipande nini na lini kwa mvua zinakuja area yangu, na schedule simple ya step by step.' },
-        { icon: 'camera', title: 'Cheki picha ya crop', sub: 'Wadudu, magonjwa, upungufu', action: 'photo' },
-        { icon: 'layers', title: 'Improve udongo yangu', sub: 'Steps za bei poa', prompt: 'Naeza improve fertility ya udongo yangu aje kwa bei poa? Nipe steps naeza anza wiki hii.' },
-        { icon: 'tag', title: 'Pata bei poa', sub: 'Kuuza kwa VAYUMA', prompt: 'Naeza pata bei poa aje kwa mazao yangu, na nitumie VAYUMA aje kufikia buyers?' }
-      ],
-      placeholder: 'Uliza VAYUMA chochote…', placeholderPhotos: 'Uliza kuhusu picha (si lazima)…', inputLabel: 'Andika message kwa VAYUMA TRIX AI',
-      attach: 'Picha', attachAria: 'Attach picha kutoka camera ama gallery',
-      send: 'Tuma message', stop: 'Stop jibu',
-      caption: 'Maswali, picha na category ya account yako hutumwa kwa AI service ya nje. Confirm advice muhimu.',
-      captionShort: 'AI inaeza kosea. Confirm advice muhimu.',
-      thinking: 'Inafikiria…', looking: 'Inacheki picha yako…', lookingMany: 'Inacheki picha zako…', slow: 'Bado iko kazi — picha huchukua time kidogo.',
-      contextUsed: 'Jibu hii ilitumia nini',
-      error: 'Jibu haijapatikana. Jaribu tena.', timeout: 'Imechukua time mingi sana. Jaribu tena.',
-      offline: 'Uko offline saa hii. Swali na picha zako ziko safe — tuma ukirudi online.',
-      stopped: 'Jibu limestopiwa.', retry: 'Jaribu tena', regenerate: 'Jibu upya', copy: 'Copy', copied: 'Imecopy', copyError: 'Copy imefail',
-      jump: 'Mpya', remove: 'Toa picha', retryUpload: 'Upload tena', preparing: 'Inabana', uploading: 'Ina-upload', ready: 'Iko tayari', failed: 'Imefail',
-      tooMany: 'Unaweza attach picha 3 pekee kwa message moja.', badType: 'si picha inakubalika. Tumia JPEG, PNG ama WebP.',
-      tooLarge: 'Picha ni kubwa sana hata baada ya kubanwa (limit MB 4).',
-      waitUploads: 'Inamaliza ku-upload picha…', fixUploads: 'Toa ama upload tena picha zimefail.', uploadError: 'Upload imefail. Jaribu tena.',
-      visionUnavailable: 'Picha yako haikuweza kucheckiwa kwa server hii, so jibu hii ni ya text yako pekee. Eleza unaona nini upate advice poa.',
-      filesMissing: 'Picha zingine hazikupatikana na zimerukwa.',
-      photoAlt: 'Picha yako', openPhoto: 'Fungua picha', closePhoto: 'Funga picha', dropHint: 'Wachilia picha hapa', chars: 'herufi',
-      links: 'Links za VAYUMA'
     }
   };
 
@@ -181,23 +145,6 @@
         'Panda mvua zikishatulia na udongo wa juu ukiwa na unyevu.',
         'Weka rekodi rahisi ya pembejeo na gharama. Inarahisisha kupanga kila msimu.'
       ]
-    },
-    sheng: {
-      connect: 'Ina-connect na TRIX AI', photo: 'Inacheki picha yako', photos: 'Inacheki picha zako',
-      photoDetail: 'Inatafuta signs za wadudu na magonjwa', profile: 'Inasoma profile ya shamba yako',
-      weather: 'Inacheki weather ya area yako', soil: 'Inacheki records za udongo', crop: 'Ina-focus kwa {crop}',
-      agri: 'Inatumia guidance ya kilimo', think: 'Inafikiria poa', write: 'Inaandika jibu yako',
-      longer: 'Bado iko kazi', almost: 'Karibu inamaliza',
-      noteLonger: 'Jibu ya detail huchukua time kidogo.',
-      noteSlow: 'Inachukua time kuliko kawaida. Unaweza wait ama ubonyeze Stop.',
-      tipLabel: 'Ukingoja',
-      tips: [
-        'Cheki crop yako asubuhi mapema: wadudu huonekana fiti kabla jua ikali.',
-        'Spray tu wind ikiwa chini ya 15 km/h, dawa ishikane na crop yako.',
-        'Picha clear ya jani moja karibu, juu na chini, inasaidia diagnosis poa.',
-        'Panda mvua ikishasettle na udongo wa juu uko na unyevu.',
-        'Andika inputs na gharama zako. Inakusaidia kupanga kila msimu.'
-      ]
     }
   };
 
@@ -228,7 +175,7 @@
   if (!csrf) return;
   const page = document.querySelector('[data-ai-page]');
   const uiLang = (document.querySelector('meta[name="vayuma-ui-lang"]')?.content || document.documentElement.lang || 'en').toLowerCase();
-  let language = uiLang === 'sheng' ? 'sheng' : (uiLang.startsWith('sw') ? 'sw' : 'en');
+  let language = uiLang.startsWith('sw') ? 'sw' : 'en';
   const t = () => words[language];
   const media = q => !!(window.matchMedia && window.matchMedia(q).matches);
   const isTouch = () => media('(pointer: coarse)');
@@ -291,7 +238,7 @@
         </section>
         <section class="vy-sheet-section" aria-labelledby="vy-lang-label">
           <h3 id="vy-lang-label" data-text="lang"></h3>
-          <div class="vy-segment" role="group" aria-labelledby="vy-lang-label"><button type="button" data-lang="en">English</button><button type="button" data-lang="sw">Kiswahili</button><button type="button" data-lang="sheng">Sheng</button></div>
+          <div class="vy-segment" role="group" aria-labelledby="vy-lang-label"><button type="button" data-lang="en">English</button><button type="button" data-lang="sw">Kiswahili</button></div>
         </section>
         <section class="vy-sheet-section" aria-labelledby="vy-recent-label">
           <h3 id="vy-recent-label" data-text="recent"></h3>

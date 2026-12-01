@@ -58,6 +58,7 @@ try {
 /* ---------- which step are we on? ---------- */
 $validSteps = ['welcome', 'identity', 'location', 'baseline', 'review'];
 $step = (string)($_GET['step'] ?? '');
+if ($step === 'crop') $step = 'baseline'; // next-step deep link: the crop question lives on the baseline step (#add-crop)
 if (!in_array($step, $validSteps, true)) {
     if ($progress['review_done']) $step = 'welcome';
     elseif ($progress['current_step'] !== 'welcome' && (int)$progress['active_farm_id'] > 0) $step = $progress['current_step'];
@@ -200,6 +201,16 @@ $todayIso = date('Y-m-d');
     <?php if ($flash !== ''): ?><div class="fs-flash" role="alert"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
     <?php if ($step !== 'review' && ($farmErr = $err('farm'))): ?><div class="fs-flash" role="alert"><?= $h($farmErr) ?></div><?php endif; ?>
     <?php if ($saved): ?><div class="fs-saved" role="status">Saved <svg class="va-icon" width="12" height="12" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></div><?php endif; ?>
+
+    <?php
+    /* One-line next step. Inside the wizard only urgent work (waiting buyers,
+       weather clashes, overdue tasks) may interrupt; setup steps stay quiet. */
+    require_once __DIR__ . '/lib/next_steps.php';
+    echo vayuma_ns_render(vayuma_ns_steps($conn, $userId, 'farmer', [
+        'current_page' => 'farm_setup.php',
+        'skip' => $step === 'welcome' ? [] : vayuma_ns_snoozable_keys(),
+    ]), ['compact' => true]);
+    ?>
 
     <?php if ($step !== 'welcome'): ?>
     <nav class="fs-steps" aria-label="Setup progress">
@@ -464,7 +475,7 @@ $todayIso = date('Y-m-d');
             <script id="cropMap" type="application/json"><?= $cropMapJs ?></script>
             <script id="pickerStrings" type="application/json"><?= $pickerStrings ?></script>
 
-            <div class="fs-field">
+            <div class="fs-field" id="add-crop" style="scroll-margin-top: 90px;">
                 <label for="primary_crop"><?= $h(t('fs_main_label')) ?> <span class="fs-req">*</span></label>
                 <select id="primary_crop" name="primary_crop">
                     <option value=""><?= $h(t('fs_select')) ?></option>

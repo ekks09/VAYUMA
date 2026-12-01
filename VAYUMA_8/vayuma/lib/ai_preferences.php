@@ -10,7 +10,7 @@
 
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 
-const VAYUMA_AIP_LANGS = ['en', 'sw', 'sheng'];
+const VAYUMA_AIP_LANGS = ['en', 'sw'];
 const VAYUMA_AIP_FOCUS = ['pest_disease', 'spray_window', 'top_dressing', 'market_timing', 'water_stress'];
 const VAYUMA_AIP_CADENCE = ['on_trigger', 'daily', 'twice_daily'];
 
@@ -33,15 +33,16 @@ function vayuma_aip_dict(): array
 function vayuma_aip_lang(?string $lang = null): string
 {
     $lang = $lang ?? (string)($GLOBALS['current_language'] ?? ($_SESSION['vayuma_language'] ?? 'en'));
+    if ($lang === 'sheng') return 'sw'; // retired option: read as Kiswahili
     return in_array($lang, VAYUMA_AIP_LANGS, true) ? $lang : 'en';
 }
 
-/** Translate in a register (sheng → sw → en) and fill sprintf placeholders. */
+/** Translate (sw → en) and fill sprintf placeholders. */
 function vayuma_aip_tr(string $key, ?string $lang = null, ...$args): string
 {
     $lang = vayuma_aip_lang($lang);
     $dict = vayuma_aip_dict();
-    $text = $dict[$lang][$key] ?? ($lang === 'sheng' ? ($dict['sw'][$key] ?? null) : null) ?? $dict['en'][$key] ?? $key;
+    $text = $dict[$lang][$key] ?? $dict['en'][$key] ?? $key;
     if (!$args) return $text;
     try {
         return vsprintf($text, $args);
@@ -176,7 +177,7 @@ function vayuma_aip_load(mysqli $conn, int $userId): array
     return [
         'user_id' => $userId,
         'farm_id' => isset($row['farm_id']) && (int)$row['farm_id'] > 0 ? (int)$row['farm_id'] : null,
-        'preferred_lang' => in_array($lang, VAYUMA_AIP_LANGS, true) ? $lang : 'en',
+        'preferred_lang' => $lang === 'sheng' ? 'sw' : (in_array($lang, VAYUMA_AIP_LANGS, true) ? $lang : 'en'),
         'focus_areas' => vayuma_aip_focus_list($row['focus_areas_json'] ?? '[]'),
         'region_override' => isset(vayuma_aip_regions()['regions'][(string)($row['region_override'] ?? '')]) ? (string)$row['region_override'] : null,
         'county_override' => vayuma_aip_canonical_county($row['county_override'] ?? null),
