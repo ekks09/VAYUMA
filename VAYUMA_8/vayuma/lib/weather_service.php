@@ -68,6 +68,23 @@ function vayuma_weather_location($conn, array $farm): array
     return ['mode' => 'none', 'label' => $label, 'approximate' => true];
 }
 
+/**
+ * weather_cache is only a cache. If the table is missing or has an older,
+ * different shape (e.g. "Unknown column 'cache_key'"), every cache read or
+ * write is skipped for the rest of the request — the forecast is fetched live
+ * or shown as unavailable, but the page itself never fails. Logged once.
+ */
+function vayuma_weather_cache_off(?Throwable $error = null): bool
+{
+    static $off = false;
+    if ($error !== null && !$off) {
+        $off = true;
+        error_log('VAYUMA weather cache disabled for this request (MySQL ' . (int)$error->getCode() . '): '
+            . substr($error->getMessage(), 0, 160) . ' — recreate weather_cache from database/migrations/agronomy_intelligence_core.sql.');
+    }
+    return $off;
+}
+
 function vayuma_weather_cache_key(string $provider, float $lat, float $lon): string
 {
     // ~1 km grid: the same cached forecast serves nearby farms without
@@ -94,19 +111,27 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
     $key = vayuma_weather_cache_key($config['provider'], $lat, $lon);
     $payload = null;
     $fetchedAt = null;
-    $stmt = $conn->prepare('SELECT payload, fetched_at, stale_after_minutes FROM weather_cache WHERE cache_key=? LIMIT 1');
-    if ($stmt) {
-        $stmt->bind_param('s', $key);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        if ($row) {
-            $payload = json_decode((string)$row['payload'], true);
-            $fetchedAt = $row['fetched_at'];
-            $ageMinutes = (int)floor((time() - strtotime((string)$row['fetched_at'])) / 60);
-            if (is_array($payload) && $ageMinutes < (int)$row['stale_after_minutes']) {
-                return vayuma_weather_result('ok', $payload, $fetchedAt, $label, $approximate, $config);
+    $row = null;
+    if (!vayuma_weather_cache_off()) {
+        try {
+            $stmt = $conn->prepare('SELECT payload, fetched_at, stale_after_minutes FROM weather_cache WHERE cache_key=? LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('s', $key);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
             }
+        } catch (Throwable $e) {
+            vayuma_weather_cache_off($e);
+            $row = null;
+        }
+    }
+    if ($row) {
+        $payload = json_decode((string)$row['payload'], true);
+        $fetchedAt = $row['fetched_at'];
+        $ageMinutes = (int)floor((time() - strtotime((string)$row['fetched_at'])) / 60);
+        if (is_array($payload) && $ageMinutes < (int)$row['stale_after_minutes']) {
+            return vayuma_weather_result('ok', $payload, $fetchedAt, $label, $approximate, $config);
         }
     }
     if (!empty($options['cache_only'])) {
@@ -138,19 +163,31 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
     if ($data !== null) {
         $now = date('Y-m-d H:i:s');
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-        $store = $conn->prepare('INSERT INTO weather_cache (cache_key, provider, latitude, longitude, payload, timezone, fetched_at, stale_after_minutes, last_success_at) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload), timezone=VALUES(timezone), fetched_at=VALUES(fetched_at), last_success_at=VALUES(last_success_at), last_error=NULL, last_error_at=NULL');
-        if ($store) {
-            $tz = (string)($data['timezone'] ?? '');
-            $store->bind_param('ssddsssii', $key, $config['provider'], $lat, $lon, $json, $tz, $now, $config['stale_after_minutes'], $now);
-            $store->execute();
-            $store->close();
+        if (!vayuma_weather_cache_off()) {
+            try {
+                $store = $conn->prepare('INSERT INTO weather_cache (cache_key, provider, latitude, longitude, payload, timezone, fetched_at, stale_after_minutes, last_success_at) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload), timezone=VALUES(timezone), fetched_at=VALUES(fetched_at), last_success_at=VALUES(last_success_at), last_error=NULL, last_error_at=NULL');
+                if ($store) {
+                    $tz = (string)($data['timezone'] ?? '');
+                    $store->bind_param('ssddsssii', $key, $config['provider'], $lat, $lon, $json, $tz, $now, $config['stale_after_minutes'], $now);
+                    $store->execute();
+                    $store->close();
+                }
+            } catch (Throwable $e) {
+                vayuma_weather_cache_off($e);
+            }
         }
         return vayuma_weather_result('ok', $data, $now, $label, $approximate, $config);
     }
     // Failure: log, then serve stale data if any exists (clearly flagged).
     $errorAt = date('Y-m-d H:i:s');
-    $mark = $conn->prepare('UPDATE weather_cache SET last_error=?, last_error_at=? WHERE cache_key=?');
-    if ($mark) { $err = 'Upstream weather request failed.'; $mark->bind_param('sss', $err, $errorAt, $key); $mark->execute(); $mark->close(); }
+    if (!vayuma_weather_cache_off()) {
+        try {
+            $mark = $conn->prepare('UPDATE weather_cache SET last_error=?, last_error_at=? WHERE cache_key=?');
+            if ($mark) { $err = 'Upstream weather request failed.'; $mark->bind_param('sss', $err, $errorAt, $key); $mark->execute(); $mark->close(); }
+        } catch (Throwable $e) {
+            vayuma_weather_cache_off($e);
+        }
+    }
     error_log('VAYUMA weather: upstream request failed for grid ' . $key);
     if (is_array($payload)) return vayuma_weather_result('stale', $payload, $fetchedAt, $label, $approximate, $config);
     return ['status' => 'unavailable', 'current' => null, 'days' => [], 'fetched_at' => null, 'attribution' => $config['attribution'], 'label' => $label, 'approximate' => $approximate];
