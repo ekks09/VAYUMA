@@ -124,16 +124,27 @@ $dashWeather = null;
 $dashRecs = [];
 $unread = 0;
 if (!$dbFailed && $farmId > 0) {
-    $cal = vayuma_calendar_activities($conn, $userId, $farmId, null, null, null, null, date('Y-m-d', strtotime('-30 days')), date('Y-m-d', strtotime('+7 days')), 300) ?? [];
-    foreach ($cal as $a) {
-        $st = $a['effective_status'];
-        if ($st === 'overdue') $priorities['overdue'][] = $a;
-        elseif ($st === 'due_today') $priorities['due_today'][] = $a;
-        elseif ($st === 'due_soon' || ($st === 'scheduled' && $a['scheduled_date'] <= date('Y-m-d', strtotime('+7 days')))) $priorities['upcoming'][] = $a;
+    /* Each widget loads on its own: a missing or older table behind one card
+       (calendar, weather, notifications, recommendations) is logged and that
+       card shows its empty state — it never takes the whole dashboard down. */
+    try {
+        $cal = vayuma_calendar_activities($conn, $userId, $farmId, null, null, null, null, date('Y-m-d', strtotime('-30 days')), date('Y-m-d', strtotime('+7 days')), 300) ?? [];
+        foreach ($cal as $a) {
+            $st = $a['effective_status'];
+            if ($st === 'overdue') $priorities['overdue'][] = $a;
+            elseif ($st === 'due_today') $priorities['due_today'][] = $a;
+            elseif ($st === 'due_soon' || ($st === 'scheduled' && $a['scheduled_date'] <= date('Y-m-d', strtotime('+7 days')))) $priorities['upcoming'][] = $a;
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA dashboard calendar card skipped: ' . substr($e->getMessage(), 0, 160));
     }
     // Cache-only: the page never waits on the upstream provider. The agro
     // module refreshes itself asynchronously within a 3-second budget.
-    if ($selectedFarm) $dashWeather = vayuma_weather_for_farm($conn, $selectedFarm, ['cache_only' => true]);
+    try {
+        if ($selectedFarm) $dashWeather = vayuma_weather_for_farm($conn, $selectedFarm, ['cache_only' => true]);
+    } catch (Throwable $e) {
+        error_log('VAYUMA dashboard weather (cache) skipped: ' . substr($e->getMessage(), 0, 160));
+    }
     /* Nothing cached yet (e.g. right after farm setup): one live lookup with a
        strict 3-second budget so current farm weather shows on first visit.
        Later visits are served from the shared cache again. */
@@ -144,11 +155,19 @@ if (!$dbFailed && $farmId > 0) {
             error_log('VAYUMA dashboard weather lookup skipped: ' . get_class($e));
         }
     }
-    $unread = vayuma_notifications_unread_count($conn, $userId);
+    try {
+        $unread = vayuma_notifications_unread_count($conn, $userId);
+    } catch (Throwable $e) {
+        error_log('VAYUMA dashboard unread count skipped: ' . substr($e->getMessage(), 0, 160));
+    }
+    try {
         $recsStmt = $conn->prepare('SELECT id, title, body, suggested_action, basis, confidence FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 2');
-    if ($recsStmt) {
-        $recsStmt->bind_param('i', $userId); $recsStmt->execute();
-        $dashRecs = $recsStmt->get_result()->fetch_all(MYSQLI_ASSOC); $recsStmt->close();
+        if ($recsStmt) {
+            $recsStmt->bind_param('i', $userId); $recsStmt->execute();
+            $dashRecs = $recsStmt->get_result()->fetch_all(MYSQLI_ASSOC); $recsStmt->close();
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA dashboard recommendations card skipped: ' . substr($e->getMessage(), 0, 160));
     }
 }
 

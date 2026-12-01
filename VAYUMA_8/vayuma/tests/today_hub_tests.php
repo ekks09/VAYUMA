@@ -432,5 +432,22 @@ check('dashboard loads the hub CSS and JS', str_contains($dash, 'assets/css/toda
 check('legacy weather card kept (m-weather--v2, Rain outlook)', str_contains($dash, 'm-weather--v2') && str_contains($dash, 'Rain outlook, next three days'));
 check('legacy "Use farm weather instead" kept', str_contains($dash, 'weather_here=clear') && str_contains($dash, 'Use farm weather instead'));
 
+/* --- Weather cache with an older table shape never breaks a page --- */
+require_once $appRoot . '/lib/weather_service.php';
+$vyBadCacheDb = new class {
+    public int $calls = 0;
+    public function prepare($sql) { $this->calls++; throw new mysqli_sql_exception("Unknown column 'cache_key' in 'where clause'", 1054); }
+};
+$vyWx = null; $vyWxErr = null;
+try { $vyWx = vayuma_weather_forecast($vyBadCacheDb, -1.258345, 36.717584, 'Nairobi', false, ['cache_only' => true]); }
+catch (Throwable $e) { $vyWxErr = $e; }
+check('weather cache with an old table shape (1054) is a cache miss, not a fatal', $vyWxErr === null && is_array($vyWx) && ($vyWx['status'] ?? '') === 'unavailable');
+$vyCallsAfterFirst = $vyBadCacheDb->calls;
+try { vayuma_weather_forecast($vyBadCacheDb, -1.25, 36.71, 'Nairobi', false, ['cache_only' => true]); } catch (Throwable $e) { $vyWxErr = $e; }
+check('broken weather cache is skipped for the rest of the request (queried once)', $vyWxErr === null && $vyBadCacheDb->calls === $vyCallsAfterFirst);
+$vyDashSrc = $src('farmer_dashboard.php');
+check('dashboard cards load independently (calendar, weather, unread, recommendations guarded)',
+    substr_count($vyDashSrc, 'catch (Throwable $e)') >= 5 && str_contains($vyDashSrc, 'VAYUMA dashboard calendar card skipped') && str_contains($vyDashSrc, 'VAYUMA dashboard recommendations card skipped'));
+
 echo "\nResult: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
