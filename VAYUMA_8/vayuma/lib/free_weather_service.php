@@ -148,7 +148,7 @@ function vayuma_fws_fetch_live(float $lat, float $lon): ?array
 {
     if (!function_exists('curl_init')) return null;
     $query = http_build_query([
-        'latitude' => round($lat, 4), 'longitude' => round($lon, 4),
+        'latitude' => round($lat, 2), 'longitude' => round($lon, 2),
         'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
         'hourly' => 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,relative_humidity_2m',
         'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max',
