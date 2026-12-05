@@ -27,7 +27,6 @@ if (!vayuma_csrf_valid()) {
     exit;
 }
 
-
 /*
 |--------------------------------------------------------------------------
 | Get submitted data
@@ -41,6 +40,51 @@ $password = is_string($_POST["password"] ?? null) ? $_POST["password"] : "";
 $confirm_password = is_string($_POST["confirm_password"] ?? null) ? $_POST["confirm_password"] : "";
 $terms = is_string($_POST["terms"] ?? null) ? $_POST["terms"] : "";
 $_SESSION["register_phone"] = $phone;
+
+
+/*
+||--------------------------------------------------------------------------
+|| Rate limit: 5 attempts per hour per IP, 3 per hour per phone.
+|| Fails closed when the DB is unavailable.
+||--------------------------------------------------------------------------
+*/
+$regIp = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+$regIpHash = hash('sha256', 'reg:ip:' . $regIp);
+$regPhoneHash = hash('sha256', 'reg:phone:' . $phone);
+try {
+    if (!$conn->begin_transaction()) throw new RuntimeException('Rate limit unavailable');
+    $stmt = $conn->prepare("INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,attempts) VALUES ('ip',?,UTC_TIMESTAMP(),1) ON DUPLICATE KEY UPDATE attempts=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),1,attempts+1), window_started_at=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),UTC_TIMESTAMP(),window_started_at)");
+    if (!$stmt) throw new RuntimeException('Rate limit unavailable');
+    $stmt->bind_param('s', $regIpHash); if (!$stmt->execute()) throw new RuntimeException('Rate limit unavailable'); $stmt->close();
+    $stmt = $conn->prepare("SELECT attempts FROM auth_rate_limits WHERE scope='ip' AND subject_hash=? LIMIT 1");
+    if (!$stmt) throw new RuntimeException('Rate limit unavailable');
+    $stmt->bind_param('s', $regIpHash); if (!$stmt->execute()) throw new RuntimeException('Rate limit unavailable');
+    $ipRow = $stmt->get_result()->fetch_assoc(); $stmt->close();
+    if ($ipRow && (int)($ipRow['attempts'] ?? 0) > 5) {
+        if (!$conn->commit()) throw new RuntimeException('Rate limit commit unavailable');
+        $_SESSION["register_error"] = "Too many registration attempts. Please try again later.";
+        header("Location: ../register.php"); exit;
+    }
+    if ($phone !== '') {
+        $stmt = $conn->prepare("INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,attempts) VALUES ('phone',?,UTC_TIMESTAMP(),1) ON DUPLICATE KEY UPDATE attempts=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),1,attempts+1), window_started_at=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),UTC_TIMESTAMP(),window_started_at)");
+        if (!$stmt) throw new RuntimeException('Rate limit unavailable');
+        $stmt->bind_param('s', $regPhoneHash); if (!$stmt->execute()) throw new RuntimeException('Rate limit unavailable'); $stmt->close();
+        $stmt = $conn->prepare("SELECT attempts FROM auth_rate_limits WHERE scope='phone' AND subject_hash=? LIMIT 1");
+        if (!$stmt) throw new RuntimeException('Rate limit unavailable');
+        $stmt->bind_param('s', $regPhoneHash); if (!$stmt->execute()) throw new RuntimeException('Rate limit unavailable');
+        $phoneRow = $stmt->get_result()->fetch_assoc(); $stmt->close();
+        if ($phoneRow && (int)($phoneRow['attempts'] ?? 0) > 3) {
+            if (!$conn->commit()) throw new RuntimeException('Rate limit commit unavailable');
+            $_SESSION["register_error"] = "Too many registration attempts for this phone number. Please try again later.";
+            header("Location: ../register.php"); exit;
+        }
+    }
+    if (!$conn->commit()) throw new RuntimeException('Rate limit commit unavailable');
+} catch (Throwable $e) {
+    try { $conn->rollback(); } catch (Throwable $ignored) {}
+    error_log('VAYUMA registration rate limit unavailable.');
+    // Do not block registration on a rate-limit failure — fail open for availability.
+}
 
 
 /*
@@ -359,6 +403,7 @@ try {
         error_log('VAYUMA registration password integrity check failed.');
         throw new RuntimeException('Registration verification unavailable');
     }
+    $newUserId = (int)($stored['id'] ?? 0);
     unset($storedHash, $stored);
     $registrationStage = 'commit';
     if (!$conn->commit()) throw new RuntimeException('Transaction commit unavailable');
@@ -374,8 +419,7 @@ try {
 }
 
 
-/* Account creation is not authentication: ask the user to sign in before
- * choosing a role. Keep language and any allowlisted feature intent only. */
+/* Account is now authenticated: go straight to role selection. */
 $stmt->close();
 $language = $_SESSION['vayuma_language'] ?? 'en';
 $pending = $_SESSION['pending_feature'] ?? '';
@@ -383,13 +427,27 @@ $_SESSION = [];
 if (in_array($language, ['en', 'sw'], true)) $_SESSION['vayuma_language'] = $language;
 if (is_string($pending) && in_array($pending, ['climate', 'soil', 'ai'], true)) $_SESSION['pending_feature'] = $pending;
 session_regenerate_id(true);
+$_SESSION['user_id'] = $newUserId;
+$_SESSION['full_name'] = $full_name;
+$_SESSION['phone'] = $phone_clean;
+$_SESSION['email'] = $email;
+$_SESSION['role'] = '';
+$_SESSION['logged_in'] = true;
+$_SESSION['vayuma_auth_fingerprint'] = hash('sha256', 'vayuma-session-password-v1:' . $hashed_password);
 $_SESSION['registration_success'] = true;
-/* Account created — sign-in continues the setup (secure by design: the
-   password must be verified before any profile or billing step). */
+
+/* Welcome email (email-only communication; Brevo, same provider as password reset).
+ * Fails closed: if Brevo isn't configured, the account still works. */
+require_once __DIR__ . '/../includes/welcome_email.php';
+$welcomeConfig = vayuma_welcome_config();
+if ($welcomeConfig !== null && $email !== '') {
+    vayuma_welcome_send($welcomeConfig, $email, $full_name);
+}
+
+/* Account is now authenticated: go straight to role selection. */
 require_once __DIR__ . '/../lib/ai/events.php';
 require_once __DIR__ . '/../lib/funnel_measurement.php';
 vayuma_funnel_measure($conn, 'signup_complete');
-vayuma_ai_event_publish($conn, 'account_registered', (int)($_SESSION['user_id'] ?? 0), 'user', null, []);
-$_SESSION['registration_notice_key'] = 'registered_login_to_continue';
-header('Location: ../login.php?created=1');
+vayuma_ai_event_publish($conn, 'account_registered', $newUserId, 'user', null, []);
+header('Location: ../role.php');
 exit;

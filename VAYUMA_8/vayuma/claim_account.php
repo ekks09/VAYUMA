@@ -67,6 +67,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     if ($changed !== 1) throw new RuntimeException('Claim failed');
                     if (!$conn->commit()) throw new RuntimeException('Commit failed');
                     $transaction = false;
+                    /* Welcome email (email-only communication; Brevo). */
+                    require_once __DIR__ . '/includes/welcome_email.php';
+                    $welcomeConfig = vayuma_welcome_config();
+                    if ($welcomeConfig !== null && $emailValue !== '') {
+                        vayuma_welcome_send($welcomeConfig, $emailValue, $name);
+                    }
                     session_regenerate_id(true);
                     $_SESSION['claim_success'] = true;
                     header('Location: login.php'); exit;
