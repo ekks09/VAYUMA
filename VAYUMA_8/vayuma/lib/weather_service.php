@@ -277,18 +277,35 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
     // Cache miss or stale: one fresh request, single retry, strict timeouts.
     $data = null;
     $fetchError = false;
+    $httpStatus = 0;
+    $now = time();
+    $gridLat = round($lat, 2);
+    $gridLon = round($lon, 2);
+    // Cooldown: if a recent upstream failure (e.g. HTTP 429) occurred, serve
+    // stale cache / unavailable instead of hammering the provider.
+    $backoffKey = 'vy_weather_fail_until';
+    $failUntil = (session_status() === PHP_SESSION_ACTIVE)
+        ? (int)($_SESSION[$backoffKey] ?? 0) : 0;
+    $inCooldown = $failUntil > $now;
+    if ($inCooldown) {
+        $fetchError = true;
+        error_log('VAYUMA weather: in cooldown for grid ' . $key . ' until '
+            . date('Y-m-d H:i:s', $failUntil));
+    }
     for ($attempt = 0; $attempt < $attempts && $data === null; $attempt++) {
+        if ($inCooldown) break;
         if ($config['provider'] === 'mukoko') {
             $result = vayuma_weather_fetch_mukoko($lat, $lon, ['timeout' => $config['timeout'], 'connect_timeout' => $config['connect_timeout']]);
             if (!$result['error']) {
                 $data = vayuma_weather_mukoko_to_openmeteo($result['data']);
             } else {
                 $fetchError = true;
-                error_log('VAYUMA weather: Mukoko upstream request failed for grid ' . $key . ' (HTTP ' . ($result['status'] ?? 0) . ', errno ' . ($result['errno'] ?? 0) . ')');
+                $httpStatus = $result['status'] ?? 0;
+                error_log('VAYUMA weather: Mukoko upstream request failed for grid ' . $key . ' (HTTP ' . $httpStatus . ', errno ' . ($result['errno'] ?? 0) . ')');
             }
         } else {
             $query = http_build_query([
-                'latitude' => round($lat, 4), 'longitude' => round($lon, 4),
+                'latitude' => $gridLat, 'longitude' => $gridLon,
                 'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration',
                 'current' => 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m',
                 'timezone' => 'auto', 'forecast_days' => $config['forecast_days'],
@@ -300,15 +317,28 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
             ]);
             $body = curl_exec($ch);
             $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $httpStatus = $status;
             curl_close($ch);
             if (is_string($body) && $status === 200 && strlen($body) <= 1000000) {
                 $decoded = json_decode($body, true);
                 if (is_array($decoded) && isset($decoded['daily'])) $data = $decoded;
             } else {
                 $fetchError = true;
+                if ($status === 429) {
+                    // Rate limited: stop retrying, back off longer so repeated
+                    // dashboard/API calls do not hammer the provider.
+                    $attempts = $attempt;
+                    if (session_status() === PHP_SESSION_ACTIVE) {
+                        $_SESSION[$backoffKey] = $now + max(300, (int)($config['timeout'] ?? 12) * 5);
+                    }
+                    error_log('VAYUMA weather: rate limited (HTTP 429) for grid ' . $key);
+                }
                 error_log('VAYUMA weather: upstream request failed for grid ' . $key . ' (HTTP ' . $status . ', errno ' . curl_errno($ch) . ')');
             }
         }
+    }
+    if ($fetchError && session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION[$backoffKey] = $now + 300;
     }
     if ($fetchError && $data === null) {
         error_log('VAYUMA weather: all upstream fetch attempts failed for grid ' . $key);

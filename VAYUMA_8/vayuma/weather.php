@@ -150,9 +150,21 @@ function vayuma_weather_fetch_hourly(mysqli $conn, float $lat, float $lon, bool 
 {
     $error = false;
     $config = vayuma_weather_config();
+    $now = time();
+    // Cooldown: if a recent upstream failure (e.g. HTTP 429) occurred, do not
+    // fire another live request — serve the unavailable state instead.
+    $backoffKey = 'vy_weather_fail_until';
+    $failUntil = (session_status() === PHP_SESSION_ACTIVE)
+        ? (int)($_SESSION[$backoffKey] ?? 0) : 0;
+    if ($failUntil > $now) {
+        $error = true;
+        return [];
+    }
+    $gridLat = round($lat, 2);
+    $gridLon = round($lon, 2);
     $query = http_build_query([
-        'latitude' => round($lat, 4),
-        'longitude' => round($lon, 4),
+        'latitude' => $gridLat,
+        'longitude' => $gridLon,
         'hourly' => 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m',
         'timezone' => 'auto',
         'forecast_hours' => 24,
@@ -170,6 +182,12 @@ function vayuma_weather_fetch_hourly(mysqli $conn, float $lat, float $lon, bool 
     curl_close($ch);
     if (!is_string($body) || $status !== 200) {
         $error = true;
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION[$backoffKey] = $now + max(300, (int)($config['timeout'] ?? 12) * 5);
+        }
+        if ($status === 429) {
+            error_log('VAYUMA weather: rate limited (HTTP 429) for hourly grid ' . round($lat, 2) . ',' . round($lon, 2));
+        }
         return [];
     }
     $decoded = json_decode($body, true);
