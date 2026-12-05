@@ -460,6 +460,42 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div>
           <h1 class="va-text-xl va-font-semibold">Farm Calendar</h1>
           <p class="va-text-muted va-text-sm">Your farm plan in one place. Activities are calculated from verified agronomic rules and your own records — and you stay in control of every action.</p>
+        <!-- Season phase timeline (Phase 8) -->
+        <div class="vy-season-timeline" role="list" aria-label="Season phases">
+          <div class="vy-season-timeline__phase vy-season-timeline__phase--done" aria-label="Land preparation">
+            <span class="vy-season-timeline__dot"></span>
+            <span><?= $h(t('season_land_prep', 'Land prep')) ?></span>
+          </div>
+          <div class="vy-season-timeline__phase vy-season-timeline__phase--active" aria-label="Planting">
+            <span class="vy-season-timeline__dot"></span>
+            <span><?= $h(t('season_planting', 'Planting')) ?></span>
+          </div>
+          <div class="vy-season-timeline__phase" aria-label="Tending">
+            <span class="vy-season-timeline__dot"></span>
+            <span><?= $h(t('season_tending', 'Tending')) ?></span>
+          </div>
+          <div class="vy-season-timeline__phase" aria-label="Harvest">
+            <span class="vy-season-timeline__dot"></span>
+            <span><?= $h(t('season_harvest', 'Harvest')) ?></span>
+          </div>
+        </div>
+
+        <?php if ($selectedFarm && count($cropsByFarm[$selectedFarmId] ?? []) === 0): ?>
+        <div class="vy-empty vy-empty--compact" role="status" style="margin-top:12px;">
+          <span class="vy-empty--icon" aria-hidden="true">🌱</span>
+          <h2 class="vy-empty--title"><?= $h(t('season_no_crops', 'No crops with planting dates yet')) ?></h2>
+          <p class="vy-empty--body"><?= $h(t('season_no_crops_body', 'Add crops to see stage-based tasks.')) ?></p>
+        </div>
+        <?php endif; ?>
+
+        <?php if (!$selectedFarm): ?>
+        <div class="vy-empty vy-empty--compact" role="status" style="margin-top:12px;">
+          <span class="vy-empty--icon" aria-hidden="true">🌾</span>
+          <h2 class="vy-empty--title"><?= $h(t('season_select_farm', 'Select a farm')) ?></h2>
+          <p class="vy-empty--body"><?= $h(t('season_select_farm_body', 'Choose a farm from the sidebar to view its seasonal calendar.')) ?></p>
+        </div>
+        <?php endif; ?>
+
         </div>
         <details class="fc-bell">
           <summary class="va-btn va-btn--outline va-btn--sm" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>">

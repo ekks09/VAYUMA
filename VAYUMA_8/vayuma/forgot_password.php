@@ -125,6 +125,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
                 <div class="login-success" role="status"><?= $h($sw ? 'Ikiwa akaunti inayostahili inapatikana, utapokea kiungo kwa barua pepe ndani ya dakika chache. Kinatumika mara moja na kinaisha baada ya dakika 45. Angalia pia spam.' : 'If an eligible account exists, a reset link may arrive by email within a few minutes. It works once and expires after 45 minutes. Check your spam folder too.') ?></div>
             <?php elseif ($otpSent && $otpEmail !== ''): ?>
                 <div class="login-success" role="status"><?= sprintf($h($sw ? 'Ikiwa akaundi inayostahili inapatikana, utapokea nambari ya siri %d iliyootumwa kwa barua pepe yako. Inatumika mara moja na kinaisha baada ya dakika %d. Angalia pia spam.' : 'If an eligible account exists, a %d-digit verification code has been sent to your email. It works once and expires after %d minutes. Check your spam folder too.'), 6, ($otpConfig['ttl'] ?? 10)) ?></div>
+                <a href="verify_otp.php" class="btn btn--primary"><?= $h($sw ? 'Ingiza nambari ya siri' : 'Enter verification code') ?></a>
             <?php else: ?>
                 <?php if (!empty($formError)): ?><div class="login-error" role="alert"><?= $h($formError) ?></div><?php endif; ?>
                 <form method="post" action="forgot_password.php"><?= vayuma_csrf_field() ?>

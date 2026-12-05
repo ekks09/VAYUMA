@@ -18,6 +18,7 @@ if (strtolower(trim((string)($_SESSION["role"] ?? ""))) !== "farmer") {
 }
 
 require_once __DIR__ . "/config/db.php";
+require_once __DIR__ . "/lib/farm_location_service.php";
 
 $full_name = $_SESSION["full_name"] ?? "Farmer";
 $user_id = (int) $_SESSION["user_id"];
@@ -35,38 +36,16 @@ $profile = [
 ];
 $profileMessage = "";
 
-$profileStmt = $conn->prepare(
-    "SELECT county, sub_county, farm_location, farm_size, farm_size_unit,
-            soil_type, irrigation, main_crops, secondary_crop
-     FROM farmer_profiles
-     WHERE user_id = ?
-     LIMIT 1"
-);
-
-if ($profileStmt) {
-    $profileStmt->bind_param("i", $user_id);
-    if ($profileStmt->execute()) {
-        $profileResult = $profileStmt->get_result();
-        if ($profileResult && $profileResult->num_rows > 0) {
-            $profile = array_merge($profile, $profileResult->fetch_assoc());
-        } else {
-            $profileMessage = "Complete your farmer profile to personalise these estimates.";
-        }
-    } else {
-        $profileMessage = "Farm details could not be loaded. General suitability estimates are shown.";
-    }
-    $profileStmt->close();
-} else {
-    $profileMessage = "Farm details could not be loaded. General suitability estimates are shown.";
-}
-
-$county = trim((string)($profile["county"] ?? ""));
-$subCounty = trim((string)($profile["sub_county"] ?? ""));
-$farmLocation = trim((string)($profile["farm_location"] ?? ""));
+$location = vayuma_fls_farm_location_summary($conn, $user_id);
+$county = trim((string)($location['county'] ?? ''));
+$subCounty = trim((string)($location['sub_county'] ?? ''));
+$farmLocation = trim((string)($location['label'] ?? ''));
 $soil = strtolower(trim((string)($profile["soil_type"] ?? "")));
 $irrigation = strtolower(trim((string)($profile["irrigation"] ?? "")));
 $mainCrops = strtolower(trim((string)($profile["main_crops"] ?? "")));
 $secondaryCrop = strtolower(trim((string)($profile["secondary_crop"] ?? "")));
+
+if ($county === '') $profileMessage = "Complete your farmer profile to personalise these estimates.";
 
 function vayumaContainsAny(string $value, array $terms): bool {
     foreach ($terms as $term) {

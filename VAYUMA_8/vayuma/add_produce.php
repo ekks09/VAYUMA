@@ -3,6 +3,7 @@ session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/offline_sync.php';
 
 if (
     !isset($_SESSION["user_id"]) ||
@@ -145,10 +146,13 @@ if ($prefillCropId > 0) {
     <?php endif; ?>
 
     <div class="va-profile-card">
+        <?php vayuma_offline_banner('add_produce', 'auth/save_produce_listing.php'); ?>
 
         <form
             action="auth/save_produce_listing.php"
-            method="POST" enctype="multipart/form-data">
+            method="POST" enctype="multipart/form-data"
+            data-vy-offline="1"
+            data-vy-offline-title="Produce listing">
             <?= vayuma_csrf_field() ?>
 
             <div class="va-profile-form-group">
@@ -402,6 +406,7 @@ if ($prefillCropId > 0) {
 </main>
 
 <script src="assets/js/vayuma-language.js" defer></script>
+<?php vayuma_offline_script('add_produce'); ?>
 </body>
 
 </html>

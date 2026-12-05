@@ -1,0 +1,124 @@
+/* =====================================================================
+   VAYUMA — Phase 1 foundation: step indicator component
+   Markup: onboarding/step.php (Phase 2), any multi-step form
+   Tokens: assets/css/vayuma-tokens.css. Load AFTER brand-system.css.
+   Mobile-first: safe at 360px. No glass, solid cards only.
+   ===================================================================== */
+
+/* Stepper container: one question per screen. Vertical on phones, wraps on wide. */
+.vy-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 0 20px;
+  min-width: 0;
+}
+
+/* Individual step: dot + label + optional helper text. */
+.vy-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Done state: emerald dot, strikethrough label, muted helper. */
+.vy-step--done {
+  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.06);
+}
+.vy-step--done .vy-step__dot {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  box-shadow: 0 0 0 3px var(--accent-emerald-soft);
+}
+.vy-step--done .vy-step__label {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(156, 175, 164, 0.35);
+}
+.vy-step--done .vy-step__helper { color: var(--text-muted); }
+
+/* Active state: gold dot, gold border, bold label. */
+.vy-step--active {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.06);
+}
+.vy-step--active .vy-step__dot {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 3px var(--accent-gold-soft);
+}
+.vy-step--active .vy-step__label {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+.vy-step--active .vy-step__helper { color: var(--text-secondary); }
+
+/* Todo state: muted dot, muted label. */
+.vy-step--todo {
+  border-color: var(--edge);
+  background: var(--bg-surface-sunken);
+}
+.vy-step--todo .vy-step__dot {
+  background: var(--bg-surface-elevated);
+  border-color: var(--edge-strong);
+}
+.vy-step--todo .vy-step__label { color: var(--text-secondary); }
+.vy-step--todo .vy-step__helper { color: var(--text-muted); }
+
+/* The dot circle. */
+.vy-step__dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--edge);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+/* Step text block. */
+.vy-step__text { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; }
+.vy-step__label {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.vy-step__helper {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Optional connector line between steps (vertical steppers). */
+.vy-stepper .vy-step + .vy-step {
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+  margin-top: 8px;
+}
+.vy-stepper .vy-step--done + .vy-step { border-top-color: rgba(16, 185, 129, 0.2); }
+.vy-stepper .vy-step--active + .vy-step { border-top-color: rgba(245, 158, 11, 0.3); }
+
+@media (max-width: 420px) {
+  .vy-step { padding: 10px 12px; min-height: 40px; }
+  .vy-step__label { font-size: 0.8125rem; }
+  .vy-step__helper { font-size: 0.75rem; }
+}

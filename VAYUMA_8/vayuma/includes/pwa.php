@@ -70,8 +70,19 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <script src="frontend/js/dashboard-sidebar-icons.js?v=3" defer></script>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=4">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=8">
+<link rel="stylesheet" href="assets/css/components-steps.css?v=phase-1">
+<link rel="stylesheet" href="assets/css/components-crops.css?v=phase-1">
+<link rel="stylesheet" href="assets/css/components-empty.css?v=phase-1">
+<link rel="stylesheet" href="assets/css/components-map.css?v=phase-4">
+<link rel="stylesheet" href="assets/css/components-ratings.css?v=phase-4">
+<link rel="stylesheet" href="assets/css/components-offline.css?v=phase-5">
+<link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
+<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-1">
+<link rel="stylesheet" href="assets/css/components-subscribe.css?v=subscribe-1">
 <script src="assets/js/vayuma-motion.js?v=1" defer></script>
 <script src="frontend/js/page-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="assets/css/components-next-steps.css?v=next-steps-1">
+<script src="assets/js/next-steps.js?v=1" defer></script>
 <?php
 // The launcher is available to signed-in accounts. The full AI page mounts its own instance.
 if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'ai_advisor.php'):

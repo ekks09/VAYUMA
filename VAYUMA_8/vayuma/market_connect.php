@@ -39,9 +39,11 @@ $sql = "
         pl.id, pl.farmer_id, pl.produce_name, pl.category, pl.quantity,
         pl.unit, pl.price_per_unit, pl.location, pl.harvest_date,
         pl.description, pl.image, pl.status, pl.created_at,
-        u.full_name AS farmer_name
+        u.full_name AS farmer_name,
+        sp.verification_status AS farmer_verification
     FROM produce_listings pl
     LEFT JOIN users u ON pl.farmer_id = u.id
+    LEFT JOIN stakeholder_profiles sp ON sp.user_id = pl.farmer_id
     WHERE pl.status = 'available'
 ";
 $params = [];
@@ -304,6 +306,13 @@ $navLinks = [
                 <div style="grid-column:1/-1;">
                   <div class="va-text-xs va-text-muted">Farmer</div>
                   <div class="va-font-semibold va-text-sm"><?= vayuma_market_h($product['farmer_name'] ?? 'VAYUMA Farmer') ?></div>
+                <?php
+                  $mktTrust = (string)($product['farmer_verification'] ?? 'unverified');
+                  $mktTrustLabel = $mktTrust === 'verified' ? 'Verified' : ($mktTrust === 'pending' ? 'Verification pending' : 'Verification not started');
+                  $trust_status = $mktTrust;
+                  $trust_label = $mktTrustLabel;
+                  require __DIR__ . '/includes/trust_badge.php';
+                ?>
                 </div>
               </div>
               <a href="produce_details.php?id=<?= (int)$product['id'] ?>" class="va-btn va-btn--primary va-btn--sm va-w-full va-mt-3">View Produce</a>

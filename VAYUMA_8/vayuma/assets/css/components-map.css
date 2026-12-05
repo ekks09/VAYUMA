@@ -1,0 +1,132 @@
+/* =====================================================================
+   VAYUMA — Phase 4: marketplace map component
+   Markup: market_map.php
+   Tokens: assets/css/vayuma-tokens.css. Load AFTER brand-system.css.
+   Mobile-first: safe at 360px. Solid cards, no glass on in-flow.
+   ===================================================================== */
+
+/* Map viewport: CSS-only placeholder, no JS map library. */
+.vy-map-viewport {
+  position: relative;
+  min-height: 320px;
+  border-radius: var(--radius-outer);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  background: var(--bg-surface);
+  overflow: hidden;
+  margin: 0 0 16px;
+}
+
+/* County grid "map": each county is a tappable card. */
+.vy-county-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  height: 100%;
+}
+.vy-county-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.vy-county-card:hover {
+  border-color: var(--accent-emerald);
+  background: var(--bg-surface);
+}
+.vy-county-card:focus-visible {
+  outline: 3px solid var(--accent-emerald);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.vy-county-card--active {
+  border-color: var(--accent-gold);
+  background: rgba(245, 158, 11, 0.14);
+}
+.vy-county-card__count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-surface-sunken);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--edge);
+}
+
+/* Map controls: county + sub-county + ward filters. */
+.vy-map-controls {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin: 0 0 16px;
+  min-width: 0;
+}
+.vy-map-control {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.vy-map-control label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.vy-map-control select,
+.vy-map-control input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  box-sizing: border-box;
+}
+.vy-map-control select:focus,
+.vy-map-control input:focus {
+  outline: 3px solid var(--accent-emerald);
+  outline-offset: 2px;
+  border-color: var(--accent-emerald);
+}
+
+/* Map results header. */
+.vy-map-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.vy-map-results-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.vy-map-results-head p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 420px) {
+  .vy-map-viewport { min-height: 260px; }
+  .vy-county-card { min-height: 40px; padding: 6px 10px; font-size: 0.8125rem; }
+  .vy-map-control select, .vy-map-control input { min-height: 40px; }
+}

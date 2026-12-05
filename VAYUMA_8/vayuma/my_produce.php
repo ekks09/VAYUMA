@@ -26,6 +26,20 @@ $farmer_id =
 
 $full_name =
     $_SESSION["full_name"] ?? "Farmer";
+
+/* Farmer verification status for trust badge on listings. */
+$myVerifyStatus = null;
+try {
+    $vStmt = $conn->prepare('SELECT verification_status FROM stakeholder_profiles WHERE user_id=? LIMIT 1');
+    if ($vStmt) {
+        $vStmt->bind_param('i', $farmer_id);
+        $vStmt->execute();
+        $vRow = $vStmt->get_result()->fetch_assoc();
+        $vStmt->close();
+        $myVerifyStatus = $vRow['verification_status'] ?? null;
+    }
+} catch (Throwable $e) { $myVerifyStatus = null; }
+
 $listingSuccess = !empty($_SESSION['produce_listing_success']);
 $listingNotice = (string)($_SESSION['produce_listing_notice'] ?? '');
 unset($_SESSION['produce_listing_success'], $_SESSION['produce_listing_notice']);
@@ -197,7 +211,13 @@ $result =
                 ); ?>
 
             </h3>
-
+            <?php
+            $myTrustStatus = $myVerifyStatus ?? 'unverified';
+            $myTrustLabel = $myVerifyStatus === 'verified' ? 'Verified' : ($myVerifyStatus === 'pending' ? 'Verification pending' : 'Verification not started');
+            $trust_status = $myTrustStatus;
+            $trust_label = $myTrustLabel;
+            require __DIR__ . '/includes/trust_badge.php';
+            ?>
 
             <div class="category">
 

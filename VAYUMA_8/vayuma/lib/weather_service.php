@@ -11,11 +11,18 @@
 
 function vayuma_weather_config(): array
 {
+    $provider = getenv('VAYUMA_WEATHER_PROVIDER');
+    $provider = $provider !== false && $provider !== '' ? (string)$provider : 'open-meteo';
     return [
-        'provider' => 'open-meteo',
+        'provider' => $provider,
+        'mukoko_url' => 'https://weather-api.mukoko.com',
         'forecast_url' => 'https://api.open-meteo.com/v1/forecast',
-        'attribution' => 'Weather: Open-Meteo model estimates (open-meteo.com) — not field observations.',
-        'licence_note' => 'Commercial use of Open-Meteo requires an appropriate licence or paid plan before production reliance.',
+        'attribution' => $provider === 'mukoko'
+            ? 'Weather: Mukoko Weather (weather.mukoko.com) — Africa-weighted model blend (ECMWF, NOAA GFS, DWD ICON, UK Met Office).'
+            : 'Weather: Open-Meteo model estimates (open-meteo.com) — not field observations.',
+        'licence_note' => $provider === 'mukoko'
+            ? 'Forecasts from ECMWF, NOAA, DWD, ECCC, Météo-France, UK Met Office, CMA and JMA via Open-Meteo (CC BY 4.0), blended and served by Mukoko Weather. Credit mukoko weather when displaying data.'
+            : 'Commercial use of Open-Meteo requires an appropriate licence or paid plan before production reliance.',
         'stale_after_minutes' => 180,
         'connect_timeout' => 5,
         'timeout' => 12,
@@ -92,6 +99,135 @@ function vayuma_weather_cache_key(string $provider, float $lat, float $lon): str
     return $provider . ':' . md5(round($lat, 2) . ',' . round($lon, 2));
 }
 
+/** Fetch live forecast from Mukoko Weather (Africa-optimised, no API key).
+ * Returns ['error'=>false, 'data'=>array] on success, ['error'=>true, ...] on failure.
+ * Mukoko payload shape: { current: {temp, humidity, windSpeed, ...},
+ *   daily: [{date, high, low, precipitationProbability, ...}], attribution, ... }
+ * Fields Mukoko does not provide (rain_mm, wind_max, et0) are normalised to null. */
+function vayuma_weather_fetch_mukoko(float $lat, float $lon, array $options = []): array
+{
+    $config = vayuma_weather_config();
+    $timeout = max(1, (int)($options['timeout'] ?? $config['timeout']));
+    $connectTimeout = min($config['connect_timeout'], max(1, $timeout - 1));
+
+    $query = http_build_query([
+        'latitude' => round($lat, 4),
+        'longitude' => round($lon, 4),
+    ]);
+
+    $ch = curl_init($config['mukoko_url'] . '/v1/weather?' . $query);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => $connectTimeout,
+        CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'User-Agent: VAYUMA/1.0'],
+    ]);
+    $body = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $errno = (int)curl_errno($ch);
+    curl_close($ch);
+
+    if ($errno !== 0 || !is_string($body) || $status !== 200) {
+        return ['error' => true, 'status' => $status, 'errno' => $errno];
+    }
+    $decoded = json_decode($body, true);
+    if (!is_array($decoded)) {
+        return ['error' => true, 'status' => $status];
+    }
+    return ['error' => false, 'data' => $decoded];
+}
+
+/** Normalise a Mukoko Weather payload into Open-Meteo-compatible shape so the
+ * existing vayuma_weather_result() can assemble the VAYUMA day-list. Missing
+ * Mukoko fields (rain mm, wind max, ET₀) become null. */
+function vayuma_weather_mukoko_to_openmeteo(array $data): array
+{
+    $current = $data['current'] ?? [];
+    $daily = $data['daily'] ?? [];
+    $dates = array_map(fn($d) => (string)($d['date'] ?? ''), $daily);
+
+    $highs = [];
+    $lows = [];
+    $rainProb = [];
+    foreach ($daily as $day) {
+        $highs[] = isset($day['high']) && is_numeric($day['high']) ? (float)$day['high'] : null;
+        $lows[] = isset($day['low']) && is_numeric($day['low']) ? (float)$day['low'] : null;
+        $rainProb[] = isset($day['precipitationProbability']) && is_numeric($day['precipitationProbability']) ? (float)$day['precipitationProbability'] : null;
+    }
+
+    return [
+        'current' => [
+            'temperature_2m' => isset($current['temp']) && is_numeric($current['temp']) ? (float)$current['temp'] : null,
+            'relative_humidity_2m' => isset($current['humidity']) && is_numeric($current['humidity']) ? (float)$current['humidity'] : null,
+            'wind_speed_10m' => isset($current['windSpeed']) && is_numeric($current['windSpeed']) ? (float)$current['windSpeed'] : null,
+        ],
+        'daily' => [
+            'time' => $dates,
+            'temperature_2m_max' => $highs,
+            'temperature_2m_min' => $lows,
+            'precipitation_sum' => array_fill(0, count($daily), null),
+            'precipitation_probability_max' => $rainProb,
+            'wind_speed_10m_max' => array_fill(0, count($daily), null),
+            'et0_fao_evapotranspiration' => array_fill(0, count($daily), null),
+        ],
+        'timezone' => 'Africa/Nairobi',
+        'attribution' => $data['attribution'] ?? 'Mukoko Weather',
+    ];
+}
+
+/** Search place names via Mukoko (free, no key). Returns array of results or []. */
+function vayuma_weather_search_places(string $query): array
+{
+    if (trim($query) === '') {
+        return [];
+    }
+    $config = vayuma_weather_config();
+    $url = $config['mukoko_url'] . '/v1/search?' . http_build_query(['q' => $query]);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 10,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'User-Agent: VAYUMA/1.0'],
+    ]);
+    $body = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($status !== 200 || !is_string($body)) {
+        return [];
+    }
+    $decoded = json_decode($body, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+/** Reverse-geocode coordinates to a place name via Mukoko. */
+function vayuma_weather_geo_lookup(float $lat, float $lon): ?array
+{
+    $config = vayuma_weather_config();
+    $url = $config['mukoko_url'] . '/v1/geo?' . http_build_query(['lat' => round($lat, 4), 'lon' => round($lon, 4)]);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 10,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'User-Agent: VAYUMA/1.0'],
+    ]);
+    $body = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($status !== 200 || !is_string($body)) {
+        return null;
+    }
+    $decoded = json_decode($body, true);
+    return is_array($decoded) ? $decoded : null;
+}
+
 /** Fetch (or reuse cached) forecast for coordinates. Returns:
  * ['status'=>'ok'|'stale'|'unavailable', 'current'=>?array, 'days'=>array,
  *  'fetched_at'=>?string, 'attribution'=>string, 'approximate_location'=>bool, 'label'=>?string]
@@ -139,26 +275,43 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
         return ['status' => 'unavailable', 'current' => null, 'days' => [], 'fetched_at' => null, 'attribution' => $config['attribution'], 'label' => $label, 'approximate' => $approximate, 'cache_miss' => true];
     }
     // Cache miss or stale: one fresh request, single retry, strict timeouts.
-    $query = http_build_query([
-        'latitude' => round($lat, 4), 'longitude' => round($lon, 4),
-        'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration',
-        'current' => 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m',
-        'timezone' => 'auto', 'forecast_days' => $config['forecast_days'],
-    ]);
     $data = null;
+    $fetchError = false;
     for ($attempt = 0; $attempt < $attempts && $data === null; $attempt++) {
-        $ch = curl_init($config['forecast_url'] . '?' . $query);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => $config['connect_timeout'],
-            CURLOPT_TIMEOUT => $config['timeout'], CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        if (is_string($body) && $status === 200 && strlen($body) <= 1000000) {
-            $decoded = json_decode($body, true);
-            if (is_array($decoded) && isset($decoded['daily'])) $data = $decoded;
+        if ($config['provider'] === 'mukoko') {
+            $result = vayuma_weather_fetch_mukoko($lat, $lon, ['timeout' => $config['timeout'], 'connect_timeout' => $config['connect_timeout']]);
+            if (!$result['error']) {
+                $data = vayuma_weather_mukoko_to_openmeteo($result['data']);
+            } else {
+                $fetchError = true;
+                error_log('VAYUMA weather: Mukoko upstream request failed for grid ' . $key . ' (HTTP ' . ($result['status'] ?? 0) . ', errno ' . ($result['errno'] ?? 0) . ')');
+            }
+        } else {
+            $query = http_build_query([
+                'latitude' => round($lat, 4), 'longitude' => round($lon, 4),
+                'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration',
+                'current' => 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m',
+                'timezone' => 'auto', 'forecast_days' => $config['forecast_days'],
+            ]);
+            $ch = curl_init($config['forecast_url'] . '?' . $query);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => $config['connect_timeout'],
+                CURLOPT_TIMEOUT => $config['timeout'], CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            ]);
+            $body = curl_exec($ch);
+            $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if (is_string($body) && $status === 200 && strlen($body) <= 1000000) {
+                $decoded = json_decode($body, true);
+                if (is_array($decoded) && isset($decoded['daily'])) $data = $decoded;
+            } else {
+                $fetchError = true;
+                error_log('VAYUMA weather: upstream request failed for grid ' . $key . ' (HTTP ' . $status . ', errno ' . curl_errno($ch) . ')');
+            }
         }
+    }
+    if ($fetchError && $data === null) {
+        error_log('VAYUMA weather: all upstream fetch attempts failed for grid ' . $key);
     }
     if ($data !== null) {
         $now = date('Y-m-d H:i:s');

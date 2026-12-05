@@ -44,6 +44,8 @@ $navLinks = [
     'Farm Profile' => 'farm.php',
     'Agricultural Services' => 'services.php',
     'AI Preferences' => 'ai_preferences.php',
+    'Expenses' => 'expenses.php',
+    'Government Schemes' => 'schemes.php',
     'VAYUMA TRIX AI' => 'feature_access.php?feature=ai',
     'Help & Support' => 'help_support.php',
     'Profile & Settings' => 'profile.php?return_to=farmer_dashboard.php',
@@ -183,6 +185,11 @@ $fdLang = vayuma_fd_lang($current_language ?? null);
 $greetName = trim($full_name) !== '' ? $full_name : 'there';
 ?>
 
+<style>
+  html { scroll-behavior: auto; }
+  body { overflow-anchor: none; }
+</style>
+
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid">
     <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
@@ -193,7 +200,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           <h2 style="margin:0;font-size:16px;font-weight:800;color:#173D2A;">Welcome to VAYUMA TRIX, <?= $h($greetName) ?>!</h2>
           <p style="margin:4px 0 0;color:#4A5A50;font-size:14px;">Your account is ready. Start by registering your farm to unlock guidance, weather alerts, and the marketplace.</p>
         </div>
-        <a href="farm_setup.php?step=identity&start=1" class="va-btn va-btn--primary va-btn--sm">Register your farm</a>
+        <a href="onboarding/step.php" class="va-btn va-btn--primary va-btn--sm">Register your farm</a>
       </div>
     </div>
     <?php unset($_SESSION['registration_success']); ?>
@@ -214,6 +221,8 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <a href="crops_enterprises.php">Crops &amp; Enterprises</a>
         <a href="farm.php">Farm Profile</a>
         <a href="services.php">Services</a>
+        <a href="weather.php">Weather</a>
+        <a href="subscribe.php">Subscription</a>
         <a href="help_support.php">Help</a>
         <a href="profile.php?return_to=farmer_dashboard.php">Settings</a>
       </nav>
@@ -224,6 +233,11 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
               <span class="fw-verification-badge <?= $verificationStatus === 'verified' ? 'fw-verified' : ($verificationStatus === 'pending' ? 'fw-pending' : 'fw-unverified') ?>">
                   <?= $verificationStatus === 'verified' ? 'Verified' : ($verificationStatus === 'pending' ? 'Verification pending' : 'Verification not started') ?>
               </span>
+              <?php
+              $trust_status = $verificationStatus ?? 'unverified';
+              $trust_label = $verificationStatus === 'verified' ? 'Verified' : ($verificationStatus === 'pending' ? 'Verification pending' : 'Verification not started');
+              require_once __DIR__ . '/includes/trust_badge.php';
+              ?>
               <?php endif; ?>
               <p class="fw-greet-sub">This is your farm workspace. Your farms, what you grow, and the VAYUMA services for your account — all in one place.</p>
         <div class="fw-headerrow">
@@ -249,9 +263,71 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           <a class="vy-quick__item" href="calendar.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></span><span>Calendar</span></a>
           <a class="vy-quick__item" href="add_produce.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span>List produce</span></a>
           <a class="vy-quick__item" href="market_connect.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/></svg></span><span>Marketplace</span></a>
-          <a class="vy-quick__item" href="weather.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/></svg></span><span>Weather</span></a>
+          <a class="vy-quick__item" href="weather.php">
+        <a class="vy-quick__item" href="crop_health.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l-0.94 2.86a2 2 0 0 1-2.57 1.58l-2.49-.68a2 2 0 0 0-2.57 1.58l-0.94 2.86a2 2 0 0 0 1.58 2.58l2.86 0.94a2 2 0 0 1 1.58 2.58l2.49-0.68a2 2 0 0 0 2.57-1.58l0.94-2.86a2 2 0 0 1 2.58-1.58l2.86 0.94a2 2 0 0 1 1.58 2.58l0.94 2.86a2 2 0 0 0 2.58 1.58l2.86-0.94a2 2 0 0 0 1.58-2.58l-0.94-2.86a2 2 0 0 1-1.58-2.58l-2.86-0.94a2 2 0 0 0-2.58-1.58z"/></svg></span><span>Crop Health</span></a><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/></svg></span><span>Weather</span></a>
         </nav>
+        <?php
+        require_once __DIR__ . '/includes/next_steps_widget.php';
+        if (isset($conn) && isset($userId) && isset($role)) {
+            echo vayuma_ns_widget($conn, (int)$userId, (string)$role, [
+                'current_page' => 'farmer_dashboard.php',
+                'return' => 'farmer_dashboard.php',
+                'lang' => (string)($GLOBALS['current_language'] ?? 'en'),
+            ]);
+        }
+        ?>
       </header>
+      <?php
+      $todayHubHtml = '';
+      if (!$dbFailed) {
+          try {
+              require_once __DIR__ . '/lib/today_hub.php';
+              $todayHubHtml = vayuma_td_render_hub(vayuma_td_hub_state($conn, $userId, $current_language ?? null, ['csrf' => (string)$_SESSION['vayuma_csrf_token']]));
+          } catch (Throwable $e) {
+              error_log('VAYUMA today hub unavailable: ' . get_class($e));
+              $todayHubHtml = '';
+          }
+      }
+      if ($todayHubHtml !== ''): ?>
+      <link rel="stylesheet" href="assets/css/today-hub.css?v=2">
+      <section class="fw-section va-mb-6">
+        <div class="fw-section--head">
+          <div><h2>Today's Weather &amp; Advisory</h2><p>Conditions for your farm location — plan your day.</p></div>
+        </div>
+        <?= $todayHubHtml ?>
+        <script src="assets/js/today-hub.js?v=2" defer></script>
+      </section>
+      <?php endif; ?>
+
+      <?php if (!$dbFailed && $farmId > 0 && ($priorities['overdue'] || $priorities['due_today'] || $priorities['upcoming'])): ?>
+      <section class="fw-section va-mb-6">
+        <div class="fw-section--head">
+          <div><h2>This Week on Your Farm</h2><p><?= count($priorities['overdue']) + count($priorities['due_today']) . ' task' . (count($priorities['overdue']) + count($priorities['due_today']) !== 1 ? 's' : '') . ' due today.' ?></p></div>
+          <a class="fw-more" href="calendar.php">Full calendar <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+        <div class="fw-entlist">
+          <?php foreach (array_merge($priorities['overdue'], $priorities['due_today']) as $task): ?>
+          <div class="fw-ent" style="border-left:3px solid var(--va-danger);">
+            <div class="fw-ent--body">
+              <strong class="fd-wrap"><?= htmlspecialchars((string)($task['title'] ?? 'Farm task'), ENT_QUOTES, 'UTF-8') ?></strong>
+              <span><?= htmlspecialchars((string)($task['farm_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars((string)($task['scheduled_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+            </div>
+            <span class="fw-ent--side"><span class="fw-tag" style="background:#fdecea;color:#a32121;"><?= ucfirst((string)($task['effective_status'] ?? 'due')) ?></span></span>
+          </div>
+          <?php endforeach; ?>
+          <?php foreach (array_slice($priorities['upcoming'], 0, 3) as $task): ?>
+          <div class="fw-ent">
+            <div class="fw-ent--body">
+              <strong class="fd-wrap"><?= htmlspecialchars((string)($task['title'] ?? 'Farm task'), ENT_QUOTES, 'UTF-8') ?></strong>
+              <span><?= htmlspecialchars((string)($task['farm_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars((string)($task['scheduled_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+            </div>
+            <span class="fw-ent--side"><span class="fw-tag" style="background:#f0fdf4;color:#166534;">Upcoming</span></span>
+          </div>
+          <?php endforeach; ?>
+        </div>
+      </section>
+      <?php endif; ?>
+
 
       <?php /* ---- Farm setup just finished (auth/save_farm_step.php review) ---- */
       if (($_GET['setup'] ?? '') === 'done' && !$dbFailed && $farms): ?>
@@ -307,24 +383,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       vayuma_ai_marketplace_signals($conn, $userId); ?>
 
 
-      <?php /* ---- Today hub: date strip + calendar drawer, weather places and
-         forecast, "How to read this weather" (lib/today_hub.php). Cache-only
-         render; never asks for GPS; the browser refreshes after paint. ---- */
-      $todayHubHtml = '';
-      if (!$dbFailed) {
-          try {
-              require_once __DIR__ . '/lib/today_hub.php';
-              $todayHubHtml = vayuma_td_render_hub(vayuma_td_hub_state($conn, $userId, $current_language ?? null, ['csrf' => (string)$_SESSION['vayuma_csrf_token']]));
-          } catch (Throwable $e) {
-              error_log('VAYUMA today hub unavailable: ' . get_class($e));
-              $todayHubHtml = '';
-          }
-      }
-      if ($todayHubHtml !== ''): ?>
-      <link rel="stylesheet" href="assets/css/today-hub.css?v=2">
-      <?= $todayHubHtml ?>
-      <script src="assets/js/today-hub.js?v=2" defer></script>
-      <?php endif; ?>
+      
 
       <?php /* ---- VAYUMA TRIX AI Support: availability checked at render time ---- */
       $fdAiOn = false;
@@ -443,6 +502,26 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           </div>
           <?php endif; ?>
         </section>
+        <?php if ($personalized): ?>
+        <section class="fw-section va-mb-6">
+          <div class="fw-section--head">
+            <div><h2>For Your Crops</h2><p>Tailored guidance based on what you grow on this farm.</p></div>
+          </div>
+          <div style="display:grid;gap:10px;">
+            <?php foreach ($personalized as $p): ?>
+            <div class="m-intel-card">
+              <span class="fc-chip <?= $p['chip'] ?>"><?= htmlspecialchars($p['chipLabel'], ENT_QUOTES, 'UTF-8') ?></span>
+              <strong class="va-text-sm"><?= htmlspecialchars($p['title'], ENT_QUOTES, 'UTF-8') ?></strong>
+              <p class="va-text-sm" style="margin:0;"><?= htmlspecialchars($p['body'], ENT_QUOTES, 'UTF-8') ?></p>
+              <div class="m-intel-card--actions">
+                <a class="va-btn va-btn--primary va-btn--sm" href="<?= htmlspecialchars($p['url'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($p['action'], ENT_QUOTES, 'UTF-8') ?></a>
+              </div>
+            </div>
+            <?php endforeach; ?>
+          </div>
+        </section>
+        <?php endif; ?>
+
         <?php endif; ?>
 
       <?php /* ---- Crop calendar (real records only). Day chips carry scheduled farm
@@ -473,51 +552,6 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         </div>
 
         <div class="fd-workspace__side">
-        <div class="vy-dash-group" id="dash-calendar">
-        <h2 class="vy-dash-group__title"><?= h(t('dash_calendar')) ?></h2>
-        <?php /* ---- Today & Next 7 Days: the daily checklist (lib/farm_daily_plan.php)
-           and the real calendar rows of the week ($priorities['overdue'],
-           $priorities['due_today'], $priorities['upcoming']) in ONE timeline. A
-           crop without a planting date gets a single prompt — none when the
-           Farm Setup Progress card is already asking for it. ---- */
-        require_once __DIR__ . '/lib/farm_daily_plan.php';
-        $planHtml = '';
-        $planActivityIds = [];
-        if ($selectedFarm) {
-            try {
-                $planState = vayuma_daily_plan_ensure($conn, $userId, $farmId, ['farm' => $selectedFarm, 'crops' => $crops, 'lang' => (string)($current_language ?? 'en')]);
-                if ($planState['ok']) {
-                    $planHtml = vayuma_daily_plan_render($planState, ['csrf' => (string)$_SESSION['vayuma_csrf_token'], 'ai' => vayuma_dp_ai_available() && vayuma_dp_has_consent($conn, $userId)]);
-                    foreach ($planState['items'] as $planItem) if (!empty($planItem['activity_id'])) $planActivityIds[] = (int)$planItem['activity_id'];
-                }
-            } catch (Throwable $e) {
-                error_log('VAYUMA daily checklist unavailable: ' . get_class($e));
-                $planHtml = '';
-            }
-        }
-        $timelineHtml = '';
-        if ($selectedFarm) {
-            try {
-                $fdSetupAsksPlanting = $fdSetupShown && ($fdSetup['active']['key'] ?? '') === 'planting';
-                $timelineHtml = vayuma_fd_render_timeline(vayuma_fd_timeline([
-                    'activities' => array_merge($priorities['overdue'], $priorities['due_today'], $priorities['upcoming']),
-                    'today' => date('Y-m-d'),
-                    'exclude_ids' => $planActivityIds,
-                    'missing_planting' => $fdSetup['missing_planting'] ?? vayuma_fd_crops_missing_planting($crops),
-                    'planting_prompt' => !$fdSetupAsksPlanting,
-                    'farm_id' => $farmId,
-                ], $fdLang), $planHtml, $fdLang, 'vayuma_activity_category_label');
-            } catch (Throwable $e) {
-                error_log('VAYUMA timeline card skipped: ' . get_class($e));
-                $timelineHtml = $planHtml;
-            }
-        }
-        if ($timelineHtml !== ''): ?>
-        <?= $timelineHtml ?>
-        <?php if ($planHtml !== ''): ?><script src="assets/js/daily-plan.js?v=1" defer></script><?php endif; ?>
-        <?php endif; ?>
-        </div>
-
         <?php /* ---- Marketplace (real produce_listings + orders). No listings and no
            buyer requests: one compact "No produce listed yet" card instead of a
            grid of zero-count categories; category counts once listings exist. */

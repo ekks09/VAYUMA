@@ -24,6 +24,8 @@ function vayuma_otp_config(): ?array
     $key = trim((string)getenv('BREVO_API_KEY'));
     $sender = trim((string)(getenv('BREVO_SENDER_EMAIL') ?: getenv('BREVO_FROM_EMAIL')));
     $senderName = trim((string)(getenv('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
+    $templateRaw = getenv('BREVO_OTP_TEMPLATE_ID');
+    $templateId = ($templateRaw === false || trim((string)$templateRaw) === '') ? null : trim((string)$templateRaw);
     $url = rtrim(trim((string)(getenv('VAYUMA_PUBLIC_URL') ?: getenv('RENDER_EXTERNAL_URL'))), '/');
     $ttl = (int)(getenv('VAYUMA_OTP_TTL_MINUTES') ?: VAYUMA_OTP_TTL_MINUTES_DEFAULT);
     if ($ttl < 2 || $ttl > 1440) $ttl = VAYUMA_OTP_TTL_MINUTES_DEFAULT;
@@ -42,7 +44,7 @@ function vayuma_otp_config(): ?array
     ) {
         return null;
     }
-    return ['key' => $key, 'sender' => $sender, 'sender_name' => $senderName, 'url' => $url, 'ttl' => $ttl];
+    return ['key' => $key, 'sender' => $sender, 'sender_name' => $senderName, 'url' => $url, 'ttl' => $ttl, 'template_id' => $templateId];
 }
 
 /** 6-digit zero-padded numeric code. */
@@ -148,12 +150,30 @@ function vayuma_otp_verify(mysqli $conn, string $email, string $code, string $pu
     return true;
 }
 
-/** Send an OTP by email via Brevo (plain text + HTML). */
+/** Send an OTP by email via Brevo template. */
 function vayuma_otp_send(array $config, string $email, string $code, string $purpose): bool
 {
     $ttl = (int)($config['ttl'] ?? VAYUMA_OTP_TTL_MINUTES_DEFAULT);
     $purposeLabel = $purpose === 'password_reset' ? 'password reset' : ucfirst($purpose);
+    $verifyUrl = $config['url'] . '/verify_otp.php';
     $subject = 'Your VAYUMA TRIX ' . $purposeLabel . ' code';
+
+    // Brevo template (your Security OTP template): params name, action, otp, expiry_minutes, verify_url
+    if ($config['template_id'] !== null) {
+        $body = [
+            'sender' => ['name' => $config['sender_name'], 'email' => $config['sender']],
+            'to' => [['email' => $email]],
+            'templateId' => (int)$config['template_id'],
+            'params' => [
+                'name' => '',
+                'action' => $purposeLabel,
+                'otp' => $code,
+                'expiry_minutes' => (string)$ttl,
+                'verify_url' => $verifyUrl,
+            ],
+        ];
+        return vayuma_otp_brevo_send($config, $body);
+    }
     $safeEmail = htmlspecialchars((string)$email, ENT_QUOTES, 'UTF-8');
     $safeCode = htmlspecialchars((string)$code, ENT_QUOTES, 'UTF-8');
     $body = [

@@ -1,0 +1,315 @@
+/* =====================================================================
+   VAYUMA — Phase 8: Seasonal task planner, expense tracker, government schemes
+   Markup: expenses.php, schemes.php, calendar.php (seasonal enhancements)
+   Tokens: assets/css/vayuma-tokens.css. Load AFTER brand-system.css.
+   Mobile-first: safe at 360px. Solid cards, no glass on in-flow.
+   ===================================================================== */
+
+/* ---------- Season phase chips ---------- */
+.vy-season-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+.vy-season-chip:hover { border-color: var(--accent-emerald); color: var(--text-primary); }
+.vy-season-chip:focus-visible {
+  outline: 3px solid var(--accent-emerald);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
+}
+.vy-season-chip--active {
+  background: var(--accent-emerald);
+  color: var(--accent-emerald-ink);
+  border-color: var(--accent-emerald);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.vy-season-chip--active:hover { background: #34D399; }
+
+/* Season timeline: horizontal phase bar */
+.vy-season-timeline {
+  display: flex;
+  gap: 0;
+  min-width: 0;
+  margin: 0 0 16px;
+  border-radius: var(--radius-outer);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.vy-season-timeline__phase {
+  flex: 1;
+  padding: 8px 4px;
+  border-right: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: background 180ms ease;
+}
+.vy-season-timeline__phase:last-child { border-right: none; }
+.vy-season-timeline__phase--active {
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-ink);
+  border-color: transparent;
+}
+.vy-season-timeline__phase--done {
+  background: rgba(16, 185, 129, 0.08);
+  color: #059669;
+}
+.vy-season-timeline__phase .vy-season-timeline__dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  margin-bottom: 2px;
+}
+.vy-season-timeline__phase--active .vy-season-timeline__dot { background: var(--accent-emerald); }
+.vy-season-timeline__phase--done .vy-season-timeline__dot { background: #059669; }
+
+/* ---------- Expense tracker ---------- */
+.vy-expense-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  color: var(--text-primary);
+}
+.vy-expense-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.vy-expense-card__title { margin: 0; font-size: 0.9375rem; font-weight: 800; color: var(--text-primary); overflow-wrap: anywhere; }
+.vy-expense-card__amount { font-family: var(--font-mono); font-size: 1rem; font-weight: 800; color: var(--accent-emerald); white-space: nowrap; }
+.vy-expense-card__meta { display: grid; gap: 4px; min-width: 0; }
+.vy-expense-card__meta-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8125rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.vy-expense-card__actions { display: flex; gap: 6px; margin-top: 6px; }
+
+.vy-expense-summary {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 0 16px;
+}
+.vy-expense-summary__card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 14px 16px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  color: var(--text-primary);
+}
+.vy-expense-summary__label { font-size: 0.8125rem; font-weight: 800; color: var(--text-secondary); overflow-wrap: anywhere; }
+.vy-expense-summary__value { font-family: var(--font-mono); font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
+.vy-expense-summary__value--profit { color: #059669; }
+.vy-expense-summary__value--loss { color: #DC2626; }
+.vy-expense-summary__value--neutral { color: var(--text-primary); }
+
+/* Expense form */
+.vy-expense-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.vy-expense-form__row { display: grid; grid-template-columns: 1fr; gap: 12px; min-width: 0; }
+@media (min-width: 640px) { .vy-expense-form__row { grid-template-columns: 1fr 1fr 1fr 1fr; } }
+.vy-expense-form__field { display: grid; gap: 6px; min-width: 0; }
+.vy-expense-form__label { font-size: 0.875rem; font-weight: 700; color: var(--text-primary); }
+.vy-expense-form__label .vy-req { color: var(--accent-emerald); margin-left: 2px; }
+.vy-expense-form__input, .vy-expense-form__select, .vy-expense-form__textarea {
+  width: 100%; min-height: 44px; padding: 0 14px; border-radius: var(--radius-control);
+  border: 1px solid var(--edge); background: var(--bg-surface-elevated);
+  color: var(--text-primary); font-family: inherit; font-size: 0.9375rem; box-sizing: border-box;
+}
+.vy-expense-form__textarea { min-height: 80px; resize: vertical; }
+.vy-expense-form__input:focus, .vy-expense-form__select:focus, .vy-expense-form__textarea:focus {
+  outline: 3px solid var(--accent-emerald); outline-offset: 2px; border-color: var(--accent-emerald);
+}
+
+/* Expense list */
+.vy-expense-list { display: grid; gap: 8px; min-width: 0; margin-top: 16px; }
+.vy-expense-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  color: var(--text-primary);
+}
+.vy-expense-item__info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.vy-expense-item__name { font-size: 0.875rem; font-weight: 700; overflow-wrap: anywhere; word-break: normal; }
+.vy-expense-item__meta { font-size: 0.75rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.vy-expense-item__amount { font-family: var(--font-mono); font-size: 0.9375rem; font-weight: 800; color: var(--text-primary); white-space: nowrap; }
+.vy-expense-item__actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* ---------- Government schemes ---------- */
+.vy-scheme-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--radius-outer);
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  color: var(--text-primary);
+}
+.vy-scheme-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.vy-scheme-card__title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--text-primary); overflow-wrap: anywhere; }
+.vy-scheme-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere;
+  border: 1px solid var(--edge); color: var(--text-secondary); background: var(--bg-surface-sunken);
+}
+.vy-scheme-card__badge--open { color: #059669; background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.3); }
+.vy-scheme-card__badge--closed { color: #DC2626; background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.3); }
+.vy-scheme-card__desc { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
+.vy-scheme-card__eligibility {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  min-width: 0;
+}
+.vy-scheme-card__eligibility-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.75rem; font-weight: 700;
+  white-space: nowrap;
+}
+.vy-scheme-card__eligibility-chip--match { color: #059669; border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.08); }
+.vy-scheme-card__eligibility-chip--gap { color: #D97706; border-color: rgba(245, 158, 11, 0.3); background: rgba(245, 158, 11, 0.08); }
+.vy-scheme-card__actions { display: flex; gap: 6px; margin-top: 10px; }
+
+/* Scheme eligibility checker */
+.vy-scheme-checker {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--radius-outer);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  color: var(--text-primary);
+}
+.vy-scheme-checker__legend { font-size: 0.8125rem; font-weight: 800; color: var(--text-primary); margin: 0 0 10px; }
+.vy-scheme-checker__field { display: grid; gap: 8px; min-width: 0; }
+.vy-scheme-checker__field label { font-size: 0.875rem; font-weight: 700; color: var(--text-primary); }
+.vy-scheme-checker__field .vy-req { color: var(--accent-emerald); margin-left: 2px; }
+.vy-scheme-checker__options {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  min-width: 0;
+}
+@media (min-width: 640px) { .vy-scheme-checker__options { grid-template-columns: 1fr 1fr; } }
+.vy-scheme-checker__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.vy-scheme-checker__option input { margin: 0; cursor: pointer; }
+.vy-scheme-checker__option:hover { border-color: var(--accent-emerald); background: var(--bg-surface-elevated); }
+.vy-scheme-checker__option input:checked + span { color: var(--accent-emerald); font-weight: 800; }
+.vy-scheme-checker__option input:checked { accent-color: var(--accent-emerald); }
+
+/* Result card */
+.vy-scheme-result {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--radius-outer);
+  border: 1px solid var(--edge);
+  color: var(--text-primary);
+}
+.vy-scheme-result--match { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.35); }
+.vy-scheme-result--gap { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); }
+.vy-scheme-result__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.vy-scheme-result__title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--text-primary); overflow-wrap: anywhere; }
+.vy-scheme-result__match { font-family: var(--font-mono); font-size: 1.125rem; font-weight: 800; color: #059669; white-space: nowrap; }
+.vy-scheme-result__match--partial { color: #D97706; }
+.vy-scheme-result__desc { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
+.vy-scheme-result__actions { display: flex; gap: 6px; margin-top: 10px; }
+
+/* ---------- Buttons ---------- */
+.vy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.vy-btn--primary {
+  background: var(--accent-emerald);
+  color: var(--accent-emerald-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.vy-btn--primary:hover { background: #34D399; }
+.vy-btn--outline {
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  border-color: var(--edge-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.vy-btn--outline:hover { background: #1F2B25; border-color: rgba(16, 185, 129, 0.55); color: #fff; }
+.vy-btn--sm { min-height: 38px; padding: 0 14px; font-size: 0.875rem; }
+.vy-btn:active { transform: scale(0.97); }
+
+/* ---------- Empty state (lightweight, reuses vy-empty from phase 1) ---------- */
+.vy-empty--compact { text-align: center; padding: 24px 16px; color: var(--text-secondary); }
+.vy-empty--icon { font-size: 2.5rem; line-height: 1; opacity: 0.6; display: block; margin: 0 0 12px; }
+.vy-empty--title { margin: 0 0 6px; font-size: 1rem; font-weight: 800; color: var(--text-primary); }
+.vy-empty--body { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
