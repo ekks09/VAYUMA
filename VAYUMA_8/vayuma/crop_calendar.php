@@ -12,6 +12,7 @@ if (strtolower(trim((string)($_SESSION["role"] ?? ""))) !== "farmer") {
 }
 
 require_once __DIR__ . "/config/db.php";
+require_once __DIR__ . "/lib/farm_location_service.php";
 
 $full_name = $_SESSION["full_name"] ?? "Farmer";
 $user_id = (int)$_SESSION["user_id"];
@@ -100,10 +101,11 @@ if (!isset($cropPlans[$selectedCrop])) {
     }
 }
 $plan = $cropPlans[$selectedCrop];
+$location = vayuma_fls_farm_location_summary($conn, $user_id);
 $locationParts = array_filter([
-    trim((string)($profile["farm_location"] ?? "")),
-    trim((string)($profile["sub_county"] ?? "")),
-    trim((string)($profile["county"] ?? ""))
+    trim((string)($location['ward'] ?? '')),
+    trim((string)($location['sub_county'] ?? '')),
+    trim((string)($location['county'] ?? ''))
 ]);
 $locationLabel = $locationParts ? implode(", ", $locationParts) : "Your farm location is not saved";
 ?>

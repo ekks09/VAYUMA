@@ -200,3 +200,61 @@ function vayuma_fls_label(array $loc, ?string $lang = null): string
     $head = vayuma_aip_tr($keys[$loc['source']] ?? 'aip_loc_default', $lang);
     return $place !== '' ? $head . ' · ' . $place : $head;
 }
+
+/** Canonical one-line farm location summary for a farmer's primary farm.
+ * Single source of truth is farm_locations via vayuma_fls_resolve(); never
+ * live GPS. Falls back to free-text farmer_profiles.farm_location only when
+ * the canonical table has nothing. Returns:
+ *   ['county'=>?,'sub_county'=>?,'ward'=>?,'lat'=>?,'lon'=>?,'source'=>?,
+ *    'label'=>?,'approximate'=>bool,'missing'=>[]]
+ * Every consumer of farm location should call this instead of querying
+ * farmer_profiles directly — that removes the redundant parallel location
+ * collection across crop_calendar, crop_opportunities and weather widgets.
+ */
+function vayuma_fls_farm_location_summary(mysqli $conn, int $userId): array
+{
+    $out = [
+        'county' => null, 'sub_county' => null, 'ward' => null,
+        'lat' => null, 'lon' => null, 'source' => 'none',
+        'label' => '', 'approximate' => true, 'missing' => [],
+    ];
+    $resolved = vayuma_fls_resolve($conn, $userId, []);
+    $out['county'] = $resolved['county'] ?? null;
+    $out['sub_county'] = $resolved['sub_county'] ?? null;
+    $out['ward'] = $resolved['ward'] ?? null;
+    $out['lat'] = $resolved['lat'] ?? null;
+    $out['lon'] = $resolved['lon'] ?? null;
+    $out['source'] = $resolved['source'] ?? 'none';
+    $out['approximate'] = (bool)($resolved['approximate'] ?? true);
+    $out['label'] = (string)($resolved['label'] ?? '');
+    if ($out['lat'] === null || $out['lon'] === null) $out['missing'][] = 'coordinates';
+    if ($out['county'] === null) $out['missing'][] = 'county';
+    // Fallback: free-text farmer_profiles.farm_location (older entries).
+    if ($out['county'] === null) {
+        try {
+            $stmt = $conn->prepare(
+                'SELECT county, sub_county, farm_location FROM farmer_profiles WHERE user_id=? LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('i', $userId);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if ($row) {
+                    if ($out['county'] === null && trim((string)($row['county'] ?? '')) !== '') {
+                        $out['county'] = trim((string)$row['county']);
+                        $out['source'] = 'profile_text';
+                    }
+                    if ($out['sub_county'] === null && trim((string)($row['sub_county'] ?? '')) !== '') {
+                        $out['sub_county'] = trim((string)$row['sub_county']);
+                    }
+                    if (trim((string)($row['farm_location'] ?? '')) !== '') {
+                        $out['label'] = trim((string)$row['farm_location']);
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            // table may not exist yet; keep the canonical result only
+        }
+    }
+    return $out;
+}

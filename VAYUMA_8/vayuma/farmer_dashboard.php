@@ -44,6 +44,8 @@ $navLinks = [
     'Farm Profile' => 'farm.php',
     'Agricultural Services' => 'services.php',
     'AI Preferences' => 'ai_preferences.php',
+    'Expenses' => 'expenses.php',
+    'Government Schemes' => 'schemes.php',
     'VAYUMA TRIX AI' => 'feature_access.php?feature=ai',
     'Help & Support' => 'help_support.php',
     'Profile & Settings' => 'profile.php?return_to=farmer_dashboard.php',
@@ -198,7 +200,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           <h2 style="margin:0;font-size:16px;font-weight:800;color:#173D2A;">Welcome to VAYUMA TRIX, <?= $h($greetName) ?>!</h2>
           <p style="margin:4px 0 0;color:#4A5A50;font-size:14px;">Your account is ready. Start by registering your farm to unlock guidance, weather alerts, and the marketplace.</p>
         </div>
-        <a href="farm_setup.php?step=identity&start=1" class="va-btn va-btn--primary va-btn--sm">Register your farm</a>
+        <a href="onboarding/step.php" class="va-btn va-btn--primary va-btn--sm">Register your farm</a>
       </div>
     </div>
     <?php unset($_SESSION['registration_success']); ?>
@@ -219,6 +221,8 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <a href="crops_enterprises.php">Crops &amp; Enterprises</a>
         <a href="farm.php">Farm Profile</a>
         <a href="services.php">Services</a>
+        <a href="weather.php">Weather</a>
+        <a href="subscribe.php">Subscription</a>
         <a href="help_support.php">Help</a>
         <a href="profile.php?return_to=farmer_dashboard.php">Settings</a>
       </nav>
@@ -229,6 +233,11 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
               <span class="fw-verification-badge <?= $verificationStatus === 'verified' ? 'fw-verified' : ($verificationStatus === 'pending' ? 'fw-pending' : 'fw-unverified') ?>">
                   <?= $verificationStatus === 'verified' ? 'Verified' : ($verificationStatus === 'pending' ? 'Verification pending' : 'Verification not started') ?>
               </span>
+              <?php
+              $trust_status = $verificationStatus ?? 'unverified';
+              $trust_label = $verificationStatus === 'verified' ? 'Verified' : ($verificationStatus === 'pending' ? 'Verification pending' : 'Verification not started');
+              require_once __DIR__ . '/includes/trust_badge.php';
+              ?>
               <?php endif; ?>
               <p class="fw-greet-sub">This is your farm workspace. Your farms, what you grow, and the VAYUMA services for your account — all in one place.</p>
         <div class="fw-headerrow">
@@ -254,8 +263,19 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           <a class="vy-quick__item" href="calendar.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></span><span>Calendar</span></a>
           <a class="vy-quick__item" href="add_produce.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span>List produce</span></a>
           <a class="vy-quick__item" href="market_connect.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/></svg></span><span>Marketplace</span></a>
-          <a class="vy-quick__item" href="weather.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/></svg></span><span>Weather</span></a>
+          <a class="vy-quick__item" href="weather.php">
+        <a class="vy-quick__item" href="crop_health.php"><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l-0.94 2.86a2 2 0 0 1-2.57 1.58l-2.49-.68a2 2 0 0 0-2.57 1.58l-0.94 2.86a2 2 0 0 0 1.58 2.58l2.86 0.94a2 2 0 0 1 1.58 2.58l2.49-0.68a2 2 0 0 0 2.57-1.58l0.94-2.86a2 2 0 0 1 2.58-1.58l2.86 0.94a2 2 0 0 1 1.58 2.58l0.94 2.86a2 2 0 0 0 2.58 1.58l2.86-0.94a2 2 0 0 0 1.58-2.58l-0.94-2.86a2 2 0 0 1-1.58-2.58l-2.86-0.94a2 2 0 0 0-2.58-1.58z"/></svg></span><span>Crop Health</span></a><span class="vy-quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 7 7 0 1 0-11 8.4"/></svg></span><span>Weather</span></a>
         </nav>
+        <?php
+        require_once __DIR__ . '/includes/next_steps_widget.php';
+        if (isset($conn) && isset($userId) && isset($role)) {
+            echo vayuma_ns_widget($conn, (int)$userId, (string)$role, [
+                'current_page' => 'farmer_dashboard.php',
+                'return' => 'farmer_dashboard.php',
+                'lang' => (string)($GLOBALS['current_language'] ?? 'en'),
+            ]);
+        }
+        ?>
       </header>
       <?php
       $todayHubHtml = '';

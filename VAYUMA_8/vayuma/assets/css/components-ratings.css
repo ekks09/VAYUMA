@@ -1,0 +1,199 @@
+/* =====================================================================
+   VAYUMA — Phase 4: ratings component
+   Markup: produce_details.php, my_produce.php, seller_orders.php,
+           market_map.php (rfq responses)
+   Tokens: assets/css/vayuma-tokens.css. Load AFTER brand-system.css.
+   Mobile-first: safe at 360px. Solid cards, no glass on in-flow.
+   ===================================================================== */
+
+/* Star rating display (read-only). */
+.vy-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-gold);
+  font-size: 1rem;
+}
+.vy-rating__star {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.vy-rating__star--filled { fill: var(--accent-gold); }
+.vy-rating__star--empty { fill: var(--text-muted); }
+.vy-rating__text {
+  margin-left: 6px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Star rating input (editable). */
+.vy-rating-input {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 2px;
+}
+.vy-rating-input input {
+  display: none;
+}
+.vy-rating-input label {
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: color 120ms ease;
+}
+.vy-rating-input label:hover,
+.vy-rating-input label:hover ~ label {
+  color: var(--accent-gold);
+}
+.vy-rating-input input:checked ~ label {
+  color: var(--accent-gold);
+}
+
+/* Rating card: stars + comment + date. */
+.vy-rating-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-top-color: var(--edge-top);
+  border-left-color: var(--edge-left);
+  color: var(--text-primary);
+}
+.vy-rating-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.vy-rating-card__user {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.vy-rating-card__date {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.vy-rating-card__body {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Rating summary: average + count + distribution. */
+.vy-rating-summary {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.vy-rating-summary__big {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.vy-rating-summary__avg {
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.vy-rating-summary__max {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+.vy-rating-summary__count {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+/* Distribution row. */
+.vy-rating-dist {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.vy-rating-dist__row {
+  display: grid;
+  grid-template-columns: 24px 1fr 64px;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.vy-rating-dist__stars {
+  font-size: 0.8125rem;
+  color: var(--accent-gold);
+  font-variant-numeric: tabular-nums;
+}
+.vy-rating-dist__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-surface-sunken);
+  overflow: hidden;
+}
+.vy-rating-dist__bar-fill {
+  height: 100%;
+  background: var(--accent-gold);
+  border-radius: inherit;
+}
+.vy-rating-dist__pct {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Rating form: stars + textarea. */
+.vy-rating-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.vy-rating-form__label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.vy-rating-form textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  resize: vertical;
+  box-sizing: border-box;
+}
+.vy-rating-form textarea:focus {
+  outline: 3px solid var(--accent-emerald);
+  outline-offset: 2px;
+  border-color: var(--accent-emerald);
+}
+.vy-rating-form__hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+@media (max-width: 420px) {
+  .vy-rating-card { padding: 12px 14px; }
+  .vy-rating-summary__avg { font-size: 2rem; }
+  .vy-rating-dist__row { grid-template-columns: 20px 1fr 52px; gap: 6px; }
+}

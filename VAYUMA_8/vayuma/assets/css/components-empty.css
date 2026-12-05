@@ -1,0 +1,107 @@
+/* =====================================================================
+   VAYUMA — Phase 1 foundation: empty state component
+   Markup: dashboard empty states, marketplace zero state, onboarding
+   Tokens: assets/css/vayuma-tokens.css. Load AFTER brand-system.css.
+   Mobile-first: safe at 360px. Solid cards, no glass.
+   ===================================================================== */
+
+/* Empty state container: centered illustration + heading + body + CTA. */
+.vy-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+/* Icon / emoji at top. */
+.vy-empty__icon {
+  font-size: 2.5rem;
+  line-height: 1;
+  opacity: 0.6;
+  margin: 0;
+}
+
+/* Heading. */
+.vy-empty__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Body text. */
+.vy-empty__body {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 320px;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Primary CTA button. */
+.vy-empty__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: var(--accent-emerald);
+  color: var(--accent-emerald-ink);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  margin-top: 8px;
+}
+.vy-empty__action:hover { background: #34D399; }
+.vy-empty__action:focus-visible {
+  outline: 3px solid var(--accent-emerald);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+/* Outline variant: secondary action. */
+.vy-empty__action--outline {
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  border-color: var(--edge-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  margin-top: 8px;
+}
+.vy-empty__action--outline:hover {
+  background: #1F2B25;
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #fff;
+}
+
+/* Compact variant: smaller padding for inline empty states. */
+.vy-empty--compact {
+  padding: 16px 12px;
+  gap: 10px;
+}
+.vy-empty--compact .vy-empty__icon { font-size: 2rem; }
+.vy-empty--compact .vy-empty__title { font-size: 1rem; }
+.vy-empty--compact .vy-empty__body { font-size: 0.8125rem; max-width: 280px; }
+
+@media (max-width: 420px) {
+  .vy-empty { padding: 20px 12px; gap: 10px; }
+  .vy-empty__icon { font-size: 2rem; }
+  .vy-empty__title { font-size: 1rem; }
+  .vy-empty__body { font-size: 0.8125rem; }
+  .vy-empty__action { min-height: 40px; padding: 0 16px; font-size: 0.8125rem; }
+}

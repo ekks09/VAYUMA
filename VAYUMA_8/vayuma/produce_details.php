@@ -10,6 +10,7 @@ $showNav = false;
 require_once __DIR__ . '/includes/ui_simple.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/lib/ratings.php';
 
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
 $currentRole = strtolower(trim($_SESSION['role'] ?? ''));
@@ -24,9 +25,10 @@ if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
 $produce_id = (int) $_GET['id'];
 
 $stmt = $conn->prepare("
-    SELECT p.*, u.full_name AS farmer_name
+    SELECT p.*, u.full_name AS farmer_name, sp.verification_status AS farmer_verification
     FROM produce_listings p
     LEFT JOIN users u ON p.farmer_id = u.id
+    LEFT JOIN stakeholder_profiles sp ON sp.user_id = p.farmer_id
     WHERE p.id = ?
     LIMIT 1");
 $stmt->bind_param("i", $produce_id);
@@ -152,6 +154,28 @@ $navLinks = [
           <div class="va-text-sm va-text-secondary va-mb-1">
             <strong>Name:</strong> <?= h($produce['farmer_name'] ?? 'Farmer') ?>
           </div>
+          <?php
+            $pdTrust = (string)($produce['farmer_verification'] ?? 'unverified');
+            $pdTrustLabel = $pdTrust === 'verified' ? 'Verified' : ($pdTrust === 'pending' ? 'Verification pending' : 'Verification not started');
+            $trust_status = $pdTrust;
+            $trust_label = $pdTrustLabel;
+            require __DIR__ . '/includes/trust_badge.php';
+          ?>
+          <?php
+            $farmerId = (int)($produce['farmer_id'] ?? 0);
+            if ($farmerId > 0):
+              $rating = vayuma_rating_get_average($conn, $farmerId);
+          ?>
+          <div class="va-d-flex va-justify-between va-items-center va-mt-3" style="gap:10px;">
+            <div class="vy-rating">
+              <?php for ($s = 1; $s <= 5; $s++): ?>
+              <span class="vy-rating__star vy-rating__star<?= $s <= round($rating['avg']) ? '--filled' : '--empty' ?>" aria-hidden="true"></span>
+              <?php endfor; ?>
+            </div>
+            <span class="va-text-sm va-font-semibold"><?= number_format($rating['avg'], 1) ?></span>
+            <span class="va-text-xs va-text-muted">(<?= $rating['count'] ?> review<?= $rating['count'] !== 1 ? 's' : '' ?>)</span>
+          </div>
+          <?php endif; ?>
           <?php if ((int)($produce['farmer_id'] ?? 0) === $currentUserId): ?>
             <p class="va-text-sm va-text-secondary" style="margin:6px 0 0;">This is your listing. Buyer requests appear in your Produce Requests queue with the buyer's contact details.</p>
           <?php else: ?>
