@@ -33,6 +33,9 @@ if (!function_exists('h')) {
         return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
     }
 }
+/* Guarantee $h is a valid callable in every scope (the templates call
+ * $h(...) as a variable function). Falls back to the same escaping as h(). */
+$h = fn($v) => htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8');
 
 $userId = (int)$_SESSION['user_id'];
 $fullName = (string)($_SESSION['full_name'] ?? '');

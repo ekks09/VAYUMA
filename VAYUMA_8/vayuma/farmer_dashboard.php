@@ -502,7 +502,7 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
           </div>
           <?php endif; ?>
         </section>
-        <?php if ($personalized): ?>
+        <?php $personalized = $personalized ?? []; if ($personalized): ?>
         <section class="fw-section va-mb-6">
           <div class="fw-section--head">
             <div><h2>For Your Crops</h2><p>Tailored guidance based on what you grow on this farm.</p></div>
