@@ -173,7 +173,7 @@ function vayuma_ai_log_request(
         );
         if (!$stmt) return $ref;
         $stmt->bind_param(
-            'isssssiiss',
+            'isssiiiisss',
             $userId,
             $task,
             $provider,

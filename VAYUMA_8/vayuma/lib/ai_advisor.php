@@ -260,7 +260,7 @@ function vayuma_ai_recommendation($conn, int $userId, int $farmId, ?int $cropId,
     $freshness = $period !== null ? 'Weather ' . ($weather['status'] === 'stale' ? '(stale cache) ' : '') . 'retrieved ' . ($weather['fetched_at'] ?? '') : null;
     $sourceIds = implode(',', $parsed['source_ids']);
     $sourceLabelText = implode(' | ', array_slice($sourceLabels, 0, 6));
-    $stmt->bind_param('iiiisssssssssss', $farmId, $userId, $cropId, $type, $basis, $parsed['title'], $parsed['body'], $parsed['suggested_action'], $period, $parsed['confidence'], $freshness, $sourceIds, $sourceLabelText, $requestRef, $dedupe);
+    $stmt->bind_param('iiissssssssssss', $farmId, $userId, $cropId, $type, $basis, $parsed['title'], $parsed['body'], $parsed['suggested_action'], $period, $parsed['confidence'], $freshness, $sourceIds, $sourceLabelText, $requestRef, $dedupe);
     $ok = $stmt->execute();
     $recommendationId = $ok ? $stmt->insert_id : null;
     $stmt->close();
