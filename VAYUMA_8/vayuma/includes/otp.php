@@ -1,0 +1,199 @@
+<?php
+/** VAYUMA — Email OTP (one-time password) for password reset and email-verified actions.
+ *
+ * Sends a 6-digit numeric code by email (Brevo, same provider as password reset).
+ * Only sha256(code) is stored; codes are single-use and time-limited.
+ *
+ * Env: BREVO_API_KEY (required), BREVO_SENDER_EMAIL, BREVO_SENDER_NAME,
+ *      VAYUMA_PUBLIC_URL or RENDER_EXTERNAL_URL (https),
+ *      VAYUMA_OTP_ENABLED=1 to switch the feature on,
+ *      VAYUMA_OTP_TTL_MINUTES (default 10).
+ *
+ * Fails closed: if Brevo env isn't configured, config returns null and no OTP
+ * can be sent — the account still works via the reset-link flow.
+ */
+
+const VAYUMA_OTP_TTL_MINUTES_DEFAULT = 10;
+const VAYUMA_OTP_MAX_ATTEMPTS_PER_HOUR = 5;
+const VAYUMA_OTP_CODE_LENGTH = 6;
+
+/** OTP settings, or null when OTP is unavailable (fails closed). */
+function vayuma_otp_config(): ?array
+{
+    if (getenv('VAYUMA_OTP_ENABLED') !== '1') return null;
+    $key = trim((string)getenv('BREVO_API_KEY'));
+    $sender = trim((string)(getenv('BREVO_SENDER_EMAIL') ?: getenv('BREVO_FROM_EMAIL')));
+    $senderName = trim((string)(getenv('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
+    $url = rtrim(trim((string)(getenv('VAYUMA_PUBLIC_URL') ?: getenv('RENDER_EXTERNAL_URL'))), '/');
+    $ttl = (int)(getenv('VAYUMA_OTP_TTL_MINUTES') ?: VAYUMA_OTP_TTL_MINUTES_DEFAULT);
+    if ($ttl < 2 || $ttl > 1440) $ttl = VAYUMA_OTP_TTL_MINUTES_DEFAULT;
+    $parsed = parse_url($url);
+    if (strlen($key) < 10 || preg_match('/[\r\n]/', $key)
+        || ($sender !== '' && (!filter_var($sender, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $sender)))
+        || strlen($senderName) > 100 || preg_match('/[\r\n]/', $senderName)
+    ) {
+        return null;
+    }
+    if (!is_array($parsed) || !filter_var($url, FILTER_VALIDATE_URL)
+        || strtolower($parsed['scheme'] ?? '') !== 'https' || empty($parsed['host'])
+        || isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['query'])
+        || isset($parsed['fragment']) || (isset($parsed['port']) && $parsed['port'] !== 443)
+        || !empty($parsed['path'])
+    ) {
+        return null;
+    }
+    return ['key' => $key, 'sender' => $sender, 'sender_name' => $senderName, 'url' => $url, 'ttl' => $ttl];
+}
+
+/** 6-digit zero-padded numeric code. */
+function vayuma_otp_generate_code(int $length = VAYUMA_OTP_CODE_LENGTH): string
+{
+    $min = str_repeat('0', $length - 1) . '1';
+    $max = str_repeat('9', $length);
+    $code = (string)random_int((int)$min, (int)$max);
+    return str_pad($code, $length, '0', STR_PAD_LEFT);
+}
+
+/** Hash of a code (never stored plaintext). */
+function vayuma_otp_hash_code(string $code): string
+{
+    return hash('sha256', 'vayuma-otp-v1:' . $code);
+}
+
+/** Email digest for storage (no raw addresses in the DB). */
+function vayuma_otp_email_hash(string $email, string $key): string
+{
+    return hash_hmac('sha256', 'otp:' . strtolower(trim($email)), $key);
+}
+
+/** Rate-limit check for OTP requests (per email hash, per hour). */
+function vayuma_otp_rate_ok(mysqli $conn, string $emailHash, string $key): bool
+{
+    $digest = hash_hmac('sha256', 'otp:limit:' . $emailHash, $key);
+    $stmt = $conn->prepare("INSERT INTO otp_rate_limits (subject_hash, window_started_at, attempts)
+                            VALUES (?, UTC_TIMESTAMP(), 1)
+                            ON DUPLICATE KEY UPDATE attempts=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR), 1, attempts+1),
+                            window_started_at=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR), UTC_TIMESTAMP(), window_started_at)");
+    if (!$stmt) throw new RuntimeException('OTP rate limit unavailable');
+    $stmt->bind_param('s', $digest);
+    if (!$stmt->execute()) throw new RuntimeException('OTP rate limit unavailable');
+    $stmt->close();
+    $stmt = $conn->prepare('SELECT attempts FROM otp_rate_limits WHERE subject_hash=? LIMIT 1');
+    if (!$stmt) throw new RuntimeException('OTP rate limit unavailable');
+    $stmt->bind_param('s', $digest);
+    if (!$stmt->execute()) throw new RuntimeException('OTP rate limit unavailable');
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!is_array($row) || !isset($row['attempts'])) throw new RuntimeException('OTP rate limit unavailable');
+    return (int)$row['attempts'] <= VAYUMA_OTP_MAX_ATTEMPTS_PER_HOUR;
+}
+
+/** Create (or replace) an OTP for an email + purpose. Returns the plain code only in memory; stores the hash. */
+function vayuma_otp_create(mysqli $conn, string $email, string $purpose, array $config): ?string
+{
+    $emailHash = vayuma_otp_email_hash($email, $config['key']);
+    if (!vayuma_otp_rate_ok($conn, $emailHash, $config['key'])) return null;
+    $code = vayuma_otp_generate_code();
+    $codeHash = vayuma_otp_hash_code($code);
+    $expires = date('Y-m-d H:i:s', time() + ($config['ttl'] * 60));
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    if (!$conn->begin_transaction()) throw new RuntimeException('OTP create unavailable');
+    try {
+        // Void previous unused codes for this email + purpose.
+        $stmt = $conn->prepare("UPDATE otp_codes SET used_at = UTC_TIMESTAMP() WHERE email_hash=? AND purpose=? AND used_at IS NULL");
+        if (!$stmt) throw new RuntimeException('OTP create unavailable');
+        $stmt->bind_param('ss', $emailHash, $purpose);
+        if (!$stmt->execute()) throw new RuntimeException('OTP create unavailable');
+        $stmt->close();
+        $stmt = $conn->prepare("INSERT INTO otp_codes (email_hash, purpose, code_hash, expires_at, request_ip)
+                                VALUES (?, ?, ?, ?, ?)");
+        if (!$stmt) throw new RuntimeException('OTP create unavailable');
+        $stmt->bind_param('sssss', $emailHash, $purpose, $codeHash, $expires, $ip);
+        if (!$stmt->execute()) throw new RuntimeException('OTP create unavailable');
+        $stmt->close();
+        if (!$conn->commit()) throw new RuntimeException('OTP create unavailable');
+    } catch (Throwable $e) {
+        try { $conn->rollback(); } catch (Throwable $ignored) {}
+        throw $e;
+    }
+    return $code;
+}
+
+/** Verify and consume an OTP. Returns true on success, throws DomainException on failure. */
+function vayuma_otp_verify(mysqli $conn, string $email, string $code, string $purpose, array $config): bool
+{
+    $emailHash = vayuma_otp_email_hash($email, $config['key']);
+    $codeHash = vayuma_otp_hash_code($code);
+    $stmt = $conn->prepare("SELECT id, code_hash, expires_at, used_at FROM otp_codes
+                            WHERE email_hash=? AND purpose=? AND used_at IS NULL
+                            ORDER BY created_at DESC LIMIT 1");
+    if (!$stmt) throw new RuntimeException('OTP verify unavailable');
+    $stmt->bind_param('ss', $emailHash, $purpose);
+    if (!$stmt->execute()) throw new RuntimeException('OTP verify unavailable');
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$row) throw new DomainException('Invalid or expired code.');
+    if ((int)($row['used_at'] !== null)) throw new DomainException('Code already used.');
+    if (strtotime((string)$row['expires_at']) <= time()) {
+        $stmt = $conn->prepare('UPDATE otp_codes SET used_at = UTC_TIMESTAMP() WHERE id=?');
+        if ($stmt) { $stmt->bind_param('i', (int)$row['id']); $stmt->execute(); $stmt->close(); }
+        throw new DomainException('Code has expired. Request a new one.');
+    }
+    if (!hash_equals($row['code_hash'], $codeHash)) throw new DomainException('Invalid code.');
+    $stmt = $conn->prepare('UPDATE otp_codes SET used_at = UTC_TIMESTAMP() WHERE id=?');
+    if (!$stmt) throw new RuntimeException('OTP verify unavailable');
+    $stmt->bind_param('i', (int)$row['id']);
+    if (!$stmt->execute()) throw new RuntimeException('OTP verify unavailable');
+    $stmt->close();
+    return true;
+}
+
+/** Send an OTP by email via Brevo (plain text + HTML). */
+function vayuma_otp_send(array $config, string $email, string $code, string $purpose): bool
+{
+    $ttl = (int)($config['ttl'] ?? VAYUMA_OTP_TTL_MINUTES_DEFAULT);
+    $purposeLabel = $purpose === 'password_reset' ? 'password reset' : ucfirst($purpose);
+    $subject = 'Your VAYUMA TRIX ' . $purposeLabel . ' code';
+    $safeEmail = htmlspecialchars((string)$email, ENT_QUOTES, 'UTF-8');
+    $safeCode = htmlspecialchars((string)$code, ENT_QUOTES, 'UTF-8');
+    $body = [
+        'sender' => ['name' => $config['sender_name'], 'email' => $config['sender']],
+        'to' => [['email' => $email]],
+        'subject' => $subject,
+        'textContent' => "Your VAYUMA TRIX $purposeLabel code is $safeCode. It expires in $ttl minutes. If you didn't request this, ignore this email.",
+        'htmlContent' => '<p>Your VAYUMA TRIX <strong>' . htmlspecialchars($purposeLabel, ENT_QUOTES, 'UTF-8') . '</strong> code is:</p>'
+            . '<h1 style="font-size:28px;letter-spacing:8px;">' . $safeCode . '</h1>'
+            . '<p>It expires in <strong>' . $ttl . ' minutes</strong>.</p>'
+            . '<p>If you didn\u2019t request this, you can safely ignore this email.</p>',
+    ];
+    return vayuma_otp_brevo_send($config, $body);
+}
+
+function vayuma_otp_brevo_send(array $config, array $body): bool
+{
+    $ch = curl_init('https://api.brevo.com/v3/smtp/email');
+    if (!$ch) {
+        error_log('VAYUMA OTP send failed: client unavailable.');
+        return false;
+    }
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_HTTPHEADER => [
+            'accept: application/json',
+            'content-type: application/json',
+            'api-key: ' . $config['key'],
+        ],
+        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT => 3,
+    ]);
+    $response = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $ok = is_string($response) && $status >= 200 && $status < 300;
+    if (!$ok) error_log('VAYUMA OTP send failed: HTTP ' . $status);
+    return $ok;
+}

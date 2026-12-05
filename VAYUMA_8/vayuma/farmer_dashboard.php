@@ -88,6 +88,20 @@ require_once __DIR__ . '/includes/ui_simple.php';
 $farms = vayuma_farmer_farms($conn, $userId);
 $dbFailed = $farms === null;
 $farms = $farms ?? [];
+
+/* Verification status for the farmer's stakeholder profile. */
+$verificationStatus = null;
+try {
+    $stmt = $conn->prepare('SELECT verification_status FROM stakeholder_profiles WHERE user_id=? LIMIT 1');
+    if ($stmt) {
+        $stmt->bind_param('i', $userId);
+        $stmt->execute();
+        $vrow = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        $verificationStatus = $vrow['verification_status'] ?? null;
+    }
+} catch (Throwable $e) { $verificationStatus = null; }
+
 $ownedIds = array_map(static fn($f) => (int)$f['id'], $farms);
 
 $farmId = (int)($_GET['farm_id'] ?? 0);
@@ -171,6 +185,19 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
 
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid">
+    <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
+    <div class="fw-welcome-banner va-mb-6" role="status" aria-label="Welcome">
+      <div class="fw-welcome-content">
+        <span class="fw-welcome-icon" aria-hidden="true">👋</span>
+        <div>
+          <h2 style="margin:0;font-size:16px;font-weight:800;color:#173D2A;">Welcome to VAYUMA TRIX, <?= $h($greetName) ?>!</h2>
+          <p style="margin:4px 0 0;color:#4A5A50;font-size:14px;">Your account is ready. Start by registering your farm to unlock guidance, weather alerts, and the marketplace.</p>
+        </div>
+        <a href="farm_setup.php?step=identity&start=1" class="va-btn va-btn--primary va-btn--sm">Register your farm</a>
+      </div>
+    </div>
+    <?php unset($_SESSION['registration_success']); ?>
+    <?php endif; ?>
     <?php if ($userId > 0): ?>
     <?php $dashboardIconPartial = 'dashboard_farmer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
     <?php endif; ?>
@@ -192,8 +219,13 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
       </nav>
 
       <header class="fw-header va-mb-4">
-        <h1 class="fw-greet"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($greetName, ENT_QUOTES, 'UTF-8') ?></h1>
-        <p class="fw-greet-sub">This is your farm workspace. Your farms, what you grow, and the VAYUMA services for your account — all in one place.</p>
+              <h1 class="fw-greet"><?= htmlspecialchars(vayuma_greeting(), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($greetName, ENT_QUOTES, 'UTF-8') ?></h1>
+              <?php if ($verificationStatus !== null): ?>
+              <span class="fw-verification-badge <?= $verificationStatus === 'verified' ? 'fw-verified' : ($verificationStatus === 'pending' ? 'fw-pending' : 'fw-unverified') ?>">
+                  <?= $verificationStatus === 'verified' ? 'Verified' : ($verificationStatus === 'pending' ? 'Verification pending' : 'Verification not started') ?>
+              </span>
+              <?php endif; ?>
+              <p class="fw-greet-sub">This is your farm workspace. Your farms, what you grow, and the VAYUMA services for your account — all in one place.</p>
         <div class="fw-headerrow">
           <?php if (count($farms) > 1): ?>
           <form method="GET" action="farmer_dashboard.php" class="fw-farmselect">
@@ -311,9 +343,13 @@ $greetName = trim($full_name) !== '' ? $full_name : 'there';
         <?= $fdAiHtml ?>
       <?php elseif (!$farms): ?>
         <div class="fw-empty va-mb-6">
-          <h3>Welcome — start by registering your farm</h3>
-          <p>Your farm record powers VAYUMA's guidance, planning and market tools. Setup takes about three minutes and saves at every step, so you can come back anytime.</p>
-          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Start farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <div class="fw-empty--icon" aria-hidden="true">🌱</div>
+          <h3>Welcome to your farm workspace</h3>
+          <p>Register your farm to unlock VAYUMA's guidance, weather alerts, calendar, and marketplace. Setup takes about three minutes and saves at every step.</p>
+          <?php if ($verificationStatus !== null): ?>
+          <p style="margin:10px 0 0;font-size:13px;color:#4A5A50;"><strong>Account verification:</strong> <?= $verificationStatus === 'verified' ? 'Verified ✓' : ($verificationStatus === 'pending' ? 'Pending review' : 'Not started') ?></p>
+          <?php endif; ?>
+          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Register your farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
         <?= $fdAiHtml ?>
       <?php else: ?>

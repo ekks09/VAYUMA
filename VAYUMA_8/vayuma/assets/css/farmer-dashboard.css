@@ -159,3 +159,30 @@
 @media (max-width: 379px) {
   .fd-spec { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Verification badge (header). */
+.fw-verification-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700;
+  margin: 4px 0 0;
+}
+.fw-verification-badge.fw-verified { background: rgba(16, 185, 129, .14); color: var(--fd-emerald); border: 1px solid rgba(16, 185, 129, .35); }
+.fw-verification-badge.fw-pending { background: rgba(245, 158, 11, .14); color: var(--fd-gold); border: 1px solid rgba(245, 158, 11, .35); }
+.fw-verification-badge.fw-unverified { background: rgba(100, 120, 109, .14); color: var(--fd-muted); border: 1px solid rgba(100, 120, 109, .35); }
+
+/* Welcome banner for new registrations. */
+.fw-welcome-banner {
+  display: flex; align-items: center; gap: 12px;
+  min-width: 0; padding: 14px 16px; border-radius: var(--radius-outer, 22px);
+  background: var(--fd-emerald-soft); border: 1px solid rgba(16, 185, 129, .3);
+  color: var(--fd-text);
+}
+.fw-welcome-icon { flex: none; font-size: 1.5rem; }
+.fw-welcome-content { flex: 1 1 0; min-width: 0; }
+.fw-welcome-content h2 { margin: 0; font-size: 1rem; font-weight: 800; color: var(--fd-text); }
+.fw-welcome-content p { margin: 2px 0 0; font-size: .8125rem; line-height: 1.4; color: var(--fd-text-2); }
+
+/* Empty state icon. */
+.fw-empty--icon {
+  font-size: 2rem; margin-bottom: 8px; opacity: .6;
+}
