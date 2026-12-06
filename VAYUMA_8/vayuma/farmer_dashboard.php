@@ -73,9 +73,14 @@ $navGroups = [
     ],
     /* Profile & Settings is intentionally absent: the sidebar renders it once via the
        shared category link (same destination as the account menu), and skips any
-       profile.php entry declared here. */
+       profile.php entry declared here. Secondary advisory tools live here so the
+       dashboard body stays priority-first. */
     'ACCOUNT & TOOLS' => [
         'VAYUMA TRIX AI' => 'feature_access.php?feature=ai',
+        'Climate Guidance' => 'climate.php',
+        'Soil Analysis' => 'soil_analysis.php',
+        'Farming Score' => 'farming_score.php',
+        'Crop Opportunities' => 'crop_opportunities.php',
         'Subscription' => 'subscription.php',
         'Help & Support' => 'help_support.php',
     ],
@@ -189,6 +194,19 @@ if (!$dbFailed) {
         $recentNotifications = vayuma_notifications_list($conn, $userId, 3) ?: [];
     } catch (Throwable $e) {
         $recentNotifications = [];
+    }
+}
+
+/* Season ledger summary for the Row 5 cashflow card. Best-effort: the row
+   renders the market card alone when the ledger is unavailable. */
+$cashSummary = null;
+if (!$dbFailed && $farmId > 0) {
+    try {
+        require_once __DIR__ . '/lib/farm_expenses.php';
+        $cashSummary = vayuma_expense_season_summary($conn, $userId, $farmId);
+    } catch (Throwable $e) {
+        error_log('VAYUMA dashboard cashflow skipped: ' . get_class($e));
+        $cashSummary = null;
     }
 }
 
@@ -392,7 +410,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=3">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=5">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=6">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=7">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
@@ -478,9 +496,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
         <?php endif; ?>
 
         <?php
-        /* =====================================================================
-           ROW 2 (7 Cols + 5 Cols): Farm Hero Card | Farm Setup Progress (or Season Objectives if setup 100%)
-           ===================================================================== */
+        /* Season objectives data (rendered in Row 4 beside the farm snapshot). */
         require_once __DIR__ . '/lib/farm_objectives.php';
         $objectiveNotice = (string)($_SESSION['objective_notice'] ?? '');
         $objectiveNoticeError = (string)($_SESSION['objective_notice_error'] ?? '');
@@ -489,17 +505,17 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
         if ($objectiveNoticeError !== '') echo '<div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">' . h($objectiveNoticeError) . '</div></div>';
         $objectivesHtml = vayuma_objectives_render($conn, $userId, $farms);
         ?>
-        <?php /* ---- Season objectives (farmer-reported, motivating tracker) ---- */ ?>
         <div class="vy-bento-grid fd-workspace" id="dash-farms">
           <?php
-          /* =====================================================================
-             ROW 1: Today First — Checklist, Weather & 7-Day Strip (moved above the farm pair)
-             ===================================================================== */
+          /* ROW 1: Today First — 7-day strip, today preview and the timeline on
+             the left, the strict-live farm weather card on the right. */
           /* $fdTodayIso comes from the EAT-anchored base above (single source). */
           $fdPlantingCovered = $fdSetupShown && in_array('planting', vayuma_fd_setup_skip_keys($fdSetup), true);
           $mergedCalRows = array_merge($priorities['overdue'], $priorities['due_today'], $priorities['upcoming']);
           /* Merged Today & Next 7 Days timeline from real calendar rows; the bare
-             body embeds in the hub schedule card (its heading lives in the hub). */
+             body embeds in the hub schedule card (its heading lives in the hub).
+             The body carries the timeline only: the checklist and the Farm
+             To-Dos moved to the Row 2 Action Center below. */
           $fdCategoryLabel = function_exists('vayuma_activity_category_label') ? 'vayuma_activity_category_label' : null;
           $fdTl = vayuma_fd_timeline([
               'activities' => $mergedCalRows ?: $cal,
@@ -509,9 +525,9 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
               'planting_prompt' => !$fdPlantingCovered,
               'farm_id' => $farmId,
           ], $fdLang);
-          $scheduleTasksHtml = vayuma_fd_render_timeline($fdTl, $dailyPlanHtml, $fdLang, $fdCategoryLabel, ['bare' => true, 'farm_id' => $farmId]);
+          $scheduleTasksHtml = vayuma_fd_render_timeline($fdTl, '', $fdLang, $fdCategoryLabel, ['bare' => true, 'farm_id' => $farmId]);
 
-          /* Farm To-Dos ride inside the hub schedule card, below the checklist.
+          /* Farm To-Dos render in the Row 2 Action Center beside the checklist.
              The rest-day line only renders when plan + scheduled rows are free. */
           $intelTodosHtml = '';
           if ($intelTodos || $intelExplore) {
@@ -527,7 +543,6 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
                   $intelTodosHtml = '';
               }
           }
-          $scheduleTasksHtml .= $intelTodosHtml;
 
           /* Strict live farm weather: registered-farm coords (stored GPS, else a
              one-time geocode of the saved town that persists to farm_locations,
@@ -584,48 +599,38 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
           <div id="dash-calendar">
             <?= $todayHubHtml ?>
             <script src="assets/js/today-hub.js?v=5" defer></script>
-            <?php if ($dailyPlanHtml !== ''): ?>
-            <script src="assets/js/daily-plan.js?v=3" defer></script>
-            <?php endif; ?>
-            <?php if ($intelTodosHtml !== '' || $intelStripHtml !== ''): ?>
-            <script src="assets/js/farm-intelligence.js?v=1" defer></script>
-            <?php endif; ?>
           </div>
           <?php endif; ?>
-          <div class="vy-bento-row vy-bento-row--7-5">
-          <div class="fd-farmpair">
-            <div class="vy-bento-col-7 fd-workspace__main">
-              <?php if ($selectedFarm):
-                $fdFarmTaken = [];
-                foreach (['primary', 'secondary'] as $fdCta) if ($fdSetupShown && !empty($fdSetup[$fdCta]['href'])) $fdFarmTaken[] = $fdSetup[$fdCta]['href'];
-                try {
-                    echo vayuma_fd_render_farm($selectedFarm, [
-                        'farms_count' => count($farms),
-                        'taken' => $fdFarmTaken,
-                        'badge_html' => $trustBadgeHtml,
-                    ], $fdLang);
-                } catch (Throwable $e) {
-                    error_log('VAYUMA farm profile card skipped: ' . get_class($e));
-                }
-              endif; ?>
+          <?php
+          /* ROW 2: Today's Action Center. The checklist and the Farm To-Dos sit
+             side by side with an Add task entry; each widget keeps its own
+             verified heading, toggle and scripts. */
+          $fdActionsSolo = ($dailyPlanHtml === '' || $intelTodosHtml === '');
+          if ($dailyPlanHtml !== '' || $intelTodosHtml !== ''): ?>
+          <section class="vy-bento-row vy-bento-row--action<?= $fdActionsSolo ? ' fd-row-solo' : '' ?>" id="dash-actions" aria-label="<?= $h(vayuma_fd_tr('fd_actions_title', $fdLang)) ?>">
+            <?php if ($intelTodosHtml !== ''): ?>
+            <div class="fd-action__cell">
+              <?= $intelTodosHtml ?>
+              <div class="vy-card-actions"><a class="va-btn va-btn--outline va-btn--sm" href="calendar.php#fc-add-h">+ <?= $h(vayuma_fd_tr('fd_actions_add', $fdLang)) ?></a></div>
             </div>
-            <div class="vy-bento-col-5 fd-workspace__side">
-              <?php if ($fdSetupShown): ?>
-                <?= vayuma_fd_render_setup($fdSetup, $fdLang) ?>
-              <?php else: ?>
-                <section class="vy-bento-card vy-objectives-card" id="dash-objectives" aria-label="Season objectives">
-                  <?= $objectivesHtml ?>
-                </section>
-              <?php endif; ?>
-            </div>
-          </div>
-          </div>
+            <?php endif; ?>
+            <?php if ($dailyPlanHtml !== ''): ?>
+            <div class="fd-action__cell"><?= $dailyPlanHtml ?></div>
+            <?php endif; ?>
+          </section>
+          <?php endif; ?>
+          <?php if ($dailyPlanHtml !== ''): ?>
+          <script src="assets/js/daily-plan.js?v=3" defer></script>
+          <?php endif; ?>
+          <?php if ($intelTodosHtml !== '' || $intelStripHtml !== ''): ?>
+          <script src="assets/js/farm-intelligence.js?v=1" defer></script>
+          <?php endif; ?>
 
+          <?php /* ROW 3: Quick Field Actions bar (the four daily tasks). */ ?>
+          <?= vayuma_fd_render_quick_bar($farmId, $fdLang) ?>
 
           <?php
-          /* =====================================================================
-             ROW 3 (7 Cols + 5 Cols): Active Crops & Enterprises | Season Objectives (or Recent Activity & Alerts)
-             ===================================================================== */
+          /* ROW 4: Active Crops & Enterprises | Season Objectives + Farm Snapshot. */
           $cropStageMap = [];
           foreach ($crops as $fdCropIdx => $c) {
               $cid = (int)($c['id'] ?? 0);
@@ -636,20 +641,64 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
           ?>
           <div class="vy-bento-row vy-bento-row--7-5">
             <?= vayuma_fd_render_enterprises_bento($farmId, $crops, $cropStageMap, $fdLang) ?>
+            <div class="vy-bento-col-5 fd-stack">
+              <section class="vy-bento-card vy-objectives-card" id="dash-objectives" aria-label="Season objectives">
+                <?= $objectivesHtml ?>
+              </section>
+              <?php if ($selectedFarm):
+                try {
+                    echo vayuma_fd_render_farm($selectedFarm, [
+                        'farms_count' => count($farms),
+                        'badge_html' => $trustBadgeHtml,
+                    ], $fdLang);
+                } catch (Throwable $e) {
+                    error_log('VAYUMA farm profile card skipped: ' . get_class($e));
+                }
+              endif; ?>
+            </div>
+          </div>
 
-            <?php if ($fdSetupShown): ?>
-            <section class="vy-bento-card vy-bento-col-5 vy-objectives-card" id="dash-objectives" aria-label="Season objectives">
-              <?= $objectivesHtml ?>
-            </section>
+          <?php
+          /* ROW 5: Market & Cashflow. Marketplace (real produce_listings +
+             orders) beside the season ledger summary. */
+          $bentoMarketSummary = $totalListings === null ? ['listings' => null, 'requests' => null] : $marketSummary;
+          $bentoMarketMode = vayuma_fd_market_mode($bentoMarketSummary);
+          ?>
+          <div class="vy-bento-row vy-bento-row--7-5<?= $cashSummary === null ? ' fd-row-solo' : '' ?>">
+            <?php if ($bentoMarketMode !== 'active'): ?>
+            <div class="vy-bento-col-7"><?= vayuma_fd_render_market_empty($bentoMarketMode, $fdLang) ?></div>
             <?php else: ?>
-            <section class="vy-bento-card vy-bento-col-5 vy-activity-card" id="dash-activity" aria-labelledby="fd-act-title">
+            <section class="vy-bento-card vy-bento-col-7 fd-market" id="fd-market" data-fd-market="active" aria-labelledby="fd-market-title">
               <header class="vy-card-header">
-                <h2 class="vy-card-title" id="fd-act-title"><?= h(t('dash_activity')) ?></h2>
-                <a class="vy-text-cta" href="notifications.php">All alerts →</a>
+                <h2 class="vy-card-title" id="fd-market-title"><?= $h(vayuma_fd_tr('fd_bento_mk_compact_title', $fdLang)) ?></h2>
+                <span class="vy-pill vy-pill--emerald tnum"><?= $h(vayuma_fd_tr('fd_bento_mk_active_pill', $fdLang, (int)$bentoMarketSummary['listings'])) ?></span>
+              </header>
+              <?= vayuma_workspace_summary_row([
+                  vayuma_workspace_summary_card('marketplace', 'Active listings', $bentoMarketSummary['listings'] !== null ? (string)$bentoMarketSummary['listings'] : '—', 'my_produce.php', 'Produce currently marked available'),
+                  vayuma_workspace_summary_card('orders', 'Buyer requests', $bentoMarketSummary['requests'] !== null ? (string)$bentoMarketSummary['requests'] : '—', 'seller_orders.php', ((int)$bentoMarketSummary['requests'] > 0) ? 'Awaiting your acceptance' : 'Produce requests from buyers'),
+              ]) ?>
+              <?= vayuma_fd_render_categories($categoryStats, $fdLang) ?>
+              <div class="vy-card-actions">
+                <a class="va-btn va-btn--primary va-btn--sm" href="add_produce.php"><?= $h(vayuma_fd_tr('fd_bento_mk_list_cta', $fdLang)) ?></a>
+                <a class="vy-text-cta" href="market_connect.php"><?= $h(vayuma_fd_tr('fd_bento_mk_browse_cta', $fdLang)) ?></a>
+              </div>
+            </section>
+            <?php endif; ?>
+            <?php if ($cashSummary !== null): ?>
+            <?= vayuma_fd_render_cashflow($cashSummary, $fdLang) ?>
+            <?php endif; ?>
+          </div>
+
+          <?php /* ROW 6: Recent Farm Log + Farm Setup (setup hides at 100%). */ ?>
+          <div class="vy-bento-row vy-bento-row--7-5<?= !$fdSetupShown ? ' fd-row-solo' : '' ?>">
+            <section class="vy-bento-card vy-bento-col-7 vy-activity-card" id="dash-activity" aria-labelledby="fd-act-title">
+              <header class="vy-card-header">
+                <h2 class="vy-card-title" id="fd-act-title"><?= $h(vayuma_fd_tr('fd_log_title', $fdLang)) ?></h2>
+                <a class="vy-text-cta" href="notifications.php"><?= $h(vayuma_fd_tr('fd_log_alerts', $fdLang)) ?> →</a>
               </header>
               <?php if ($activities): ?>
               <ul class="vy-clean-feed">
-                <?php foreach (array_slice($activities, 0, 4) as $a):
+                <?php foreach (array_slice($activities, 0, 5) as $a):
                   $actLabel = vayuma_activity_label((string)$a['activity_type']);
                   $actDetail = vayuma_activity_detail((string)$a['activity_type'], $a['description'] ?? null);
                 ?>
@@ -683,86 +732,13 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
                 <?php endforeach; ?>
               </ul>
               <?php else: ?>
-              <p class="vy-card-copy">Farm updates, planting logs, and advisories appear here as your season progresses.</p>
+              <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_log_empty', $fdLang)) ?></p>
               <?php endif; ?>
             </section>
+            <?php if ($fdSetupShown): ?>
+            <div class="vy-bento-col-5"><?= vayuma_fd_render_setup($fdSetup, $fdLang) ?></div>
             <?php endif; ?>
           </div>
-
-          <?php
-          /* =====================================================================
-             ROW 4 (4 Cols + 4 Cols + 4 Cols): Marketplace | Quick Actions (2x3) | Farm Tools
-             ===================================================================== */
-          $bentoMarketSummary = $totalListings === null ? ['listings' => null, 'requests' => null] : $marketSummary;
-          /* ---- Marketplace (real produce_listings + orders). No listings and no
-             buyer requests: one compact empty card instead of zero-count tiles;
-             category counts appear once listings exist. */
-          $bentoMarketMode = vayuma_fd_market_mode($bentoMarketSummary);
-          ?>
-          <div class="vy-bento-row vy-bento-row--4-4-4">
-            <?php if ($bentoMarketMode !== 'active'): ?>
-            <div class="vy-bento-col-4"><?= vayuma_fd_render_market_empty($bentoMarketMode, $fdLang) ?></div>
-            <?php else: ?>
-            <section class="vy-bento-card vy-bento-col-4 fd-market" id="fd-market" data-fd-market="active" aria-labelledby="fd-market-title">
-              <header class="vy-card-header">
-                <h2 class="vy-card-title" id="fd-market-title"><?= $h(vayuma_fd_tr('fd_bento_mk_compact_title', $fdLang)) ?></h2>
-                <span class="vy-pill vy-pill--emerald tnum"><?= $h(vayuma_fd_tr('fd_bento_mk_active_pill', $fdLang, (int)$bentoMarketSummary['listings'])) ?></span>
-              </header>
-              <?= vayuma_workspace_summary_row([
-                  vayuma_workspace_summary_card('marketplace', 'Active listings', $bentoMarketSummary['listings'] !== null ? (string)$bentoMarketSummary['listings'] : '—', 'my_produce.php', 'Produce currently marked available'),
-                  vayuma_workspace_summary_card('orders', 'Buyer requests', $bentoMarketSummary['requests'] !== null ? (string)$bentoMarketSummary['requests'] : '—', 'seller_orders.php', ((int)$bentoMarketSummary['requests'] > 0) ? 'Awaiting your acceptance' : 'Produce requests from buyers'),
-              ]) ?>
-              <?= vayuma_fd_render_categories($categoryStats, $fdLang) ?>
-              <div class="vy-card-actions">
-                <a class="va-btn va-btn--primary va-btn--sm" href="add_produce.php"><?= $h(vayuma_fd_tr('fd_bento_mk_list_cta', $fdLang)) ?></a>
-                <a class="vy-text-cta" href="market_connect.php"><?= $h(vayuma_fd_tr('fd_bento_mk_browse_cta', $fdLang)) ?></a>
-              </div>
-            </section>
-            <?php endif; ?>
-            <?= vayuma_fd_render_quick_bento($farmId, $fdLang) ?>
-            <?php /* ---- Farm tools: profile-based guidance pages, kept as one compact
-               2x2 tile grid (no weather or setup content repeated here). ---- */
-            $fdScoreNote = $fdLang === 'sw'
-                ? 'Alama ya kilimo ni makadirio kutokana na wasifu wa shamba lako, si kipimo cha shambani.'
-                : 'Farming score is an estimate based on your farm profile, not a field measurement.'; ?>
-            <nav class="fd-tools" aria-labelledby="fd-tools-title">
-              <header class="vy-card-header">
-                <h2 class="vy-card-title" id="fd-tools-title"><?= vayuma_fd_h(vayuma_fd_tr('fd_tools_title', $fdLang)) ?></h2>
-              </header>
-              <div class="vy-qa-grid vy-qa-grid--2x2">
-                <a class="vy-qa-tile" href="farming_score.php"><span class="vy-qa-tile__icon" aria-hidden="true"><?= vayuma_fd_sprite('target') ?></span><span class="vy-qa-tile__label"><?= vayuma_fd_h(vayuma_fd_tr('fd_tools_score', $fdLang)) ?></span></a>
-                <a class="vy-qa-tile" href="soil_analysis.php"><span class="vy-qa-tile__icon" aria-hidden="true"><?= vayuma_fd_sprite('soil') ?></span><span class="vy-qa-tile__label"><?= vayuma_fd_h(vayuma_fd_tr('fd_tools_soil', $fdLang)) ?></span></a>
-                <a class="vy-qa-tile" href="climate.php"><span class="vy-qa-tile__icon" aria-hidden="true"><?= vayuma_fd_sprite('weather') ?></span><span class="vy-qa-tile__label"><?= vayuma_fd_h(vayuma_fd_tr('fd_tools_climate', $fdLang)) ?></span></a>
-                <a class="vy-qa-tile" href="crop_opportunities.php"><span class="vy-qa-tile__icon" aria-hidden="true"><?= vayuma_fd_sprite('maize') ?></span><span class="vy-qa-tile__label"><?= vayuma_fd_h(vayuma_fd_tr('fd_tools_opps', $fdLang)) ?></span></a>
-              </div>
-              <p class="vy-tools-note"><?= vayuma_fd_h($fdScoreNote) ?></p>
-              <p class="vy-tools-note"><?= vayuma_fd_h(vayuma_fd_tr('fd_tools_soil_note', $fdLang)) ?></p>
-            </nav>
-          </div>
-
-          <?php if ($fdSetupShown && ($activities || $recentNotifications)): ?>
-          <section class="vy-bento-card vy-activity-strip" id="dash-activity" aria-labelledby="fd-act-strip-title">
-            <header class="vy-card-header">
-              <h2 class="vy-card-title" id="fd-act-strip-title">Recent Farm Log</h2>
-              <a class="vy-text-cta" href="notifications.php">Notification centre →</a>
-            </header>
-            <ul class="vy-clean-feed vy-clean-feed--horizontal">
-              <?php foreach (array_slice($activities, 0, 3) as $a):
-                $actLabel = vayuma_activity_label((string)$a['activity_type']);
-                $actDetail = vayuma_activity_detail((string)$a['activity_type'], $a['description'] ?? null);
-              ?>
-              <li>
-                <span class="vy-dot vy-dot--emerald" aria-hidden="true"></span>
-                <div class="vy-clean-feed__body">
-                  <strong><?= $h($actLabel) ?></strong>
-                  <?php if ($actDetail !== ''): ?><span><?= $h($actDetail) ?></span><?php endif; ?>
-                </div>
-                <time class="tnum"><?= $h(vayuma_fd_date_display($a['created_at'] ?? null, $fdLang)) ?></time>
-              </li>
-              <?php endforeach; ?>
-            </ul>
-          </section>
-          <?php endif; ?>
         </div>
       <?php endif; ?>
 

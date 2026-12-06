@@ -263,6 +263,7 @@ function vayuma_activity_label(string $type): string {
         'enterprise_added' => 'Enterprise added',
         'enterprise_removed' => 'Enterprise removed',
         'primary_enterprise_set' => 'Primary enterprise set',
+        'scouting' => 'Scouting',
     ];
     return $labels[$type] ?? ucfirst(str_replace('_', ' ', $type));
 }

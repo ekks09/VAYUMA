@@ -775,3 +775,41 @@ nav.fd-tools .vy-card-header { margin-bottom: 2px; }
 @media (prefers-reduced-motion: reduce) {
   #vy-intel .vy-intel__check, #vy-intel .vy-intel__chip, #vy-intel-strip .vy-intel-strip__cta { transition: none; }
 }
+
+/* ---- 8. Priority-first reorder: Action Center, Quick Field Actions, Cashflow ---- */
+.vy-bento-row--action { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.fd-action__cell { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.fd-row-solo > * { grid-column: 1 / -1; }
+.fd-stack { display: grid; gap: var(--space-grid); align-content: start; min-width: 0; }
+
+.fd-quickbar { position: relative; overflow: hidden; }
+.fd-quickbar::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--accent-emerald), transparent); }
+.fd-quickbar__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px; }
+.fd-quickbar__btn { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-radius: var(--radius-inner); border: 1px solid var(--edge); background: var(--bg-surface-elevated); color: var(--text-primary); text-decoration: none; font-weight: 800; font-size: .875rem; }
+.fd-quickbar__btn:hover { border-color: var(--accent-emerald); }
+.fd-quickbar__icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: rgba(16, 185, 129, .12); color: var(--accent-primary); }
+.fd-quickbar__icon .va-icon { width: 20px; height: 20px; }
+.fd-quickbar__label { overflow-wrap: anywhere; word-break: normal; min-width: 0; }
+
+.fd-cash__rows { display: grid; gap: 8px; margin: 0; }
+.fd-cash__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--edge); }
+.fd-cash__row:last-of-type { border-bottom: 0; }
+.fd-cash__row dt { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--text-secondary); }
+.fd-cash__row dd { margin: 0; font-size: .9375rem; font-weight: 800; color: var(--text-primary); white-space: nowrap; }
+.fd-cash__row.is-total dd { color: var(--accent-primary); font-size: 1.0625rem; }
+.fd-cash .vy-card-actions { margin-top: 12px; }
+.fd-cash .vy-tools-note { margin-top: 10px; }
+
+.vy-ent-card__since { margin: 6px 0 0; font-size: .75rem; color: var(--text-muted); overflow-wrap: anywhere; word-break: normal; }
+.vy-ent-card__harvest { margin: 6px 0 0; font-size: .8125rem; }
+
+/* The Action Center holds its split until the content pane narrows below
+   800px, matching the 7-5 ops rows. */
+@container fd-dash (max-width: 799px) {
+  .vy-bento-row--action { grid-template-columns: minmax(0, 1fr); }
+}
+@supports not (container-type: inline-size) {
+  @media (max-width: 1100px) {
+    .vy-bento-row--action { grid-template-columns: minmax(0, 1fr); }
+  }
+}

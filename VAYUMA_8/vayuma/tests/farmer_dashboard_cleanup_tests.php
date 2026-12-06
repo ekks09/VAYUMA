@@ -254,13 +254,14 @@ check('two-column workspace only when the content pane is wide', str_contains($f
 
 $pos = static fn(string $needle): int => ($p = strpos($dash, $needle)) === false ? -1 : $p;
 $order = [$pos('</header>'), $pos('render_subscription_banner('), $pos('echo vayuma_ns_render('), $pos('id="dash-farms"'),
-    $pos('<div class="fd-farmpair">'), $pos('vayuma_fd_render_farm($selectedFarm'), $pos('vayuma_fd_render_setup($fdSetup'),
-    $pos('vayuma_fd_render_timeline(vayuma_fd_timeline('), $pos('vayuma_td_render_hub('), $pos('id="dash-calendar"'),
-    $pos('vayuma_fd_render_enterprises_bento('), $pos('Marketplace (real produce_listings'), $pos('vayuma_workspace_summary_card('),
-    $pos('vayuma_fd_render_quick_bento('), $pos('<nav class="fd-tools"')];
+    $pos('vayuma_fd_timeline(['), $pos('vayuma_td_render_hub('), $pos('id="dash-calendar"'),
+    $pos('id="dash-actions"'), $pos('vayuma_fd_render_quick_bar('), $pos('vayuma_fd_render_enterprises_bento('),
+    $pos('id="dash-objectives"'), $pos('vayuma_fd_render_farm($selectedFarm'), $pos('Marketplace (real produce_listings'),
+    $pos('vayuma_fd_render_market_empty('), $pos('vayuma_fd_render_cashflow('), $pos('id="dash-activity"'),
+    $pos('vayuma_fd_render_setup($fdSetup')];
 $sorted = $order; sort($sorted);
-check('section order: header, plan, guidance, bento row 1 (farm + setup), row 2 (week timeline, hub), row 3 (enterprises), row 4 (market, quick, tools)', !in_array(-1, $order, true) && $order === $sorted);
-check('farm profile and setup progress are paired in the main column', str_contains($dash, '<div class="fd-farmpair">') && substr_count($dash, 'vayuma_fd_render_setup(') === 1);
+check('section order: header, plan, guidance, row 1 (timeline, hub), row 2 (actions), row 3 (quick bar), row 4 (crops, objectives, snapshot), row 5 (market, cashflow), row 6 (log, setup)', !in_array(-1, $order, true) && $order === $sorted);
+check('farm snapshot and setup progress render once each, never paired', substr_count($dash, 'vayuma_fd_render_farm($selectedFarm') === 1 && substr_count($dash, 'vayuma_fd_render_setup(') === 1 && !str_contains($dash, 'fd-farmpair'));
 $aiFirst = strpos($dash, '<?= $fdAiHtml ?>');
 $aiLast = strrpos($dash, '<?= $fdAiHtml ?>');
 check('AI status cards cover the pre-workspace states; the workspace uses the single floating launcher', substr_count($dash, 'vayuma_fd_render_ai(') === 1 && substr_count($dash, '<?= $fdAiHtml ?>') === 2
@@ -284,11 +285,12 @@ $sync = vayuma_nc_setup_sync($fakeConn, 7, 'farmer', false, ['setup' => 0]);
 check('with no open reminder the sync touches nothing at all', $sync === ['checked' => false, 'pushed' => null, 'resolved' => 0]);
 unset($GLOBALS['vayumaNcSetupPush']);
 
-// 2.3 #2 — farm tools links (dashboard_shell test 57)
-check('farm tools link climate, farming score and crop opportunities', str_contains($dash, 'href="climate.php"') && str_contains($dash, 'href="farming_score.php"')
-    && str_contains($dash, 'href="crop_opportunities.php"') && is_file($appRoot . '/climate.php') && is_file($appRoot . '/farming_score.php') && is_file($appRoot . '/crop_opportunities.php'));
-check('farming score is described as a profile estimate (en / sw)', str_contains($dash, 'profile, not a field measurement') && str_contains($dash, 'si kipimo cha shambani'));
-check('farm tools add no weather or setup clutter', !preg_match('/<nav class="fd-tools".*?(weather\.php|farm_setup\.php|Weather &)/s', $dash));
+// 2.3 #2 — advisory tools live in the sidebar (dashboard_shell test 57)
+check('sidebar links climate, soil, farming score and crop opportunities', str_contains($dash, "'Climate Guidance' => 'climate.php'") && str_contains($dash, "'Soil Analysis' => 'soil_analysis.php'")
+    && str_contains($dash, "'Farming Score' => 'farming_score.php'") && str_contains($dash, "'Crop Opportunities' => 'crop_opportunities.php'")
+    && is_file($appRoot . '/climate.php') && is_file($appRoot . '/soil_analysis.php') && is_file($appRoot . '/farming_score.php') && is_file($appRoot . '/crop_opportunities.php'));
+check('farming score is described as a profile estimate (en / sw)', str_contains($src('farming_score.php'), 'profile, not a field measurement') && str_contains($src('farming_score.php'), 'si kipimo cha shambani'));
+check('dashboard body carries no secondary tools nav', !str_contains($dash, '<nav class="fd-tools"'));
 
 /* ------------------------------------------------ parity & rules */
 echo "Strings, links and rules\n";

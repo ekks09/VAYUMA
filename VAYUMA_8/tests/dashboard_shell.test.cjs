@@ -44,8 +44,9 @@ test('service worker allows the public dashboard stylesheet but not avatar or PH
 
 test('dashboard insights, buyer order layout and the existing icon sprite stay usable', () => {
   const farmer=read('farmer_dashboard.php'), buyer=read('buyer_dashboard.php'), consumer=read('consumer_dashboard.php');
-  for (const href of ['climate.php','farming_score.php','crop_opportunities.php']) assert.match(farmer,new RegExp(`href="${href.replace('.','\\.')}"`));
-  assert.match(farmer,/profile, not a field measurement/);
+  for (const href of ['climate.php','soil_analysis.php','farming_score.php','crop_opportunities.php','schemes.php']) assert.match(farmer,new RegExp(`=> '${href.replace('.','\\.')}'`));
+  assert.match(read('farming_score.php'),/profile, not a field measurement/);
+  assert.match(read('farming_score.php'),/si kipimo cha shambani/);
   for(const source of [buyer,consumer]) { assert.match(source,/dashboard-quick-links/);assert.match(source,/profile\.php\?return_to=/);assert.match(source,/feature_access\.php\?feature=ai/); }
   assert.match(buyer,/id="buyer-recent-orders"/);assert.match(buyer,/Online payment processing is paused/);assert.match(buyer,/Recent saved listings shown \(up to 6\)/);
   const sprite=read('frontend/images/icons.svg');assert.equal((sprite.match(/<\/svg>/g)||[]).length,1);
