@@ -744,9 +744,9 @@ function vayuma_fd_render_quick_bar(int $farmId, ?string $lang = null): string
 }
 
 /**
- * Market & Cashflow companion (Row 5): season expenses vs the listed-produce
- * revenue proxy from lib/farm_expenses.php. Callers pass the summary array;
- * zeros are real totals, never placeholders.
+ * Market & Cashflow companion (Row 5): season expenses vs recorded sales
+ * from lib/farm_expenses.php. Callers pass the summary array; zeros are
+ * real totals, never placeholders.
  */
 function vayuma_fd_render_cashflow(array $summary, ?string $lang = null): string
 {

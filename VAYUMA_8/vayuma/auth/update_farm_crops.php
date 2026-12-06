@@ -10,6 +10,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
+require_once __DIR__ . '/../lib/farm_season.php';
 require_once __DIR__ . '/../includes/dashboard_sync.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../crops_enterprises.php'); exit; }
@@ -35,6 +36,7 @@ try {
         $back(0);
     }
     $farmId = (int)$farm['id'];
+    vayuma_season_ensure_crop_columns($conn);
 
     if ($action === 'add') {
         $catalogueName = trim((string)($_POST['crop_name'] ?? ''));
@@ -43,10 +45,12 @@ try {
         $plantationType = trim((string)($_POST['plantation_type'] ?? ''));
         $establishmentDate = vayuma_farm_date_valid($_POST['establishment_date'] ?? '');
         $plantingDate = vayuma_farm_planting_date_valid($_POST['planting_date'] ?? '');
+        $season = vayuma_season_validate_crop($_POST);
 
         $entry = $catalogueName !== '' ? vayuma_crop_catalogue_entry($catalogueName) : null;
         $usingCatalogue = $entry !== null;
-        $errors = [];
+        $errors = $season['errors'];
+        $sv = $season['values'];
         if (!$usingCatalogue && $otherName === '') $errors['crop_name'] = 'Choose an enterprise from the list, or type it under “Other”.';
 
         if ($usingCatalogue) {
@@ -67,7 +71,10 @@ try {
             $_SESSION['crops_errors'] = $errors;
             $_SESSION['crops_old'] = ['crop_name' => $catalogueName, 'crop_other' => $otherName, 'crop_type' => $customType,
                 'plantation_type' => $plantationType, 'establishment_date' => (string)($_POST['establishment_date'] ?? ''),
-                'planting_date' => (string)($_POST['planting_date'] ?? '')];
+                'planting_date' => (string)($_POST['planting_date'] ?? ''),
+                'variety' => (string)($_POST['variety'] ?? ''), 'acreage' => (string)($_POST['acreage'] ?? ''),
+                'harvest_start' => (string)($_POST['harvest_start'] ?? ''), 'harvest_end' => (string)($_POST['harvest_end'] ?? ''),
+                'target_yield' => (string)($_POST['target_yield'] ?? ''), 'target_yield_unit' => (string)($_POST['target_yield_unit'] ?? '')];
             $back($farmId, 'add=1');
         }
 
@@ -98,12 +105,18 @@ try {
         $count->close();
         $isPrimary = $n === 0 ? 1 : 0;
 
-        $stmt = $conn->prepare('INSERT INTO farm_crops (farm_id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date) VALUES (?,?,?,?,?,?,?,?)');
+        $stmt = $conn->prepare('INSERT INTO farm_crops (farm_id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date, variety, acreage, harvest_start, harvest_end, target_yield, target_yield_unit) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         if (!$stmt) throw new RuntimeException('Save unavailable');
         $pt = $isPerennialCrop ? $plantationType : null;
         $ed = $isPerennialCrop ? $establishmentDate : null;
         $pd = (!$isPerennialCrop && $category === 'crop') ? $plantingDate : null;
-        $stmt->bind_param('isssisss', $farmId, $cropName, $category, $productionType, $isPrimary, $pd, $pt, $ed);
+        $svVariety = $sv['variety'];
+        $svAcreage = $sv['acreage'];
+        $svHarvestStart = $sv['harvest_start'];
+        $svHarvestEnd = $sv['harvest_end'];
+        $svTargetYield = $sv['target_yield'];
+        $svTargetUnit = $sv['target_yield_unit'];
+        $stmt->bind_param('isssissssdssds', $farmId, $cropName, $category, $productionType, $isPrimary, $pd, $pt, $ed, $svVariety, $svAcreage, $svHarvestStart, $svHarvestEnd, $svTargetYield, $svTargetUnit);
         if (!$stmt->execute()) throw new RuntimeException('Save failed');
         $stmt->close();
         vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_added', $cropName . ' added on ' . $farm['farm_name']);
@@ -279,6 +292,50 @@ try {
             error_log('VAYUMA dashboard sync skipped.');
         }
         $_SESSION['crops_flash'] = $crop['crop_name'] . ' is now the main enterprise.';
+        $back($farmId);
+    }
+
+    if ($action === 'update_season') {
+        // Optional season data: variety, acreage, harvest window, target yield.
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        if ($cropId < 1) $back($farmId);
+        $get = $conn->prepare('SELECT crop_name FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
+        if (!$get) throw new RuntimeException('Save unavailable');
+        $get->bind_param('ii', $cropId, $farmId);
+        $get->execute();
+        $crop = $get->get_result()->fetch_assoc();
+        $get->close();
+        if (!$crop) {
+            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        $seasonUpd = vayuma_season_validate_crop($_POST);
+        if ($seasonUpd['errors']) {
+            $_SESSION['crops_flash'] = 'Check the season details: ' . implode(' ', array_values($seasonUpd['errors']));
+            $back($farmId);
+        }
+        if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+        $upd = $conn->prepare('UPDATE farm_crops SET variety=?, acreage=?, harvest_start=?, harvest_end=?, target_yield=?, target_yield_unit=? WHERE id=? AND farm_id=?');
+        if (!$upd) throw new RuntimeException('Save unavailable');
+        $suv = $seasonUpd['values'];
+        $suVariety = $suv['variety'];
+        $suAcreage = $suv['acreage'];
+        $suHarvestStart = $suv['harvest_start'];
+        $suHarvestEnd = $suv['harvest_end'];
+        $suTargetYield = $suv['target_yield'];
+        $suTargetUnit = $suv['target_yield_unit'];
+        $upd->bind_param('sdssdsii', $suVariety, $suAcreage, $suHarvestStart, $suHarvestEnd, $suTargetYield, $suTargetUnit, $cropId, $farmId);
+        if (!$upd->execute()) throw new RuntimeException('Save failed');
+        $upd->close();
+        vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_updated', $crop['crop_name'] . ' season details updated on ' . $farm['farm_name']);
+        if (!$conn->commit()) throw new RuntimeException('Save failed');
+        /* Dashboard sync: season data never moves the schedule anchor, but refresh anyway (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
+        $_SESSION['crops_flash'] = $crop['crop_name'] . ' season details saved.';
         $back($farmId);
     }
 

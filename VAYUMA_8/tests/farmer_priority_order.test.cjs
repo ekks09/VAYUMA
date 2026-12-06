@@ -63,7 +63,7 @@ test('crops show stage plus days-since with an honest harvest line', () => {
   assert.ok(lang.includes(`'fd_bento_harvest_unset' => 'Tarehe ya mavuno haijawekwa'`));
 });
 
-test('cashflow pairs expenses with the listed-produce proxy and a ledger link', () => {
+test('cashflow pairs expenses with recorded sales and a ledger link', () => {
   const lib = read('lib/farmer_dashboard.php');
   assert.ok(lib.includes('function vayuma_fd_render_cashflow('));
   const body = lib.slice(lib.indexOf('function vayuma_fd_render_cashflow('));

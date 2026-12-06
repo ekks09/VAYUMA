@@ -1,7 +1,8 @@
 <?php
-/** VAYUMA Phase 8 — Expense tracker page.
+/** VAYUMA Phase 8 — Expense tracker page (+ Phase A recorded sales).
  *
- * Log input costs by farm/plot/crop, view season-level profit vs cost.
+ * Log input costs and sales income by farm/plot/crop; season profit is
+ * recorded sales minus recorded expenses. Honest zeros until data exists.
  * Farmer-only. CSRF + authenticated session on every POST.
  */
 
@@ -11,6 +12,8 @@ require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/farm_workspace.php';
 require_once __DIR__ . '/lib/farm_expenses.php';
+require_once __DIR__ . '/lib/farm_sales.php';
+require_once __DIR__ . '/lib/farm_season.php';
 require_once __DIR__ . '/lib/farm_plots.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
@@ -77,6 +80,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['expense_action']) && 
     exit;
 }
 
+// Handle POST: add sale
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sale_action']) && $_POST['sale_action'] === 'add') {
+    if (!vayuma_csrf_valid()) {
+        $_SESSION['expense_error'] = $sw ? 'Kipindi chako kimeisha.' : 'Your session expired.';
+        header('Location: expenses.php');
+        exit;
+    }
+    $out = vayuma_sale_save($conn, $userId, [
+        'farm_id' => (int)($_POST['farm_id'] ?? 0),
+        'sale_name' => trim((string)($_POST['sale_name'] ?? '')),
+        'sale_category' => (string)($_POST['sale_category'] ?? 'produce'),
+        'amount' => $_POST['amount'] ?? null,
+        'currency' => 'KES',
+        'quantity' => $_POST['quantity'] ?? null,
+        'quantity_unit' => (string)($_POST['quantity_unit'] ?? ''),
+        'sale_date' => (string)($_POST['sale_date'] ?? ''),
+        'notes' => trim((string)($_POST['notes'] ?? '')),
+        'crop_id' => $_POST['crop_id'] ?? null,
+        'plot_id' => $_POST['plot_id'] ?? null,
+    ]);
+    if ($out['ok']) {
+        $_SESSION['expense_success'] = $sw ? 'Mauzo yamehifadhiwa.' : 'Sale saved.';
+    } else {
+        $_SESSION['expense_error'] = $out['error'];
+    }
+    $redirectFarm = (int)($_POST['farm_id'] ?? 0);
+    header('Location: expenses.php' . ($redirectFarm > 0 ? '?farm=' . $redirectFarm : '') . '#sales');
+    exit;
+}
+
+// Handle POST: delete sale
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sale_action']) && $_POST['sale_action'] === 'delete') {
+    if (!vayuma_csrf_valid()) {
+        $_SESSION['expense_error'] = $sw ? 'Kipindi chako kimeisha.' : 'Your session expired.';
+        header('Location: expenses.php');
+        exit;
+    }
+    $saleId = (int)($_POST['sale_id'] ?? 0);
+    $refFarm = (int)($_POST['ref_farm_id'] ?? 0);
+    if ($saleId > 0 && vayuma_sale_delete($conn, $saleId, $userId)) {
+        $_SESSION['expense_success'] = $sw ? 'Mauzo yameondolewa.' : 'Sale deleted.';
+    } else {
+        $_SESSION['expense_error'] = $sw ? 'Haikuweza kufuta mauzo.' : 'Could not delete sale.';
+    }
+    header('Location: expenses.php' . ($refFarm > 0 ? '?farm=' . $refFarm : '') . '#sales');
+    exit;
+}
+
 $flashMsg = (string)($_SESSION['expense_success'] ?? '');
 $flashType = 'success';
 if ((string)($_SESSION['expense_error'] ?? '') !== '') {
@@ -104,6 +155,7 @@ $selectedFarmId = (int)($_GET['farm'] ?? 0);
 if ($selectedFarmId < 1 && count($farms) > 0) $selectedFarmId = (int)$farms[0]['id'];
 
 $expenses = vayuma_expense_list($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
+$sales = vayuma_sale_list($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
 $summary = vayuma_expense_season_summary($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
 $farm = null;
 $crops = [];
@@ -143,6 +195,12 @@ $categoryLabels = [
     'irrigation' => $sw ? 'Mchangaji' : 'Irrigation',
     'other' => $sw ? 'Nyingine' : 'Other',
 ];
+$saleCategoryLabels = [
+    'produce' => t('sale_category_produce'),
+    'livestock' => t('sale_category_livestock'),
+    'other' => t('sale_category_other'),
+];
+$seasonUnits = vayuma_season_units();
 
 ?>
 <!DOCTYPE html>
@@ -188,7 +246,7 @@ $categoryLabels = [
                 </div>
                 <div class="vy-expense-summary__card">
                     <div>
-                        <div class="vy-expense-summary__label"><?= $h(t('expense_revenue', 'Revenue estimate')) ?></div>
+                        <div class="vy-expense-summary__label"><?= $h(t('expense_revenue', 'Recorded sales')) ?></div>
                         <div class="vy-expense-summary__value"><?= $h(t('expense_currency', 'KSh')) ?> <?= number_format($summary['total_revenue'], 2) ?></div>
                     </div>
                     <div>
@@ -251,7 +309,7 @@ $categoryLabels = [
                         </div>
                         <div class="vy-expense-form__field" style="grid-column: 1 / -1;">
                             <label for="expenseNotes"><?= $h(t('expense_notes', 'Notes')) ?></label>
-                            <textarea id="expenseNotes" name="expense_notes" maxlength="500" placeholder="<?= $h(t('expense_notes_placeholder', 'Supplier, quantity, purpose…')) ?>"></textarea>
+                            <textarea id="expenseNotes" name="notes" maxlength="500" placeholder="<?= $h(t('expense_notes_placeholder', 'Supplier, quantity, purpose…')) ?>"></textarea>
                         </div>
                     </div>
                     <div class="ch-actions">
@@ -294,6 +352,135 @@ $categoryLabels = [
                 <p class="vy-empty--body"><?= $h(t('expense_no_expenses_body', 'Log your first input cost to track season-level profit vs cost.')) ?></p>
             </div>
             <?php endif; ?>
+
+            <!-- Recorded sales -->
+            <div id="sales" style="margin-top:28px;">
+            <h2><?= $h(t('sale_heading')) ?></h2>
+            <p class="ch-lead"><?= $h(t('sale_lead')) ?></p>
+
+            <div class="vy-expense-summary">
+                <div class="vy-expense-summary__card">
+                    <div>
+                        <div class="vy-expense-summary__label"><?= $h(t('sale_total')) ?></div>
+                        <div class="vy-expense-summary__value"><?= $h(t('expense_currency')) ?> <?= number_format($summary['total_revenue'], 2) ?></div>
+                    </div>
+                    <div>
+                        <div class="vy-expense-summary__label"><?= $h(t('sale_count')) ?></div>
+                        <div class="vy-expense-summary__value"><?= (int)($summary['sale_count'] ?? 0) ?></div>
+                    </div>
+                </div>
+            </div>
+
+            <form method="POST" action="expenses.php" id="saleForm" novalidate>
+                <?= vayuma_csrf_field() ?>
+                <input type="hidden" name="sale_action" value="add">
+                <input type="hidden" name="farm_id" value="<?= (int)$selectedFarmId ?>">
+
+                <div class="vy-expense-form">
+                    <div class="vy-expense-form__row">
+                        <div class="vy-expense-form__field">
+                            <label for="saleName"><?= $h(t('sale_name')) ?> <span class="vy-req">*</span></label>
+                            <input id="saleName" name="sale_name" type="text" maxlength="120" required
+                                   placeholder="<?= $h(t('sale_name_placeholder')) ?>">
+                        </div>
+                        <div class="vy-expense-form__field">
+                            <label for="saleCategory"><?= $h(t('sale_category')) ?> <span class="vy-req">*</span></label>
+                            <select id="saleCategory" name="sale_category" required>
+                                <?php foreach ($saleCategoryLabels as $cat => $label): ?>
+                                <option value="<?= $h($cat) ?>"><?= $h($label) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="vy-expense-form__field">
+                            <label for="saleAmount"><?= $h(t('sale_amount')) ?> <span class="vy-req">*</span></label>
+                            <input id="saleAmount" name="amount" type="number" step="0.01" min="0" required
+                                   placeholder="0.00">
+                        </div>
+                        <div class="vy-expense-form__field">
+                            <label for="saleDate"><?= $h(t('sale_date')) ?> <span class="vy-req">*</span></label>
+                            <input id="saleDate" name="sale_date" type="date" required
+                                   value="<?= date('Y-m-d') ?>">
+                        </div>
+                    </div>
+                    <div class="vy-expense-form__row">
+                        <div class="vy-expense-form__field">
+                            <label for="saleQuantity"><?= $h(t('sale_quantity')) ?></label>
+                            <input id="saleQuantity" name="quantity" type="number" step="0.01" min="0"
+                                   placeholder="0.00">
+                        </div>
+                        <div class="vy-expense-form__field">
+                            <label for="saleUnit"><?= $h(t('sale_unit')) ?></label>
+                            <select id="saleUnit" name="quantity_unit">
+                                <option value=""><?= $h(t('sale_unit_none')) ?></option>
+                                <?php foreach ($seasonUnits as $u): ?>
+                                <option value="<?= $h($u) ?>"><?= $h($u) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="vy-expense-form__field">
+                            <label for="saleCrop"><?= $h(t('sale_crop')) ?></label>
+                            <select id="saleCrop" name="crop_id">
+                                <option value=""><?= $h(t('sale_no_crop')) ?></option>
+                                <?php foreach ($crops as $c): ?>
+                                <option value="<?= (int)$c['id'] ?>"><?= $h($c['crop_name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="vy-expense-form__field">
+                            <label for="salePlot"><?= $h(t('sale_plot')) ?></label>
+                            <select id="salePlot" name="plot_id">
+                                <option value=""><?= $h(t('sale_no_plot')) ?></option>
+                                <?php foreach ($plots as $p): ?>
+                                <option value="<?= (int)$p['id'] ?>"><?= $h($p['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="vy-expense-form__field" style="grid-column: 1 / -1;">
+                            <label for="saleNotes"><?= $h(t('sale_notes')) ?></label>
+                            <textarea id="saleNotes" name="notes" maxlength="500" placeholder="<?= $h(t('sale_notes_placeholder')) ?>"></textarea>
+                        </div>
+                    </div>
+                    <div class="ch-actions">
+                        <a class="ch-btn-back" href="expenses.php?farm=<?= (int)$selectedFarmId ?>#sales"><?= $h(t('expense_cancel')) ?></a>
+                        <button type="submit" class="ch-btn-next"><?= $h(t('sale_add')) ?> <?= $arrowSvg ?></button>
+                    </div>
+                </div>
+            </form>
+
+            <?php if (count($sales) > 0): ?>
+            <div class="vy-expense-list">
+                <?php foreach ($sales as $s): ?>
+                <div class="vy-expense-item">
+                    <div class="vy-expense-item__info">
+                        <div class="vy-expense-item__name"><?= $h($s['sale_name']) ?></div>
+                        <div class="vy-expense-item__meta">
+                            <?= $h($saleCategoryLabels[$s['sale_category']] ?? $s['sale_category']) ?>
+                            <?php if (!empty($s['crop_name'])): ?> · <?= $h($s['crop_name']) ?><?php endif; ?>
+                            <?php if (!empty($s['quantity'])): ?> · <?= $h(rtrim(rtrim((string)(float)$s['quantity'], '0'), '.')) ?> <?= $h((string)($s['quantity_unit'] ?? '')) ?><?php endif; ?>
+                            · <?= $h(date('d M Y', strtotime((string)$s['sale_date']))) ?>
+                        </div>
+                    </div>
+                    <div class="vy-expense-item__amount"><?= $h(t('expense_currency')) ?> <?= number_format((float)$s['amount'], 2) ?></div>
+                    <div class="vy-expense-item__actions">
+                        <form method="POST" action="expenses.php" style="margin:0;" onsubmit="return confirm('<?= $h(t('sale_delete_confirm')) ?>');">
+                            <?= vayuma_csrf_field() ?>
+                            <input type="hidden" name="sale_action" value="delete">
+                            <input type="hidden" name="sale_id" value="<?= (int)$s['id'] ?>">
+                            <input type="hidden" name="ref_farm_id" value="<?= (int)$selectedFarmId ?>">
+                            <button type="submit" class="ch-btn-back" style="font-size:0.75rem;padding:4px 10px;color:#ef4444;border-color:rgba(239,68,68,0.35);"><?= $h(t('sale_delete')) ?></button>
+                        </form>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php else: ?>
+            <div class="vy-empty vy-empty--compact" role="status">
+                <span class="vy-empty--icon" aria-hidden="true">🧾</span>
+                <h2 class="vy-empty--title"><?= $h(t('sale_no_sales')) ?></h2>
+                <p class="vy-empty--body"><?= $h(t('sale_no_sales_body')) ?></p>
+            </div>
+            <?php endif; ?>
+            </div>
         </section>
         <?php else: ?>
         <section class="ch-card">
