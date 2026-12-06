@@ -15,6 +15,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 function vayuma_fail_produce_listing(string $message): void
 {
+    $listBack = (string)($_POST['return_to'] ?? '');
+    if (preg_match('/^[a-zA-Z0-9._-]+\.php$/', $listBack)) {
+        $_SESSION['drawer_error'] = $message;
+        header('Location: ../' . $listBack);
+        exit;
+    }
     $_SESSION['produce_listing_error'] = $message;
     header('Location: ../add_produce.php');
     exit;
@@ -159,6 +165,12 @@ try {
 
 require_once __DIR__ . '/../lib/ai/events.php';
 vayuma_ai_event_publish($conn, 'listing_created', (int)$_SESSION['user_id'], 'produce_listing', $newListingId, []);
+$listOkBack = (string)($_POST['return_to'] ?? '');
+if (preg_match('/^[a-zA-Z0-9._-]+\.php$/', $listOkBack)) {
+    $_SESSION['drawer_flash'] = 'Listing published.';
+    header('Location: ../' . $listOkBack);
+    exit;
+}
 $_SESSION['produce_listing_success'] = true;
 header('Location: ../my_produce.php');
 exit;

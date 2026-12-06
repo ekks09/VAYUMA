@@ -128,6 +128,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ch_action']) && $_POS
     exit;
 }
 
+// Handle POST: scouting log (stored as a farm activity row)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ch_action']) && $_POST['ch_action'] === 'scout') {
+    $scoutReturn = (string)($_POST['return_to'] ?? '');
+    $scoutBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $scoutReturn) ? $scoutReturn : 'crop_health.php#ch-scout';
+    $scoutDash = $scoutBack !== 'crop_health.php#ch-scout';
+    if (!vayuma_csrf_valid()) {
+        $_SESSION[$scoutDash ? 'drawer_error' : 'ch_scout_error'] = $sw ? 'Kipindi chako kimeisha. Onyesha upya ukurasa ujaribu tena.' : 'Your session expired. Refresh and try again.';
+        header('Location: ' . $scoutBack);
+        exit;
+    }
+    $farmId = (int)($_POST['farm_id'] ?? 0);
+    $plotId = (int)($_POST['plot_id'] ?? 0);
+    $scoutDate = trim((string)($_POST['scout_date'] ?? ''));
+    $stage = trim((string)($_POST['crop_stage'] ?? ''));
+    $pressure = trim((string)($_POST['pressure'] ?? ''));
+    $actionTaken = trim((string)($_POST['action_taken'] ?? ''));
+    $followUp = trim((string)($_POST['followup_date'] ?? ''));
+    $scoutNotes = trim((string)($_POST['notes'] ?? ''));
+    $scoutFail = static function (string $en, string $swMsg) use ($sw, $scoutBack, $scoutDash): void {
+        $_SESSION[$scoutDash ? 'drawer_error' : 'ch_scout_error'] = $sw ? $swMsg : $en;
+        header('Location: ' . $scoutBack);
+        exit;
+    };
+    if ($farmId < 1) $scoutFail('Choose a farm.', 'Chagua shamba.');
+    require_once __DIR__ . '/lib/farm_workspace.php';
+    if (!vayuma_owned_farm($conn, $farmId, $userId)) $scoutFail('Farm not found.', 'Shamba hili halipo.');
+    $stages = ['emergence', 'vegetative', 'flowering', 'fruiting', 'maturity', 'harvest', 'na'];
+    $pressures = ['none', 'low', 'moderate', 'severe'];
+    if (!in_array($stage, $stages, true)) $scoutFail('Choose the crop stage.', 'Chagua hatua ya zao.');
+    if (!in_array($pressure, $pressures, true)) $scoutFail('Choose the pest and disease pressure.', 'Chagua kiwango cha wadudu na magonjwa.');
+    $validDay = static fn(string $d): bool => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1 && strtotime($d) !== false;
+    $todayIso = date('Y-m-d');
+    if (!$validDay($scoutDate) || $scoutDate > $todayIso) $scoutFail('Enter the scouting date (today or earlier).', 'Weka tarehe ya ukaguzi (leo au kabla).');
+    if ($followUp !== '' && (!$validDay($followUp) || $followUp < $todayIso)) $scoutFail('The follow-up date must be today or later.', 'Tarehe ya ufuatiliaji iwe leo au baadaye.');
+    if (mb_strlen($actionTaken) > 200 || mb_strlen($scoutNotes) > 200) $scoutFail('Keep action and notes under 200 characters each.', 'Weka hatua na maelezo chini ya herufi 200 kila moja.');
+    $plotName = '';
+    if ($plotId > 0) {
+        $plotRow = vayuma_plot_get($conn, $plotId, $userId);
+        if ($plotRow === null || (int)($plotRow['farm_id'] ?? 0) !== $farmId) $scoutFail('That field or plot was not found.', 'Kitalu hicho hakikupatikana.');
+        $plotName = (string)($plotRow['name'] ?? '');
+    }
+    $parts = ['Field ' . ($plotName !== '' ? $plotName : 'whole farm'), 'stage ' . $stage, 'pressure ' . $pressure];
+    if ($actionTaken !== '') $parts[] = 'did: ' . mb_substr($actionTaken, 0, 80);
+    if ($followUp !== '') $parts[] = 'follow-up ' . $followUp;
+    if ($scoutNotes !== '') $parts[] = mb_substr($scoutNotes, 0, 80);
+    $desc = implode('; ', $parts);
+    if ($scoutDate !== $todayIso) $desc = $scoutDate . ' ' . $desc;
+    require_once __DIR__ . '/includes/farm_workspace.php';
+    if (!vayuma_farm_activity_log($conn, $farmId, $userId, 'scouting', mb_substr($desc, 0, 255))) {
+        $scoutFail('The scouting log could not be saved. Try again.', 'Kumbukumbu haikuhifadhiwa. Jaribu tena.');
+    }
+    $_SESSION[$scoutDash ? 'drawer_flash' : 'ch_scout_ok'] = $sw ? 'Umehifadhi kumbukumbu ya ukaguzi.' : 'Scouting log saved.';
+    header('Location: ' . $scoutBack);
+    exit;
+}
+
 // Load farmer's farms + crops for the picker
 $farms = [];
 try {
@@ -146,6 +202,23 @@ try {
 }
 
 $selectedFarmId = (int)($_GET['farm_id'] ?? 0);
+$selectedCropId = (int)($_GET['crop'] ?? 0);
+if ($selectedCropId > 0) {
+    try {
+        $stmt = $conn->prepare('SELECT c.farm_id FROM farm_crops c JOIN farms f ON f.id = c.farm_id WHERE c.id=? AND f.user_id=? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('ii', $selectedCropId, $userId);
+            $stmt->execute();
+            $crow = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($crow) $selectedFarmId = (int)$crow['farm_id'];
+            else $selectedCropId = 0;
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA crop health crop lookup unavailable: ' . $e->getMessage());
+        $selectedCropId = 0;
+    }
+}
 $crops = [];
 if ($selectedFarmId > 0) {
     try {
@@ -163,6 +236,29 @@ if ($selectedFarmId > 0) {
         error_log('VAYUMA crop health crop list unavailable: ' . $e->getMessage());
     }
 }
+
+// Plots across the farmer's farms for the scouting picker (farm name prefixed).
+$scoutPlots = [];
+foreach ($farms as $f) {
+    try {
+        foreach (vayuma_plot_list($conn, (int)$f['id'], $userId) as $pl) {
+            $pl['farm_id'] = (int)$f['id'];
+            $pl['farm_name'] = (string)$f['farm_name'];
+            $scoutPlots[] = $pl;
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA crop health plot list unavailable: ' . $e->getMessage());
+    }
+}
+$scoutStages = $sw
+    ? ['emergence' => 'Kuchipua', 'vegetative' => 'Majani', 'flowering' => 'Kutoa maua', 'fruiting' => 'Kutoa matunda / Kujaza makaka', 'maturity' => 'Kukomaa', 'harvest' => 'Wakati wa mavuno', 'na' => 'Haitumiki']
+    : ['emergence' => 'Emergence', 'vegetative' => 'Vegetative', 'flowering' => 'Flowering', 'fruiting' => 'Fruiting / Pod fill', 'maturity' => 'Maturity', 'harvest' => 'Harvest window', 'na' => 'Not applicable'];
+$scoutPressures = $sw
+    ? ['none' => 'Hakuna', 'low' => 'Chini', 'moderate' => 'Wastani', 'severe' => 'Kali']
+    : ['none' => 'None', 'low' => 'Low', 'moderate' => 'Moderate', 'severe' => 'Severe'];
+$scoutOk = (string)($_SESSION['ch_scout_ok'] ?? '');
+$scoutError = (string)($_SESSION['ch_scout_error'] ?? '');
+unset($_SESSION['ch_scout_ok'], $_SESSION['ch_scout_error']);
 
 $result = null;
 if (isset($_GET['result']) && $_GET['result'] === '1' && isset($_SESSION['ch_result'])) {
@@ -195,6 +291,9 @@ unset($_SESSION['ch_error']);
         .ch-field { display: grid; gap: 8px; min-width: 0; }
         .ch-field label { font-size: 0.875rem; font-weight: 700; color: var(--text-primary); }
         .ch-field select, .ch-field input { width: 100%; min-height: 44px; padding: 0 14px; border-radius: var(--radius-control); border: 1px solid var(--edge); background: var(--bg-surface-elevated); color: var(--text-primary); font-family: inherit; font-size: 0.9375rem; box-sizing: border-box; }
+        .ch-card form { display: grid; gap: 16px; min-width: 0; }
+        .ch-field textarea { width: 100%; min-height: 88px; padding: 10px 14px; border-radius: var(--radius-control); border: 1px solid var(--edge); background: var(--bg-surface-elevated); color: var(--text-primary); font-family: inherit; font-size: 0.9375rem; box-sizing: border-box; resize: vertical; }
+        .ch-field textarea:focus { outline: 3px solid var(--accent-emerald); outline-offset: 2px; border-color: var(--accent-emerald); }
         .ch-field input[type="file"] { padding: 8px 14px; background: var(--bg-surface); }
         .ch-field select:focus, .ch-field input:focus { outline: 3px solid var(--accent-emerald); outline-offset: 2px; border-color: var(--accent-emerald); }
         .ch-error { margin: 0; font-size: 0.75rem; color: var(--accent-danger); }
@@ -279,7 +378,7 @@ unset($_SESSION['ch_error']);
                     <select id="chCrop" name="crop_id" required>
                         <option value=""><?= $h(t('crop_health_select_crop', 'Select the crop')) ?></option>
                         <?php foreach ($crops as $c): ?>
-                        <option value="<?= (int)$c['id'] ?>"><?= $h($c['crop_name']) ?></option>
+                        <option value="<?= (int)$c['id'] ?>" <?= $selectedCropId === (int)$c['id'] ? 'selected' : '' ?>><?= $h($c['crop_name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -317,6 +416,82 @@ unset($_SESSION['ch_error']);
         </section>
         <?php endif; ?>
         <?php endif; ?>
+
+        <section class="ch-card" id="ch-scout" aria-labelledby="chScoutTitle" style="margin-top:20px;">
+            <h1 id="chScoutTitle"><?= $h($sw ? 'Rekodi Ukaguzi wa Shamba' : 'Log Field Scouting') ?></h1>
+            <p class="ch-lead"><?= $h($sw ? 'Andika ulichokiona shambani: hatua ya zao, wadudu au magonjwa, na hatua uliyochukua.' : 'Record what you saw in the field: crop stage, pests or disease, and what you did about it.') ?></p>
+            <?php if ($scoutOk !== ''): ?><p class="ch-success" role="status"><?= $h($scoutOk) ?></p><?php endif; ?>
+            <?php if ($scoutError !== ''): ?><p class="ch-error" role="alert"><?= $h($scoutError) ?></p><?php endif; ?>
+
+            <form method="POST" action="crop_health.php#ch-scout" novalidate>
+                <?= vayuma_csrf_field() ?>
+                <input type="hidden" name="ch_action" value="scout">
+
+                <div class="ch-field">
+                    <label for="chScoutDate"><?= $h($sw ? 'Tarehe ya ukaguzi' : 'Scouting date') ?> <span style="color:var(--accent-emerald);">*</span></label>
+                    <input id="chScoutDate" name="scout_date" type="date" value="<?= $h(date('Y-m-d')) ?>" max="<?= $h(date('Y-m-d')) ?>" required>
+                </div>
+
+                <div class="ch-field">
+                    <label for="chScoutFarm"><?= $h($sw ? 'Shamba' : 'Farm') ?> <span style="color:var(--accent-emerald);">*</span></label>
+                    <select id="chScoutFarm" name="farm_id" required>
+                        <option value=""><?= $h($sw ? 'Chagua shamba lako' : 'Select your farm') ?></option>
+                        <?php foreach ($farms as $f): ?>
+                        <option value="<?= (int)$f['id'] ?>" <?= $selectedFarmId === (int)$f['id'] ? 'selected' : '' ?>><?= $h($f['farm_name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="ch-field">
+                    <label for="chScoutPlot"><?= $h($sw ? 'Kitalu (hiari)' : 'Field / Plot (optional)') ?></label>
+                    <select id="chScoutPlot" name="plot_id">
+                        <option value=""><?= $h($sw ? 'Shamba zima' : 'Whole farm') ?></option>
+                        <?php foreach ($scoutPlots as $pl): ?>
+                        <option value="<?= (int)$pl['id'] ?>"><?= $h((string)$pl['farm_name'] . ' — ' . (string)$pl['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="ch-field">
+                    <label for="chScoutStage"><?= $h($sw ? 'Hatua ya zao' : 'Crop stage') ?> <span style="color:var(--accent-emerald);">*</span></label>
+                    <select id="chScoutStage" name="crop_stage" required>
+                        <option value=""><?= $h($sw ? 'Chagua hatua' : 'Select the stage') ?></option>
+                        <?php foreach ($scoutStages as $val => $label): ?>
+                        <option value="<?= $h($val) ?>"><?= $h($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="ch-field">
+                    <label for="chScoutPressure"><?= $h($sw ? 'Kiwango cha wadudu / magonjwa' : 'Pest / disease pressure') ?> <span style="color:var(--accent-emerald);">*</span></label>
+                    <select id="chScoutPressure" name="pressure" required>
+                        <option value=""><?= $h($sw ? 'Chagua kiwango' : 'Select the level') ?></option>
+                        <?php foreach ($scoutPressures as $val => $label): ?>
+                        <option value="<?= $h($val) ?>"><?= $h($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="ch-field">
+                    <label for="chScoutAction"><?= $h($sw ? 'Hatua iliyochukuliwa' : 'Action taken') ?></label>
+                    <input id="chScoutAction" name="action_taken" type="text" maxlength="200" placeholder="<?= $h($sw ? 'Kwa mfano: kunyunyizia sehemu iliyoathirika' : 'For example: spot-sprayed the affected rows') ?>">
+                </div>
+
+                <div class="ch-field">
+                    <label for="chScoutFollow"><?= $h($sw ? 'Tarehe ya ufuatiliaji' : 'Follow-up date') ?></label>
+                    <input id="chScoutFollow" name="followup_date" type="date" min="<?= $h(date('Y-m-d')) ?>">
+                </div>
+
+                <div class="ch-field">
+                    <label for="chScoutNotes"><?= $h($sw ? 'Maelezo' : 'Notes') ?></label>
+                    <textarea id="chScoutNotes" name="notes" rows="3" maxlength="200"></textarea>
+                </div>
+
+                <div class="ch-actions">
+                    <button type="submit" class="ch-btn-next"><?= $h($sw ? 'Hifadhi kumbukumbu' : 'Save scouting log') ?> <?= $arrowSvg ?></button>
+                </div>
+            </form>
+        </section>
     </div>
 </body>
 </html>

@@ -156,7 +156,7 @@ function vayuma_expense_delete(mysqli $conn, int $expenseId, int $userId): bool 
     }
 }
 
-/** Season-level summary: total expenses and profit vs revenue from produce_listings. */
+/** Season-level summary: total expenses vs recorded sales from farm_sales (honest zeros). */
 function vayuma_expense_season_summary(mysqli $conn, int $userId, ?int $farmId = null): array {
     vayuma_expense_ensure_tables($conn);
     $summary = ['total_expenses' => 0.0, 'total_revenue' => 0.0, 'profit' => 0.0, 'expense_count' => 0, 'by_category' => []];
@@ -189,15 +189,25 @@ function vayuma_expense_season_summary(mysqli $conn, int $userId, ?int $farmId =
             $stmt2->close();
         }
 
-        // Revenue from sold/produce listings (revenue proxy: price * quantity for available/sold listings)
-        $sql3 = 'SELECT COALESCE(SUM(price_per_unit * quantity),0) AS revenue FROM produce_listings WHERE farmer_id=? AND status="available"';
+        // Recorded sales are real income the farmer logged on the ledger page.
+        // Until the first sale is recorded, revenue honestly reads KSh 0.
+        if (!function_exists('vayuma_sale_ensure_tables')) {
+            require_once __DIR__ . '/farm_sales.php';
+        }
+        vayuma_sale_ensure_tables($conn);
+        $summary['sale_count'] = 0;
+        $sql3 = 'SELECT COALESCE(SUM(amount),0) AS revenue, COUNT(*) AS cnt FROM farm_sales WHERE user_id=?';
+        $types3 = 'i';
+        $params3 = [$userId];
+        if ($farmId !== null) { $sql3 .= ' AND farm_id=?'; $types3 .= 'i'; $params3[] = $farmId; }
         $stmt3 = $conn->prepare($sql3);
         if ($stmt3) {
-            $stmt3->bind_param('i', $userId);
+            $stmt3->bind_param($types3, ...$params3);
             $stmt3->execute();
             $r3 = $stmt3->get_result()->fetch_assoc();
             $stmt3->close();
             $summary['total_revenue'] = (float)($r3['revenue'] ?? 0);
+            $summary['sale_count'] = (int)($r3['cnt'] ?? 0);
         }
         $summary['profit'] = $summary['total_revenue'] - $summary['total_expenses'];
     } catch (Throwable $e) {

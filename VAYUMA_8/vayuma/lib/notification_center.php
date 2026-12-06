@@ -20,7 +20,7 @@
 
 require_once __DIR__ . '/farm_notifications.php';
 
-const VAYUMA_NC_URL_RE = '#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#';
+const VAYUMA_NC_URL_RE = '#^(?:[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?|drawer:(?:activity|money|produce|scout))$#';
 const VAYUMA_NC_LANGS = ['en', 'sw'];
 const VAYUMA_NC_SETUP_INTERVAL = 1800;       // seconds between setup checks per session
 const VAYUMA_NC_SETUP_RECHECK = 20;          // seconds, while a setup reminder is open
@@ -99,6 +99,32 @@ function vayuma_nc_filter_category(string $filter): string
 
 /* ----------------------------------------------------------- destinations */
 
+/**
+ * Strict action allowlist: every Intelligence Engine notification target must
+ * be a dashboard drawer key or a verified same-site route. Spec aliases map
+ * to the real entry points (farm_calendar.php → calendar.php,
+ * list_produce.php → my_produce.php, marketplace.php → market_connect.php,
+ * expenses_ledger.php → expenses.php) so no notification ever 404s.
+ */
+function vayuma_nc_action_allowlist(): array
+{
+    return [
+        'drawers' => ['activity', 'money', 'produce', 'scout'],
+        'routes' => [
+            'farmer_dashboard.php#fd-schedule', 'farmer_dashboard.php#fd-checklist',
+            'crop_health.php#ch-scout', 'calendar.php', 'my_produce.php',
+            'market_connect.php', 'expenses.php', 'my_farms.php',
+        ],
+    ];
+}
+
+/** Drawer key from a stored action_url, or '' when the action is a route. */
+function vayuma_nc_drawer_key(string $actionUrl): string
+{
+    if (preg_match('/^drawer:(activity|money|produce|scout)$/', $actionUrl, $m)) return $m[1];
+    return '';
+}
+
 function vayuma_nc_safe_url(string $url): bool
 {
     return $url !== '' && strlen($url) <= 255 && preg_match(VAYUMA_NC_URL_RE, $url) === 1;
@@ -123,7 +149,11 @@ function vayuma_nc_destination(array $n): array
     ];
     $label = $labels[$type] ?? 'nc_act_default';
     $action = (string)($n['action_url'] ?? '');
-    if (vayuma_nc_safe_url($action)) return [$action, $label];
+    if (vayuma_nc_safe_url($action)) {
+        $drawer = vayuma_nc_drawer_key($action);
+        if ($drawer !== '') return ['farmer_dashboard.php#drawer-' . $drawer, $label];
+        return [$action, $label];
+    }
 
     $farmId = (int)($n['farm_id'] ?? 0);
     $activityId = (int)($n['activity_id'] ?? 0);
@@ -138,7 +168,7 @@ function vayuma_nc_destination(array $n): array
         'order_new' => 'seller_orders.php', 'order_accepted' => 'my_orders.php', 'order_rejected' => 'market_connect.php',
         'marketplace_bulletin' => 'market_connect.php', 'marketplace_opportunity' => 'my_produce.php',
         'trial_ending' => 'subscription.php', 'trial_ended' => 'subscription.php',
-        'daily_checklist' => 'farmer_dashboard.php#today-tasks', 'agenda_reminder' => 'farmer_dashboard.php#today-tasks',
+        'daily_checklist' => 'farmer_dashboard.php#fd-checklist', 'agenda_reminder' => 'farmer_dashboard.php#fd-checklist',
         'setup_complete' => $farmId > 0 ? 'farm.php?id=' . $farmId : 'my_farms.php', 'setup_reminder' => 'profile.php',
         'ai_alert' => 'ai_preferences.php', 'ai_insight' => 'intelligence.php', 'recommendation_new' => 'intelligence.php',
     ];
@@ -197,6 +227,7 @@ function vayuma_nc_present(array $n, ?int $now = null): array
         'title' => $title,
         'body' => $body,
         'url' => $url,
+        'drawer' => vayuma_nc_drawer_key((string)($n['action_url'] ?? '')),
         'action_label' => vayuma_nc_tr($labelKey),
         'created_at' => (string)($n['created_at'] ?? ''),
         'ago' => vayuma_nc_ago((string)($n['created_at'] ?? ''), $now),
@@ -520,7 +551,7 @@ function vayuma_nc_client_item(array $item): array
     return [
         'id' => $item['id'], 'category' => $item['category'], 'categoryLabel' => $item['category_label'],
         'tone' => $item['tone'], 'title' => $item['title'], 'body' => $item['body'], 'url' => $item['url'],
-        'action' => $item['action_label'], 'ago' => $item['ago'],
+        'drawer' => $item['drawer'] ?? '', 'action' => $item['action_label'], 'ago' => $item['ago'],
     ];
 }
 

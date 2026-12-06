@@ -17,7 +17,15 @@
     const dashboardSidebar = sidebar.id === "vaDashSidebar";
     const openClass = dashboardSidebar ? "va-dash-sidebar--open" : "va-sidebar--open";
     const gridShell = !!sidebar.closest(".va-dash-layout, .va-simple-dashboard-grid");
-    const mobile = window.matchMedia(gridShell ? "(max-width: 767px)" : (dashboardSidebar ? "(max-width: 650px)" : "(max-width: 1024px)"));
+    /* Layout repair: a grid shell may widen its drawer range (the farmer bento
+       keeps a slide-over drawer below 1024px). Pages opt in with
+       data-va-drawer-until on the grid; anything else keeps the 767 default. */
+    const drawerUntil = (() => {
+      const grid = sidebar.closest(".va-dash-layout, .va-simple-dashboard-grid");
+      const raw = grid && grid.dataset ? parseInt(grid.dataset.vaDrawerUntil || "", 10) : NaN;
+      return Number.isFinite(raw) && raw >= 320 && raw <= 1400 ? raw : 767;
+    })();
+    const mobile = window.matchMedia(gridShell ? "(max-width: " + drawerUntil + "px)" : (dashboardSidebar ? "(max-width: 650px)" : "(max-width: 1024px)"));
     let returnFocus = opener;
     let closeButton = sidebar.querySelector(".va-sidebar-close");
 

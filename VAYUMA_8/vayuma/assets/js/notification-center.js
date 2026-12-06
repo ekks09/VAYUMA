@@ -263,8 +263,9 @@
     var current = toasts();
     for (var i = 0; i < current.length; i++) visibleIds.push(current[i].getAttribute('data-id'));
     // Skip what was already shown, what is on screen, and nudges for the page the member is on.
+    var gone = readDismissed();
     var fresh = items.filter(function (it) {
-      return it && it.id && seen.indexOf(it.id) === -1 && visibleIds.indexOf(String(it.id)) === -1 && pageOf(it.url) !== here;
+      return it && it.id && seen.indexOf(it.id) === -1 && gone.indexOf(it.id) === -1 && visibleIds.indexOf(String(it.id)) === -1 && pageOf(it.url) !== here;
     });
     if (!fresh.length) return;
     var room = Math.max(0, MAX_VISIBLE - current.length);
@@ -274,6 +275,208 @@
     if (rest > 0 && room > 0) {
       fresh.slice(showNow.length).forEach(function (it) { markSeen(it.id); });
       summary(rest, showNow.length * (reduceMotion ? 0 : 380));
+    }
+  }
+
+  /* ---------------------------------------------------------- panel */
+  var DRAWERS = ['activity', 'money', 'produce', 'scout'];
+  var dismissedKey = 'vy-nc-dismissed-' + (cfg.key || 'x');
+  var memoryDismissed = [];
+  var panel = null;
+  var panelReturnFocus = null;
+
+  function readDismissed() {
+    try {
+      var v = JSON.parse(window.localStorage.getItem(dismissedKey) || '[]');
+      return Array.isArray(v) ? v : memoryDismissed;
+    } catch (e) { return memoryDismissed; }
+  }
+  function rememberDismissed(id) {
+    if (!id) return;
+    var list = readDismissed();
+    if (list.indexOf(id) === -1) list.push(id);
+    if (list.length > 200) list = list.slice(-200);
+    memoryDismissed = list;
+    try { window.localStorage.setItem(dismissedKey, JSON.stringify(list)); } catch (e) { /* private mode */ }
+  }
+  function visibleItems(items) {
+    var gone = readDismissed();
+    return (Array.isArray(items) ? items : []).filter(function (it) {
+      return it && it.id && gone.indexOf(it.id) === -1;
+    });
+  }
+
+  function closePanel() {
+    if (!panel) return;
+    panel.remove();
+    panel = null;
+    document.removeEventListener('click', outsidePanel, true);
+    if (panelReturnFocus && panelReturnFocus.isConnected && panelReturnFocus.focus) {
+      try { panelReturnFocus.focus({ preventScroll: true }); } catch (e) { panelReturnFocus.focus(); }
+    }
+    panelReturnFocus = null;
+  }
+  function outsidePanel(e) {
+    if (panel && !panel.contains(e.target) && !(e.target.closest && e.target.closest('[data-vy-bell]'))) closePanel();
+  }
+
+  function panelItem(item) {
+    var tone = /^(red|amber|neutral)$/.test(item.tone) ? item.tone : 'neutral';
+    var node = el('li', 'vy-nc-panel__item vy-nc-panel__item--' + tone);
+    node.setAttribute('data-id', String(item.id));
+    var icon = el('span', 'vy-nc-panel__icon');
+    icon.innerHTML = svg(ICONS[item.category] || ICONS.general); // static markup only
+    node.appendChild(icon);
+    var main = el('div', 'vy-nc-panel__main');
+    var meta = el('p', 'vy-nc-panel__meta');
+    meta.appendChild(el('span', null, item.categoryLabel || ''));
+    if (item.ago) {
+      meta.appendChild(document.createTextNode(' · '));
+      meta.appendChild(el('time', null, item.ago));
+    }
+    main.appendChild(meta);
+    main.appendChild(el('p', 'vy-nc-panel__title', item.title || ''));
+    if (item.body) main.appendChild(el('p', 'vy-nc-panel__body', item.body));
+    var actions = el('div', 'vy-nc-panel__actions');
+    var drawer = DRAWERS.indexOf(item.drawer) !== -1 ? item.drawer : '';
+    if (drawer && window.vayumaQuickDrawer && typeof window.vayumaQuickDrawer.open === 'function') {
+      var act = el('button', 'vy-nc-panel__open', item.action || S.open || 'Open');
+      act.type = 'button';
+      act.addEventListener('click', function () {
+        beaconRead(item.id);
+        closePanel();
+        window.vayumaQuickDrawer.open(drawer);
+      });
+      actions.appendChild(act);
+    } else {
+      var link = el('a', 'vy-nc-panel__open', item.action || S.open || 'Open');
+      link.href = SAFE_URL.test(item.url || '') ? item.url : cfg.centre;
+      link.addEventListener('click', function () { beaconRead(item.id); });
+      actions.appendChild(link);
+    }
+    main.appendChild(actions);
+    node.appendChild(main);
+    var dismiss = el('button', 'vy-nc-panel__dismiss');
+    dismiss.type = 'button';
+    dismiss.setAttribute('aria-label', (S.dismiss || 'Dismiss') + ': ' + (item.title || ''));
+    dismiss.innerHTML = svg('<path d="M18 6 6 18M6 6l12 12"/>', 18); // static markup only
+    dismiss.addEventListener('click', function () {
+      dismiss.disabled = true;
+      node.classList.add('is-leaving');
+      var done = false;
+      var finish = function () {
+        if (done) return;
+        done = true;
+        rememberDismissed(item.id);
+        if (node.parentNode) node.parentNode.removeChild(node);
+        if (panel && !panel.querySelector('.vy-nc-panel__item')) renderPanelList([]);
+      };
+      post('dismiss', { id: String(item.id) }).then(function (r) {
+        if (r.status === 200 && r.json.ok) {
+          updateBell(r.json.counts, r.json.label);
+          finish();
+          return;
+        }
+        if (r.status === 401 || r.status === 403) stopped = true;
+        // Offline or expired session: keep the optimistic removal locally so
+        // the farmer never re-reads a dismissed alert; the server row stays.
+        rememberDismissed(item.id);
+        finish();
+      }).catch(function () {
+        rememberDismissed(item.id);
+        finish();
+      });
+    });
+    node.appendChild(dismiss);
+    return node;
+  }
+
+  function renderPanelList(items) {
+    if (!panel) return;
+    var list = panel.querySelector('.vy-nc-panel__list');
+    var empty = panel.querySelector('.vy-nc-panel__empty');
+    var error = panel.querySelector('.vy-nc-panel__error');
+    if (error) error.hidden = true;
+    list.textContent = '';
+    var shown = visibleItems(items).slice(0, 8);
+    if (!shown.length) {
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    shown.forEach(function (it) { list.appendChild(panelItem(it)); });
+  }
+
+  function openPanel(anchor) {
+    if (panel) { closePanel(); return; }
+    panelReturnFocus = anchor || document.activeElement;
+    panel = el('section', 'vy-nc-panel');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'false');
+    panel.setAttribute('aria-label', S.panelTitle || 'Notifications');
+    var head = el('div', 'vy-nc-panel__head');
+    head.appendChild(el('h2', 'vy-nc-panel__title', S.panelTitle || 'Notifications'));
+    var count = el('span', 'vy-nc-panel__count tnum', lastTotal > 0 ? String(lastTotal) : '');
+    count.setAttribute('aria-hidden', 'true');
+    head.appendChild(count);
+    var close = el('button', 'vy-nc-panel__close');
+    close.type = 'button';
+    close.setAttribute('aria-label', S.panelClose || 'Close notifications');
+    close.innerHTML = svg('<path d="M18 6 6 18M6 6l12 12"/>', 18); // static markup only
+    close.addEventListener('click', closePanel);
+    head.appendChild(close);
+    panel.appendChild(head);
+    var error = el('p', 'vy-nc-panel__error');
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    panel.appendChild(error);
+    var list = el('ul', 'vy-nc-panel__list');
+    panel.appendChild(list);
+    var empty = el('p', 'vy-nc-panel__empty', S.panelEmpty || 'You are all caught up.');
+    empty.hidden = true;
+    panel.appendChild(empty);
+    var foot = el('div', 'vy-nc-panel__foot');
+    var all = el('a', 'vy-nc-panel__all', S.viewAll || 'View all');
+    all.href = cfg.centre;
+    foot.appendChild(all);
+    panel.appendChild(foot);
+    document.body.appendChild(panel);
+    document.addEventListener('click', outsidePanel, true);
+    renderPanelList(cfg.items || []);
+    post('feed', cfg.setupPush === false ? { setup_push: '0' } : null).then(function (r) {
+      if (!panel) return;
+      if (r.status === 200 && r.json.ok) {
+        cfg.items = r.json.items || [];
+        updateBell(r.json.counts, r.json.label);
+        var c = panel.querySelector('.vy-nc-panel__count');
+        if (c) c.textContent = lastTotal > 0 ? String(lastTotal) : '';
+        renderPanelList(cfg.items);
+        return;
+      }
+      if (r.status === 401 || r.status === 403) stopped = true;
+      var err = panel.querySelector('.vy-nc-panel__error');
+      if (err) { err.textContent = S.panelRetry || 'Could not load notifications.'; err.hidden = false; }
+    }).catch(function () {
+      if (!panel) return;
+      var err = panel.querySelector('.vy-nc-panel__error');
+      if (err && !panel.querySelector('.vy-nc-panel__item') && !(cfg.items || []).length) {
+        err.textContent = S.panelRetry || 'Could not load notifications.';
+        err.hidden = false;
+      }
+    });
+    close.focus();
+  }
+
+  function armPanel() {
+    if (cfg.onCentre) return; // on notifications.php the bell stays a plain link
+    var bells = document.querySelectorAll('[data-vy-bell]');
+    for (var i = 0; i < bells.length; i++) {
+      (function (bell) {
+        bell.addEventListener('click', function (e) {
+          e.preventDefault();
+          openPanel(bell);
+        });
+      })(bells[i]);
     }
   }
 
@@ -309,7 +512,9 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || !stack) return;
+    if (e.key !== 'Escape') return;
+    if (panel) { closePanel(); return; }
+    if (!stack) return;
     var list = toasts();
     if (!list.length) return;
     var active = document.activeElement;
@@ -320,6 +525,7 @@
   });
 
   function boot() {
+    armPanel();
     setTimeout(function () { showNew(cfg.items || []); }, reduceMotion ? 300 : 900);
     schedule();
   }

@@ -810,7 +810,7 @@ check('weather keeps real values only (no invented numbers)', strpos($hubSrcY, "
 
 /* --- Today & Next 7 Days timeline --- */
 $fdLibY = file_get_contents($appRoot . '/lib/farmer_dashboard.php');
-check('dashboard merges the checklist and the next 7 days from real calendar rows', strpos($dashSrcY, 'vayuma_fd_render_timeline(vayuma_fd_timeline(') !== false && strpos($dashSrcY, 'array_merge($priorities[\'overdue\'], $priorities[\'due_today\'], $priorities[\'upcoming\'])') !== false);
+check('dashboard merges the checklist and the next 7 days from real calendar rows', strpos($dashSrcY, 'vayuma_fd_timeline([') !== false && strpos($dashSrcY, 'vayuma_fd_render_timeline($fdTl,') !== false && strpos($dashSrcY, 'array_merge($priorities[\'overdue\'], $priorities[\'due_today\'], $priorities[\'upcoming\'])') !== false);
 check('timeline rows carry real date, category, farm and status', strpos($dashSrcY, 'vayuma_activity_category_label') !== false && strpos($fdLibY, "\$row['farm_name']") !== false && strpos($fdLibY, 'effective_status') !== false);
 check('timeline empty state is honest and points to planning', strpos($fdLibY, "'fd_tl_empty'") !== false && strpos($fdLibY, "'fd_tl_plan'") !== false && strpos(file_get_contents($appRoot . '/includes/lang_dashboard.php'), 'No scheduled activities in the next 7 days.') !== false);
 

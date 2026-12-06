@@ -102,22 +102,24 @@ check('real variance in fallback days is shown as separate rows', str_contains($
 echo "Farm Setup Progress\n";
 $maize = ['id' => 11, 'crop_name' => 'Maize', 'crop_category' => 'crop', 'is_primary' => 1, 'planting_date' => null];
 $cows = ['id' => 12, 'crop_name' => 'Dairy cows', 'crop_category' => 'livestock', 'is_primary' => 0, 'planting_date' => null];
-$setup = vayuma_fd_setup_state(['profile' => true, 'access' => true, 'location' => true, 'crops' => [$maize, $cows], 'listings' => 0, 'farm_id' => 3], 'en');
-check('setup card counts 4/6 for a missing planting date and listing', $setup['done'] === 4 && $setup['total'] === 6 && $setup['open']);
+$setup = vayuma_fd_setup_state(['location' => true, 'crops' => [$maize, $cows], 'farm_id' => 3], 'en');
+check('setup card counts 2/4 for a missing planting date and season target', $setup['done'] === 2 && $setup['total'] === 4 && $setup['open']);
+check('planting + target scope to the main enterprise', $setup['active']['key'] === 'planting' && vayuma_fd_setup_skip_keys($setup) === ['planting', 'target']);
 check('livestock never needs a planting date', count($setup['missing_planting']) === 1 && $setup['missing_planting'][0]['id'] === 11);
 check('primary CTA is "Manage crops & enterprises"', $setup['primary']['label'] === 'Manage crops & enterprises' && $setup['primary']['href'] === 'crops_enterprises.php?farm_id=3');
-check('secondary CTA is "Sell produce" for the crop', $setup['secondary']['label'] === 'Sell produce' && $setup['secondary']['href'] === 'add_produce.php?crop=11');
+check('crop-family steps carry no secondary CTA', $setup['secondary'] === null);
 $setupHtml = vayuma_fd_render_setup($setup, 'en');
-check('setup card renders once with its count', substr_count($setupHtml, 'data-fd-setup') === 1 && str_contains($setupHtml, '4/6') && str_contains($setupHtml, 'Farm Setup Progress'));
+check('setup card renders once with its count', substr_count($setupHtml, 'data-fd-setup') === 1 && str_contains($setupHtml, '2/4') && str_contains($setupHtml, 'Farm Setup Progress'));
 check('setup card links are real routes', fd_links_real($setupHtml, $appRoot));
 check('setup card in Kiswahili', str_contains(vayuma_fd_render_setup($setup, 'sw'), vayuma_fd_h(vayuma_fd_tr('fd_setup_title', 'sw'))) && vayuma_fd_tr('fd_setup_title', 'sw') !== 'Farm Setup Progress');
-check('open setup steps are skipped by the next-step engine', vayuma_fd_setup_skip_keys($setup) === ['planting', 'listing']);
-$doneFix = vayuma_fd_setup_state(['profile' => true, 'access' => true, 'location' => true, 'crops' => [array_merge($maize, ['planting_date' => '2026-10-01'])], 'listings' => 2, 'farm_id' => 3], 'en');
+check('open setup steps are skipped by the next-step engine', vayuma_fd_setup_skip_keys($setup) === ['planting', 'target']);
+$doneFix = vayuma_fd_setup_state(['location' => true, 'crops' => [array_merge($maize, ['planting_date' => '2026-10-01', 'target_yield' => '25', 'target_yield_unit' => 'bags'])], 'farm_id' => 3], 'en');
 check('a finished setup renders nothing', !$doneFix['open'] && vayuma_fd_render_setup($doneFix, 'en') === '' && vayuma_fd_setup_skip_keys($doneFix) === []);
-$unknown = vayuma_fd_setup_state(['profile' => null, 'access' => null, 'location' => null, 'crops' => [$maize], 'listings' => null, 'farm_id' => 3], 'en');
-check('unknown states are left out instead of guessed', $unknown['total'] === 2);
-$access = vayuma_fd_setup_state(['profile' => true, 'access' => false, 'location' => true, 'crops' => [$maize], 'listings' => 0, 'farm_id' => 3], 'en');
-check('the active step drives the primary CTA when it is not a crop step', $access['active']['key'] === 'access' && $access['primary']['href'] === 'subscription.php');
+$unknown = vayuma_fd_setup_state(['location' => null, 'crops' => [$maize], 'farm_id' => 3], 'en');
+check('unknown states are left out instead of guessed', $unknown['total'] === 3);
+$loc = vayuma_fd_setup_state(['location' => false, 'crops' => [$maize], 'farm_id' => 3], 'en');
+check('the active step drives the primary CTA when it is not a crop step', $loc['active']['key'] === 'location' && $loc['primary']['href'] === 'farm_edit.php?id=3#location'
+    && $loc['secondary']['href'] === 'crops_enterprises.php?farm_id=3');
 check('dashboard shows the setup card instead of the old repeated nudges',
     str_contains($src('farmer_dashboard.php'), 'vayuma_fd_render_setup($fdSetup')
     && !str_contains($src('farmer_dashboard.php'), 'Farm profile completeness')
@@ -223,12 +225,12 @@ check('NULL and zero dates render as an em dash', vayuma_fd_date_display(null) =
 $tlZero = vayuma_fd_timeline(['activities' => [['id' => 70, 'title' => 'Zero', 'scheduled_date' => '0000-00-00', 'effective_status' => 'overdue'],
     ['id' => 71, 'title' => 'Null', 'scheduled_date' => null, 'effective_status' => 'due_today']], 'today' => '2026-11-30'], 'en');
 check('zero / NULL scheduled dates never reach the timeline', $tlZero['count'] === 0 && $tlZero['overdue'] === []);
-$five = vayuma_fd_setup_state(['profile' => true, 'access' => true, 'location' => true, 'crops' => [array_merge($maize, ['planting_date' => '2026-10-01'])], 'listings' => 0, 'farm_id' => 3], 'en');
-$fiveHtml = vayuma_fd_render_setup($five, 'en');
-check('progress header shows "5 of 6 steps complete" and 83%', str_contains($fiveHtml, '5 of 6 steps complete') && str_contains($fiveHtml, '>83%<') && str_contains($fiveHtml, '5/6'));
-check('progress header uses the wrapping meta row', str_contains($fiveHtml, 'class="fd-progress__meta"') && str_contains($fiveHtml, 'class="fd-progress__pct tnum"')
-    && str_contains($fiveHtml, 'class="fd-row fd-card__head"') && str_contains($fiveHtml, 'fd-setup__label fd-wrap'));
-check('progress header in Kiswahili', str_contains(vayuma_fd_render_setup($five, 'sw'), '5 kati ya 6 zimekamilika'));
+$three = vayuma_fd_setup_state(['location' => true, 'crops' => [array_merge($maize, ['planting_date' => '2026-10-01'])], 'farm_id' => 3], 'en');
+$threeHtml = vayuma_fd_render_setup($three, 'en');
+check('progress header shows "3 of 4 steps complete" and 75%', str_contains($threeHtml, '3 of 4 steps complete') && str_contains($threeHtml, '>75%<') && str_contains($threeHtml, '3/4'));
+check('progress header uses the wrapping meta row', str_contains($threeHtml, 'class="fd-progress__meta"') && str_contains($threeHtml, 'class="fd-progress__pct tnum"')
+    && str_contains($threeHtml, 'class="fd-row fd-card__head"') && str_contains($threeHtml, 'fd-setup__label fd-wrap'));
+check('progress header in Kiswahili', str_contains(vayuma_fd_render_setup($three, 'sw'), '3 kati ya 4 zimekamilika'));
 
 $dash = $src('farmer_dashboard.php');
 $fwCss = $src('frontend/css/farm-workspace.css');
@@ -237,8 +239,8 @@ check('spec grid: 4 shrinkable tracks, 2 on tablet / phone, 1 below 380px',
     str_contains($fwCss, '.fw-focus--grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));') && str_contains($fwCss, 'grid-template-columns: repeat(2, minmax(0, 1fr))')
     && str_contains($fwCss, "@media (max-width: 379px) {\n    .fw-focus--grid { grid-template-columns: minmax(0, 1fr); }")
     && str_contains($fdCss, '.fd-spec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));') && str_contains($fdCss, ".fd-spec { grid-template-columns: minmax(0, 1fr); }"));
-check('section heads: text shrinks, "Open farm" / "more" links never wrap', str_contains($fwCss, '.fw-section--head > div { flex: 1 1 0; min-width: 0; }')
-    && str_contains($fwCss, '.fw-section--head .fw-more { flex-shrink: 0;') && str_contains($fdCss, '.fd-row__text { flex: 1 1 0; min-width: 0; }')
+check('section heads: text shrinks (180px wrap basis), "Open farm" / "more" links never wrap', str_contains($fwCss, '.fw-section--head > div { flex: 1 1 0; min-width: 0; }')
+    && str_contains($fwCss, '.fw-section--head .fw-more { flex-shrink: 0;') && str_contains($fdCss, '.fd-row__text { flex: 1 1 180px; min-width: 0; }')
     && str_contains($fdCss, '.fd-row__action { flex-shrink: 0; white-space: nowrap; }'));
 check('long strings wrap anywhere without breaking words early', substr_count($fwCss . $fdCss, 'overflow-wrap: anywhere; word-break: normal') >= 10);
 check('progress header: space-between, baseline, wrap, nowrap ratio', str_contains($fdCss, '.fd-progress__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;')
@@ -254,13 +256,14 @@ check('two-column workspace only when the content pane is wide', str_contains($f
 
 $pos = static fn(string $needle): int => ($p = strpos($dash, $needle)) === false ? -1 : $p;
 $order = [$pos('</header>'), $pos('render_subscription_banner('), $pos('echo vayuma_ns_render('), $pos('id="dash-farms"'),
-    $pos('<div class="fd-farmpair">'), $pos('vayuma_fd_render_farm($selectedFarm'), $pos('vayuma_fd_render_setup($fdSetup'),
-    $pos('vayuma_fd_render_timeline(vayuma_fd_timeline('), $pos('vayuma_td_render_hub('), $pos('id="dash-calendar"'),
-    $pos('vayuma_fd_render_enterprises_bento('), $pos('Marketplace (real produce_listings'), $pos('vayuma_workspace_summary_card('),
-    $pos('vayuma_fd_render_quick_bento('), $pos('<nav class="fd-tools"')];
+    $pos('vayuma_fd_timeline(['), $pos('vayuma_td_render_hub('), $pos('id="dash-calendar"'),
+    $pos('id="dash-actions"'), $pos('vayuma_fd_render_quick_bar('), $pos('vayuma_fd_render_enterprises_bento('),
+    $pos('id="dash-objectives"'), $pos('vayuma_fd_render_farm($selectedFarm'), $pos('Marketplace (real produce_listings'),
+    $pos('vayuma_fd_render_market_empty('), $pos('vayuma_fd_render_cashflow('), $pos('id="dash-activity"'),
+    $pos('vayuma_fd_render_setup($fdSetup')];
 $sorted = $order; sort($sorted);
-check('section order: header, plan, guidance, bento row 1 (farm + setup), row 2 (week timeline, hub), row 3 (enterprises), row 4 (market, quick, tools)', !in_array(-1, $order, true) && $order === $sorted);
-check('farm profile and setup progress are paired in the main column', str_contains($dash, '<div class="fd-farmpair">') && substr_count($dash, 'vayuma_fd_render_setup(') === 1);
+check('section order: header, plan, guidance, row 1 (timeline, hub), row 2 (actions), row 3 (quick bar), row 4 (crops, objectives, snapshot), row 5 (market, cashflow), row 6 (log, setup)', !in_array(-1, $order, true) && $order === $sorted);
+check('farm snapshot and setup progress render once each, never paired', substr_count($dash, 'vayuma_fd_render_farm($selectedFarm') === 1 && substr_count($dash, 'vayuma_fd_render_setup(') === 1 && !str_contains($dash, 'fd-farmpair'));
 $aiFirst = strpos($dash, '<?= $fdAiHtml ?>');
 $aiLast = strrpos($dash, '<?= $fdAiHtml ?>');
 check('AI status cards cover the pre-workspace states; the workspace uses the single floating launcher', substr_count($dash, 'vayuma_fd_render_ai(') === 1 && substr_count($dash, '<?= $fdAiHtml ?>') === 2
@@ -284,11 +287,12 @@ $sync = vayuma_nc_setup_sync($fakeConn, 7, 'farmer', false, ['setup' => 0]);
 check('with no open reminder the sync touches nothing at all', $sync === ['checked' => false, 'pushed' => null, 'resolved' => 0]);
 unset($GLOBALS['vayumaNcSetupPush']);
 
-// 2.3 #2 — farm tools links (dashboard_shell test 57)
-check('farm tools link climate, farming score and crop opportunities', str_contains($dash, 'href="climate.php"') && str_contains($dash, 'href="farming_score.php"')
-    && str_contains($dash, 'href="crop_opportunities.php"') && is_file($appRoot . '/climate.php') && is_file($appRoot . '/farming_score.php') && is_file($appRoot . '/crop_opportunities.php'));
-check('farming score is described as a profile estimate (en / sw)', str_contains($dash, 'profile, not a field measurement') && str_contains($dash, 'si kipimo cha shambani'));
-check('farm tools add no weather or setup clutter', !preg_match('/<nav class="fd-tools".*?(weather\.php|farm_setup\.php|Weather &)/s', $dash));
+// 2.3 #2 — advisory tools live in the sidebar (dashboard_shell test 57)
+check('sidebar links climate, soil, farming score and crop opportunities', str_contains($dash, "'Climate Guidance' => 'climate.php'") && str_contains($dash, "'Soil Analysis' => 'soil_analysis.php'")
+    && str_contains($dash, "'Farming Score' => 'farming_score.php'") && str_contains($dash, "'Crop Opportunities' => 'crop_opportunities.php'")
+    && is_file($appRoot . '/climate.php') && is_file($appRoot . '/soil_analysis.php') && is_file($appRoot . '/farming_score.php') && is_file($appRoot . '/crop_opportunities.php'));
+check('farming score is described as a profile estimate (en / sw)', str_contains($src('farming_score.php'), 'profile, not a field measurement') && str_contains($src('farming_score.php'), 'si kipimo cha shambani'));
+check('dashboard body carries no secondary tools nav', !str_contains($dash, '<nav class="fd-tools"'));
 
 /* ------------------------------------------------ parity & rules */
 echo "Strings, links and rules\n";

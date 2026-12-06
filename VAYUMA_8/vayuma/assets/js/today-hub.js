@@ -238,6 +238,13 @@
 
     var b = bucket(date);
     var items = (b.events || []).concat(b.farm || []);
+    var addQuickAdd = function () {
+      var wrap = el('p', 'td-preview__add');
+      var link = el('a', 'td-preview__quickadd', t('td_pv_quickadd'));
+      link.href = 'calendar.php?view=day&date=' + date;
+      wrap.appendChild(link);
+      previewEl.appendChild(wrap);
+    };
     if (!items.length) {
       // "Rest day" only when genuinely free: no scheduled items AND (for
       // today) no open checklist items below.
@@ -246,6 +253,7 @@
       } else {
         previewEl.appendChild(el('p', 'td-preview__checklist', t('td_pv_checklist', todayOpen)));
       }
+      addQuickAdd();
       return;
     }
     previewEl.appendChild(el('p', 'td-preview__tasks-h', t('td_pv_tasks')));
@@ -273,6 +281,7 @@
     if (date === today && todayOpen > 0) {
       previewEl.appendChild(el('p', 'td-preview__checklist', t('td_pv_checklist', todayOpen)));
     }
+    addQuickAdd();
   }
 
   function syncPreview() { if (previewEl) renderPreview(previewDate); }
@@ -628,6 +637,7 @@
     return b;
   }
   function renderChips() {
+    if (!locsBar) return;
     var add = locsBar.querySelector('[data-td-loc-add]');
     locsBar.querySelectorAll('[data-td-loc]').forEach(function (n) { n.remove(); });
     places.forEach(function (loc) { locsBar.insertBefore(chipHtml(loc), add); });
@@ -662,17 +672,24 @@
       if (seq === wxSeq) wxBody.setAttribute('aria-busy', 'false');
     });
   }
-  locsBar.addEventListener('click', function (e) {
-    var chip = e.target.closest('[data-td-loc]');
-    if (chip) { loadWeather(chip.getAttribute('data-td-loc')); return; }
-    if (e.target.closest('[data-td-loc-add]')) openPlaces(true);
-  });
+  // Strict-live dashboard has no places toolbar: every listener below is optional.
+  if (locsBar) {
+    locsBar.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-td-loc]');
+      if (chip) { loadWeather(chip.getAttribute('data-td-loc')); return; }
+      if (e.target.closest('[data-td-loc-add]')) openPlaces(true);
+    });
+  }
   hub.addEventListener('click', function (e) {
     if (e.target.closest('[data-td-refresh]')) { loadWeather(active, true); return; }
+    // Strict-live card retry: the card is server-rendered, so a reload
+    // re-resolves coords (persisted) and re-fetches the live feed.
+    if (e.target.closest('[data-livewx-retry]')) { window.location.reload(); return; }
     var here = e.target.closest('[data-td-here]');
     if (here) useMyLocation(here);
   });
-  hub.querySelector('[data-td-loc-manage]').addEventListener('click', function () { openPlaces(false); });
+  var manageBtn = hub.querySelector('[data-td-loc-manage]');
+  if (manageBtn) manageBtn.addEventListener('click', function () { openPlaces(false); });
 
   // Cached / seasonal panel → one live refresh after paint (never blocks render).
   var firstPanel = wxBody.querySelector('[data-td-panel]');

@@ -29,6 +29,7 @@ $vayumaTodayStrings = [
   'td_pv_spray_unknown' => 'No wind reading — check before spraying',
   'td_pv_no_wx' => 'No forecast for this day yet',
   'td_pv_no_tasks' => 'Nothing scheduled',
+  'td_pv_quickadd' => '+ Add task',
   'td_open_calendar' => 'Calendar',
   'td_events_one' => '1 item',
   'td_events_n' => '%d items',
@@ -202,6 +203,15 @@ $vayumaTodayStrings = [
   'td_wx_badge_baseline' => 'Seasonal Fallback',
   'td_read_accordion' => 'View agronomic thresholds & data source',
   'td_tl_generate_plan' => 'Generate full crop plan',
+  // Strict live farm weather card (registered coords, exact-spec query)
+  'td_live_badge' => 'Live · %s',
+  'td_live_badge_live' => 'Live now',
+  'td_live_county_note' => '(county area)',
+  'td_live_updated' => 'Live · updated %s',
+  'td_live_attrib' => 'Live Open-Meteo · CC BY 4.0',
+  'td_live_unavailable_t' => 'Weather unavailable',
+  'td_live_unavailable_b' => 'The live feed did not answer. Your farm location is saved — check your connection and retry.',
+  'td_live_retry' => 'Retry',
  ],
 
  'sw' => [
@@ -221,6 +231,7 @@ $vayumaTodayStrings = [
   'td_pv_spray_unknown' => 'Hakuna kipimo cha upepo — angalia kabla ya kunyunyiza',
   'td_pv_no_wx' => 'Hakuna utabiri wa siku hii bado',
   'td_pv_no_tasks' => 'Hakuna kilichopangwa',
+  'td_pv_quickadd' => '+ Ongeza kazi',
   'td_open_calendar' => 'Kalenda',
   'td_events_one' => 'Kipengele 1',
   'td_events_n' => 'Vipengele %d',
@@ -392,6 +403,15 @@ $vayumaTodayStrings = [
   'td_wx_badge_baseline' => 'Makadirio ya Msimu',
   'td_read_accordion' => 'Ona vikomo vya kilimo na chanzo cha taarifa',
   'td_tl_generate_plan' => 'Tengeneza mpango kamili wa mazao',
+  // Strict live farm weather card (registered coords, exact-spec query)
+  'td_live_badge' => 'Moja kwa moja · %s',
+  'td_live_badge_live' => 'Moja kwa moja sasa',
+  'td_live_county_note' => '(eneo la kaunti)',
+  'td_live_updated' => 'Moja kwa moja · imesasishwa %s',
+  'td_live_attrib' => 'Open-Meteo moja kwa moja · CC BY 4.0',
+  'td_live_unavailable_t' => 'Hali ya hewa haipatikani',
+  'td_live_unavailable_b' => 'Mtiririko wa moja kwa moja haukujibu. Mahali pa shamba lako pamehifadhiwa — angalia muunganisho wako na ujaribu tena.',
+  'td_live_retry' => 'Jaribu tena',
  ],
 ];
 

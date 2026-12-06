@@ -137,30 +137,7 @@ function vayuma_objectives_render(mysqli $conn, int $userId, array $farms = []):
         }
         $html .= '</div>';
     }
-    $html .= '<details class="va-objective-add"' . (!$objectives ? ' open' : '') . '><summary class="va-objective-add__summary"><span>+ Set a new objective</span></summary>';
-    $html .= '<form method="post" action="auth/save_objective.php" class="vy-obj-form">';
-    $html .= vayuma_csrf_field();
-    $html .= '<input type="hidden" name="action" value="create"><input type="hidden" name="return_to" value="' . h($return) . '">';
-    $html .= '<p class="vy-form-legend">Fields marked with <span aria-hidden="true">*</span> are required.</p>';
-    $html .= '<div class="vy-field"><label class="vy-field__label" for="vy-obj-title">Objective <span class="vy-req" aria-hidden="true">*</span></label>'
-        . '<input id="vy-obj-title" class="vy-input" type="text" name="title" maxlength="160" required placeholder="e.g. Harvest 25 bags of maize before February"></div>';
-    $html .= '<div class="vy-field-row">';
-    $html .= '<div class="vy-field"><label class="vy-field__label" for="vy-obj-target">Target / metric <small>(optional)</small></label>'
-        . '<input id="vy-obj-target" class="vy-input" type="text" name="target_note" maxlength="300" placeholder="e.g. 90 kg dry bags at <=13.5% moisture"></div>';
-    $html .= '<div class="vy-field"><label class="vy-field__label" for="vy-obj-due">Target date <small>(optional)</small></label>'
-        . '<input id="vy-obj-due" class="vy-input tnum" type="date" name="due_date"></div>';
-    $html .= '</div>';
-    if (count($farmNames) > 1) {
-        $html .= '<div class="vy-field"><label class="vy-field__label" for="vy-obj-farm">Farm <small>(optional)</small></label>'
-            . '<select id="vy-obj-farm" class="vy-input" name="farm_id"><option value="">Whole farm operation</option>';
-        foreach ($farmNames as $farmIdKey => $farmNameValue) {
-            $html .= '<option value="' . (int)$farmIdKey . '">' . h($farmNameValue) . '</option>';
-        }
-        $html .= '</select></div>';
-    } elseif (count($farmNames) === 1) {
-        $html .= '<input type="hidden" name="farm_id" value="' . (int)array_key_first($farmNames) . '">';
-    }
-    $html .= '<div class="vy-obj-form__submit"><button type="submit" class="va-btn va-btn--primary va-btn--sm">Add objective</button></div></form></details>';
+    $html .= '<button type="button" class="va-btn va-btn--outline va-btn--sm" data-drawer="objective">+ Set a new objective</button>';
     $html .= '</div>';
     return $html;
 }

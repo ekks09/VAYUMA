@@ -227,6 +227,7 @@ $waterDisplay = trim((string)($profile['irrigation'] ?? '')) ?: 'Not provided';
 .va-profile-input { width: 100%; padding: 0.75rem 1rem; font-size: var(--va-font-size-base); font-family: inherit; border: 1px solid var(--va-border); border-radius: var(--va-radius); background: var(--va-surface); color: var(--va-text-primary); }
 .va-profile-input:focus { outline: none; border-color: var(--va-border-focus); box-shadow: 0 0 0 3px rgba(10, 138, 73, 0.1); }
 .va-profile-hint { font-size: var(--va-font-size-xs); color: var(--va-text-muted); margin-top: var(--va-space-1); }
+.score-estimate { font-size: var(--va-font-size-sm); color: var(--va-text-secondary); line-height: var(--va-line-height-relaxed); margin: var(--va-space-2) 0 0; }
 .va-profile-button-area { margin-top: var(--va-space-6); }
 .va-profile-btn { width: 100%; border: none; padding: var(--va-space-4); background: var(--va-primary); color: #fff; border-radius: var(--va-radius); font-size: var(--va-font-size-base); font-weight: var(--va-font-weight-bold); cursor: pointer; }
 .va-profile-btn:hover { background: var(--va-primary-hover); }
@@ -278,6 +279,10 @@ $waterDisplay = trim((string)($profile['irrigation'] ?? '')) ?: 'Not provided';
             Hello <?php echo htmlspecialchars($full_name); ?>.
             Your farming score gives you a simple overview
             of your current farming readiness.
+        </p>
+
+        <p class="score-estimate">
+            <?php echo htmlspecialchars((($_SESSION['vayuma_language'] ?? 'en') === 'sw') ? 'Alama ya kilimo ni makadirio kutokana na wasifu wa shamba lako, si kipimo cha shambani.' : 'Farming score is an estimate based on your farm profile, not a field measurement.'); ?>
         </p>
 
     </div>

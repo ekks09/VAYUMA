@@ -1318,6 +1318,7 @@ function vayuma_td_preview(array $s, string $date, array $options = []): string
     }
     $items = array_merge($events, $farm);
     $todayOpen = max(0, (int)($options['today_open'] ?? 0));
+    $quickAdd = '<a class="td-preview__quickadd" href="calendar.php?view=day&amp;date=' . $h($date) . '">' . $h(vayuma_td_tr('td_pv_quickadd', $lang)) . '</a>';
     if (!$items) {
         // "Rest day" only when genuinely free: scheduled items AND (for today)
         // the checklist below must both be clear.
@@ -1326,6 +1327,7 @@ function vayuma_td_preview(array $s, string $date, array $options = []): string
         } else {
             $html .= '<p class="td-preview__checklist">' . $h(vayuma_td_tr('td_pv_checklist', $lang, $todayOpen)) . '</p>';
         }
+        $html .= '<p class="td-preview__add">' . $quickAdd . '</p>';
     } else {
         $html .= '<p class="td-preview__tasks-h">' . $h(vayuma_td_tr('td_pv_tasks', $lang)) . '</p><ul class="td-preview__tasks">';
         foreach (array_slice($items, 0, 4) as $item) {
@@ -1344,6 +1346,7 @@ function vayuma_td_preview(array $s, string $date, array $options = []): string
         if ($date === $today && $todayOpen > 0) {
             $html .= '<p class="td-preview__checklist">' . $h(vayuma_td_tr('td_pv_checklist', $lang, $todayOpen)) . '</p>';
         }
+        $html .= '<p class="td-preview__add">' . $quickAdd . '</p>';
     }
     return $html . '</div>';
 }
@@ -1388,6 +1391,15 @@ function vayuma_td_render_hub(array $s, array $options = []): string
     $names = vayuma_td_names($lang);
     $active = $s['weather']['location']['id'];
     $scheduleHtml = (string)($options['schedule_html'] ?? '');
+
+    // Strict live dashboard: the caller passes ['wx' => ?array, 'coords' => array].
+    // Seasonal normals are never displayed anywhere: the day preview and the
+    // browser forecast say "no forecast yet" instead of dummy figures.
+    $live = $options['live'] ?? null;
+    $strictLive = is_array($live) && isset($live['coords']) && is_array($live['coords']);
+    if ($strictLive && (string)($s['weather']['wx']['source'] ?? '') === 'regional_fallback') {
+        $s['weather']['wx']['days'] = [];
+    }
 
     $boot = [
         'today' => $s['today'], 'lang' => $lang,
@@ -1441,17 +1453,34 @@ function vayuma_td_render_hub(array $s, array $options = []): string
         $html .= '<div class="td-schedule-card__tasks">' . $scheduleHtml . '</div></div>';
     }
 
-    // 2. Weather & Spray Advisory widget: unified header bar (title + compact location chips + icon-only refresh + manage) + body.
-    $html .= '<div class="td-wx td-glass"><div class="td-wx__head"><h2 class="td-wx__title">' . vayuma_td_icon('partly_cloudy', 18) . '<span>' . $tr('td_wx_title') . '</span></h2>'
-        . '<div class="td-wx__toolbar">'
-        . '<div class="td-locs" role="group" aria-label="' . $tr('td_wx_locations') . '" data-td-locs>';
-    foreach ($s['locations']['items'] as $loc) $html .= vayuma_td_render_chip($loc, $loc['id'] === $active, $lang);
-    $html .= '<button type="button" class="td-loc td-loc--add" data-td-loc-add>' . vayuma_td_icon('plus', 14) . '<span>' . $tr('td_loc_add') . '</span></button></div>'
-        . '<div class="td-wx__actions">'
-        . '<button type="button" class="td-icon-btn td-wx__icon-action" data-td-refresh title="' . $tr('td_wx_refresh') . '" aria-label="' . $tr('td_wx_refresh') . '">' . vayuma_td_icon('refresh', 15) . '</button>'
-        . '<button type="button" class="td-icon-btn td-wx__icon-action" data-td-loc-manage title="' . $tr('td_loc_manage') . '" aria-label="' . $tr('td_loc_manage') . '">' . vayuma_td_icon('gear', 15) . '</button>'
-        . '</div></div></div>'
-        . '<div class="td-wx__body" data-td-wx-body aria-live="polite" aria-busy="false">' . vayuma_td_render_weather($s['weather']) . '</div></div>';
+    // 2. Weather & Spray Advisory widget.
+    if ($strictLive) {
+        // Compact strict-live card for the registered farm: temperature +
+        // icon + label, Rain / Humidity / Wind, spray note only when
+        // relevant. No places toolbar — this card is the farm's own sky.
+        if (!function_exists('vayuma_livewx_render_card')) {
+            $liveLib = __DIR__ . '/farm_weather_live.php';
+            if (is_file($liveLib)) require_once $liveLib;
+        }
+        $wxVerdict = (string)($options['wx_verdict'] ?? '');
+        $liveCard = function_exists('vayuma_livewx_render_card')
+            ? vayuma_livewx_render_card(is_array($live['wx'] ?? null) ? $live['wx'] : null, $live['coords'], $lang, ['spray' => $wxVerdict === ''])
+            : '';
+        $html .= '<div class="td-wx td-glass td-wx--live"><div class="td-wx__head"><h2 class="td-wx__title">' . vayuma_td_icon('partly_cloudy', 18) . '<span>' . $tr('td_wx_title') . '</span></h2></div>'
+            . '<div class="td-wx__body" data-td-wx-body aria-live="polite" aria-busy="false">' . $liveCard . $wxVerdict . '</div></div>';
+    } else {
+        // Unified header bar (title + compact location chips + icon-only refresh + manage) + body.
+        $html .= '<div class="td-wx td-glass"><div class="td-wx__head"><h2 class="td-wx__title">' . vayuma_td_icon('partly_cloudy', 18) . '<span>' . $tr('td_wx_title') . '</span></h2>'
+            . '<div class="td-wx__toolbar">'
+            . '<div class="td-locs" role="group" aria-label="' . $tr('td_wx_locations') . '" data-td-locs>';
+        foreach ($s['locations']['items'] as $loc) $html .= vayuma_td_render_chip($loc, $loc['id'] === $active, $lang);
+        $html .= '<button type="button" class="td-loc td-loc--add" data-td-loc-add>' . vayuma_td_icon('plus', 14) . '<span>' . $tr('td_loc_add') . '</span></button></div>'
+            . '<div class="td-wx__actions">'
+            . '<button type="button" class="td-icon-btn td-wx__icon-action" data-td-refresh title="' . $tr('td_wx_refresh') . '" aria-label="' . $tr('td_wx_refresh') . '">' . vayuma_td_icon('refresh', 15) . '</button>'
+            . '<button type="button" class="td-icon-btn td-wx__icon-action" data-td-loc-manage title="' . $tr('td_loc_manage') . '" aria-label="' . $tr('td_loc_manage') . '">' . vayuma_td_icon('gear', 15) . '</button>'
+            . '</div></div></div>'
+            . '<div class="td-wx__body" data-td-wx-body aria-live="polite" aria-busy="false">' . vayuma_td_render_weather($s['weather']) . '</div></div>';
+    }
 
     if ($scheduleHtml !== '') {
         $html .= '</div>';

@@ -17,6 +17,7 @@ function vayuma_farmer_farms(mysqli $conn, int $userId): ?array {
     $sql = 'SELECT f.id, f.farm_name, f.farm_size, f.farm_size_unit, f.land_tenure, f.status,
                    f.created_at, f.updated_at,
                    fl.county_id, fl.county_name, fl.sub_county_name, fl.ward_name, fl.village, fl.location_source,
+                   fl.latitude, fl.longitude,
                    (SELECT COUNT(*) FROM farm_crops fc WHERE fc.farm_id = f.id) AS crop_count,
                    (SELECT fc.crop_name FROM farm_crops fc WHERE fc.farm_id = f.id AND fc.is_primary = 1 LIMIT 1) AS primary_crop,
                    (SELECT fc.production_type FROM farm_crops fc WHERE fc.farm_id = f.id AND fc.is_primary = 1 LIMIT 1) AS primary_production_type,
@@ -81,7 +82,7 @@ function vayuma_owned_farm(mysqli $conn, int $farmId, int $userId): ?array {
 function vayuma_farm_crops(mysqli $conn, int $farmId): array {
     if ($farmId < 1) return [];
     try {
-        $stmt = $conn->prepare('SELECT id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date, created_at FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC');
+        $stmt = $conn->prepare('SELECT id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date, variety, acreage, harvest_start, harvest_end, target_yield, target_yield_unit, created_at FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC');
         if (!$stmt) return [];
         $stmt->bind_param('i', $farmId);
         $stmt->execute();
@@ -262,6 +263,7 @@ function vayuma_activity_label(string $type): string {
         'enterprise_added' => 'Enterprise added',
         'enterprise_removed' => 'Enterprise removed',
         'primary_enterprise_set' => 'Primary enterprise set',
+        'scouting' => 'Scouting',
     ];
     return $labels[$type] ?? ucfirst(str_replace('_', ' ', $type));
 }

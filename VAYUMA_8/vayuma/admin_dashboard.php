@@ -100,4 +100,4 @@ echo vayuma_floating_nav([
         'AI Operations' => ['admin_ai_dashboard.php', 'ai'],
         'Help & Support' => ['help_support.php', 'help'],
     ],
-], 'admin_dashboard.php'); ?><script src="frontend/js/vayuma-ui.js" defer></script></body></html>
+], 'admin_dashboard.php'); ?><script src="frontend/js/vayuma-ui.js?v=2" defer></script></body></html>
