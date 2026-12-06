@@ -385,7 +385,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
 </style>
 
 <main class="va-page-main fd-bento-page" id="va-main-content">
-  <div class="va-container va-simple-dashboard-grid">
+  <div class="va-container va-simple-dashboard-grid" data-va-drawer-until="1023">
     <?php if ($userId > 0): ?>
     <?php $dashboardIconPartial = 'dashboard_farmer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
     <?php endif; ?>
@@ -395,7 +395,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=4">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=4">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=5">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">

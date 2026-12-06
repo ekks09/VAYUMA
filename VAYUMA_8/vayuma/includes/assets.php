@@ -12,7 +12,7 @@ $vaComponents = $vaComponents ?? 'frontend/css/components.css';
 $vaComponentsAddition = $vaComponentsAddition ?? 'frontend/css/components_addition.css';
 $vaLayout = $vaLayout ?? 'frontend/css/layout.css';
 $vaPages = $vaPages ?? 'frontend/css/pages.css';
-$vaUiJs = $vaUiJs ?? 'frontend/js/vayuma-ui.js';
+$vaUiJs = $vaUiJs ?? 'frontend/js/vayuma-ui.js?v=2';
 $vaLanguageJs = $vaLanguageJs ?? 'assets/js/vayuma-language.js';
 
 ?>

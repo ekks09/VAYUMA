@@ -237,8 +237,8 @@ check('spec grid: 4 shrinkable tracks, 2 on tablet / phone, 1 below 380px',
     str_contains($fwCss, '.fw-focus--grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));') && str_contains($fwCss, 'grid-template-columns: repeat(2, minmax(0, 1fr))')
     && str_contains($fwCss, "@media (max-width: 379px) {\n    .fw-focus--grid { grid-template-columns: minmax(0, 1fr); }")
     && str_contains($fdCss, '.fd-spec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));') && str_contains($fdCss, ".fd-spec { grid-template-columns: minmax(0, 1fr); }"));
-check('section heads: text shrinks, "Open farm" / "more" links never wrap', str_contains($fwCss, '.fw-section--head > div { flex: 1 1 0; min-width: 0; }')
-    && str_contains($fwCss, '.fw-section--head .fw-more { flex-shrink: 0;') && str_contains($fdCss, '.fd-row__text { flex: 1 1 0; min-width: 0; }')
+check('section heads: text shrinks (180px wrap basis), "Open farm" / "more" links never wrap', str_contains($fwCss, '.fw-section--head > div { flex: 1 1 0; min-width: 0; }')
+    && str_contains($fwCss, '.fw-section--head .fw-more { flex-shrink: 0;') && str_contains($fdCss, '.fd-row__text { flex: 1 1 180px; min-width: 0; }')
     && str_contains($fdCss, '.fd-row__action { flex-shrink: 0; white-space: nowrap; }'));
 check('long strings wrap anywhere without breaking words early', substr_count($fwCss . $fdCss, 'overflow-wrap: anywhere; word-break: normal') >= 10);
 check('progress header: space-between, baseline, wrap, nowrap ratio', str_contains($fdCss, '.fd-progress__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;')

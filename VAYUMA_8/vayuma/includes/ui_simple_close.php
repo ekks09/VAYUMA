@@ -10,7 +10,7 @@
 
 <?php if (!empty($mobileNav)): ?><script src="frontend/js/mobile-ui.js?v=2" defer></script>
 <?php endif; ?>
-<script src="frontend/js/vayuma-ui.js" defer></script>
+<script src="frontend/js/vayuma-ui.js?v=2" defer></script>
 <script src="assets/js/vayuma-language.js" defer></script>
 </body>
 </html>
