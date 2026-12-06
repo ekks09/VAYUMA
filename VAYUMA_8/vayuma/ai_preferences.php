@@ -42,13 +42,6 @@ $userId = (int)$_SESSION['user_id'];
 $lang = vayuma_aip_lang();
 $pageTitle = vayuma_aip_tr('aip_title', $lang);
 $activePage = basename($_SERVER['PHP_SELF']);
-$navLinks = [
-    'Overview' => 'farmer_dashboard.php',
-    'Weather' => 'weather.php',
-    'Notifications' => 'notifications.php',
-    'AI Preferences' => 'ai_preferences.php',
-];
-
 $flash = $_SESSION['vy_aip_flash'] ?? null;
 unset($_SESSION['vy_aip_flash']);
 $fieldErrors = is_array($flash['errors'] ?? null) ? $flash['errors'] : [];
@@ -91,11 +84,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="assets/css/ai-prefs.css?v=1">
 
-      <nav class="fw-subnav" aria-label="Workspace sections">
-        <?php foreach ($navLinks as $label => $href): ?>
-          <a href="<?= h($href) ?>" class="<?= $activePage === strtok((string)$href, '?') ? 'is-active' : '' ?>"><?= h(function_exists('vayuma_nav_label') ? vayuma_nav_label($label) : $label) ?></a>
-        <?php endforeach; ?>
-      </nav>
+      <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
       <header class="vy-aip__intro">
         <h1><?= h(vayuma_aip_tr('aip_title', $lang)) ?></h1>

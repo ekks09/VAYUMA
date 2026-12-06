@@ -1,0 +1,539 @@
+/* =====================================================================
+   VAYUMA TRIX — Emerald theme layer: setup wizard + farmer profile hub
+   ---------------------------------------------------------------------
+   Loaded AFTER assets/css/vayuma-tokens.css on exactly two surfaces:
+     • setup_wizard.php  (sw-* namespace: 3-step farmer onboarding)
+     • profile.php       (su-* namespace: farmer sections of the hub)
+   Every colour / radius / font value reads from the token layer — no
+   hard-coded palette here. Motion follows the token performance
+   contract: transform + opacity micro-interactions only, everything
+   disabled under prefers-reduced-motion. No backdrop-filter (no
+   floating layers on these pages).
+   ===================================================================== */
+
+/* ---------- 1. Setup wizard (sw-*) ---------------------------------- */
+
+.sw-body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+.sw-page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 3rem;
+}
+
+.sw-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0 1rem;
+}
+
+.sw-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text-primary);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.sw-brand img {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.sw-topbar__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.sw-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.sw-lang a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 0.2rem 0.35rem;
+  border-radius: var(--radius-control);
+}
+
+.sw-lang a.is-active {
+  color: var(--accent-emerald-ink, #03140D);
+  background: var(--accent-emerald);
+}
+
+.sw-exit {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.sw-exit:hover { color: var(--text-primary); text-decoration: underline; }
+
+/* Step indicator */
+.sw-steps { margin: 0 0 1.25rem; }
+
+.sw-steps__label {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sw-steps ol {
+  list-style: none;
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+
+.sw-steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-sunken);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.sw-steps__dot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.sw-steps li.is-current {
+  border-color: var(--accent-emerald);
+  color: var(--text-primary);
+  background: var(--accent-emerald-soft);
+}
+
+.sw-steps li.is-current .sw-steps__dot {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald-ink, #03140D);
+}
+
+.sw-steps li.is-done { color: var(--text-secondary); }
+
+.sw-steps li.is-done .sw-steps__dot {
+  background: var(--accent-emerald-soft);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+
+/* Card + headings */
+.sw-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-top: 1px solid var(--edge-top);
+  border-radius: var(--radius-outer);
+  padding: 1.5rem 1.25rem;
+}
+
+.sw-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.sw-lead { margin: 0 0 0.5rem; color: var(--text-secondary); font-size: 0.95rem; }
+.sw-legend { margin: 0 0 1.25rem; color: var(--text-muted); font-size: 0.82rem; }
+
+.sw-alert {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-inner);
+  background: var(--accent-danger-soft);
+  border: 1px solid var(--accent-danger);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.sw-context {
+  display: inline-block;
+  margin: 0 0 1.1rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent-emerald-soft);
+  border: 1px solid var(--accent-emerald);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* Fields */
+.sw-field { margin: 0 0 1.1rem; }
+
+.sw-field > label,
+.sw-field > legend {
+  display: block;
+  margin: 0 0 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sw-field > legend { padding: 0; }
+
+.sw-req { color: var(--accent-emerald); font-weight: 800; }
+
+.sw-field input[type="text"],
+.sw-field input[type="number"],
+.sw-field input[type="date"],
+.sw-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.7rem 0.8rem;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text-primary);
+  background: var(--bg-surface-sunken);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+}
+
+.sw-field input:focus-visible,
+.sw-field select:focus-visible,
+.sw-btn:focus-visible,
+.sw-linkbtn:focus-visible {
+  outline: 2px solid var(--accent-emerald);
+  outline-offset: 2px;
+}
+
+.sw-field input[type="date"] { color-scheme: dark; }
+
+.sw-hint { margin: 0.4rem 0 0; color: var(--text-muted); font-size: 0.82rem; }
+.sw-error { margin: 0.4rem 0 0; color: var(--accent-danger); font-size: 0.85rem; font-weight: 600; }
+
+.sw-row {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.sw-row > .sw-field { flex: 1 1 10rem; min-width: 0; }
+.sw-grow { flex-grow: 2; }
+
+/* Radio cards (experience level) */
+.sw-radios { border: 0; padding: 0; margin-left: 0; margin-right: 0; }
+
+.sw-radio-card {
+  display: block;
+  position: relative;
+  margin: 0 0 0.6rem;
+  padding: 0.8rem 0.9rem 0.8rem 2.9rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-sunken);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-spring), background-color 0.15s var(--ease-spring);
+}
+
+.sw-radio-card:last-of-type { margin-bottom: 0; }
+
+.sw-radio-card input[type="radio"] {
+  position: absolute;
+  left: 0.9rem;
+  top: 1rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent-emerald);
+}
+
+.sw-radio-card__title { display: block; font-weight: 800; font-size: 0.95rem; }
+.sw-radio-card__desc { display: block; margin-top: 0.15rem; color: var(--text-secondary); font-size: 0.85rem; }
+
+.sw-radio-card.is-checked {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+
+/* Actions */
+.sw-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: 1.4rem;
+}
+
+.sw-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.3rem;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.95rem;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.15s var(--ease-spring), opacity 0.15s var(--ease-spring);
+}
+
+.sw-btn--primary {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald-ink, #03140D);
+}
+
+.sw-btn--primary:hover { opacity: 0.92; }
+.sw-btn--primary:active { transform: scale(0.98); }
+
+.sw-btn--ghost {
+  background: transparent;
+  border-color: var(--edge);
+  color: var(--text-secondary);
+}
+
+.sw-btn--ghost:hover { color: var(--text-primary); border-color: var(--text-muted); }
+
+.sw-secondary { margin: 1rem 0 0; text-align: center; }
+
+.sw-linkbtn {
+  background: none;
+  border: 0;
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sw-linkbtn:hover { color: var(--text-primary); }
+
+.sw-footer {
+  margin-top: 1.5rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.sw-footer p { margin: 0; }
+
+/* ---------- 2. Farmer profile hub additions (su-*) -------------------- */
+/* These sit inside .vy-profile / .vy-profile__card (profile-hub.css) and
+   only cover the farmer-only setup/intelligence/locale sections. */
+
+.su-card { scroll-margin-top: 1rem; }
+
+.su-verify { margin: 0 0 0.9rem; }
+
+.su-badge {
+  display: inline-block;
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: var(--accent-gold-soft);
+  border: 1px solid var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.su-badge.is-verified {
+  background: var(--accent-emerald-soft);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+
+.su-anchors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.1rem;
+}
+
+.su-anchors a {
+  display: inline-block;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface-sunken);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.15s var(--ease-spring), color 0.15s var(--ease-spring);
+}
+
+.su-anchors a:hover { border-color: var(--accent-emerald); color: var(--text-primary); }
+
+/* Farm switcher row */
+.su-farmswitch {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0 0 1.1rem;
+  padding: 0.8rem;
+  border: 1px dashed var(--edge);
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-sunken);
+}
+
+.su-farmswitch label { font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+
+.su-farmswitch select {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+}
+
+.su-addfarm {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent-emerald);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.su-addfarm:hover { text-decoration: underline; }
+
+.su-pill {
+  margin: 0.5rem 0 0.2rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.su-pill.is-empty { color: var(--text-muted); font-style: italic; }
+
+.su-linkrow { margin: 0.6rem 0 0.9rem; font-size: 0.88rem; }
+.su-linkrow a { color: var(--accent-emerald); text-decoration: none; font-weight: 600; }
+.su-linkrow a:hover { text-decoration: underline; }
+
+.su-row {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.su-row > * { flex: 1 1 9rem; min-width: 0; }
+.su-grow { flex-grow: 2; }
+
+/* Shared radio-card + checkbox rows (experience / language / toggles) */
+.su-radios { border: 0; padding: 0; margin: 0 0 1rem; }
+
+.su-radios > legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.su-radio-card {
+  display: block;
+  position: relative;
+  margin: 0 0 0.6rem;
+  padding: 0.75rem 0.9rem 0.75rem 2.8rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-sunken);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-spring), background-color 0.15s var(--ease-spring);
+}
+
+.su-radio-card input[type="radio"] {
+  position: absolute;
+  left: 0.9rem;
+  top: 0.95rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--accent-emerald);
+}
+
+.su-radio-card__title { display: block; font-weight: 800; font-size: 0.92rem; }
+.su-radio-card__desc { display: block; margin-top: 0.12rem; color: var(--text-secondary); font-size: 0.83rem; }
+
+.su-radio-card.is-checked {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+
+.su-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0 0 0.55rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.su-check input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.1rem 0 0;
+  flex: none;
+  accent-color: var(--accent-emerald);
+}
+
+/* ---------- 3. Small screens + reduced motion ------------------------ */
+
+@media (max-width: 36rem) {
+  .sw-page { padding: 0.75rem 0.75rem 2.5rem; }
+  .sw-card { padding: 1.2rem 1rem; }
+  .sw-steps li { padding: 0.5rem; font-size: 0.75rem; }
+  .sw-steps__name { display: none; }
+  .sw-steps li.is-current .sw-steps__name { display: inline; }
+  .sw-actions { flex-direction: column-reverse; align-items: stretch; }
+  .sw-actions .sw-btn { justify-content: center; }
+  .su-row { flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-radio-card,
+  .sw-btn,
+  .su-radio-card,
+  .su-anchors a {
+    transition: none;
+  }
+  .sw-btn--primary:active { transform: none; }
+}

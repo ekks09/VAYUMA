@@ -1,0 +1,10 @@
+# Only explicitly allowlisted Smart Calendar endpoints are exposed in api/calendar/.
+<FilesMatch "^(events|create|update|delete|complete|recommendations)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

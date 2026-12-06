@@ -14,7 +14,7 @@
 require_once __DIR__ . '/../lib/subscription_lib.php';
 require_once __DIR__ . '/components/ui_kit.php';
 
-function render_subscription_banner(mysqli $conn, int $userId, bool $dismissFree = false): string
+function render_subscription_banner(mysqli $conn, int $userId, bool $dismissFree = false, array $options = []): string
 {
     try {
         // The guard manages plan assignment; this banner only reads current status.
@@ -23,5 +23,8 @@ function render_subscription_banner(mysqli $conn, int $userId, bool $dismissFree
         error_log('Subscription banner unavailable: ' . get_class($exception));
         return vayuma_trial_banner(null, ['unavailable' => true]);
     }
-    return vayuma_trial_banner($sub ?: null, ['user_id' => $userId, 'dismiss_free' => $dismissFree]);
+    // 'hide_active_trial' lets a dashboard whose topbar already shows the trial
+    // pill suppress the duplicate in-page strip (trial state only; every other
+    // state renders unchanged). Defaults keep all other callers identical.
+    return vayuma_trial_banner($sub ?: null, ['user_id' => $userId, 'dismiss_free' => $dismissFree] + $options);
 }

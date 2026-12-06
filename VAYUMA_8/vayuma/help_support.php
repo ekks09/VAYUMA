@@ -43,15 +43,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=2">
 
-      <nav class="fw-subnav" aria-label="Workspace sections">
-        <a href="farmer_dashboard.php">Overview</a>
-        <a href="my_farms.php">My Farms</a>
-        <a href="crops_enterprises.php">Crops &amp; Enterprises</a>
-        <a href="farm.php">Farm Profile</a>
-        <a href="services.php">Services</a>
-        <a href="help_support.php" aria-current="page">Help</a>
-        <a href="profile.php?return_to=help_support.php">Settings</a>
-      </nav>
+      <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
       <header class="fw-header va-mb-4">
         <h1 class="fw-greet">Help &amp; support</h1>

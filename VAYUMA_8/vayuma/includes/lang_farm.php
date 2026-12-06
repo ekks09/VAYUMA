@@ -65,6 +65,7 @@ $vayumaFarmStrings = [
   // Daily checklist
   'plan_title' => 'Today’s checklist', 'plan_sub' => 'Built from your crops, planting dates and the forecast.',
   'plan_progress' => '%d of %d done', 'plan_empty' => 'Nothing to do today. Add your own task below.',
+  'plan_sibling_open' => 'Plan items all clear — %d scouting tasks below.',
   'plan_ai_badge' => 'AI suggested', 'plan_rule_badge' => 'From your calendar', 'plan_weather_badge' => 'Weather', 'plan_own_badge' => 'Your task',
   'plan_add_placeholder' => 'Add a task for today…', 'plan_add' => 'Add', 'plan_add_label' => 'New task for today',
   'plan_refresh' => 'Refresh suggestions', 'plan_refreshing' => 'Updating suggestions…',
@@ -139,6 +140,11 @@ $vayumaFarmStrings = [
   'dp_livestock_d' => 'Give clean water and feed, look for signs of illness and record today’s production.',
   'dp_records' => 'Record today’s farm work',
   'dp_records_d' => 'Note what you did, spent and sold. Good records help you plan next season.',
+  'agro_no_date_title' => 'Stage schedule waiting on planting date',
+  'agro_no_date_body' => 'Set the planting date for %s so stage tasks unlock automatically.',
+  'agro_set_planting_cta' => 'Set planting date',
+  'agro_stage_clear_title' => 'No crop-stage milestone today',
+  'agro_stage_clear_body' => 'Your daily checklist is in Today & Next 7 Days. Add crop-specific activities anytime.',
  ],
  'sw' => [
   'fs_back' => 'Rudi', 'fs_save_continue' => 'Hifadhi na uendelee', 'fs_save_review' => 'Hifadhi na ukague',
@@ -191,6 +197,7 @@ $vayumaFarmStrings = [
   'dash_setup_done_body' => 'Kalenda, hali ya hewa na orodha yako ya kila siku viko tayari. Rudi kila asubuhi uone kazi za leo.',
   'plan_title' => 'Orodha ya leo', 'plan_sub' => 'Imeundwa kutokana na mazao yako, tarehe za kupanda na utabiri wa hali ya hewa.',
   'plan_progress' => '%d kati ya %d zimekamilika', 'plan_empty' => 'Hakuna kazi leo. Ongeza kazi yako hapa chini.',
+  'plan_sibling_open' => 'Kazi za mpango zimekwisha — kazi %d za upelelezi hapa chini.',
   'plan_ai_badge' => 'Pendekezo la AI', 'plan_rule_badge' => 'Kutoka kalenda yako', 'plan_weather_badge' => 'Hali ya hewa', 'plan_own_badge' => 'Kazi yako',
   'plan_add_placeholder' => 'Ongeza kazi ya leo…', 'plan_add' => 'Ongeza', 'plan_add_label' => 'Kazi mpya ya leo',
   'plan_refresh' => 'Sasisha mapendekezo', 'plan_refreshing' => 'Inasasisha mapendekezo…',
@@ -261,6 +268,11 @@ $vayumaFarmStrings = [
   'dp_livestock_d' => 'Wape maji safi na chakula, angalia dalili za ugonjwa na rekodi uzalishaji wa leo.',
   'dp_records' => 'Rekodi kazi ya shamba ya leo',
   'dp_records_d' => 'Andika ulichofanya, ulichotumia na ulichouza. Rekodi nzuri hukusaidia kupanga msimu ujao.',
+  'agro_no_date_title' => 'Ratiba ya hatua za zao inasubiri tarehe ya kupanda',
+  'agro_no_date_body' => 'Weka tarehe ya kupanda %s ili kazi za kila hatua zifunguke zenyewe.',
+  'agro_set_planting_cta' => 'Weka tarehe ya kupanda',
+  'agro_stage_clear_title' => 'Hakuna hatua mpya ya zao leo',
+  'agro_stage_clear_body' => 'Orodha ya kazi za leo iko kwenye Leo na Siku 7 Zijazo. Ongeza shughuli za zao wakati wowote.',
  ],
 ];
 

@@ -16,6 +16,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
+require_once __DIR__ . '/../includes/dashboard_sync.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../farm_setup.php'); exit; }
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: ../login.php'); exit; }
@@ -127,6 +128,12 @@ try {
 
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'location', 'identity_done' => 1, 'active_farm_id' => $farmId]);
         $conn->commit();
+        /* Dashboard sync: rebuild today's checklist from the saved farm (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
         if (!$farm) {
             require_once __DIR__ . '/../lib/ai/events.php';
             vayuma_ai_event_publish($conn, 'farm_registered', $userId, 'farm', $farmId, ['name' => $farmName]);
@@ -270,6 +277,12 @@ try {
 
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'baseline', 'location_done' => 1, 'active_farm_id' => $farmId]);
         $conn->commit();
+        /* Dashboard sync: location drives weather + checklist context (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
         header('Location: ../farm_setup.php?step=baseline&farm_id=' . $farmId . '&saved=1#add-crop'); // farm saved → straight to its first crop
         exit;
@@ -411,6 +424,12 @@ try {
         $now = date('Y-m-d H:i:s');
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'review', 'baseline_done' => 1, 'active_farm_id' => $farmId, 'agronomic_consent_at' => $now]);
         $conn->commit();
+        /* Dashboard sync: the enterprise set changed, so rebuild the checklist (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
         require_once __DIR__ . '/../lib/ai/events.php';
         foreach ($newCropIds as $savedCropId => $savedName) {
             vayuma_ai_event_publish($conn, 'crop_registered', $userId, 'farm_crop', $savedCropId, ['farm_id' => $farmId]);
@@ -451,6 +470,12 @@ try {
         }
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'done', 'review_done' => 1]);
         $conn->commit();
+        /* Dashboard sync: setup finished — the checklist must match day one (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
         require_once __DIR__ . '/../lib/funnel_measurement.php';
         vayuma_funnel_measure($conn, 'farm_setup_complete');
         require_once __DIR__ . '/../lib/ai/events.php';

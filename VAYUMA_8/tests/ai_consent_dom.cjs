@@ -21,7 +21,7 @@ async function run(page){
  q('.vy-composer-pill').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  assert.equal(q('#vy-prompt-input').value,'');assert.equal(q('#vy-attachment-strip').children.length,0);
  await tick();
- assert.equal(requests.length,1);assert.equal(requests[0].url,'ai_chat_api.php');assert.equal(requests[0].opts.headers['X-CSRF-Token'],'test-csrf');assert.deepEqual(requests[0].data,{question:'What next?',language:'en',mode:'general',history:[]});
+ assert.equal(requests.length,1);assert.equal(requests[0].url,'ai_chat_api.php');assert.equal(requests[0].opts.headers['X-CSRF-Token'],'test-csrf');assert.deepEqual(requests[0].data,{question:'What next?',language:'en',history:[]});
  // The user's turn is pinned to the top of the stream.
  const userTurn=q('.vy-msg-turn[data-role=user]'); const pin=scrolls.find(s=>s.element===userTurn); assert.ok(pin);assert.equal(pin.options.block,'start');assert.equal(pin.options.behavior,'smooth');
  assert.equal(q('.vy-user-bubble').textContent,'What next?');

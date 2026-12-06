@@ -799,7 +799,8 @@ function vayuma_dp_badge(string $source): array
 
 /**
  * The checklist widget. $state: ['plan','items','farm'] from ensure().
- * Options: csrf (string), ai (bool: AI available + consent), fragment (bool).
+ * Options: csrf (string), ai (bool: AI available + consent), fragment (bool),
+ * sibling_open (int: open farm-intelligence To-Dos below, for the handoff note).
  */
 function vayuma_daily_plan_render(array $state, array $options = []): string
 {
@@ -836,6 +837,10 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     $html .= '<div class="vy-plan__progress"><div class="vy-plan__bar" role="progressbar" aria-valuemin="0" aria-valuemax="' . $total . '" aria-valuenow="' . $done . '" aria-label="' . $h(vayuma_dp_tr('plan_title')) . '"><span style="transform:scaleX(' . ($total > 0 ? round($done / $total, 3) : 0) . ')"></span></div>'
         . '<span class="vy-plan__count" data-plan-count>' . $h($total > 0 && $done === $total ? vayuma_dp_tr('plan_done_all') : vayuma_dp_tr('plan_progress', null, $done, $total)) . '</span></div>';
     $html .= '<p class="vy-plan__status" role="status" aria-live="polite" data-plan-status></p>';
+    $siblingOpen = max(0, (int)($options['sibling_open'] ?? 0));
+    if ($siblingOpen > 0 && ($total - $done) === 0) {
+        $html .= '<p class="vy-plan__sibling"><a href="#vy-intel">' . $h(vayuma_dp_tr('plan_sibling_open', null, $siblingOpen)) . '</a></p>';
+    }
 
     if (!$items) {
         $html .= '<p class="vy-plan__empty">' . $h(vayuma_dp_tr('plan_empty')) . '</p>';
@@ -865,6 +870,9 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     $html .= '<form class="vy-plan__add" data-plan-add autocomplete="off"><label class="vy-sr" for="vy-plan-new">' . $h(vayuma_dp_tr('plan_add_label')) . '</label>'
         . '<input id="vy-plan-new" name="title" type="text" maxlength="140" required placeholder="' . $h(vayuma_dp_tr('plan_add_placeholder')) . '">'
         . '<button type="submit">' . $h(vayuma_dp_tr('plan_add')) . '</button></form>';
-    $html .= '<p class="vy-plan__basis">' . $h(vayuma_dp_tr((string)$plan['basis'] === 'ai' ? 'plan_basis_ai' : ($ai ? 'plan_basis_rules_ai' : 'plan_basis_rules'))) . '</p>';
+    $html .= '<div class="vy-plan__footer">'
+        . '<p class="vy-plan__basis">' . $h(vayuma_dp_tr((string)$plan['basis'] === 'ai' ? 'plan_basis_ai' : ($ai ? 'plan_basis_rules_ai' : 'plan_basis_rules'))) . '</p>'
+        . '<a class="vy-plan__cta" href="crops_enterprises.php?farm_id=' . $farmId . '">' . $h(vayuma_dp_tr('td_tl_generate_plan') !== 'td_tl_generate_plan' ? vayuma_dp_tr('td_tl_generate_plan') : 'Generate full crop plan') . ' →</a>'
+        . '</div>';
     return $html . '</section>';
 }

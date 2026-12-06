@@ -138,8 +138,8 @@ function vayuma_nc_destination(array $n): array
         'order_new' => 'seller_orders.php', 'order_accepted' => 'my_orders.php', 'order_rejected' => 'market_connect.php',
         'marketplace_bulletin' => 'market_connect.php', 'marketplace_opportunity' => 'my_produce.php',
         'trial_ending' => 'subscription.php', 'trial_ended' => 'subscription.php',
-        'daily_checklist' => 'farmer_dashboard.php', 'agenda_reminder' => 'farmer_dashboard.php',
-        'setup_complete' => 'farmer_dashboard.php', 'setup_reminder' => 'profile.php',
+        'daily_checklist' => 'farmer_dashboard.php#today-tasks', 'agenda_reminder' => 'farmer_dashboard.php#today-tasks',
+        'setup_complete' => $farmId > 0 ? 'farm.php?id=' . $farmId : 'my_farms.php', 'setup_reminder' => 'profile.php',
         'ai_alert' => 'ai_preferences.php', 'ai_insight' => 'intelligence.php', 'recommendation_new' => 'intelligence.php',
     ];
     if (isset($byType[$type])) return [$byType[$type], $label];

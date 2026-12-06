@@ -3,7 +3,7 @@
 # permitted inside .htaccess files.
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^(?:backups|config|lib|includes|database)(?:/|$) - [F,L,NC]
+  RewriteRule ^(?:app|backups|config|lib|includes|database|scripts)(?:/|$) - [F,L,NC]
   # AI chat attachments are read by the API only; never served directly.
   RewriteRule ^uploads/ai(?:/|$) - [F,L,NC]
 </IfModule>

@@ -1,23 +1,41 @@
 <?php
+declare(strict_types=1);
+
 /**
- * VAYUMA — Weather Intelligence Dashboard (Pixel-inspired).
+ * VAYUMA — Agronomic Weather Intelligence Dashboard (`weather.php`).
  *
- * Atmospheric hero, AI agronomic briefing, 24-hour scrollable strip,
- * 7-day forecast, Pixel-style bento metric widgets, Chart.js analytics
- * and weather-linked activity advisories. Built on the existing
- * lib/weather_service.php (Open-Meteo + weather_cache) so live data and
- * stale-cache fallback behaviour are shared with the rest of the app.
+ * Modules:
+ *   A. Atmospheric Hero with Farm Location Selector pill `[Farm Name · County v]`,
+ *      condition label, oversized 4.5rem tabular temperature + dimensional SVG glyph,
+ *      `Feels like · High · Low`, and micro-status strip (`Humidity %`, `Wind & compass`,
+ *      `Updated X mins ago` + manual Refresh).
+ *   B. AI Agronomic Weather Briefing Card (20px radius, deterministic 2-sentence
+ *      crop-aware summary + expandable guidance drawer).
+ *   C. 24-Hour Horizontally Scrollable Forecast Strip (`Now` highlighted in `#A3E635`
+ *      pill) + Interactive Precipitation / Radar Timeline Bar (`Play/Pause`).
+ *   D. 7-Day Forecast Card with dynamic thermal range bar.
+ *   E. 6 Pixel-Style Bento Metric Widgets (2-col mobile, 3-col desktop) with custom
+ *      silhouettes & motifs: Precipitation, Wind, Sunrise/Sunset Solar Arc, ET₀ Rosette,
+ *      Soil & Surface Gauge, and Humidity & Dew Point.
+ *   F. Chart.js Agronomic Analytics (Rainfall mm bar + % line; 2m Temp + Apparent + ET₀).
+ *   G. Actionable Weather-Linked Activity Advisories (`Reschedule Task` / `Dismiss`).
  *
- * Grounding rule: never render invented weather numbers. When the live
- * fetch fails and no cache exists, an explicit retry state is shown.
+ * Grounding contract: Never renders mock or fabricated weather numbers. If live Open-Meteo
+ * fetch fails and no cache exists in `farm_weather_cache`, displays an explicit retry state.
  */
+
 session_start();
+header('Cache-Control: private, no-store');
+
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
-require_once __DIR__ . '/lib/farm_workspace.php';
-require_once __DIR__ . '/lib/weather_service.php';
-require_once __DIR__ . '/lib/agronomy_scheduler.php';
+require_once __DIR__ . '/includes/subscription_banner.php';
+require_once __DIR__ . '/app/Repositories/WeatherRepository.php';
+require_once __DIR__ . '/app/Services/WeatherService.php';
+
+use Vayuma\Repositories\WeatherRepository;
+use Vayuma\Services\WeatherService;
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
     header('Location: login.php');
@@ -29,621 +47,740 @@ if (($_SESSION['role'] ?? '') !== 'farmer') {
 }
 
 if (!function_exists('h')) {
-    function h($value): string
+    function h(mixed $value): string
     {
         return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
     }
 }
 
+/**
+ * Dimensional dual-tone SVG weather glyph (crisp geometric vectors, zero emojis).
+ */
+function vayuma_wx_dimensional_glyph(int $wmoCode, bool $compact = false): string
+{
+    $size = $compact ? 28 : 78;
+    if ($wmoCode === 0) {
+        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
+            . '<circle cx="32" cy="32" r="15" fill="#FBBF24"/>'
+            . '<circle cx="32" cy="32" r="21" stroke="#FBBF24" stroke-opacity="0.32" stroke-width="3" stroke-dasharray="4 6"/>'
+            . '</svg>';
+    }
+    if ($wmoCode === 1 || $wmoCode === 2) {
+        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
+            . '<circle cx="24" cy="24" r="11" fill="#FBBF24"/>'
+            . '<path d="M22 46h23a9 9 0 0 0 .8-17.96A13 13 0 0 0 20.6 25 10 10 0 0 0 22 46Z" fill="#E2E8F0" fill-opacity="0.92"/>'
+            . '</svg>';
+    }
+    if ($wmoCode === 3 || $wmoCode === 45 || $wmoCode === 48) {
+        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
+            . '<path d="M18 44h28a10 10 0 0 0 .9-19.95A14 14 0 0 0 19.5 21 11 11 0 0 0 18 44Z" fill="#CBD5E1"/>'
+            . '<path d="M14 51h36" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>'
+            . '</svg>';
+    }
+    if ($wmoCode >= 95) {
+        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
+            . '<path d="M17 39h29a9.5 9.5 0 0 0 .8-18.96A13.5 13.5 0 0 0 19.2 17 10.5 10.5 0 0 0 17 39Z" fill="#94A3B8"/>'
+            . '<path d="M33 34l-7 12h7l-3 11 12-15h-7l4-8h-6Z" fill="#FBBF24"/>'
+            . '</svg>';
+    }
+    return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
+        . '<path d="M17 39h29a9.5 9.5 0 0 0 .8-18.96A13.5 13.5 0 0 0 19.2 17 10.5 10.5 0 0 0 17 39Z" fill="#CBD5E1"/>'
+        . '<path d="M23 45l-2 7M32 45l-2 9M41 45l-2 7" stroke="#60A5FA" stroke-width="3.2" stroke-linecap="round"/>'
+        . '</svg>';
+}
+
+/**
+ * Compute solar progress ratio (0..1) along the horizon arc in the farm's timezone.
+ */
+function vayuma_wx_solar_progress(?string $sunrise, ?string $sunset, string $timezone): float
+{
+    if ($sunrise === null || $sunset === null || $sunrise === '' || $sunset === '') {
+        return 0.5;
+    }
+    try {
+        $tz = new DateTimeZone($timezone !== '' ? $timezone : 'Africa/Nairobi');
+        $now = (new DateTimeImmutable('now', $tz))->getTimestamp();
+        $riseTs = (new DateTimeImmutable($sunrise, $tz))->getTimestamp();
+        $setTs = (new DateTimeImmutable($sunset, $tz))->getTimestamp();
+        if ($setTs <= $riseTs) {
+            return 0.5;
+        }
+        return max(0.0, min(1.0, ($now - $riseTs) / ($setTs - $riseTs)));
+    } catch (Throwable $e) {
+        return 0.5;
+    }
+}
+
 $userId = (int)$_SESSION['user_id'];
-$activePage = basename($_SERVER['PHP_SELF']);
+$pageTitle = 'Weather Intelligence';
+$simpleShellOnly = true;
+$showSidebarMenu = true;
+$dashboardShell = true;
+$showNav = false;
+$mobileNav = true;
+$bootSkeleton = 'farmer';
+$activePage = 'weather.php';
+
+$weatherRepo = new WeatherRepository($conn);
+$weatherService = new WeatherService($conn, $weatherRepo);
+
+$ownedFarms = $weatherRepo->getOwnedFarms($userId);
+$requestedFarmId = isset($_GET['farm']) ? (int)$_GET['farm'] : (isset($_GET['farm_id']) ? (int)$_GET['farm_id'] : 0);
 $forceRefresh = isset($_GET['refresh']) && $_GET['refresh'] === '1';
 
-$farms = vayuma_farmer_farms($conn, $userId);
-$dbFailed = $farms === null;
-$farms = $farms ?? [];
-$selectedFarmId = isset($_GET['farm']) ? (int)$_GET['farm'] : null;
-if ($selectedFarmId !== null && $selectedFarmId < 1) $selectedFarmId = null;
-if ($selectedFarmId === null && $farms) $selectedFarmId = (int)$farms[0]['id'];
-$selectedFarm = null;
-foreach ($farms as $farmItem) {
-    if ($selectedFarmId !== null && (int)$farmItem['id'] === $selectedFarmId) {
-        $selectedFarm = $farmItem;
+$manualLat = isset($_GET['lat']) && is_numeric($_GET['lat']) ? (float)$_GET['lat'] : null;
+$manualLon = isset($_GET['lon']) && is_numeric($_GET['lon']) ? (float)$_GET['lon'] : null;
+$manualLabel = trim((string)($_GET['label'] ?? ''));
+
+$selectedFarmId = 0;
+if ($requestedFarmId > 0) {
+    foreach ($ownedFarms as $f) {
+        if ((int)$f['id'] === $requestedFarmId) {
+            $selectedFarmId = $requestedFarmId;
+            break;
+        }
     }
 }
-
-// Manual location override: lat/lon from a searched place (keeps manual input option).
-$manualLat = isset($_GET['lat']) ? (float)$_GET['lat'] : null;
-$manualLon = isset($_GET['lon']) ? (float)$_GET['lon'] : null;
-$manualLabel = isset($_GET['label']) ? trim((string)$_GET['label']) : '';
-if ($manualLat !== null && $manualLon !== null && $manualLat !== 0.0 && $manualLon !== 0.0) {
-    $manualLabel = $manualLabel !== '' ? $manualLabel : (number_format($manualLat, 4) . ', ' . number_format($manualLon, 4));
-    $selectedFarm = [
-        'id' => 0,
-        'farm_name' => $manualLabel,
-        'latitude' => $manualLat,
-        'longitude' => $manualLon,
-    ];
-    $manualLocation = true;
-} else {
-    $manualLocation = false;
+if ($selectedFarmId === 0 && $ownedFarms !== []) {
+    $selectedFarmId = (int)$ownedFarms[0]['id'];
 }
 
-$weather = null;
-$weatherAlerts = [];
-$sensitiveActivities = [];
-$hourly = [];
-$hourlyError = false;
-$weatherUnavailable = false;
+$bundle = null;
+$accessError = null;
 
-if ($selectedFarm && !$dbFailed) {
+if ($manualLat !== null && $manualLon !== null && $manualLat >= -90.0 && $manualLat <= 90.0 && $manualLon >= -180.0 && $manualLon <= 180.0) {
+    $bundle = $weatherService->getWeatherForCoordinates($manualLat, $manualLon, $manualLabel);
+} elseif ($requestedFarmId > 0 && $selectedFarmId === 0) {
+    // Explicit ownership guard when farmer requests an unowned farm ID
+    http_response_code(403);
+    $accessError = 'That farm does not belong to your account.';
+} elseif ($selectedFarmId > 0) {
     if ($forceRefresh) {
-        $location = vayuma_weather_location($conn, $selectedFarm);
-        if ($location['mode'] !== 'none') {
-            $config = vayuma_weather_config();
-            $key = vayuma_weather_cache_key($config['provider'], $location['lat'], $location['lon']);
-            try {
-                $del = $conn->prepare('DELETE FROM weather_cache WHERE cache_key=?');
-                if ($del) {
-                    $del->bind_param('s', $key);
-                    $del->execute();
-                    $del->close();
-                }
-            } catch (Throwable $e) {
-                // cache table may not exist yet — ignore, live fetch still works
-            }
-        }
-        header('Location: weather.php?farm=' . (int)$selectedFarmId);
+        $weatherService->getWeatherForFarm($selectedFarmId, $userId, true);
+        header('Location: weather.php?farm=' . $selectedFarmId);
         exit;
     }
-
-    if ($manualLocation) {
-        // Manual lat/lon: fetch directly without farm_location lookup.
-        $config = vayuma_weather_config();
-        $weather = vayuma_weather_forecast($conn, $manualLat, $manualLon, $manualLabel, false, []);
-        $weather['location'] = [
-            'lat' => $manualLat,
-            'lon' => $manualLon,
-            'label' => $manualLabel,
-            'approximate' => false,
-            'mode' => 'manual',
-        ];
-    } else {
-        $weather = vayuma_weather_for_farm($conn, $selectedFarm);
-    }
-    $weatherUnavailable = ($weather['status'] ?? '') === 'unavailable';
-
-    if (!$manualLocation) {
-        $r = $conn->query('SELECT * FROM agro_weather_rules WHERE is_active=1');
-        $weatherRules = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
-        if ($weather && $weather['status'] !== 'unavailable' && $weatherRules) {
-            $weatherAlerts = vayuma_weather_evaluate_rules($weatherRules, $weather, date('Y-m-d'));
-        }
-
-        $stmt = $conn->prepare(
-            'SELECT a.id, a.title, a.scheduled_date, a.activity_category
-             FROM farm_calendar_activities a
-             WHERE a.farm_id=? AND a.user_id=?
-               AND a.status IN ("scheduled","due_soon","due_today","overdue","rescheduled")
-               AND a.activity_category IN ("pest_disease","fertilisation","planting","irrigation")
-               AND a.scheduled_date BETWEEN ? AND ?
-             ORDER BY a.scheduled_date ASC LIMIT 10'
-        );
-        if ($stmt) {
-            $stmt->bind_param('iiss', $selectedFarmId, $userId, date('Y-m-d'), date('Y-m-d', strtotime('+3 days')));
-            $stmt->execute();
-            $sensitiveActivities = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-            $stmt->close();
-        }
-    }
-
-    if ($weather && !$weatherUnavailable) {
-        $fetchLat = $manualLocation ? $manualLat : (($weather['location']['lat'] ?? null));
-        $fetchLon = $manualLocation ? $manualLon : (($weather['location']['lon'] ?? null));
-        if ($fetchLat !== null && $fetchLon !== null) {
-            $hourly = vayuma_weather_fetch_hourly($conn, (float)$fetchLat, (float)$fetchLon, $hourlyError);
-        }
-    }
+    $bundle = $weatherService->getWeatherForFarm($selectedFarmId, $userId, false);
 }
 
-function vayuma_weather_fetch_hourly(mysqli $conn, float $lat, float $lon, bool &$error): array
-{
-    $error = false;
-    $config = vayuma_weather_config();
-    $now = time();
-    // Cooldown: if a recent upstream failure (e.g. HTTP 429) occurred, do not
-    // fire another live request — serve the unavailable state instead.
-    $backoffKey = 'vy_weather_fail_until';
-    $failUntil = (session_status() === PHP_SESSION_ACTIVE)
-        ? (int)($_SESSION[$backoffKey] ?? 0) : 0;
-    if ($failUntil > $now) {
-        $error = true;
-        return [];
-    }
-    $gridLat = round($lat, 2);
-    $gridLon = round($lon, 2);
-    $query = http_build_query([
-        'latitude' => $gridLat,
-        'longitude' => $gridLon,
-        'hourly' => 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m',
-        'timezone' => 'auto',
-        'forecast_hours' => 24,
-    ]);
-    $ch = curl_init($config['forecast_url'] . '?' . $query);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => $config['connect_timeout'],
-        CURLOPT_TIMEOUT => $config['timeout'],
-        CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-    ]);
-    $body = curl_exec($ch);
-    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    if (!is_string($body) || $status !== 200) {
-        $error = true;
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION[$backoffKey] = $now + max(300, (int)($config['timeout'] ?? 12) * 5);
-        }
-        if ($status === 429) {
-            error_log('VAYUMA weather: rate limited (HTTP 429) for hourly grid ' . round($lat, 2) . ',' . round($lon, 2));
-        }
-        return [];
-    }
-    $decoded = json_decode($body, true);
-    if (!is_array($decoded) || !isset($decoded['hourly'])) {
-        $error = true;
-        return [];
-    }
-    $h = $decoded['hourly'];
-    $times = $h['time'] ?? [];
-    $out = [];
-    $n = count($times);
-    for ($i = 0; $i < $n; $i++) {
-        $out[] = [
-            'time' => (string)$times[$i],
-            'temp' => isset($h['temperature_2m'][$i]) && is_numeric($h['temperature_2m'][$i]) ? (float)$h['temperature_2m'][$i] : null,
-            'rain_prob' => isset($h['precipitation_probability'][$i]) && is_numeric($h['precipitation_probability'][$i]) ? (float)$h['precipitation_probability'][$i] : null,
-            'rain_mm' => isset($h['precipitation'][$i]) && is_numeric($h['precipitation'][$i]) ? (float)$h['precipitation'][$i] : null,
-            'code' => isset($h['weather_code'][$i]) && is_numeric($h['weather_code'][$i]) ? (int)$h['weather_code'][$i] : null,
-            'wind' => isset($h['wind_speed_10m'][$i]) && is_numeric($h['wind_speed_10m'][$i]) ? (float)$h['wind_speed_10m'][$i] : null,
-        ];
-    }
-    return $out;
-}
-
-function vayuma_weather_icon(int $code): string
-{
-    $clear = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
-    $partly = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13A6 6 0 0 1 12 8v1M7 13H4M12 8h3M17 12H14M12 16v3M12 16h3"/><circle cx="12" cy="12" r="4"/></svg>';
-    $cloudy = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13A6 6 0 0 1 12 8v1M7 13H4M12 8h3M17 12H14M12 16v3M12 16h3"/></svg>';
-    $rain = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13A6 6 0 0 1 12 8v1M7 13H4M12 8h3M17 12H14M12 16v3M12 16h3M8 18l.01.01M12 18l.01.01M16 18l.01.01M9 22l.01.01M13 22l.01.01M17 22l.01.01"/></svg>';
-    $showers = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13A6 6 0 0 1 12 8v1M7 13H4M12 8h3M17 12H14M12 16v3M12 16h3M8 18l.01.01M12 18l.01.01M16 18l.01.01M9 22l.01.01M13 22l.01.01M17 22l.01.01"/><path d="M12 8v4M12 16v2"/></svg>';
-    $thunder = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>';
-    $snow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13A6 6 0 0 1 12 8v1M7 13H4M12 8h3M17 12H14M12 16v3M12 16h3M8 18l.01.01M12 18l.01.01M16 18l.01.01M9 22l.01.01M13 22l.01.01M17 22l.01.01"/><path d="M12 14v2M16 14v2M8 14v2"/></svg>';
-    $wind = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12H7M17 18H7M11 16h6M5 12l7-7 7 7"/></svg>';
-    $fog = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h18M3 17h18M3 21h18"/></svg>';
-
-    if ($code === 0) return $clear;
-    if ($code === 1 || $code === 2) return $partly;
-    if ($code === 3) return $cloudy;
-    if ($code === 45 || $code === 48) return $fog;
-    if ($code === 51 || $code === 53 || $code === 55) return $rain;
-    if ($code === 56 || $code === 57) return $showers;
-    if ($code >= 61 && $code <= 67) return $rain;
-    if ($code >= 71 && $code <= 77) return $snow;
-    if ($code >= 80 && $code <= 82) return $showers;
-    if ($code === 85 || $code === 86) return $snow;
-    if ($code >= 95) return $thunder;
-    if ($code >= 40 && $code <= 49) return $wind;
-    return $cloudy;
-}
+$csrfToken = (string)($_SESSION['vayuma_csrf_token'] ?? '');
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<main class="va-page-main" id="va-main-content">
+<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-2">
+<script src="assets/vendor/lucide.min.js?v=0.469" defer></script>
+<script src="assets/vendor/chart.umd.min.js?v=4.4.8" defer></script>
+<script src="assets/js/vayuma-offline-store.js?v=1" defer></script>
+<script src="assets/js/weather-intelligence.js?v=1" defer></script>
+
+<main class="va-page-main" id="va-main-content" style="background: var(--wx-canvas);">
   <div class="va-container va-simple-dashboard-grid">
     <?php $dashboardIconPartial = 'dashboard_farmer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
 
     <div class="va-main--content" style="min-width:0;">
-      <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-1">
-      <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js" defer></script>
+      <?= render_subscription_banner($conn, $userId) ?>
 
-      <nav class="fw-subnav" aria-label="Workspace sections">
-        <a href="farmer_dashboard.php"<?= $activePage === 'farmer_dashboard.php' ? ' class="is-active"' : '' ?>>Overview</a>
-        <a href="my_farms.php"<?= $activePage === 'my_farms.php' ? ' class="is-active"' : '' ?>>My Farms</a>
-        <a href="calendar.php"<?= $activePage === 'calendar.php' ? ' class="is-active"' : '' ?>>Farm Calendar</a>
-        <a href="weather.php"<?= $activePage === 'weather.php' ? ' class="is-active"' : '' ?>>Weather</a>
-        <a href="subscribe.php"<?= $activePage === 'subscribe.php' ? ' class="is-active"' : '' ?>>Subscription</a>
-        <a href="profile.php?return_to=weather.php"<?= $activePage === 'profile.php' ? ' class="is-active"' : '' ?>>Profile &amp; Settings</a>
-      </nav>
+      <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
-      <?php if ($dbFailed || !$farms): ?>
-        <div class="va-weather__empty">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9"/><circle cx="12" cy="12" r="3"/></svg>
-          <h2>Add a farm to see its weather</h2>
-          <p>Create a farm with exact coordinates (or a county) to get forecast and agronomic guidance.</p>
-          <a class="va-btn va-btn--primary va-btn--sm" href="my_farms.php">Go to My Farms</a>
-        </div>
-      <?php else: ?>
-        <form method="get" action="weather.php" class="m-glassbar" aria-label="Choose farm">
-          <label class="sr-only" for="w-farm">Farm</label>
-          <select id="w-farm" name="farm" onchange="this.form.submit()" style="flex:1;max-width:70%;">
-            <?php foreach ($farms as $farmItem): ?>
-              <option value="<?= (int)$farmItem['id'] ?>"<?= $selectedFarmId === (int)$farmItem['id'] ? ' selected' : '' ?>><?= h((string)$farmItem['farm_name']) ?></option>
-            <?php endforeach; ?>
-          </select>
-          <a class="va-weather__back" href="farmer_dashboard.php"><svg class="va-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Dashboard</a>
-          <noscript><button type="submit" class="va-btn va-btn--outline va-btn--sm">Switch</button></noscript>
-        </form>
-
-        <!-- Location search: free Mukoko lookup, no maps API needed, manual input preserved -->
-        <div class="va-weather__search" style="margin-top:var(--va-space-4);">
-          <label class="va-weather__search-label" for="w-search">Or search a town / county:</label>
-          <div class="va-weather__search-wrap">
-            <input type="text" id="w-search" name="search" placeholder="e.g. Nakuru, Eldoret, Kisumu" autocomplete="off">
-            <button type="button" id="w-search-btn" class="va-btn va-btn--outline va-btn--sm">Search</button>
-          </div>
-          <div id="w-search-results" class="va-weather__search-results" style="display:none;"></div>
-          <p class="va-text-xs va-text-muted" style="margin-top:var(--va-space-1);">Powered by Mukoko Weather — free, Africa-focused forecasts. No Google/Maps API required.</p>
-        </div>
-
-        <?php if ($weather === null || $weatherUnavailable): ?>
-          <div class="va-weather__empty">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9"/><circle cx="12" cy="12" r="3"/></svg>
-            <h2>Weather unavailable</h2>
-            <p>
-              <?php if ($weatherUnavailable): ?>
-                The live forecast could not be fetched and no cached data exists yet. Your calendar and records are unaffected.
-              <?php else: ?>
-                Weather is not available for this farm right now.
-              <?php endif; ?>
-              <button class="va-weather__refresh" onclick="location.href='weather.php?farm=<?= (int)$selectedFarmId ?>&refresh=1'">
-                <svg class="va-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4v16M23 4v16M4.93 4.93l14.14 14.14M20.07 4.93l-14.14 14.14"/></svg>Refresh
-              </button>
-            </p>
-            <p class="va-text-sm va-text-muted" style="margin-top:8px;">To enable farm-level weather, save exact coordinates in <a href="farm_edit.php?farm_id=<?= (int)$selectedFarmId ?>" style="color:inherit;text-decoration:underline;">Farm Profile</a> — otherwise the county-centre estimate is used where a county is set.</p>
-          </div>
+      <div
+        class="va-weather-suite"
+        id="wxDashboardRoot"
+        data-user-id="<?= $userId ?>"
+        data-farm-id="<?= $selectedFarmId ?>"
+        data-csrf="<?= h($csrfToken) ?>"
+        data-is-stale="<?= !empty($bundle['is_stale']) ? '1' : '0' ?>"
+      >
+        <?php if ($accessError !== null): ?>
+          <section class="wx-empty-state" role="alert">
+            <i data-lucide="shield-alert" aria-hidden="true"></i>
+            <h2>Farm access denied</h2>
+            <p><?= h($accessError) ?></p>
+            <a href="weather.php" class="wx-refresh-btn" style="margin:0;text-decoration:none;">Return to your farm weather</a>
+          </section>
+        <?php elseif ($ownedFarms === [] && $manualLat === null): ?>
+          <section class="wx-empty-state">
+            <i data-lucide="sprout" aria-hidden="true"></i>
+            <h2>Register a farm to unlock Weather Intelligence</h2>
+            <p>Add your farm plot with GPS coordinates or a Kenyan county so VAYUMA can compute ET₀ crop water demand, spray windows, and 7-day forecasts.</p>
+            <a href="my_farms.php" class="wx-refresh-btn" style="margin:0;text-decoration:none;">Set up your farm</a>
+          </section>
         <?php else: ?>
-          <?php
-          $current = $weather['current'] ?? null;
-          $d0 = $weather['days'][0] ?? null;
-          $days = array_slice($weather['days'], 0, 7);
-          $condLabel = ($d0 && ($d0['rain_probability'] ?? null) >= 60) ? 'Rain likely' : (($d0 && ($d0['rain_mm'] ?? 0) > 0) ? 'Showers' : 'Partly cloudy');
-          $nowTemp = $current['temperature'] !== null ? (int)round($current['temperature']) : (($d0 && $d0['t_max'] !== null && $d0['t_min'] !== null) ? (int)round(($d0['t_max'] + $d0['t_min']) / 2) : null);
-          $iconCode = 0;
-          $feels = $nowTemp !== null ? $nowTemp - 1 : null;
-          $fetched = $weather['fetched_at'] ? substr((string)$weather['fetched_at'], 0, 16) : '';
-          $minsAgo = $weather['fetched_at'] ? (int)round((time() - strtotime((string)$weather['fetched_at'])) / 60) : null;
-          ?>
-          <div class="va-weather__hero">
-            <div class="va-weather__topbar">
-              <a class="va-weather__back" href="farmer_dashboard.php"><svg class="va-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Dashboard</a>
-              <div class="va-weather__loc-pill">
-                <?= h((string)($weather['label'] ?? 'Farm location')) ?>
-                <span style="font-size:11px;opacity:.7;"><?= !$weather['approximate_location'] ? 'Exact coordinates' : 'County centre' ?></span>
-              </div>
+          <!-- Offline / Stale Cache Banner -->
+          <div
+            class="wx-sync-banner"
+            id="wxOfflineBanner"
+            role="status"
+            <?= empty($bundle['is_stale']) ? 'hidden' : '' ?>
+          >
+            <div>
+              <span class="wx-sync-banner__dot" aria-hidden="true"></span>
+              <span id="wxOfflineBannerText">
+                <?php if (!empty($bundle['is_stale'])): ?>
+                  Showing cached forecast retrieved at <?= h((string)($bundle['fetched_at'] ?? '')) ?> UTC — live upstream refresh is temporarily unreachable.
+                <?php else: ?>
+                  Offline mode · Showing your last saved weather snapshot.
+                <?php endif; ?>
+              </span>
             </div>
+            <?php if ($selectedFarmId > 0): ?>
+              <a href="weather.php?farm=<?= $selectedFarmId ?>&amp;refresh=1" class="wx-back-pill" data-wx-refresh>Retry live fetch</a>
+            <?php endif; ?>
+          </div>
 
-            <div class="va-weather__readout">
-              <div>
-                <div class="va-weather__condition"><?= h($condLabel) ?></div>
-                <div class="va-weather__temp"><?= $nowTemp !== null ? (string)$nowTemp : '—' ?>°</div>
-                <?php if ($nowTemp !== null): ?>
-                  <div class="va-weather__sub">Feels like <?= (int)$feels ?>° · High <?= (int)round($d0['t_max'] ?? 0) ?>° · Low <?= (int)round($d0['t_min'] ?? 0) ?>°</div>
+          <?php if ($bundle === null || empty($bundle['ok'])): ?>
+            <!-- Explicit Honest Unavailable / Missing Coordinates State (Zero Mock Numbers) -->
+            <section class="wx-empty-state" role="status">
+              <i data-lucide="cloud-off" aria-hidden="true"></i>
+              <h2>
+                <?= ($bundle['code'] ?? '') === 'missing_coordinates'
+                    ? 'Save farm coordinates to enable live weather'
+                    : 'Live forecast temporarily unavailable' ?>
+              </h2>
+              <p><?= h((string)($bundle['error'] ?? 'Open-Meteo could not be reached and no cached weather exists for this farm yet.')) ?></p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+                <?php if (($bundle['code'] ?? '') === 'missing_coordinates' && $selectedFarmId > 0): ?>
+                  <a href="farm_edit.php?id=<?= $selectedFarmId ?>" class="wx-refresh-btn" style="margin:0;text-decoration:none;">Set Farm Coordinates</a>
+                <?php elseif ($selectedFarmId > 0): ?>
+                  <a href="weather.php?farm=<?= $selectedFarmId ?>&amp;refresh=1" class="wx-refresh-btn" style="margin:0;text-decoration:none;" data-wx-refresh>Retry Forecast</a>
+                <?php endif; ?>
+                <a href="calendar.php" class="wx-back-pill">Open Smart Calendar</a>
+              </div>
+            </section>
+          <?php else: ?>
+            <?php
+            $cur = $bundle['current'] ?? [];
+            $hourly24 = $bundle['hourly_24h'] ?? [];
+            $daily7 = $bundle['daily_7d'] ?? [];
+            $briefing = $bundle['briefing'] ?? [];
+            $advisories = $bundle['advisories'] ?? [];
+            $farmMeta = $bundle['farm'] ?? [];
+            $tz = (string)($bundle['timezone'] ?? 'Africa/Nairobi');
+
+            $tempNow = isset($cur['temp_c']) && is_numeric($cur['temp_c']) ? (int)round((float)$cur['temp_c']) : null;
+            $feelsLike = isset($cur['feels_like_c']) && is_numeric($cur['feels_like_c']) ? (int)round((float)$cur['feels_like_c']) : $tempNow;
+            $highToday = isset($cur['high_c']) && is_numeric($cur['high_c']) ? (int)round((float)$cur['high_c']) : null;
+            $lowToday = isset($cur['low_c']) && is_numeric($cur['low_c']) ? (int)round((float)$cur['low_c']) : null;
+            $wmoNow = (int)($cur['weather_code'] ?? 0);
+            $condNow = (string)($cur['condition'] ?? 'Partly cloudy');
+            $humNow = isset($cur['humidity_pct']) && is_numeric($cur['humidity_pct']) ? (int)round((float)$cur['humidity_pct']) : null;
+            $dewNow = isset($cur['dew_point_c']) && is_numeric($cur['dew_point_c']) ? round((float)$cur['dew_point_c'], 1) : null;
+            $windNow = isset($cur['wind_kmh']) && is_numeric($cur['wind_kmh']) ? (int)round((float)$cur['wind_kmh']) : null;
+            $windGusts = isset($cur['wind_gusts_kmh']) && is_numeric($cur['wind_gusts_kmh']) ? (int)round((float)$cur['wind_gusts_kmh']) : null;
+            $windDeg = isset($cur['wind_dir_deg']) && is_numeric($cur['wind_dir_deg']) ? (int)$cur['wind_dir_deg'] : 0;
+            $windCompass = (string)($cur['wind_compass'] ?? '—');
+            $minsAgo = (int)($bundle['minutes_ago'] ?? 0);
+
+            $d0 = $daily7[0] ?? [];
+            $rainTodayMm = isset($d0['rain_mm']) && is_numeric($d0['rain_mm']) ? round((float)$d0['rain_mm'], 1) : null;
+            $rainTodayProb = isset($d0['rain_prob_pct']) && is_numeric($d0['rain_prob_pct']) ? (int)round((float)$d0['rain_prob_pct']) : null;
+            $et0Today = isset($d0['et0_mm']) && is_numeric($d0['et0_mm']) ? round((float)$d0['et0_mm'], 1) : null;
+            $soilTemp = isset($cur['soil_temp_0cm_c']) && is_numeric($cur['soil_temp_0cm_c']) ? round((float)$cur['soil_temp_0cm_c'], 1) : null;
+            $soilMoist = isset($cur['soil_moisture_m3']) && is_numeric($cur['soil_moisture_m3']) ? round((float)$cur['soil_moisture_m3'], 2) : null;
+            $sunriseStr = isset($cur['sunrise']) ? (string)$cur['sunrise'] : null;
+            $sunsetStr = isset($cur['sunset']) ? (string)$cur['sunset'] : null;
+            $solarProgress = vayuma_wx_solar_progress($sunriseStr, $sunsetStr, $tz);
+
+            // Compute weekly global min/max for dynamic 7-day thermal range bar
+            $weekMin = 999.0;
+            $weekMax = -999.0;
+            foreach ($daily7 as $dItem) {
+                if (is_numeric($dItem['temp_min_c'] ?? null)) {
+                    $weekMin = min($weekMin, (float)$dItem['temp_min_c']);
+                }
+                if (is_numeric($dItem['temp_max_c'] ?? null)) {
+                    $weekMax = max($weekMax, (float)$dItem['temp_max_c']);
+                }
+            }
+            $weekSpan = max(1.0, $weekMax - $weekMin);
+            ?>
+
+            <script type="application/json" id="wxInitialBundle"><?= json_encode($bundle, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+
+            <!-- ==================== MODULE A: ATMOSPHERIC HERO ==================== -->
+            <section class="wx-hero" aria-label="Current farm weather">
+              <div class="wx-hero__topbar">
+                <a href="farmer_dashboard.php" class="wx-back-pill">
+                  <i data-lucide="arrow-left" width="15" height="15" aria-hidden="true"></i>
+                  <span>Dashboard</span>
+                </a>
+
+                <?php if ($ownedFarms !== []): ?>
+                  <form method="get" action="weather.php" class="wx-farm-pill-wrap" aria-label="Select farm location">
+                    <span class="wx-farm-pill__pin" aria-hidden="true">
+                      <i data-lucide="map-pin" width="15" height="15"></i>
+                    </span>
+                    <label class="sr-only" for="wxFarmSelect">Active farm</label>
+                    <select id="wxFarmSelect" name="farm" class="wx-farm-pill" onchange="this.form.submit()">
+                      <?php foreach ($ownedFarms as $fRow): ?>
+                        <?php
+                        $fId = (int)$fRow['id'];
+                        $fCounty = trim((string)($fRow['county_name'] ?? ''));
+                        $pillText = (string)$fRow['farm_name'] . ($fCounty !== '' ? ' · ' . $fCounty : '');
+                        ?>
+                        <option value="<?= $fId ?>" <?= ($manualLat === null && $selectedFarmId === $fId) ? 'selected' : '' ?>>
+                          <?= h($pillText) ?>
+                        </option>
+                      <?php endforeach; ?>
+                    </select>
+                    <span class="wx-farm-pill__chev" aria-hidden="true">
+                      <i data-lucide="chevron-down" width="15" height="15"></i>
+                    </span>
+                  </form>
                 <?php endif; ?>
               </div>
-              <?= vayuma_weather_icon($iconCode) ?>
-            </div>
 
-            <div class="va-weather__meta">
-              <span class="va-weather__meta--item">
-                <svg class="va-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a6 6 0 0 0 6 6v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a6 6 0 0 1 6-6z"/><path d="M12 12v4"/></svg>
-                Humidity <?= $current['humidity'] !== null ? (int)round($current['humidity']) . '%' : '—' ?>
-              </span>
-              <span class="va-weather__meta--item">
-                <svg class="va-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.59 4.58A2 2 0 1 1 12 8H12M12 8H7.41M16.59 4.58A2 2 0 1 0 12 8H12M12 8H16.59M12 18V8"/></svg>
-                Wind <?= $current['wind'] !== null ? (int)round($current['wind']) . ' km/h' : '—' ?>
-              </span>
-              <span class="va-weather__meta--item">Updated <?= $minsAgo !== null ? (string)$minsAgo : '—' ?> mins ago</span>
-              <button class="va-weather__refresh" onclick="location.href='weather.php?farm=<?= (int)$selectedFarmId ?>&refresh=1'">
-                <svg class="va-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4v16M23 4v16M4.93 4.93l14.14 14.14M20.07 4.93l-14.14 14.14"/></svg>Refresh
-              </button>
-            </div>
-          </div>
+              <div class="wx-hero__main">
+                <div>
+                  <div class="wx-hero__condition">
+                    <span><?= h($condNow) ?></span>
+                    <span class="wx-precision-tag">
+                      <?= !empty($farmMeta['approximate']) ? 'County centroid' : (($farmMeta['mode'] ?? '') === 'manual' ? h((string)$farmMeta['name']) : 'Exact farm GPS') ?>
+                    </span>
+                  </div>
 
-          <?php
-          $briefing = '';
-          if (!$weatherUnavailable && $d0) {
-            $rp = $d0['rain_probability'] ?? null;
-            $rm = $d0['rain_mm'] ?? null;
-            $tmax = $d0['t_max'] ?? null;
-            if ($rp !== null && $rp >= 70) {
-              $briefing = 'Expect rain today with up to ' . (string)round($rm ?? 0, 1) . ' mm possible. Delay foliar spraying and fertiliser application until conditions dry.';
-            } elseif ($rp !== null && $rp >= 30) {
-              $briefing = 'Scattered showers are likely today. Plan fieldwork for the morning and cover harvested produce before the afternoon.';
-            } elseif ($tmax !== null && $tmax >= 30) {
-              $briefing = 'Hot conditions expected. Irrigate early morning or late afternoon and watch for heat stress on young crops.';
-            } else {
-              $briefing = 'Conditions are favourable for fieldwork today. A good window for spraying, fertilising and planting if your schedule allows.';
-            }
-          }
-          ?>
-          <div class="va-weather__briefing">
-            <div class="va-weather__briefing-badge">✦</div>
-            <div class="va-weather__briefing-body">
-              <div class="va-weather__briefing-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/><circle cx="12" cy="12" r="3"/></svg>VAYUMA Weather Intelligence</div>
-              <p class="va-weather__briefing-summary"><?= h($briefing) ?></p>
-            </div>
-            <button class="va-weather__briefing-toggle" aria-expanded="false"><?= t('read_more', 'Read more') ?></button>
-          </div>
-
-          <section class="va-weather__hourly">
-            <div class="va-weather__hourly-head">Hourly forecast — next 24 hours</div>
-            <div class="va-weather__hourly-list" role="list" aria-label="Hourly forecast">
-              <?php if (!$hourlyError && $hourly): $first = true; foreach ($hourly as $h): $isNow = $first; $first = false; ?>
-                <div class="va-weather__hour<?= $isNow ? ' va-weather__hour--now' : '' ?>" role="listitem">
-                  <span class="va-weather__hour-label"><?= $isNow ? 'Now' : date('g A', strtotime($h['time'])) ?></span>
-                  <span class="va-weather__hour-temp"><?= $h['temp'] !== null ? (int)round($h['temp']) : '—' ?>°</span>
-                  <?= vayuma_weather_icon($h['code'] ?? 0) ?>
-                  <?php if ($h['rain_prob'] !== null): ?><span class="va-weather__hour-rain"><?= (int)$h['rain_prob'] ?>%</span><?php endif; ?>
-                  <?php if ($h['rain_mm'] !== null && $h['rain_mm'] > 0): ?><span class="va-weather__hour-precip"><?= (string)round($h['rain_mm'], 1) ?> mm</span><?php endif; ?>
-                </div>
-              <?php endforeach; ?>
-              <?php else: ?>
-                <div class="va-weather__hour" style="opacity:.5;"><span class="va-weather__hour-label">—</span><span class="va-weather__hour-temp">—°</span><span class="va-weather__hour-rain">—</span></div>
-              <?php endif; ?>
-            </div>
-          </section>
-
-          <section class="va-weather__daily">
-            <div class="va-weather__daily-head">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              <div class="va-weather__daily-title">7-day forecast</div>
-            </div>
-            <div class="va-weather__daily-list" role="list" aria-label="Seven day forecast">
-              <?php foreach ($days as $i => $day): $isToday = $i === 0; ?>
-                <div class="va-weather__day<?= $isToday ? ' va-weather__day--today' : '' ?>" role="listitem">
-                  <span class="va-weather__day-label"><?= $isToday ? 'Today' : date('D', strtotime($day['date'])) ?></span>
-                  <div class="va-weather__day-icon"><?= vayuma_weather_icon(0) ?></div>
-                  <span class="va-weather__day-rain"><?= $day['rain_probability'] !== null ? (int)$day['rain_probability'] . '%' : '—' ?></span>
-                  <span class="va-weather__day-temps"><span><?= $day['t_max'] !== null ? (int)round($day['t_max']) . '°' : '—' ?></span><span class="lo"><?= $day['t_min'] !== null ? (int)round($day['t_min']) . '°' : '—' ?></span></span>
-                  <div class="va-weather__day-range"><div class="va-weather__day-range-bar" style="width:<?= $day['t_max'] !== null && $day['t_min'] !== null ? min(100, max(10, (int)(($day['t_max'] - $day['t_min']) * 12))) : 30 ?>%;"></div></div>
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </section>
-
-          <section class="va-weather__bento" aria-label="Weather metrics">
-            <?php
-            $rainToday = $d0['rain_mm'] ?? null;
-            $rainProbToday = $d0['rain_probability'] ?? null;
-            $windToday = $current['wind'] ?? (($d0['wind_max'] ?? null));
-            $sunrise = $d0['sunrise'] ?? null;
-            $sunset = $d0['sunset'] ?? null;
-            $et0 = $d0['et0'] ?? null;
-            $humidity = $current['humidity'] ?? null;
-            $dew = $humidity !== null && $nowTemp !== null ? max(0, $nowTemp - (100 - $humidity) / 5) : null;
-            ?>
-            <div class="va-weather__widget va-weather__widget--precip">
-              <div class="va-weather__widget-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14C19 18.97 15.03 23 10 23S1 18.97 1 14 4.97 5 10 5 19 9.03 19 14z"/><path d="M5 5h1M5 11h1M5 17h1M12 17h1M12 11h1M12 5h1M17 5h1M17 11h1M17 17h1"/></svg>Expected rain today</div>
-              <div class="va-weather__widget-value"><?= $rainToday !== null ? (string)round($rainToday, 1) : '—' ?> mm</div>
-              <div class="va-weather__widget-sub"><?= $rainProbToday !== null ? (int)$rainProbToday . '% chance of rain' : 'No rain data' ?></div>
-              <div class="va-weather__droplets"><div class="va-weather__droplet<?= ($rainToday ?? 0) > 2 ? ' --fill' : '' ?>"></div><div class="va-weather__droplet<?= ($rainToday ?? 0) > 5 ? ' --fill' : '' ?>"></div><div class="va-weather__droplet<?= ($rainToday ?? 0) > 10 ? ' --fill' : '' ?>"></div></div>
-            </div>
-            <div class="va-weather__widget va-weather__widget--wind">
-              <div class="va-weather__widget-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12H7M17 18H7M11 16h6M5 12l7-7 7 7"/></svg>Wind</div>
-              <div class="va-weather__widget-value"><?= $windToday !== null ? (int)round($windToday) . ' km/h' : '—' ?></div>
-              <div class="va-weather__widget-sub">From SE · spraying window <?= ($windToday !== null && $windToday > 15) ? 'poor' : 'good' ?></div>
-              <div class="va-weather__wind-arrow">↗</div>
-            </div>
-            <div class="va-weather__widget va-weather__widget--sun">
-              <div class="va-weather__widget-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Sun</div>
-              <div class="va-weather__sun-arc"></div><div class="va-weather__sun-horizon"></div><div class="va-weather__sun-dot"></div>
-              <div class="va-weather__widget-value"><?= $sunrise ? date('g:i A', strtotime($sunrise)) : '—' ?></div>
-              <div class="va-weather__sun-times">Sunrise <?= $sunrise ? date('g:i A', strtotime($sunrise)) : '—' ?> · Sunset <?= $sunset ? date('g:i A', strtotime($sunset)) : '—' ?></div>
-            </div>
-            <div class="va-weather__widget va-weather__widget--et0">
-              <div class="va-weather__widget-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a6 6 0 0 0-6 6v1a5 5 0 0 0 5 5h1a6 6 0 0 0 6-6V3a6 6 0 0 0-6-6z"/></svg>Crop water need</div>
-              <div class="va-weather__widget-value"><?= $et0 !== null ? (string)round($et0, 1) : '—' ?> mm/day</div>
-              <div class="va-weather__et0-label"><?= $et0 !== null ? ($et0 > 5 ? 'High irrigation need' : ($et0 > 3 ? 'Moderate' : 'Low')) : 'No ET₀ data' ?></div>
-              <div class="va-weather__et0-rosette"></div>
-            </div>
-            <div class="va-weather__widget va-weather__widget--soil">
-              <div class="va-weather__widget-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M9 11V9M22 4h-3M5 21V15a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v6"/></svg>Soil temperature</div>
-              <div class="va-weather__widget-value">—°C</div>
-              <div class="va-weather__gauge"><div class="va-weather__gauge-fill"></div><div class="va-weather__gauge-dot"></div></div>
-              <div class="va-weather__soil-label">Germination zone</div>
-            </div>
-            <div class="va-weather__widget va-weather__widget--humidity">
-              <div class="va-weather__widget-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 12v2M12 16v2"/></svg>Humidity</div>
-              <div class="va-weather__widget-value"><?= $humidity !== null ? (int)round($humidity) : '—' ?>%</div>
-              <div class="va-weather__dew"><?= $dew !== null ? (int)round($dew) . '° Dew point' : '—' ?></div>
-            </div>
-          </section>
-
-          <section class="va-weather__charts" aria-label="Weather analytics">
-            <div class="va-weather__chart-card"><div class="va-weather__chart-head">Rainfall &amp; probability</div><div class="va-weather__chart-wrap"><canvas id="vaWeatherRain"></canvas></div></div>
-            <div class="va-weather__chart-card"><div class="va-weather__chart-head">Temperature &amp; ET₀</div><div class="va-weather__chart-wrap"><canvas id="vaWeatherTemp"></canvas></div></div>
-          </section>
-
-          <section class="va-weather__advisories" aria-label="Weather-linked activity checks">
-            <?php if (!$weatherAlerts): ?>
-              <div class="va-weather__empty" style="padding:var(--va-space-5) var(--va-space-6);text-align:left;">
-                <h2 style="font-size:var(--va-font-size-sm);font-weight:700;margin:0 0 var(--va-space-2) 0;">No weather checks flagged</h2>
-                <p style="margin:0;font-size:var(--va-font-size-sm);">Checks appear when the forecast crosses a configured threshold that can affect a planned activity.</p>
-              </div>
-            <?php else: ?>
-              <?php foreach ($weatherAlerts as $alert): $matched = array_values(array_filter($sensitiveActivities, static fn($a) => $a['activity_category'] === ($alert['applies_category'] ?? ''))); $sev = in_array(($alert['priority'] ?? ''), ['high','critical'], true) ? 'high' : ((($alert['priority'] ?? '') === 'medium') ? 'med' : 'low'); ?>
-                <div class="va-weather__advisory va-weather__advisory--<?= h($sev) ?>">
-                  <span class="va-weather__advisory-sev"><?= h(ucfirst($sev)) ?></span>
-                  <div class="va-weather__advisory-body">
-                    <div class="va-weather__advisory-title"><?= h((string)$alert['title']) ?></div>
-                    <p class="va-weather__advisory-msg"><?= h((string)$alert['message']) ?></p>
-                    <div class="va-weather__advisory-actions">
-                      <?php if ($matched): ?><a class="va-btn va-btn--outline va-btn--sm" href="calendar.php?view=day&date=<?= h((string)$matched[0]['scheduled_date']) ?>&activity=<?= (int)$matched[0]['id'] ?>">Reschedule task</a><?php else: ?><button class="va-btn va-btn--outline va-btn--sm" disabled>No linked task</button><?php endif; ?>
-                      <button class="va-btn va-btn--outline va-btn--sm" style="color:var(--text-muted);border-color:rgba(255,255,255,0.25);">Dismiss</button>
+                  <div class="wx-hero__temp-row">
+                    <div class="wx-hero__temp"><?= $tempNow !== null ? $tempNow . '°' : '—' ?></div>
+                    <div class="wx-hero__glyph">
+                      <?= vayuma_wx_dimensional_glyph($wmoNow, false) ?>
                     </div>
-                    <?php if ($matched): ?><p class="va-text-xs va-text-muted" style="margin:var(--va-space-2) 0 0 0;">Affected: <?= h(count($matched) === 1 ? (string)$matched[0]['title'] : count($matched) . ' activities') ?></p><?php endif; ?>
+                  </div>
+
+                  <div class="wx-hero__sub">
+                    Feels like <?= $feelsLike !== null ? $feelsLike . '°' : '—' ?>
+                    &nbsp;·&nbsp; High <?= $highToday !== null ? $highToday . '°' : '—' ?>
+                    &nbsp;·&nbsp; Low <?= $lowToday !== null ? $lowToday . '°' : '—' ?>
                   </div>
                 </div>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          </section>
 
-          <p class="va-text-xs va-text-muted" style="margin-top:var(--va-space-4);"><?= h((string)$weather['attribution']) ?>&nbsp;·&nbsp;Retrieved <?= h($fetched) ?>&nbsp;·&nbsp;<?= !empty($weather['licence_note']) ? h((string)$weather['licence_note']) : '' ?></p>
+                <?php if (!empty($bundle['crops'])): ?>
+                  <div class="wx-hero__crops" aria-label="Monitored farm crops">
+                    <?php foreach (array_slice($bundle['crops'], 0, 4) as $cBadge): ?>
+                      <span class="wx-crop-tag">
+                        <i data-lucide="sprout" width="13" height="13" aria-hidden="true"></i>
+                        <?= h((string)$cBadge['name']) ?>
+                      </span>
+                    <?php endforeach; ?>
+                  </div>
+                <?php endif; ?>
+              </div>
+
+              <div class="wx-hero__strip">
+                <span class="wx-strip-item">
+                  <i data-lucide="droplets" width="15" height="15" aria-hidden="true"></i>
+                  Humidity <?= $humNow !== null ? $humNow . '%' : '—' ?>
+                </span>
+                <span class="wx-strip-item">
+                  <i data-lucide="wind" width="15" height="15" aria-hidden="true"></i>
+                  Wind <?= $windNow !== null ? $windNow . ' km/h ' . h($windCompass) : '—' ?>
+                </span>
+                <span class="wx-strip-item">
+                  <i data-lucide="clock" width="15" height="15" aria-hidden="true"></i>
+                  Updated <?= $minsAgo === 0 ? 'just now' : $minsAgo . ' min' . ($minsAgo === 1 ? '' : 's') . ' ago' ?>
+                </span>
+                <?php if ($selectedFarmId > 0): ?>
+                  <button type="button" class="wx-refresh-btn" data-wx-refresh aria-label="Refresh weather">
+                    <i data-lucide="refresh-cw" width="14" height="14" aria-hidden="true"></i>
+                    <span>Refresh</span>
+                  </button>
+                <?php endif; ?>
+              </div>
+            </section>
+
+            <!-- Optional quick town lookup bar -->
+            <div class="wx-place-bar" role="search" aria-label="Check another Kenyan town or market">
+              <i data-lucide="search" width="16" height="16" style="color:var(--wx-text-sub);" aria-hidden="true"></i>
+              <label class="sr-only" for="wxPlaceSearchInput">Check another town or market</label>
+              <input
+                type="search"
+                id="wxPlaceSearchInput"
+                class="wx-place-bar__input"
+                placeholder="Inspect another market town or ward (e.g. Nakuru, Eldoret, Meru)…"
+                autocomplete="off"
+              >
+              <button type="button" id="wxPlaceSearchBtn" class="wx-back-pill">Check place</button>
+              <?php if ($manualLat !== null && $selectedFarmId > 0): ?>
+                <a href="weather.php?farm=<?= $selectedFarmId ?>" class="wx-back-pill">Back to saved farm</a>
+              <?php endif; ?>
+              <div id="wxPlaceSearchResults" class="wx-place-results" hidden></div>
+            </div>
+
+            <!-- ==================== MODULE B: AI AGRONOMIC WEATHER BRIEFING ==================== -->
+            <section class="wx-briefing" aria-labelledby="wxBriefingTitle">
+              <div class="wx-briefing__top">
+                <div class="wx-briefing__spark" aria-hidden="true">
+                  <i data-lucide="sparkles" width="19" height="19"></i>
+                </div>
+                <div class="wx-briefing__content">
+                  <div class="wx-briefing__eyebrow" id="wxBriefingTitle">
+                    <span>Agronomic Weather Briefing</span>
+                    <?php if (!empty($briefing['headline'])): ?>
+                      <span>· <?= h((string)$briefing['headline']) ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <p class="wx-briefing__summary"><?= h((string)($briefing['summary'] ?? '')) ?></p>
+                </div>
+                <button
+                  type="button"
+                  class="wx-briefing__chev-btn"
+                  id="wxBriefingToggle"
+                  aria-expanded="false"
+                  aria-controls="wxBriefingDrawer"
+                  aria-label="Toggle detailed agronomic thresholds"
+                >
+                  <i data-lucide="chevron-down" width="18" height="18" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="wx-briefing__drawer" id="wxBriefingDrawer" hidden>
+                <?php foreach (($briefing['details'] ?? []) as $detailLine): ?>
+                  <div class="wx-briefing__bullet"><?= h((string)$detailLine) ?></div>
+                <?php endforeach; ?>
+              </div>
+            </section>
+
+            <!-- ==================== MODULES C & D: 24H STRIP + 7-DAY FORECAST ==================== -->
+            <div class="wx-forecast-split">
+              <!-- Module C: 24-Hour Scrollable Strip + Interactive Precipitation Timeline -->
+              <section class="wx-card" aria-labelledby="wxHourlyTitle">
+                <div class="wx-card__head">
+                  <div class="wx-card__label" id="wxHourlyTitle">
+                    <i data-lucide="clock-3" width="15" height="15" aria-hidden="true"></i>
+                    <span>24-Hour Forecast</span>
+                  </div>
+                  <span style="font-size:0.75rem;color:var(--wx-text-muted);"><?= h($tz) ?></span>
+                </div>
+
+                <div class="wx-hourly-track" role="list" aria-label="Next 24 hours">
+                  <?php foreach ($hourly24 as $hSlot): ?>
+                    <?php
+                    $isNow = !empty($hSlot['is_now']);
+                    $slotTimeLabel = $isNow ? 'Now' : date('g A', strtotime((string)$hSlot['time']));
+                    $slotTemp = isset($hSlot['temp_c']) && is_numeric($hSlot['temp_c']) ? (int)round((float)$hSlot['temp_c']) . '°' : '—';
+                    $slotPop = isset($hSlot['rain_prob_pct']) && is_numeric($hSlot['rain_prob_pct']) ? (int)round((float)$hSlot['rain_prob_pct']) : null;
+                    $slotMm = isset($hSlot['rain_mm']) && is_numeric($hSlot['rain_mm']) ? round((float)$hSlot['rain_mm'], 1) : 0.0;
+                    ?>
+                    <div class="wx-hour-slot<?= $isNow ? ' wx-hour-slot--now' : '' ?>" role="listitem">
+                      <span class="wx-hour-slot__time"><?= h($slotTimeLabel) ?></span>
+                      <span class="wx-hour-slot__icon"><?= vayuma_wx_dimensional_glyph((int)($hSlot['weather_code'] ?? 0), true) ?></span>
+                      <span class="wx-hour-slot__temp"><?= h($slotTemp) ?></span>
+                      <span class="wx-hour-slot__pop"><?= $slotPop !== null ? $slotPop . '%' : '0%' ?></span>
+                      <?php if ($slotMm > 0): ?>
+                        <span class="wx-hour-slot__mm"><?= number_format($slotMm, 1) ?> mm</span>
+                      <?php endif; ?>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+
+                <!-- Interactive Precipitation / Radar Timeline Bar -->
+                <?php if ($hourly24 !== []): ?>
+                  <div class="wx-radar-bar" aria-label="24-hour precipitation timeline">
+                    <div class="wx-radar-bar__head">
+                      <span style="font-weight:600;color:var(--wx-text-sub);">Precipitation Intensity Timeline</span>
+                      <span id="wxRadarReadout" style="color:var(--wx-text-muted);font-variant-numeric:tabular-nums;">
+                        Tap a bar or press Play
+                      </span>
+                      <button type="button" class="wx-radar-play" id="wxRadarPlay" aria-pressed="false">
+                        <i data-lucide="play" width="12" height="12" aria-hidden="true"></i>
+                        <span id="wxRadarPlayLabel">Play 24h</span>
+                      </button>
+                    </div>
+                    <div class="wx-radar-bars">
+                      <?php foreach ($hourly24 as $idx => $hSlot): ?>
+                        <?php
+                        $mmVal = isset($hSlot['rain_mm']) && is_numeric($hSlot['rain_mm']) ? (float)$hSlot['rain_mm'] : 0.0;
+                        $popVal = isset($hSlot['rain_prob_pct']) && is_numeric($hSlot['rain_prob_pct']) ? (int)round((float)$hSlot['rain_prob_pct']) : 0;
+                        $heightPct = max(12, min(100, (int)round($mmVal > 0 ? (22 + $mmVal * 11) : (12 + $popVal * 0.45))));
+                        $timeLabel = !empty($hSlot['is_now']) ? 'Now' : date('g A', strtotime((string)$hSlot['time']));
+                        ?>
+                        <div
+                          class="wx-radar-col<?= ($mmVal > 0 || $popVal >= 50) ? ' is-wet' : '' ?>"
+                          style="height: <?= $heightPct ?>%;"
+                          data-time="<?= h($timeLabel) ?>"
+                          data-mm="<?= number_format($mmVal, 1) ?>"
+                          data-pop="<?= $popVal ?>"
+                          title="<?= h($timeLabel . ': ' . number_format($mmVal, 1) . ' mm (' . $popVal . '%)') ?>"
+                        ></div>
+                      <?php endforeach; ?>
+                    </div>
+                  </div>
+                <?php endif; ?>
+              </section>
+
+              <!-- Module D: 7-Day Forecast Card -->
+              <section class="wx-card" aria-labelledby="wxDailyTitle">
+                <div class="wx-card__head">
+                  <div class="wx-card__label" id="wxDailyTitle">
+                    <i data-lucide="calendar-range" width="15" height="15" aria-hidden="true"></i>
+                    <span>7-Day Agronomic Outlook</span>
+                  </div>
+                </div>
+                <div class="wx-daily-list" role="list">
+                  <?php foreach ($daily7 as $dIdx => $dRow): ?>
+                    <?php
+                    $isToday = ($dIdx === 0);
+                    $dLabel = $isToday ? 'Today' : date('D j', strtotime((string)$dRow['date']));
+                    $dMin = isset($dRow['temp_min_c']) && is_numeric($dRow['temp_min_c']) ? (float)$dRow['temp_min_c'] : null;
+                    $dMax = isset($dRow['temp_max_c']) && is_numeric($dRow['temp_max_c']) ? (float)$dRow['temp_max_c'] : null;
+                    $dPop = isset($dRow['rain_prob_pct']) && is_numeric($dRow['rain_prob_pct']) ? (int)round((float)$dRow['rain_prob_pct']) : null;
+                    $leftPct = $dMin !== null ? max(0, min(88, (int)round((($dMin - $weekMin) / $weekSpan) * 100))) : 10;
+                    $widthPct = ($dMin !== null && $dMax !== null) ? max(12, min(100 - $leftPct, (int)round((($dMax - $dMin) / $weekSpan) * 100))) : 50;
+                    ?>
+                    <div class="wx-day-row<?= $isToday ? ' wx-day-row--today' : '' ?>" role="listitem">
+                      <span class="wx-day-row__name"><?= h($dLabel) ?></span>
+                      <span><?= vayuma_wx_dimensional_glyph((int)($dRow['weather_code'] ?? 0), true) ?></span>
+                      <span class="wx-day-row__pop"><?= $dPop !== null ? $dPop . '%' : '—' ?></span>
+                      <span class="wx-day-row__min"><?= $dMin !== null ? (int)round($dMin) . '°' : '—' ?></span>
+                      <div class="wx-thermal-track" aria-hidden="true">
+                        <div class="wx-thermal-fill" style="left: <?= $leftPct ?>%; width: <?= $widthPct ?>%;"></div>
+                      </div>
+                      <span class="wx-day-row__max"><?= $dMax !== null ? (int)round($dMax) . '°' : '—' ?></span>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              </section>
+            </div>
+
+            <!-- ==================== MODULE E: PIXEL-STYLE BENTO METRIC GRID ==================== -->
+            <section class="wx-bento-grid" aria-label="Agronomic weather metrics">
+              <!-- 1. Precipitation Tile (rounded squircle + droplet pill bars) -->
+              <article class="wx-tile wx-tile--precip">
+                <div class="wx-tile__head">
+                  <span>Precipitation</span>
+                  <i data-lucide="cloud-rain" width="17" height="17" aria-hidden="true"></i>
+                </div>
+                <div>
+                  <div class="wx-tile__metric">
+                    <?= $rainTodayMm !== null ? number_format($rainTodayMm, 1) : '—' ?><span class="wx-tile__unit">mm</span>
+                  </div>
+                  <div class="wx-droplet-bars" aria-hidden="true">
+                    <span class="wx-droplet-pill<?= ($rainTodayMm ?? 0) >= 0.5 ? ' is-on' : '' ?>"></span>
+                    <span class="wx-droplet-pill<?= ($rainTodayMm ?? 0) >= 3.0 ? ' is-on' : '' ?>"></span>
+                    <span class="wx-droplet-pill<?= ($rainTodayMm ?? 0) >= 8.0 ? ' is-on' : '' ?>"></span>
+                    <span class="wx-droplet-pill<?= ($rainTodayMm ?? 0) >= 16.0 ? ' is-on' : '' ?>"></span>
+                  </div>
+                </div>
+                <div class="wx-tile__foot">
+                  <?= $rainTodayProb !== null ? $rainTodayProb . '% probability today' : 'No rain probability reported' ?>
+                </div>
+              </article>
+
+              <!-- 2. Wind Tile (scalloped organic frame + compass arrow rotated by live degrees) -->
+              <article class="wx-tile wx-tile--wind">
+                <div class="wx-tile__head">
+                  <span>Wind &amp; Spray Drift</span>
+                  <div class="wx-compass-dial" title="Direction <?= $windDeg ?>° (<?= h($windCompass) ?>)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(<?= $windDeg ?>deg);" aria-hidden="true">
+                      <path d="M12 19V5M5 12l7-7 7 7"/>
+                    </svg>
+                  </div>
+                </div>
+                <div class="wx-tile__metric">
+                  <?= $windNow !== null ? $windNow : '—' ?><span class="wx-tile__unit">km/h</span>
+                </div>
+                <div class="wx-tile__foot">
+                  <?= h($windCompass) ?><?= $windGusts !== null ? ' · Gusts ' . $windGusts . ' km/h' : '' ?>
+                  · <?= ($windNow !== null && $windNow > 15) ? 'Drift risk' : 'Calm spray window' ?>
+                </div>
+                <svg class="wx-tile__motif" width="76" height="44" viewBox="0 0 76 44" fill="none" aria-hidden="true">
+                  <path d="M4 14h48a8 8 0 1 0-8-8M10 26h54a7 7 0 1 1-7 7M4 36h34" stroke="#A7F3D0" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+              </article>
+
+              <!-- 3. Sunrise & Sunset Tile (golden solar horizon arc + sun progress dot) -->
+              <article class="wx-tile wx-tile--solar">
+                <div class="wx-tile__head">
+                  <span>Sunrise &amp; Sunset</span>
+                  <i data-lucide="sun" width="17" height="17" style="color:var(--wx-gold);" aria-hidden="true"></i>
+                </div>
+                <?php
+                // Quadratic Bezier point at t = $solarProgress from (12,48) via (90,-6) to (168,48)
+                $tProg = $solarProgress;
+                $inv = 1.0 - $tProg;
+                $dotX = round(($inv * $inv * 12) + (2 * $inv * $tProg * 90) + ($tProg * $tProg * 168), 1);
+                $dotY = round(($inv * $inv * 48) + (2 * $inv * $tProg * -4) + ($tProg * $tProg * 48), 1);
+                ?>
+                <svg class="wx-solar-arc" viewBox="0 0 180 58" fill="none" aria-hidden="true">
+                  <line x1="6" y1="48" x2="174" y2="48" stroke="rgba(251,191,36,0.28)" stroke-width="1.5" stroke-dasharray="3 3"/>
+                  <path d="M12 48 Q90 -4 168 48" stroke="#FBBF24" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+                  <circle cx="<?= $dotX ?>" cy="<?= $dotY ?>" r="5.5" fill="#FBBF24"/>
+                  <circle cx="<?= $dotX ?>" cy="<?= $dotY ?>" r="9.5" fill="rgba(251,191,36,0.28)"/>
+                </svg>
+                <div class="wx-tile__foot" style="display:flex;justify-content:space-between;color:#FDE68A;">
+                  <span>Rise <?= $sunriseStr ? h(date('g:i A', strtotime($sunriseStr))) : '—' ?></span>
+                  <span>Set <?= $sunsetStr ? h(date('g:i A', strtotime($sunsetStr))) : '—' ?></span>
+                </div>
+              </article>
+
+              <!-- 4. Evapotranspiration ET0 Tile (12-lobe scalloped rosette badge) -->
+              <article class="wx-tile wx-tile--et0">
+                <div class="wx-tile__head">
+                  <span>Evapotranspiration (ET₀)</span>
+                  <i data-lucide="sprout" width="17" height="17" aria-hidden="true"></i>
+                </div>
+                <div class="wx-tile__metric">
+                  <?= $et0Today !== null ? number_format($et0Today, 1) : '—' ?><span class="wx-tile__unit">mm/d</span>
+                </div>
+                <div class="wx-tile__foot">
+                  <?= h((string)($briefing['irrigation_demand'] ?? 'FAO Penman-Monteith water demand')) ?>
+                </div>
+                <svg class="wx-tile__motif" width="68" height="68" viewBox="0 0 68 68" fill="none" aria-hidden="true">
+                  <path d="M34 4l6 7 9-3 2 9 9 2-3 9 7 6-7 6 3 9-9 2-2 9-9-3-6 7-6-7-9 3-2-9-9-2 3-9-7-6 7-6-3-9 9-2 2-9 9 3 6-7Z" stroke="#A3E635" stroke-width="2"/>
+                </svg>
+              </article>
+
+              <!-- 5. Soil & Surface Tile (segmented germination gauge bar) -->
+              <article class="wx-tile wx-tile--soil">
+                <div class="wx-tile__head">
+                  <span>Soil &amp; Surface (0 cm)</span>
+                  <i data-lucide="thermometer-sun" width="17" height="17" aria-hidden="true"></i>
+                </div>
+                <div>
+                  <div class="wx-tile__metric">
+                    <?= $soilTemp !== null ? number_format($soilTemp, 1) : '—' ?><span class="wx-tile__unit">°C</span>
+                  </div>
+                  <div class="wx-soil-gauge" aria-hidden="true">
+                    <span class="wx-soil-seg<?= ($soilTemp !== null && $soilTemp < 13.0) ? ' is-cool' : '' ?>"></span>
+                    <span class="wx-soil-seg<?= ($soilTemp !== null && $soilTemp >= 13.0 && $soilTemp <= 28.0) ? ' is-opt' : '' ?>"></span>
+                    <span class="wx-soil-seg<?= ($soilTemp !== null && $soilTemp > 28.0 && $soilTemp <= 34.0) ? ' is-warm' : '' ?>"></span>
+                    <span class="wx-soil-seg<?= ($soilTemp !== null && $soilTemp > 34.0) ? ' is-hot' : '' ?>"></span>
+                  </div>
+                </div>
+                <div class="wx-tile__foot">
+                  <?= h((string)($briefing['soil_zone'] ?? 'Surface soil thermal zone')) ?>
+                  <?= $soilMoist !== null ? ' · Moisture ' . number_format($soilMoist, 2) . ' m³/m³' : '' ?>
+                </div>
+              </article>
+
+              <!-- 6. Humidity & Dew Point Tile (tinted sage-emerald highlight card) -->
+              <article class="wx-tile wx-tile--humidity">
+                <div class="wx-tile__head">
+                  <span>Humidity &amp; Dew Point</span>
+                  <i data-lucide="droplet" width="17" height="17" aria-hidden="true"></i>
+                </div>
+                <div class="wx-tile__metric">
+                  <?= $humNow !== null ? $humNow : '—' ?><span class="wx-tile__unit">%</span>
+                </div>
+                <div class="wx-dew-pill">
+                  <span>Dew point <?= $dewNow !== null ? number_format($dewNow, 1) . '°C' : '—' ?></span>
+                  <span>· <?= ($humNow !== null && $humNow >= 82) ? 'Fungal spore caution' : 'Normal leaf wetness' ?></span>
+                </div>
+              </article>
+            </section>
+
+            <!-- ==================== MODULE F: AGRONOMIC CHARTS (CHART.JS) ==================== -->
+            <section class="wx-charts-grid" aria-label="7-day agronomic weather charts">
+              <div class="wx-card">
+                <div class="wx-card__head">
+                  <div class="wx-card__label">
+                    <i data-lucide="bar-chart-3" width="15" height="15" aria-hidden="true"></i>
+                    <span>Rainfall Accumulation (mm) &amp; Probability (%)</span>
+                  </div>
+                </div>
+                <div class="wx-chart-box">
+                  <canvas id="wxChartRain" aria-label="7-day rainfall accumulation and probability chart"></canvas>
+                </div>
+              </div>
+
+              <div class="wx-card">
+                <div class="wx-card__head">
+                  <div class="wx-card__label">
+                    <i data-lucide="activity" width="15" height="15" aria-hidden="true"></i>
+                    <span>2m Temp, Apparent Temp &amp; Daily ET₀ Trend</span>
+                  </div>
+                </div>
+                <div class="wx-chart-box">
+                  <canvas id="wxChartTempEt0" aria-label="7-day temperature and evapotranspiration trend chart"></canvas>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== MODULE G: ACTIONABLE WEATHER ADVISORIES ==================== -->
+            <section class="wx-card" aria-labelledby="wxAdvisoriesTitle">
+              <div class="wx-card__head">
+                <div class="wx-card__label" id="wxAdvisoriesTitle">
+                  <i data-lucide="shield-check" width="15" height="15" aria-hidden="true"></i>
+                  <span>Weather-Linked Task Advisories</span>
+                </div>
+                <a href="calendar.php?farm=<?= $selectedFarmId ?>" class="wx-back-pill">Open Smart Calendar</a>
+              </div>
+
+              <?php if ($advisories === []): ?>
+                <p style="margin:0;font-size:0.875rem;color:var(--wx-text-muted);">
+                  No weather conflicts detected against your upcoming 5-day farm calendar tasks. Scheduled sprays, fertilizing, and field operations fall within safe forecast thresholds.
+                </p>
+              <?php else: ?>
+                <div class="wx-advisory-list">
+                  <?php foreach ($advisories as $adv): ?>
+                    <?php $sev = (string)($adv['severity'] ?? 'medium'); ?>
+                    <article class="wx-advisory-card wx-advisory-card--<?= h($sev) ?>">
+                      <div style="flex:1;min-width:240px;">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                          <span class="wx-advisory-badge"><?= h($sev) ?></span>
+                          <?php if (!empty($adv['metric_summary'])): ?>
+                            <span style="font-size:0.75rem;color:var(--wx-text-sub);font-variant-numeric:tabular-nums;">
+                              <?= h((string)$adv['metric_summary']) ?>
+                            </span>
+                          <?php endif; ?>
+                        </div>
+                        <h3 style="margin:0 0 4px;font-size:0.95rem;color:var(--wx-text-main);"><?= h((string)$adv['title']) ?></h3>
+                        <p style="margin:0;font-size:0.835rem;color:var(--wx-text-muted);line-height:1.5;"><?= h((string)$adv['advisory_text']) ?></p>
+                      </div>
+
+                      <div class="wx-advisory-actions">
+                        <?php if (!empty($adv['event_id']) && !empty($adv['suggested_date'])): ?>
+                          <button
+                            type="button"
+                            class="wx-btn-reschedule"
+                            data-wx-reschedule-adv
+                            data-event-id="<?= (int)$adv['event_id'] ?>"
+                            data-suggested-date="<?= h((string)$adv['suggested_date']) ?>"
+                            data-rec-id="<?= (int)($adv['id'] ?? 0) ?>"
+                            data-dedupe-key="<?= h((string)$adv['dedupe_key']) ?>"
+                          >
+                            Reschedule Task (<?= h(date('j M', strtotime((string)$adv['suggested_date']))) ?>)
+                          </button>
+                        <?php elseif (!empty($adv['legacy_activity_id']) && !empty($adv['event_date'])): ?>
+                          <a
+                            class="wx-btn-reschedule"
+                            href="calendar.php?date=<?= h((string)$adv['event_date']) ?>&amp;farm=<?= $selectedFarmId ?>"
+                          >
+                            Reschedule Task
+                          </a>
+                        <?php else: ?>
+                          <a
+                            class="wx-btn-reschedule"
+                            href="calendar.php?date=<?= h((string)($adv['suggested_date'] ?? date('Y-m-d'))) ?>&amp;farm=<?= $selectedFarmId ?>"
+                          >
+                            Plan Protective Task
+                          </a>
+                        <?php endif; ?>
+
+                        <button
+                          type="button"
+                          class="wx-btn-dismiss"
+                          data-wx-dismiss-adv
+                          data-rec-id="<?= (int)($adv['id'] ?? 0) ?>"
+                          data-dedupe-key="<?= h((string)$adv['dedupe_key']) ?>"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </article>
+                  <?php endforeach; ?>
+                </div>
+              <?php endif; ?>
+            </section>
+
+            <!-- Visible Open-Meteo CC BY 4.0 Attribution & Licence Note -->
+            <footer class="wx-attribution">
+              <span><?= h((string)$bundle['attribution']) ?> (Open-Meteo CC BY 4.0)</span>
+              <span>Retrieved <?= h((string)$bundle['fetched_at']) ?> UTC · <?= h((string)$bundle['licence_note']) ?></span>
+            </footer>
+          <?php endif; ?>
         <?php endif; ?>
-      <?php endif; ?>
+      </div>
     </div>
   </div>
 </main>
 
-<script>
-  var vaChartColors = (function () {
-    var root = getComputedStyle(document.documentElement);
-    var get = function (name, fallback) {
-      var v = root.getPropertyValue(name);
-      return v !== null ? v.trim() : fallback;
-    };
-    return {
-      textMuted: get('--va-text-muted', '#9CAFA4'),
-      textSecondary: get('--va-text-secondary', '#9CAFA4'),
-      primary: get('--va-primary', '#10B981'),
-      info: get('--accent-info', '#60A5FA'),
-      gold: get('--accent-gold', '#F59E0B')
-    };
-  })();
-
-  function vaChartRgba(hex, alpha) {
-    var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-    if (!m) return hex;
-    return 'rgba(' + parseInt(m[1], 16) + ', ' + parseInt(m[2], 16) + ', ' + parseInt(m[3], 16) + ', ' + alpha + ')';
-  }
-
-  (function () {
-    var rainCtx = document.getElementById('vaWeatherRain');
-    if (!rainCtx || !window.Chart) return;
-    var labels = [], rain = [], prob = [];
-    <?php if (!$weatherUnavailable && $days): foreach ($days as $day): ?>
-      labels.push('<?= h(date('D', strtotime($day['date']))) ?>');
-      rain.push(<?= $day['rain_mm'] !== null ? (float)$day['rain_mm'] : 'null' ?>);
-      prob.push(<?= $day['rain_probability'] !== null ? (float)$day['rain_probability'] : 'null' ?>);
-    <?php endforeach; endif; ?>
-    new Chart(rainCtx.getContext('2d'), {
-      type: 'bar',
-      data: { labels: labels, datasets: [
-        { label: 'Rain (mm)', data: rain, backgroundColor: vaChartRgba(vaChartColors.info, 0.55), borderColor: vaChartColors.info, borderWidth: 1, borderRadius: 4 },
-        { label: 'Rain probability (%)', data: prob, type: 'line', borderColor: vaChartColors.primary, borderWidth: 2, pointRadius: 3, fill: false, yAxisID: 'p' }
-      ] },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: vaChartColors.textMuted, font: { family: 'Plus Jakarta Sans' } } } },
-        scales: {
-          x: { ticks: { color: vaChartColors.textSecondary, font: { family: 'Plus Jakarta Sans', size: 11 } }, grid: { color: 'rgba(255,255,255,0.06)' } },
-          y: { beginAtZero: true, ticks: { color: vaChartColors.textSecondary, font: { family: 'Plus Jakarta Sans', size: 11 } }, grid: { color: 'rgba(255,255,255,0.06)' } },
-          p: { position: 'right', beginAtZero: true, max: 100, ticks: { color: vaChartColors.primary, font: { family: 'Plus Jakarta Sans', size: 11 } }, grid: { drawOnChartArea: false } }
-        },
-        animation: { duration: 0 }
-      }
-    });
-  })();
-
-  (function () {
-    var tCtx = document.getElementById('vaWeatherTemp');
-    if (!tCtx || !window.Chart) return;
-    var labels = [], tmax = [], tmin = [], et0 = [];
-    <?php if (!$weatherUnavailable && $days): foreach ($days as $day): ?>
-      labels.push('<?= h(date('D', strtotime($day['date']))) ?>');
-      tmax.push(<?= $day['t_max'] !== null ? (float)$day['t_max'] : 'null' ?>);
-      tmin.push(<?= $day['t_min'] !== null ? (float)$day['t_min'] : 'null' ?>);
-      et0.push(<?= $day['et0'] !== null ? (float)$day['et0'] : 'null' ?>);
-    <?php endforeach; endif; ?>
-    new Chart(tCtx.getContext('2d'), {
-      type: 'line',
-      data: { labels: labels, datasets: [
-        { label: 'High', data: tmax, borderColor: vaChartColors.gold, backgroundColor: vaChartRgba(vaChartColors.gold, 0.1), borderWidth: 2, pointRadius: 3, tension: 0.3, fill: false },
-        { label: 'Low', data: tmin, borderColor: vaChartColors.primary, backgroundColor: vaChartRgba(vaChartColors.primary, 0.1), borderWidth: 2, pointRadius: 3, tension: 0.3, fill: '-1' },
-        { label: 'ET₀ (mm/day)', data: et0, borderColor: vaChartColors.info, borderWidth: 2, borderDash: [4, 4], pointRadius: 0, fill: false, yAxisID: 'e' }
-      ] },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: vaChartColors.textMuted, font: { family: 'Plus Jakarta Sans' } } } },
-        scales: {
-          x: { ticks: { color: vaChartColors.textSecondary, font: { family: 'Plus Jakarta Sans', size: 11 } }, grid: { color: 'rgba(255,255,255,0.06)' } },
-          y: { beginAtZero: false, ticks: { color: vaChartColors.textSecondary, font: { family: 'Plus Jakarta Sans', size: 11 } }, grid: { color: 'rgba(255,255,255,0.06)' } },
-          e: { position: 'right', ticks: { color: vaChartColors.primary, font: { family: 'Plus Jakarta Sans', size: 11 } }, grid: { drawOnChartArea: false } }
-        },
-        animation: { duration: 0 }
-      }
-    });
-  })();
-</script>
-
-<script>
-  // Location search via Mukoko (free, no API key, CORS-enabled).
-  (function () {
-    var input = document.getElementById('w-search');
-    var btn = document.getElementById('w-search-btn');
-    var results = document.getElementById('w-search-results');
-    if (!input || !btn || !results) return;
-
-    function escapeHtml(text) {
-      var div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    function render(resultsData) {
-      results.innerHTML = '';
-      if (!resultsData || resultsData.length === 0) {
-        results.style.display = 'none';
-        return;
-      }
-      resultsData.slice(0, 8).forEach(function (item) {
-        var name = item.name || item.label || 'Unknown place';
-        var county = item.county || item.province || '';
-        var country = item.country || item.country_code || '';
-        var lat = item.lat != null ? item.lat : (item.latitude != null ? item.latitude : null);
-        var lon = item.lon != null ? item.lon : (item.longitude != null ? item.longitude : null);
-        if (lat == null || lon == null) return;
-        var link = document.createElement('a');
-        link.href = 'weather.php?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon) + '&label=' + encodeURIComponent(name);
-        link.className = 'va-weather__search-result';
-        link.innerHTML =
-          '<span><strong>' + escapeHtml(name) + '</strong>' +
-          (county ? ' <span class="county">· ' + escapeHtml(county) + '</span>' : '') +
-          (country ? ' <span class="county">· ' + escapeHtml(country.toUpperCase()) + '</span>' : '') +
-          '</span>' +
-          '<span class="coords">' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</span>';
-        results.appendChild(link);
-      });
-      results.style.display = 'block';
-    }
-
-    btn.addEventListener('click', function () {
-      var q = input.value.trim();
-      if (q.length < 2) {
-        results.style.display = 'none';
-        return;
-      }
-      btn.disabled = true;
-      btn.textContent = 'Searching…';
-      fetch('https://weather-api.mukoko.com/v1/search?' + new URLSearchParams({ q: q }), {
-        headers: { Accept: 'application/json' },
-      })
-        .then(function (resp) { return resp.json(); })
-        .then(function (data) { render(data); })
-        .catch(function () { results.style.display = 'none'; })
-        .finally(function () {
-          btn.disabled = false;
-          btn.textContent = 'Search';
-        });
-    });
-
-    input.addEventListener('keypress', function (e) {
-      if (e.key === 'Enter') btn.click();
-    });
-  })();
-</script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

@@ -22,10 +22,29 @@ header('Cache-Control: private, no-store, max-age=0');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>VAYUMA TRIX</title>
-    <meta name="theme-color" content="#087D42">
+    <meta name="theme-color" content="#090D0B">
     <noscript><meta http-equiv="refresh" content="0; url=welcome.php"></noscript>
+    <style>
+        /* Branded launch splash: replaces the white flash while routing. */
+        html, body { height: 100%; }
+        body { margin: 0; background: #090D0B; color: #F3F6F4; display: grid; place-items: center; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+        .st-splash { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 24px; }
+        .st-splash img { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; box-shadow: 0 12px 32px rgba(16, 185, 129, .25); }
+        .st-splash strong { font-size: 17px; letter-spacing: .14em; }
+        .st-splash span { font-size: 12px; letter-spacing: .22em; color: #9CAFA4; }
+        .st-bar { width: 120px; height: 3px; border-radius: 999px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+        .st-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: #10B981; animation: st-slide 1.1s ease-in-out infinite alternate; }
+        @keyframes st-slide { from { transform: translateX(-60%); } to { transform: translateX(220%); } }
+        @media (prefers-reduced-motion: reduce) { .st-bar i { animation: none; width: 100%; } }
+    </style>
 </head>
 <body>
+<div class="st-splash" aria-hidden="true">
+    <img src="assets/images/brand/shield-source.png" alt="" width="466" height="492">
+    <strong>VAYUMA TRIX</strong>
+    <span>AGRITECH INNOVATIONS KENYA</span>
+    <div class="st-bar"><i></i></div>
+</div>
 <script>
 (function () {
   var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;

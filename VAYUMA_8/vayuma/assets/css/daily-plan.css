@@ -47,6 +47,9 @@
 #vy-plan .vy-plan__status { margin: 0; min-height: 0; font-size: 0.8125rem; color: var(--accent-gold); }
 #vy-plan .vy-plan__status:empty { display: none; }
 #vy-plan .vy-plan__empty { margin: 0; padding: 12px; border-radius: var(--radius-inner); background: var(--bg-surface-sunken); color: var(--text-secondary); font-size: 0.875rem; }
+#vy-plan .vy-plan__sibling { margin: 0; font-size: 0.8125rem; }
+#vy-plan .vy-plan__sibling a { color: var(--accent-emerald); font-weight: 700; text-decoration: none; }
+#vy-plan .vy-plan__sibling a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 #vy-plan .vy-plan__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; transition: opacity var(--dur-tap) ease; }
 #vy-plan .vy-plan__item {
@@ -127,6 +130,21 @@
 #vy-plan .vy-plan__add button[type="submit"]:active { transform: scale(0.96); }
 #vy-plan .vy-plan__add button[type="submit"]:disabled { opacity: 0.6; }
 #vy-plan .vy-plan__basis { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+
+/* Checklist footer: honesty basis + "Generate full crop plan" deep-link CTA. */
+#vy-plan .vy-plan__footer {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 12px; margin: 10px 0 0; padding-top: 10px;
+  border-top: 1px solid var(--edge, rgba(255, 255, 255, .08));
+}
+#vy-plan .vy-plan__footer .vy-plan__basis { flex: 1 1 160px; }
+#vy-plan .vy-plan__cta {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-height: 36px; font-size: 0.8125rem; font-weight: 800; white-space: nowrap;
+  color: var(--accent-emerald, #10B981); text-decoration: none;
+}
+#vy-plan .vy-plan__cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+#vy-plan .vy-plan__cta:focus-visible { outline: 2px solid var(--accent-emerald, #10B981); outline-offset: 2px; border-radius: 6px; }
 
 /* Setup-complete banner + dashboard group headings */
 .vy-setup-done {

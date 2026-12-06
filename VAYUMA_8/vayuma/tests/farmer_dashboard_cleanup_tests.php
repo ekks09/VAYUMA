@@ -149,7 +149,7 @@ check('empty week shows one plan link and embeds the checklist (sw)', str_contai
 check('legacy day panels and the per-crop planting note are gone',
     str_contains($src('lib/farm_daily_plan.php'), "!== 'dp_crop_nodate'") && !str_contains($src('lib/farm_agro.php'), 'vy-crop-panel__note')
     && !str_contains($src('lib/farm_agro.php'), 'vy-day__temp'));
-check('crop calendar has no weather hero on the dashboard', str_contains($src('lib/farm_agro.php'), "\$options['hero']") && !str_contains($src('farmer_dashboard.php'), 'vy-agro-hero'));
+check('crop calendar has no weather hero on the dashboard', !str_contains($src('lib/farm_agro.php'), 'vayuma_agro_render') && !str_contains($src('farmer_dashboard.php'), 'vy-agro-hero'));
 
 /* --------------------------------------------- 2.6 marketplace */
 echo "Marketplace\n";
@@ -253,14 +253,19 @@ check('two-column workspace only when the content pane is wide', str_contains($f
     && str_contains($fdCss, 'grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr)'));
 
 $pos = static fn(string $needle): int => ($p = strpos($dash, $needle)) === false ? -1 : $p;
-$order = [$pos('</header>'), $pos('render_subscription_banner('), $pos('echo vayuma_ns_render('), $pos('vayuma_td_render_hub('), $pos('<div class="fd-workspace">'),
-    $pos('<div class="fd-workspace__main">'), $pos('id="dash-farms"'), $pos('vayuma_fd_render_farm($selectedFarm'), $pos('echo vayuma_fd_render_setup($fdSetup'),
-    $pos('<div class="fd-workspace__side">'), $pos('id="dash-calendar"'), $pos('vayuma_fd_render_timeline(vayuma_fd_timeline('), $pos('Marketplace (real produce_listings'),
-    $pos('<?= $fdAiHtml ?>' . "\n        </div>\n        </div>"), $pos('vayuma_fd_render_quick('), $pos('<nav class="fd-tools"')];
+$order = [$pos('</header>'), $pos('render_subscription_banner('), $pos('echo vayuma_ns_render('), $pos('id="dash-farms"'),
+    $pos('<div class="fd-farmpair">'), $pos('vayuma_fd_render_farm($selectedFarm'), $pos('vayuma_fd_render_setup($fdSetup'),
+    $pos('vayuma_fd_render_timeline(vayuma_fd_timeline('), $pos('vayuma_td_render_hub('), $pos('id="dash-calendar"'),
+    $pos('vayuma_fd_render_enterprises_bento('), $pos('Marketplace (real produce_listings'), $pos('vayuma_workspace_summary_card('),
+    $pos('vayuma_fd_render_quick_bento('), $pos('<nav class="fd-tools"')];
 $sorted = $order; sort($sorted);
-check('section order: header, plan, guidance, weather, workspace (farm + setup | week, market, AI), quick actions, tools', !in_array(-1, $order, true) && $order === $sorted);
+check('section order: header, plan, guidance, bento row 1 (farm + setup), row 2 (week timeline, hub), row 3 (enterprises), row 4 (market, quick, tools)', !in_array(-1, $order, true) && $order === $sorted);
 check('farm profile and setup progress are paired in the main column', str_contains($dash, '<div class="fd-farmpair">') && substr_count($dash, 'vayuma_fd_render_setup(') === 1);
-check('AI support renders once per page state', substr_count($dash, 'vayuma_fd_render_ai(') === 1 && substr_count($dash, '<?= $fdAiHtml ?>') === 3);
+$aiFirst = strpos($dash, '<?= $fdAiHtml ?>');
+$aiLast = strrpos($dash, '<?= $fdAiHtml ?>');
+check('AI status cards cover the pre-workspace states; the workspace uses the single floating launcher', substr_count($dash, 'vayuma_fd_render_ai(') === 1 && substr_count($dash, '<?= $fdAiHtml ?>') === 2
+    && $aiFirst !== false && $aiLast < $pos('id="dash-farms"')
+    && str_contains($dash, '$hideRecsFab = true;') && str_contains($dash, "require __DIR__ . '/includes/recommendations_drawer.php';"));
 check('dashboard dates go through the zero-date guard', str_contains($dash, "vayuma_fd_date_display(\$a['created_at'] ?? null") && str_contains($dash, "vayuma_fd_valid_date(\$c['planting_date'] ?? null)")
     && !str_contains($dash, "date('j M Y', strtotime("));
 

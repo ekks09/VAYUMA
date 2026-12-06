@@ -1,0 +1,10 @@
+# Only explicitly allowlisted Subscription endpoints are exposed in api/subscription/.
+<FilesMatch "^(claim_trial)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

@@ -1,7 +1,9 @@
 /* VAYUMA — Dashboard "Today" hub behaviour (no build step, no dependencies).
  *
- *   • Date strip: a tap opens the calendar drawer on that YYYY-MM-DD (the
- *     link still works without JS: calendar.php?view=day&date=…).
+ *   • Date strip: a tap previews that day's weather, spray verdict and
+ *     scheduled tasks in the glass panel below the strip (the link still
+ *     works without JS: calendar.php?view=day&date=…). The calendar drawer
+ *     opens from the Calendar button instead.
  *   • Calendar drawer: month grid, the day's events + farm-calendar tasks,
  *     add / complete / delete through api/calendar_events.php (CSRF), no reload.
  *   • Weather: place chips switch the panel (server-rendered HTML from
@@ -58,7 +60,12 @@
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>',
     pin: '<path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
-    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    wind: '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h16a3 3 0 1 1-3 3"/><path d="M3 16h7"/>',
+    humidity: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9.5 14.5h5"/>',
+    spray: '<path d="M9 9h6v12H9z"/><path d="M12 9V6h3"/><path d="M18 4l2-1M18 7h2.5M18 10l2 1"/>',
+    thermo: '<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 11v5"/>'
   };
   function icon(name, size) {
     var s = size || 18;
@@ -148,6 +155,133 @@
       var label = (date === today ? t('td_today') + ', ' : '') + longLabel(date) + (n ? ', ' + (n === 1 ? t('td_events_one') : t('td_events_n', n)) : '');
       a.setAttribute('aria-label', label);
     });
+    syncPreview();
+  }
+
+  /* ------------------------------------------------------ day preview */
+  // Glass panel under the strip: the tapped day's weather pills, one-line
+  // spray verdict and scheduled items. Server-rendered for today; the strip
+  // re-renders it per day from the boot forecast + event store.
+  var previewEl = hub.querySelector('[data-td-preview]');
+  var previewDate = today;
+  var forecast = boot.forecast || {};
+  var thr = boot.thresholds || { wind: 15, rain: 60 };
+  var todayOpen = Math.max(0, +boot.todayOpen || 0);
+  var nowHum = (typeof boot.humidity === 'number') ? boot.humidity : null;
+
+  function fmtNum(v, digits) {
+    var n = (typeof v === 'number') ? v : parseFloat(v);
+    if (v === null || v === undefined || v === '' || isNaN(n)) return '—';
+    if (digits) return (Math.round(n * 10) / 10).toFixed(1);
+    return String(Math.round(n));
+  }
+
+  function sprayVerdict(day) {
+    var wind = (day.wind_max === null || day.wind_max === undefined) ? null : +day.wind_max;
+    var prob = (day.rain_prob === null || day.rain_prob === undefined) ? null : +day.rain_prob;
+    var mm = (day.rain_mm === null || day.rain_mm === undefined) ? null : +day.rain_mm;
+    if (wind === null || isNaN(wind)) wind = null;
+    if (prob === null || isNaN(prob)) prob = null;
+    if (mm === null || isNaN(mm)) mm = null;
+    var windLimit = +(thr.wind || 15);
+    var rainLimit = +(thr.rain || 60);
+    if (wind !== null && wind > windLimit) return { tone: 'bad', line: t('td_pv_spray_hold_wind', Math.round(wind)) };
+    if ((prob !== null && prob >= rainLimit) || (mm !== null && mm >= 10)) {
+      if (prob === null) return { tone: 'caution', line: t('td_pv_spray_unknown') };
+      return { tone: 'bad', line: t('td_pv_spray_hold_rain', Math.round(prob)) };
+    }
+    if (wind !== null && (prob === null || prob < 40) && (mm === null || mm < 2)) {
+      return { tone: 'good', line: t('td_pv_spray_window') };
+    }
+    return { tone: 'info', line: t('td_pv_spray_unknown') };
+  }
+
+  function previewStat(iconName, label, value) {
+    var pill = el('span', 'td-stat-pill td-glass--soft');
+    pill.innerHTML = icon(iconName, 14);
+    var body = el('span', 'td-stat-pill__body');
+    body.appendChild(el('small', '', label));
+    body.appendChild(el('b', '', value));
+    pill.appendChild(body);
+    return pill;
+  }
+
+  function renderPreview(date) {
+    if (!previewEl) return;
+    previewDate = date;
+    previewEl.setAttribute('data-td-preview-date', date);
+    previewEl.innerHTML = '';
+    var head = el('div', 'td-preview__head');
+    head.appendChild(el('h3', 'td-preview__title', (date === today ? t('td_today') + ' · ' : '') + longLabel(date)));
+    var open = el('a', 'td-preview__open', t('td_pv_open'));
+    open.href = 'calendar.php?view=day&date=' + date;
+    head.appendChild(open);
+    previewEl.appendChild(head);
+
+    var day = forecast[date] || null;
+    if (day) {
+      var stats = el('div', 'td-preview__stats tnum');
+      stats.appendChild(previewStat('thermo', t('td_pv_range'), fmtNum(day.t_max) + '° / ' + fmtNum(day.t_min) + '°'));
+      stats.appendChild(previewStat('drop', t('td_wx_rain'), fmtNum(day.rain_prob) + '% · ' + fmtNum(day.rain_mm, 1) + ' mm'));
+      stats.appendChild(previewStat('wind', t('td_wx_wind'), fmtNum(day.wind_max) + ' km/h'));
+      var hum = (date === today) ? nowHum : null;
+      stats.appendChild(previewStat('humidity', t('td_wx_humidity'), hum === null ? '—' : fmtNum(hum) + '%'));
+      previewEl.appendChild(stats);
+      var verdict = sprayVerdict(day);
+      var spray = el('p', 'td-preview__spray is-' + verdict.tone);
+      spray.innerHTML = icon('spray', 15);
+      spray.appendChild(el('span', '', verdict.line));
+      previewEl.appendChild(spray);
+    } else {
+      previewEl.appendChild(el('p', 'td-preview__empty', t('td_pv_no_wx')));
+    }
+
+    var b = bucket(date);
+    var items = (b.events || []).concat(b.farm || []);
+    if (!items.length) {
+      // "Rest day" only when genuinely free: no scheduled items AND (for
+      // today) no open checklist items below.
+      if (date !== today || todayOpen === 0) {
+        previewEl.appendChild(el('p', 'td-preview__rest', t('td_pv_rest')));
+      } else {
+        previewEl.appendChild(el('p', 'td-preview__checklist', t('td_pv_checklist', todayOpen)));
+      }
+      return;
+    }
+    previewEl.appendChild(el('p', 'td-preview__tasks-h', t('td_pv_tasks')));
+    var ul = el('ul', 'td-preview__tasks');
+    items.slice(0, 4).forEach(function (item) {
+      var isEvent = Object.prototype.hasOwnProperty.call(item, 'done');
+      var done = isEvent ? !!item.done : item.status === 'completed';
+      var li = el('li', 'td-preview__task' + (done ? ' is-done' : ''));
+      li.appendChild(el('span', 'td-preview__dot'));
+      li.setAttribute('aria-hidden', 'false');
+      li.firstChild.setAttribute('aria-hidden', 'true');
+      li.appendChild(el('span', 'td-preview__task-title', item.title || ''));
+      var meta = isEvent ? (item.time || '') : (item.category || '');
+      if (meta) li.appendChild(el('span', 'td-preview__task-meta tnum', meta));
+      ul.appendChild(li);
+    });
+    previewEl.appendChild(ul);
+    if (items.length > 4) {
+      var more = el('p', 'td-preview__more');
+      var moreLink = el('a', '', t('td_pv_more', items.length - 4));
+      moreLink.href = 'calendar.php?view=day&date=' + date;
+      more.appendChild(moreLink);
+      previewEl.appendChild(more);
+    }
+    if (date === today && todayOpen > 0) {
+      previewEl.appendChild(el('p', 'td-preview__checklist', t('td_pv_checklist', todayOpen)));
+    }
+  }
+
+  function syncPreview() { if (previewEl) renderPreview(previewDate); }
+
+  function selectPreview(date) {
+    hub.querySelectorAll('.td-strip [data-td-date]').forEach(function (a) {
+      a.classList.toggle('is-selected', a.getAttribute('data-td-date') === date);
+    });
+    renderPreview(date);
   }
 
   /* ----------------------------------------------------------- sheets */
@@ -320,7 +454,6 @@
     cal.month = month;
     renderGrid();
     renderDay();
-    hub.querySelectorAll('.td-strip [data-td-date]').forEach(function (a) { a.classList.toggle('is-selected', a.getAttribute('data-td-date') === date); });
     if (evForm && !evForm.hidden) evForm.elements.event_date.value = date;
     return ensureRange(r.start, r.end).then(function () {
       if (cal.month !== month) return;
@@ -340,7 +473,7 @@
     a.addEventListener('click', function (e) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // new tab keeps the link
       e.preventDefault();
-      openCalendar(a.getAttribute('data-td-date'));
+      selectPreview(a.getAttribute('data-td-date'));
     });
   });
   hub.querySelectorAll('[data-td-open-cal]').forEach(function (b) {
@@ -458,6 +591,7 @@
       var h = findEvent(id);
       if (h) store[h.date].events[h.index] = res.event;
       renderDay();
+      syncPreview();
       toast(res.message);
       var again = dayList.querySelector('[data-td-ev-toggle="' + id + '"]');
       if (again) again.focus();
@@ -465,6 +599,7 @@
       var h = findEvent(id);
       if (h) h.ev.done = !done;
       if (err.payload && err.payload.code === 'notfound') dropMissing(id); else renderDay();
+      syncPreview();
       toast(err.message, true);
     });
   });
@@ -532,8 +667,8 @@
     if (chip) { loadWeather(chip.getAttribute('data-td-loc')); return; }
     if (e.target.closest('[data-td-loc-add]')) openPlaces(true);
   });
-  wxBody.addEventListener('click', function (e) {
-    if (e.target.closest('[data-td-refresh]')) loadWeather(active, true);
+  hub.addEventListener('click', function (e) {
+    if (e.target.closest('[data-td-refresh]')) { loadWeather(active, true); return; }
     var here = e.target.closest('[data-td-here]');
     if (here) useMyLocation(here);
   });

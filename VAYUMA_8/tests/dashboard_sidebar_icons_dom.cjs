@@ -5,8 +5,8 @@ const {JSDOM}=require('jsdom');
 const js=fs.readFileSync(path.join(__dirname,'../vayuma/frontend/js/dashboard-sidebar-icons.js'),'utf8');
 for(const type of ['va-sidebar','va-dash-sidebar']){
  const dom=new JSDOM(`<!doctype html><body><aside class="${type}"><nav>
- <a class="va-nav-item va-category-link" href="role.php"><svg aria-hidden="true"></svg><span>Select account category</span></a>
- <a class="va-nav-item va-personal-details-link" href="profile.php?return_to=farmer_dashboard.php"><span class="va-nav-icon"></span><span>Edit personal details</span></a>
+ <a class="va-nav-item va-category-link" href="role.php"><svg aria-hidden="true"></svg><span>Change account category</span></a>
+ <a class="va-nav-item va-personal-details-link" href="profile.php?return_to=farmer_dashboard.php"><span class="va-nav-icon"></span><span>Profile &amp; Settings</span></a>
  <a class="va-dash-sidebar--nav-item" href="market_connect.php"><svg></svg><span>Marketplace</span></a>
  <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="not available"><span class="va-dash-sidebar--icon"></span>Loan requests <small>Planned</small></span>
  </nav><div class="va-sidebar--bottom"><a href="subscription.php">Subscription</a><a class="va-logout-item" href="auth/logout.php"><span aria-hidden="true">⇥</span>Logout</a><button class="va-install-entry"><span class="va-install-entry__icon">↓</span><span>Install app</span></button></div></aside></body>`,{runScripts:'outside-only'});

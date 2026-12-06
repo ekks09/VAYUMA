@@ -1,7 +1,7 @@
 <?php
 /**
  * VAYUMA — UI dictionary for the design system, floating dock, trial banner
- * and the Farmer Agro-Weather & Crop Calendar module.
+ * and the agro helper labels (weather conditions, crop stages, JSON API errors).
  *
  * Merged into $translations by includes/language.php. Two languages:
  *   en — English
@@ -10,7 +10,7 @@
 
 $vayumaUiStrings = [
  'en' => [
-  'agro_set_location' => 'Set farm location', 'agro_session_expired' => 'Your session expired. Refresh the page and try again.', 'agro_not_open' => 'That activity is not open for changes.',
+  'agro_session_expired' => 'Your session expired. Refresh the page and try again.', 'agro_not_open' => 'That activity is not open for changes.',
   'trial_no_plan' => 'No subscription plan', 'trial_no_plan_sub' => 'Contact VAYUMA support to configure your account.', 'dismiss' => 'Dismiss', 'dock_primary' => 'Primary',
   // Floating dock
   'dock_more' => 'More', 'dock_more_title' => 'All services & tools', 'dock_done' => 'Done',
@@ -38,38 +38,16 @@ $vayumaUiStrings = [
   'trial_sub_records' => 'Your records are safe. Renew via M-Pesa Paybill to reopen everything.',
   'trial_cta_renew' => 'Renew', 'trial_cta_claim' => 'Claim free month', 'trial_cta_view' => 'View plan',
   'trial_title_daypass' => 'Dashboard pass active',
-  // Agro-weather hero
-  'agro_title' => 'Farm weather', 'agro_live_optimal' => 'Good field conditions', 'agro_live_advisory' => 'Weather advisory',
-  'agro_live_unknown' => 'Seasonal estimate',
-  'agro_typical' => 'Typical for the season',
-  'agro_rain' => 'Rain', 'agro_soil' => 'Soil moisture', 'agro_humidity' => 'Humidity', 'agro_wind' => 'Wind',
-  'agro_avoid_spray' => 'Avoid spraying', 'agro_spray_ok' => 'OK to spray',
-  'agro_field_ready' => 'Field ready', 'agro_field_wet' => 'Waterlogged risk', 'agro_field_dry' => 'Dry — irrigate',
-  'agro_source_live' => 'Live forecast', 'agro_source_cached' => 'Cached forecast',
-  'agro_source_normal' => 'Seasonal norm — live forecast unavailable', 'agro_approx' => 'county centre',
-  'agro_location_unset' => 'Add your farm location for local weather',
-  'agro_full_forecast' => 'Full forecast',
+  // Agro helpers (labels actually rendered by lib/farm_agro.php; the old
+  // agro-weather hero renderer and its strings were removed — see that file)
+  'agro_title' => 'Farm weather',
   // Weather conditions (WMO codes)
   'wx_clear' => 'Clear sky', 'wx_partly' => 'Partly cloudy', 'wx_cloudy' => 'Cloudy', 'wx_fog' => 'Mist',
   'wx_drizzle' => 'Drizzle', 'wx_rain' => 'Rain', 'wx_heavy_rain' => 'Heavy rain', 'wx_showers' => 'Showers',
   'wx_thunder' => 'Thunderstorms', 'wx_typical' => 'Typical for the season',
-  // Crop calendar
-  'agro_cal_title' => 'Crop calendar', 'agro_today' => 'Today', 'agro_tasks_for' => 'Tasks · %s',
-  'agro_progress' => '%1$d of %2$d done', 'agro_day_n' => 'Day %d', 'agro_no_date' => 'Planting date not set',
-  'agro_set_date' => 'Add planting date', 'agro_whole_farm' => 'Whole farm',
-  'agro_rest_title' => 'Rest day', 'agro_rest_body' => 'Nothing is scheduled. Next up: %1$s on %2$s.',
-  'agro_rest_none' => 'Nothing is scheduled in the next 30 days. Plan activities from the calendar.',
-  'agro_done_toast' => 'Task done — nice work!', 'agro_undo_toast' => 'Task reopened',
+  // Calendar-task + daily-plan JSON APIs (api/calendar_task.php, api/daily_plan.php)
   'agro_save_failed' => 'Could not save. Check your connection and try again.',
-  'agro_mark_done' => 'Mark as done', 'agro_mark_open' => 'Mark as not done', 'agro_overdue' => 'Overdue',
-  'agro_open_calendar' => 'Open calendar', 'agro_plan_week' => 'Plan activities',
-  'agro_tag_good' => 'Good window', 'agro_tag_rain' => 'Rain expected', 'agro_tag_wind' => 'Too windy', 'agro_tag_heat' => 'Hot day',
-  'agro_no_crops_title' => 'Start your first crop cycle',
-  'agro_no_crops_body' => 'Add what you grow and VAYUMA plans a weather-aware task for every day of the season.',
-  'agro_no_crops_cta' => 'Start first crop cycle',
-  'agro_no_farm_title' => 'Register your farm to begin', 'agro_no_farm_body' => 'Three minutes. Saves at every step.',
-  'agro_no_farm_cta' => 'Start farm setup',
-  'agro_crop_select' => 'Choose a crop', 'agro_days_select' => 'Choose a day',
+  'agro_mark_done' => 'Mark as done', 'agro_mark_open' => 'Mark as not done',
   'stage_establishment' => 'Establishment', 'stage_vegetative' => 'Vegetative', 'stage_flowering' => 'Flowering',
   'stage_fruiting' => 'Yield formation', 'stage_maturity' => 'Maturity', 'stage_harvest' => 'Harvest window',
   'stage_established' => 'Established', 'stage_not_planted' => 'Not planted yet',
@@ -77,7 +55,7 @@ $vayumaUiStrings = [
   'day_short_5' => 'FRI', 'day_short_6' => 'SAT', 'day_short_7' => 'SUN',
  ],
  'sw' => [
-  'agro_set_location' => 'Weka eneo la shamba', 'agro_session_expired' => 'Muda wa kikao umeisha. Onyesha upya ukurasa ujaribu tena.', 'agro_not_open' => 'Shughuli hiyo haiwezi kubadilishwa.',
+  'agro_session_expired' => 'Muda wa kikao umeisha. Onyesha upya ukurasa ujaribu tena.', 'agro_not_open' => 'Shughuli hiyo haiwezi kubadilishwa.',
   'trial_no_plan' => 'Hakuna mpango wa usajili', 'trial_no_plan_sub' => 'Wasiliana na VAYUMA kusanidi akaunti yako.', 'dismiss' => 'Ondoa', 'dock_primary' => 'Urambazaji mkuu',
   'dock_more' => 'Zaidi', 'dock_more_title' => 'Huduma na zana zote', 'dock_done' => 'Funga',
   'nav:Home' => 'Nyumbani', 'nav:My Farms' => 'Mashamba', 'nav:Calendar' => 'Kalenda', 'nav:Intelligence' => 'Maarifa',
@@ -102,35 +80,12 @@ $vayumaUiStrings = [
   'trial_sub_records' => 'Rekodi zako ziko salama. Lipa kupitia M-Pesa Paybill kufungua kila kitu.',
   'trial_cta_renew' => 'Fanya upya', 'trial_cta_claim' => 'Dai mwezi wa bure', 'trial_cta_view' => 'Angalia mpango',
   'trial_title_daypass' => 'Pasi ya dashibodi inaendelea',
-  'agro_title' => 'Hali ya hewa shambani', 'agro_live_optimal' => 'Hali nzuri ya shamba', 'agro_live_advisory' => 'Tahadhari ya hali ya hewa',
-  'agro_live_unknown' => 'Makadirio ya msimu',
-  'agro_typical' => 'Kawaida kwa msimu huu',
-  'agro_rain' => 'Mvua', 'agro_soil' => 'Unyevu wa udongo', 'agro_humidity' => 'Unyevu hewani', 'agro_wind' => 'Upepo',
-  'agro_avoid_spray' => 'Usinyunyize dawa', 'agro_spray_ok' => 'Unaweza kunyunyiza',
-  'agro_field_ready' => 'Shamba liko tayari', 'agro_field_wet' => 'Hatari ya maji kutuama', 'agro_field_dry' => 'Kavu — mwagilia',
-  'agro_source_live' => 'Utabiri wa moja kwa moja', 'agro_source_cached' => 'Utabiri uliohifadhiwa',
-  'agro_source_normal' => 'Wastani wa msimu — utabiri haupatikani', 'agro_approx' => 'kitovu cha kaunti',
-  'agro_location_unset' => 'Ongeza eneo la shamba kupata hali ya hewa ya karibu',
-  'agro_full_forecast' => 'Utabiri kamili',
+  'agro_title' => 'Hali ya hewa shambani',
   'wx_clear' => 'Anga safi', 'wx_partly' => 'Mawingu kiasi', 'wx_cloudy' => 'Mawingu', 'wx_fog' => 'Ukungu',
   'wx_drizzle' => 'Manyunyu', 'wx_rain' => 'Mvua', 'wx_heavy_rain' => 'Mvua kubwa', 'wx_showers' => 'Mvua za rasharasha',
   'wx_thunder' => 'Radi na mvua', 'wx_typical' => 'Kawaida ya msimu',
-  'agro_cal_title' => 'Kalenda ya mazao', 'agro_today' => 'Leo', 'agro_tasks_for' => 'Kazi · %s',
-  'agro_progress' => '%1$d kati ya %2$d zimekamilika', 'agro_day_n' => 'Siku %d', 'agro_no_date' => 'Tarehe ya kupanda haijawekwa',
-  'agro_set_date' => 'Weka tarehe ya kupanda', 'agro_whole_farm' => 'Shamba lote',
-  'agro_rest_title' => 'Siku ya mapumziko', 'agro_rest_body' => 'Hakuna kazi iliyopangwa. Inayofuata: %1$s tarehe %2$s.',
-  'agro_rest_none' => 'Hakuna kazi katika siku 30 zijazo. Panga shughuli kwenye kalenda.',
-  'agro_done_toast' => 'Kazi imekamilika — hongera!', 'agro_undo_toast' => 'Kazi imefunguliwa tena',
   'agro_save_failed' => 'Imeshindwa kuhifadhi. Angalia mtandao kisha ujaribu tena.',
-  'agro_mark_done' => 'Weka kama imekamilika', 'agro_mark_open' => 'Weka kama haijakamilika', 'agro_overdue' => 'Imechelewa',
-  'agro_open_calendar' => 'Fungua kalenda', 'agro_plan_week' => 'Panga shughuli',
-  'agro_tag_good' => 'Wakati mzuri', 'agro_tag_rain' => 'Mvua inatarajiwa', 'agro_tag_wind' => 'Upepo mkali', 'agro_tag_heat' => 'Joto kali',
-  'agro_no_crops_title' => 'Anza msimu wako wa kwanza',
-  'agro_no_crops_body' => 'Ongeza unachopanda na VAYUMA itapanga kazi kulingana na hali ya hewa kwa kila siku ya msimu.',
-  'agro_no_crops_cta' => 'Anza msimu wa kwanza',
-  'agro_no_farm_title' => 'Sajili shamba lako kuanza', 'agro_no_farm_body' => 'Dakika tatu. Huhifadhiwa kila hatua.',
-  'agro_no_farm_cta' => 'Anza usajili wa shamba',
-  'agro_crop_select' => 'Chagua zao', 'agro_days_select' => 'Chagua siku',
+  'agro_mark_done' => 'Weka kama imekamilika', 'agro_mark_open' => 'Weka kama haijakamilika',
   'stage_establishment' => 'Kuota', 'stage_vegetative' => 'Ukuaji wa majani', 'stage_flowering' => 'Kuchanua',
   'stage_fruiting' => 'Kuzaa', 'stage_maturity' => 'Kukomaa', 'stage_harvest' => 'Wakati wa mavuno',
   'stage_established' => 'Imestawi', 'stage_not_planted' => 'Bado haijapandwa',

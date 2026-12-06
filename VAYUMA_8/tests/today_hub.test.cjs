@@ -56,3 +56,41 @@ test('migration has the exact name and both tables', () => {
   assert.match(sql, /CREATE TABLE IF NOT EXISTS user_weather_locations/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS user_calendar_events/);
 });
+
+test('glassmorphic day widget: frosted cards, pills and day preview', () => {
+  const css = read('assets/css/today-hub.css');
+  for (const tok of ['rgba(18, 26, 23, 0.65)', 'blur(14px) saturate(130%)', '-webkit-backdrop-filter', '.td-glass', '.td-preview', '.td-preview__spray', '.td-preview__rest']) {
+    assert.ok(css.includes(tok), tok);
+  }
+  assert.match(css, /@supports \(backdrop-filter: blur\(14px\)\) or \(-webkit-backdrop-filter: blur\(14px\)\)/, 'blur only where supported, solid fallback otherwise');
+  const glassFrom = css.lastIndexOf('/*', css.indexOf('Glassmorphic Weather'));
+  const glass = css.slice(glassFrom).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(glass, /position:\s*fixed/, 'widget stays in flow (AI launcher owns fixed layers)');
+  assert.doesNotMatch(glass, /z-index\s*:/, 'no new stacking contexts');
+  const lib = read('lib/today_hub.php');
+  assert.match(lib, /function vayuma_td_spray_note\(/, 'pure spray verdict helper');
+  assert.match(lib, /function vayuma_td_preview\(/, 'day preview renderer');
+  assert.match(lib, /function vayuma_td_forecast_client\(/, 'slim client forecast');
+  assert.match(lib, /td-schedule-card td-glass/, 'glass schedule card');
+  assert.match(lib, /td-wx td-glass/, 'glass weather card');
+  assert.match(lib, /'forecast' => vayuma_td_forecast_client/, 'boot carries the preview forecast');
+  assert.match(lib, /'today_open' =>/, 'rest-day rule input read from options');
+  const js = read('assets/js/today-hub.js');
+  assert.match(js, /function selectPreview\(date\)/, 'strip tap selects a preview day');
+  assert.match(js, /function renderPreview\(date\)/, 'preview re-renders per day');
+  assert.match(js, /function sprayVerdict\(day\)/, 'client spray verdict mirrors the server');
+  assert.match(js, /selectPreview\(a\.getAttribute\('data-td-date'\)\)/, 'strip days preview instead of opening the drawer');
+  assert.match(js, /openCalendar\(b\.getAttribute\('data-td-open-cal'\)\)/, 'Calendar button still opens the drawer');
+  const dash = read('farmer_dashboard.php');
+  assert.match(dash, /'today_open' => \$intelPlanOpen \+ \$intelOpenCount/, 'dashboard feeds open checklist counts');
+});
+
+test('day preview dictionary has full EN/SW parity and honest spray copy', () => {
+  const src = read('includes/lang_today.php');
+  const en = src.slice(src.indexOf("'en' => ["), src.indexOf("'sw' => ["));
+  const sw = src.slice(src.indexOf("'sw' => ["));
+  const keys = (block) => [...block.matchAll(/'(td_pv_[a-z0-9_]+)'\s*=>/g)].map((m) => m[1]).sort();
+  assert.deepEqual(keys(en), keys(sw), 'every preview key needs EN + SW copy');
+  assert.ok(keys(en).length >= 12, 'preview dictionary intact, found ' + keys(en).length);
+  assert.doesNotMatch(src, /td_pv_[a-z_]+' => '[^']*\[[A-Z]/, 'no raw bracket placeholders in preview copy');
+});

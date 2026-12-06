@@ -35,11 +35,9 @@
 
   const words = {
     en: {
-      appName: 'VAYUMA TRIX AI', general: 'General',
-      openSettings: 'Chat settings: crop focus, mode and language', settings: 'Chat settings', closeSettings: 'Close settings',
-      cropFocus: 'Crop focus', cropNone: 'No specific crop', cropOther: 'Type another crop', cropUse: 'Use',
-      cropHint: 'Only the crop name is shared with the AI, and only while it is selected.',
-      mode: 'Mode', modeGeneral: 'General', modeAgri: 'Agri-Pro', lang: 'Language',
+      appName: 'VAYUMA TRIX AI',
+      openSettings: 'Chat settings: language and recent chats', settings: 'Chat settings', closeSettings: 'Close settings',
+      lang: 'Language',
       recent: 'Recent chats', emptyHistory: 'No saved chats in this session yet.', sessionNotice: 'Chats are saved for this sign-in session only.',
       saveError: 'This chat could not be saved in this session.', deleteChat: 'Delete saved chat', historyError: 'Saved chats could not be loaded.',
       newChat: 'New chat', back: 'Back to dashboard', backPrev: 'Go back', close: 'Close chat', open: 'Open VAYUMA TRIX AI',
@@ -56,7 +54,7 @@
       send: 'Send message', stop: 'Stop generating',
       caption: 'Questions, photos and your account category go to an external AI service. Verify important advice.',
       captionShort: 'AI can make mistakes. Verify important advice.',
-      thinking: 'Thinking…', looking: 'Analyzing your photo…', lookingMany: 'Analyzing your photos…', slow: 'Still working — photos can take a little longer.',
+      thinking: 'Cogitating across farm heuristics…', looking: 'Opti-scanning your photo…', lookingMany: 'Opti-scanning your photos…', slow: 'Still working — photos can take a little longer.',
       contextUsed: 'What this answer used',
       error: 'Unable to get a response. Please try again.', timeout: 'That took too long. Please try again.',
       offline: 'You appear to be offline. Your question and photos are kept — send them when you are back online.',
@@ -71,11 +69,9 @@
       links: 'VAYUMA links'
     },
     sw: {
-      appName: 'VAYUMA TRIX AI', general: 'Jumla',
-      openSettings: 'Mipangilio: zao lengwa, aina na lugha', settings: 'Mipangilio ya mazungumzo', closeSettings: 'Funga mipangilio',
-      cropFocus: 'Zao lengwa', cropNone: 'Hakuna zao maalum', cropOther: 'Andika zao lingine', cropUse: 'Tumia',
-      cropHint: 'Jina la zao pekee ndilo hutumwa kwa AI, na tu likiwa limechaguliwa.',
-      mode: 'Aina', modeGeneral: 'Jumla', modeAgri: 'Agri-Pro', lang: 'Lugha',
+      appName: 'VAYUMA TRIX AI',
+      openSettings: 'Mipangilio: lugha na mazungumzo ya karibuni', settings: 'Mipangilio ya mazungumzo', closeSettings: 'Funga mipangilio',
+      lang: 'Lugha',
       recent: 'Mazungumzo ya karibuni', emptyHistory: 'Bado hakuna mazungumzo yaliyohifadhiwa katika kipindi hiki.', sessionNotice: 'Mazungumzo huhifadhiwa katika kipindi hiki cha kuingia pekee.',
       saveError: 'Mazungumzo haya hayakuhifadhiwa katika kipindi hiki.', deleteChat: 'Futa mazungumzo yaliyohifadhiwa', historyError: 'Mazungumzo yaliyohifadhiwa hayakupakiwa.',
       newChat: 'Mazungumzo mapya', back: 'Rudi kwenye dashibodi', backPrev: 'Rudi ulipotoka', close: 'Funga mazungumzo', open: 'Fungua VAYUMA TRIX AI',
@@ -92,7 +88,7 @@
       send: 'Tuma ujumbe', stop: 'Simamisha jibu',
       caption: 'Maswali, picha na aina ya akaunti yako hutumwa kwa huduma ya AI ya nje. Thibitisha ushauri muhimu.',
       captionShort: 'AI inaweza kukosea. Thibitisha ushauri muhimu.',
-      thinking: 'Inafikiri…', looking: 'Inachambua picha yako…', lookingMany: 'Inachambua picha zako…', slow: 'Bado inaendelea — picha huchukua muda kidogo zaidi.',
+      thinking: 'Inatafakari kwa kina…', looking: 'Ina-skana picha yako…', lookingMany: 'Ina-skana picha zako…', slow: 'Bado inaendelea — picha huchukua muda kidogo zaidi.',
       contextUsed: 'Jibu hili lilitumia nini',
       error: 'Jibu halijapatikana. Tafadhali jaribu tena.', timeout: 'Imechukua muda mrefu mno. Tafadhali jaribu tena.',
       offline: 'Hauna mtandao kwa sasa. Swali na picha zako zimehifadhiwa — zitume ukirudi mtandaoni.',
@@ -108,16 +104,18 @@
     }
   };
 
-  /* Waiting copy: what the server is really doing while it prepares an answer
-     (ai_chat_api.php gathers the account summary, saved weather, soil records
-     and any photos before the model writes). Labels stay short for 360px. */
+  /* Waiting copy: futuristic general-purpose-AI tone — each step narrates what
+     the server is really doing (ai_chat_api.php gathers the account summary,
+     saved weather, soil records and any photos before the model writes) in a
+     crisp 3–6 word status line. Labels stay short for 360px; the trail ticks
+     finished steps off and the loader is replaced the moment text streams. */
   const loadingWords = {
     en: {
-      connect: 'Connecting to TRIX AI', photo: 'Studying your photo', photos: 'Studying your photos',
-      photoDetail: 'Checking for pest and disease signs', profile: 'Reading your farm profile',
-      weather: 'Checking your local weather', soil: 'Looking at your soil records', crop: 'Focusing on {crop}',
-      agri: 'Applying agronomy guidance', think: 'Thinking it through', write: 'Writing your answer',
-      longer: 'Still working on it', almost: 'Almost there',
+      connect: 'Uplinking to TRIX core…', photo: 'Opti-scanning your photo…', photos: 'Opti-scanning your photos…',
+      photoDetail: 'Probabilizing pest & stress signatures…', profile: 'Phenology-mapping your farm vectors…',
+      weather: 'Barometric-scanning & anemometric-gauging…', soil: 'Hygric-probing soil thresholds…',
+      think: 'Cogitating across multi-domain heuristics…', write: 'Crystallizing your answer matrix…',
+      longer: 'Synthesizing high-order matrices…', almost: 'Vector-aligning final coordinates…',
       noteLonger: 'Detailed answers can take a little longer.',
       noteSlow: 'Taking longer than usual. You can keep waiting or tap Stop.',
       tipLabel: 'While you wait',
@@ -130,11 +128,11 @@
       ]
     },
     sw: {
-      connect: 'Inaunganisha na TRIX AI', photo: 'Inachunguza picha yako', photos: 'Inachunguza picha zako',
-      photoDetail: 'Inatafuta dalili za wadudu na magonjwa', profile: 'Inasoma wasifu wa shamba lako',
-      weather: 'Inakagua hali ya hewa ya eneo lako', soil: 'Inaangalia rekodi za udongo wako', crop: 'Inazingatia {crop}',
-      agri: 'Inatumia mwongozo wa kilimo', think: 'Inafikiria kwa makini', write: 'Inaandika jibu lako',
-      longer: 'Bado inaendelea', almost: 'Karibu tayari',
+      connect: 'Inaunganisha na TRIX…', photo: 'Ina-skana picha yako…', photos: 'Ina-skana picha zako…',
+      photoDetail: 'Kuchambua dalili za wadudu…', profile: 'Kuchora ramani ya shamba…',
+      weather: 'Kupima hali ya anga…', soil: 'Kupima unyevu wa udongo…',
+      think: 'Kutafakari kwa kina zaidi…', write: 'Kukamilisha jibu lako…',
+      longer: 'Kuchanganya matriki muhimu…', almost: 'Kuweka kuratibu za mwisho…',
       noteLonger: 'Majibu ya kina huchukua muda kidogo zaidi.',
       noteSlow: 'Inachukua muda zaidi ya kawaida. Unaweza kusubiri au kubonyeza Simamisha.',
       tipLabel: 'Ukisubiri',
@@ -197,7 +195,7 @@
   <header class="vy-chat-topbar">
     ${leading}
     <button type="button" class="vy-chat-model-pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="vy-chat-sheet" data-aria="openSettings">
-      <span class="vy-chat-model-dot" aria-hidden="true"></span><span class="vy-chat-model-name"><span class="vy-chat-model-full" data-text="appName"></span><span class="vy-chat-model-short">TRIX AI</span></span><span class="vy-chat-model-sep" aria-hidden="true"></span><span class="vy-chat-model-crop"></span>${svg('chevron', 16, 'vy-ico vy-chat-model-chevron')}
+      <span class="vy-chat-model-dot" aria-hidden="true"></span><span class="vy-chat-model-name"><span class="vy-chat-model-full" data-text="appName"></span><span class="vy-chat-model-short">TRIX AI</span></span>${svg('chevron', 16, 'vy-ico vy-chat-model-chevron')}
     </button>
     <button type="button" class="vy-chat-icon-btn vy-chat-new" data-aria="newChat">${svg('compose', 19)}</button>
   </header>
@@ -226,16 +224,6 @@
       <div class="vy-sheet-handle" aria-hidden="true"></div>
       <div class="vy-sheet-head"><h2 id="vy-sheet-title" data-text="settings"></h2><button type="button" class="vy-chat-icon-btn vy-sheet-close" data-aria="closeSettings">${svg('close', 18)}</button></div>
       <div class="vy-sheet-body">
-        <section class="vy-sheet-section" aria-labelledby="vy-crop-label">
-          <h3 id="vy-crop-label" data-text="cropFocus"></h3>
-          <div class="vy-choice-row vy-crop-options" role="group" aria-labelledby="vy-crop-label"></div>
-          <form class="vy-crop-form" novalidate><label class="vy-sr" for="vy-crop-input" data-text="cropOther"></label><input id="vy-crop-input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done"><button type="submit" class="vy-chip-btn" data-text="cropUse"></button></form>
-          <p class="vy-sheet-hint" data-text="cropHint"></p>
-        </section>
-        <section class="vy-sheet-section" aria-labelledby="vy-mode-label">
-          <h3 id="vy-mode-label" data-text="mode"></h3>
-          <div class="vy-segment" role="group" aria-labelledby="vy-mode-label"><button type="button" data-mode="general" data-text="modeGeneral"></button><button type="button" data-mode="agri-pro" data-text="modeAgri"></button></div>
-        </section>
         <section class="vy-sheet-section" aria-labelledby="vy-lang-label">
           <h3 id="vy-lang-label" data-text="lang"></h3>
           <div class="vy-segment" role="group" aria-labelledby="vy-lang-label"><button type="button" data-lang="en">English</button><button type="button" data-lang="sw">Kiswahili</button></div>
@@ -262,22 +250,21 @@
   const fileInput = by('#vy-image-input'), sendBtn = by('#vy-send-btn'), counter = by('.vy-count');
   const statusLine = by('.vy-composer-status'), caption = by('.vy-composer-caption');
   const pill = by('.vy-chat-model-pill'), sheetLayer = by('.vy-sheet-layer'), sheet = by('.vy-sheet');
-  const historyList = by('.vy-history-list'), cropOptions = by('.vy-crop-options'), cropInput = by('#vy-crop-input');
+  const historyList = by('.vy-history-list');
   const lightbox = by('.vy-lightbox'), drop = by('.vy-drop');
 
   let controller = null, requestId = 0, active = null, uploadWait = null;
   let isUserScrolledUp = false, latest = null; // latest: {user, assistant, question, attachments, inHistory}
   let history = [], conversation = [], chatId = newChatId(), saveChain = Promise.resolve();
   let pending = []; // composer photos: {key,file,name,size,status,id,error,preview,progress,promise,xhr}
-  let fileKey = 0, crops = null, launcher = null, overlay = null, lastFocus = null, sheetReturn = null, lightboxReturn = null;
-  let mode = 'general', crop = '';
-  try { const prefs = JSON.parse(sessionStorage.getItem('vayuma-ai-prefs') || '{}'); if (prefs.mode === 'agri-pro') mode = 'agri-pro'; if (typeof prefs.crop === 'string') crop = prefs.crop.slice(0, 60); } catch (_) {}
+  let fileKey = 0, launcher = null, overlay = null, lastFocus = null, sheetReturn = null, lightboxReturn = null;
+  /* Single general intelligence: no modes, no crop focus. The server always
+     answers as VAYUMA TRIX AI with the member's role-aware account summary. */
 
   function newChatId() { const b = new Uint8Array(16); window.crypto.getRandomValues(b); return [...b].map(n => n.toString(16).padStart(2, '0')).join(''); }
   function apiCall(data, signal) { return fetch('ai_chat_api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(data), signal }); }
   function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function clip(s, n) { return Array.from(s).slice(0, n).join(''); }
-  function savePrefs() { try { sessionStorage.setItem('vayuma-ai-prefs', JSON.stringify({ mode, crop })); } catch (_) {} }
   function setStatus(msg, isError = false) { statusLine.textContent = msg || ''; statusLine.classList.toggle('is-error', !!(msg && isError)); }
   function busy() { return controller !== null; }
 
@@ -287,10 +274,8 @@
     shell.querySelectorAll('[data-text]').forEach(e => { e.textContent = w[e.dataset.text] || ''; });
     shell.querySelectorAll('[data-aria]').forEach(e => { const v = w[e.dataset.aria] || ''; e.setAttribute('aria-label', v); e.title = v; });
     shell.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === language)));
-    shell.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-    cropInput.placeholder = w.cropOther;
     lightbox.setAttribute('aria-label', w.photoAlt);
-    updatePill(); updateCaption(); updatePlaceholder(); renderCropOptions();
+    updateCaption(); updatePlaceholder();
     const welcome = streamInner.querySelector('.vy-chat-welcome');
     if (welcome) welcome.replaceWith(welcomeNode());
     if (launcher) { launcher.setAttribute('aria-label', w.open); launcher.querySelector('.vy-fab-tip').textContent = w.appName; }
@@ -298,7 +283,6 @@
     pending.forEach(renderThumb);
     updateComposerState();
   }
-  function updatePill() { by('.vy-chat-model-crop').textContent = crop || t().general; }
   function updateCaption() { caption.textContent = shell.classList.contains('is-started') ? t().captionShort : t().caption; }
   function updatePlaceholder() { input.placeholder = pending.length ? t().placeholderPhotos : t().placeholder; }
 
@@ -631,9 +615,7 @@
     const plan = ['connect'];
     if (attachments.length) plan.push(attachments.length > 1 ? 'photos' : 'photo', 'photoDetail');
     plan.push('profile', 'weather');
-    if (mode === 'agri-pro' || /soil|udongo|mbolea|fertili[sz]|manure|samadi|\bph\b/i.test(question)) plan.push('soil');
-    if (crop) plan.push('crop');
-    if (mode === 'agri-pro') plan.push('agri');
+    if (/soil|udongo|mbolea|fertili[sz]|manure|samadi|\bph\b/i.test(question)) plan.push('soil');
     plan.push('think', 'write');
     return plan;
   }
@@ -656,7 +638,6 @@
     let done = 0, shownKey = '', shownNote = '', shownLang = '', tipIndex = -1, tipAt = 0;
     const lw = () => loadingWords[language] || loadingWords.en;
     const say = key => {
-      if (key === 'crop') return lw().crop.replace('{crop}', crop);
       if (key === 'noteLonger' && attachments.length) return t().slow;
       return lw()[key] || '';
     };
@@ -830,8 +811,7 @@
     active = { id, turn };
     const timer = setTimeout(() => { myController.vyReason = 'timeout'; myController.abort(); }, REQUEST_TIMEOUT_MS);
     setGenerating(true);
-    const data = { question, language, mode, history: history.slice(-6) };
-    if (crop) data.crop = crop;
+    const data = { question, language, history: history.slice(-6) };
     if (attachments.length) data.attachments = attachments.map(a => ({ id: a.id, name: a.name }));
     try {
       const res = await apiCall(data, myController.signal);
@@ -937,31 +917,6 @@
   }
 
   /* ---------- Settings sheet ---------- */
-  function renderCropOptions() {
-    const w = t();
-    cropOptions.replaceChildren();
-    const names = [''].concat(crops || []);
-    if (crop && !names.some(n => n.toLowerCase() === crop.toLowerCase())) names.push(crop);
-    names.forEach(name => {
-      const b = el('button', 'vy-choice', name || w.cropNone); b.type = 'button'; b.dataset.crop = name;
-      b.setAttribute('aria-pressed', String(name.toLowerCase() === crop.toLowerCase()));
-      b.addEventListener('click', () => setCrop(name));
-      cropOptions.appendChild(b);
-    });
-  }
-  function setCrop(name) {
-    crop = (name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    savePrefs(); updatePill(); renderCropOptions();
-  }
-  async function loadCrops() {
-    if (crops !== null) return;
-    crops = [];
-    try {
-      const res = await apiCall({ action: 'crop_options' }); const data = await res.json();
-      if (res.ok && data && data.success && Array.isArray(data.crops)) crops = data.crops.filter(c => typeof c === 'string' && c.length <= 60).slice(0, 12);
-    } catch (_) { crops = []; }
-    renderCropOptions();
-  }
   async function loadHistory() {
     historyList.replaceChildren();
     try {
@@ -992,7 +947,7 @@
   function openSheet() {
     sheetReturn = document.activeElement;
     sheetLayer.hidden = false; pill.setAttribute('aria-expanded', 'true');
-    loadCrops(); loadHistory();
+    loadHistory();
     sheet.querySelector('.vy-sheet-close').focus({ preventScroll: true });
   }
   function closeSheet(restoreFocus = true) {
@@ -1005,9 +960,7 @@
   pill.addEventListener('click', () => { if (sheetLayer.hidden) openSheet(); else closeSheet(); });
   by('.vy-sheet-close').addEventListener('click', () => closeSheet());
   by('.vy-sheet-backdrop').addEventListener('click', () => closeSheet());
-  by('.vy-crop-form').addEventListener('submit', e => { e.preventDefault(); if (cropInput.value.trim()) { setCrop(cropInput.value); cropInput.value = ''; } });
   shell.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { language = b.dataset.lang; translate(); }));
-  shell.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode === 'agri-pro' ? 'agri-pro' : 'general'; savePrefs(); translate(); }));
   by('.vy-chat-new').addEventListener('click', clearChat);
   lightbox.querySelector('.vy-lightbox-close').addEventListener('click', closeLightbox);
   lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });

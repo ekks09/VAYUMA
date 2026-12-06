@@ -1,9 +1,9 @@
 /* VAYUMA — Public website landing experience (desktop-first, responsive). */
 
-.ld-body { margin: 0; background: #F4F8F5; color: #173D2A; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+.ld-body { margin: 0; background: #F4F8F5; color: #173D2A; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; overflow-x: clip; }
 .ld-page { display: block; }
-.ld-wrap { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
-@media (max-width: 720px) { .ld-wrap { width: calc(100% - 32px); } }
+.ld-wrap { width: min(1180px, calc(100% - 48px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); margin: 0 auto; }
+@media (max-width: 720px) { .ld-wrap { width: calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); } }
 
 /* ---------- Navigation ---------- */
 .ld-nav { position: sticky; top: 0; z-index: 50; background: rgba(255, 255, 255, .94); backdrop-filter: blur(8px); border-bottom: 1px solid #e3ece5; }
@@ -13,7 +13,7 @@
 .ld-logo span { display: grid; line-height: 1.15; }
 .ld-logo small { color: #69786E; font-size: 9px; font-weight: 700; letter-spacing: .12em; }
 .ld-links { display: flex; align-items: center; gap: 22px; margin-left: 10px; }
-.ld-links a { color: #2c4638; text-decoration: none; font-size: 14px; font-weight: 600; }
+.ld-links a { color: #2c4638; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 2px; }
 .ld-links a:hover { color: #087D42; }
 .ld-nav-cta { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; }
 .ld-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 12px; font-size: 15px; font-weight: 800; text-decoration: none; cursor: pointer; border: 1px solid transparent; }
@@ -21,7 +21,7 @@
 .ld-btn--primary:hover { background: #0F5132; }
 .ld-btn--outline { color: #087D42; border-color: #bcd9c6; background: #fff; }
 .ld-btn--outline:hover { background: #E5F5E9; }
-.ld-btn--sm { padding: 9px 16px; font-size: 14px; }
+.ld-btn--sm { padding: 11px 16px; font-size: 14px; min-height: 44px; box-sizing: border-box; }
 .ld-burger { display: none; }
 .ld-mobile-menu { display: none; }
 .ld-mobile-menu[open] { display: block; border-top: 1px solid #e3ece5; background: #fff; }
@@ -63,14 +63,11 @@
 /* Capabilities */
 .ld-cap-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .ld-cap { background: #fff; border: 1px solid #e3ece5; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
-.ld-cap--soon { background: #fbfdfb; border-style: dashed; }
-.ld-cap-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #E5F5E9; color: #087D42; }
-.ld-cap-icon svg { width: 24px; height: 24px; }
+.ld-cap-photo img { width: 56px; height: 56px; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 50%; display: block; background: #E5F5E9; box-shadow: 0 0 0 1px rgba(8, 125, 66, .35), 0 8px 18px rgba(23, 61, 42, .12); }
 .ld-cap h3 { margin: 2px 0 0; font-size: 17px; color: #173D2A; }
 .ld-cap p { margin: 0; color: #69786E; font-size: 14px; line-height: 1.6; }
-.ld-cap a { color: #087D42; font-weight: 700; font-size: 14px; text-decoration: none; margin-top: auto; }
+.ld-cap a { display: inline-block; color: #087D42; font-weight: 700; font-size: 14px; text-decoration: none; margin-top: auto; padding: 10px 0; }
 .ld-cap a:hover { text-decoration: underline; }
-.ld-cap .ld-soon { color: #8a6d1a; font-size: 12px; font-weight: 700; margin-top: auto; }
 @media (max-width: 980px) { .ld-cap-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .ld-cap-grid { grid-template-columns: 1fr; } }
 
@@ -118,6 +115,116 @@
 .ld-footer a { color: #cfe3d6; text-decoration: none; font-size: 14px; }
 .ld-footer a:hover { color: #fff; text-decoration: underline; }
 .ld-footer-brand p { font-size: 13.5px; line-height: 1.65; margin: 10px 0 0; max-width: 44ch; }
-.ld-footer-bottom { border-top: 1px solid rgba(255, 255, 255, .14); margin-top: 26px; padding: 18px 0 26px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+.ld-footer-bottom { border-top: 1px solid rgba(255, 255, 255, .14); margin-top: 26px; padding: 18px 0 calc(26px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: 13px; }
 @media (max-width: 860px) { .ld-footer-inner { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .ld-footer-inner { grid-template-columns: 1fr; } }
+
+/* ---------- HD imagery: scrim panels, medallions, blended edges ----------
+   Photography only ever shows landscapes, crops, soil, water or mist — never
+   people. Every image is served at or above its display size with
+   object-fit: cover, so nothing is upscaled and no edge is ever blurred. */
+
+/* Hero scrim panel: layered dark gradient between photo and caption. */
+.ld-hero-media picture { display: block; }
+.ld-hero-media::after {
+    content: ""; position: absolute; inset: 0; border-radius: 22px; pointer-events: none;
+    background:
+        linear-gradient(180deg, rgba(9, 38, 24, 0) 44%, rgba(9, 38, 24, .68) 100%),
+        linear-gradient(100deg, rgba(9, 38, 24, .30) 0%, rgba(9, 38, 24, 0) 46%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .20);
+}
+/* Glass caption: solid dark-green base for browsers/WebViews without
+   backdrop-filter; frosted enhancement only where supported. */
+.ld-hero-caption { background: rgba(15, 81, 50, .90); backdrop-filter: none; z-index: 1; }
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+    .ld-hero-caption {
+        background: rgba(15, 81, 50, .58);
+        -webkit-backdrop-filter: blur(8px) saturate(1.25);
+        backdrop-filter: blur(8px) saturate(1.25);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+    }
+}
+
+/* Circular crop medallions: 160px-native files shown at 128px max. */
+.ld-medallions { padding: 10px 0 0; }
+.ld-medallions-inner { text-align: center; }
+.ld-medallions-kicker { margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .14em; color: #087D42; }
+.ld-medallion-row { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 22px clamp(24px, 4vw, 48px); }
+.ld-medallion { margin: 0; display: grid; gap: 10px; justify-items: center; }
+.ld-medallion img {
+    width: clamp(96px, 12vw, 128px); aspect-ratio: 1 / 1; height: auto;
+    object-fit: cover; border-radius: 50%; display: block; background: #E5F5E9;
+    box-shadow: 0 0 0 1px rgba(8, 125, 66, .40), 0 12px 26px rgba(23, 61, 42, .14);
+}
+.ld-medallion figcaption { font-size: 13px; font-weight: 800; color: #2c4638; letter-spacing: .02em; }
+
+/* Background-blended panel: edges fade into the section surface via
+   directional gradient overlays (universal support, no masks needed). */
+.ld-about > .ld-blend { grid-column: 1 / -1; }
+.ld-blend { position: relative; margin: 36px 0 0; border-radius: 20px; overflow: hidden; background: #fff; }
+.ld-blend picture { display: block; }
+.ld-blend img { width: 100%; height: clamp(220px, 30vw, 340px); object-fit: cover; display: block; }
+.ld-blend--light::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+        linear-gradient(90deg, #ffffff 0%, rgba(255, 255, 255, 0) 16%, rgba(255, 255, 255, 0) 84%, #ffffff 100%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0) 58%, #ffffff 100%);
+}
+.ld-blend-chip {
+    position: absolute; left: 22px; bottom: 20px; z-index: 1;
+    background: rgba(15, 81, 50, .92); color: #fff;
+    padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 700;
+}
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+    .ld-blend-chip {
+        background: rgba(15, 81, 50, .58);
+        -webkit-backdrop-filter: blur(8px) saturate(1.25);
+        backdrop-filter: blur(8px) saturate(1.25);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+    }
+}
+
+/* CTA band scrim panel: copy sits on solid brand green; the highland photo
+   (1200px native, ~1180px display) reveals on the right, blended in. */
+.ld-band { position: relative; overflow: hidden; }
+.ld-band-bg { position: absolute; inset: 0; margin: 0; }
+.ld-band-bg img { width: 100%; height: 100%; object-fit: cover; object-position: 72% center; display: block; }
+.ld-band::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(95deg, #0F5132 0%, #0F5132 34%, rgba(15, 81, 50, .88) 52%, rgba(15, 81, 50, .40) 74%, rgba(15, 81, 50, .58) 100%);
+}
+.ld-band > div { position: relative; z-index: 1; }
+@media (max-width: 720px) {
+    .ld-band-bg img { object-position: center 28%; }
+    .ld-band::after { background: linear-gradient(180deg, rgba(15, 81, 50, .84) 0%, rgba(15, 81, 50, .62) 46%, rgba(15, 81, 50, .88) 100%); }
+}
+@media (max-width: 560px) {
+    .ld-blend-chip { left: 14px; bottom: 14px; font-size: 12px; }
+}
+
+/* ---------- Mobile & standalone PWA tightening ----------
+   Safe-area insets keep content clear of notches and home indicators in
+   installed standalone mode; vertical rhythm compresses so phone sections
+   stay scannable instead of tall. Workspaces, the AI launcher and install
+   prompts already carry their own safe-area rules (ai-chat.css,
+   pwa-install.css), so the landing only needs its own chrome covered. */
+.ld-nav {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+}
+@media (max-width: 720px) {
+    .ld-section { padding: 46px 0; }
+    .ld-hero-inner { padding: 36px 0 40px; }
+    .ld-head { margin-bottom: 26px; }
+    .ld-hero p, .ld-head p, .ld-band p { max-width: 62ch; }
+    .ld-band { padding: 32px 26px; }
+    .ld-medallions { padding-top: 4px; }
+    .ld-blend { margin-top: 28px; }
+    .ld-footer-inner { padding-top: 40px; }
+    .ld-footer a { display: inline-block; padding: 8px 0; }
+    .ld-mobile-menu a { min-height: 44px; box-sizing: border-box; }
+}
+@media (display-mode: standalone) {
+    .ld-nav-inner { min-height: 70px; }
+    .ld-footer { margin-top: 56px; }
+}

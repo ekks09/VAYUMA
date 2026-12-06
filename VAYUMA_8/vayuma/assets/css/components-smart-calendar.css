@@ -1,0 +1,502 @@
+/* ==========================================================================
+   VAYUMA — Smart Agricultural Calendar (`calendar.php`)
+   FullCalendar Standard (MIT) Forest-Emerald Dark Theme + Slide-Up Task Modal
+   ========================================================================== */
+
+:root {
+  --cal-canvas: #0A120E;
+  --cal-surface: #14221B;
+  --cal-surface-deep: #0F1B15;
+  --cal-edge: rgba(167, 243, 208, 0.09);
+  --cal-edge-strong: rgba(167, 243, 208, 0.22);
+  --cal-lime: #A3E635;
+  --cal-emerald: #10B981;
+  --cal-ink: #052E16;
+  --cal-gold: #FBBF24;
+  --cal-danger: #EF4444;
+  --cal-text: #F3F6F4;
+  --cal-sub: #A7F3D0;
+  --cal-muted: #9CA3AF;
+
+  /* FullCalendar v6 CSS Custom Properties */
+  --fc-page-bg-color: #14221B;
+  --fc-neutral-bg-color: #0F1B15;
+  --fc-neutral-text-color: #A7F3D0;
+  --fc-border-color: rgba(167, 243, 208, 0.09);
+  --fc-button-text-color: #F3F6F4;
+  --fc-button-bg-color: #0F1B15;
+  --fc-button-border-color: rgba(167, 243, 208, 0.16);
+  --fc-button-hover-bg-color: #1D4033;
+  --fc-button-hover-border-color: rgba(163, 230, 53, 0.4);
+  --fc-button-active-bg-color: #A3E635;
+  --fc-button-active-border-color: #A3E635;
+  --fc-today-bg-color: rgba(16, 185, 129, 0.10);
+  --fc-event-border-color: transparent;
+  --fc-list-event-hover-bg-color: rgba(16, 185, 129, 0.12);
+}
+
+.sc-suite {
+  display: grid;
+  gap: 18px;
+  color: var(--cal-text);
+  font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);
+  padding-bottom: 36px;
+}
+
+/* ---------- Hero / Control Header ---------- */
+.sc-hero {
+  border-radius: 24px;
+  background: linear-gradient(180deg, #163326 0%, #0F231A 65%, #14221B 100%);
+  border: 1px solid var(--cal-edge);
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sc-hero__title {
+  margin: 0 0 4px;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+}
+.sc-hero__sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--cal-muted);
+}
+.sc-btn-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--cal-lime);
+  color: var(--cal-ink);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -10px rgba(163, 230, 53, 0.45);
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+.sc-btn-new:hover {
+  opacity: 0.93;
+}
+.sc-btn-new:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Offline Queue / Sync Status Banner ---------- */
+.sc-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  border-radius: 16px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  color: #FEF3C7;
+  font-size: 0.8125rem;
+}
+.sc-sync-bar[hidden] {
+  display: none !important;
+}
+
+/* ---------- Filter & Status Tab Bar ---------- */
+.sc-controls {
+  background: var(--cal-surface);
+  border: 1px solid var(--cal-edge);
+  border-radius: 22px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.sc-status-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sc-tab {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--cal-edge);
+  background: var(--cal-surface-deep);
+  color: var(--cal-muted);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+.sc-tab.is-active {
+  background: var(--cal-emerald);
+  color: var(--cal-ink);
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.sc-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sc-select {
+  background: var(--cal-surface-deep);
+  border: 1px solid var(--cal-edge);
+  border-radius: 12px;
+  color: var(--cal-text);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  padding: 8px 12px;
+  min-width: 145px;
+}
+.sc-select:focus {
+  outline: 1px solid var(--cal-lime);
+}
+
+.sc-cat-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.sc-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--cal-edge);
+  background: rgba(10, 18, 14, 0.55);
+  color: var(--cal-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sc-cat-chip.is-active {
+  border-color: var(--cal-lime);
+  background: rgba(163, 230, 53, 0.16);
+  color: var(--cal-lime);
+}
+.sc-cat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ---------- FullCalendar Container & Forest-Emerald Overrides ---------- */
+.sc-calendar-card {
+  background: var(--cal-surface);
+  border: 1px solid var(--cal-edge);
+  border-radius: 24px;
+  padding: 18px;
+  overflow: hidden;
+}
+
+.fc .fc-toolbar {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.fc .fc-toolbar-title {
+  font-size: 1.15rem !important;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.fc .fc-button {
+  border-radius: 999px !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  padding: 6px 13px !important;
+  text-transform: capitalize !important;
+  box-shadow: none !important;
+}
+.fc .fc-button-primary:not(:disabled).fc-button-active {
+  color: #052E16 !important;
+  font-weight: 700 !important;
+}
+.fc .fc-col-header-cell-cushion,
+.fc .fc-daygrid-day-number {
+  color: var(--cal-sub);
+  text-decoration: none !important;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.fc .fc-daygrid-event,
+.fc .fc-timegrid-event {
+  border-radius: 8px;
+  padding: 2px 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fc .fc-list {
+  border-radius: 16px;
+  overflow: hidden;
+  border-color: var(--cal-edge);
+}
+.fc-theme-standard .fc-list-day-cushion {
+  background: #0F231A !important;
+  color: var(--cal-sub);
+}
+.fc-event.is-completed-task {
+  opacity: 0.72;
+  text-decoration: line-through;
+}
+
+/* One-tap inline completion button inside FullCalendar event chip */
+.sc-ev-check {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  padding: 0;
+  margin-right: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 10px;
+  line-height: 1;
+}
+.sc-ev-check.is-done {
+  background: #10B981;
+  border-color: #10B981;
+  color: #052E16;
+}
+
+/* ---------- Custom Slide-Up Bottom-Sheet / Modal (Zero window.prompt) ---------- */
+.sc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(5, 11, 8, 0.76);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+.sc-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.sc-modal-sheet {
+  width: 100%;
+  max-width: 620px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #122019;
+  border: 1px solid rgba(167, 243, 208, 0.18);
+  border-radius: 26px 26px 0 0;
+  padding: 20px 22px 28px;
+  box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.75);
+  color: var(--cal-text);
+}
+
+.sc-modal-grab {
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(167, 243, 208, 0.25);
+  margin: 0 auto 14px;
+}
+
+.sc-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.sc-modal-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.sc-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--cal-edge);
+  background: rgba(10, 18, 14, 0.6);
+  color: var(--cal-text);
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.sc-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 13px;
+}
+.sc-field {
+  display: grid;
+  gap: 5px;
+}
+.sc-field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cal-sub);
+}
+.sc-field input[type="text"],
+.sc-field input[type="date"],
+.sc-field input[type="datetime-local"],
+.sc-field select,
+.sc-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0A120E;
+  border: 1px solid rgba(167, 243, 208, 0.16);
+  border-radius: 12px;
+  padding: 9px 12px;
+  color: var(--cal-text);
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+.sc-field textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+.sc-field input:focus,
+.sc-field select:focus,
+.sc-field textarea:focus {
+  outline: 1.5px solid var(--cal-lime);
+  border-color: transparent;
+}
+
+/* Color-coded Category Radio Pills in Modal */
+.sc-cat-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.sc-cat-option {
+  position: relative;
+}
+.sc-cat-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.sc-cat-option span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #0A120E;
+  border: 1px solid rgba(167, 243, 208, 0.16);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cal-text);
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+.sc-cat-option input:checked + span {
+  background: rgba(163, 230, 53, 0.18);
+  border-color: var(--cal-lime);
+  color: var(--cal-lime);
+}
+
+/* Recurring Scope Selector Banner inside Modal */
+.sc-scope-box {
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: rgba(251, 191, 36, 0.10);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  display: grid;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+.sc-scope-box[hidden] {
+  display: none !important;
+}
+.sc-scope-radios {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.sc-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cal-edge);
+}
+.sc-btn-danger {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  color: #FCA5A5;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sc-btn-complete {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: var(--cal-sub);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sc-btn-save {
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: var(--cal-lime);
+  color: var(--cal-ink);
+  border: none;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Secondary Collapsible Enterprise Blueprint & Legacy Panel */
+.sc-panel {
+  background: var(--cal-surface);
+  border: 1px solid var(--cal-edge);
+  border-radius: 22px;
+  padding: 18px 20px;
+}
+
+@media (min-width: 641px) {
+  .sc-modal-backdrop {
+    align-items: center;
+    padding: 20px;
+  }
+  .sc-modal-sheet {
+    border-radius: 24px;
+  }
+  .sc-modal-grab {
+    display: none;
+  }
+  .sc-form-grid--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
