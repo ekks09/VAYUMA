@@ -16,14 +16,14 @@ test('every role dashboard renders a direct, shared category selection link',()=
   if(source.includes("'/includes/dashboard_generic_sidebar.php'")) source+=read('includes/dashboard_generic_sidebar.php');
   assert.match(source,/dashboard_category_link\.php/,dashboard);
  }
- const link=read('includes/dashboard_category_link.php');assert.match(link,/href="role\.php"/);assert.match(link,/Select account category/);assert.match(link,/Chagua aina ya akaunti/);assert.match(link,/profile\.php/);assert.match(link,/Edit personal details/);
+ const link=read('includes/dashboard_category_link.php');assert.match(link,/href="role\.php"/);assert.match(link,/Change account category/);assert.match(link,/Badilisha aina ya akaunti/);assert.match(link,/profile\.php/);assert.match(link,/Profile & Settings/);
  assert.match(read('role.php'),/auth\/save_role\.php/);assert.match(read('auth/save_role.php'),/vayuma_csrf_valid/);
 });
 const php=process.env.VAYUMA_PHP||'php';
 const hasPhp=spawnSync(php,['-v']).status===0;
 test('category link renders for both sidebar styles and languages', {skip:!hasPhp},()=>{
  const helper=path.join(root,'includes/dashboard_category_link.php');
- for(const [lang,style,label,css] of [['en','simple','Select account category','va-nav-item'],['sw','dash','Chagua aina ya akaunti','va-dash-sidebar--nav-item']]){
+ for(const [lang,style,label,css] of [['en','simple','Change account category','va-nav-item'],['sw','dash','Badilisha aina ya akaunti','va-dash-sidebar--nav-item']]){
   const r=spawnSync(php,['-r',`$_SESSION=['role'=>'farmer']; $current_language=${JSON.stringify(lang)}; $categoryLinkStyle=${JSON.stringify(style)}; require ${JSON.stringify(helper)};`],{encoding:'utf8'});
   assert.equal(r.status,0,r.stderr);assert.ok(r.stdout.includes(label));assert.ok(r.stdout.includes(css));assert.match(r.stdout,/href="role\.php"/);assert.match(r.stdout,/profile\.php\?return_to=farmer_dashboard\.php/);
  }

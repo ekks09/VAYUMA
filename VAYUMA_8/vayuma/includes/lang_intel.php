@@ -1,0 +1,163 @@
+<?php
+/**
+ * VAYUMA — UI dictionary for the Proactive Farm Intelligence Engine:
+ * "Check out / New updates" strip, daily farm To-Dos, Explore prompts,
+ * spray verdicts and engine API messages. (Knowledge-base task copy lives
+ * with the rules in lib/farm_intel_kb.php.)
+ *
+ * Merged into $translations by includes/language.php. Two languages:
+ *   en — English
+ *   sw — Kiswahili sanifu (a missing key falls back to English)
+ */
+
+$vayumaIntelStrings = [
+ 'en' => [
+  // Check-out strip
+  'intel_strip_title' => 'Check out · New updates',
+  'intel_dismiss' => 'Dismiss',
+  // Daily To-Dos card
+  'intel_todos_title' => 'Farm To-Dos for today',
+  'intel_todos_sub' => 'Picked for your crops, livestock and today’s weather.',
+  'intel_progress' => '%d open · %d done',
+  'intel_done_all' => 'All farm tasks done — nice work!',
+  'intel_rest_day' => 'Rest day — no farm tasks due. Enjoy it!',
+  'intel_snooze' => 'Snooze to tomorrow',
+  'intel_snoozed_until' => 'Snoozed until %s',
+  'intel_reopen' => 'Reopen',
+  'intel_ask_ai' => 'Ask AI',
+  'intel_unpersisted_note' => 'Task ticking needs the latest update — showing read-only.',
+  // Task target-route links
+  'intel_go_calendar' => 'Open calendar', 'intel_go_crop_health' => 'Crop health',
+  'intel_go_weather' => 'Weather', 'intel_go_add_produce' => 'List produce',
+  'intel_go_market' => 'Marketplace', 'intel_go_enterprises' => 'Enterprises',
+  'intel_go_ai' => 'VAYUMA TRIX AI',
+  // Explore footer
+  'intel_explore_title' => 'Explore next',
+  // Experience detail control
+  'intel_exp_label' => 'Detail',
+  'intel_exp_beginner' => 'Guide me', 'intel_exp_intermediate' => 'Balanced', 'intel_exp_experienced' => 'Brief',
+  // Spray verdicts & weather notes (numbers filled in by the engine)
+  'intel_spray_hold' => 'Hold sprays — wind %d km/h',
+  'intel_spray_hold_rain' => 'Hold sprays — rain likely (%d%%)',
+  'intel_spray_hold_rain_mm' => 'Hold sprays — %d mm of rain expected',
+  'intel_spray_window' => 'Calm dry window — spray early or late',
+  'intel_spray_unknown' => 'Wind unknown — check before spraying',
+  'intel_humid_note' => 'Humidity %d%%', 'intel_heat_note' => '%d°C heat',
+  'intel_wind_note' => 'Wind %d km/h', 'intel_rain_note' => 'Rain %d%%',
+  // Extra stage labels (crop stages reuse stage_* keys in lang_ui.php)
+  'intel_stage_planned' => 'Planned', 'intel_stage_routine' => 'Daily routine',
+  'intel_stage_brooding' => 'Brooding', 'intel_stage_lactation' => 'Lactation',
+  'intel_stage_gestation' => 'In-calf', 'intel_stage_dry' => 'Dry period',
+  // Check-out nudge copy
+  'intel_co_spray_hold_t' => 'Hold foliar sprays today',
+  'intel_co_spray_hold_b' => 'Wind %d km/h with %d%% rain chance — sprays would drift or wash off. Scout instead.',
+  'intel_co_spray_hold_wind_b' => 'Wind %d km/h — sprays would drift off target. Scout instead.',
+  'intel_co_spray_hold_rain_b' => 'Rain likely (%d%%) — sprays would wash off. Scout instead.',
+  'intel_co_spray_window_t' => 'Good spray window today',
+  'intel_co_spray_window_b' => 'Wind %d km/h and low rain chance. Spray early morning or late evening.',
+  'intel_co_blight_t' => 'Disease pressure is high',
+  'intel_co_blight_b' => 'Humidity %d%% favours blight on %s. Scout lower leaves this morning.',
+  'intel_co_heat_t' => 'Heat alert for livestock',
+  'intel_co_heat_b' => '%d°C expected. Give %s extra clean water and shade.',
+  'intel_co_calendar_t' => '%s calendar is ready to generate',
+  'intel_co_calendar_b' => 'You set a planting date for %s. Generate the season plan so tasks follow automatically.',
+  'intel_co_market_t' => '%s is ready to list',
+  'intel_co_market_b' => 'Your %s is in the harvest window with no active listing. List early for the best buyers.',
+  'intel_cta_weather' => 'Check weather', 'intel_cta_health' => 'Scout crop health',
+  'intel_cta_calendar' => 'Generate calendar', 'intel_cta_list' => 'List produce',
+  'intel_cta_market' => 'Open marketplace', 'intel_cta_ai' => 'Ask VAYUMA TRIX AI',
+  // Explore nudge copy
+  'intel_ex_calendar_t' => 'Generate your farm calendar',
+  'intel_ex_calendar_b' => 'Turn planting dates into dated tasks and reminders.',
+  'intel_ex_health_t' => 'Scout crop health',
+  'intel_ex_health_b' => 'Check today’s pest and disease watches for %s.',
+  'intel_ex_market_t' => 'See market demand',
+  'intel_ex_market_b' => '%s is maturing — check buyers before harvest.',
+  'intel_ex_weather_t' => 'Check the spray window',
+  'intel_ex_weather_b' => 'Wind and rain decide today’s spraying.',
+  'intel_ex_ai_t' => 'Ask VAYUMA TRIX AI',
+  'intel_ex_ai_b' => 'Get guidance on %s (%s).',
+  // Engine API messages
+  'intel_err_not_found' => 'Task not found.',
+  'intel_err_invalid' => 'Invalid request.',
+  'intel_err_unavailable' => 'Intelligence tables are updating. Try again shortly.',
+  'intel_saved' => 'Saved.',
+ ],
+ 'sw' => [
+  // Check-out strip
+  'intel_strip_title' => 'Angalia · Taarifa mpya',
+  'intel_dismiss' => 'Ondoa',
+  // Daily To-Dos card
+  'intel_todos_title' => 'Kazi za shamba leo',
+  'intel_todos_sub' => 'Zimechaguliwa kwa mazao na mifugo yako na hali ya hewa ya leo.',
+  'intel_progress' => '%d hazijafanywa · %d zimekamilika',
+  'intel_done_all' => 'Kazi zote za shamba zimekamilika — hongera!',
+  'intel_rest_day' => 'Siku ya mapumziko — hakuna kazi za shamba. Furahia!',
+  'intel_snooze' => 'Ahisha hadi kesho',
+  'intel_snoozed_until' => 'Imeahirishwa hadi %s',
+  'intel_reopen' => 'Fungua tena',
+  'intel_ask_ai' => 'Uliza AI',
+  'intel_unpersisted_note' => 'Kuweka alama kunahitaji sasisho — inaonyesha tu.',
+  // Task target-route links
+  'intel_go_calendar' => 'Fungua kalenda', 'intel_go_crop_health' => 'Afya ya mazao',
+  'intel_go_weather' => 'Hali ya hewa', 'intel_go_add_produce' => 'Tangaza mazao',
+  'intel_go_market' => 'Soko', 'intel_go_enterprises' => 'Mazao na mifugo',
+  'intel_go_ai' => 'VAYUMA TRIX AI',
+  // Explore footer
+  'intel_explore_title' => 'Chunguza',
+  // Experience detail control
+  'intel_exp_label' => 'Maelezo',
+  'intel_exp_beginner' => 'Niongoze', 'intel_exp_intermediate' => 'Wastani', 'intel_exp_experienced' => 'Kifupi',
+  // Spray verdicts & weather notes (numbers filled in by the engine)
+  'intel_spray_hold' => 'Usinyunyize — upepo %d km/h',
+  'intel_spray_hold_rain' => 'Usinyunyize — mvua inatarajiwa (%d%%)',
+  'intel_spray_hold_rain_mm' => 'Usinyunyize — mvua ya mm %d inatarajiwa',
+  'intel_spray_window' => 'Wakati mtulivu — nyunyiza asubuhi au jioni',
+  'intel_spray_unknown' => 'Upepo haujulikani — angalia kabla ya kunyunyiza',
+  'intel_humid_note' => 'Unyevu %d%%', 'intel_heat_note' => 'Joto %d°C',
+  'intel_wind_note' => 'Upepo %d km/h', 'intel_rain_note' => 'Mvua %d%%',
+  // Extra stage labels (crop stages reuse stage_* keys in lang_ui.php)
+  'intel_stage_planned' => 'Imepangwa', 'intel_stage_routine' => 'Ratiba ya kila siku',
+  'intel_stage_brooding' => 'Kulea vifaranga', 'intel_stage_lactation' => 'Kutoa maziwa',
+  'intel_stage_gestation' => 'Mimba', 'intel_stage_dry' => 'Kipindi cha kupumzika',
+  // Check-out nudge copy
+  'intel_co_spray_hold_t' => 'Usinyunyize dawa leo',
+  'intel_co_spray_hold_b' => 'Upepo %d km/h na uwezekano wa mvua %d%% — dawa ingepeperushwa au kuoshwa. Peleleza badala yake.',
+  'intel_co_spray_hold_wind_b' => 'Upepo %d km/h — dawa ingepeperushwa mbali. Peleleza badala yake.',
+  'intel_co_spray_hold_rain_b' => 'Mvua inatarajiwa (%d%%) — dawa ingeoshwa. Peleleza badala yake.',
+  'intel_co_spray_window_t' => 'Wakati mzuri wa kunyunyiza leo',
+  'intel_co_spray_window_b' => 'Upepo %d km/h na mvua kidogo. Nyunyiza asubuhi mapema au jioni.',
+  'intel_co_blight_t' => 'Shinikizo la magonjwa liko juu',
+  'intel_co_blight_b' => 'Unyevu %d%% unafaa blight kwenye %s. Peleleza majani ya chini asubuhi.',
+  'intel_co_heat_t' => 'Tahadhari ya joto kwa mifugo',
+  'intel_co_heat_b' => 'Joto %d°C linatarajiwa. Patia %s maji safi ya ziada na kivuli.',
+  'intel_co_calendar_t' => 'Kalenda ya %s iko tayari kutengenezwa',
+  'intel_co_calendar_b' => 'Umeweka tarehe ya kupanda kwa %s. Tengeneza mpango wa msimu ili kazi zifuate zenyewe.',
+  'intel_co_market_t' => '%s iko tayari kutangazwa',
+  'intel_co_market_b' => '%s yako iko kwenye wakati wa mavuno bila tangazo. Tangaza mapema kupata wanunuzi bora.',
+  'intel_cta_weather' => 'Angalia hali ya hewa', 'intel_cta_health' => 'Peleleza afya ya mazao',
+  'intel_cta_calendar' => 'Tengeneza kalenda', 'intel_cta_list' => 'Tangaza mazao',
+  'intel_cta_market' => 'Fungua soko', 'intel_cta_ai' => 'Uliza VAYUMA TRIX AI',
+  // Explore nudge copy
+  'intel_ex_calendar_t' => 'Tengeneza kalenda ya shamba',
+  'intel_ex_calendar_b' => 'Geuza tarehe za kupanda kuwa kazi na vikumbusho.',
+  'intel_ex_health_t' => 'Peleleza afya ya mazao',
+  'intel_ex_health_b' => 'Angalia uangalizi wa wadudu na magonjwa wa leo kwa %s.',
+  'intel_ex_market_t' => 'Angalia mahitaji ya soko',
+  'intel_ex_market_b' => '%s inakaribia kuiva — angalia wanunuzi kabla ya mavuno.',
+  'intel_ex_weather_t' => 'Angalia wakati wa kunyunyiza',
+  'intel_ex_weather_b' => 'Upepo na mvua huamua unyunyiziaji wa leo.',
+  'intel_ex_ai_t' => 'Uliza VAYUMA TRIX AI',
+  'intel_ex_ai_b' => 'Pata mwongozo kuhusu %s (%s).',
+  // Engine API messages
+  'intel_err_not_found' => 'Kazi haikupatikana.',
+  'intel_err_invalid' => 'Ombi si sahihi.',
+  'intel_err_unavailable' => 'Jedwali za ufahamu zinasasishwa. Jaribu tena baadaye.',
+  'intel_saved' => 'Imehifadhiwa.',
+ ],
+];
+
+foreach ($vayumaIntelStrings as $vayumaIntelLang => $vayumaIntelDict) {
+    $translations[$vayumaIntelLang] = ($translations[$vayumaIntelLang] ?? []) + $vayumaIntelDict;
+}
+unset($vayumaIntelStrings, $vayumaIntelLang, $vayumaIntelDict);

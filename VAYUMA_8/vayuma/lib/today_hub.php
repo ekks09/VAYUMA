@@ -31,7 +31,7 @@ require_once __DIR__ . '/farm_location_service.php';
 require_once __DIR__ . '/free_weather_service.php';
 
 const VAYUMA_TD_TZ = 'Africa/Nairobi';
-const VAYUMA_TD_STRIP_DAYS = 14;
+const VAYUMA_TD_STRIP_DAYS = 7;
 const VAYUMA_TD_MAX_LOCATIONS = 8;      // saved places, besides the registered farm
 const VAYUMA_TD_MAX_EVENTS = 3000;      // per member
 const VAYUMA_TD_MAX_RANGE_DAYS = 62;    // one list request (a month grid is ≤ 42 days)
@@ -114,24 +114,25 @@ function vayuma_td_names(string $lang): array
     ];
 }
 
-/** "Mon 30 Nov" / "Jtt 30 Nov"; $full: "Monday, 30 November". */
-function vayuma_td_date_label(string $date, ?string $lang = null, bool $full = false): string
+/** "Mon 30 Nov" / "Jtt 30 Nov"; $full: "Monday, 30 November"; $withYear: "Monday, 30 November 2026". */
+function vayuma_td_date_label(string $date, ?string $lang = null, bool $full = false, bool $withYear = false): string
 {
     if (!vayuma_td_valid_date($date)) return $date;
     $n = vayuma_td_names(vayuma_td_lang($lang));
     $d = new DateTimeImmutable($date, new DateTimeZone(VAYUMA_TD_TZ));
     $dow = (int)$d->format('N') - 1;
     $mon = (int)$d->format('n') - 1;
-    return $full
-        ? $n['dow_full'][$dow] . ', ' . $d->format('j') . ' ' . $n['mon_full'][$mon]
-        : $n['dow'][$dow] . ' ' . $d->format('j') . ' ' . $n['mon'][$mon];
+    if ($full) {
+        return $n['dow_full'][$dow] . ', ' . $d->format('j') . ' ' . $n['mon_full'][$mon] . ($withYear ? ' ' . $d->format('Y') : '');
+    }
+    return $n['dow'][$dow] . ' ' . $d->format('j') . ' ' . $n['mon'][$mon] . ($withYear ? ' ' . $d->format('Y') : '');
 }
 
-/** Dates for the top strip: Monday of this week, for VAYUMA_TD_STRIP_DAYS days. */
-function vayuma_td_strip_dates(string $today, int $days = VAYUMA_TD_STRIP_DAYS): array
+/** Dates for the top strip: anchored on $today for VAYUMA_TD_STRIP_DAYS consecutive days (e.g. SUN 6 .. SAT 12). */
+function vayuma_td_strip_dates(string $today, int $days = VAYUMA_TD_STRIP_DAYS, bool $mondayStart = false): array
 {
     $d = new DateTimeImmutable($today, new DateTimeZone(VAYUMA_TD_TZ));
-    $start = $d->modify('-' . ((int)$d->format('N') - 1) . ' days');
+    $start = $mondayStart ? $d->modify('-' . ((int)$d->format('N') - 1) . ' days') : $d;
     $out = [];
     for ($i = 0; $i < $days; $i++) $out[] = $start->modify('+' . $i . ' days')->format('Y-m-d');
     return $out;
@@ -996,27 +997,40 @@ function vayuma_td_render_weather(array $state): string
     $week = array_slice($days, 0, 7);
     $groups = vayuma_td_day_groups($week);
     $baseline = $week && ($estimate || (count($week) > 1 && count($groups) === 1));
+    $placeLabel = (string)($loc['place'] !== '' ? $loc['place'] : $loc['label']);
+    $badgeTone = $estimate ? 'amber' : ($src === 'open_meteo_live' ? 'emerald' : 'slate');
+    $badgeKey = $estimate ? 'td_wx_badge_baseline' : ($src === 'open_meteo_live' ? 'td_wx_badge_live' : 'td_wx_badge_cached');
 
     $html = '<div class="td-wx__panel" data-td-panel data-td-loc-id="' . vayuma_td_h($loc['id']) . '" data-source="' . vayuma_td_h($src) . '" data-needs-refresh="' . ($needsRefresh ? '1' : '0') . '">';
-    if ($estimate) {
-        $html .= '<p class="td-fallback" data-td-fallback>' . vayuma_td_icon('refresh', 14) . '<strong>' . vayuma_td_h(vayuma_td_tr('td_wx_src_normals', $lang)) . '</strong></p>';
-    }
+    $html .= '<div class="td-wx__status-row">'
+        . '<span class="td-fallback td-wx-badge td-wx-badge--' . $badgeTone . '"' . ($estimate ? ' data-td-fallback' : '') . '>'
+        . '<span class="td-wx-badge__dot" aria-hidden="true"></span>'
+        . '<strong>' . vayuma_td_h(vayuma_td_tr($badgeKey, $lang)) . ' · ' . vayuma_td_h($placeLabel) . '</strong>'
+        . ($estimate ? '<span class="td-sr"> — ' . vayuma_td_h(vayuma_td_tr('td_wx_src_normals', $lang)) . '</span>' : '')
+        . '</span></div>';
 
-    // A. Current conditions — the summary opens the forecast (works without JS).
+    // A. Current conditions — Hero Weather Strip + 3 clean KPI pills (Rain, Wind, Humidity), tap to open 7-day forecast.
+    $rainStat = $num($d0['rain_prob'] ?? null) . '% · ' . $num($d0['rain_mm'] ?? null, 1) . ' mm';
+    $windStat = $num($c['wind_kmh'] ?? ($d0['wind_max'] ?? null)) . ' km/h';
+    $humVal = $c['humidity_pct'] ?? null;
+    $humStat = $humVal !== null ? $num($humVal) . '%' : '—';
+    $rangeStat = $d0 ? ($num($d0['t_max'] ?? null) . '° / ' . $num($d0['t_min'] ?? null) . '°') : '—';
+
     $html .= '<details class="td-wx__card" data-td-forecast><summary class="td-now">'
-        . '<span class="td-now__icon">' . vayuma_td_icon($cond, 44) . '</span>'
-        . '<span class="td-now__temp tnum">' . ($temp !== null ? ($estimate ? '<span class="td-approx" title="' . vayuma_td_h(vayuma_td_tr('td_wx_estimate', $lang)) . '">≈</span>' : '') . vayuma_td_h($num($temp)) . '<span class="td-deg">°</span>' : '—') . '</span>'
+        . '<span class="td-now__hero">'
+        . '<span class="td-now__icon">' . vayuma_td_icon($cond, 40) . '</span>'
+        . '<span class="td-now__temp tnum">' . ($temp !== null ? ($estimate ? '<span class="td-approx" title="' . vayuma_td_h(vayuma_td_tr('td_wx_estimate', $lang)) . '">~</span>' : '') . vayuma_td_h($num($temp)) . '<span class="td-deg">°C</span>' : '—') . '</span>'
         . '<span class="td-now__main">'
-        . '<strong class="td-now__cond">' . vayuma_td_h(vayuma_aip_tr('aip_cond_' . $cond, $lang)) . '</strong>'
-        . '<span class="td-now__meta tnum">' . vayuma_td_h($nowMeta) . ' · ' . vayuma_td_h($loc['place'] !== '' ? $loc['place'] : $loc['label']) . '</span>'
-        . ($d0 ? '<span class="td-now__range tnum">' . vayuma_td_h(vayuma_td_tr('td_wx_today_range', $lang, $num($d0['t_max'] ?? null), $num($d0['t_min'] ?? null))) . '</span>' : '')
-        . '</span>'
-        . '<span class="td-now__stats tnum">'
-        . '<span>' . vayuma_td_icon('drop', 14) . '<span class="td-sr">' . vayuma_td_h(vayuma_td_tr('td_wx_rain', $lang)) . ' </span>' . vayuma_td_h($num($d0['rain_prob'] ?? null)) . '% · ' . vayuma_td_h($num($d0['rain_mm'] ?? null, 1)) . ' mm</span>'
-        . '<span>' . vayuma_td_icon('wind', 14) . '<span class="td-sr">' . vayuma_td_h(vayuma_td_tr('td_wx_wind', $lang)) . ' </span>' . vayuma_td_h($num($c['wind_kmh'] ?? ($d0['wind_max'] ?? null))) . ' km/h</span>'
-        . '<span>' . vayuma_td_icon('humidity', 14) . '<span class="td-sr">' . vayuma_td_h(vayuma_td_tr('td_wx_humidity', $lang)) . ' </span>' . vayuma_td_h($num($c['humidity_pct'] ?? null)) . '%</span>'
+        . '<strong class="td-now__cond">' . vayuma_td_h(vayuma_aip_tr('aip_cond_' . $cond, $lang)) . ($d0 ? ' <span class="td-now__inline-range tnum">· ' . vayuma_td_h($rangeStat) . '</span>' : '') . '</strong>'
+        . '<span class="td-now__meta tnum">' . vayuma_td_h($nowMeta) . '</span>'
         . '</span>'
         . '<span class="td-now__cta"><span class="td-now__open">' . vayuma_td_h(vayuma_td_tr($baseline ? 'td_wx_open_baseline' : 'td_wx_open_forecast', $lang)) . '</span><span class="td-now__close">' . vayuma_td_h(vayuma_td_tr('td_wx_close_forecast', $lang)) . '</span>' . vayuma_td_icon('chevron', 16) . '</span>'
+        . '</span>'
+        . '<span class="td-now__stats tnum">'
+        . '<span class="td-stat-pill td-glass--soft">' . vayuma_td_icon('drop', 14) . '<span class="td-stat-pill__body"><small>' . vayuma_td_h(vayuma_td_tr('td_wx_rain', $lang)) . '</small><b>' . vayuma_td_h($rainStat) . '</b></span></span>'
+        . '<span class="td-stat-pill td-glass--soft">' . vayuma_td_icon('wind', 14) . '<span class="td-stat-pill__body"><small>' . vayuma_td_h(vayuma_td_tr('td_wx_wind', $lang)) . '</small><b>' . vayuma_td_h($windStat) . '</b></span></span>'
+        . '<span class="td-stat-pill td-glass--soft">' . vayuma_td_icon('humidity', 14) . '<span class="td-stat-pill__body"><small>' . vayuma_td_h(vayuma_td_tr('td_wx_humidity', $lang)) . '</small><b>' . vayuma_td_h($humStat) . '</b></span></span>'
+        . '</span>'
         . '</summary>';
 
     if ($baseline) {
@@ -1064,25 +1078,45 @@ function vayuma_td_render_weather(array $state): string
         $html .= '<p class="td-note">' . vayuma_td_h(vayuma_td_tr('td_wx_approx', $lang, (string)$loc['point']['county'])) . '</p>';
     }
 
-    // D. How to read this weather (today).
+    // D. Concise 2-line Action Summary + closed progressive-disclosure accordion for thresholds & data source.
     if ($d0) {
-        $html .= '<details class="td-read" open><summary class="td-read__summary">' . vayuma_td_icon('book', 18)
-            . '<span>' . vayuma_td_h(vayuma_td_tr('td_read_title', $lang)) . '</span><small>' . vayuma_td_h(vayuma_td_tr('td_read_for', $lang, vayuma_td_tr('td_today', $lang))) . '</small>' . vayuma_td_icon('chevron', 16) . '</summary>'
+        $readingItems = vayuma_td_reading($d0, $c, $thr, $lang, vayuma_td_rain3($days, 0));
+        $summaryTone = 'good';
+        foreach ($readingItems as $ri) {
+            if (($ri['tone'] ?? '') === 'bad') { $summaryTone = 'bad'; break; }
+            if (($ri['tone'] ?? '') === 'caution') { $summaryTone = 'caution'; }
+        }
+        $primaryLines = [];
+        foreach ($readingItems as $ri) {
+            if (!empty($ri['lines'][0])) $primaryLines[] = (string)$ri['lines'][0];
+        }
+        $actionSummary = implode(' ', array_slice($primaryLines, 0, 2));
+        $html .= '<div class="td-advisory-brief is-' . vayuma_td_h($summaryTone) . '">'
+            . '<span class="td-tone td-tone--' . vayuma_td_h($summaryTone) . '">' . vayuma_td_h(vayuma_td_tr('td_tone_' . $summaryTone, $lang)) . '</span>'
+            . '<p class="td-advisory-brief__text">' . vayuma_td_h($actionSummary) . '</p>'
+            . '</div>';
+
+        $html .= '<details class="td-read"><summary class="td-read__summary">' . vayuma_td_icon('book', 16)
+            . '<span>' . vayuma_td_h(vayuma_td_tr('td_read_accordion', $lang)) . '</span>' . vayuma_td_icon('chevron', 15) . '</summary>'
+            . '<div class="td-read__drawer">'
             . '<ul class="td-read__list">';
-        foreach (vayuma_td_reading($d0, $c, $thr, $lang, vayuma_td_rain3($days, 0)) as $r) $html .= vayuma_td_render_reading_item($r, $lang);
-        $html .= '</ul><div class="td-read__rules"><p>' . vayuma_td_h(vayuma_td_tr('td_read_rules', $lang)) . '</p><ul>'
+        foreach ($readingItems as $r) $html .= vayuma_td_render_reading_item($r, $lang);
+        $html .= '</ul><div class="td-read__rules"><ul>'
             . '<li>' . vayuma_td_h(vayuma_td_tr('td_rule_wind', $lang, $num($thr['wind']))) . '</li>'
             . '<li>' . vayuma_td_h(vayuma_td_tr('td_rule_rain', $lang, $num($thr['rain']))) . '</li>'
             . '<li>' . vayuma_td_h(vayuma_td_tr('td_rule_heavy', $lang)) . '</li>'
             . '<li>' . vayuma_td_h(vayuma_td_tr('td_rule_heat', $lang, $num($thr['hot']))) . '</li>'
             . '<li>' . vayuma_td_h(vayuma_td_tr('td_rule_hum', $lang)) . '</li>'
-            . '</ul><a href="ai_preferences.php">' . vayuma_td_h(vayuma_td_tr('td_rule_prefs', $lang)) . '</a></div></details>';
+            . '</ul><a href="ai_preferences.php">' . vayuma_td_h(vayuma_td_tr('td_rule_prefs', $lang)) . '</a></div>'
+            . '<div class="td-wx__foot"><p class="td-src is-' . vayuma_td_h($src) . (!empty($wx['stale']) ? ' is-stale' : '') . '" data-td-src><span>'
+            . vayuma_td_h(vayuma_td_source_line($wx, $lang, $today)) . ' · ' . vayuma_td_h(vayuma_td_tr('td_wx_attrib', $lang))
+            . '</span></p></div>'
+            . '</div></details>';
+    } else {
+        $html .= '<div class="td-wx__foot"><p class="td-src is-' . vayuma_td_h($src) . (!empty($wx['stale']) ? ' is-stale' : '') . '" data-td-src><span>'
+            . vayuma_td_h(vayuma_td_source_line($wx, $lang, $today)) . ' · ' . vayuma_td_h(vayuma_td_tr('td_wx_attrib', $lang))
+            . '</span></p></div>';
     }
-
-    // E. Source + refresh.
-    $html .= '<div class="td-wx__foot"><p class="td-src is-' . vayuma_td_h($src) . (!empty($wx['stale']) ? ' is-stale' : '') . '" data-td-src>' . vayuma_td_h(vayuma_td_source_line($wx, $lang, $today)) . '</p>'
-        . '<button type="button" class="td-btn td-btn--ghost td-btn--sm" data-td-refresh>' . vayuma_td_icon('refresh', 15) . '<span>' . vayuma_td_h(vayuma_td_tr('td_wx_refresh', $lang)) . '</span></button>'
-        . '<p class="td-attrib">' . vayuma_td_h(vayuma_td_tr('td_wx_attrib', $lang)) . '</p></div>';
 
     return $html . '</div>';
 }
@@ -1123,9 +1157,9 @@ function vayuma_td_flag_lines(array $day, array $thr, string $lang): array
 }
 
 /**
- * The seasonal baseline, summarised once: one line per run of identical
- * days, then only the threshold callouts that a LATER run adds (today's
- * guidance is already in "How to read this weather").
+ * The seasonal baseline, summarised once: clean metric cards per run of
+ * identical days (with screen-reader text), then only the threshold callouts
+ * that a LATER run adds.
  */
 function vayuma_td_render_baseline(array $groups, array $thr, string $lang, string $today): string
 {
@@ -1134,14 +1168,23 @@ function vayuma_td_render_baseline(array $groups, array $thr, string $lang, stri
     foreach ($groups as $gi => $g) {
         $d = $g['days'][0];
         $args = [$num($d['t_max'] ?? null), $num($d['t_min'] ?? null), $num($d['rain_prob'] ?? null), $num($d['rain_mm'] ?? null, 1), $num($d['wind_max'] ?? null)];
+        $date = (string)($d['date'] ?? '');
+        $periodLabel = count($groups) === 1
+            ? vayuma_td_tr('td_wx_baseline_daily', $lang)
+            : ($date === $today || $gi === 0 ? vayuma_td_tr('td_today', $lang) : (vayuma_td_valid_date($date) ? vayuma_td_date_label($date, $lang) : $date));
         if (count($groups) === 1) {
             $line = vayuma_td_tr('td_wx_baseline', $lang, ...$args);
         } else {
-            $date = (string)($d['date'] ?? '');
             $label = $date === $today || $gi === 0 ? vayuma_td_tr('td_today', $lang) : (vayuma_td_valid_date($date) ? vayuma_td_date_label($date, $lang) : $date);
             $line = vayuma_td_tr('td_wx_baseline_from', $lang, $label, ...$args);
         }
-        $html .= '<li class="td-base__row tnum">' . vayuma_td_icon('seasonal', 18) . '<span>' . vayuma_td_h($line) . '</span></li>';
+        $html .= '<li class="td-base__row tnum">'
+            . '<div class="td-base__head">' . vayuma_td_icon('seasonal', 16) . '<strong>' . vayuma_td_h($periodLabel) . '</strong><span class="td-sr">' . vayuma_td_h($line) . '</span></div>'
+            . '<div class="td-base__metrics">'
+            . '<span class="td-base__metric"><small>' . vayuma_td_h(vayuma_td_tr('td_wx_temp_range', $lang)) . '</small><b>' . vayuma_td_h($args[0] . '° / ' . $args[1] . '°') . '</b></span>'
+            . '<span class="td-base__metric"><small>' . vayuma_td_h(vayuma_td_tr('td_wx_rain', $lang)) . '</small><b>' . vayuma_td_h($args[2] . '% · ' . $args[3] . ' mm') . '</b></span>'
+            . '<span class="td-base__metric"><small>' . vayuma_td_h(vayuma_td_tr('td_wx_wind', $lang)) . '</small><b>' . vayuma_td_h($args[4] . ' km/h') . '</b></span>'
+            . '</div></li>';
     }
     $html .= '</ul>';
     // Callouts only where a later run of days crosses a limit today does not.
@@ -1178,6 +1221,134 @@ function vayuma_td_client_strings(string $lang): array
 }
 
 /**
+ * One-line spray/field verdict for a forecast day (PURE). Never invents a
+ * reading: unknown wind with dry skies stays 'unknown', never 'window'.
+ * Returns ['tone' => good|caution|bad|info, 'line' => string].
+ */
+function vayuma_td_spray_note(array $day, array $thr, ?string $lang = null): array
+{
+    $lang = vayuma_td_lang($lang);
+    $wind = isset($day['wind_max']) && is_numeric($day['wind_max']) ? (float)$day['wind_max'] : null;
+    $prob = isset($day['rain_prob']) && is_numeric($day['rain_prob']) ? (float)$day['rain_prob'] : null;
+    $mm = isset($day['rain_mm']) && is_numeric($day['rain_mm']) ? (float)$day['rain_mm'] : null;
+    if ($wind !== null && $wind > (float)($thr['wind'] ?? 15)) {
+        return ['tone' => 'bad', 'line' => vayuma_td_tr('td_pv_spray_hold_wind', $lang, (int)round($wind))];
+    }
+    if (($prob !== null && $prob >= (int)($thr['rain'] ?? 60)) || ($mm !== null && $mm >= 10)) {
+        if ($prob === null) return ['tone' => 'caution', 'line' => vayuma_td_tr('td_pv_spray_unknown', $lang)];
+        return ['tone' => 'bad', 'line' => vayuma_td_tr('td_pv_spray_hold_rain', $lang, (int)round($prob))];
+    }
+    if ($wind !== null && ($prob === null || $prob < 40) && ($mm === null || $mm < 2)) {
+        return ['tone' => 'good', 'line' => vayuma_td_tr('td_pv_spray_window', $lang)];
+    }
+    return ['tone' => 'info', 'line' => vayuma_td_tr('td_pv_spray_unknown', $lang)];
+}
+
+/**
+ * Slim forecast for the browser day preview: date + numbers + condition per
+ * strip day (no coordinates, no guidance text). Keyed by YYYY-MM-DD.
+ */
+function vayuma_td_forecast_client(array $days): array
+{
+    $out = [];
+    foreach (array_slice(array_values($days), 0, VAYUMA_TD_STRIP_DAYS) as $day) {
+        if (!is_array($day) || !vayuma_td_valid_date($day['date'] ?? null)) continue;
+        $num = static fn($v): ?float => is_numeric($v) ? (float)$v : null;
+        $out[(string)$day['date']] = [
+            'date' => (string)$day['date'],
+            't_max' => $num($day['t_max'] ?? null), 't_min' => $num($day['t_min'] ?? null),
+            'rain_prob' => $num($day['rain_prob'] ?? null), 'rain_mm' => $num($day['rain_mm'] ?? null),
+            'wind_max' => $num($day['wind_max'] ?? null),
+            'condition' => (string)($day['condition'] ?? 'unknown'),
+        ];
+    }
+    return $out;
+}
+
+/**
+ * The glass day-preview panel under the strip: selected day's weather stat
+ * pills, one-line spray verdict, and that day's scheduled items. $options:
+ * today_open (int: open checklist items below, for today's rest-day rule),
+ * humidity (float|null: current humidity, today only).
+ */
+function vayuma_td_preview(array $s, string $date, array $options = []): string
+{
+    $lang = $s['lang'];
+    $h = 'vayuma_td_h';
+    $today = $s['today'];
+    $label = $date === $today
+        ? vayuma_td_tr('td_today', $lang) . ' · ' . vayuma_td_date_label($date, $lang, true)
+        : vayuma_td_date_label($date, $lang, true);
+    $day = null;
+    foreach ((array)($s['weather']['wx']['days'] ?? []) as $d) {
+        if (is_array($d) && (string)($d['date'] ?? '') === $date) {
+            $day = $d;
+            break;
+        }
+    }
+    $num = static fn($v, int $d = 0): string => vayuma_aip_num($v, $d);
+    $thr = $s['weather']['thresholds'] ?? ['wind' => 15, 'rain' => 60];
+
+    $html = '<div class="td-preview td-glass" data-td-preview data-td-preview-date="' . $h($date) . '" aria-live="polite">';
+    $html .= '<div class="td-preview__head"><h3 class="td-preview__title">' . $h($label) . '</h3>'
+        . '<a class="td-preview__open" href="calendar.php?view=day&amp;date=' . $h($date) . '">' . $h(vayuma_td_tr('td_pv_open', $lang)) . '</a></div>';
+
+    if ($day) {
+        $verdict = vayuma_td_spray_note($day, $thr, $lang);
+        $hum = $options['humidity'] ?? null;
+        $html .= '<div class="td-preview__stats tnum">'
+            . '<span class="td-stat-pill td-glass--soft">' . vayuma_td_icon('thermo', 14) . '<span class="td-stat-pill__body"><small>' . $h(vayuma_td_tr('td_pv_range', $lang)) . '</small><b>' . $h($num($day['t_max'] ?? null) . '° / ' . $num($day['t_min'] ?? null) . '°') . '</b></span></span>'
+            . '<span class="td-stat-pill td-glass--soft">' . vayuma_td_icon('drop', 14) . '<span class="td-stat-pill__body"><small>' . $h(vayuma_td_tr('td_wx_rain', $lang)) . '</small><b>' . $h($num($day['rain_prob'] ?? null) . '% · ' . $num($day['rain_mm'] ?? null, 1) . ' mm') . '</b></span></span>'
+            . '<span class="td-stat-pill td-glass--soft">' . vayuma_td_icon('wind', 14) . '<span class="td-stat-pill__body"><small>' . $h(vayuma_td_tr('td_wx_wind', $lang)) . '</small><b>' . $h($num($day['wind_max'] ?? null) . ' km/h') . '</b></span></span>'
+            . '<span class="td-stat-pill td-glass--soft">' . vayuma_td_icon('humidity', 14) . '<span class="td-stat-pill__body"><small>' . $h(vayuma_td_tr('td_wx_humidity', $lang)) . '</small><b>' . $h($hum !== null ? $num($hum) . '%' : '—') . '</b></span></span>'
+            . '</div>';
+        $html .= '<p class="td-preview__spray is-' . $h($verdict['tone']) . '">' . vayuma_td_icon('spray', 15) . '<span>' . $h($verdict['line']) . '</span></p>';
+    } else {
+        $html .= '<p class="td-preview__empty">' . $h(vayuma_td_tr('td_pv_no_wx', $lang)) . '</p>';
+    }
+
+    $events = [];
+    foreach ((array)($s['events'] ?? []) as $e) {
+        if (($e['date'] ?? '') === $date) $events[] = $e;
+    }
+    usort($events, static fn($a, $b) => [($a['time'] ?? '99:99'), ($a['id'] ?? 0)] <=> [($b['time'] ?? '99:99'), ($b['id'] ?? 0)]);
+    $farm = [];
+    foreach ((array)($s['farm'] ?? []) as $f) {
+        if (($f['date'] ?? '') === $date) $farm[] = $f;
+    }
+    $items = array_merge($events, $farm);
+    $todayOpen = max(0, (int)($options['today_open'] ?? 0));
+    if (!$items) {
+        // "Rest day" only when genuinely free: scheduled items AND (for today)
+        // the checklist below must both be clear.
+        if ($date !== $today || $todayOpen === 0) {
+            $html .= '<p class="td-preview__rest">' . $h(vayuma_td_tr('td_pv_rest', $lang)) . '</p>';
+        } else {
+            $html .= '<p class="td-preview__checklist">' . $h(vayuma_td_tr('td_pv_checklist', $lang, $todayOpen)) . '</p>';
+        }
+    } else {
+        $html .= '<p class="td-preview__tasks-h">' . $h(vayuma_td_tr('td_pv_tasks', $lang)) . '</p><ul class="td-preview__tasks">';
+        foreach (array_slice($items, 0, 4) as $item) {
+            $isEvent = isset($item['is_completed']) || array_key_exists('done', $item);
+            $title = (string)($item['title'] ?? '');
+            $meta = $isEvent ? (string)($item['time'] ?? '') : (string)($item['category'] ?? '');
+            $done = !empty($item['done']) || (($item['status'] ?? '') === 'completed');
+            $html .= '<li class="td-preview__task' . ($done ? ' is-done' : '') . '"><span class="td-preview__dot" aria-hidden="true"></span>'
+                . '<span class="td-preview__task-title">' . $h($title) . '</span>'
+                . ($meta !== '' ? '<span class="td-preview__task-meta tnum">' . $h($meta) . '</span>' : '') . '</li>';
+        }
+        $html .= '</ul>';
+        if (count($items) > 4) {
+            $html .= '<p class="td-preview__more"><a href="calendar.php?view=day&amp;date=' . $h($date) . '">' . $h(vayuma_td_tr('td_pv_more', $lang, count($items) - 4)) . '</a></p>';
+        }
+        if ($date === $today && $todayOpen > 0) {
+            $html .= '<p class="td-preview__checklist">' . $h(vayuma_td_tr('td_pv_checklist', $lang, $todayOpen)) . '</p>';
+        }
+    }
+    return $html . '</div>';
+}
+
+/**
  * Everything the dashboard needs, without any network wait: strip dates and
  * counts, events for the strip range, places, and cached/normals weather.
  */
@@ -1209,13 +1380,14 @@ function vayuma_td_hub_state($conn, int $userId, ?string $lang = null, array $op
     ];
 }
 
-/** The whole hub: date strip, weather widget and the two drawers. */
-function vayuma_td_render_hub(array $s): string
+/** The whole hub: Bento 2-column Row 2 (Today's Schedule & Tasks 6 cols | Weather & Spray Advisory 6 cols) + the two drawers. */
+function vayuma_td_render_hub(array $s, array $options = []): string
 {
     $lang = $s['lang'];
     $tr = static fn(string $k, ...$a): string => vayuma_td_h(vayuma_td_tr($k, $lang, ...$a));
     $names = vayuma_td_names($lang);
     $active = $s['weather']['location']['id'];
+    $scheduleHtml = (string)($options['schedule_html'] ?? '');
 
     $boot = [
         'today' => $s['today'], 'lang' => $lang,
@@ -1225,36 +1397,65 @@ function vayuma_td_render_hub(array $s): string
         'active' => $active, 'savedOk' => $s['locations']['saved_ok'], 'savedError' => $s['locations']['saved_error'],
         'maxLocations' => VAYUMA_TD_MAX_LOCATIONS, 'categories' => VAYUMA_TD_CATEGORIES,
         'names' => $names, 'i18n' => vayuma_td_client_strings($lang),
+        // Day preview: slim per-day numbers, spray limits, open checklist count.
+        'forecast' => vayuma_td_forecast_client($s['weather']['wx']['days'] ?? []),
+        'thresholds' => $s['weather']['thresholds'] ?? ['wind' => 15, 'rain' => 60, 'hot' => 32, 'cold' => 10],
+        'todayOpen' => max(0, (int)($options['today_open'] ?? 0)),
+        'humidity' => $s['weather']['wx']['current']['humidity_pct'] ?? null,
     ];
+    $previewTodayOpen = (int)$boot['todayOpen'];
+    $previewHumidity = is_numeric($boot['humidity']) ? (float)$boot['humidity'] : null;
 
-    $html = '<section class="td-hub" data-td-hub data-csrf="' . vayuma_td_h($s['csrf']) . '" aria-label="' . $tr('td_hub_label') . '">';
+    $html = '<section class="td-hub' . ($scheduleHtml !== '' ? ' td-hub--bento' : '') . '" data-td-hub data-csrf="' . vayuma_td_h($s['csrf']) . '" aria-label="' . $tr('td_hub_label') . '">';
 
-    // 1. Date strip.
+    if ($scheduleHtml !== '') {
+        $html .= '<div class="td-hub__bento-row"><div class="td-schedule-card td-glass" id="today-tasks">';
+    }
+
+    // 1. Date strip (7-day horizontal strip without list bullets/numbering).
     $html .= '<div class="td-strip"><div class="td-strip__head">'
-        . '<p class="td-strip__today"><span>' . $tr('td_today') . '</span> <strong>' . vayuma_td_h(vayuma_td_date_label($s['today'], $lang, true)) . '</strong></p>'
-        . '<button type="button" class="td-btn td-btn--ghost td-btn--sm" data-td-open-cal="' . vayuma_td_h($s['today']) . '">' . vayuma_td_icon('calendar', 16) . '<span>' . $tr('td_open_calendar') . '</span></button>'
-        . '</div><ol class="td-strip__days" aria-label="' . $tr('td_strip_label') . '">';
+        . '<div class="td-strip__title-group">'
+        . '<h2 class="td-strip__heading">' . vayuma_td_icon('calendar', 18) . '<span>' . vayuma_td_h($options['schedule_title'] ?? vayuma_td_tr('td_hub_label', $lang)) . '</span></h2>'
+        . '<p class="td-strip__today"><span>' . $tr('td_today') . ' ·</span> <strong>' . vayuma_td_h(vayuma_td_date_label($s['today'], $lang, true, true)) . '</strong></p>'
+        . '</div>'
+        . '<button type="button" class="td-btn td-btn--ghost td-btn--sm" data-td-open-cal="' . vayuma_td_h($s['today']) . '">' . vayuma_td_icon('calendar', 15) . '<span>' . $tr('td_open_calendar') . '</span></button>'
+        . '</div><div class="td-strip__days" role="list" aria-label="' . $tr('td_strip_label') . '">';
     foreach ($s['dates'] as $date) {
         $count = (int)($s['counts'][$date] ?? 0);
         $d = new DateTimeImmutable($date, new DateTimeZone(VAYUMA_TD_TZ));
         $isToday = $date === $s['today'];
         $aria = ($isToday ? vayuma_td_tr('td_today', $lang) . ', ' : '') . vayuma_td_date_label($date, $lang, true)
             . ($count ? ', ' . ($count === 1 ? vayuma_td_tr('td_events_one', $lang) : vayuma_td_tr('td_events_n', $lang, $count)) : '');
-        $html .= '<li><a class="td-date' . ($isToday ? ' is-today' : '') . ($date < $s['today'] ? ' is-past' : '') . '" href="calendar.php?view=day&amp;date=' . vayuma_td_h($date) . '" data-td-date="' . vayuma_td_h($date) . '"'
+        $html .= '<div class="td-strip__item" role="listitem"><a class="td-date' . ($isToday ? ' is-today is-selected' : '') . ($date < $s['today'] ? ' is-past' : '') . '" href="calendar.php?view=day&amp;date=' . vayuma_td_h($date) . '" data-td-date="' . vayuma_td_h($date) . '"'
             . ($isToday ? ' aria-current="date"' : '') . ' aria-label="' . vayuma_td_h($aria) . '">'
             . '<span class="td-date__dow">' . vayuma_td_h($names['dow'][(int)$d->format('N') - 1]) . '</span>'
             . '<span class="td-date__num tnum">' . $d->format('j') . '</span>'
-            . '<span class="td-date__dots" data-td-dots>' . str_repeat('<i></i>', min(3, $count)) . '</span></a></li>';
+            . '<span class="td-date__dots" data-td-dots>' . str_repeat('<i></i>', min(3, $count)) . '</span></a></div>';
     }
-    $html .= '</ol></div>';
+    $html .= '</div></div>';
 
-    // 2. Weather widget: place chips + body.
-    $html .= '<div class="td-wx"><div class="td-wx__head"><h2 class="td-wx__title">' . vayuma_td_icon('partly_cloudy', 18) . '<span>' . $tr('td_wx_title') . '</span></h2>'
-        . '<button type="button" class="td-btn td-btn--ghost td-btn--sm" data-td-loc-manage aria-label="' . $tr('td_loc_manage') . '">' . vayuma_td_icon('gear', 16) . '<span class="td-hide-xs">' . $tr('td_loc_manage') . '</span></button></div>'
+    // 1b. Glass day preview: selected day's weather, spray verdict, tasks.
+    $html .= vayuma_td_preview($s, $s['today'], ['today_open' => $previewTodayOpen, 'humidity' => $previewHumidity]);
+
+    if ($scheduleHtml !== '') {
+        $html .= '<div class="td-schedule-card__tasks">' . $scheduleHtml . '</div></div>';
+    }
+
+    // 2. Weather & Spray Advisory widget: unified header bar (title + compact location chips + icon-only refresh + manage) + body.
+    $html .= '<div class="td-wx td-glass"><div class="td-wx__head"><h2 class="td-wx__title">' . vayuma_td_icon('partly_cloudy', 18) . '<span>' . $tr('td_wx_title') . '</span></h2>'
+        . '<div class="td-wx__toolbar">'
         . '<div class="td-locs" role="group" aria-label="' . $tr('td_wx_locations') . '" data-td-locs>';
     foreach ($s['locations']['items'] as $loc) $html .= vayuma_td_render_chip($loc, $loc['id'] === $active, $lang);
-    $html .= '<button type="button" class="td-loc td-loc--add" data-td-loc-add>' . vayuma_td_icon('plus', 16) . '<span>' . $tr('td_loc_add') . '</span></button></div>'
+    $html .= '<button type="button" class="td-loc td-loc--add" data-td-loc-add>' . vayuma_td_icon('plus', 14) . '<span>' . $tr('td_loc_add') . '</span></button></div>'
+        . '<div class="td-wx__actions">'
+        . '<button type="button" class="td-icon-btn td-wx__icon-action" data-td-refresh title="' . $tr('td_wx_refresh') . '" aria-label="' . $tr('td_wx_refresh') . '">' . vayuma_td_icon('refresh', 15) . '</button>'
+        . '<button type="button" class="td-icon-btn td-wx__icon-action" data-td-loc-manage title="' . $tr('td_loc_manage') . '" aria-label="' . $tr('td_loc_manage') . '">' . vayuma_td_icon('gear', 15) . '</button>'
+        . '</div></div></div>'
         . '<div class="td-wx__body" data-td-wx-body aria-live="polite" aria-busy="false">' . vayuma_td_render_weather($s['weather']) . '</div></div>';
+
+    if ($scheduleHtml !== '') {
+        $html .= '</div>';
+    }
 
     // 3. Calendar drawer.
     $catOptions = '';

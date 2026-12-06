@@ -82,9 +82,6 @@ const PUBLIC_FILES = new Map([
   ['assets/fonts/plus-jakarta-sans-latin-800-normal.woff2', 'font/woff2'],
   ['assets/fonts/jetbrains-mono-latin-500-normal.woff2', 'font/woff2'],
   ['assets/images/agro/botanical.svg', 'image/svg+xml'],
-  // Farmer agro-weather & crop calendar module.
-  ['assets/css/farmer-agro.css', 'text/css'],
-  ['assets/js/farmer-agro.js', 'javascript'],
   ['assets/images/agro/hero-highland-weather.webp', 'image/webp'],
   ['assets/images/agro/hero-highland-weather.jpg', 'image/jpeg'],
   ['assets/images/agro/crop-banana.webp', 'image/webp'],
@@ -94,7 +91,17 @@ const PUBLIC_FILES = new Map([
   ['assets/images/agro/crop-maize.webp', 'image/webp'],
   ['assets/images/agro/crop-potato.webp', 'image/webp'],
   ['assets/images/agro/crop-tea.webp', 'image/webp'],
-  ['assets/images/agro/crop-tomato.webp', 'image/webp']
+  ['assets/images/agro/crop-tomato.webp', 'image/webp'],
+  // Weather Intelligence, Smart Calendar & Subscription static public assets.
+  ['assets/css/components-weather.css', 'text/css'],
+  ['assets/css/components-smart-calendar.css', 'text/css'],
+  ['assets/css/components-subscribe.css', 'text/css'],
+  ['assets/js/vayuma-offline-store.js', 'javascript'],
+  ['assets/js/weather-intelligence.js', 'javascript'],
+  ['assets/js/smart-calendar.js', 'javascript'],
+  ['assets/vendor/fullcalendar.global.min.js', 'javascript'],
+  ['assets/vendor/chart.umd.min.js', 'javascript'],
+  ['assets/vendor/lucide.min.js', 'javascript']
 ].map(([path, type]) => [new URL(path, ROOT).pathname, type]));
 
 self.addEventListener('install', event => {

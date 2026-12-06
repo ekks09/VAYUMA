@@ -34,7 +34,7 @@ const roles = {farmer:'farmer_dashboard.php',buyer:'buyer_dashboard.php',consume
         }
         if (role==='buyer') assert.ok(await page.$('.va-main--content h2#buyer-recent-orders'), 'recent orders outside content');
         if (role==='farmer') for(const href of ['climate.php','farming_score.php','crop_opportunities.php']) assert.ok(await page.$(`section[aria-labelledby="farm-insights-title"] a[href="${href}"]`),`missing ${href} insight`);
-        assert.ok(await page.$('aside .va-language-selector'), 'language selector is not in the sidebar');
+        assert.ok(await page.$('.va-topbar .va-language-selector, aside .va-language-selector'), 'language selector is missing from topbar/sidebar');
         assert.equal(await page.$eval('.vy-user-menu a[href^="profile.php"]',e=>e.getAttribute('href')), `profile.php?return_to=${dashboard}`);
         await page.click('.vy-user-menu__trigger');
         assert.equal(await page.$eval('.vy-user-menu',e=>e.open),true);

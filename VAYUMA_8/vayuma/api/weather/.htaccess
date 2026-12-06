@@ -1,0 +1,11 @@
+# Only explicitly allowlisted Weather endpoints are exposed in api/weather/.
+# `_json_bootstrap.php` and any unlisted file remain denied via api/.htaccess.
+<FilesMatch "^(current|forecast|refresh)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

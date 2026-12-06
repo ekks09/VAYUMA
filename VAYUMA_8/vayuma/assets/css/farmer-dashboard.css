@@ -93,11 +93,26 @@
 .fd-cats__dot { width: 10px; height: 10px; border-radius: 999px; flex: none; }
 .fd-cats__n { flex-shrink: 0; white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; opacity: .8; }
 
-/* VAYUMA TRIX AI Support */
-.fd-ai p { margin: 0; font-size: .875rem; line-height: 1.45; color: var(--fd-text-2); }
+/* VAYUMA TRIX AI Support — compact status card (primary AI launch lives in the
+   sidebar/bottom nav and the floating .vayuma-ai-fab button). */
+.fd-ai { padding: 14px 16px; gap: 8px; background: var(--fd-sunken); }
+.fd-ai h2 { font-size: .95rem; }
+.fd-ai p { margin: 0; font-size: .8125rem; line-height: 1.45; color: var(--fd-text-2); }
 .fd-ai .va-btn { justify-self: start; }
+.fd-ai.is-on [data-fd-ai-launch] { display: none; }
 .fd-ai__off { color: var(--fd-gold) !important; font-weight: 700; }
 .fd-ai__note { font-size: .75rem !important; color: var(--fd-muted) !important; }
+
+/* Header greeting + single verification badge alignment */
+.fw-header--title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fw-header--title .fw-greet { margin: 0; }
+.fw-header--title .vy-trust-badge { margin: 0; }
+
+/* Primary vs secondary action hierarchy: Farm Setup Progress stands out as the
+   primary onboarding CTA, while Next Steps & Objectives stay calm & scannable. */
+.fd-setup { border-color: rgba(16, 185, 129, .28); box-shadow: 0 10px 28px -18px rgba(16, 185, 129, .35); }
+.fd-dash .vy-ns { padding: 14px 16px; margin-bottom: 16px; }
+.fd-dash .va-objective-add { margin-bottom: 18px; }
 
 /* ---------------------------------------------------------------------------
    Workspace layout. The dashboard content pane is a size container, so the
@@ -222,4 +237,483 @@
   border-radius: 50%;
   flex: none;
   background: currentColor;
+}
+
+/* ==========================================================================
+   VAYUMA TRIX — "Emerald Obsidian" AgriTech Bento Dashboard.
+   This stylesheet loads only on farmer_dashboard.php, so every rule below is
+   page-scoped by load order (later in the cascade than the shared shell).
+   Markup: farmer_dashboard.php, lib/farmer_dashboard.php, lib/today_hub.php.
+   --------------------------------------------------------------------------
+   1. Design tokens   2. Shell (topbar/sidebar)   3. Bento grid   4. Cards
+   5. Schedule/enterprises/market/quick/tools   6. Footer   7. Responsive
+   ========================================================================== */
+
+/* ---- 1. Design tokens ---- */
+:root {
+  --bg-canvas: #080C0A;
+  --bg-sidebar: #0C120F;
+  --bg-surface: #111915;
+  --bg-surface-elevated: #17221C;
+  --bg-surface-glass: rgba(17, 25, 21, 0.82);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-accent: rgba(16, 185, 129, 0.4);
+  --text-primary: #F2F7F4;
+  --text-secondary: #9CAFA5;
+  --text-muted: #647A6E;
+  --accent-primary: #10B981;
+  --accent-hover: #059669;
+  --accent-lime: #84CC16;
+  --semantic-success: #22C55E;
+  --semantic-warning: #F59E0B;
+  --semantic-danger: #EF4444;
+  --semantic-info: #38BDF8;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-pill: 9999px;
+  --shadow-card: 0 12px 32px -16px rgba(0, 0, 0, 0.55);
+  --space-grid: 24px;
+}
+
+/* Tabular numerals on every numeric surface: metrics, dates, temperatures. */
+.tnum, .vy-pill, .td-stat-pill b, .va-objective__pct, .vy-obj-count,
+.fd-setup__count, .fd-progress__pct, .vy-nav-trial-pill, .vy-plan__basis,
+time, .vy-mk-kpi strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Zero horizontal overflow: the page never scrolls sideways (375px–1440px+). */
+.fd-bento-page { overflow-x: clip; background: var(--bg-canvas); }
+.fd-bento-page img { max-width: 100%; }
+.fd-bento-page .va-main--content { padding-bottom: max(96px, env(safe-area-inset-bottom)); }
+
+/* ---- 2. Unified shell: sticky 64px blurred topbar, 248px grouped sidebar -- */
+.va-topbar {
+  min-height: 64px;
+  background: var(--bg-surface-glass);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+/* Active farm context pill: <Farm Name> · <County>. */
+.va-topbar--context {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 34vw;
+  padding: 6px 12px; border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);
+  font-size: .8125rem; font-weight: 700; color: var(--text-secondary);
+}
+.va-topbar--context-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--accent-primary); }
+.va-topbar--context-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* User Profile Pill: avatar + name + single role tag. */
+.vy-user-menu--pill .vy-user-menu__trigger { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+.vy-user-menu--pill .vy-user-menu__trigger::-webkit-details-marker { display: none; }
+.vy-user-menu__meta { display: grid; gap: 1px; min-width: 0; line-height: 1.15; text-align: left; }
+.vy-user-menu__name { font-size: .8125rem; font-weight: 800; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 18ch; }
+.vy-user-menu__pill-role {
+  justify-self: start; font-size: .625rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--accent-primary); border: 1px solid var(--border-accent); border-radius: var(--radius-pill);
+  padding: 1px 8px; background: rgba(16, 185, 129, .1); white-space: nowrap;
+}
+@media (min-width: 1024px) {
+  .va-simple-dashboard-grid { grid-template-columns: 248px minmax(0, 1fr); }
+  .va-simple-dashboard-grid > .va-sidebar {
+    position: sticky; top: 64px; height: calc(100dvh - 64px);
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+}
+.va-simple-dashboard-grid > .va-sidebar { background: var(--bg-sidebar); border-right: 1px solid var(--border-subtle); box-shadow: none; }
+.va-sidebar--logo { border-bottom-color: var(--border-subtle); }
+.va-sidebar--logo strong, .va-sidebar--logo small, .va-sidebar--logo a { color: var(--text-primary); }
+.va-sidebar--group { display: grid; gap: 2px; padding: 10px 10px 4px; }
+.va-sidebar--group-title {
+  margin: 4px 4px 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.va-sidebar--nav a.va-nav-item { min-height: 36px; padding: 6px 12px; margin: 1px 0; border-radius: var(--radius-control); color: var(--text-secondary); font-size: .875rem; font-weight: 600; }
+.va-sidebar--nav a.va-nav-item:hover { background: rgba(255, 255, 255, .06); color: var(--text-primary); }
+.va-simple-dashboard-grid .va-sidebar--nav a.va-nav-item--active,
+.va-simple-dashboard-grid .va-sidebar--nav a[aria-current="page"] {
+  background: rgba(16, 185, 129, .12); color: var(--text-primary); font-weight: 800;
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+.va-sidebar--nav a.va-nav-item svg { color: var(--text-muted); }
+.va-sidebar--nav a.va-nav-item--active svg, .va-sidebar--nav a[aria-current="page"] svg { color: var(--accent-primary); }
+.va-sidebar--bottom { margin-top: auto; padding: 12px; border-top: 1px solid var(--border-subtle); display: grid; gap: 8px; }
+.va-sidebar--bottom .va-logout-item { min-height: 36px; display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: .875rem; font-weight: 700; text-decoration: none; border-radius: var(--radius-control); padding: 6px 10px; }
+.va-sidebar--bottom .va-logout-item:hover { background: rgba(255, 255, 255, .06); color: var(--text-primary); }
+/* Slide-over drawer + bottom nav below 1024px (drawer mechanics are global). */
+@media (max-width: 1023px) {
+  .va-simple-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .va-simple-dashboard-grid > .va-sidebar {
+    position: fixed; top: 0; bottom: 0; left: 0; height: 100dvh;
+    width: min(280px, 86vw); max-width: 86vw; overflow-y: auto;
+    z-index: calc(var(--va-z-modal, 1000) + 1); transform: translateX(-110%);
+    transition: transform .2s ease; padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  .va-simple-dashboard-grid > .va-sidebar--open { transform: translateX(0); }
+  .va-topbar .va-mobile-menu-btn { display: inline-flex; }
+  .va-sidebar-overlay--active { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: var(--va-z-modal, 1000); }
+  .va-sidebar-open { overflow: hidden; }
+}
+
+/* ---- 3. Twelve-column 4-row Bento grid (gap 20px, max 1360px) ---- */
+.vy-bento-grid { display: grid; gap: var(--space-grid); max-width: 1360px; margin: 0 auto; min-width: 0; }
+.vy-bento-row { display: grid; gap: var(--space-grid); min-width: 0; }
+.vy-bento-row--7-5 { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.vy-bento-row--4-4-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vy-bento-row > *, .vy-bento-grid > * { min-width: 0; }
+/* The farm/setup pair participates directly in the Row 1 grid. */
+.vy-bento-row > .fd-farmpair { display: contents; }
+.vy-bento-row .fd-farmpair > .fd-card + .fd-card { margin-top: 0; }
+/* Bento gutters own the rhythm: cards inside the grid carry no outer margin. */
+.vy-bento-grid .fd-card, .vy-bento-grid .td-hub, .vy-bento-grid .fd-tools { margin-bottom: 0; }
+
+/* ---- 4. Bento cards, headers, CTAs, pills, feeds ---- */
+.vy-bento-card, .vy-bento-row > nav.fd-tools {
+  display: grid; gap: 14px; align-content: start; min-width: 0;
+  background: var(--bg-surface); border: 1px solid var(--border-subtle);
+  border-top-color: var(--border-strong); border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card); padding: 22px; color: var(--text-primary);
+}
+.vy-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.vy-card-header > div { flex: 1 1 0; min-width: 0; }
+.vy-card-title { margin: 0; font-size: 1.0625rem; font-weight: 800; letter-spacing: -.01em; color: var(--text-primary); overflow-wrap: anywhere; word-break: normal; }
+.vy-card-sub { margin: 4px 0 0; font-size: .8125rem; line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere; word-break: normal; }
+.vy-card-copy { margin: 0; font-size: .875rem; line-height: 1.55; color: var(--text-secondary); max-width: 65ch; overflow-wrap: anywhere; word-break: normal; }
+.vy-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.vy-text-cta { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: .8125rem; font-weight: 800; color: var(--accent-primary); text-decoration: none; white-space: nowrap; }
+.vy-text-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vy-pill {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap;
+  padding: 4px 12px; border-radius: var(--radius-pill); font-size: .75rem; font-weight: 800;
+  border: 1px solid var(--border-subtle); color: var(--text-secondary);
+}
+.vy-pill--emerald { background: rgba(16, 185, 129, .12); border-color: var(--border-accent); color: var(--accent-primary); }
+.vy-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-top: 6px; background: var(--text-muted); }
+.vy-dot--emerald { background: var(--accent-primary); }
+.vy-dot--amber { background: var(--semantic-warning); }
+.vy-dot--slate { background: #7C8B82; }
+.vy-clean-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.vy-clean-feed > li { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
+.vy-clean-feed > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.vy-clean-feed__body { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; font-size: .8125rem; line-height: 1.45; }
+.vy-clean-feed__body strong { color: var(--text-primary); overflow-wrap: anywhere; word-break: normal; }
+.vy-clean-feed__body span { color: var(--text-secondary); overflow-wrap: anywhere; word-break: normal; }
+.vy-clean-feed__action { justify-self: start; font-size: .75rem; font-weight: 700; color: var(--accent-primary); text-decoration: none; }
+.vy-clean-feed__action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vy-clean-feed time { flex: none; font-size: .75rem; color: var(--text-muted); white-space: nowrap; }
+.vy-clean-feed--horizontal { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; }
+.vy-clean-feed--horizontal > li { border-bottom: 0; padding: 4px 0; }
+/* Workspace greeting bar. */
+.vy-workspace-bar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin: 4px 0 20px; }
+.vy-workspace-bar__left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.vy-workspace-bar__title { margin: 0; font-size: clamp(1.25rem, 1.1rem + 1vw, 1.625rem); font-weight: 800; letter-spacing: -.02em; color: var(--text-primary); overflow-wrap: anywhere; word-break: normal; }
+.vy-workspace-bar__right { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+/* Empty + toast states. */
+.vy-empty-hero { gap: 10px; text-align: left; }
+.vy-empty-hero h3 { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--text-primary); }
+.vy-empty-hero p { margin: 0; max-width: 65ch; color: var(--text-secondary); font-size: .9375rem; line-height: 1.55; }
+.vy-empty-inline { display: grid; gap: 10px; justify-items: start; padding: 6px 0; }
+.vy-empty-inline p { margin: 0; color: var(--text-secondary); font-size: .875rem; }
+.vy-toast-banner {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px;
+  padding: 14px 18px; border-radius: var(--radius-card); margin-bottom: 16px;
+  background: rgba(16, 185, 129, .1); border: 1px solid var(--border-accent); color: var(--text-primary);
+}
+.vy-toast-banner strong { display: block; font-size: .9375rem; }
+.vy-toast-banner p { margin: 2px 0 0; font-size: .8125rem; color: var(--text-secondary); max-width: 65ch; }
+/* Dark form controls (farm switcher, objective form). */
+.vy-input {
+  min-height: 40px; max-width: 100%; padding: 8px 12px; border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);
+  color: var(--text-primary); font: inherit; font-size: .875rem; color-scheme: dark;
+}
+.vy-input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; border-color: var(--border-accent); }
+.vy-input--select { font-weight: 700; }
+/* Season objectives. */
+.vy-objectives-card, .vy-activity-card { align-content: start; }
+.vy-obj-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vy-obj-head .vy-card-title { font-size: 1.0625rem; }
+.vy-obj-count {
+  display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 8px;
+  border-radius: var(--radius-pill); background: rgba(16, 185, 129, .12);
+  border: 1px solid var(--border-accent); color: var(--accent-primary);
+  font-size: .8125rem; font-weight: 800;
+}
+.vy-obj-form { display: grid; gap: 12px; margin-top: 12px; }
+.vy-form-legend { margin: 0; font-size: .75rem; color: var(--text-muted); }
+.vy-field { display: grid; gap: 6px; min-width: 0; }
+.vy-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.vy-field__label { font-size: .8125rem; font-weight: 700; color: var(--text-secondary); }
+.vy-field__label small { font-weight: 500; color: var(--text-muted); }
+.vy-req { color: var(--semantic-danger); }
+.vy-obj-empty { padding: 4px 0 6px; }
+.vy-obj-empty p { max-width: 65ch; }
+.va-objective__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.va-objective__head strong { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; word-break: normal; color: var(--text-primary); }
+.va-objective__pct { flex: none; font-weight: 800; color: var(--accent-primary); }
+.va-objective__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.va-objective__progress-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vy-form-inline-label { font-size: .75rem; font-weight: 700; color: var(--text-secondary); }
+.vy-input--compact { min-height: 36px; width: 84px; padding: 6px 10px; }
+.va-objective-add__summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: .875rem; font-weight: 800; color: var(--accent-primary); border-radius: var(--radius-control); }
+.va-objective-add__summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vy-obj-form__submit { display: flex; justify-content: flex-start; }
+.vy-activity-strip { margin-top: 0; }
+@media (max-width: 560px) { .vy-field-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- 5. Farm hero title row (greeting + verified badge + actions) ---- */
+.vy-hero-greet { margin: 0 0 2px; font-size: .8125rem; font-weight: 600; color: var(--text-secondary, #9CAFA5); }
+.vy-hero-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.vy-hero-title-row .vy-trust-badge { margin: 0; }
+.vy-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+@media (max-width: 420px) {
+  .vy-hero-actions { width: 100%; }
+  .vy-hero-actions .va-btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---- 5a. Schedule body (bare timeline inside the hub schedule card) ---- */
+.fd-sched { display: grid; gap: 10px; min-width: 0; }
+.fd-sched__empty { display: grid; gap: 8px; justify-items: start; padding: 12px; border-radius: var(--radius-control); background: rgba(16, 185, 129, .07); border: 1px dashed var(--border-accent); }
+.fd-sched__empty p { margin: 0; font-size: .875rem; line-height: 1.5; color: var(--text-secondary); max-width: 65ch; }
+.fd-sched__plan-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: .8125rem; font-weight: 800; color: var(--accent-primary); text-decoration: none; }
+.fd-sched__plan-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- 5b. Active Crops & Enterprises ---- */
+.vy-ent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.vy-ent-card {
+  display: grid; gap: 10px; align-content: start; min-width: 0; padding: 14px;
+  border-radius: var(--radius-control); background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+.vy-ent-card.is-primary { border-color: var(--border-accent); }
+.vy-ent-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.vy-ent-card__title-wrap { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.vy-ent-card__icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: rgba(16, 185, 129, .12); color: var(--accent-primary); }
+.vy-ent-card__icon .va-icon { width: 20px; height: 20px; }
+.vy-ent-card__name { margin: 0; font-size: .9375rem; font-weight: 800; color: var(--text-primary); overflow-wrap: anywhere; word-break: normal; }
+.vy-ent-card__cat { font-size: .75rem; font-weight: 600; color: var(--text-muted); }
+.vy-ent-card__status { display: flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 600; min-width: 0; }
+.vy-ent-card__status .vy-dot { margin-top: 0; }
+.vy-ent-card__status.is-active { color: var(--text-primary); }
+.vy-ent-card__status.is-warn { color: var(--semantic-warning); }
+.vy-ent-card__status span:last-child { overflow-wrap: anywhere; word-break: normal; min-width: 0; }
+.vy-ent-card__foot { display: flex; }
+.vy-ent-card__link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: .8125rem; font-weight: 800; color: var(--accent-primary); text-decoration: none; }
+.vy-ent-card__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- 5c. Marketplace cell (shared summary cards, dark treatment) ---- */
+.fd-market .va-ws-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.fd-market .va-ws-card { background: var(--bg-surface-elevated); border-color: var(--border-subtle); color: var(--text-primary); }
+.fd-market .va-ws-card:hover { border-color: var(--border-accent); }
+.fd-market .va-ws-card--icon { background: rgba(16, 185, 129, .12); color: var(--accent-primary); }
+.fd-market .va-ws-card--body strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.fd-market .va-ws-card--label { color: var(--text-secondary); }
+.fd-market .va-ws-card--sub { color: var(--text-muted); }
+.fd-market .fd-cats { margin-top: 4px; }
+.fd-market .fd-cats__title { color: var(--text-secondary); }
+
+/* ---- 5d. Quick actions + farm tools tile grids ---- */
+.vy-qa-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.vy-qa-grid--2x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vy-qa-tile {
+  display: grid; gap: 8px; justify-items: center; align-content: center; text-align: center;
+  min-height: 88px; padding: 12px 8px; border-radius: var(--radius-control);
+  background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle);
+  color: var(--text-primary); text-decoration: none; font-size: .75rem; font-weight: 700; line-height: 1.3;
+}
+.vy-qa-tile:hover { border-color: var(--border-accent); }
+.vy-qa-tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.vy-qa-tile__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: rgba(16, 185, 129, .12); color: var(--accent-primary); }
+.vy-qa-tile__icon .va-icon { width: 20px; height: 20px; }
+.vy-qa-tile__label { overflow-wrap: anywhere; word-break: normal; }
+nav.fd-tools .vy-card-header { margin-bottom: 2px; }
+.vy-tools-note { margin: 0; font-size: .75rem; line-height: 1.5; color: var(--text-muted); max-width: 65ch; overflow-wrap: anywhere; word-break: normal; }
+
+/* ---- 6. Grounded footer ---- */
+.vy-dash-footer {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px;
+  max-width: 1360px; margin: 4px auto 0; padding: 16px 4px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.vy-dash-footer__copy { margin: 0; font-size: .75rem; color: var(--text-muted); }
+.vy-dash-footer__links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.vy-dash-footer__links a { font-size: .75rem; font-weight: 700; color: var(--text-secondary); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+.vy-dash-footer__links a:hover { color: var(--accent-primary); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- 7. Responsive: rows stack inside narrow panes, shell adapts ---- */
+@container fd-dash (max-width: 899px) {
+  .vy-bento-row--7-5, .vy-bento-row--4-4-4 { grid-template-columns: minmax(0, 1fr); }
+  .vy-clean-feed--horizontal { grid-template-columns: minmax(0, 1fr); }
+  .vy-clean-feed--horizontal > li { border-bottom: 1px solid var(--border-subtle); padding: 8px 0; }
+  .vy-clean-feed--horizontal > li:last-child { border-bottom: 0; }
+  .fd-market .va-ws-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container fd-dash (max-width: 560px) {
+  .vy-bento-card, .vy-bento-row > nav.fd-tools { padding: 16px; }
+  .vy-qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fd-market .va-ws-cards { grid-template-columns: minmax(0, 1fr); }
+  .vy-workspace-bar { align-items: stretch; flex-direction: column; }
+}
+@supports not (container-type: inline-size) {
+  @media (max-width: 1239px) {
+    .vy-bento-row--7-5, .vy-bento-row--4-4-4 { grid-template-columns: minmax(0, 1fr); }
+    .vy-clean-feed--horizontal { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .vy-qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fd-market .va-ws-cards { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+@media (max-width: 720px) {
+  .va-topbar--context { max-width: 44vw; }
+  .va-topbar--context-text { max-width: 22ch; }
+  .vy-user-menu__meta { display: none; }
+}
+@media (max-width: 420px) {
+  .vy-bento-grid { gap: 18px; }
+  .vy-bento-row { gap: 18px; }
+  .vy-bento-card, .vy-bento-row > nav.fd-tools { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vy-qa-tile, .vy-text-cta, .vy-ent-card__link, .fd-sched__plan-link { transition: none; }
+}
+
+/* ---- 8. Proactive farm intelligence: Check-out strip + Farm To-Dos ----
+   Markup: lib/farm_intelligence.php · Behaviour: assets/js/farm-intelligence.js
+   Scoped under #vy-intel-strip / #vy-intel. In-flow cards only (no fixed
+   elements, no z-index): the single AI launcher keeps its own layer. */
+#vy-intel-strip.vy-intel-strip, #vy-intel.vy-intel {
+  --intel-surface: var(--bg-surface, #111814);
+  --intel-raised: var(--bg-surface-elevated, #18221D);
+  --intel-sunken: var(--bg-surface-sunken, #0D130F);
+  --intel-emerald: var(--accent-emerald, #10B981);
+  --intel-emerald-soft: var(--accent-emerald-soft, rgba(16, 185, 129, .14));
+  --intel-gold: var(--accent-gold, #F59E0B);
+  --intel-text: var(--text-primary, #F3F6F4);
+  --intel-text-2: var(--text-secondary, #9CAFA4);
+  --intel-edge: var(--edge, rgba(255, 255, 255, .08));
+}
+#vy-intel-strip.vy-intel-strip {
+  display: grid; gap: 10px; min-width: 0;
+  margin: 0 0 24px; padding: 16px 18px;
+  background: var(--intel-surface);
+  border: 1px solid var(--intel-edge);
+  border-top-color: var(--edge-top, rgba(255, 255, 255, .16));
+  border-radius: var(--radius-outer, 22px);
+  color: var(--intel-text);
+}
+#vy-intel-strip .vy-intel-strip__head { display: flex; align-items: center; gap: 8px; }
+#vy-intel-strip .vy-intel-strip__icon { display: inline-flex; color: var(--intel-gold); }
+#vy-intel-strip .vy-intel-strip__title { margin: 0; font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.01em; }
+#vy-intel-strip .vy-intel-strip__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+#vy-intel-strip .vy-intel-strip__item {
+  position: relative; display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: var(--radius-inner, 14px);
+  background: var(--intel-raised); border: 1px solid var(--intel-edge);
+}
+#vy-intel-strip .vy-intel-strip__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+#vy-intel-strip .vy-intel-strip__body strong { font-size: 0.875rem; }
+#vy-intel-strip .vy-intel-strip__body span { font-size: 0.8125rem; line-height: 1.4; color: var(--intel-text-2); }
+#vy-intel-strip .vy-intel-strip__cta {
+  flex: 0 0 auto; font-size: 0.8125rem; font-weight: 700; white-space: nowrap;
+  color: var(--intel-emerald); text-decoration: none;
+  min-height: 40px; display: inline-flex; align-items: center;
+}
+#vy-intel-strip .vy-intel-strip__cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+#vy-intel-strip .vy-intel-strip__dismiss {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; margin: 0;
+  border-radius: var(--radius-pill, 999px); border: 1px solid transparent;
+  background: transparent; color: var(--intel-text-2); cursor: pointer;
+}
+#vy-intel-strip .vy-intel-strip__dismiss:hover { color: var(--intel-text); border-color: var(--intel-edge); }
+#vy-intel-strip .vy-intel-strip__dismiss:disabled { opacity: .55; cursor: default; }
+
+#vy-intel.vy-intel {
+  display: grid; gap: 10px; min-width: 0;
+  margin: 0 0 20px; padding: 16px;
+  background: var(--intel-surface);
+  border: 1px solid var(--intel-edge);
+  border-top-color: var(--edge-top, rgba(255, 255, 255, .16));
+  border-radius: var(--radius-outer, 22px);
+  color: var(--intel-text);
+}
+#vy-intel .vy-intel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#vy-intel .vy-intel__title-wrap { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+#vy-intel .vy-intel__icon { display: inline-flex; margin-top: 2px; color: var(--intel-emerald); }
+#vy-intel .vy-intel__head h3 { margin: 0; font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.01em; }
+#vy-intel .vy-intel__sub { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--intel-text-2); }
+#vy-intel .vy-intel__exp { display: inline-flex; gap: 4px; padding: 3px; border-radius: var(--radius-pill, 999px); background: var(--intel-sunken); border: 1px solid var(--intel-edge); }
+#vy-intel .vy-intel__exp-btn {
+  min-height: 32px; padding: 0 12px; margin: 0; border: 0; border-radius: var(--radius-pill, 999px);
+  background: transparent; color: var(--intel-text-2);
+  font: inherit; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+}
+#vy-intel .vy-intel__exp-btn.is-active { background: var(--intel-emerald-soft); color: var(--intel-emerald); }
+#vy-intel .vy-intel__exp-btn:disabled { opacity: .55; cursor: default; }
+#vy-intel .vy-intel__count { margin: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.75rem; color: var(--intel-text-2); }
+#vy-intel .vy-intel__status { margin: 0; font-size: 0.8125rem; color: var(--intel-gold); }
+#vy-intel .vy-intel__status:empty { display: none; }
+#vy-intel .vy-intel__rest, #vy-intel .vy-intel__note {
+  margin: 0; padding: 12px; border-radius: var(--radius-inner, 14px);
+  background: var(--intel-sunken); color: var(--intel-text-2); font-size: 0.875rem;
+}
+#vy-intel .vy-intel__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+#vy-intel .vy-intel__item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px; border-radius: var(--radius-inner, 14px);
+  background: var(--intel-raised); border: 1px solid var(--intel-edge);
+}
+#vy-intel .vy-intel__item.is-done { opacity: .62; }
+#vy-intel .vy-intel__item.is-done .vy-intel__title { text-decoration: line-through; text-decoration-thickness: 1px; }
+#vy-intel .vy-intel__item.is-snoozed { border-style: dashed; }
+#vy-intel .vy-intel__check {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; margin: 0;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--intel-edge); background: transparent;
+  color: transparent; cursor: pointer;
+  transition: transform var(--dur-tap, .12s) var(--ease-spring, ease), opacity var(--dur-tap, .12s) ease;
+}
+#vy-intel .vy-intel__check:active { transform: scale(.92); }
+#vy-intel .vy-intel__check:disabled { opacity: .55; cursor: default; }
+#vy-intel .vy-intel__item.is-done .vy-intel__check { background: var(--intel-emerald); border-color: var(--intel-emerald); color: #06231A; }
+#vy-intel .vy-intel__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+#vy-intel .vy-intel__badge {
+  justify-self: start; font-size: 0.6875rem; font-weight: 800; letter-spacing: .02em;
+  padding: 2px 8px; border-radius: var(--radius-pill, 999px);
+  background: var(--intel-emerald-soft); color: var(--intel-emerald);
+}
+#vy-intel .vy-intel__title { font-size: 0.9375rem; }
+#vy-intel .vy-intel__why { font-size: 0.75rem; color: var(--intel-gold); }
+#vy-intel .vy-intel__desc, #vy-intel .vy-intel__wx, #vy-intel .vy-intel__snoozed { font-size: 0.8125rem; line-height: 1.45; color: var(--intel-text-2); }
+#vy-intel .vy-intel__links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#vy-intel .vy-intel__link { font-size: 0.8125rem; font-weight: 700; color: var(--intel-emerald); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+#vy-intel .vy-intel__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+#vy-intel .vy-intel__snooze {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; padding: 0; margin: 0;
+  border-radius: var(--radius-pill, 999px); border: 1px solid transparent;
+  background: transparent; color: var(--intel-text-2); cursor: pointer;
+}
+#vy-intel .vy-intel__snooze:hover { color: var(--intel-text); border-color: var(--intel-edge); }
+#vy-intel .vy-intel__snooze:disabled { opacity: .55; cursor: default; }
+#vy-intel .vy-intel__explore { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--intel-edge); padding-top: 12px; }
+#vy-intel .vy-intel__explore-title { font-size: 0.8125rem; font-weight: 800; color: var(--intel-text-2); }
+#vy-intel .vy-intel__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#vy-intel .vy-intel__chip {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+  border-radius: var(--radius-pill, 999px); border: 1px solid var(--intel-edge);
+  background: var(--intel-raised); color: var(--intel-text);
+  font-size: 0.8125rem; font-weight: 700; text-decoration: none;
+}
+#vy-intel .vy-intel__chip:hover { border-color: var(--intel-emerald); color: var(--intel-emerald); }
+@media (max-width: 420px) {
+  #vy-intel-strip .vy-intel-strip__item { flex-wrap: wrap; }
+  #vy-intel-strip .vy-intel-strip__body { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #vy-intel .vy-intel__check, #vy-intel .vy-intel__chip, #vy-intel-strip .vy-intel-strip__cta { transition: none; }
 }

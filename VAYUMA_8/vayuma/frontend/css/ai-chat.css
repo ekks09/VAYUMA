@@ -77,7 +77,7 @@ body.vy-chat-viewport {
 
 /* ---------- Drawer + launcher (every other signed-in page) ---------- */
 .vayuma-ai-fab {
-  position: fixed; right: 18px; bottom: 24px; z-index:9999;
+  position: fixed; right: 24px; bottom: 24px; z-index:9999;
   /* Same rounded-square tile family as the brand mark and the icon set
      (was a circle holding a square icon). */
   width: 54px; height: 54px; padding: 0; display: grid; place-items: center;
@@ -104,6 +104,19 @@ body.vy-chat-viewport {
 }
 .vayuma-ai-fab:hover .vy-fab-tip, .vayuma-ai-fab:focus-visible .vy-fab-tip { opacity: 1; }
 body:has(.va-install-notice) .vayuma-ai-fab, body:has(.va-install-backdrop) .vayuma-ai-fab { visibility: hidden; }
+/* Today-hub sheets (calendar / weather places, z-index 1200) are modal: while one
+   is open the launcher drops beneath its backdrop instead of floating above it. */
+body:has(.td-sheet:not([hidden])) .vayuma-ai-fab { z-index: 1100; }
+/* Modal layers own the screen while open: the launcher drops beneath the
+   mobile dock's "More" sheet (backdrop 78 / panel 80) and the sidebar drawer
+   (overlay 1000 / panel 1001) instead of floating above them. */
+body:has(details.m-sheet[open]) .vayuma-ai-fab { z-index: 60; }
+body.va-sidebar-open .vayuma-ai-fab { z-index: 999; }
+@media (max-width: 767px) {
+  /* The full-width mobile dock (~62px tall, 10px off the bottom edge) owns
+     the bottom edge, so the launcher parks above it with a 12px gap. */
+  .vayuma-ai-fab { right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+}
 body:has(.va-install-backdrop) .va-install-backdrop { z-index: 10001; }
 body.vy-chat-open { overflow: hidden; }
 
@@ -158,8 +171,6 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 .vy-chat-model-pill[aria-expanded="true"] { background: var(--chat-composer); border-color: rgba(16, 185, 129, 0.4); }
 .vy-chat-model-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--chat-emerald); flex-shrink: 0; }
 .vy-chat-model-name { flex: none; }
-.vy-chat-model-sep { width: 3px; height: 3px; border-radius: 50%; background: var(--chat-text-muted); flex: none; }
-.vy-chat-model-crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--chat-text-muted); font-weight: 600; }
 .vy-chat-model-chevron { color: var(--chat-text-muted); margin-left: -2px; }
 .vy-chat-model-short { display: none; }
 @media (max-width: 479px) { .vy-chat-shell .vy-chat-model-full { display: none; } .vy-chat-shell .vy-chat-model-short { display: inline; } }
@@ -259,6 +270,8 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 .is-pending .vy-assistant-status {
   background: var(--chat-surface); border-color: var(--chat-border); border-radius: 14px;
   min-width: 0; max-width: calc(100% - 33px); padding: 5px 11px; gap: 0;
+  /* Two text lines + padding: cycling status lines never resize the pill. */
+  min-height: 40px;
 }
 .vy-assistant-status.is-collapsible { cursor: pointer; padding-left: 8px; }
 .vy-assistant-status.is-collapsible:hover { background: var(--chat-surface); border-color: var(--chat-border); }
@@ -488,32 +501,6 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 .vy-sheet-section { padding: 12px 0; border-top: 1px solid var(--chat-border); }
 .vy-sheet-section:first-child { border-top: 0; }
 .vy-sheet-section h3 { margin: 0 0 10px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--chat-text-muted); }
-.vy-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.vy-choice, .vy-chip-btn {
-  width: auto; height: 34px; margin: 0; padding: 0 14px; border-radius: 999px;
-  border: 1px solid var(--chat-border); background: var(--chat-surface); color: var(--chat-text);
-  font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
-  transition: transform 120ms var(--chat-ease), background-color 140ms ease, border-color 140ms ease;
-}
-.vy-choice:active, .vy-chip-btn:active { transform: scale(0.96); }
-.vy-choice[aria-pressed="true"] { background: var(--chat-emerald-soft); border-color: rgba(16, 185, 129, 0.55); color: #6EE7B7; }
-.vy-crop-form { display: flex; gap: 8px; margin-top: 10px; }
-#vy-crop-input, #vy-crop-input:focus {
-  flex: 1 1 auto; min-width: 0; width: auto; height: 38px; min-height: 38px; margin: 0; padding: 0 14px;
-  border-radius: 999px; border: 1px solid var(--chat-border); background: var(--chat-bg); color: var(--chat-text);
-  font: 400 16px/1 var(--chat-font); box-shadow: none; outline: none;
-}
-#vy-crop-input:focus { border-color: rgba(16, 185, 129, 0.55); }
-#vy-crop-input::placeholder { color: var(--chat-text-faint); opacity: 1; }
-.vy-chip-btn { height: 38px; background: var(--chat-composer); }
-#vy-chat-shell .vy-chip-btn, #vy-chat-shell .vy-chip-btn:hover {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0;
-  height: 38px; min-height: 38px; padding: 0 14px; border: 1px solid var(--chat-border); border-radius: 999px;
-  background: var(--chat-composer); color: var(--chat-text); box-shadow: none; transform: none;
-  font-size: 13px; font-weight: 600; line-height: 1;
-}
-#vy-chat-shell .vy-chip-btn:active { transform: scale(0.96); }
-#vy-chat-shell .vy-chip-btn:focus-visible { outline: 2px solid var(--chat-emerald); outline-offset: 2px; }
 .vy-segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--chat-bg); border: 1px solid var(--chat-border); }
 .vy-segment button {
   width: auto; height: 36px; margin: 0; padding: 0 8px; border: 0; border-radius: 10px; background: transparent;

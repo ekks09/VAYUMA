@@ -144,7 +144,7 @@ $late = (new DateTimeImmutable('2026-11-30 22:30', new DateTimeZone('UTC')))->se
 check('22:30 UTC on 30 Nov is already 1 Dec in Nairobi', $late->format('Y-m-d') === '2026-12-01');
 $strip = vayuma_td_strip_dates('2026-12-03'); // a Thursday
 check('strip starts on the Monday of the week', $strip[0] === '2026-11-30');
-check('strip covers two weeks', count($strip) === VAYUMA_TD_STRIP_DAYS && end($strip) === '2026-12-13');
+check('strip covers the current 7-day week', count($strip) === VAYUMA_TD_STRIP_DAYS && end($strip) === '2026-12-06');
 check('strip includes today', in_array('2026-12-03', $strip, true));
 check('Monday strip starts on itself', vayuma_td_strip_dates('2026-11-30')[0] === '2026-11-30');
 check('Sunday strip starts 6 days back', vayuma_td_strip_dates('2026-12-06')[0] === '2026-11-30');
@@ -291,7 +291,7 @@ $hubState = ['lang' => 'en', 'today' => '2026-12-03', 'now' => '2026-12-03 09:20
     'events_ok' => true, 'events_error' => null, 'farm' => [], 'counts' => ['2026-12-03' => 1],
     'locations' => $state['locations'], 'weather' => ['now' => '2026-12-03 09:20'] + $state, 'csrf' => 'tok"en'];
 $hub = vayuma_td_render_hub($hubState);
-check('strip renders 14 dates', preg_match_all('/class="td-date[ "]/', $hub) === 14);
+check('strip renders 7 dates', preg_match_all('/class="td-date[ "]/', $hub) === VAYUMA_TD_STRIP_DAYS);
 check('today highlighted with aria-current', (bool)preg_match('/class="td-date is-today"[^>]*data-td-date="2026-12-03" aria-current="date"/', $hub));
 check('each date links to the day view without JS', str_contains($hub, 'href="calendar.php?view=day&amp;date=2026-12-05"'));
 check('strip numbers are tabular', str_contains($hub, 'td-date__num tnum'));
@@ -315,6 +315,37 @@ foreach (['sw' => 'Ongeza tukio'] as $l => $needle) {
     $hh = vayuma_td_render_hub($hs);
     check("$l hub renders localised dates and labels", str_contains($hh, $needle) && str_contains($hh, 'Alhamisi, 3 Desemba') && !str_contains($hh, '>Add event<'));
 }
+
+echo "\n== Part G2: glass day widget (strip preview + spray verdict) ==\n";
+$windy = vayuma_td_spray_note(['wind_max' => 18, 'rain_prob' => 10, 'rain_mm' => 0], $thr, 'en');
+check('spray verdict: wind over the limit holds', $windy['tone'] === 'bad' && str_contains($windy['line'], 'wind 18 km/h'));
+$rainy = vayuma_td_spray_note(['wind_max' => 8, 'rain_prob' => 70, 'rain_mm' => 1], $thr, 'en');
+check('spray verdict: high rain chance holds', $rainy['tone'] === 'bad' && str_contains($rainy['line'], 'rain likely (70%)'));
+$calm = vayuma_td_spray_note(['wind_max' => 8, 'rain_prob' => 10, 'rain_mm' => 0], $thr, 'en');
+check('spray verdict: calm dry day opens a window', $calm['tone'] === 'good' && str_contains($calm['line'], 'Calm dry window'));
+$mmOnly = vayuma_td_spray_note(['wind_max' => 8, 'rain_mm' => 12], $thr, 'en');
+check('spray verdict: mm-only rain never invents a % reading', $mmOnly['tone'] === 'caution' && !str_contains($mmOnly['line'], '%'));
+$blind = vayuma_td_spray_note([], $thr, 'en');
+check('spray verdict: no readings stays unknown, never a window', $blind['tone'] === 'info');
+$pvToday = vayuma_td_preview($hubState, '2026-12-03', ['today_open' => 0, 'humidity' => 64]);
+check('preview renders pills, spray and that day\'s tasks', str_contains($pvToday, 'data-td-preview-date="2026-12-03"')
+    && str_contains($pvToday, '28° / 13°') && str_contains($pvToday, 'Spray beans') && str_contains($pvToday, '07:00')
+    && str_contains($pvToday, 'td-preview__spray') && str_contains($pvToday, 'calendar.php?view=day&amp;date=2026-12-03'));
+$emptyState = $hubState; $emptyState['events'] = []; $emptyState['farm'] = [];
+$pvBusy = vayuma_td_preview($emptyState, '2026-12-03', ['today_open' => 2]);
+check('today with open checklist items never says Rest day', str_contains($pvBusy, 'checklist items open below') && !str_contains($pvBusy, 'Rest day'));
+$pvFree = vayuma_td_preview($emptyState, '2026-12-04', ['today_open' => 2]);
+check('a free future day says Rest day', str_contains($pvFree, 'Rest day'));
+check('hub carries the glass cards + selected today + preview boot data', str_contains($hub, 'td-wx td-glass')
+    && str_contains($hub, 'td-date is-today is-selected') && str_contains($hub, 'data-td-preview')
+    && isset($bootJson['forecast']['2026-12-03']) && ($bootJson['thresholds']['wind'] ?? 0) == 15
+    && array_key_exists('todayOpen', $bootJson) && !isset($bootJson['forecast']['2026-12-08']));
+$pvNoWx = vayuma_td_preview($emptyState, '2026-12-08', ['today_open' => 0]);
+check('a day past the forecast says so honestly', str_contains($pvNoWx, 'No forecast for this day yet'));
+$bento = vayuma_td_render_hub($hubState, ['schedule_html' => '<p>tasks</p>', 'today_open' => 3]);
+check('bento schedule card is glass and previews inside it', str_contains($bento, 'td-schedule-card td-glass')
+    && (int)strpos($bento, 'data-td-preview') > (int)strpos($bento, 'td-schedule-card')
+    && (int)strpos($bento, 'data-td-preview') < (int)strpos($bento, 'td-schedule-card__tasks'));
 
 echo "\n== Part H: events CRUD + ownership (in-memory DB) ==\n";
 $db = new TdFakeConn();

@@ -1,13 +1,14 @@
 <?php
 // Navigation icons map to existing VAYUMA symbols; all destinations remain unchanged.
 $farmerIcons = [
-    'Overview'=>'dashboard', 'My Farms'=>'farm', 'Farm Calendar'=>'calendar-days', 'Crops & Enterprises'=>'maize',
-    'Farm Profile'=>'soil', 'Agricultural Services'=>'agricultural-services',
-    'Help & Support'=>'help', 'Profile & Settings'=>'profile',
+    'Overview'=>'dashboard', 'My Farms'=>'farm', 'Farm Calendar'=>'calendar-days', 'Crop Calendar'=>'calendar-days', 'Crops & Enterprises'=>'maize',
+    'Crop Health'=>'diseases', 'Farm Profile'=>'soil', 'Agricultural Services'=>'agricultural-services',
+    'Help & Support'=>'help', 'Profile & Settings'=>'profile', 'Subscription'=>'checkmark',
     'Climate Guidance'=>'weather', 'Soil Analysis'=>'soil',
-    'Farming Score'=>'target', 'Crop Opportunities'=>'crops', 'Crop Calendar'=>'education',
-    'Disease Helper'=>'diseases', 'Budget Planner'=>'money', 'Market Connect'=>'marketplace',
-    'Add Produce'=>'crops', 'My Produce'=>'crops', 'My Orders'=>'orders',
+    'Farming Score'=>'target', 'Crop Opportunities'=>'crops',
+    'Disease Helper'=>'diseases', 'Budget Planner'=>'money', 'Expenses'=>'money', 'Expenses & Ledger'=>'money',
+    'Government Schemes'=>'agricultural-services', 'Market Connect'=>'marketplace', 'Marketplace'=>'marketplace',
+    'Add Produce'=>'crops', 'List Produce'=>'crops', 'My Produce'=>'crops', 'My Orders'=>'orders',
     'Produce Requests'=>'orders', 'VAYUMA TRIX AI'=>'ai',
     'Weather'=>'weather', 'Notifications'=>'bell', 'AI Preferences'=>'ai',
 ];

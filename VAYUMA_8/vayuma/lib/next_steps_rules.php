@@ -135,9 +135,9 @@ function ns_rule_farmer(array $s, int $weatherViews, int $calendarViews, string 
             'key' => 'claim_trial', 'rank' => 5, 'tone' => 'urgent', 'urgent' => true,
             'title' => $lang === 'sw' ? 'Dai mwezi mmoja wa bure' : 'Claim your 1-month free plan',
             'detail' => $lang === 'sw'
-                ? 'KES 0 leo. Ufikiaji kamili kwa saa 30, badili kuwa KES [fee]/mwezi baada ya siku 30.'
+                ? 'KES 0 leo. Ufikiaji kamili kwa siku 30, kisha KES [fee]/mwezi baada ya siku 30.'
                 : 'KES 0 today. Full access for 30 days, then the standard monthly fee. Cancel anytime.',
-            'cta' => $lang === 'sw' ? 'Dai sasa' : 'Claim free plan',
+            'cta' => $lang === 'sw' ? 'Dai mwezi wa bure' : 'Claim free month',
             'url' => 'subscribe.php',
         ];
     } elseif ($status === 'trialing' && $trialEndsAt !== '') {

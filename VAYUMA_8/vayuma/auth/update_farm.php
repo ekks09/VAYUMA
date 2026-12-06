@@ -10,6 +10,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
+require_once __DIR__ . '/../includes/dashboard_sync.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../my_farms.php'); exit; }
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: ../login.php'); exit; }
@@ -203,6 +204,12 @@ try {
     vayuma_farm_activity_log($conn, $farmId, $userId, 'farm_location_updated', 'Farm location updated for ' . $farmName);
 
     if (!$conn->commit()) throw new RuntimeException('Save failed');
+    /* Dashboard sync: rebuild today's checklist from the saved farm (never fatal). */
+    try {
+        syncFarmerDashboardState($conn, $userId, $farmId);
+    } catch (Throwable $syncError) {
+        error_log('VAYUMA dashboard sync skipped.');
+    }
     unset($_SESSION['farm_edit_errors'], $_SESSION['farm_edit_old']);
     header('Location: ../farm.php?id=' . $farmId . '&saved=1');
     exit;

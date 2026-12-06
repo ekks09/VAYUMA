@@ -83,34 +83,6 @@ if ($action === 'feedback') {
     } catch (Throwable $fbError) { error_log('VAYUMA AI feedback storage unavailable.'); }
     respond(200,['success'=>true]);
 }
-if ($action === 'crop_options') {
-    /* Crop focus for the chat header: the member's own crops from active
-       farms only. Read-only, capped, and never fatal — without the farm
-       tables or a database the chat simply offers free-text crop focus. */
-    $cropOptions = [];
-    try {
-        $vayumaDbReadinessProbe = true;
-        require_once __DIR__ . '/config/db.php';
-        if (isset($conn) && $conn) {
-            $cropUser = (int)$_SESSION['user_id'];
-            $cropStmt = $conn->prepare('SELECT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? AND f.status = \'active\' ORDER BY fc.is_primary DESC, fc.id ASC LIMIT 40');
-            if ($cropStmt) {
-                $cropStmt->bind_param('i', $cropUser);
-                $cropStmt->execute();
-                $cropRows = $cropStmt->get_result();
-                while ($cropRow = $cropRows->fetch_assoc()) {
-                    $cropName = trim(preg_replace('/\s+/u', ' ', (string)($cropRow['crop_name'] ?? '')) ?? '');
-                    if ($cropName === '' || mb_strlen($cropName) > 60) continue;
-                    $cropKey = mb_strtolower($cropName);
-                    if (!isset($cropOptions[$cropKey])) $cropOptions[$cropKey] = $cropName;
-                    if (count($cropOptions) >= 12) break;
-                }
-                $cropStmt->close();
-            }
-        }
-    } catch (Throwable $cropError) { error_log('VAYUMA AI crop options unavailable.'); }
-    respond(200, ['success' => true, 'crops' => array_values($cropOptions)]);
-}
 if ($action !== 'chat') respond(400,['success'=>false,'error'=>'Invalid request.']);
 $now = time();
 $_SESSION['ai_requests'] = array_values(array_filter($_SESSION['ai_requests'] ?? [], static fn($t) => is_int($t) && $t > $now - 3600));
@@ -135,8 +107,8 @@ if (array_key_exists('external_consent', $data) && $data['external_consent'] !==
 if (!is_string($data['question'] ?? $data['message'] ?? null) || !is_string($data['language'] ?? $data['lang'] ?? 'en')) respond(400, ['success'=>false,'error'=>'Invalid request format.']);
 $question = trim($data['question'] ?? $data['message']);
 $language = (string)($data['language'] ?? $data['lang'] ?? 'en');
-$mode = $data['mode'] ?? 'general';
-if (!is_string($mode) || !in_array($mode, ['general','agri-pro'], true)) respond(400,['success'=>false,'error'=>'Invalid chat mode.']);
+/* Single general intelligence: the retired mode selector is ignored and
+   every request is answered as VAYUMA TRIX AI. */
 
 if ($language === 'sheng') $language = 'sw'; // retired option: read as Kiswahili
 if (!in_array($language, ['en', 'sw'], true)) {
@@ -319,7 +291,7 @@ if ($attachedImages || $attachedDocuments) {
     $contextUsed[] = 'Attached by you: ' . count($attachedImages) . ' photo(s), ' . count($attachedDocuments) . ' document(s)';
 }
 
-$payload = vayuma_nvidia_payload($model, $question, $language, $providerEvidence, $history, $sessionRole, $mode, count($attachedImages), count($attachedDocuments));
+$payload = vayuma_nvidia_payload($model, $question, $language, $providerEvidence, $history, $sessionRole, count($attachedImages), count($attachedDocuments));
 $payloadMessages = is_array($payload['messages'] ?? null) ? $payload['messages'] : [];
 $baseUserText = (string)(end($payloadMessages)['content'] ?? '');
 

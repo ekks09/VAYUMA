@@ -24,7 +24,7 @@ const tick=(ms=460)=>new Promise(r=>setTimeout(r,ms));
  // 1. Instantly: a narrated first step, an accessible status, no clock or tip yet.
  send('How do I improve my soil?');await tick(30);
  assert.equal(turn().getAttribute('aria-busy'),'true');
- assert.equal(label().textContent,'Connecting to TRIX AI');
+ assert.equal(label().textContent,'Uplinking to TRIX core…');
  assert.equal(turn().querySelector('.vy-loader-live').getAttribute('role'),'status');
  assert.equal(turn().querySelector('.vy-loader-clock').hidden,true);
  assert.equal(turn().querySelector('.vy-loader-tip').hidden,true);
@@ -32,33 +32,33 @@ const tick=(ms=460)=>new Promise(r=>setTimeout(r,ms));
 
  // 2. Steps advance and finished ones are ticked off (soil question adds the soil step).
  await advance(5000);
- assert.equal(label().textContent,'Looking at your soil records');
+ assert.equal(label().textContent,'Hygric-probing soil thresholds…');
  const done=[...turn().querySelectorAll('.vy-loader-trail li')].map(li=>li.textContent);
- assert.deepEqual(done,['Connecting to TRIX AI','Reading your farm profile','Checking your local weather']);
+ assert.deepEqual(done,['Uplinking to TRIX core…','Phenology-mapping your farm vectors…','Barometric-scanning & anemometric-gauging…']);
  assert.ok(turn().querySelector('.vy-loader-trail li svg'),'done steps carry a check icon');
  assert.match(turn().querySelector('.vy-loader-clock').textContent,/^[5-6]s$/);
  assert.equal(turn().querySelector('.vy-loader-clock').hidden,false);
 
  // 3. The trail stays short; a farming tip appears on longer waits.
  await advance(6000);
- assert.equal(label().textContent,'Writing your answer');
+ assert.equal(label().textContent,'Crystallizing your answer matrix…');
  assert.ok(turn().querySelectorAll('.vy-loader-trail li').length<=3,'only the newest steps stay visible');
  const tip=turn().querySelector('.vy-loader-tip');
  assert.equal(tip.hidden,false);assert.match(tip.textContent,/^While you wait/);
 
  // 4. Honest long-wait copy, never "done": still working, then the Stop hint.
  await advance(15000);
- assert.equal(label().textContent,'Still working on it');
+ assert.equal(label().textContent,'Synthesizing high-order matrices…');
  assert.match(turn().querySelector('.vy-loader-note').textContent,/Detailed answers/);
  await advance(35000);
- assert.equal(label().textContent,'Almost there');
+ assert.equal(label().textContent,'Vector-aligning final coordinates…');
  assert.match(turn().querySelector('.vy-loader-note').textContent,/tap Stop/);
  assert.match(turn().querySelector('.vy-loader-live').textContent,/tap Stop/,'the slow notice is announced');
  assert.match(turn().querySelector('.vy-loader-clock').textContent,/^1:0\d$/);
 
  // 5. Switching language mid-wait re-labels the loader.
  q('[data-lang="sw"]').click();await tick();
- assert.equal(label().textContent,'Karibu tayari');
+ assert.equal(label().textContent,'Kuweka kuratibu za mwisho…');
  assert.match(turn().querySelector('.vy-loader-note').textContent,/Simamisha/);
  assert.match(turn().querySelector('.vy-loader-tip').textContent,/^Ukisubiri/);
  q('[data-lang="en"]').click();await tick();

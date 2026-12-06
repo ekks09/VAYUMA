@@ -54,6 +54,7 @@ if (vayuma_lang_is_sw()) {
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="assets/css/style.css?v=register-2">
+    <link rel="stylesheet" href="assets/css/auth-premium.css?v=1">
 
 </head>
 

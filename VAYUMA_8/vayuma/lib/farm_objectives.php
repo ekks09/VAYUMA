@@ -92,7 +92,7 @@ function vayuma_objectives_render(mysqli $conn, int $userId, array $farms = []):
     }
     $objectives = vayuma_objectives_list($conn, $userId);
     $return = 'farmer_dashboard.php';
-    $html = '<div class="m-sec"><h2>Season objectives</h2></div><div class="va-objectives">';
+    $html = '<div class="vy-obj-head"><h2 class="vy-card-title">Season objectives</h2><span class="vy-obj-count tnum">' . count($objectives) . '</span></div><div class="va-objectives">';
     if (!$objectives) {
         $migrationNote = '';
         try {
@@ -100,55 +100,67 @@ function vayuma_objectives_render(mysqli $conn, int $userId, array $farms = []):
             if ($check === false) $migrationNote = ' <span class="va-text-xs va-text-muted">(Objectives storage is not applied yet on this server.)</span>';
             else $check->close();
         } catch (Throwable $ignored) { $migrationNote = ' <span class="va-text-xs va-text-muted">(Objectives storage is not applied yet on this server.)</span>'; }
-        $html .= '<p class="va-text-sm va-text-muted" style="margin:0;">No objectives yet. Set one thing you want to achieve on the farm this season — the tracker keeps it visible.' . $migrationNote . '</p>';
+        $html .= '<div class="vy-obj-empty"><p class="va-text-sm va-text-muted" style="margin:0;">No objectives yet. Set a harvest, acreage, or income goal for this season to track progress.' . $migrationNote . '</p></div>';
     }
     foreach ($objectives as $objective) {
         $progress = (int)$objective['progress'];
         $status = (string)$objective['status'];
         $done = $status === 'achieved';
+        $objId = (int)$objective['id'];
         $html .= '<div class="va-objective' . ($done ? ' va-objective--done' : '') . '">';
-        $html .= '<strong>' . h((string)$objective['title']) . '</strong>';
+        $html .= '<div class="va-objective__head"><strong>' . h((string)$objective['title']) . '</strong>';
         if ($status === 'achieved') $html .= ' <span class="fc-chip fc-status--completed">Achieved</span>';
-        if ($status === 'closed') $html .= ' <span class="fc-chip">Closed</span>';
+        elseif ($status === 'closed') $html .= ' <span class="fc-chip">Closed</span>';
+        else $html .= ' <span class="va-objective__pct tnum">' . $progress . '%</span>';
+        $html .= '</div>';
         if (!empty($objective['target_note'])) $html .= '<p class="va-text-sm va-text-muted" style="margin:4px 0 0;">' . h((string)$objective['target_note']) . '</p>';
         $meta = [];
         if (!empty($objective['farm_id']) && isset($farmNames[(int)$objective['farm_id']])) $meta[] = 'Farm: ' . h($farmNames[(int)$objective['farm_id']]);
         if (!empty($objective['due_date'])) $meta[] = 'Due ' . h((string)$objective['due_date']);
         $meta[] = $progress . '% reported by you';
-        $html .= '<p class="va-objective-meta">' . implode(' · ', $meta) . '</p>';
+        $html .= '<p class="va-objective-meta tnum">' . implode(' · ', $meta) . '</p>';
         if ($status === 'open') {
             $html .= '<div class="va-objective-bar"><span style="width:' . $progress . '%"></span></div>';
-            $html .= '<form method="post" action="auth/save_objective.php" style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">';
+            $html .= '<div class="va-objective__actions">';
+            $html .= '<form method="post" action="auth/save_objective.php" class="va-objective__progress-form">';
             $html .= vayuma_csrf_field();
-            $html .= '<input type="hidden" name="action" value="progress"><input type="hidden" name="objective_id" value="' . (int)$objective['id'] . '"><input type="hidden" name="return_to" value="' . h($return) . '">';
-            $html .= '<label class="va-text-sm">Progress <input type="number" name="progress" min="0" max="100" value="' . $progress . '" style="width:80px;"></label>';
+            $html .= '<input type="hidden" name="action" value="progress"><input type="hidden" name="objective_id" value="' . $objId . '"><input type="hidden" name="return_to" value="' . h($return) . '">';
+            $html .= '<label class="vy-form-inline-label" for="obj-progress-' . $objId . '">Progress (%)</label>';
+            $html .= '<input id="obj-progress-' . $objId . '" class="vy-input vy-input--compact tnum" type="number" name="progress" min="0" max="100" value="' . $progress . '">';
             $html .= '<button type="submit" class="va-btn va-btn--outline va-btn--sm">Update</button>';
             $html .= '</form>';
-            $html .= '<form method="post" action="auth/save_objective.php" style="margin-top:6px;">';
+            $html .= '<form method="post" action="auth/save_objective.php">';
             $html .= vayuma_csrf_field();
-            $html .= '<input type="hidden" name="action" value="achieve"><input type="hidden" name="objective_id" value="' . (int)$objective['id'] . '"><input type="hidden" name="return_to" value="' . h($return) . '">';
+            $html .= '<input type="hidden" name="action" value="achieve"><input type="hidden" name="objective_id" value="' . $objId . '"><input type="hidden" name="return_to" value="' . h($return) . '">';
             $html .= '<button type="submit" class="va-btn va-btn--primary va-btn--sm">Mark achieved</button>';
-            $html .= '</form>';
+            $html .= '</form></div>';
         }
         $html .= '</div>';
     }
-    $html .= '<details class="va-card va-card--p"><summary style="cursor:pointer;font-weight:700;color:#173D2A;">Set a new objective</summary>';
-    $html .= '<form method="post" action="auth/save_objective.php" style="display:grid;gap:10px;margin-top:10px;">';
+    $html .= '<details class="va-objective-add"' . (!$objectives ? ' open' : '') . '><summary class="va-objective-add__summary"><span>+ Set a new objective</span></summary>';
+    $html .= '<form method="post" action="auth/save_objective.php" class="vy-obj-form">';
     $html .= vayuma_csrf_field();
     $html .= '<input type="hidden" name="action" value="create"><input type="hidden" name="return_to" value="' . h($return) . '">';
-    $html .= '<label class="va-text-sm">Objective <input type="text" name="title" maxlength="160" required placeholder="e.g. Plant 2 acres of maize before the long rains"></label>';
-    $html .= '<label class="va-text-sm">What success looks like <input type="text" name="target_note" maxlength="300" placeholder="optional"></label>';
-    $html .= '<label class="va-text-sm">Target date <input type="date" name="due_date"></label>';
+    $html .= '<p class="vy-form-legend">Fields marked with <span aria-hidden="true">*</span> are required.</p>';
+    $html .= '<div class="vy-field"><label class="vy-field__label" for="vy-obj-title">Objective <span class="vy-req" aria-hidden="true">*</span></label>'
+        . '<input id="vy-obj-title" class="vy-input" type="text" name="title" maxlength="160" required placeholder="e.g. Harvest 25 bags of maize before February"></div>';
+    $html .= '<div class="vy-field-row">';
+    $html .= '<div class="vy-field"><label class="vy-field__label" for="vy-obj-target">Target / metric <small>(optional)</small></label>'
+        . '<input id="vy-obj-target" class="vy-input" type="text" name="target_note" maxlength="300" placeholder="e.g. 90 kg dry bags at <=13.5% moisture"></div>';
+    $html .= '<div class="vy-field"><label class="vy-field__label" for="vy-obj-due">Target date <small>(optional)</small></label>'
+        . '<input id="vy-obj-due" class="vy-input tnum" type="date" name="due_date"></div>';
+    $html .= '</div>';
     if (count($farmNames) > 1) {
-        $html .= '<label class="va-text-sm">Farm <select name="farm_id"><option value="">Whole farm operation</option>';
+        $html .= '<div class="vy-field"><label class="vy-field__label" for="vy-obj-farm">Farm <small>(optional)</small></label>'
+            . '<select id="vy-obj-farm" class="vy-input" name="farm_id"><option value="">Whole farm operation</option>';
         foreach ($farmNames as $farmIdKey => $farmNameValue) {
             $html .= '<option value="' . (int)$farmIdKey . '">' . h($farmNameValue) . '</option>';
         }
-        $html .= '</select></label>';
+        $html .= '</select></div>';
     } elseif (count($farmNames) === 1) {
         $html .= '<input type="hidden" name="farm_id" value="' . (int)array_key_first($farmNames) . '">';
     }
-    $html .= '<button type="submit" class="va-btn va-btn--primary va-btn--sm">Add objective</button></form></details>';
+    $html .= '<div class="vy-obj-form__submit"><button type="submit" class="va-btn va-btn--primary va-btn--sm">Add objective</button></div></form></details>';
     $html .= '</div>';
     return $html;
 }

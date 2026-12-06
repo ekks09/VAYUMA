@@ -1,27 +1,35 @@
 <?php
+declare(strict_types=1);
+
 /**
  * VAYUMA — Subscription & 1-Month Free Trial Onboarding (`subscribe.php`).
  *
- * High-conversion subscription discovery page wired directly to VAYUMA's
- * existing billing engine (claim_trial.php → subscription.php). No new
- * auth system, no parallel payment flow — the UI form posts to the
- * existing trial-claim endpoint which already guards paid plans,
- * trial_days, has_used_trial and idempotent conditional writes.
+ * High-conversion, frictionless Paystack / Stripe / Apollo-grade subscription
+ * discovery and 1-month free trial onboarding flow wired directly to VAYUMA's
+ * existing commercial billing engine (`claim_trial.php`, `subscription.php`,
+ * `lib/subscription_lib.php`, `lib/subscription_commercial.php`, and
+ * `includes/payment_gate.php`).
  *
- * Trial state machine (reused from lib/subscription_commercial.php):
- *   vayuma_trial_claimable()  — paid plan, trial_days > 0, not used,
- *                               not currently active, status != trialing.
- *   claim_trial.php           — sets status='trialing',
- *                               trial_ends_at = NOW() + 30 DAYS,
- *                               has_used_trial = 1, CSRF-protected POST.
- *
- * While status='trialing' a top pill shows "Free Trial: X days left".
+ * State Machine Contract:
+ *   - Eligible user (`vayuma_trial_claimable($subscription) === true`):
+ *       Shows `KES 0 due today`, exact `First 30 days FREE, then KES [EXACT_FEE]/month
+ *       starting [Date + 30 days]. Cancel anytime.`, 3-step visual timeline, and
+ *       `Claim 1-Month Free Plan` CSRF-protected POST button to `claim_trial.php`.
+ *   - Active trial (`status = 'trialing'`):
+ *       Shows prominent `Free Trial: X days left` countdown banner + workspace CTA.
+ *   - Trial already used (`has_used_trial = 1`) or active paid period:
+ *       Never shows the free-trial claim button; renders `Subscribe Now — KES [EXACT_FEE]/mo`
+ *       wired to VAYUMA's billing portal (`subscription.php` / `subscription_stkpush.php`).
  */
+
 session_start();
-header('Cache-Control: private, no-store');
+header('Cache-Control: private, no-store, max-age=0');
+
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/role_routes.php';
+require_once __DIR__ . '/includes/payment_gate.php';
 require_once __DIR__ . '/lib/subscription_lib.php';
 require_once __DIR__ . '/lib/subscription_commercial.php';
 
@@ -30,197 +38,401 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) 
     exit;
 }
 
+if (!function_exists('h')) {
+    function h(mixed $value): string
+    {
+        return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+    }
+}
+
 $userId = (int)$_SESSION['user_id'];
-$role = (string)($_SESSION['role'] ?? '');
+$role = (string)($_SESSION['role'] ?? 'farmer');
 $activePage = 'subscribe.php';
+$pageTitle = 'Subscription & Free Trial';
+
 $subscriptionError = (string)($_SESSION['subscription_error'] ?? '');
 unset($_SESSION['subscription_error']);
 
 $plan = null;
 $subscription = null;
 $trialClaimable = false;
-$trialDays = 0;
+$trialDays = 30;
 $trialEndsAt = null;
 $daysLeft = null;
 
 try {
     $subscription = ensure_user_subscription($conn, $userId, $role);
     $plan = subscription_plan_for_role($conn, $role, false);
-    if ($plan && ($plan['plan_type'] ?? '') === 'paid') {
-        $trialDays = vayuma_trial_days_for_plan($plan);
+    if ($plan !== null && ($plan['plan_type'] ?? '') === 'paid') {
+        $trialDays = max(1, vayuma_trial_days_for_plan($plan));
         $trialClaimable = vayuma_trial_claimable($subscription);
         if (($subscription['status'] ?? '') === 'trialing' && !empty($subscription['trial_ends_at'])) {
-            $trialEndsAt = $subscription['trial_ends_at'];
+            $trialEndsAt = (string)$subscription['trial_ends_at'];
             $daysLeft = max(0, (int)ceil((strtotime($trialEndsAt) - time()) / 86400));
         }
     }
 } catch (Throwable $e) {
-    error_log('VAYUMA subscribe page unavailable: ' . $e->getMessage());
-    $subscriptionError = t('subscription_temporarily_unavailable', 'Subscription page is temporarily unavailable. Please try again later.');
+    error_log('VAYUMA subscribe.php lookup error: ' . $e->getMessage());
+    $subscriptionError = 'Subscription plan details are temporarily unavailable. Please retry in a moment.';
 }
 
-if (!function_exists('h')) {
-    function h($value): string
-    {
-        return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-    }
-}
-$kes = number_format((float)($plan['monthly_price'] ?? 0), 2);
-$trialEndDate = $trialEndsAt ? date('j F Y', strtotime($trialEndsAt)) : '';
+$monthlyAmount = (float)($plan['monthly_price'] ?? ($subscription['monthly_price'] ?? 299.00));
+// Seasonal (4-month Kenya cropping season) exact fee: 4 months with 10% seasonal savings
+$seasonalAmount = round($monthlyAmount * 4 * 0.90, 2);
+
+$kesMonthlyFormatted = number_format($monthlyAmount, 2);
+$kesSeasonalFormatted = number_format($seasonalAmount, 2);
+
+$projectedBillingDate = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))
+    ->modify('+' . $trialDays . ' days')
+    ->format('j F Y');
+$activeTrialEndFormatted = $trialEndsAt !== null ? date('j F Y', strtotime($trialEndsAt)) : $projectedBillingDate;
+
+$dashboardRoute = vayuma_role_route($role, 'dashboard') ?: 'farmer_dashboard.php';
+$paymentLiveEnabled = vayuma_payment_processing_enabled();
+$stakeholderLabel = (string)($plan['stakeholder_name'] ?? ucwords(str_replace('_', ' ', $role)));
+
+$planFeatures = match ($role) {
+    'farmer' => [
+        'Hyper-local Open-Meteo Weather Intelligence & ET₀ water balance',
+        'Smart Drag-and-Drop Farm Calendar with recurring task series',
+        'Automated Spray-Drift, Leaching & Frost task conflict alerts',
+        'KALRO/FAO deterministic crop schedules & AI agronomic briefings',
+        'Direct Market Connect produce listings & verified buyer orders',
+        'Offline-capable PWA calendar queue with automatic sync',
+    ],
+    default => [
+        'Full access to your ' . $stakeholderLabel . ' workspace & analytics',
+        'Verified Market Connect produce discovery, orders & requests',
+        'Real-time demand signals & role-tailored AI advisory tools',
+        'In-app alerts, order tracking & downloadable billing receipts',
+    ],
+};
+
+$simpleShellOnly = true;
+$showSidebarMenu = ($role === 'farmer');
+$dashboardShell = false;
+$showNav = false;
+$mobileNav = true;
+
+require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<!DOCTYPE html>
-<html lang="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
-<head><?php require __DIR__ . '/includes/pwa.php'; ?>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title><?= h(t('subscribe_title', 'Subscription')) ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="assets/css/components-subscribe.css?v=subscribe-1">
-</head>
-<body class="va-page">
-  <a href="#va-main-content" class="va-skip-link">Skip to main content</a>
-  <?php require __DIR__ . '/dashboard_topbar.php'; ?>
+<link rel="stylesheet" href="assets/css/components-subscribe.css?v=subscribe-2">
+<script src="assets/vendor/lucide.min.js?v=0.469" defer></script>
 
-  <main class="va-page-main" id="va-main-content">
-    <div class="va-container">
+<main class="vs-shell" id="va-main-content">
+  <div class="vs-wrap">
 
-      <!-- ===== Hero value header ===== -->
-      <header class="vs-hero">
-        <div class="vs-hero__band">
-          <span class="vs-hero__badge"><?= h(t('subscribe_trial_badge', '30 days free')) ?></span>
-        </div>
-        <h1 class="vs-hero__title"><?= h(t('subscribe_title', 'Grow with VAYUMA')) ?></h1>
-        <p class="vs-hero__copy"><?= h(t('subscribe_copy', 'Weather intelligence, smart calendar, AI agronomic advice and marketplace tools — one plan for your farm.')) ?></p>
-        <div class="vs-hero__switch">
-          <label class="vs-cycle"><?= h(t('subscribe_monthly', 'Monthly')) ?>
-            <input type="radio" name="cycle" value="monthly" checked>
-            <span class="vs-cycle__mark"></span>
-          </label>
-          <label class="vs-cycle"><?= h(t('subscribe_seasonal', 'Seasonal')) ?>
-            <input type="radio" name="cycle" value="seasonal">
-            <span class="vs-cycle__mark"></span>
-          </label>
-        </div>
-      </header>
-
-      <!-- ===== Trial-remaining pill (while trialing) ===== -->
-      <?php if ($subscription && ($subscription['status'] ?? '') === 'trialing' && $daysLeft !== null): ?>
-        <div class="vs-trial-pill">
-          <span class="vs-trial-pill__dot"></span>
-          <strong><?= h(sprintf(t('subscribe_trial_left', 'Free trial: %1$d days left'), $daysLeft)) ?></strong>
-          <span><?= h(sprintf(t('subscribe_trial_ends', 'Standard billing of KES %1$s/month starts %2$s'), h($kes), h($trialEndDate))) ?></span>
-          <a class="vs-trial-pill__link" href="subscription.php"><?= h(t('manage', 'Manage plan')) ?></a>
-        </div>
-      <?php endif; ?>
-
-      <!-- ===== Error / notice banner ===== -->
-      <?php if ($subscriptionError): ?>
-        <div class="vs-notice vs-notice--error"><?= h($subscriptionError) ?></div>
-      <?php endif; ?>
-
-      <?php if ($plan): ?>
-        <!-- ===== Pricing card (high-contrast, exact KES fee) ===== -->
-        <section class="vs-card vs-card--pricing" aria-labelledby="pricing-title">
-          <div class="vs-card__head">
-            <h2 id="pricing-title" class="vs-card__title"><?= h(t('subscribe_plan', 'Your plan')) ?></h2>
-            <span class="vs-card__tier"><?= h(ucfirst(str_replace('_', ' ', $role))) ?></span>
-          </div>
-          <div class="vs-card__price">
-            <span class="vs-card__currency">KES</span>
-            <span class="vs-card__amount"><?= h($kes) ?></span>
-            <span class="vs-card__per">/ month</span>
-          </div>
-          <p class="vs-card__note"><?= h(t('subscribe_price_note', 'Billed every 30 days. Cancel anytime.')) ?></p>
-
-          <?php if ($trialClaimable && $trialDays > 0): ?>
-            <!-- ===== Free-trial offer (eligible) ===== -->
-            <div class="vs-trial-offer">
-              <span class="vs-trial-offer__tag"><?= h(t('subscribe_free_trial', 'Free trial')) ?></span>
-              <div class="vs-trial-offer__copy">
-                <strong><?= h(t('subscribe_zero_due', 'KES 0 due today')) ?></strong><br>
-                <span><?= h(sprintf(t('subscribe_free_copy', 'First 30 days FREE, then KES %1$s/month starting %2$s. Cancel anytime.'), h($kes), h($trialEndDate ?: t('subscribe_thirty_days', '30 days from now')))) ?></span>
-              </div>
-              <form method="post" action="claim_trial.php" class="vs-trial-form">
-                <?= vayuma_csrf_field() ?>
-                <button class="va-btn va-btn--primary va-btn--large" type="submit"><?= h(t('claim_free_plan', 'Claim 1-Month Free Plan')) ?></button>
-              </form>
-              <p class="vs-trial-offer__fine"><?= h(t('subscribe_trial_note', 'One-time trial per account. No payment details needed. You will be reminded before it ends.')) ?></p>
-            </div>
-
-            <!-- ===== 3-step trial timeline ===== -->
-            <div class="vs-timeline" aria-label="<?= h(t('subscribe_trial_timeline', 'Trial timeline')) ?>">
-              <div class="vs-step vs-step--done">
-                <span class="vs-step__badge">1</span>
-                <div>
-                  <strong><?= h(t('subscribe_step_today', 'Today')) ?></strong>
-                  <p><?= h(t('subscribe_step_today_copy', 'Full access to Weather, Calendar &amp; AI Advisory — KES 0.00')) ?></p>
-                </div>
-              </div>
-              <div class="vs-step vs-step--upcoming">
-                <span class="vs-step__badge">2</span>
-                <div>
-                  <strong><?= h(t('subscribe_step_day23', 'Day 23')) ?></strong>
-                  <p><?= h(t('subscribe_step_day23_copy', 'Reminder sent before your trial ends')) ?></p>
-                </div>
-              </div>
-              <div class="vs-step vs-step--upcoming">
-                <span class="vs-step__badge">3</span>
-                <div>
-                  <strong><?= h(t('subscribe_step_day30', 'Day 30')) ?></strong>
-                  <p><?= h(sprintf(t('subscribe_step_day30_copy', 'Standard KES %1$s/month billing starts unless canceled'), h($kes))) ?></p>
-                </div>
-              </div>
-            </div>
-          <?php elseif (($subscription['status'] ?? '') === 'trialing'): ?>
-            <!-- Already trialing — cannot claim again -->
-            <div class="vs-notice vs-notice--info">
-              <?= h(t('subscribe_trial_active', 'Your free trial is already active. It ends on %1$s.'), h($trialEndDate)) ?>
-            </div>
-            <a class="va-btn va-btn--primary va-btn--large" href="<?= h(vayuma_role_route($role, 'dashboard') ?? 'farmer_dashboard.php') ?>"><?= h(t('go_to_dashboard', 'Go to Dashboard')) ?></a>
-          <?php else: ?>
-            <!-- ===== Not eligible — standard subscribe (live payment) ===== -->
-            <div class="vs-notice vs-notice--info"><?= h(t('subscribe_not_eligible', 'The free trial is not available for this account.')) ?></div>
-            <form method="post" action="subscription_stkpush.php" class="vs-trial-form" novalidate>
-              <?= vayuma_csrf_field() ?>
-              <label class="sr-only" for="sub-phone">M-Pesa phone number</label>
-              <input type="tel" id="sub-phone" name="phone" placeholder="07XX XXX XXX" required pattern="[0-9]{9,12}" minlength="9" maxlength="12">
-              <button class="va-btn va-btn--primary va-btn--large" type="submit"><?= h(t('subscribe_subscribe_now', 'Subscribe Now — KES %1$s/mo'), h($kes)) ?></button>
-            </form>
-            <p class="vs-notice__fine"><?= h(t('subscribe_contact_support', 'Contact VAYUMA support to activate a paid plan.')) ?></p>
-          <?php endif; ?>
-
-          <div class="vs-trust">
-            <span title="M-Pesa STK Push">📱 M-Pesa</span>
-            <span title="Airtel Money">📱 Airtel Money</span>
-            <span title="Card">💳 Card</span>
-          </div>
-        </section>
-      <?php else: ?>
-        <div class="vs-empty">
-          <p><?= h(t('subscribe_no_plan', 'No plan is configured for your category yet. Please contact VAYUMA support.')) ?></p>
-        </div>
-      <?php endif; ?>
-
-      <!-- ===== FAQ accordion ===== -->
-      <section class="vs-card vs-card--faq" aria-labelledby="faq-title">
-        <h2 id="faq-title" class="vs-card__title"><?= h(t('faq', 'Frequently asked questions')) ?></h2>
-        <details class="vs-faq">
-          <summary><?= h(t('faq_cancel', 'Can I cancel anytime?')) ?></summary>
-          <p><?= h(t('faq_cancel_answer', 'Yes. Cancel before day 30 and you will not be charged. Your trial runs to its end date.')) ?></p>
-        </details>
-        <details class="vs-faq">
-          <summary><?= h(t('faq_trial_ends', 'What happens when the trial ends?')) ?></summary>
-          <p><?= h(sprintf(t('faq_trial_ends_answer', 'Standard billing of KES %1$s/month begins automatically unless you cancel.'), h($kes))) ?></p>
-        </details>
-        <details class="vs-faq">
-          <summary><?= h(t('faq_payment', 'Which payment methods are supported?')) ?></summary>
-          <p><?= h(t('faq_payment_answer', 'M-Pesa STK Push, Airtel Money and debit/credit card via VAYUMA’s billing engine.')) ?></p>
-        </details>
-      </section>
-
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <a href="<?= h($dashboardRoute) ?>" style="display:inline-flex;align-items:center;gap:6px;color:var(--sub-sub);text-decoration:none;font-size:0.85rem;font-weight:600;">
+        <i data-lucide="arrow-left" width="16" height="16" aria-hidden="true"></i>
+        <span>Back to Workspace</span>
+      </a>
+      <a href="subscription.php" style="color:var(--sub-muted);text-decoration:none;font-size:0.825rem;font-weight:600;">
+        Billing History &amp; Receipts &rarr;
+      </a>
     </div>
-  </main>
 
-  <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
-  <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
-</body>
-</html>
+    <!-- Active Trial Countdown Pill (shown whenever status = 'trialing') -->
+    <?php if (($subscription['status'] ?? '') === 'trialing' && $daysLeft !== null): ?>
+      <div class="vs-trial-pill" role="status">
+        <span class="vs-trial-pill__dot" aria-hidden="true"></span>
+        <strong>Free Trial: <?= $daysLeft ?> day<?= $daysLeft === 1 ? '' : 's' ?> left</strong>
+        <span>· Standard KES <?= h($kesMonthlyFormatted) ?>/month starts <?= h($activeTrialEndFormatted) ?></span>
+        <a class="vs-trial-pill__link" href="subscription.php">Manage Plan</a>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($subscriptionError !== ''): ?>
+      <div class="vs-notice vs-notice--error" role="alert"><?= h($subscriptionError) ?></div>
+    <?php endif; ?>
+
+    <!-- ==================== 1. HERO VALUE HEADER ==================== -->
+    <header class="vs-hero">
+      <span class="vs-hero__badge">
+        <i data-lucide="sparkles" width="14" height="14" aria-hidden="true"></i>
+        <span><?= $trialClaimable ? $trialDays . '-Day Free Trial Available' : 'Transparent Kenyan Agritech Pricing' ?></span>
+      </span>
+      <h1 class="vs-hero__title">Precision Farming &amp; Market Access in One Plan</h1>
+      <p class="vs-hero__copy">
+        Real-time Open-Meteo agronomic weather, smart recurring crop calendars, weather-linked spray advisories, and direct marketplace trade — priced clearly in Kenya Shillings.
+      </p>
+
+      <!-- Monthly vs Seasonal Billing Cycle Switch -->
+      <div class="vs-cycle-switch" role="tablist" aria-label="Billing cycle">
+        <button
+          type="button"
+          role="tab"
+          class="vs-cycle-btn is-active"
+          aria-selected="true"
+          data-vs-cycle="monthly"
+          data-vs-price="<?= h($kesMonthlyFormatted) ?>"
+          data-vs-period="/ month"
+          data-vs-note="Billed every 30 days in Kenya Shillings. Cancel anytime."
+        >
+          Monthly
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="vs-cycle-btn"
+          aria-selected="false"
+          data-vs-cycle="seasonal"
+          data-vs-price="<?= h($kesSeasonalFormatted) ?>"
+          data-vs-period="/ 4-mo season"
+          data-vs-note="Covers a full 4-month cropping season (10% seasonal savings). Cancel anytime."
+        >
+          Seasonal <span class="vs-cycle-save">Save 10%</span>
+        </button>
+      </div>
+    </header>
+
+    <?php if ($plan === null): ?>
+      <section class="vs-card">
+        <p style="margin:0;color:var(--sub-muted);">No subscription plan is configured for your account category yet. Please visit <a href="help_support.php" style="color:var(--sub-lime);">Help &amp; Support</a>.</p>
+      </section>
+    <?php elseif (($plan['plan_type'] ?? '') === 'free'): ?>
+      <section class="vs-card vs-card--featured">
+        <div class="vs-plan-head">
+          <h2 class="vs-plan-name"><?= h($stakeholderLabel) ?> Plan</h2>
+          <span class="vs-plan-role-chip">Complimentary Institutional Access</span>
+        </div>
+        <div class="vs-price-row">
+          <span class="vs-price-currency">KES</span>
+          <span class="vs-price-amount">0.00</span>
+          <span class="vs-price-period">/ month</span>
+        </div>
+        <p class="vs-price-caption">Your institutional category carries permanent free access on VAYUMA.</p>
+        <a class="vs-cta-btn" href="<?= h($dashboardRoute) ?>">Continue to Workspace</a>
+      </section>
+    <?php elseif (($plan['plan_type'] ?? '') === 'negotiated'): ?>
+      <section class="vs-card vs-card--featured">
+        <div class="vs-plan-head">
+          <h2 class="vs-plan-name"><?= h($stakeholderLabel) ?> Partner Plan</h2>
+          <span class="vs-plan-role-chip">Custom Partner Agreement</span>
+        </div>
+        <p class="vs-price-caption">Your organization operates under a tailored VAYUMA partnership agreement.</p>
+        <a class="vs-cta-btn" href="subscription.php">View Partnership Status</a>
+      </section>
+    <?php else: ?>
+      <!-- ==================== 2. TRANSPARENT KES PRICING CARD ==================== -->
+      <section class="vs-card vs-card--featured" aria-labelledby="vsPlanHeading">
+        <div class="vs-plan-head">
+          <h2 class="vs-plan-name" id="vsPlanHeading">VAYUMA TRIX Pro · <?= h($stakeholderLabel) ?></h2>
+          <span class="vs-plan-role-chip"><?= h($stakeholderLabel) ?> Tier</span>
+        </div>
+
+        <div class="vs-price-row">
+          <span class="vs-price-currency">KES</span>
+          <span class="vs-price-amount" id="vsPriceAmount"><?= h($kesMonthlyFormatted) ?></span>
+          <span class="vs-price-period" id="vsPricePeriod">/ month</span>
+        </div>
+        <p class="vs-price-caption" id="vsPriceNote">Billed every 30 days in Kenya Shillings. Cancel anytime.</p>
+
+        <ul class="vs-features" aria-label="Included capabilities">
+          <?php foreach ($planFeatures as $feat): ?>
+            <li>
+              <span class="vs-features__check" aria-hidden="true">✓</span>
+              <span><?= h($feat) ?></span>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+
+        <!-- ==================== 3. ELIGIBLE vs INELIGIBLE TRIAL / SUBSCRIBE CTA ==================== -->
+        <?php if ($trialClaimable): ?>
+          <!-- Eligible for 1-Month Free Trial -->
+          <div class="vs-offer-box">
+            <div class="vs-offer-top">
+              <span class="vs-zero-due">KES 0 due today</span>
+              <span class="vs-offer-tag">1st Month Free</span>
+            </div>
+            <p class="vs-offer-terms">
+              First <?= $trialDays ?> days <strong>FREE</strong>, then <strong>KES <?= h($kesMonthlyFormatted) ?>/month</strong> starting <strong><?= h($projectedBillingDate) ?></strong>. Cancel anytime. No M-Pesa PIN or card required today.
+            </p>
+            <form method="post" action="claim_trial.php">
+              <?= vayuma_csrf_field() ?>
+              <button type="submit" class="vs-cta-btn" data-busy-label="Activating your 30-day trial…">
+                <span>Claim 1-Month Free Plan</span>
+                <i data-lucide="arrow-right" width="18" height="18" aria-hidden="true"></i>
+              </button>
+            </form>
+          </div>
+
+          <!-- 3-Step Visual Trial Timeline -->
+          <div class="vs-timeline" aria-label="How your 30-day free trial works">
+            <div class="vs-step vs-step--today">
+              <span class="vs-step__icon">1</span>
+              <div>
+                <strong>Today — Instant Access</strong>
+                <p>Unlock Weather Intelligence, Smart Calendar &amp; AI briefings immediately — KES 0.00 charged today.</p>
+              </div>
+            </div>
+            <div class="vs-step">
+              <span class="vs-step__icon">2</span>
+              <div>
+                <strong>Day 23 — Advance Reminder</strong>
+                <p>We notify you 7 days before your trial ends via in-app alert &amp; configured SMS/Email channels.</p>
+              </div>
+            </div>
+            <div class="vs-step">
+              <span class="vs-step__icon">3</span>
+              <div>
+                <strong>Day <?= $trialDays ?> — <?= h($projectedBillingDate) ?></strong>
+                <p>Continue seamlessly at standard KES <?= h($kesMonthlyFormatted) ?>/month, or cancel beforehand at zero cost.</p>
+              </div>
+            </div>
+          </div>
+
+        <?php elseif (($subscription['status'] ?? '') === 'trialing'): ?>
+          <!-- Trial Currently Running -->
+          <div class="vs-offer-box">
+            <div class="vs-offer-top">
+              <span class="vs-zero-due">Your Free Month is Active</span>
+              <span class="vs-offer-tag"><?= (int)$daysLeft ?> Days Remaining</span>
+            </div>
+            <p class="vs-offer-terms">
+              You have full access until <strong><?= h($activeTrialEndFormatted) ?></strong>. Standard rate after trial: <strong>KES <?= h($kesMonthlyFormatted) ?>/month</strong>.
+            </p>
+            <a class="vs-cta-btn" href="<?= h($dashboardRoute) ?>">
+              <span>Open Your Workspace</span>
+              <i data-lucide="arrow-right" width="18" height="18" aria-hidden="true"></i>
+            </a>
+          </div>
+
+        <?php elseif (($subscription['status'] ?? '') === 'active' && subscription_is_accessible($subscription)): ?>
+          <!-- Paid Subscription Currently Active -->
+          <div class="vs-offer-box">
+            <div class="vs-offer-top">
+              <span class="vs-zero-due">Subscription Active</span>
+              <span class="vs-offer-tag">Paid Access</span>
+            </div>
+            <p class="vs-offer-terms">
+              Your paid subscription is active<?= !empty($subscription['expires_at']) ? ' through <strong>' . h(date('j F Y', strtotime((string)$subscription['expires_at']))) . '</strong>' : '' ?>.
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="vs-cta-btn" href="<?= h($dashboardRoute) ?>" style="flex:1;">Open Workspace</a>
+              <a class="vs-cta-btn" href="subscription.php" style="flex:1;background:transparent;color:var(--sub-sub);border:1px solid rgba(167,243,208,0.3);box-shadow:none;">View Receipts</a>
+            </div>
+          </div>
+
+        <?php else: ?>
+          <!-- Trial already claimed: standard paid subscribe flow -->
+          <div class="vs-offer-box">
+            <div class="vs-offer-top">
+              <span class="vs-zero-due">Standard Monthly Access</span>
+              <span class="vs-offer-tag">KES <?= h($kesMonthlyFormatted) ?>/mo</span>
+            </div>
+            <p class="vs-offer-terms">
+              Your one-time 30-day free trial has already been used on this account. Activate or renew your standard plan at <strong>KES <?= h($kesMonthlyFormatted) ?>/month</strong> to restore full access. All your farms, crops, and calendar records are safely preserved.
+            </p>
+            <?php if ($paymentLiveEnabled): ?>
+              <form method="post" action="subscription_stkpush.php" style="display:grid;gap:10px;">
+                <?= vayuma_csrf_field() ?>
+                <label class="sr-only" for="vsMpesaPhone">M-Pesa Phone Number</label>
+                <input
+                  type="tel"
+                  id="vsMpesaPhone"
+                  name="phone"
+                  required
+                  autocomplete="tel"
+                  inputmode="tel"
+                  pattern="[0-9+ ]{9,15}"
+                  placeholder="Enter M-Pesa number (07XX XXX XXX)"
+                  style="background:#0A120E;border:1px solid rgba(167,243,208,0.24);border-radius:12px;padding:12px 14px;color:#FFF;font-size:0.95rem;"
+                >
+                <button type="submit" class="vs-cta-btn" id="vsSubscribeNowBtn">
+                  Subscribe Now — KES <?= h($kesMonthlyFormatted) ?>/mo
+                </button>
+              </form>
+            <?php else: ?>
+              <a class="vs-cta-btn" href="subscription.php#subscription-details" id="vsSubscribeNowBtn">
+                Subscribe Now — KES <?= h($kesMonthlyFormatted) ?>/mo
+              </a>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
+
+        <!-- ==================== 4. TRUST SIGNALS & PAYMENT BADGES ==================== -->
+        <div class="vs-trust-strip">
+          <div class="vs-pay-badges" aria-label="Supported Kenyan and international payment methods">
+            <span class="vs-pay-badge vs-pay-badge--mpesa">
+              <i data-lucide="smartphone" width="14" height="14" aria-hidden="true"></i>
+              <span>M-Pesa STK &amp; Paybill</span>
+            </span>
+            <span class="vs-pay-badge vs-pay-badge--airtel">
+              <i data-lucide="wallet" width="14" height="14" aria-hidden="true"></i>
+              <span>Airtel Money</span>
+            </span>
+            <span class="vs-pay-badge vs-pay-badge--card">
+              <i data-lucide="credit-card" width="14" height="14" aria-hidden="true"></i>
+              <span>Visa / Mastercard</span>
+            </span>
+          </div>
+          <span style="font-size:0.78rem;color:var(--sub-muted);">
+            <i data-lucide="lock" width="13" height="13" style="vertical-align:-2px;" aria-hidden="true"></i>
+            256-bit TLS · Instant receipts
+          </span>
+        </div>
+      </section>
+    <?php endif; ?>
+
+    <!-- ==================== COLLAPSIBLE FAQ ACCORDION ==================== -->
+    <section class="vs-card" aria-labelledby="vsFaqHeading">
+      <h2 class="vs-plan-name" id="vsFaqHeading">Frequently Asked Questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary>How does the 1-month free trial work?</summary>
+          <p>Eligible paid-tier accounts get immediate 30-day access for KES 0.00 today without entering an M-Pesa PIN or card upfront. Each VAYUMA account can claim the free trial once.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary>Can I cancel anytime before Day 30?</summary>
+          <p>Yes. There is no lock-in contract. We send you an advance reminder 7 days before your trial ends, and if you choose not to renew on Day <?= $trialDays ?>, you will never be billed automatically via M-Pesa without your explicit PIN confirmation.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary>What happens to my farm &amp; calendar data if my plan expires?</summary>
+          <p>Your farms, crop histories, calendar events, and marketplace records are never deleted when a trial or monthly cycle ends. Renewing at KES <?= h($kesMonthlyFormatted) ?>/month reopens everything immediately.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary>Which payment methods are supported in Kenya?</summary>
+          <p>VAYUMA's billing engine supports Safaricom M-Pesa (STK Push &amp; Paybill reference), Airtel Money, and Visa/Mastercard via Paystack, with downloadable receipts on your Billing page.</p>
+        </details>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+(function () {
+  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    window.lucide.createIcons();
+  }
+  var btns = document.querySelectorAll('[data-vs-cycle]');
+  var amountEl = document.getElementById('vsPriceAmount');
+  var periodEl = document.getElementById('vsPricePeriod');
+  var noteEl = document.getElementById('vsPriceNote');
+  var subNowBtn = document.getElementById('vsSubscribeNowBtn');
+
+  btns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      btns.forEach(function (b) {
+        b.classList.toggle('is-active', b === btn);
+        b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+      });
+      var price = btn.getAttribute('data-vs-price') || '';
+      var period = btn.getAttribute('data-vs-period') || '';
+      var note = btn.getAttribute('data-vs-note') || '';
+      if (amountEl) amountEl.textContent = price;
+      if (periodEl) periodEl.textContent = period;
+      if (noteEl) noteEl.textContent = note;
+      if (subNowBtn) {
+        var suffix = btn.getAttribute('data-vs-cycle') === 'seasonal' ? '/season' : '/mo';
+        subNowBtn.textContent = 'Subscribe Now — KES ' + price + suffix;
+      }
+    });
+  });
+})();
+</script>
+
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
+<?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

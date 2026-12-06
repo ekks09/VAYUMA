@@ -41,8 +41,8 @@
 .m-nav a .va-icon { width: 22px; height: 22px; }
 .m-nav a.is-active { background: var(--va-primary-light, #E5F5E9); color: var(--va-primary-dark, #0F5132); }
 .m-nav a.is-active .va-icon { color: var(--va-primary, #087D42); }
-/* Page content clears the floating nav. */
-.m-has-nav .va-main--content { padding-bottom: calc(var(--m-nav-height) + env(safe-area-inset-bottom) + 26px) !important; }
+/* Page content clears both the floating nav and the floating AI assistant FAB. */
+.m-has-nav .va-main--content { padding-bottom: calc(var(--dock-height, var(--m-nav-height, 64px)) + var(--dock-gap, 12px) * 2 + 76px + env(safe-area-inset-bottom, 0px)) !important; }
 @media (min-width: 768px) { .m-nav { left: 50%; right: auto; transform: translateX(-50%); width: min(560px, 94vw); } }
 
 /* ---------------- Level 3: bottom sheets (no-JS safe via <details>) ---------------- */
@@ -170,7 +170,7 @@ details.m-sheet[open] > summary::before { content: ""; position: fixed; inset: 0
 /* ---------------- Desktop: hide mobile-only chrome ---------------- */
 @media (min-width: 1024px) {
   .m-nav { display: none; }
-  .m-has-nav .va-main--content { padding-bottom: 24px !important; }
+  .m-has-nav .va-main--content { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
   .m-fab-slot { bottom: 24px; }
 }
 

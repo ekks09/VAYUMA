@@ -718,6 +718,8 @@ require __DIR__ . '/lang_ai_prefs.php';
 require __DIR__ . '/lang_notifications.php';
 require __DIR__ . '/lang_today.php';
 require __DIR__ . '/lang_dashboard.php';
+require __DIR__ . '/lang_intel.php';
+require __DIR__ . '/lang_setup.php';
 
 function t(string $key): string {
     global $translations, $current_language;
@@ -776,10 +778,10 @@ function vayuma_language_selector(bool $compact = false): void {
         <a href="<?= htmlspecialchars(vayuma_language_url('sw'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" title="Kiswahili" class="<?= $current_language === 'sw' ? 'active' : '' ?>"<?= $current_language === 'sw' ? ' aria-current="true"' : '' ?>>SW</a>
     </nav>
     <style>
-    .va-language-selector--compact { display: inline-flex; align-items: center; gap: 4px; padding: 0; margin-left: auto; font-size: 12px; position: relative; z-index: 2; }
-    .va-language-selector--compact a { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; padding: 0 10px; border: 1px solid var(--va-border, rgba(255,255,255,.12)); border-radius: 999px; text-decoration: none; font-weight: 700; letter-spacing: .04em; color: var(--va-text-secondary, #9CAFA4); background: transparent; }
-    .va-language-selector--compact a.active { background: var(--va-primary, #10B981); border-color: var(--va-primary, #10B981); color: #fff; }
-    .va-language-selector--compact a:focus-visible { outline: 3px solid var(--va-primary, #10B981); outline-offset: 2px; }
+    .va-language-selector--compact { display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 2px; margin-left: auto; font-size: 11px; position: relative; z-index: 2; border: 1px solid var(--border-subtle, rgba(255,255,255,.12)); border-radius: 9999px; background: var(--bg-surface-elevated, rgba(23,34,28,.9)); }
+    .va-language-selector--compact a { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 26px; min-height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 9999px; text-decoration: none; font-weight: 700; letter-spacing: .04em; color: var(--text-secondary, #9CAFA5); background: transparent; transition: background-color .15s ease, color .15s ease; }
+    .va-language-selector--compact a.active { background: var(--accent-primary, #10B981); border-color: var(--accent-primary, #10B981); color: #03140D; }
+    .va-language-selector--compact a:focus-visible { outline: 3px solid var(--accent-primary, #10B981); outline-offset: 2px; }
     .va-language-selector--compact + .va-topbar--user { margin-left: 8px; }
     </style>
         <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-3" defer></script><?php endif;

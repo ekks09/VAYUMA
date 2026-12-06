@@ -185,7 +185,8 @@ if (!function_exists('vayuma_trial_banner')) {
     /**
      * Plan / free-trial status strip with a tabular countdown and the direct
      * renewal trigger. Reads ONLY the real subscription row.
-     * Options: user_id (int), dismiss_free (bool), unavailable (bool).
+     * Options: user_id (int), dismiss_free (bool), unavailable (bool),
+     * hide_active_trial (bool — caller already shows the trial pill in-page).
      */
     function vayuma_trial_banner(?array $subscription, array $options = []): string
     {
@@ -239,6 +240,10 @@ if (!function_exists('vayuma_trial_banner')) {
             $sub = $until ? sprintf(vayuma_ui_t('trial_ends_on', 'Ends %s'), date('j M, H:i', $until)) : '';
             $actions = '<a href="subscription.php#subscription-details" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_renew', 'Renew')) . '</a>';
         } elseif ($state['key'] === 'trial') {
+            // Dashboards whose topbar already carries the trial pill (same state +
+            // days-left condition) suppress this duplicate strip; every other
+            // state — payment due, expired, claimable — always renders in full.
+            if (!empty($options['hide_active_trial']) && ($state['days_left'] ?? null) !== null) return '';
             // e.g. "Free Trial (29d left)" — the same words as the account menu.
             $pill = $state['label'];
             $title = vayuma_ui_t('trial_title_trial', 'Your free month is running');

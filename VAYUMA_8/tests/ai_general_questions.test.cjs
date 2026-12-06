@@ -11,7 +11,7 @@ function payload(question, lang, context='[]') {
 for (const [q, lang] of [['How can I improve my maize yield?','en'],['Help me write a business plan','en'],['Ninawezaje kutunza udongo?','sw']]) {
  test(`general question without attached data: ${q}`, () => {
   const p=payload(q,lang), sys=p.messages[0].content, message=p.messages.at(-1).content;
-  assert.match(sys,/general-purpose assistant/); assert.match(sys,/general crop and soil questions do not require/);
+  assert.match(sys,/one main assistant/); assert.match(sys,/general questions do not require/);
   assert.match(sys,/provide useful general guidance first/); assert.match(sys,/Do not claim to know actual local weather/);
   assert.ok(message.includes(q)); assert.doesNotMatch(message,/No weather|No verified crop|Optional user-selected context/);
   if (lang==='sw') assert.match(sys,/Kiswahili/);

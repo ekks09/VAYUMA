@@ -10,6 +10,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
+require_once __DIR__ . '/../includes/dashboard_sync.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../crops_enterprises.php'); exit; }
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: ../login.php'); exit; }
@@ -107,6 +108,12 @@ try {
         $stmt->close();
         vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_added', $cropName . ' added on ' . $farm['farm_name']);
         if (!$conn->commit()) throw new RuntimeException('Save failed');
+        /* Dashboard sync: rebuild today's checklist from the saved enterprise (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
         $_SESSION['crops_flash'] = $cropName . ' saved' . ($isPrimary ? ' as the farm’s main enterprise.' : '.');
         /* Step 4: generate the deterministic schedule for the new enterprise. */
         try {
@@ -169,6 +176,12 @@ try {
         $upd->close();
         vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_updated', $crop['crop_name'] . ' date updated on ' . $farm['farm_name']);
         if (!$conn->commit()) throw new RuntimeException('Save failed');
+        /* Dashboard sync: the anchor moved, so re-derive stage + checklist (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
         $_SESSION['crops_flash'] = $crop['crop_name'] . ' date updated.';
         try {
             require_once __DIR__ . '/../lib/agronomy_scheduler.php';
@@ -224,6 +237,12 @@ try {
         }
         vayuma_farm_activity_log($conn, $farmId, $userId, 'enterprise_removed', $crop['crop_name'] . ' removed from ' . $farm['farm_name']);
         if (!$conn->commit()) throw new RuntimeException('Save failed');
+        /* Dashboard sync: drop the removed enterprise from the checklist (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
         $_SESSION['crops_flash'] = $crop['crop_name'] . ' removed from this farm.';
         $back($farmId);
     }
@@ -253,6 +272,12 @@ try {
         $set->close();
         vayuma_farm_activity_log($conn, $farmId, $userId, 'primary_enterprise_set', $crop['crop_name'] . ' set as main enterprise on ' . $farm['farm_name']);
         if (!$conn->commit()) throw new RuntimeException('Save failed');
+        /* Dashboard sync: the primary changed, so rebuild the checklist (never fatal). */
+        try {
+            syncFarmerDashboardState($conn, $userId, $farmId);
+        } catch (Throwable $syncError) {
+            error_log('VAYUMA dashboard sync skipped.');
+        }
         $_SESSION['crops_flash'] = $crop['crop_name'] . ' is now the main enterprise.';
         $back($farmId);
     }

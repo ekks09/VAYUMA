@@ -265,3 +265,17 @@ function vayuma_activity_label(string $type): string {
     ];
     return $labels[$type] ?? ucfirst(str_replace('_', ' ', $type));
 }
+
+/** Clean activity detail text without repeating the activity type label prefix. */
+function vayuma_activity_detail(string $type, ?string $description): string {
+    $desc = trim((string)$description);
+    if ($desc === '') return '';
+    $label = vayuma_activity_label($type);
+    if ($label !== '') {
+        if (strcasecmp($desc, $label) === 0) return '';
+        $pattern = '/^' . preg_quote($label, '/') . '\s*[:\-–—]\s*/i';
+        $stripped = preg_replace($pattern, '', $desc, 1);
+        if (is_string($stripped)) $desc = trim($stripped);
+    }
+    return $desc;
+}

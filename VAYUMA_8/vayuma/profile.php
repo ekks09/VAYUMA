@@ -4,19 +4,195 @@ header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/includes/role_routes.php';
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/user_menu_data.php';
 require_once __DIR__ . '/includes/avatar_storage.php';
 require_once __DIR__ . '/includes/identity_errors.php';
 require_once __DIR__ . '/includes/onboarding_policy.php';
 require_once __DIR__ . '/includes/login_identity.php';
+require_once __DIR__ . '/includes/farm_setup_catalogue.php';
+require_once __DIR__ . '/includes/dashboard_sync.php';
 $dashboard = vayuma_dashboard_return_route();
 // Accept only subscription or the logged-in user's mapped dashboard.
 $returnTo = vayuma_profile_hub_return_route($_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['return_to'] ?? null) : ($_GET['return_to'] ?? null));
+$isFarmer = ($_SESSION['role'] ?? '') === 'farmer';
+$syncReady = $isFarmer && vayuma_sync_tables_ready($conn);
+$actionSection = (string)($_POST['action_section'] ?? 'personal');
+$suErrors = $_SESSION['profile_section_errors'] ?? []; unset($_SESSION['profile_section_errors']);
+$suOld = $_SESSION['profile_section_old'] ?? []; unset($_SESSION['profile_section_old']);
+if (!is_array($suErrors)) $suErrors = [];
+if (!is_array($suOld)) $suOld = [];
+$suFail = static function (string $section, string $anchor, string $message, array $oldInput) use ($returnTo): void {
+    $_SESSION['profile_section_errors'] = [$section => $message];
+    $_SESSION['profile_section_old'] = [$section => $oldInput];
+    header('Location: profile.php?return_to=' . rawurlencode($returnTo) . '#' . $anchor); exit;
+};
 $transactionStarted = false; $avatarLock = null; $avatarBackup = null; $avatarTarget = null; $avatarChanged = false;
 $error = ''; $notice = (string)($_SESSION['profile_hub_notice'] ?? ''); unset($_SESSION['profile_hub_notice']);
 $id = (int)$_SESSION['user_id'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if ($actionSection === 'farm_enterprise' && $syncReady) {
+        /* ---- Section B: Saved Farm & Enterprise Setup (+ immediate sync) ---- */
+        $bOld = [];
+        try {
+            if (!vayuma_csrf_valid()) $suFail('farm_enterprise', 'su-farm', t('su_err_session'), (array)$_POST);
+            $bFarmId = (int)($_POST['farm_id'] ?? 0);
+            $bName = trim((string)($_POST['farm_name'] ?? ''));
+            $bCounty = trim((string)($_POST['county'] ?? ''));
+            $bWard = trim((string)($_POST['ward'] ?? ''));
+            $bSize = vayuma_farm_size_valid($_POST['farm_size'] ?? '');
+            $bUnit = strtolower(trim((string)($_POST['farm_size_unit'] ?? '')));
+            $bTenure = trim((string)($_POST['land_tenure'] ?? ''));
+            $bEnterprise = trim((string)($_POST['enterprise'] ?? ''));
+            $bStage = trim((string)($_POST['stage_code'] ?? ''));
+            $bAnchorRaw = trim((string)($_POST['anchor_date'] ?? ''));
+            $bOld = ['farm_id' => (string)$bFarmId, 'farm_name' => $bName, 'county' => $bCounty, 'ward' => $bWard,
+                'farm_size' => (string)($_POST['farm_size'] ?? ''), 'farm_size_unit' => $bUnit, 'land_tenure' => $bTenure,
+                'enterprise' => $bEnterprise, 'stage_code' => $bStage, 'anchor_date' => $bAnchorRaw];
+            $own = $conn->prepare('SELECT id FROM farms WHERE id=? AND user_id=? AND status="active" LIMIT 1');
+            if (!$own) throw new RuntimeException('Farm unavailable');
+            $own->bind_param('ii', $bFarmId, $id); $own->execute();
+            $bOwned = $bFarmId > 0 && (bool)$own->get_result()->fetch_assoc(); $own->close();
+            if (!$bOwned) $suFail('farm_enterprise', 'su-farm', t('su_err_farm'), $bOld);
+            if ($bName === '' || mb_strlen($bName, 'UTF-8') > 150) $suFail('farm_enterprise', 'su-farm', t('su_err_name'), $bOld);
+            $bCanonicalCounty = null;
+            foreach (vayuma_kenya_counties_static() as $c) {
+                if (vayuma_county_key($c) === vayuma_county_key($bCounty)) { $bCanonicalCounty = $c; break; }
+            }
+            if ($bCanonicalCounty === null) $suFail('farm_enterprise', 'su-farm', t('su_err_county'), $bOld);
+            if ($bWard === '' || mb_strlen($bWard, 'UTF-8') > 120) $suFail('farm_enterprise', 'su-farm', t('su_err_area'), $bOld);
+            if ($bSize === null) $suFail('farm_enterprise', 'su-farm', t('su_err_size'), $bOld);
+            if (!in_array($bUnit, ['acres', 'hectares'], true)) $suFail('farm_enterprise', 'su-farm', t('su_err_unit'), $bOld);
+            if (!in_array($bTenure, vayuma_land_tenure_options(), true)) $suFail('farm_enterprise', 'su-farm', t('su_err_tenure'), $bOld);
+            $bEntry = vayuma_crop_catalogue_entry($bEnterprise);
+            if ($bEntry === null) $suFail('farm_enterprise', 'su-farm', t('su_err_enterprise'), $bOld);
+            $bKind = $bEntry['crop_category'] === 'livestock' ? 'livestock' : 'crop';
+            if (!isset(vayuma_sync_stage_options($bKind)[$bStage])) $suFail('farm_enterprise', 'su-farm', t('su_err_stage'), $bOld);
+            $bAnchor = null;
+            if ($bAnchorRaw !== '') {
+                $bAnchor = vayuma_sync_anchor_date_valid($bAnchorRaw);
+                if ($bAnchor === null) $suFail('farm_enterprise', 'su-farm', t('su_err_date'), $bOld);
+            }
+            if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+            $upd = $conn->prepare('UPDATE farms SET farm_name=?, farm_size=?, farm_size_unit=?, land_tenure=? WHERE id=? AND user_id=? AND status="active"');
+            if (!$upd) throw new RuntimeException('Save unavailable');
+            $upd->bind_param('sdssii', $bName, $bSize, $bUnit, $bTenure, $bFarmId, $id);
+            if (!$upd->execute()) { $upd->close(); throw new RuntimeException('Save failed'); }
+            $upd->close();
+            // Names update; a precise GPS/catalogue fix is never downgraded to
+            // manual here — the full farm & map editor owns precise fixes.
+            $locGet = $conn->prepare('SELECT location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
+            $locSource = null;
+            if ($locGet) {
+                $locGet->bind_param('i', $bFarmId); $locGet->execute();
+                $locSource = ($locGet->get_result()->fetch_assoc() ?? [])['location_source'] ?? null;
+                $locGet->close();
+            }
+            if ($locSource === null || $locSource === 'manual') {
+                $locStmt = $conn->prepare(
+                    'INSERT INTO farm_locations (farm_id, county_name, sub_county_name, location_source) VALUES (?,?,?,"manual") ' .
+                    'ON DUPLICATE KEY UPDATE county_name=VALUES(county_name), sub_county_name=VALUES(sub_county_name), location_source="manual"'
+                );
+                if (!$locStmt) throw new RuntimeException('Save unavailable');
+                $locStmt->bind_param('iss', $bFarmId, $bCanonicalCounty, $bWard);
+                if (!$locStmt->execute()) { $locStmt->close(); throw new RuntimeException('Save failed'); }
+                $locStmt->close();
+            } else {
+                $locUpd = $conn->prepare('UPDATE farm_locations SET county_name=?, sub_county_name=? WHERE farm_id=?');
+                if (!$locUpd) throw new RuntimeException('Save unavailable');
+                $locUpd->bind_param('ssi', $bCanonicalCounty, $bWard, $bFarmId);
+                if (!$locUpd->execute()) { $locUpd->close(); throw new RuntimeException('Save failed'); }
+                $locUpd->close();
+            }
+            $cropRow = vayuma_sync_set_primary_enterprise($conn, $bFarmId, $bEntry['name'], $bKind, $bEntry['production_type']);
+            if (!$cropRow) throw new RuntimeException('Save failed');
+            $nowStr = vayuma_sync_datetime_eat();
+            if (!vayuma_sync_adopt_enterprise($conn, $id, $bFarmId, $cropRow, $bStage, $bAnchor, $nowStr, $bAnchorRaw === '')) {
+                throw new RuntimeException('Save failed');
+            }
+            $profStmt = $conn->prepare(
+                'INSERT INTO farmer_intelligence_profiles (user_id, primary_farm_id) VALUES (?,?) ' .
+                'ON DUPLICATE KEY UPDATE primary_farm_id=VALUES(primary_farm_id)'
+            );
+            if (!$profStmt) throw new RuntimeException('Save unavailable');
+            $profStmt->bind_param('ii', $id, $bFarmId);
+            if (!$profStmt->execute()) { $profStmt->close(); throw new RuntimeException('Save failed'); }
+            $profStmt->close();
+            $syncResult = syncFarmerDashboardState($conn, $id, $bFarmId, true);
+            if (($syncResult['status'] ?? '') !== 'synced') throw new RuntimeException('Dashboard sync failed');
+            if (!$conn->commit()) throw new RuntimeException('Save failed');
+            $_SESSION['fw_farm_id'] = $bFarmId;
+            $_SESSION['profile_hub_notice'] = t('su_saved');
+            header('Location: profile.php?return_to=' . rawurlencode($returnTo) . '#su-farm'); exit;
+        } catch (Throwable $e) {
+            try { $conn->rollback(); } catch (Throwable $ignored) {}
+            error_log('VAYUMA profile farm setup save failed.');
+            $suFail('farm_enterprise', 'su-farm', t('su_err_save'), $bOld);
+        }
+    } elseif ($actionSection === 'intelligence' && $syncReady) {
+        /* ---- Section C: Intelligence & Daily To-Do Preferences (+ sync) ---- */
+        $cOld = [];
+        try {
+            if (!vayuma_csrf_valid()) $suFail('intelligence', 'su-intel', t('su_err_session'), (array)$_POST);
+            $cExp = (string)($_POST['experience_level'] ?? '');
+            $cStrip = isset($_POST['show_update_strip']) ? 1 : 0;
+            $cExplore = isset($_POST['show_explore_nudges']) ? 1 : 0;
+            $cAi = isset($_POST['ai_context_sharing']) ? 1 : 0;
+            $cTime = trim((string)($_POST['daily_reminder_time'] ?? ''));
+            $cOld = ['experience_level' => $cExp, 'daily_reminder_time' => $cTime];
+            if (isset($_POST['show_update_strip'])) $cOld['show_update_strip'] = '1';
+            if (isset($_POST['show_explore_nudges'])) $cOld['show_explore_nudges'] = '1';
+            if (isset($_POST['ai_context_sharing'])) $cOld['ai_context_sharing'] = '1';
+            if (!in_array($cExp, ['beginner', 'intermediate', 'experienced'], true)) $suFail('intelligence', 'su-intel', t('su_err_experience'), $cOld);
+            if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D', $cTime)) $suFail('intelligence', 'su-intel', t('su_err_time'), $cOld);
+            if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+            $profStmt = $conn->prepare(
+                'INSERT INTO farmer_intelligence_profiles (user_id, experience_level, show_update_strip, show_explore_nudges, ai_context_sharing, daily_reminder_time) ' .
+                'VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE experience_level=VALUES(experience_level), show_update_strip=VALUES(show_update_strip), ' .
+                'show_explore_nudges=VALUES(show_explore_nudges), ai_context_sharing=VALUES(ai_context_sharing), daily_reminder_time=VALUES(daily_reminder_time)'
+            );
+            if (!$profStmt) throw new RuntimeException('Save unavailable');
+            $profStmt->bind_param('isiiis', $id, $cExp, $cStrip, $cExplore, $cAi, $cTime);
+            if (!$profStmt->execute()) { $profStmt->close(); throw new RuntimeException('Save failed'); }
+            $profStmt->close();
+            $syncResult = syncFarmerDashboardState($conn, $id, null, true);
+            if (!in_array($syncResult['status'] ?? '', ['synced', 'no_farm'], true)) throw new RuntimeException('Dashboard sync failed');
+            if (!$conn->commit()) throw new RuntimeException('Save failed');
+            $_SESSION['profile_hub_notice'] = t('su_saved');
+            header('Location: profile.php?return_to=' . rawurlencode($returnTo) . '#su-intel'); exit;
+        } catch (Throwable $e) {
+            try { $conn->rollback(); } catch (Throwable $ignored) {}
+            error_log('VAYUMA profile intelligence save failed.');
+            $suFail('intelligence', 'su-intel', t('su_err_save'), $cOld);
+        }
+    } elseif ($actionSection === 'locale_prefs' && $syncReady) {
+        /* ---- Section D: Language preference (tasks rebuild in it) ---- */
+        try {
+            if (!vayuma_csrf_valid()) $suFail('locale_prefs', 'su-locale', t('su_err_session'), (array)$_POST);
+            $dLang = (string)($_POST['preferred_lang'] ?? '');
+            if (!in_array($dLang, ['en', 'sw'], true)) $suFail('locale_prefs', 'su-locale', t('su_err_required'), ['preferred_lang' => $dLang]);
+            if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+            $profStmt = $conn->prepare(
+                'INSERT INTO farmer_intelligence_profiles (user_id, preferred_language) VALUES (?,?) ' .
+                'ON DUPLICATE KEY UPDATE preferred_language=VALUES(preferred_language)'
+            );
+            if (!$profStmt) throw new RuntimeException('Save unavailable');
+            $profStmt->bind_param('is', $id, $dLang);
+            if (!$profStmt->execute()) { $profStmt->close(); throw new RuntimeException('Save failed'); }
+            $profStmt->close();
+            $syncResult = syncFarmerDashboardState($conn, $id, null, true);
+            if (!in_array($syncResult['status'] ?? '', ['synced', 'no_farm'], true)) throw new RuntimeException('Dashboard sync failed');
+            if (!$conn->commit()) throw new RuntimeException('Save failed');
+            $_SESSION['vayuma_language'] = $dLang;
+            $_SESSION['profile_hub_notice'] = t('su_saved');
+            header('Location: profile.php?return_to=' . rawurlencode($returnTo) . '#su-locale'); exit;
+        } catch (Throwable $e) {
+            try { $conn->rollback(); } catch (Throwable $ignored) {}
+            error_log('VAYUMA profile language save failed.');
+            $suFail('locale_prefs', 'su-locale', t('su_err_save'), []);
+        }
+    } else {
     try {
         if (!vayuma_csrf_valid()) throw new VayumaProfileError('Your session expired. Refresh and try again.');
         $name = trim((string)($_POST['full_name'] ?? ''));
@@ -108,22 +284,263 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = vayuma_is_duplicate_key($e) ? 'That phone number or email is already in use.' : ($e instanceof VayumaProfileError ? $e->getMessage() : 'Unable to update your profile. Please try again.');
         error_log('VAYUMA profile update failed.');
     }
+    }
 }
 [$user, $plan] = vayuma_menu_data($conn);
 [$status, $statusClass, $date] = vayuma_menu_plan($plan);
 $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $storageReady = (vayuma_avatar_uses_tidb() ? vayuma_avatar_tidb_ready($conn) : vayuma_avatar_directory() !== null) && function_exists('imagecreatefromstring') && function_exists('imagejpeg');
+
+/* ------------------------- farmer prefill (sections B/C/D) ------------------------- */
+$suProfile = null; $suFarms = []; $suFarm = null; $suLocation = null; $suCrop = null; $suStageRow = null;
+$suFarmId = 0;
+if ($syncReady) {
+    try {
+        $stmt = $conn->prepare('SELECT * FROM farmer_intelligence_profiles WHERE user_id=? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('i', $id); $stmt->execute();
+            $suProfile = $stmt->get_result()->fetch_assoc() ?: null;
+            $stmt->close();
+        }
+        $stmt = $conn->prepare('SELECT * FROM farms WHERE user_id=? AND status="active" ORDER BY id ASC');
+        if ($stmt) {
+            $stmt->bind_param('i', $id); $stmt->execute();
+            $suFarms = $stmt->get_result()->fetch_all(MYSQLI_ASSOC) ?: [];
+            $stmt->close();
+        }
+    } catch (Throwable $e) { $suProfile = null; $suFarms = []; }
+    $suOwnedIds = array_map(static fn($f) => (int)$f['id'], $suFarms);
+    $suFarmId = (int)(($_GET['farm_id'] ?? $suOld['farm_enterprise']['farm_id'] ?? 0));
+    if (!in_array($suFarmId, $suOwnedIds, true)) $suFarmId = (int)($suProfile['primary_farm_id'] ?? 0);
+    if (!in_array($suFarmId, $suOwnedIds, true)) $suFarmId = (int)(($_SESSION['fw_farm_id'] ?? 0));
+    if (!in_array($suFarmId, $suOwnedIds, true)) $suFarmId = $suOwnedIds[0] ?? 0;
+    foreach ($suFarms as $f) if ((int)$f['id'] === $suFarmId) $suFarm = $f;
+    if ($suFarmId > 0) {
+        try {
+            $stmt = $conn->prepare('SELECT * FROM farm_locations WHERE farm_id=? LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('i', $suFarmId); $stmt->execute();
+                $suLocation = $stmt->get_result()->fetch_assoc() ?: null;
+                $stmt->close();
+            }
+            $stmt = $conn->prepare('SELECT * FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('i', $suFarmId); $stmt->execute();
+                $suCrop = $stmt->get_result()->fetch_assoc() ?: null;
+                $stmt->close();
+            }
+            if ($suCrop) {
+                $stmt = $conn->prepare('SELECT * FROM enterprise_stage_states WHERE enterprise_id=? LIMIT 1');
+                if ($stmt) {
+                    $suCropId = (int)$suCrop['id'];
+                    $stmt->bind_param('i', $suCropId); $stmt->execute();
+                    $suStageRow = $stmt->get_result()->fetch_assoc() ?: null;
+                    $stmt->close();
+                }
+            }
+        } catch (Throwable $e) { $suLocation = null; $suCrop = null; $suStageRow = null; }
+    }
+}
+$suVal = static function (string $section, string $key, $fallback = '') use ($suOld) {
+    $sec = $suOld[$section] ?? [];
+    return array_key_exists($key, $sec) && $sec[$key] !== '' ? (string)$sec[$key] : (string)$fallback;
+};
+$suHasOld = static fn(string $section): bool => array_key_exists($section, $suOld);
+$suVerification = null;
+if ($isFarmer) {
+    try {
+        $stmt = $conn->prepare('SELECT verification_status FROM stakeholder_profiles WHERE user_id=? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('i', $id); $stmt->execute();
+            $suVerification = ($stmt->get_result()->fetch_assoc() ?? [])['verification_status'] ?? null;
+            $stmt->close();
+        }
+    } catch (Throwable $e) { $suVerification = null; }
+}
+$suIsVerified = $suVerification === 'verified';
+$suEntGroups = [];
+$suGroupOrder = ['cereals_staples' => 'su_group_cereals', 'horticulture' => 'su_group_horticulture', 'tree_perennial' => 'su_group_tree', 'livestock_poultry' => 'su_group_livestock'];
+if ($syncReady) {
+    foreach (vayuma_crop_catalogue() as $suName => [$suCat, $suPt]) {
+        $suEntGroups[vayuma_sync_enterprise_category($suName, $suCat, $suPt)][] = ['name' => $suName, 'kind' => $suCat];
+    }
+}
+$suCropKind = (($suCrop['crop_category'] ?? 'crop') === 'livestock') ? 'livestock' : 'crop';
+$suStageOptions = $syncReady ? vayuma_sync_stage_options($suCropKind) : [];
+$suStageMap = ['crop' => [], 'livestock' => []];
+foreach (['crop', 'livestock'] as $suKind) {
+    foreach (vayuma_sync_stage_options($suKind) as $suCode => $suLabelKey) $suStageMap[$suKind][] = [$suCode, t($suLabelKey)];
+}
+$suStageJson = json_encode($suStageMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+$suWeatherPill = '';
+if ($suLocation && trim((string)($suLocation['county_name'] ?? '')) !== '') {
+    $suAreaPart = trim((string)($suLocation['sub_county_name'] ?? ($suLocation['ward_name'] ?? ($suLocation['village'] ?? ''))));
+    $suWeatherPill = $suAreaPart !== '' ? ($suAreaPart . ', ' . $suLocation['county_name']) : (string)$suLocation['county_name'];
+}
+$suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family land' => 'Family / Communal', 'Communal land' => 'Communal land', 'Other' => 'Other'];
 ?>
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title>My profile | VAYUMA TRIX</title>
-<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><?php $isFarmerProfile = ($_SESSION['role'] ?? '') === 'farmer'; if ($isFarmerProfile): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmerProfile ? 'm-has-nav' : '' ?>">
+<!doctype html><html lang="<?= $h(vayuma_html_lang()) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?> | VAYUMA TRIX</title>
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=1"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
 <header class="vy-profile__header"><a href="<?= $h($returnTo) ?>"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><?= $returnTo === 'role.php' ? 'Back to category selection' : ($returnTo === 'subscription.php' ? 'Back to subscription' : 'Back to dashboard') ?></a><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
-<main class="vy-profile"><h1>My profile</h1><p>Manage your personal details and profile photo.</p>
+<main class="vy-profile">
+<h1><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?></h1>
+<p><?= $h($isFarmer ? t('su_profile_lead') : 'Manage your personal details and profile photo.') ?></p>
+<?php if ($isFarmer): ?><p class="su-verify"><span class="su-badge<?= $suIsVerified ? ' is-verified' : '' ?>"><?= $h($suIsVerified ? t('su_verified') : t('su_pending')) ?></span></p><?php endif; ?>
+<?php if ($isFarmer && $syncReady): ?>
+<nav class="su-anchors" aria-label="<?= $h(t('su_profile_title')) ?>">
+<a href="#su-personal"><?= $h(t('su_anchor_personal')) ?></a>
+<a href="#su-farm"><?= $h(t('su_anchor_farm')) ?></a>
+<a href="#su-intel"><?= $h(t('su_anchor_intel')) ?></a>
+<a href="#su-locale"><?= $h(t('su_anchor_locale')) ?></a>
+</nav>
+<?php endif; ?>
 <?php if ($error): ?><p class="vy-profile__message" role="alert"><?= $h($error) ?></p><?php endif; ?><?php if ($notice): ?><p class="vy-profile__message" role="status"><?= $h($notice) ?></p><?php endif; ?>
-<section class="vy-profile__card"><h2>Personal details</h2><form method="post" enctype="multipart/form-data" id="vy-profile-form"><?= vayuma_csrf_field() ?><input type="hidden" name="return_to" value="<?= $h($returnTo) ?>">
+<section class="vy-profile__card" id="su-personal"><h2><?= $h($isFarmer ? t('su_personal_title') : 'Personal details') ?></h2><form method="post" enctype="multipart/form-data" id="vy-profile-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action_section" value="personal"><input type="hidden" name="return_to" value="<?= $h($returnTo) ?>">
 <label for="full_name">Full name</label><input id="full_name" name="full_name" required maxlength="100" value="<?= $h($user['full_name'] ?? '') ?>">
 <label for="phone">Phone number</label><input id="phone" name="phone" type="tel" required maxlength="20" value="<?= $h($user['phone'] ?? '') ?>">
 <label for="email">Email address (optional)</label><input id="email" name="email" type="email" maxlength="100" value="<?= $h($user['email'] ?? '') ?>">
 <label for="avatar">Profile photo</label><input id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" <?= $storageReady ? '' : 'disabled' ?>><small><?= $storageReady ? 'JPEG, PNG or WebP. Photos are cropped and compressed before saving.' : 'Photo uploads are unavailable until durable storage and image processing are configured.' ?></small><p id="vy-photo-status" role="status"></p>
-<button type="submit" data-busy-label="Saving changes…">Save changes</button></form></section>
+<button type="submit" data-busy-label="Saving changes…"><?= $h($isFarmer ? t('su_save_personal') : 'Save changes') ?></button></form>
+<p class="su-linkrow"><a href="role.php">Change account category →</a></p></section>
+<?php if ($isFarmer && $syncReady): ?>
+<section class="vy-profile__card su-card" id="su-farm">
+<h2><?= $h(t('su_farm_title')) ?></h2>
+<?php if ($secErr = $suErrors['farm_enterprise'] ?? null): ?><p class="vy-profile__message" role="alert"><?= $h($secErr) ?></p><?php endif; ?>
+<?php if (!$suFarms): ?>
+<p><?= $h(t('su_err_farm')) ?> <a href="farm_setup.php?step=identity&start=1"><?= $h(t('su_add_farm')) ?></a></p>
+<?php else: ?>
+<form method="get" action="profile.php#su-farm" class="su-farmswitch">
+<input type="hidden" name="return_to" value="<?= $h($returnTo) ?>">
+<label for="su_farm_pick"><?= $h(t('su_active_farm')) ?></label>
+<select id="su_farm_pick" name="farm_id" onchange="this.form.submit()">
+<?php foreach ($suFarms as $f): ?>
+<option value="<?= (int)$f['id'] ?>" <?= (int)$f['id'] === $suFarmId ? 'selected' : '' ?>><?= $h((string)$f['farm_name']) ?></option>
+<?php endforeach; ?>
+</select>
+<noscript><button type="submit">Switch</button></noscript>
+<a class="su-addfarm" href="farm_setup.php?step=identity&intent=new"><?= $h(t('su_add_farm')) ?></a>
+</form>
+<form method="post" id="su-farm-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action_section" value="farm_enterprise"><input type="hidden" name="return_to" value="<?= $h($returnTo) ?>"><input type="hidden" name="farm_id" value="<?= (int)$suFarmId ?>">
+<label for="su_farm_name"><?= $h(t('su_farm_name')) ?> *</label><input id="su_farm_name" name="farm_name" required maxlength="150" value="<?= $h($suVal('farm_enterprise', 'farm_name', $suFarm['farm_name'] ?? '')) ?>">
+<label for="su_county"><?= $h(t('su_county')) ?> *</label>
+<select id="su_county" name="county" required>
+<option value=""><?= $h(t('su_select_county')) ?></option>
+<?php $suSelCounty = $suVal('farm_enterprise', 'county', $suLocation['county_name'] ?? ''); ?>
+<?php foreach (vayuma_kenya_counties_static() as $c): ?>
+<option value="<?= $h($c) ?>" <?= strcasecmp($suSelCounty, $c) === 0 ? 'selected' : '' ?>><?= $h($c) ?></option>
+<?php endforeach; ?>
+</select>
+<label for="su_ward"><?= $h(t('su_ward')) ?> *</label><input id="su_ward" name="ward" required maxlength="120" value="<?= $h($suVal('farm_enterprise', 'ward', $suLocation['sub_county_name'] ?? ($suLocation['ward_name'] ?? ($suLocation['village'] ?? '')))) ?>">
+<?php if ($suWeatherPill !== ''): ?><p class="su-pill"><?= $h(sprintf(t('su_weather_pill'), $suWeatherPill)) ?></p><?php else: ?><p class="su-pill is-empty"><?= $h(t('su_weather_unresolved')) ?></p><?php endif; ?>
+<p class="su-linkrow"><a href="farm_edit.php?id=<?= (int)$suFarmId ?>"><?= $h(t('su_open_editor')) ?></a></p>
+<div class="su-row">
+<div class="su-grow"><label for="su_farm_size"><?= $h(t('su_farm_size')) ?> *</label><input id="su_farm_size" name="farm_size" type="number" step="0.1" min="0.1" max="1000000" required value="<?= $h($suVal('farm_enterprise', 'farm_size', ($suFarm['farm_size'] ?? null) !== null ? rtrim(rtrim((string)$suFarm['farm_size'], '0'), '.') : '')) ?>"></div>
+<div><label for="su_farm_size_unit"><?= $h(t('su_unit')) ?> *</label>
+<?php $suSelUnit = strtolower($suVal('farm_enterprise', 'farm_size_unit', $suFarm['farm_size_unit'] ?? 'acres')); ?>
+<select id="su_farm_size_unit" name="farm_size_unit" required>
+<option value="acres" <?= $suSelUnit === 'acres' ? 'selected' : '' ?>><?= $h(t('su_unit_acres')) ?></option>
+<option value="hectares" <?= $suSelUnit === 'hectares' ? 'selected' : '' ?>><?= $h(t('su_unit_hectares')) ?></option>
+</select></div>
+</div>
+<label for="su_land_tenure"><?= $h(t('su_tenure')) ?></label>
+<?php $suSelTenure = $suVal('farm_enterprise', 'land_tenure', $suFarm['land_tenure'] ?? ''); ?>
+<select id="su_land_tenure" name="land_tenure">
+<option value=""><?= $h(t('su_select')) ?></option>
+<?php foreach (vayuma_land_tenure_options() as $ten): ?>
+<option value="<?= $h($ten) ?>" <?= $suSelTenure === $ten ? 'selected' : '' ?>><?= $h($suTenureLabels[$ten] ?? $ten) ?></option>
+<?php endforeach; ?>
+</select>
+<label for="su_enterprise"><?= $h(t('su_primary_enterprise')) ?> *</label>
+<?php $suSelEnt = $suVal('farm_enterprise', 'enterprise', $suCrop['crop_name'] ?? ''); ?>
+<select id="su_enterprise" name="enterprise" required>
+<option value=""><?= $h(t('su_select')) ?></option>
+<?php if ($suSelEnt !== '' && vayuma_crop_catalogue_entry($suSelEnt) === null): ?>
+<option value="<?= $h($suSelEnt) ?>" selected data-kind="<?= $h($suCropKind) ?>"><?= $h($suSelEnt) ?></option>
+<?php endif; ?>
+<?php foreach ($suGroupOrder as $suGroupCode => $suGroupKey): if (empty($suEntGroups[$suGroupCode])) continue; ?>
+<optgroup label="<?= $h(t($suGroupKey)) ?>">
+<?php foreach ($suEntGroups[$suGroupCode] as $suOpt): ?>
+<option value="<?= $h($suOpt['name']) ?>" data-kind="<?= $h($suOpt['kind']) ?>" <?= strcasecmp($suSelEnt, $suOpt['name']) === 0 ? 'selected' : '' ?>><?= $h($suOpt['name']) ?></option>
+<?php endforeach; ?>
+</optgroup>
+<?php endforeach; ?>
+</select>
+<label for="su_stage"><?= $h(t('su_current_stage')) ?> *</label>
+<?php $suSelStage = $suVal('farm_enterprise', 'stage_code', $suStageRow['stage_code'] ?? 'planned'); ?>
+<select id="su_stage" name="stage_code" required data-placeholder="<?= $h(t('su_select')) ?>">
+<option value=""><?= $h(t('su_select')) ?></option>
+<?php foreach ($suStageOptions as $suCode => $suLabelKey): ?>
+<option value="<?= $h($suCode) ?>" <?= $suSelStage === $suCode ? 'selected' : '' ?>><?= $h(t($suLabelKey)) ?></option>
+<?php endforeach; ?>
+</select>
+<label for="su_anchor_date"><?= $h(t('su_cycle_date')) ?></label><input id="su_anchor_date" name="anchor_date" type="date" value="<?= $h($suVal('farm_enterprise', 'anchor_date', $suStageRow['reference_date'] ?? '')) ?>">
+<button type="submit" data-busy-label="Saving…"><?= $h(t('su_save_farm')) ?></button></form>
+<?php endif; ?>
+</section>
+<section class="vy-profile__card su-card" id="su-intel">
+<h2><?= $h(t('su_intel_title')) ?></h2>
+<?php if ($secErr = $suErrors['intelligence'] ?? null): ?><p class="vy-profile__message" role="alert"><?= $h($secErr) ?></p><?php endif; ?>
+<form method="post" id="su-intel-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action_section" value="intelligence"><input type="hidden" name="return_to" value="<?= $h($returnTo) ?>">
+<fieldset class="su-radios"><legend><?= $h(t('su_experience')) ?> *</legend>
+<?php $suSelExp = $suVal('intelligence', 'experience_level', $suProfile['experience_level'] ?? 'intermediate'); ?>
+<?php foreach (['beginner' => 'su_exp_beginner', 'intermediate' => 'su_exp_intermediate', 'experienced' => 'su_exp_experienced'] as $suLevel => $suLabelKey): ?>
+<label class="su-radio-card<?= $suSelExp === $suLevel ? ' is-checked' : '' ?>"><input type="radio" name="experience_level" value="<?= $suLevel ?>" <?= $suSelExp === $suLevel ? 'checked' : '' ?> required><span class="su-radio-card__title"><?= $h(t($suLabelKey)) ?></span><span class="su-radio-card__desc"><?= $h(t($suLabelKey . '_d')) ?></span></label>
+<?php endforeach; ?>
+</fieldset>
+<?php $suToggles = ['show_update_strip' => t('su_toggle_strip'), 'show_explore_nudges' => t('su_toggle_explore'), 'ai_context_sharing' => t('su_toggle_ai')]; ?>
+<?php foreach ($suToggles as $suToggleKey => $suToggleLabel): ?>
+<?php $suChecked = $suHasOld('intelligence') ? array_key_exists($suToggleKey, $suOld['intelligence']) : ((int)($suProfile[$suToggleKey] ?? 1) === 1); ?>
+<label class="su-check"><input type="checkbox" name="<?= $suToggleKey ?>" value="1" <?= $suChecked ? 'checked' : '' ?>><span><?= $h($suToggleLabel) ?></span></label>
+<?php endforeach; ?>
+<label for="su_reminder_time"><?= $h(t('su_reminder')) ?> (<?= $h(t('su_reminder_eat')) ?>)</label><input id="su_reminder_time" name="daily_reminder_time" type="time" required value="<?= $h($suVal('intelligence', 'daily_reminder_time', substr((string)($suProfile['daily_reminder_time'] ?? '06:30:00'), 0, 5))) ?>">
+<button type="submit" data-busy-label="Saving…"><?= $h(t('su_save_intel')) ?></button></form>
+</section>
+<section class="vy-profile__card su-card" id="su-locale">
+<h2><?= $h(t('su_locale_title')) ?></h2>
+<?php if ($secErr = $suErrors['locale_prefs'] ?? null): ?><p class="vy-profile__message" role="alert"><?= $h($secErr) ?></p><?php endif; ?>
+<form method="post" id="su-locale-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action_section" value="locale_prefs"><input type="hidden" name="return_to" value="<?= $h($returnTo) ?>">
+<fieldset class="su-radios"><legend><?= $h(t('su_language')) ?></legend>
+<?php $suSelLang = $suVal('locale_prefs', 'preferred_lang', $_SESSION['vayuma_language'] ?? 'en'); ?>
+<label class="su-radio-card<?= $suSelLang === 'en' ? ' is-checked' : '' ?>"><input type="radio" name="preferred_lang" value="en" <?= $suSelLang === 'en' ? 'checked' : '' ?>><span class="su-radio-card__title"><?= $h(t('su_lang_en')) ?></span></label>
+<label class="su-radio-card<?= $suSelLang === 'sw' ? ' is-checked' : '' ?>"><input type="radio" name="preferred_lang" value="sw" <?= $suSelLang === 'sw' ? 'checked' : '' ?>><span class="su-radio-card__title"><?= $h(t('su_lang_sw')) ?></span></label>
+</fieldset>
+<p class="su-linkrow"><a href="notifications.php"><?= $h(t('su_notif_link')) ?> →</a><br><a href="subscription.php"><?= $h(t('su_sub_link')) ?> →</a></p>
+<button type="submit" data-busy-label="Saving…"><?= $h(t('su_save_lang')) ?></button></form>
+</section>
+<?php endif; ?>
 <section class="vy-profile__card"><h2>Subscription</h2><p><?= $h($plan['stakeholder_name'] ?? 'Plan unavailable') ?> · <?= $h($status) ?></p><?php $planState = vayuma_subscription_state($plan); if ($date && $planState['date_label']): ?><p><?= $h($planState['date_label']) ?>: <?= $h($date) ?></p><?php endif; ?><a href="subscription.php">Manage subscription <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></section>
-<section class="vy-profile__card"><a href="<?= $h((vayuma_role_route((string)($_SESSION['role'] ?? ''), 'profile') ?? 'role.php') . '?from=' . rawurlencode($returnTo)) ?>">Edit stakeholder profile <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="role.php">Change account category <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="farm_setup.php">Farms &amp; farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="pwa_welcome.php?replay=1">Replay app introduction <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="auth/logout.php">Sign out</a></section></main><?php if ($isFarmerProfile): $activePage = 'profile.php'; require __DIR__ . '/includes/mobile_bottom_nav.php'; endif; ?><script src="frontend/js/profile-photo.js" defer></script><?php if ($isFarmerProfile): ?><script src="frontend/js/mobile-ui.js?v=2" defer></script><?php endif; ?></body></html>
+<section class="vy-profile__card"><a href="<?= $h((vayuma_role_route((string)($_SESSION['role'] ?? ''), 'profile') ?? 'role.php') . '?from=' . rawurlencode($returnTo)) ?>">Edit stakeholder profile <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="role.php">Change account category <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="farm_setup.php">Farms &amp; farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="pwa_welcome.php?replay=1">Replay app introduction <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="auth/logout.php">Sign out</a></section></main><?php if ($isFarmer): $activePage = 'profile.php'; require __DIR__ . '/includes/mobile_bottom_nav.php'; endif; ?><script src="frontend/js/profile-photo.js" defer></script><?php if ($isFarmer): ?><script src="frontend/js/mobile-ui.js?v=2" defer></script><?php endif; ?>
+<?php if ($isFarmer && $syncReady): ?>
+<script id="suStageMap" type="application/json"><?= $suStageJson ?></script>
+<script>
+(function () {
+  var ent = document.getElementById('su_enterprise');
+  var stage = document.getElementById('su_stage');
+  var mapEl = document.getElementById('suStageMap');
+  if (!ent || !stage || !mapEl) return;
+  var map;
+  try { map = JSON.parse(mapEl.textContent); } catch (e) { return; }
+  var placeholder = stage.getAttribute('data-placeholder') || '';
+  ent.addEventListener('change', function () {
+    var kind = 'crop';
+    var opt = ent.options[ent.selectedIndex];
+    if (opt && opt.getAttribute('data-kind') === 'livestock') kind = 'livestock';
+    var keep = stage.value;
+    var list = map[kind] || [];
+    stage.innerHTML = '';
+    var ph = document.createElement('option');
+    ph.value = ''; ph.textContent = placeholder;
+    stage.appendChild(ph);
+    var kept = false;
+    list.forEach(function (pair) {
+      var o = document.createElement('option');
+      o.value = pair[0]; o.textContent = pair[1];
+      if (pair[0] === keep) { o.selected = true; kept = true; }
+      stage.appendChild(o);
+    });
+    if (!kept) stage.selectedIndex = 0;
+  });
+})();
+</script>
+<?php endif; ?>
+</body></html>

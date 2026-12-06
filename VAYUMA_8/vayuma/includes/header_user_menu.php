@@ -16,15 +16,40 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     $vyHasAvatar = ($vyUser['avatar_url'] ?? '') === $vyAvatarKey && (vayuma_avatar_uses_tidb()
         ? vayuma_avatar_tidb_exists($conn ?? null, (int)$_SESSION['user_id'])
         : $vyAvatarDir !== null && is_file($vyAvatarDir . '/' . $vyAvatarKey) && !is_link($vyAvatarDir . '/' . $vyAvatarKey));
+    require_once __DIR__ . '/account_admin.php';
+    require_once __DIR__ . '/onboarding_policy.php';
+    $vyUserIdInt = (int)$_SESSION['user_id'];
+    $vyStaffPhones = (string)(getenv('VAYUMA_STAFF_ONBOARD_PHONES') ?: '');
+    $vyIsStaff = vayuma_account_is_site_admin($vyUserIdInt)
+        || vayuma_staff_unlocked($vyUserIdInt)
+        || vayuma_staff_admin_active($vyUserIdInt)
+        || ($vyStaffPhones !== '' && ($conn ?? null) instanceof mysqli && vayuma_onboarding_authorized($conn, $vyUserIdInt, $vyStaffPhones));
+    $vyShowStaffTopbar = empty($hideNonStaffTopbarEntry) || $vyIsStaff;
+    $vyProfilePill = !empty($showTopbarProfilePill);
+    $vyShortName = trim((string)(explode(' ', $vyName)[0] ?? $vyName));
     $vyH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 ?>
 <div class="vy-account-controls">
-<a class="vy-staff-entry" href="onboarding.php">Staff Access</a>
+<?php if (empty($hideTopbarTrialPill) && ($vyState['key'] ?? '') === 'trial' && ($vyState['days_left'] ?? null) !== null): ?>
+<a class="vy-nav-trial-pill" href="subscription.php" style="display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);color:#34D399;font-size:12px;font-weight:700;text-decoration:none;font-variant-numeric:tabular-nums;">
+  <span style="width:6px;height:6px;border-radius:50%;background:#10B981;" aria-hidden="true"></span>
+  Free Trial: <?= (int)$vyState['days_left'] ?> day<?= (int)$vyState['days_left'] === 1 ? '' : 's' ?> left
+</a>
+<?php endif; ?>
+<?php if ($vyShowStaffTopbar): ?><a class="vy-staff-entry" href="onboarding.php">Staff Access</a><?php endif; ?>
 <?php require __DIR__ . '/notification_bell.php'; ?>
-<details class="vy-user-menu">
+<details class="vy-user-menu<?= $vyProfilePill ? ' vy-user-menu--pill' : '' ?>">
   <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">
-    <?php if ($vyHasAvatar): ?><img class="vy-user-menu__avatar" src="avatar.php" alt=""><?php else: ?><span class="vy-user-menu__avatar vy-user-menu__initials"><?= $vyH(vayuma_user_initials($vyName)) ?></span><?php endif; ?>
-    <span class="vy-user-menu__dot vy-user-menu__dot--<?= $vyH($vyStatusClass) ?>" aria-hidden="true"></span>
+    <span class="vy-user-menu__avatar-wrap">
+      <?php if ($vyHasAvatar): ?><img class="vy-user-menu__avatar" src="avatar.php" alt=""><?php else: ?><span class="vy-user-menu__avatar vy-user-menu__initials"><?= $vyH(vayuma_user_initials($vyName)) ?></span><?php endif; ?>
+      <span class="vy-user-menu__dot vy-user-menu__dot--<?= $vyH($vyStatusClass) ?>" aria-hidden="true"></span>
+    </span>
+    <?php if ($vyProfilePill): ?>
+      <span class="vy-user-menu__meta">
+        <strong class="vy-user-menu__name"><?= $vyH($vyShortName) ?></strong>
+        <span class="vy-user-menu__pill-role"><?= $vyH($vyRole) ?></span>
+      </span>
+    <?php endif; ?>
   </summary>
   <div class="vy-user-menu__popover">
     <div class="vy-user-menu__summary"><strong><?= $vyH($vyName) ?></strong><span class="vy-user-menu__role"><?= $vyH($vyRole) ?></span><?php if ($vyContact !== ''): ?><span class="vy-user-menu__contact"><?= $vyH($vyContact) ?></span><?php endif; ?></div>

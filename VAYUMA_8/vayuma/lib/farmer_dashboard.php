@@ -141,29 +141,30 @@ function vayuma_fd_render_farm(array $farm, array $opts = [], ?string $lang = nu
     $main = vayuma_display_label((string)($farm['primary_crop'] ?? ''));
     $taken = [];
     foreach ((array)($opts['taken'] ?? []) as $href) $taken[vayuma_fd_href_key((string)$href)] = true;
-    $actions = [
-        ['farm_edit.php?id=' . $id, vayuma_fd_tr('fd_farm_edit', $lang)],
-        ['crops_enterprises.php?farm_id=' . $id, vayuma_fd_tr('fd_setup_cta_crops', $lang)],
-    ];
+    $greeting = trim((string)($opts['greeting'] ?? ''));
+    $badgeHtml = (string)($opts['badge_html'] ?? '');
+    $tenureLabel = vayuma_fd_tenure_label($farm['land_tenure'] ?? null, $lang);
 
-    $html = '<section class="fd-card fd-farm" id="fd-farm" data-fd-farm="' . $id . '" aria-labelledby="fd-farm-title">'
-        . '<header class="fd-row fd-farm__head"><div class="fd-row__text"><h2 id="fd-farm-title" class="fd-wrap">' . $h($name) . '</h2>'
+    $html = '<section class="fd-card fd-farm vy-bento-card" id="fd-farm" data-fd-farm="' . $id . '" aria-labelledby="fd-farm-title">'
+        . '<header class="fd-row fd-farm__head"><div class="fd-row__text">'
+        . ($greeting !== '' ? '<p class="vy-hero-greet">' . $h($greeting) . '</p>' : '')
+        . '<div class="vy-hero-title-row"><h2 id="fd-farm-title" class="fd-wrap">' . $h($name) . '</h2>' . $badgeHtml . '</div>'
         . '<p class="fd-card__sub">' . $h(vayuma_fd_tr((int)($opts['farms_count'] ?? 1) > 1 ? 'fd_farm_selected' : 'fd_farm_your', $lang)) . '</p></div>'
-        . '<a class="fd-row__action fd-card__more" href="farm.php?id=' . $id . '">' . $h(vayuma_fd_tr('fd_farm_open', $lang)) . vayuma_fd_arrow() . '</a></header>'
+        . '<div class="vy-hero-actions">'
+        . '<a class="fd-row__action fd-card__more va-btn va-btn--primary va-btn--sm" href="farm.php?id=' . $id . '">' . $h(vayuma_fd_tr('fd_farm_open', $lang)) . vayuma_fd_arrow() . '</a>'
+        . (!isset($taken[vayuma_fd_href_key('farm_edit.php?id=' . $id)]) ? '<a class="va-btn va-btn--outline va-btn--sm" href="farm_edit.php?id=' . $id . '">' . $h(vayuma_fd_tr('fd_bento_farm_edit_btn', $lang)) . '</a>' : '')
+        . '</div></header>'
         . '<dl class="fd-spec">'
         . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_location', $lang)) . '</dt><dd class="fd-wrap">' . $h($place)
         . ($manual ? ' <span class="fd-spec__tag">' . $h(vayuma_fd_tr('fd_farm_manual', $lang)) . '</span>' : '') . '</dd></div>'
         . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_size', $lang)) . '</dt><dd class="fd-wrap tnum">' . $h($size) . '</dd></div>'
-        . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_tenure', $lang)) . '</dt><dd class="fd-wrap">' . $h(vayuma_fd_tenure_label($farm['land_tenure'] ?? null, $lang)) . '</dd></div>'
+        . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_tenure', $lang)) . '</dt><dd class="fd-wrap">' . $h($tenureLabel) . '</dd></div>'
         . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_enterprises', $lang)) . '</dt><dd class="fd-wrap"><span class="tnum">' . $h(vayuma_fd_tr('fd_farm_ent_n', $lang, $count)) . '</span>'
         . ($main !== '' ? '<span class="fd-spec__sub">' . $h(vayuma_fd_tr('fd_farm_main', $lang, mb_substr($main, 0, 60))) . '</span>' : '') . '</dd></div>'
         . '</dl>';
-    $links = '';
-    foreach ($actions as [$href, $label]) {
-        if (isset($taken[vayuma_fd_href_key($href)])) continue;
-        $links .= '<a class="va-btn va-btn--outline va-btn--sm" href="' . $h($href) . '">' . $h($label) . '</a>';
+    if (!isset($taken[vayuma_fd_href_key('crops_enterprises.php?farm_id=' . $id)])) {
+        $html .= '<div class="fd-card__actions"><a class="va-btn va-btn--outline va-btn--sm" href="crops_enterprises.php?farm_id=' . $id . '">' . $h(vayuma_fd_tr('fd_setup_cta_crops', $lang)) . '</a></div>';
     }
-    if ($links !== '') $html .= '<div class="fd-card__actions">' . $links . '</div>';
     return $html . '</section>';
 }
 
@@ -278,7 +279,7 @@ function vayuma_fd_render_setup(array $state, ?string $lang = null): string
     if (empty($state['open']) || empty($state['steps'])) return '';
     $h = 'vayuma_fd_h';
     $pct = $state['total'] > 0 ? (int)round($state['done'] / $state['total'] * 100) : 0;
-    $html = '<section class="fd-card fd-setup" id="fd-setup" data-fd-setup data-done="' . (int)$state['done'] . '" data-total="' . (int)$state['total'] . '" aria-labelledby="fd-setup-title">'
+    $html = '<section class="fd-card fd-setup vy-bento-card" id="fd-setup" data-fd-setup data-done="' . (int)$state['done'] . '" data-total="' . (int)$state['total'] . '" aria-labelledby="fd-setup-title">'
         . '<header class="fd-row fd-card__head"><div class="fd-row__text"><h2 id="fd-setup-title">' . $h(vayuma_fd_tr('fd_setup_title', $lang)) . '</h2>'
         . '<p class="fd-card__sub fd-wrap">' . $h(vayuma_fd_tr('fd_setup_next', $lang, (string)$state['active']['label'])) . '</p></div>'
         . '<span class="fd-row__action fd-setup__count tnum" aria-hidden="true">' . (int)$state['done'] . '/' . (int)$state['total'] . '</span></header>'
@@ -381,9 +382,16 @@ function vayuma_fd_timeline_row(array $row, ?string $lang = null, ?callable $cat
 /**
  * The merged timeline. $planHtml is the interactive daily checklist (may be
  * ''); when it is missing, today's calendar rows are listed instead.
+ *
+ * $options['bare'] renders the schedule body only (no <section> header), for
+ * embedding inside the Today hub's schedule card; $options['farm_id'] drives
+ * the bare empty-state CTA. Default rendering is unchanged.
  */
-function vayuma_fd_render_timeline(array $tl, string $planHtml = '', ?string $lang = null, ?callable $categoryLabel = null): string
+function vayuma_fd_render_timeline(array $tl, string $planHtml = '', ?string $lang = null, ?callable $categoryLabel = null, array $options = []): string
 {
+    if (!empty($options['bare'])) {
+        return vayuma_fd_render_schedule_body($tl, $planHtml, $lang, $categoryLabel, (int)($options['farm_id'] ?? 0));
+    }
     $h = 'vayuma_fd_h';
     $today = (string)$tl['today'];
     $html = '<section class="fd-card fd-tl" id="fd-timeline" data-fd-timeline aria-labelledby="fd-tl-title">'
@@ -567,6 +575,157 @@ function vayuma_fd_render_quick(array $actions, ?string $lang = null): string
     $html = '<section class="fw-section fd-quick" id="fd-quick" data-fd-quick="' . count($actions) . '"><div class="fw-section--head"><div><h2>' . $h(vayuma_fd_tr('fd_qa_title', $lang)) . '</h2></div></div><div class="fw-quick">';
     foreach ($actions as [$icon, $label, $href]) {
         $html .= '<a href="' . $h($href) . '">' . vayuma_fd_sprite($icon) . ' ' . $h($label) . '</a>';
+    }
+    return $html . '</div></section>';
+}
+
+/* ------------------------------------------- Bento Grid Pure Renderers */
+
+/**
+ * Compact schedule tasks body for the 6-col "Today's Schedule & Tasks" card
+ * (pairs directly underneath the 7-day horizontal strip in today_hub).
+ */
+function vayuma_fd_render_schedule_body(array $tl, string $planHtml = '', ?string $lang = null, ?callable $categoryLabel = null, int $farmId = 0): string
+{
+    $h = 'vayuma_fd_h';
+    $today = (string)$tl['today'];
+    $html = '<div class="fd-sched" id="fd-timeline" data-fd-timeline>';
+
+    if ($tl['planting']) {
+        $html .= '<p class="fd-tl__prompt" data-fd-planting><span>' . $h($tl['planting']['text']) . '</span>'
+            . '<a href="' . $h($tl['planting']['href']) . '">' . $h(vayuma_fd_tr('fd_tl_planting_cta', $lang)) . vayuma_fd_arrow() . '</a></p>';
+    }
+
+    if ($tl['overdue']) {
+        $html .= '<div class="fd-tl__day is-overdue"><h3 class="fd-tl__date">' . $h(vayuma_fd_tr('fd_tl_overdue', $lang)) . ' <span class="tnum">' . count($tl['overdue']) . '</span></h3><ul class="va-agenda fd-tl__list">';
+        foreach (array_slice($tl['overdue'], 0, VAYUMA_FD_ROWS_PER_DAY) as $row) $html .= vayuma_fd_timeline_row($row, $lang, $categoryLabel);
+        if (count($tl['overdue']) > VAYUMA_FD_ROWS_PER_DAY) {
+            $html .= '<li class="fd-tl__more"><a href="calendar.php?filter=overdue#fc-overdue-h">' . $h(vayuma_fd_tr('fd_tl_more', $lang, count($tl['overdue']) - VAYUMA_FD_ROWS_PER_DAY)) . '</a></li>';
+        }
+        $html .= '</ul></div>';
+    }
+
+    $todayRows = $tl['days'][$today] ?? [];
+    if ($planHtml !== '') {
+        $html .= '<div class="fd-tl__day is-today" data-fd-today>' . $planHtml;
+        if ($todayRows) {
+            $html .= '<ul class="va-agenda fd-tl__list">';
+            foreach ($todayRows as $row) $html .= vayuma_fd_timeline_row($row, $lang, $categoryLabel);
+            $html .= '</ul>';
+        }
+        $html .= '</div>';
+    } else {
+        $html .= '<div class="fd-tl__day is-today" data-fd-today>';
+        if ($todayRows) {
+            $html .= '<ul class="va-agenda fd-tl__list">';
+            foreach ($todayRows as $row) $html .= vayuma_fd_timeline_row($row, $lang, $categoryLabel);
+            $html .= '</ul>';
+        } else {
+            $ctaHref = $farmId > 0 ? 'crops_enterprises.php?farm_id=' . $farmId : 'calendar.php?focus=plan#fc-enterprises-h';
+            $html .= '<div class="fd-sched__empty" data-fd-empty><p>' . $h(vayuma_fd_tr('fd_tl_today_none', $lang)) . '</p>'
+                . '<a class="fd-sched__plan-link" href="' . $h($ctaHref) . '">' . $h(vayuma_fd_tr('fd_tl_plan', $lang)) . ' →</a></div>';
+        }
+        $html .= '</div>';
+    }
+
+    $later = array_filter($tl['days'], static fn($k) => $k > $today, ARRAY_FILTER_USE_KEY);
+    if ($later) {
+        $shownDays = array_slice($later, 0, 2, true);
+        foreach ($shownDays as $date => $rows) {
+            $html .= '<div class="fd-tl__day" data-fd-day="' . $h($date) . '"><h3 class="fd-tl__date">' . $h(vayuma_fd_date_label((string)$date, $today, $lang)) . '</h3><ul class="va-agenda fd-tl__list">';
+            foreach (array_slice($rows, 0, 2) as $row) $html .= vayuma_fd_timeline_row($row, $lang, $categoryLabel);
+            $html .= '</ul></div>';
+        }
+    }
+
+    return $html . '</div>';
+}
+
+/**
+ * Active Crops & Enterprises Bento card (Row 3 Left, 7 cols).
+ * Pure function — receives pre-fetched $crops array and optional stage map.
+ */
+function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $stageMap = [], ?string $lang = null): string
+{
+    $h = 'vayuma_fd_h';
+    $manageHref = 'crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId : '');
+    $html = '<section class="vy-bento-card vy-bento-col-7" id="dash-enterprises" aria-labelledby="fd-ent-title">'
+        . '<header class="vy-card-header"><div><h2 class="vy-card-title" id="fd-ent-title">' . $h(vayuma_fd_tr('fd_bento_crops_title', $lang)) . '</h2>'
+        . '<p class="vy-card-sub">' . $h(vayuma_fd_tr('fd_bento_crops_sub', $lang)) . '</p></div>'
+        . '<a class="va-btn va-btn--outline va-btn--sm" href="' . $h($manageHref) . '">+ ' . $h(vayuma_fd_tr('fd_bento_add_crop', $lang)) . '</a></header>';
+
+    if (!$crops) {
+        $html .= '<div class="vy-empty-inline"><p>' . $h(vayuma_fd_tr('fd_setup_step_crop', $lang)) . '</p>'
+            . '<a class="va-btn va-btn--primary va-btn--sm" href="' . $h($manageHref) . '">' . $h(vayuma_fd_tr('fd_setup_cta_crops', $lang)) . '</a></div>';
+        return $html . '</section>';
+    }
+
+    $html .= '<div class="vy-ent-grid">';
+    foreach ($crops as $crop) {
+        $cid = (int)($crop['id'] ?? 0);
+        $name = (string)($crop['crop_name'] ?? '');
+        $cat = ucfirst((string)($crop['crop_category'] ?? 'crop'));
+        $isMain = !empty($crop['is_primary']);
+        $plantDate = !empty($crop['planting_date']) ? (string)$crop['planting_date'] : '';
+        $stage = $stageMap[$cid] ?? null;
+
+        $html .= '<article class="vy-ent-card' . ($isMain ? ' is-primary' : '') . '">'
+            . '<div class="vy-ent-card__top">'
+            . '<div class="vy-ent-card__title-wrap">'
+            . '<span class="vy-ent-card__icon" aria-hidden="true">' . vayuma_fd_sprite('maize') . '</span>'
+            . '<div><h3 class="vy-ent-card__name">' . $h($name) . '</h3><span class="vy-ent-card__cat">' . $h($cat) . '</span></div>'
+            . '</div>';
+        if ($isMain) {
+            $html .= '<span class="vy-pill vy-pill--emerald">' . $h(vayuma_fd_tr('fd_bento_main_badge', $lang)) . '</span>';
+        }
+        $html .= '</div>';
+
+        if ($stage && !empty($stage['label'])) {
+            $html .= '<div class="vy-ent-card__status is-active"><span class="vy-dot vy-dot--emerald" aria-hidden="true"></span><span>' . $h((string)$stage['label']) . '</span></div>';
+            $actionHref = 'calendar.php?focus=plan#fc-add-h';
+            $actionText = vayuma_fd_tr('fd_bento_log_scouting', $lang);
+        } elseif ($plantDate !== '') {
+            $html .= '<div class="vy-ent-card__status is-active"><span class="vy-dot vy-dot--emerald" aria-hidden="true"></span><span class="tnum">' . $h(vayuma_fd_tr('fd_bento_planted_on', $lang, $plantDate)) . '</span></div>';
+            $actionHref = 'calendar.php?focus=plan#fc-add-h';
+            $actionText = vayuma_fd_tr('fd_bento_log_scouting', $lang);
+        } else {
+            $html .= '<div class="vy-ent-card__status is-warn"><span class="vy-dot vy-dot--amber" aria-hidden="true"></span><span>' . $h(vayuma_fd_tr('fd_bento_plant_date_needed', $lang)) . '</span></div>';
+            $actionHref = $manageHref;
+            $actionText = vayuma_fd_tr('fd_bento_set_date', $lang);
+        }
+
+        $html .= '<div class="vy-ent-card__foot"><a class="vy-ent-card__link" href="' . $h($actionHref) . '">' . $h($actionText) . ' →</a></div>'
+            . '</article>';
+    }
+    $html .= '</div></section>';
+    return $html;
+}
+
+/**
+ * 2x3 Icon Tile Grid for Quick Actions (Row 4 Col 2, 4 cols).
+ *
+ * NOTE: the Row 4 Marketplace and Farm Tools cells render inline in
+ * farmer_dashboard.php (shared workspace summary cards + the <nav
+ * class="fd-tools"> diagnostic links), so no market/tools renderer lives here.
+ */
+function vayuma_fd_render_quick_bento(int $farmId, ?string $lang = null): string
+{
+    $h = 'vayuma_fd_h';
+    $tiles = [
+        ['calendar-days', vayuma_fd_tr('fd_bento_qa_log', $lang), 'calendar.php#fc-add-h'],
+        ['diseases', vayuma_fd_tr('fd_bento_qa_health', $lang), 'crop_health.php'],
+        ['crops', vayuma_fd_tr('fd_bento_qa_sell', $lang), 'add_produce.php'],
+        ['money', vayuma_fd_tr('fd_bento_qa_ledger', $lang), 'expenses.php'],
+        ['agricultural-services', vayuma_fd_tr('fd_bento_qa_schemes', $lang), 'schemes.php'],
+        ['help', vayuma_fd_tr('fd_bento_qa_help', $lang), 'help_support.php'],
+    ];
+    $html = '<section class="vy-bento-card vy-bento-col-4 fd-quick" id="fd-quick" data-fd-quick="' . count($tiles) . '" aria-labelledby="fd-qa-title">'
+        . '<header class="vy-card-header"><h2 class="vy-card-title" id="fd-qa-title">' . $h(vayuma_fd_tr('fd_qa_title', $lang)) . '</h2></header>'
+        . '<div class="vy-qa-grid">';
+    foreach ($tiles as [$icon, $label, $href]) {
+        $html .= '<a class="vy-qa-tile" href="' . $h($href) . '">'
+            . '<span class="vy-qa-tile__icon" aria-hidden="true">' . vayuma_fd_sprite($icon) . '</span>'
+            . '<span class="vy-qa-tile__label">' . $h($label) . '</span></a>';
     }
     return $html . '</div></section>';
 }

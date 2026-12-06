@@ -36,17 +36,6 @@ if (!function_exists('h')) {
 
 $userId = (int)$_SESSION['user_id'];
 $activePage = basename($_SERVER['PHP_SELF']);
-$navLinks = [
-    'Overview' => 'farmer_dashboard.php',
-    'My Farms' => 'my_farms.php',
-    'Farm Calendar' => 'calendar.php',
-    'Intelligence' => 'intelligence.php',
-    'Crops & Enterprises' => 'crops_enterprises.php',
-    'Farm Profile' => 'farm.php',
-    'Help & Support' => 'help_support.php',
-    'Profile & Settings' => 'profile.php?return_to=intelligence.php',
-];
-
 $farms = vayuma_farmer_farms($conn, $userId);
 $dbFailed = $farms === null;
 $farms = $farms ?? [];
@@ -157,11 +146,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=1">
 
-      <nav class="fw-subnav" aria-label="Workspace sections">
-        <?php foreach ($navLinks as $label => $href): ?>
-          <a href="<?= h($href) ?>" class="<?= $activePage === strtok((string)$href, '?') ? 'is-active' : '' ?>"><?= h($label) ?></a>
-        <?php endforeach; ?>
-      </nav>
+      <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
       <?php if ($openArticle): ?>
         <?php /* ---- Article reading view: solid, readable surface (never glass) ---- */ ?>

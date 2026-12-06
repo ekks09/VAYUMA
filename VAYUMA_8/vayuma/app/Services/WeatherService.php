@@ -1,0 +1,398 @@
+<?php
+declare(strict_types=1);
+
+namespace Vayuma\Services;
+
+use mysqli;
+use Throwable;
+use Vayuma\Repositories\WeatherRepository;
+
+require_once __DIR__ . '/WeatherProviderInterface.php';
+require_once __DIR__ . '/OpenMeteoProvider.php';
+require_once __DIR__ . '/WeatherAdvisoryService.php';
+require_once __DIR__ . '/../Repositories/WeatherRepository.php';
+
+/**
+ * Orchestrates VAYUMA Weather Intelligence (PHP 8.3).
+ *
+ * Responsibilities:
+ *   1. Enforce strict `farm_id` ownership (`farms.user_id = ?`).
+ *   2. Resolve GPS coordinates or county-centroid fallback cleanly without
+ *      ever fabricating or mocking weather numbers.
+ *   3. Serve cached weather from `farm_weather_cache` when within the 30–60 min TTL.
+ *   4. On upstream Open-Meteo failure, gracefully return stale cached payload
+ *      with `is_stale = true` and original `fetched_at` timestamp; if no cache
+ *      exists, return `ok = false` + `code = 'unavailable'` for explicit retry UI.
+ */
+final class WeatherService
+{
+    private mysqli $conn;
+    private WeatherRepository $repository;
+    private WeatherProviderInterface $provider;
+    private WeatherAdvisoryService $advisoryService;
+    private int $ttlMinutes;
+
+    public function __construct(
+        mysqli $conn,
+        ?WeatherRepository $repository = null,
+        ?WeatherProviderInterface $provider = null,
+        ?WeatherAdvisoryService $advisoryService = null,
+        int $ttlMinutes = 45
+    ) {
+        $this->conn = $conn;
+        $this->repository = $repository ?? new WeatherRepository($conn);
+        $this->provider = $provider ?? new OpenMeteoProvider();
+        $this->advisoryService = $advisoryService ?? new WeatherAdvisoryService($conn);
+        $envTtl = getenv('VAYUMA_WEATHER_TTL_MINUTES');
+        $resolvedTtl = $envTtl !== false && is_numeric($envTtl) ? (int)$envTtl : $ttlMinutes;
+        $this->ttlMinutes = max(30, min(60, $resolvedTtl));
+    }
+
+    /**
+     * Fetch full weather intelligence bundle for a user-owned farm.
+     *
+     * @return array<string, mixed>
+     */
+    public function getWeatherForFarm(int $farmId, int $userId, bool $forceRefresh = false): array
+    {
+        $farm = $this->repository->getOwnedFarm($farmId, $userId);
+        if ($farm === null) {
+            return [
+                'ok' => false,
+                'http_status' => 403,
+                'code' => 'forbidden',
+                'error' => 'Farm not found or access denied for this account.',
+            ];
+        }
+
+        $coords = $this->resolveCoordinates($farm);
+        if ($coords === null) {
+            return [
+                'ok' => false,
+                'http_status' => 422,
+                'code' => 'missing_coordinates',
+                'farm' => [
+                    'id' => (int)$farm['id'],
+                    'name' => (string)$farm['farm_name'],
+                    'county' => (string)($farm['county_name'] ?? ''),
+                ],
+                'error' => 'No coordinates or county location saved for this farm yet.',
+            ];
+        }
+
+        if ($forceRefresh) {
+            $this->repository->expireCacheForRefresh($farmId, $userId);
+        }
+
+        $cached = $this->repository->getCachedWeather($farmId, $userId);
+        $crops = $this->repository->getFarmCrops($farmId, $userId);
+
+        if (!$forceRefresh && $cached !== null && !$cached['is_expired']) {
+            return $this->assembleBundle(
+                farm: $farm,
+                coords: $coords,
+                payload: $cached['payload'],
+                fetchedAt: $cached['fetched_at'],
+                expiresAt: $cached['expires_at'],
+                isStale: false,
+                fromCache: true,
+                crops: $crops,
+                userId: $userId
+            );
+        }
+
+        // Fetch live from Open-Meteo (or configured provider)
+        $live = $this->provider->fetchForecast($coords['lat'], $coords['lon'], 'auto');
+        if (!empty($live['ok'])) {
+            $tz = (string)($live['timezone'] ?? 'Africa/Nairobi');
+            $nowUtc = gmdate('Y-m-d H:i:s');
+            $expUtc = gmdate('Y-m-d H:i:s', time() + ($this->ttlMinutes * 60));
+
+            $this->repository->saveCachedWeather(
+                farmId: $farmId,
+                userId: $userId,
+                provider: $this->provider->getProviderSlug(),
+                latitude: $coords['lat'],
+                longitude: $coords['lon'],
+                timezone: $tz,
+                locationLabel: $coords['label'],
+                approximate: $coords['approximate'],
+                payload: $live,
+                ttlMinutes: $this->ttlMinutes
+            );
+
+            return $this->assembleBundle(
+                farm: $farm,
+                coords: $coords,
+                payload: $live,
+                fetchedAt: $nowUtc,
+                expiresAt: $expUtc,
+                isStale: false,
+                fromCache: false,
+                crops: $crops,
+                userId: $userId
+            );
+        }
+
+        // Live fetch failed: serve stale cache if present, preserving original fetched_at
+        if ($cached !== null) {
+            $this->repository->markCacheStale($farmId, $userId, (string)($live['error'] ?? 'Upstream provider timeout'));
+            return $this->assembleBundle(
+                farm: $farm,
+                coords: $coords,
+                payload: $cached['payload'],
+                fetchedAt: $cached['fetched_at'],
+                expiresAt: $cached['expires_at'],
+                isStale: true,
+                fromCache: true,
+                crops: $crops,
+                userId: $userId,
+                staleReason: (string)($live['error'] ?? 'Live refresh unavailable — displaying last cached observation.')
+            );
+        }
+
+        // Grounding rule: NEVER invent mock weather numbers when live fails and no cache exists
+        return [
+            'ok' => false,
+            'http_status' => 503,
+            'code' => 'unavailable',
+            'farm' => [
+                'id' => (int)$farm['id'],
+                'name' => (string)$farm['farm_name'],
+                'county' => $coords['county'],
+                'label' => $coords['label'],
+                'approximate' => $coords['approximate'],
+            ],
+            'attribution' => $this->provider->getAttribution(),
+            'licence_note' => $this->provider->getLicenceNote(),
+            'error' => 'Live weather forecast could not be retrieved and no cached observation exists yet.',
+        ];
+    }
+
+    /**
+     * Fetch ad-hoc coordinates weather for manual town search (authenticated farmer only, not saved to profile).
+     *
+     * @return array<string, mixed>
+     */
+    public function getWeatherForCoordinates(float $lat, float $lon, string $label): array
+    {
+        $live = $this->provider->fetchForecast($lat, $lon, 'auto');
+        if (empty($live['ok'])) {
+            return [
+                'ok' => false,
+                'http_status' => 503,
+                'code' => 'unavailable',
+                'attribution' => $this->provider->getAttribution(),
+                'licence_note' => $this->provider->getLicenceNote(),
+                'error' => (string)($live['error'] ?? 'Weather provider unavailable.'),
+            ];
+        }
+
+        $nowUtc = gmdate('Y-m-d H:i:s');
+        $live['fetched_at'] = $nowUtc;
+        $briefing = $this->advisoryService->buildAgronomicBriefing($live, []);
+        $slicedHourly = $this->sliceNext24Hours($live['hourly'] ?? [], (string)($live['timezone'] ?? 'Africa/Nairobi'));
+
+        return [
+            'ok' => true,
+            'http_status' => 200,
+            'farm' => [
+                'id' => 0,
+                'name' => $label !== '' ? $label : sprintf('%.4f, %.4f', $lat, $lon),
+                'county' => '',
+                'label' => $label !== '' ? $label : sprintf('%.4f, %.4f', $lat, $lon),
+                'latitude' => round($lat, 4),
+                'longitude' => round($lon, 4),
+                'approximate' => false,
+                'mode' => 'manual',
+            ],
+            'provider' => $live['provider'],
+            'timezone' => $live['timezone'] ?? 'Africa/Nairobi',
+            'attribution' => $live['attribution'],
+            'licence_note' => $live['licence_note'],
+            'fetched_at' => $nowUtc,
+            'expires_at' => gmdate('Y-m-d H:i:s', time() + ($this->ttlMinutes * 60)),
+            'minutes_ago' => 0,
+            'is_stale' => false,
+            'from_cache' => false,
+            'stale_reason' => null,
+            'current' => $live['current'] ?? [],
+            'hourly_24h' => $slicedHourly,
+            'daily_7d' => $live['daily'] ?? [],
+            'briefing' => $briefing,
+            'advisories' => [],
+            'crops' => [],
+        ];
+    }
+
+    /**
+     * Resolve exact farm coordinates or honest county centroid fallback.
+     *
+     * @param array<string, mixed> $farm
+     * @return array{lat:float,lon:float,label:string,county:string,approximate:bool,mode:string}|null
+     */
+    public function resolveCoordinates(array $farm): ?array
+    {
+        $countyName = trim((string)($farm['county_name'] ?? ''));
+        $village = trim((string)($farm['village'] ?? ''));
+        $ward = trim((string)($farm['ward_name'] ?? ''));
+
+        if ($countyName === '' && !empty($farm['county_id'])) {
+            try {
+                $stmt = $this->conn->prepare("SELECT name FROM administrative_units WHERE id = ? AND unit_type = 'county' LIMIT 1");
+                if ($stmt) {
+                    $cid = (int)$farm['county_id'];
+                    $stmt->bind_param('i', $cid);
+                    $stmt->execute();
+                    $r = $stmt->get_result()->fetch_assoc();
+                    $stmt->close();
+                    $countyName = trim((string)($r['name'] ?? ''));
+                }
+            } catch (Throwable $e) {
+                $countyName = '';
+            }
+        }
+
+        $placeParts = array_values(array_filter([$village ?: $ward, $countyName]));
+        $labelBase = $placeParts !== [] ? implode(' · ', $placeParts) : (string)$farm['farm_name'];
+
+        if (isset($farm['latitude'], $farm['longitude']) && is_numeric($farm['latitude']) && is_numeric($farm['longitude'])) {
+            $lat = (float)$farm['latitude'];
+            $lon = (float)$farm['longitude'];
+            if ($lat >= -90.0 && $lat <= 90.0 && $lon >= -180.0 && $lon <= 180.0 && !($lat === 0.0 && $lon === 0.0)) {
+                return [
+                    'lat' => $lat,
+                    'lon' => $lon,
+                    'label' => $labelBase,
+                    'county' => $countyName,
+                    'approximate' => false,
+                    'mode' => 'gps',
+                ];
+            }
+        }
+
+        if ($countyName !== '') {
+            $cataloguePath = dirname(__DIR__, 2) . '/includes/farm_setup_catalogue.php';
+            if (is_file($cataloguePath)) {
+                require_once $cataloguePath;
+                if (function_exists('vayuma_county_centroid')) {
+                    $centroid = vayuma_county_centroid($countyName);
+                    if (is_array($centroid) && isset($centroid['lat'], $centroid['lon'])) {
+                        return [
+                            'lat' => (float)$centroid['lat'],
+                            'lon' => (float)$centroid['lon'],
+                            'label' => $countyName . ' County',
+                            'county' => $countyName,
+                            'approximate' => true,
+                            'mode' => 'county',
+                        ];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Slice the hourly series starting at the current hour in the farm's timezone (next 24 slots).
+     *
+     * @param list<array<string, mixed>> $hourly
+     * @return list<array<string, mixed>>
+     */
+    public function sliceNext24Hours(array $hourly, string $timezone = 'Africa/Nairobi'): array
+    {
+        if ($hourly === []) {
+            return [];
+        }
+        try {
+            $tzObj = new \DateTimeZone($timezone !== '' ? $timezone : 'Africa/Nairobi');
+        } catch (Throwable $e) {
+            $tzObj = new \DateTimeZone('Africa/Nairobi');
+        }
+        $nowHourPrefix = (new \DateTimeImmutable('now', $tzObj))->format('Y-m-d\TH');
+
+        $startIndex = 0;
+        foreach ($hourly as $idx => $slot) {
+            $t = (string)($slot['time'] ?? '');
+            if ($t !== '' && substr($t, 0, 13) >= $nowHourPrefix) {
+                $startIndex = $idx;
+                break;
+            }
+        }
+
+        $slice = array_slice($hourly, $startIndex, 24);
+        foreach ($slice as $k => &$item) {
+            $item['is_now'] = ($k === 0);
+        }
+        unset($item);
+        return $slice;
+    }
+
+    /**
+     * @param array<string, mixed>       $farm
+     * @param array<string, mixed>       $coords
+     * @param array<string, mixed>       $payload
+     * @param list<array<string, mixed>> $crops
+     * @return array<string, mixed>
+     */
+    private function assembleBundle(
+        array $farm,
+        array $coords,
+        array $payload,
+        string $fetchedAt,
+        string $expiresAt,
+        bool $isStale,
+        bool $fromCache,
+        array $crops,
+        int $userId,
+        ?string $staleReason = null
+    ): array {
+        $payload['fetched_at'] = $fetchedAt;
+        $tz = (string)($payload['timezone'] ?? 'Africa/Nairobi');
+        $fetchedTs = strtotime($fetchedAt . ' UTC') ?: strtotime($fetchedAt) ?: time();
+        $minutesAgo = max(0, (int)round((time() - $fetchedTs) / 60));
+
+        $slicedHourly = $this->sliceNext24Hours($payload['hourly'] ?? [], $tz);
+        $briefing = $this->advisoryService->buildAgronomicBriefing($payload, $crops);
+        $advisories = $this->advisoryService->evaluateAdvisories((int)$farm['id'], $userId, $payload);
+
+        return [
+            'ok' => true,
+            'http_status' => 200,
+            'farm' => [
+                'id' => (int)$farm['id'],
+                'name' => (string)$farm['farm_name'],
+                'county' => $coords['county'],
+                'label' => $coords['label'],
+                'latitude' => round($coords['lat'], 4),
+                'longitude' => round($coords['lon'], 4),
+                'approximate' => $coords['approximate'],
+                'mode' => $coords['mode'],
+            ],
+            'provider' => (string)($payload['provider'] ?? $this->provider->getProviderSlug()),
+            'timezone' => $tz,
+            'attribution' => (string)($payload['attribution'] ?? $this->provider->getAttribution()),
+            'licence_note' => (string)($payload['licence_note'] ?? $this->provider->getLicenceNote()),
+            'fetched_at' => $fetchedAt,
+            'expires_at' => $expiresAt,
+            'minutes_ago' => $minutesAgo,
+            'is_stale' => $isStale,
+            'from_cache' => $fromCache,
+            'stale_reason' => $staleReason,
+            'current' => $payload['current'] ?? [],
+            'hourly_24h' => $slicedHourly,
+            'daily_7d' => $payload['daily'] ?? [],
+            'briefing' => $briefing,
+            'advisories' => $advisories,
+            'crops' => array_map(
+                static fn(array $c): array => [
+                    'id' => (int)$c['id'],
+                    'name' => (string)$c['crop_name'],
+                    'category' => (string)($c['crop_category'] ?? 'crop'),
+                ],
+                $crops
+            ),
+        ];
+    }
+}

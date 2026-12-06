@@ -154,7 +154,7 @@ require_once __DIR__ . '/includes/language.php';
             <div class="pw-media">
                 <picture>
                     <source srcset="assets/images/pwa/slide-1-welcome-landscape.webp" type="image/webp">
-                    <img src="assets/images/pwa/slide-1-welcome-landscape.jpg" alt="Green Kenyan highland farm landscape at sunrise" loading="eager">
+                    <img src="assets/images/pwa/slide-1-welcome-landscape.jpg" alt="Green Kenyan highland farm landscape at sunrise" width="768" height="1376" loading="eager" decoding="async">
                 </picture>
             </div>
             <div class="pw-copy">
@@ -166,7 +166,7 @@ require_once __DIR__ . '/includes/language.php';
             <div class="pw-media">
                 <picture>
                     <source srcset="assets/images/pwa/slide-2-aerial-crop-rows.webp" type="image/webp">
-                    <img src="assets/images/pwa/slide-2-aerial-crop-rows.jpg" alt="Aerial view of neat maize crop rows on productive land" loading="lazy">
+                    <img src="assets/images/pwa/slide-2-aerial-crop-rows.jpg" alt="Aerial view of neat maize crop rows on productive land" width="1408" height="768" loading="lazy" decoding="async">
                 </picture>
             </div>
             <div class="pw-copy">
@@ -178,7 +178,7 @@ require_once __DIR__ . '/includes/language.php';
             <div class="pw-media">
                 <picture>
                     <source srcset="assets/images/pwa/slide-3-produce-storage.webp" type="image/webp">
-                    <img src="assets/images/pwa/slide-3-produce-storage.jpg" alt="Freshly harvested produce neatly arranged in crates at a collection store" loading="lazy">
+                    <img src="assets/images/pwa/slide-3-produce-storage.jpg" alt="Freshly harvested produce neatly arranged in crates at a collection store" width="1408" height="768" loading="lazy" decoding="async">
                 </picture>
             </div>
             <div class="pw-copy">
@@ -190,7 +190,7 @@ require_once __DIR__ . '/includes/language.php';
             <div class="pw-media">
                 <picture>
                     <source srcset="assets/images/pwa/slide-4-irrigation-crops.webp" type="image/webp">
-                    <img src="assets/images/pwa/slide-4-irrigation-crops.jpg" alt="Drip irrigation lines watering healthy green vegetable crops" loading="lazy">
+                    <img src="assets/images/pwa/slide-4-irrigation-crops.jpg" alt="Drip irrigation lines watering healthy green vegetable crops" width="1408" height="768" loading="lazy" decoding="async">
                 </picture>
             </div>
             <div class="pw-copy">

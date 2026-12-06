@@ -59,11 +59,16 @@ require_once __DIR__ . '/includes/language.php';
         .jn-hero {
             flex: 0 0 auto;
             margin: 6px 16px 0;
-            background: linear-gradient(135deg, #063B24 0%, #066A36 52%, #087D42 100%);
+            /* Drip-irrigation photo (1408px native, ~480px display) under a
+               dark brand scrim so the white headline keeps full contrast. */
+            background:
+                linear-gradient(135deg, rgba(6, 59, 36, .94) 0%, rgba(6, 106, 54, .84) 52%, rgba(8, 125, 66, .74) 100%),
+                url('assets/images/pwa/slide-4-irrigation-crops.jpg') center 62% / cover no-repeat,
+                #063B24;
             border-radius: 22px;
             padding: clamp(20px, 5vw, 28px);
             color: #fff;
-            box-shadow: 0 18px 48px rgba(6, 59, 36, 0.22);
+            box-shadow: 0 18px 48px rgba(6, 59, 36, 0.22), inset 0 0 0 1px rgba(255, 255, 255, .14);
         }
         .jn-hero--tag {
             display: inline-block; background: var(--jn-gold); color: var(--jn-text);
@@ -139,7 +144,7 @@ $jnArrow = '<svg class="vy-arrow" viewBox="0 0 24 24" width="16" height="16" fil
 <div class="jn-shell">
     <header class="jn-topbar">
         <a class="jn-brand" href="welcome.php">
-            <img src="assets/images/brand/shield-source.png" alt="">VAYUMA TRIX
+            <img src="assets/images/brand/shield-source.png" alt="" width="466" height="492" loading="eager" decoding="async">VAYUMA TRIX
         </a>
         <a class="jn-link" href="welcome.php"><?= $jnH('intro_back') ?></a>
     </header>
