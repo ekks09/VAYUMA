@@ -155,7 +155,7 @@ test('(f) single header row provably fits 360px viewports', () => {
   const dash = read('assets/css/farmer-dashboard.css');
   assert.match(dash, /@media \(max-width: 480px\) \{\s*\.fd-shell \.va-topbar \{[^}]*gap: 8px;/s);
   assert.match(dash, /\.fd-shell \.va-topbar--brand small \{ display: none; \}/);
-  assert.match(dash, /@media \(max-width: 400px\) \{\s*\.fd-shell \.va-topbar--brand > span \{ display: none; \}/s);
+  assert.match(dash, /@media \(max-width: 420px\) \{\s*\.fd-shell \.va-topbar--brand > span \{ display: none; \}/s);
 });
 
 test('(f) schedule/weather row is a balanced minmax(0,1fr) grid that stacks', () => {
