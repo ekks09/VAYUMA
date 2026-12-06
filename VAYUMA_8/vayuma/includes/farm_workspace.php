@@ -17,6 +17,7 @@ function vayuma_farmer_farms(mysqli $conn, int $userId): ?array {
     $sql = 'SELECT f.id, f.farm_name, f.farm_size, f.farm_size_unit, f.land_tenure, f.status,
                    f.created_at, f.updated_at,
                    fl.county_id, fl.county_name, fl.sub_county_name, fl.ward_name, fl.village, fl.location_source,
+                   fl.latitude, fl.longitude,
                    (SELECT COUNT(*) FROM farm_crops fc WHERE fc.farm_id = f.id) AS crop_count,
                    (SELECT fc.crop_name FROM farm_crops fc WHERE fc.farm_id = f.id AND fc.is_primary = 1 LIMIT 1) AS primary_crop,
                    (SELECT fc.production_type FROM farm_crops fc WHERE fc.farm_id = f.id AND fc.is_primary = 1 LIMIT 1) AS primary_production_type,

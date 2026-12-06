@@ -124,18 +124,15 @@ if ($farmId > 0) $_SESSION['fw_farm_id'] = $farmId;
 $selectedFarm = null;
 foreach ($farms as $f) if ((int)$f['id'] === $farmId) $selectedFarm = $f;
 
-/* Active farm context pill in topbar (`Kamau Farm · Nyeri`). */
-$topbarContextLabel = '';
-if ($selectedFarm) {
-    $ctxName = vayuma_display_label((string)($selectedFarm['farm_name'] ?? ''));
-    $ctxPlace = vayuma_display_label((string)($selectedFarm['county_name'] ?? ''));
-    $topbarContextLabel = $ctxName !== '' && $ctxPlace !== '' ? ($ctxName . ' · ' . $ctxPlace) : ($ctxName ?: $ctxPlace);
-}
-
+/* Topbar stays minimal: brand left, EN|SW + bell + profile chip right.
+   The farm context pill is intentionally gone — the workspace bar below owns
+   the greeting and the farm switcher. */
 $bootSkeleton = 'farmer';
 $topbarLanguage = 'compact';
 $hideNonStaffTopbarEntry = true;
+$hideTopbarTrialPill = true;
 $showTopbarProfilePill = true;
+$fdShell = true;
 $GLOBALS['vayumaNcSetupPush'] = false;
 require_once __DIR__ . '/includes/ui_simple.php';
 
@@ -393,9 +390,9 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
     <div class="va-main--content fd-dash" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=3">
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
-      <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
-      <link rel="stylesheet" href="assets/css/today-hub.css?v=4">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=5">
+      <link rel="stylesheet" href="assets/css/daily-plan.css?v=3">
+      <link rel="stylesheet" href="assets/css/today-hub.css?v=5">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=6">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
@@ -532,6 +529,38 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
           }
           $scheduleTasksHtml .= $intelTodosHtml;
 
+          /* Strict live farm weather: registered-farm coords (stored GPS, else a
+             one-time geocode of the saved town that persists to farm_locations,
+             else the saved county centroid), then ONE exact-spec Open-Meteo
+             fetch. Failures degrade to the explicit unavailable card — the
+             dashboard never shows seasonal normals or dummy figures. */
+          $syncOpenCount = 0;
+          $liveWxPayload = null;
+          try {
+              require_once __DIR__ . '/lib/farm_weather_live.php';
+              $fdSelLoc = null;
+              try {
+                  $fdLocStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
+                  if ($fdLocStmt) {
+                      $fdLocStmt->bind_param('i', $farmId);
+                      $fdLocStmt->execute();
+                      $fdSelLoc = $fdLocStmt->get_result()->fetch_assoc() ?: null;
+                      $fdLocStmt->close();
+                  }
+              } catch (Throwable $fdLocError) {
+                  $fdSelLoc = null;
+              }
+              $liveCoords = vayuma_livewx_ensure_farm_coords($conn, $farmId, is_array($selectedFarm) ? $selectedFarm : [], $fdSelLoc);
+              $liveWx = null;
+              if ($liveCoords['lat'] !== null && $liveCoords['lon'] !== null) {
+                  $liveWx = vayuma_livewx_fetch((float)$liveCoords['lat'], (float)$liveCoords['lon']);
+              }
+              $liveWxPayload = ['wx' => $liveWx, 'coords' => $liveCoords];
+          } catch (Throwable $liveWxError) {
+              error_log('VAYUMA live weather unavailable: ' . get_class($liveWxError));
+              $liveWxPayload = null;
+          }
+
           $todayHubHtml = '';
           try {
               require_once __DIR__ . '/lib/today_hub.php';
@@ -543,6 +572,8 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
                       // Open checklist items below: the day preview only calls
                       // today a "Rest day" when this is zero too.
                       'today_open' => $intelPlanOpen + $intelOpenCount + $syncOpenCount,
+                      // Strict live card replaces the multi-place widget body.
+                      'live' => $liveWxPayload,
                   ]
               );
           } catch (Throwable $e) {
@@ -552,9 +583,9 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
           if ($todayHubHtml !== ''): ?>
           <div id="dash-calendar">
             <?= $todayHubHtml ?>
-            <script src="assets/js/today-hub.js?v=4" defer></script>
+            <script src="assets/js/today-hub.js?v=5" defer></script>
             <?php if ($dailyPlanHtml !== ''): ?>
-            <script src="assets/js/daily-plan.js?v=2" defer></script>
+            <script src="assets/js/daily-plan.js?v=3" defer></script>
             <?php endif; ?>
             <?php if ($intelTodosHtml !== '' || $intelStripHtml !== ''): ?>
             <script src="assets/js/farm-intelligence.js?v=1" defer></script>

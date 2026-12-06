@@ -1,15 +1,4 @@
 <header class="va-topbar">
-    <a class="va-topbar--brand" href="<?= htmlspecialchars($platformHomeUrl, ENT_QUOTES, 'UTF-8') ?>" aria-label="VAYUMA TRIX home">
-    <img src="assets/images/brand/app-icon-192.png" alt="">
-    <span><strong>VAYUMA TRIX</strong><small>AGRITECH INNOVATIONS KENYA</small></span>
-  </a>
-  <?php if (!empty($topbarContextLabel)): ?>
-  <span class="va-topbar--context" title="<?= htmlspecialchars((string)$topbarContextLabel, ENT_QUOTES, 'UTF-8') ?>">
-    <span class="va-topbar--context-dot" aria-hidden="true"></span>
-    <span class="va-topbar--context-text"><?= htmlspecialchars((string)$topbarContextLabel, ENT_QUOTES, 'UTF-8') ?></span>
-  </span>
-  <?php endif; ?>
-
   <?php if ($showSidebarMenu): ?>
     <button
       class="va-mobile-menu-btn"
@@ -21,6 +10,10 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
     </button>
   <?php endif; ?>
+  <a class="va-topbar--brand" href="<?= htmlspecialchars($platformHomeUrl, ENT_QUOTES, 'UTF-8') ?>" aria-label="VAYUMA TRIX home">
+    <img src="assets/images/brand/app-icon-192.png" alt="">
+    <span><strong>VAYUMA TRIX</strong><small>AGRITECH INNOVATIONS KENYA</small></span>
+  </a>
 
   <?php if ($showNav && !$simpleShellOnly): ?>
   <nav class="va-topbar--nav">

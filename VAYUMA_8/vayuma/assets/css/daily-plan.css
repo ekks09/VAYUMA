@@ -46,6 +46,39 @@
 #vy-plan .vy-plan__count { flex: 0 0 auto; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); }
 #vy-plan .vy-plan__status { margin: 0; min-height: 0; font-size: 0.8125rem; color: var(--accent-gold); }
 #vy-plan .vy-plan__status:empty { display: none; }
+
+/* Collapsed summary: open-count badge + first-open title (1 line) + expand.
+   The list hides until the member expands it (aria-expanded on the button,
+   hidden on the body); the choice persists per farm for the session. */
+#vy-plan .vy-plan__toggle {
+  display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%;
+  min-height: 44px; padding: 8px 10px; margin: 0;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface-elevated); color: var(--text-primary);
+  font: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#vy-plan .vy-plan__toggle:hover { border-color: var(--edge-strong); }
+#vy-plan .vy-plan__toggle svg { flex: none; color: var(--text-secondary); transition: transform 0.2s ease; }
+#vy-plan .vy-plan__toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+#vy-plan .vy-plan__toggle-badge {
+  flex: none; display: inline-grid; place-items: center;
+  min-width: 28px; height: 28px; padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-emerald-soft); color: var(--accent-emerald);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  font-size: 0.8125rem; font-weight: 800;
+}
+#vy-plan .vy-plan__toggle-title {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 0.875rem; font-weight: 700; line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow-wrap: break-word; word-break: normal;
+}
+#vy-plan .vy-plan__body-wrap { display: grid; gap: 10px; min-width: 0; }
+#vy-plan .vy-plan__body-wrap[hidden] { display: none; }
+#vy-plan .vy-plan__toggle:focus-visible { outline: 2px solid var(--accent-emerald); outline-offset: 2px; }
 #vy-plan .vy-plan__empty { margin: 0; padding: 12px; border-radius: var(--radius-inner); background: var(--bg-surface-sunken); color: var(--text-secondary); font-size: 0.875rem; }
 #vy-plan .vy-plan__sibling { margin: 0; font-size: 0.8125rem; }
 #vy-plan .vy-plan__sibling a { color: var(--accent-emerald); font-weight: 700; text-decoration: none; }
@@ -53,7 +86,7 @@
 
 #vy-plan .vy-plan__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; transition: opacity var(--dur-tap) ease; }
 #vy-plan .vy-plan__item {
-  position: relative; display: flex; align-items: flex-start; gap: 10px;
+  position: relative; display: flex; align-items: flex-start; gap: 12px;
   padding: 10px 8px 10px 10px; min-width: 0;
   border-radius: var(--radius-inner);
   background: var(--bg-surface-elevated);
@@ -70,8 +103,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 #vy-plan .vy-plan__check svg {
-  box-sizing: content-box; width: 16px; height: 16px; padding: 3px;
-  border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 8px;
+  box-sizing: border-box; width: 18px; height: 18px; padding: 2px;
+  border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 6px;
   background: var(--bg-surface);
   transition: transform var(--dur-tap) var(--ease-spring);
 }

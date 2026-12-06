@@ -578,3 +578,67 @@ html.td-lock, html.td-lock body { overflow: hidden; }
 .td-preview__more a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .td-preview__rest, .td-preview__checklist { margin: 0; font-size: 0.85rem; color: var(--td-text-2); }
 .td-preview__rest { font-weight: 600; }
+.td-preview__add { margin: 0; }
+.td-preview__quickadd {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px;
+  font-size: 0.82rem; font-weight: 800; color: var(--td-emerald, #10B981);
+  text-decoration: none; border-radius: var(--td-r-ctl, 10px);
+}
+.td-preview__quickadd:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Strip days are highlight pills: today solid emerald, the selected day an
+   emerald ring on soft frost. Every cell shrinks (min-width: 0) so the
+   7-up strip never forces its card wider. */
+.td-strip .td-date { min-width: 0; }
+.td-date.is-selected:not(.is-today) {
+  border-color: var(--td-emerald, #10B981);
+  background: var(--td-emerald-soft, rgba(16, 185, 129, 0.14));
+}
+
+/* ==========================================================================
+   Strict live farm weather card (Markup: lib/farm_weather_live.php).
+   Compact by contract: badge, hero (icon + temperature + label), three
+   tabular stat pills, and the one-line spray verdict only when relevant.
+   In-flow only — no position:fixed, no z-index.
+   ========================================================================== */
+.vy-livewx {
+  display: grid; gap: 12px; min-width: 0;
+  padding: 14px; border-radius: var(--td-r-inner, 14px);
+  background: var(--td-raised, #18221D);
+  border: 1px solid var(--td-edge, rgba(255, 255, 255, 0.08));
+  color: var(--td-text, #F3F6F4);
+  overflow-wrap: break-word; word-break: normal;
+}
+.vy-livewx__badge {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  margin: 0; font-size: 0.8rem; line-height: 1.35; color: var(--td-text-2, #9CAFA4);
+}
+.vy-livewx__badge strong { font-weight: 800; overflow-wrap: break-word; word-break: normal; }
+.vy-livewx__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--td-emerald, #10B981); }
+.vy-livewx__approx { font-weight: 600; color: var(--td-muted, #64786D); }
+.vy-livewx__hero { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.vy-livewx__icon { display: flex; flex: none; color: var(--td-gold, #F59E0B); }
+.vy-livewx__temp {
+  flex: none; font-size: 2.4rem; font-weight: 800; line-height: 1;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+}
+.vy-livewx__deg { font-size: 0.55em; vertical-align: top; color: var(--td-text-2, #9CAFA4); }
+.vy-livewx__main { display: grid; gap: 2px; min-width: 0; }
+.vy-livewx__cond { font-size: 1rem; font-weight: 800; overflow-wrap: break-word; word-break: normal; }
+.vy-livewx__range { font-size: 0.8em; font-weight: 600; color: var(--td-text-2, #9CAFA4); white-space: nowrap; }
+.vy-livewx__meta { font-size: 0.78rem; color: var(--td-text-2, #9CAFA4); }
+.vy-livewx__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 520px) {
+  .vy-livewx__stats { grid-template-columns: minmax(0, 1fr); }
+}
+.vy-livewx .td-preview__spray { margin: 0; }
+.vy-livewx__foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 8px; border-top: 1px solid var(--td-edge, rgba(255, 255, 255, 0.08));
+}
+.vy-livewx__foot .td-src { flex: 1 1 auto; min-width: 0; }
+.vy-livewx__unavailable { display: grid; gap: 6px; justify-items: start; padding: 6px 0; }
+.vy-livewx__unavailable-icon { display: flex; color: var(--td-muted, #64786D); }
+.vy-livewx__unavailable-title { margin: 0; font-size: 0.95rem; font-weight: 800; }
+.vy-livewx__unavailable-body { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--td-text-2, #9CAFA4); max-width: 60ch; }
+.td-wx--live .td-wx__head { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }

@@ -31,6 +31,23 @@
     }, function (err) { if (timer) clearTimeout(timer); throw err; });
   }
 
+  // Collapsed checklist: badge + 1-line title + expand. The member's choice
+  // persists per farm for the session, across server HTML swaps.
+  function storeKey(mod) { return 'vy-plan-open-' + (mod.getAttribute('data-farm') || '0'); }
+  function setExpanded(mod, open) {
+    var btn = mod.querySelector('[data-plan-expand]');
+    var body = mod.querySelector('[data-plan-body]');
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (body) { if (open) body.removeAttribute('hidden'); else body.setAttribute('hidden', ''); }
+    try { sessionStorage.setItem(storeKey(mod), open ? '1' : '0'); } catch (e) { /* private mode */ }
+  }
+  function applyPersisted(mod) {
+    var open = false;
+    try { open = sessionStorage.getItem(storeKey(mod)) === '1'; } catch (e) { /* private mode */ }
+    setExpanded(mod, open);
+    return mod;
+  }
+
   function swap(mod, html, message) {
     if (!html) return mod;
     var tpl = doc.createElement('template');
@@ -39,7 +56,7 @@
     if (!fresh) return mod;
     mod.replaceWith(fresh);
     if (message) status(fresh, message);
-    return fresh;
+    return applyPersisted(fresh);
   }
 
   function progress(mod) {
@@ -115,6 +132,11 @@
   doc.addEventListener('click', function (e) {
     var mod = e.target.closest && e.target.closest('[data-plan]');
     if (!mod) return;
+    if (e.target.closest('[data-plan-expand]')) {
+      var exp = mod.querySelector('[data-plan-expand]');
+      setExpanded(mod, exp ? exp.getAttribute('aria-expanded') !== 'true' : true);
+      return;
+    }
     var li = e.target.closest('.vy-plan__item');
     if (e.target.closest('[data-plan-toggle]') && li && !li.classList.contains('is-saving')) { toggle(mod, li); return; }
     if (e.target.closest('[data-plan-remove]') && li) { remove(mod, li); return; }
@@ -149,7 +171,9 @@
   // background once the page is idle (never blocks the first paint).
   function boot() {
     var mod = root();
-    if (!mod || mod.getAttribute('data-ai-auto') !== '1' || !navigator.onLine) return;
+    if (!mod) return;
+    applyPersisted(mod);
+    if (mod.getAttribute('data-ai-auto') !== '1' || !navigator.onLine) return;
     var run = function () { var m = root(); if (m && m.getAttribute('data-ai-auto') === '1') refresh(m, true); };
     if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 });
     else setTimeout(run, 1500);

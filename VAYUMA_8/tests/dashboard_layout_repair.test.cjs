@@ -8,14 +8,23 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g, '')) { if (c === '{') d++; if (c === '}') d--; if (d < 0) return false; } return d === 0; };
 
 // ---------- §1: app shell ----------
-test('topbar is a wrapping flex row with a truncating farm pill', () => {
+// Redesign supersession: the farm pill is gone — the farmer shell is one 56px
+// flex row (sidebar toggle + VAYUMA TRIX | EN/SW + bell + profile chip).
+test('farmer topbar is one 56px flex row with no farm pill', () => {
   const shell = read('assets/css/dashboard-layout.css');
   assert.match(shell, /\.va-dash-topbar, \.va-topbar \{[^}]*flex-wrap:wrap[^}]*min-height:64px/s);
   assert.match(shell, /\.va-dash-topbar > \*, \.va-topbar > \* \{ min-width:0; \}/);
   const dash = read('assets/css/farmer-dashboard.css');
-  assert.match(dash, /\.va-topbar--context \{[^}]*min-width: 0; max-width: 34vw/s);
-  assert.match(dash, /\.va-topbar--context-text \{[^}]*text-overflow: ellipsis; white-space: nowrap/s);
-  assert.match(dash, /@media \(max-width: 720px\) \{\s*\.va-topbar--context \{ max-width: 44vw/);
+  assert.doesNotMatch(dash, /\.va-topbar--context/);
+  assert.match(dash, /\.fd-shell \.va-topbar \{\s*height: 56px; min-height: 56px; max-height: 56px;/s);
+  assert.match(dash, /\.fd-shell \.va-sidebar--nav a\.va-nav-item > span \{[^}]*white-space: nowrap; overflow: hidden; text-overflow: ellipsis;/s);
+  const topbar = read('includes/dashboard_topbar.php');
+  assert.doesNotMatch(topbar, /topbarContextLabel|va-topbar--context/);
+  assert.ok(topbar.indexOf('va-mobile-menu-btn') < topbar.indexOf('va-topbar--brand'));
+  const php = read('farmer_dashboard.php');
+  assert.ok(php.includes('$fdShell = true;'));
+  assert.ok(php.includes('$hideTopbarTrialPill = true;'));
+  assert.doesNotMatch(php, /topbarContextLabel/);
 });
 
 test('topbar cluster carries unclipped compact EN/SW, trial pill, bell, avatar', () => {
@@ -172,9 +181,9 @@ test('standalone PWA meta, hidden FABs and safe footer hold', () => {
 // ---------- versions + wiring ----------
 test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=5'));
-  assert.ok(php.includes('assets/css/daily-plan.css?v=2'));
-  assert.ok(php.includes('assets/css/today-hub.css?v=4'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=6'));
+  assert.ok(php.includes('assets/css/daily-plan.css?v=3'));
+  assert.ok(php.includes('assets/css/today-hub.css?v=5'));
   assert.ok(php.includes('frontend/css/farm-workspace.css?v=3'));
   assert.ok(php.includes('frontend/css/elevate.css?v=3'));
   assert.ok(!php.includes('farmer-dashboard.css?v=4'));

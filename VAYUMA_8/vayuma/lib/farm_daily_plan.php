@@ -837,6 +837,19 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     $html .= '<div class="vy-plan__progress"><div class="vy-plan__bar" role="progressbar" aria-valuemin="0" aria-valuemax="' . $total . '" aria-valuenow="' . $done . '" aria-label="' . $h(vayuma_dp_tr('plan_title')) . '"><span style="transform:scaleX(' . ($total > 0 ? round($done / $total, 3) : 0) . ')"></span></div>'
         . '<span class="vy-plan__count" data-plan-count>' . $h($total > 0 && $done === $total ? vayuma_dp_tr('plan_done_all') : vayuma_dp_tr('plan_progress', null, $done, $total)) . '</span></div>';
     $html .= '<p class="vy-plan__status" role="status" aria-live="polite" data-plan-status></p>';
+    // Collapsed summary: open-count badge + first open item title (1-line
+    // clamp) + expand. The list stays hidden until the member expands it.
+    $planOpen = $total - $done;
+    $firstOpenTitle = '';
+    foreach ($items as $peek) {
+        if (empty($peek['done'])) { $firstOpenTitle = vayuma_dp_item_title($peek); break; }
+    }
+    if ($firstOpenTitle === '') $firstOpenTitle = $total > 0 ? vayuma_dp_tr('plan_done_all') : vayuma_dp_tr('plan_empty');
+    $chevron = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>';
+    $html .= '<button type="button" class="vy-plan__toggle" data-plan-expand aria-expanded="false" aria-controls="vy-plan-body">'
+        . '<span class="vy-plan__toggle-badge tnum" data-plan-open-count>' . $h($planOpen) . '</span>'
+        . '<span class="vy-plan__toggle-title">' . $h($firstOpenTitle) . '</span>' . $chevron . '</button>';
+    $html .= '<div class="vy-plan__body-wrap" id="vy-plan-body" data-plan-body hidden>';
     $siblingOpen = max(0, (int)($options['sibling_open'] ?? 0));
     if ($siblingOpen > 0 && ($total - $done) === 0) {
         $html .= '<p class="vy-plan__sibling"><a href="#vy-intel">' . $h(vayuma_dp_tr('plan_sibling_open', null, $siblingOpen)) . '</a></p>';
@@ -874,5 +887,6 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
         . '<p class="vy-plan__basis">' . $h(vayuma_dp_tr((string)$plan['basis'] === 'ai' ? 'plan_basis_ai' : ($ai ? 'plan_basis_rules_ai' : 'plan_basis_rules'))) . '</p>'
         . '<a class="vy-plan__cta" href="crops_enterprises.php?farm_id=' . $farmId . '">' . $h(vayuma_dp_tr('td_tl_generate_plan') !== 'td_tl_generate_plan' ? vayuma_dp_tr('td_tl_generate_plan') : 'Generate full crop plan') . ' →</a>'
         . '</div>';
+    $html .= '</div>';
     return $html . '</section>';
 }

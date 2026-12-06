@@ -296,15 +296,35 @@ time, .vy-mk-kpi strong {
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-subtle);
 }
-/* Active farm context pill: <Farm Name> · <County>. */
-.va-topbar--context {
-  display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 34vw;
-  padding: 6px 12px; border-radius: var(--radius-pill);
-  border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);
-  font-size: .8125rem; font-weight: 700; color: var(--text-secondary);
+/* Farmer shell: ONE 56px flex header — left sidebar toggle + VAYUMA TRIX brand,
+   right compact EN|SW + bell + profile chip. No farm pill, no wrapping, no
+   second row: the workspace bar below owns the greeting + farm switcher. */
+.fd-shell .va-topbar {
+  height: 56px; min-height: 56px; max-height: 56px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: nowrap;
 }
-.va-topbar--context-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--accent-primary); }
-.va-topbar--context-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-shell .va-topbar--brand { min-width: 0; }
+.fd-shell .va-topbar--brand > span { min-width: 0; }
+.fd-shell .va-topbar--brand strong { white-space: nowrap; }
+@media (min-width: 1024px) {
+  .fd-shell .va-simple-dashboard-grid > .va-sidebar { top: 56px; height: calc(100dvh - 56px); }
+}
+/* The single header row must fit 360px: drop the brand tagline, then the
+   brand wordmark (icon + aria-label stay) as the viewport narrows. */
+@media (max-width: 480px) {
+  .fd-shell .va-topbar { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .fd-shell .va-topbar--brand small { display: none; }
+}
+@media (max-width: 400px) {
+  .fd-shell .va-topbar--brand > span { display: none; }
+}
+/* Sidebar labels never wrap mid-word: one line, ellipsis when narrow. */
+.fd-shell .va-sidebar--nav a.va-nav-item { min-width: 0; }
+.fd-shell .va-sidebar--nav a.va-nav-item > span {
+  flex: 1 1 auto; min-width: 0; display: block;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: break-word; word-break: normal;
+}
 /* User Profile Pill: avatar + name + single role tag. */
 .vy-user-menu--pill .vy-user-menu__trigger { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
 .vy-user-menu--pill .vy-user-menu__trigger::-webkit-details-marker { display: none; }
@@ -600,8 +620,6 @@ nav.fd-tools .vy-card-header { margin-bottom: 2px; }
   }
 }
 @media (max-width: 720px) {
-  .va-topbar--context { max-width: 44vw; }
-  .va-topbar--context-text { max-width: 22ch; }
   .vy-user-menu__meta { display: none; }
 }
 @media (max-width: 420px) {
@@ -695,7 +713,7 @@ nav.fd-tools .vy-card-header { margin-bottom: 2px; }
 }
 #vy-intel .vy-intel__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 #vy-intel .vy-intel__item {
-  display: flex; align-items: flex-start; gap: 10px;
+  display: flex; align-items: flex-start; gap: 12px;
   padding: 10px; border-radius: var(--radius-inner, 14px);
   background: var(--intel-raised); border: 1px solid var(--intel-edge);
 }
@@ -704,15 +722,22 @@ nav.fd-tools .vy-card-header { margin-bottom: 2px; }
 #vy-intel .vy-intel__item.is-snoozed { border-style: dashed; }
 #vy-intel .vy-intel__check {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; padding: 0; margin: 0;
-  border-radius: var(--radius-pill, 999px);
-  border: 1px solid var(--intel-edge); background: transparent;
+  width: 44px; height: 44px; padding: 0; margin: -8px 0 -8px -8px;
+  border: 0; border-radius: var(--radius-control, 10px); background: transparent;
   color: transparent; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition: transform var(--dur-tap, .12s) var(--ease-spring, ease), opacity var(--dur-tap, .12s) ease;
+}
+#vy-intel .vy-intel__check svg {
+  box-sizing: border-box; width: 18px; height: 18px; padding: 2px;
+  border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 6px;
+  background: var(--intel-sunken);
 }
 #vy-intel .vy-intel__check:active { transform: scale(.92); }
 #vy-intel .vy-intel__check:disabled { opacity: .55; cursor: default; }
-#vy-intel .vy-intel__item.is-done .vy-intel__check { background: var(--intel-emerald); border-color: var(--intel-emerald); color: #06231A; }
+#vy-intel .vy-intel__check:focus-visible { outline: 2px solid var(--intel-emerald); outline-offset: 1px; }
+#vy-intel .vy-intel__item.is-done .vy-intel__check { color: #06231A; }
+#vy-intel .vy-intel__item.is-done .vy-intel__check svg { background: var(--intel-emerald); border-color: var(--intel-emerald); }
 #vy-intel .vy-intel__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
 #vy-intel .vy-intel__badge {
   justify-self: start; font-size: 0.6875rem; font-weight: 800; letter-spacing: .02em;
