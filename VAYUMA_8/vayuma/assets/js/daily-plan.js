@@ -140,6 +140,14 @@
     var li = e.target.closest('.vy-plan__item');
     if (e.target.closest('[data-plan-toggle]') && li && !li.classList.contains('is-saving')) { toggle(mod, li); return; }
     if (e.target.closest('[data-plan-remove]') && li) { remove(mod, li); return; }
+    if (e.target.closest('[data-plan-row]')) {
+      var head = e.target.closest('[data-plan-row]');
+      var box = doc.getElementById(head.getAttribute('aria-controls') || '');
+      var willOpen = head.getAttribute('aria-expanded') !== 'true';
+      head.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (box) { if (willOpen) box.removeAttribute('hidden'); else box.setAttribute('hidden', ''); }
+      return;
+    }
     if (e.target.closest('[data-plan-refresh]')) refresh(mod, false);
   });
 

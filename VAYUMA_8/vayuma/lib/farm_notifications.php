@@ -69,7 +69,7 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
            Only same-site relative paths are stored. */
         $actionUrl = null;
         if (isset($options['action_url']) && is_string($options['action_url'])
-            && preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $options['action_url'])) {
+            && preg_match('#^(?:[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?|drawer:(?:activity|money|produce|scout))$#', $options['action_url'])) {
             $actionUrl = substr($options['action_url'], 0, 255);
         }
         /* Prefer the newest columns when their migration has been applied and

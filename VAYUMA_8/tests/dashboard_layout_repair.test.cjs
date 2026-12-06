@@ -82,13 +82,13 @@ test('bento grid always stacks its rows in one column', () => {
   assert.match(dash, /\.fd-dash \{ container: fd-dash \/ inline-size; \}/);
 });
 
-test('7-5 ops rows split until ~1100px viewport, 4-4-4 stacks earlier', () => {
+test('7-5 ops rows split until ~1100px viewport, guardrail stacks all rows below 1024px', () => {
   const dash = read('assets/css/farmer-dashboard.css');
   assert.match(dash, /@container fd-dash \(max-width: 799px\) \{\s*\.vy-bento-row--7-5 \{ grid-template-columns: minmax\(0, 1fr\); \}/s);
-  assert.match(dash, /@container fd-dash \(max-width: 899px\) \{\s*\.vy-bento-row--4-4-4 \{ grid-template-columns: minmax\(0, 1fr\); \}/s);
+  assert.ok(dash.includes('.vy-bento-row--4-4-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }'));
   assert.doesNotMatch(dash, /\.vy-bento-row--7-5, \.vy-bento-row--4-4-4/);
   assert.match(dash, /@supports not \(container-type: inline-size\) \{[^@]*@media \(max-width: 1100px\) \{\s*\.vy-bento-row--7-5 \{ grid-template-columns: minmax\(0, 1fr\); \}/s);
-  assert.match(dash, /@media \(max-width: 1239px\) \{\s*\.vy-bento-row--4-4-4 \{ grid-template-columns: minmax\(0, 1fr\); \}/s);
+  assert.match(dash, /@media \(max-width: 1023px\) \{\s*\.vy-bento-grid \.vy-bento-row\[class\] \{ grid-template-columns: minmax\(0, 1fr\); \}/s);
   const hub = read('assets/css/today-hub.css');
   assert.match(hub, /@container fd-dash \(max-width: 899px\) \{\s*\.td-hub__bento-row \{ grid-template-columns: minmax\(0, 1fr\); \}/s);
 });
@@ -181,8 +181,8 @@ test('standalone PWA meta, hidden FABs and safe footer hold', () => {
 // ---------- versions + wiring ----------
 test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=7'));
-  assert.ok(php.includes('assets/css/daily-plan.css?v=3'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=9'));
+  assert.ok(php.includes('assets/css/daily-plan.css?v=4'));
   assert.ok(php.includes('assets/css/today-hub.css?v=5'));
   assert.ok(php.includes('frontend/css/farm-workspace.css?v=3'));
   assert.ok(php.includes('frontend/css/elevate.css?v=3'));

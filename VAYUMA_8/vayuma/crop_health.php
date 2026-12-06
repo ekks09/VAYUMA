@@ -130,9 +130,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ch_action']) && $_POS
 
 // Handle POST: scouting log (stored as a farm activity row)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ch_action']) && $_POST['ch_action'] === 'scout') {
-    $scoutBack = 'crop_health.php#ch-scout';
+    $scoutReturn = (string)($_POST['return_to'] ?? '');
+    $scoutBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $scoutReturn) ? $scoutReturn : 'crop_health.php#ch-scout';
+    $scoutDash = $scoutBack !== 'crop_health.php#ch-scout';
     if (!vayuma_csrf_valid()) {
-        $_SESSION['ch_scout_error'] = $sw ? 'Kipindi chako kimeisha. Onyesha upya ukurasa ujaribu tena.' : 'Your session expired. Refresh and try again.';
+        $_SESSION[$scoutDash ? 'drawer_error' : 'ch_scout_error'] = $sw ? 'Kipindi chako kimeisha. Onyesha upya ukurasa ujaribu tena.' : 'Your session expired. Refresh and try again.';
         header('Location: ' . $scoutBack);
         exit;
     }
@@ -144,8 +146,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ch_action']) && $_POS
     $actionTaken = trim((string)($_POST['action_taken'] ?? ''));
     $followUp = trim((string)($_POST['followup_date'] ?? ''));
     $scoutNotes = trim((string)($_POST['notes'] ?? ''));
-    $scoutFail = static function (string $en, string $swMsg) use ($sw, $scoutBack): void {
-        $_SESSION['ch_scout_error'] = $sw ? $swMsg : $en;
+    $scoutFail = static function (string $en, string $swMsg) use ($sw, $scoutBack, $scoutDash): void {
+        $_SESSION[$scoutDash ? 'drawer_error' : 'ch_scout_error'] = $sw ? $swMsg : $en;
         header('Location: ' . $scoutBack);
         exit;
     };
@@ -177,7 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ch_action']) && $_POS
     if (!vayuma_farm_activity_log($conn, $farmId, $userId, 'scouting', mb_substr($desc, 0, 255))) {
         $scoutFail('The scouting log could not be saved. Try again.', 'Kumbukumbu haikuhifadhiwa. Jaribu tena.');
     }
-    $_SESSION['ch_scout_ok'] = $sw ? 'Umehifadhi kumbukumbu ya ukaguzi.' : 'Scouting log saved.';
+    $_SESSION[$scoutDash ? 'drawer_flash' : 'ch_scout_ok'] = $sw ? 'Umehifadhi kumbukumbu ya ukaguzi.' : 'Scouting log saved.';
     header('Location: ' . $scoutBack);
     exit;
 }

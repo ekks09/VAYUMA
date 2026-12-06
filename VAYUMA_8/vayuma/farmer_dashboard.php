@@ -261,15 +261,11 @@ $firstName = trim((string)(explode(' ', $greetName)[0] ?? $greetName));
 $vayumaActivation = vayuma_activation_steps($conn, $userId, (string)($_SESSION['role'] ?? 'farmer'));
 $fdSetup = ['open' => false, 'steps' => [], 'missing_planting' => [], 'active' => null, 'primary' => null, 'secondary' => null];
 try {
-    $fdActSteps = $vayumaActivation['steps'] ?? [];
     $fdLocationDone = null;
     foreach ($completeness['items'] ?? [] as $fdItem) if ($fdItem['key'] === 'location') $fdLocationDone = (bool)$fdItem['done'];
     $fdSetup = vayuma_fd_setup_state([
-        'profile' => isset($fdActSteps[0]) ? (bool)$fdActSteps[0]['done'] : null,
-        'access' => isset($fdActSteps[1]) ? (bool)$fdActSteps[1]['done'] : null,
         'location' => $fdLocationDone,
         'crops' => $crops,
-        'listings' => isset($fdActSteps[3]) ? ((bool)$fdActSteps[3]['done'] ? 1 : 0) : $marketSummary['listings'],
         'farm_id' => $farmId,
     ], $fdLang);
 } catch (Throwable $e) {
@@ -408,9 +404,9 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
     <div class="va-main--content fd-dash" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=3">
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
-      <link rel="stylesheet" href="assets/css/daily-plan.css?v=3">
+      <link rel="stylesheet" href="assets/css/daily-plan.css?v=4">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=5">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=7">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=9">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
@@ -466,7 +462,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
               'lang' => $current_language ?? null,
               'skip' => array_values(array_unique(array_merge(
                   array_merge(['farm'], $vayumaChecklistOpen ? VAYUMA_NS_CHECKLIST_KEYS : []),
-                  $fdSetupShown ? array_merge(['crop', 'planting', 'listing'], vayuma_fd_setup_skip_keys($fdSetup)) : []
+                  $fdSetupShown ? array_merge(['crop', 'planting', 'target'], vayuma_fd_setup_skip_keys($fdSetup)) : []
               ))),
           ]));
       }
@@ -503,6 +499,11 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
         unset($_SESSION['objective_notice'], $_SESSION['objective_notice_error']);
         if ($objectiveNotice !== '') echo '<div class="va-toast va-toast--success" role="status"><div class="va-toast--msg">' . h($objectiveNotice) . '</div></div>';
         if ($objectiveNoticeError !== '') echo '<div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">' . h($objectiveNoticeError) . '</div></div>';
+        $drawerFlash = (string)($_SESSION['drawer_flash'] ?? '');
+        $drawerError = (string)($_SESSION['drawer_error'] ?? '');
+        unset($_SESSION['drawer_flash'], $_SESSION['drawer_error']);
+        if ($drawerFlash !== '') echo '<div class="va-toast va-toast--success" role="status"><div class="va-toast--msg">' . h($drawerFlash) . '</div></div>';
+        if ($drawerError !== '') echo '<div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">' . h($drawerError) . '</div></div>';
         $objectivesHtml = vayuma_objectives_render($conn, $userId, $farms);
         ?>
         <div class="vy-bento-grid fd-workspace" id="dash-farms">
@@ -576,6 +577,36 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
               $liveWxPayload = null;
           }
 
+          /* Stage map (built once): the Row 1 verdict and the Row 4
+             enterprise cards share it. */
+          $cropStageMap = [];
+          foreach ($crops as $fdCropIdx => $c) {
+              $cid = (int)($c['id'] ?? 0);
+              if ($cid > 0) $cropStageMap[$cid] = vayuma_crop_display_status($c);
+              /* Zero-dates ('0000-00-00') and NULL never reach the enterprise cards. */
+              if (vayuma_fd_valid_date($c['planting_date'] ?? null) === null) $crops[$fdCropIdx]['planting_date'] = null;
+          }
+          /* Field verdict: spray pill + main-crop stage for the Row 1 card. */
+          $fdVerdictHtml = '';
+          try {
+              $fdMainCrop = null;
+              foreach ($crops as $fdC) { if (!empty($fdC['is_primary'])) { $fdMainCrop = $fdC; break; } }
+              if ($fdMainCrop === null && $crops) $fdMainCrop = $crops[0];
+              $fdStageLabel = '';
+              $fdStageDay = null;
+              if ($fdMainCrop !== null && function_exists('vayuma_agro_crop_stage')) {
+                  $fdStage = vayuma_agro_crop_stage($fdMainCrop, $fdTodayIso);
+                  if (function_exists('vayuma_agro_stage_label')) $fdStageLabel = vayuma_agro_stage_label($fdStage['key'] ?? null);
+                  if (isset($fdStage['day'])) $fdStageDay = (int)$fdStage['day'];
+              }
+              $fdVerdictHtml = vayuma_fd_render_field_verdict(
+                  is_array($liveWxPayload['wx'] ?? null) ? $liveWxPayload['wx'] : null,
+                  $fdMainCrop, $fdStageLabel !== '' ? $fdStageLabel : null, $fdStageDay, $fdLang
+              );
+          } catch (Throwable $e) {
+              error_log('VAYUMA field verdict skipped: ' . get_class($e));
+              $fdVerdictHtml = '';
+          }
           $todayHubHtml = '';
           try {
               require_once __DIR__ . '/lib/today_hub.php';
@@ -589,6 +620,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
                       'today_open' => $intelPlanOpen + $intelOpenCount + $syncOpenCount,
                       // Strict live card replaces the multi-place widget body.
                       'live' => $liveWxPayload,
+                      'wx_verdict' => $fdVerdictHtml,
                   ]
               );
           } catch (Throwable $e) {
@@ -597,6 +629,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
           }
           if ($todayHubHtml !== ''): ?>
           <div id="dash-calendar">
+            <span id="fd-schedule" class="vy-anchor" aria-hidden="true"></span>
             <?= $todayHubHtml ?>
             <script src="assets/js/today-hub.js?v=5" defer></script>
           </div>
@@ -615,12 +648,12 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
             </div>
             <?php endif; ?>
             <?php if ($dailyPlanHtml !== ''): ?>
-            <div class="fd-action__cell"><?= $dailyPlanHtml ?></div>
+            <div class="fd-action__cell"><span id="fd-checklist" class="vy-anchor" aria-hidden="true"></span><?= $dailyPlanHtml ?></div>
             <?php endif; ?>
           </section>
           <?php endif; ?>
           <?php if ($dailyPlanHtml !== ''): ?>
-          <script src="assets/js/daily-plan.js?v=3" defer></script>
+          <script src="assets/js/daily-plan.js?v=4" defer></script>
           <?php endif; ?>
           <?php if ($intelTodosHtml !== '' || $intelStripHtml !== ''): ?>
           <script src="assets/js/farm-intelligence.js?v=1" defer></script>
@@ -628,19 +661,61 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
 
           <?php /* ROW 3: Quick Field Actions bar (the four daily tasks). */ ?>
           <?= vayuma_fd_render_quick_bar($farmId, $fdLang) ?>
+          <?php
+          /* Quick-log drawers (Layer 4): server-rendered forms posting back here. */
+          try {
+              require_once __DIR__ . '/includes/quick_drawers.php';
+              $fdProduceCats = [];
+              try {
+                  $fdPcStmt = $conn->prepare('SELECT id, name FROM produce_categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC LIMIT 60');
+                  if ($fdPcStmt) {
+                      $fdPcStmt->execute();
+                      $fdPcRes = $fdPcStmt->get_result();
+                      while ($fdPcRow = $fdPcRes->fetch_assoc()) $fdProduceCats[] = $fdPcRow;
+                      $fdPcStmt->close();
+                  }
+              } catch (Throwable $e) {
+                  error_log('VAYUMA drawer categories skipped: ' . get_class($e));
+              }
+              echo vayuma_quick_drawers_render([
+                  'farm_id' => $farmId,
+                  'crops' => $crops,
+                  'produce_categories' => $fdProduceCats,
+                  'today' => $fdTodayIso,
+                  'county' => is_array($selLoc ?? null) ? (string)($selLoc['county_name'] ?? '') : '',
+                  'sw' => $fdLang === 'sw',
+              ]);
+          } catch (Throwable $e) {
+              error_log('VAYUMA quick drawers skipped: ' . get_class($e));
+          }
+          ?>
+          <script src="assets/js/quick-drawers.js?v=2" defer></script>
 
           <?php
-          /* ROW 4: Active Crops & Enterprises | Season Objectives + Farm Snapshot. */
-          $cropStageMap = [];
-          foreach ($crops as $fdCropIdx => $c) {
-              $cid = (int)($c['id'] ?? 0);
-              if ($cid > 0) $cropStageMap[$cid] = vayuma_crop_display_status($c);
-              /* Zero-dates ('0000-00-00') and NULL never reach the enterprise cards. */
-              if (vayuma_fd_valid_date($c['planting_date'] ?? null) === null) $crops[$fdCropIdx]['planting_date'] = null;
+          /* ROW 4: Active Crops & Enterprises | Season Objectives + Farm Snapshot.
+             Per-crop season data (agro stage + harvested totals) for the
+             enterprise progress blocks. */
+          $fdSeasonMap = [];
+          try {
+              require_once __DIR__ . '/lib/farm_season.php';
+              $fdHarvestTotals = $farmId > 0 ? vayuma_harvest_totals($conn, $userId, $farmId) : [];
+          } catch (Throwable $e) {
+              $fdHarvestTotals = [];
+          }
+          foreach ($crops as $fdSCrop) {
+              $fdSCid = (int)($fdSCrop['id'] ?? 0);
+              if ($fdSCid < 1) continue;
+              $fdSStage = function_exists('vayuma_agro_crop_stage') ? vayuma_agro_crop_stage($fdSCrop, $fdTodayIso) : [];
+              $fdSeasonMap[$fdSCid] = [
+                  'key' => $fdSStage['key'] ?? null,
+                  'day' => $fdSStage['day'] ?? null,
+                  'label' => function_exists('vayuma_agro_stage_label') ? vayuma_agro_stage_label($fdSStage['key'] ?? null) : '',
+                  'harvested' => $fdHarvestTotals[$fdSCid] ?? [],
+              ];
           }
           ?>
           <div class="vy-bento-row vy-bento-row--7-5">
-            <?= vayuma_fd_render_enterprises_bento($farmId, $crops, $cropStageMap, $fdLang) ?>
+            <?= vayuma_fd_render_enterprises_bento($farmId, $crops, $cropStageMap, $fdLang, $fdSeasonMap) ?>
             <div class="vy-bento-col-5 fd-stack">
               <section class="vy-bento-card vy-objectives-card" id="dash-objectives" aria-label="Season objectives">
                 <?= $objectivesHtml ?>
@@ -659,34 +734,12 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
           </div>
 
           <?php
-          /* ROW 5: Market & Cashflow. Marketplace (real produce_listings +
-             orders) beside the season ledger summary. */
-          $bentoMarketSummary = $totalListings === null ? ['listings' => null, 'requests' => null] : $marketSummary;
-          $bentoMarketMode = vayuma_fd_market_mode($bentoMarketSummary);
+          /* ROW 5: Market & Cashflow Pulse — three honest numbers (season
+             expenses, recorded sales, active listings) with links out. */
+          $fdPulseListings = $totalListings === null ? null : (int)($marketSummary['listings'] ?? 0);
           ?>
-          <div class="vy-bento-row vy-bento-row--7-5<?= $cashSummary === null ? ' fd-row-solo' : '' ?>">
-            <?php if ($bentoMarketMode !== 'active'): ?>
-            <div class="vy-bento-col-7"><?= vayuma_fd_render_market_empty($bentoMarketMode, $fdLang) ?></div>
-            <?php else: ?>
-            <section class="vy-bento-card vy-bento-col-7 fd-market" id="fd-market" data-fd-market="active" aria-labelledby="fd-market-title">
-              <header class="vy-card-header">
-                <h2 class="vy-card-title" id="fd-market-title"><?= $h(vayuma_fd_tr('fd_bento_mk_compact_title', $fdLang)) ?></h2>
-                <span class="vy-pill vy-pill--emerald tnum"><?= $h(vayuma_fd_tr('fd_bento_mk_active_pill', $fdLang, (int)$bentoMarketSummary['listings'])) ?></span>
-              </header>
-              <?= vayuma_workspace_summary_row([
-                  vayuma_workspace_summary_card('marketplace', 'Active listings', $bentoMarketSummary['listings'] !== null ? (string)$bentoMarketSummary['listings'] : '—', 'my_produce.php', 'Produce currently marked available'),
-                  vayuma_workspace_summary_card('orders', 'Buyer requests', $bentoMarketSummary['requests'] !== null ? (string)$bentoMarketSummary['requests'] : '—', 'seller_orders.php', ((int)$bentoMarketSummary['requests'] > 0) ? 'Awaiting your acceptance' : 'Produce requests from buyers'),
-              ]) ?>
-              <?= vayuma_fd_render_categories($categoryStats, $fdLang) ?>
-              <div class="vy-card-actions">
-                <a class="va-btn va-btn--primary va-btn--sm" href="add_produce.php"><?= $h(vayuma_fd_tr('fd_bento_mk_list_cta', $fdLang)) ?></a>
-                <a class="vy-text-cta" href="market_connect.php"><?= $h(vayuma_fd_tr('fd_bento_mk_browse_cta', $fdLang)) ?></a>
-              </div>
-            </section>
-            <?php endif; ?>
-            <?php if ($cashSummary !== null): ?>
-            <?= vayuma_fd_render_cashflow($cashSummary, $fdLang) ?>
-            <?php endif; ?>
+          <div class="vy-bento-row vy-bento-row--pulse">
+            <?= vayuma_fd_render_pulse(is_array($cashSummary) ? $cashSummary : null, $fdPulseListings, $fdLang) ?>
           </div>
 
           <?php /* ROW 6: Recent Farm Log + Farm Setup (setup hides at 100%). */ ?>

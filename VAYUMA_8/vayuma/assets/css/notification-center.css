@@ -331,3 +331,179 @@
   .nc-item { padding: 12px 10px; }
   .nc-item__open { flex: 1 1 100%; justify-content: center; }
 }
+
+/* ------------------------------------------------- bell panel (popover) */
+/* Glass popover on desktop, bottom sheet under 640px. Elevated surface:
+   one blur here is cheap (single layer, only while open). */
+.vy-nc-panel {
+  position: fixed;
+  z-index: 460; /* above toasts (450), below drawers (120→page) and install modal */
+  top: calc(var(--va-topbar-height, 64px) + 8px);
+  right: max(12px, env(safe-area-inset-right));
+  width: min(400px, calc(100vw - 24px));
+  max-height: min(70vh, 560px);
+  max-height: min(70dvh, 560px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: rgba(10, 22, 17, 0.74);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  color: #F2F7F4;
+}
+.vy-nc-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px 12px 16px;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.16);
+}
+.vy-nc-panel__title { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }
+.vy-nc-panel__count {
+  font-size: .75rem;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  color: #6EE7B7;
+}
+.vy-nc-panel__count:empty { display: none; }
+.vy-nc-panel__close {
+  margin-left: auto;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.vy-nc-panel__close:hover { border-color: rgba(16, 185, 129, 0.5); }
+.vy-nc-panel__error {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: .8125rem;
+  color: #FCA5A5;
+  border-bottom: 1px solid rgba(220, 38, 38, 0.3);
+}
+.vy-nc-panel__error[hidden] { display: none; }
+.vy-nc-panel__list {
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vy-nc-panel__item {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 44px;
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 4px solid #10B981;
+  background: rgba(12, 24, 19, 0.88);
+  transition: opacity .15s ease;
+}
+.vy-nc-panel__item--red { border-left-color: #F87171; }
+.vy-nc-panel__item--amber {
+  border-left-color: #F59E0B;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.32);
+  border-left-width: 4px;
+}
+.vy-nc-panel__item.is-leaving { opacity: 0; }
+.vy-nc-panel__icon {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #6EE7B7;
+}
+.vy-nc-panel__item--red .vy-nc-panel__icon { background: rgba(220, 38, 38, 0.16); color: #FCA5A5; }
+.vy-nc-panel__item--amber .vy-nc-panel__icon { background: rgba(245, 158, 11, 0.16); color: #FBBF24; }
+.vy-nc-panel__main { min-width: 0; display: grid; gap: 2px; }
+.vy-nc-panel__meta { margin: 0; font-size: .75rem; color: #9CAFA5; }
+.vy-nc-panel__title { margin: 0; font-size: .875rem; font-weight: 800; overflow-wrap: anywhere; }
+.vy-nc-panel__body { margin: 0; font-size: .8125rem; line-height: 1.5; color: #C7D2CC; overflow-wrap: anywhere; }
+.vy-nc-panel__actions { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; }
+.vy-nc-panel__open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: linear-gradient(180deg, #10B981, #059669);
+  color: #FFFFFF;
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+.vy-nc-panel__dismiss {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: #9CAFA5;
+  cursor: pointer;
+}
+.vy-nc-panel__dismiss:hover { color: #F2F7F4; border-color: rgba(248, 113, 113, 0.5); }
+.vy-nc-panel__dismiss:disabled { opacity: .5; cursor: default; }
+.vy-nc-panel__empty { margin: 0; padding: 24px 16px; text-align: center; font-size: .875rem; color: #9CAFA5; }
+.vy-nc-panel__empty[hidden] { display: none; }
+.vy-nc-panel__foot { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(16, 185, 129, 0.16); }
+.vy-nc-panel__all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  color: #6EE7B7;
+  font-size: .875rem;
+  font-weight: 800;
+  text-decoration: none;
+  border: 1px solid rgba(16, 185, 129, 0.24);
+}
+.vy-nc-panel :focus-visible { outline: 2px solid #10B981; outline-offset: 2px; }
+/* Bottom sheet on phones: full-width, thumb-reachable, gesture-bar aware. */
+@media (max-width: 639px) {
+  .vy-nc-panel {
+    top: auto;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    width: auto;
+    max-height: 82dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vy-nc-panel { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 22, 17, 0.97); }
+  .vy-nc-panel__item { transition: none; }
+}

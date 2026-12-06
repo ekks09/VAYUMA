@@ -203,3 +203,16 @@
 @media (prefers-reduced-motion: reduce) {
   #vy-plan *, #vy-plan *::before, #vy-plan *::after { animation: none !important; transition: none !important; }
 }
+
+/* Per-row disclosure: collapsed badge + 1-line title + chevron; the
+   instruction, link and Mark Done reveal in the detail box. */
+#vy-plan .vy-plan__rowmain { flex: 1 1 auto; min-width: 0; }
+#vy-plan .vy-plan__rowhead { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 0; background: none; border: 0; cursor: pointer; text-align: left; min-width: 0; color: inherit; font: inherit; }
+#vy-plan .vy-plan__rowhead .vy-plan__title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#vy-plan .vy-plan__chev { flex-shrink: 0; display: inline-flex; opacity: .65; }
+#vy-plan .vy-plan__chev svg { transition: transform .15s ease; }
+#vy-plan .vy-plan__rowhead[aria-expanded="true"] .vy-plan__chev svg { transform: rotate(180deg); }
+#vy-plan .vy-plan__detailbox { display: grid; gap: 8px; justify-items: start; padding: 8px 0 4px; }
+#vy-plan .vy-plan__detailbox[hidden] { display: none; }
+#vy-plan .vy-plan__detailbox .vy-plan__detail { margin: 0; }
+#vy-plan .vy-plan__done { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--va-primary, #1d7a4f); color: var(--va-primary, #1d7a4f); background: transparent; cursor: pointer; }

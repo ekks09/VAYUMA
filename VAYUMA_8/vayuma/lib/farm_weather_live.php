@@ -415,7 +415,7 @@ function vayuma_livewx_render_card(?array $wx, array $coords, ?string $lang = nu
         . '</div>';
 
     $spray = vayuma_livewx_spray_note($wx, $lang);
-    if ($spray !== null && ($spray['line'] ?? '') !== '') {
+    if (($options['spray'] ?? true) && $spray !== null && ($spray['line'] ?? '') !== '') {
         $html .= '<p class="td-preview__spray is-' . $h($spray['tone']) . '">' . $icon('spray', 15) . '<span>' . $h($spray['line']) . '</span></p>';
     }
 

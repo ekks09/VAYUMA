@@ -52,10 +52,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['expense_action']) && 
         'crop_id' => $_POST['crop_id'] ?? null,
         'plot_id' => $_POST['plot_id'] ?? null,
     ]);
+    $expAddReturn = (string)($_POST['return_to'] ?? '');
+    $expAddBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $expAddReturn) ? $expAddReturn : null;
     if ($out['ok']) {
-        $_SESSION['expense_success'] = $sw ? 'Gharama imehifadhiwa.' : 'Expense saved.';
+        $_SESSION[$expAddBack ? 'drawer_flash' : 'expense_success'] = $sw ? 'Gharama imehifadhiwa.' : 'Expense saved.';
     } else {
-        $_SESSION['expense_error'] = $out['error'];
+        $_SESSION[$expAddBack ? 'drawer_error' : 'expense_error'] = $out['error'];
+    }
+    if ($expAddBack) {
+        header('Location: ' . $expAddBack);
+        exit;
     }
     $redirectFarm = (int)($_POST['farm_id'] ?? 0);
     header('Location: expenses.php' . ($redirectFarm > 0 ? '?farm=' . $redirectFarm : ''));
@@ -71,10 +77,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['expense_action']) && 
     }
     $expenseId = (int)($_POST['expense_id'] ?? 0);
     $refFarm = (int)($_POST['ref_farm_id'] ?? 0);
+    $expDelReturn = (string)($_POST['return_to'] ?? '');
+    $expDelBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $expDelReturn) ? $expDelReturn : null;
     if ($expenseId > 0 && vayuma_expense_delete($conn, $expenseId, $userId)) {
-        $_SESSION['expense_success'] = $sw ? 'Gharama imeyondolewa.' : 'Expense deleted.';
+        $_SESSION[$expDelBack ? 'drawer_flash' : 'expense_success'] = $sw ? 'Gharama imeyondolewa.' : 'Expense deleted.';
     } else {
-        $_SESSION['expense_error'] = $sw ? 'Hawezi kondoolea gharama.' : 'Could not delete expense.';
+        $_SESSION[$expDelBack ? 'drawer_error' : 'expense_error'] = $sw ? 'Hawezi kondoolea gharama.' : 'Could not delete expense.';
+    }
+    if ($expDelBack) {
+        header('Location: ' . $expDelBack);
+        exit;
     }
     header('Location: expenses.php' . ($refFarm > 0 ? '?farm=' . $refFarm : ''));
     exit;
@@ -100,10 +112,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sale_action']) && $_P
         'crop_id' => $_POST['crop_id'] ?? null,
         'plot_id' => $_POST['plot_id'] ?? null,
     ]);
+    $saleAddReturn = (string)($_POST['return_to'] ?? '');
+    $saleAddBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $saleAddReturn) ? $saleAddReturn : null;
     if ($out['ok']) {
-        $_SESSION['expense_success'] = $sw ? 'Mauzo yamehifadhiwa.' : 'Sale saved.';
+        $_SESSION[$saleAddBack ? 'drawer_flash' : 'expense_success'] = $sw ? 'Mauzo yamehifadhiwa.' : 'Sale saved.';
     } else {
-        $_SESSION['expense_error'] = $out['error'];
+        $_SESSION[$saleAddBack ? 'drawer_error' : 'expense_error'] = $out['error'];
+    }
+    if ($saleAddBack) {
+        header('Location: ' . $saleAddBack);
+        exit;
     }
     $redirectFarm = (int)($_POST['farm_id'] ?? 0);
     header('Location: expenses.php' . ($redirectFarm > 0 ? '?farm=' . $redirectFarm : '') . '#sales');
@@ -119,10 +137,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sale_action']) && $_P
     }
     $saleId = (int)($_POST['sale_id'] ?? 0);
     $refFarm = (int)($_POST['ref_farm_id'] ?? 0);
+    $saleDelReturn = (string)($_POST['return_to'] ?? '');
+    $saleDelBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $saleDelReturn) ? $saleDelReturn : null;
     if ($saleId > 0 && vayuma_sale_delete($conn, $saleId, $userId)) {
-        $_SESSION['expense_success'] = $sw ? 'Mauzo yameondolewa.' : 'Sale deleted.';
+        $_SESSION[$saleDelBack ? 'drawer_flash' : 'expense_success'] = $sw ? 'Mauzo yameondolewa.' : 'Sale deleted.';
     } else {
-        $_SESSION['expense_error'] = $sw ? 'Haikuweza kufuta mauzo.' : 'Could not delete sale.';
+        $_SESSION[$saleDelBack ? 'drawer_error' : 'expense_error'] = $sw ? 'Haikuweza kufuta mauzo.' : 'Could not delete sale.';
+    }
+    if ($saleDelBack) {
+        header('Location: ' . $saleDelBack);
+        exit;
     }
     header('Location: expenses.php' . ($refFarm > 0 ? '?farm=' . $refFarm : '') . '#sales');
     exit;

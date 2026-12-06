@@ -671,9 +671,9 @@ function vayuma_daily_plan_ai_refresh(mysqli $conn, int $userId, int $farmId, ?s
  * when the farm_notifications ALTER has not been applied yet (same dedupe
  * key, so a later run never duplicates).
  */
-function vayuma_dp_notify(mysqli $conn, int $userId, int $farmId, string $type, string $legacyType, string $title, string $body, string $dedupe): bool
+function vayuma_dp_notify(mysqli $conn, int $userId, int $farmId, string $type, string $legacyType, string $title, string $body, string $dedupe, array $options = []): bool
 {
-    if (vayuma_notification_push($conn, $userId, $type, $title, $body, $dedupe, $farmId)) return true;
+    if (vayuma_notification_push($conn, $userId, $type, $title, $body, $dedupe, $farmId, null, null, $options)) return true;
     try {
         $stmt = $conn->prepare('SELECT id FROM farm_notifications WHERE dedupe_key=? LIMIT 1');
         if ($stmt) {
@@ -686,7 +686,7 @@ function vayuma_dp_notify(mysqli $conn, int $userId, int $farmId, string $type, 
     } catch (Throwable $e) {
         return false;
     }
-    return vayuma_notification_push($conn, $userId, $legacyType, $title, $body, $dedupe, $farmId);
+    return vayuma_notification_push($conn, $userId, $legacyType, $title, $body, $dedupe, $farmId, null, null, $options);
 }
 
 /** Open (not ticked) items in a list. */
@@ -725,7 +725,8 @@ function vayuma_daily_plan_notify_ready(mysqli $conn, int $userId, int $farmId, 
     $sent = vayuma_dp_notify($conn, $userId, $farmId, 'daily_checklist', 'schedule_change',
         mb_substr(vayuma_dp_tr('notif_checklist_title', $lang), 0, 180),
         mb_substr(vayuma_dp_tr('notif_checklist_body', $lang, $open, $farmName), 0, 500),
-        'dplan:' . $farmId . ':' . $date);
+        'dplan:' . $farmId . ':' . $date,
+        ['action_url' => 'farmer_dashboard.php#fd-checklist']);
     if ($sent) {
         try {
             $stmt = $conn->prepare('UPDATE farm_daily_plans SET notified_at=NOW() WHERE farm_id=? AND plan_date=?');
@@ -859,6 +860,7 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
         $html .= '<p class="vy-plan__empty">' . $h(vayuma_dp_tr('plan_empty')) . '</p>';
     } else {
         $html .= '<ul class="vy-plan__list">';
+        $rowIdx = 0;
         foreach ($items as $item) {
             [$badgeKey, $badgeClass] = vayuma_dp_badge((string)$item['source']);
             $isDone = !empty($item['done']);
@@ -866,13 +868,22 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
             $detail = vayuma_dp_item_detail($item);
             $link = vayuma_dp_item_link($item, $farmId);
             $id = (int)$item['id'];
+            $rowIdx++;
+            // Per-row disclosure: badge + 1-line title + chevron; the
+            // instruction, link and Mark Done reveal on expand.
+            $boxId = 'vy-plan-detail-' . $id . '-' . $rowIdx;
             $html .= '<li class="vy-plan__item' . ($isDone ? ' is-done' : '') . '" data-item="' . $id . '">';
             $html .= '<button type="button" class="vy-plan__check" data-plan-toggle aria-pressed="' . ($isDone ? 'true' : 'false') . '" aria-label="' . $h($title) . '">' . $check . '</button>';
-            $html .= '<div class="vy-plan__body"><span class="vy-plan__badge ' . $badgeClass . '">' . $h(vayuma_dp_tr($badgeKey)) . '</span>';
-            $html .= '<strong class="vy-plan__title">' . $h($title) . '</strong>';
-            if ($detail !== '') $html .= '<span class="vy-plan__detail">' . $h($detail) . '</span>';
+            $html .= '<div class="vy-plan__rowmain">';
+            $html .= '<button type="button" class="vy-plan__rowhead" data-plan-row aria-expanded="false" aria-controls="' . $boxId . '">'
+                . '<span class="vy-plan__badge ' . $badgeClass . '">' . $h(vayuma_dp_tr($badgeKey)) . '</span>'
+                . '<strong class="vy-plan__title">' . $h($title) . '</strong>'
+                . '<span class="vy-plan__chev" aria-hidden="true">' . $chevron . '</span></button>';
+            $html .= '<div class="vy-plan__detailbox" id="' . $boxId . '" data-plan-rowbody hidden>';
+            if ($detail !== '') $html .= '<p class="vy-plan__detail">' . $h($detail) . '</p>';
             if ($link) $html .= '<a class="vy-plan__link" href="' . $h($link['href']) . '">' . $h(vayuma_dp_tr($link['label'])) . vayuma_agro_arrow() . '</a>';
-            $html .= '</div>';
+            if (!$isDone) $html .= '<button type="button" class="vy-plan__done" data-plan-toggle>' . $check . '<span>' . $h(vayuma_dp_tr('plan_mark_done')) . '</span></button>';
+            $html .= '</div></div>';
             if ($item['source'] !== 'calendar') {
                 $html .= '<button type="button" class="vy-plan__remove" data-plan-remove aria-label="' . $h(vayuma_dp_tr('plan_remove') . ': ' . $title) . '">' . $close . '</button>';
             }

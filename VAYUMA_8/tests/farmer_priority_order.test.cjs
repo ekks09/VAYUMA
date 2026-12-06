@@ -7,11 +7,11 @@ const root = path.join(__dirname, '../vayuma');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g, '')) { if (c === '{') d++; if (c === '}') d--; if (d < 0) return false; } return d === 0; };
 
-test('rows run schedule, actions, quick bar, crops, market, log, setup', () => {
+test('rows run schedule, actions, quick bar, crops, pulse, log, setup', () => {
   const php = read('farmer_dashboard.php');
   const needles = ['id="dash-calendar"', 'id="dash-actions"', 'vayuma_fd_render_quick_bar(',
     'vayuma_fd_render_enterprises_bento(', 'id="dash-objectives"', 'vayuma_fd_render_farm($selectedFarm',
-    'id="fd-market"', 'vayuma_fd_render_cashflow(', 'id="dash-activity"', 'vayuma_fd_render_setup($fdSetup'];
+    'vayuma_fd_render_pulse(', 'id="dash-activity"', 'vayuma_fd_render_setup($fdSetup'];
   const pos = needles.map(n => php.indexOf(n));
   for (const [i, n] of needles.entries()) assert.ok(pos[i] !== -1, `missing ${n}`);
   const sorted = [...pos].sort((a, b) => a - b);
@@ -47,7 +47,7 @@ test('hub schedule carries the timeline; checklist and todos own row 2', () => {
   const after = php.slice(actionsAt);
   assert.ok(after.includes('<?= $intelTodosHtml ?>') && after.includes('<?= $dailyPlanHtml ?>'));
   assert.ok(after.includes(`href="calendar.php#fc-add-h"`));
-  for (const script of ['assets/js/today-hub.js?v=5', 'assets/js/daily-plan.js?v=3', 'assets/js/farm-intelligence.js?v=1']) assert.ok(php.includes(script), script);
+  for (const script of ['assets/js/today-hub.js?v=5', 'assets/js/daily-plan.js?v=4', 'assets/js/farm-intelligence.js?v=1']) assert.ok(php.includes(script), script);
 });
 
 test('crops show stage plus days-since with an honest harvest line', () => {
@@ -63,17 +63,18 @@ test('crops show stage plus days-since with an honest harvest line', () => {
   assert.ok(lang.includes(`'fd_bento_harvest_unset' => 'Tarehe ya mavuno haijawekwa'`));
 });
 
-test('cashflow pairs expenses with recorded sales and a ledger link', () => {
+test('pulse pairs expenses with recorded sales, listings and ledger links', () => {
   const lib = read('lib/farmer_dashboard.php');
-  assert.ok(lib.includes('function vayuma_fd_render_cashflow('));
-  const body = lib.slice(lib.indexOf('function vayuma_fd_render_cashflow('));
-  for (const key of ['fd_cash_expenses', 'fd_cash_sales', 'fd_cash_balance', 'fd_cash_proxy', 'fd_cash_open', 'fd_cash_empty']) assert.ok(body.includes(key), key);
+  assert.ok(lib.includes('function vayuma_fd_render_pulse('));
+  const end = lib.indexOf('function vayuma_fd_render_cashflow(');
+  const body = lib.slice(lib.indexOf('function vayuma_fd_render_pulse('), end === -1 ? undefined : end);
+  for (const key of ['fd_pulse_expenses', 'fd_pulse_sales', 'fd_pulse_listings', 'fd_pulse_empty', 'fd_pulse_open', 'fd_pulse_market']) assert.ok(body.includes(key), key);
   assert.ok(body.includes(`href="expenses.php"`));
-  assert.ok(body.includes(`'KSh ' . number_format((float)$v, 0)`));
+  assert.ok(body.includes(`href="my_produce.php"`));
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes(`require_once __DIR__ . '/lib/farm_expenses.php';`));
   assert.ok(php.includes('vayuma_expense_season_summary($conn, $userId, $farmId)'));
-  assert.ok(php.includes(`$cashSummary === null ? ' fd-row-solo' : ''`));
+  assert.ok(php.includes('vayuma_fd_render_pulse(is_array($cashSummary) ? $cashSummary : null, $fdPulseListings, $fdLang)'));
 });
 
 test('setup hides at 100% and sits beside the recent log at row 6', () => {
@@ -117,5 +118,5 @@ test('reorder styles stack safely and stay brace-balanced', () => {
   assert.ok(css.includes('.fd-cash__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;'));
   assert.ok(css.includes('.vy-ent-card__since { margin: 6px 0 0;'));
   assert.ok(balanced(css));
-  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=7'));
+  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=9'));
 });

@@ -179,19 +179,22 @@ test('(f) no break-all letter wrapping and no placeholder ellipses', () => {
 
 test('(f) cache-busting versions bumped for every touched asset', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=7'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=9'));
   assert.ok(php.includes('assets/css/today-hub.css?v=5'));
-  assert.ok(php.includes('assets/css/daily-plan.css?v=3'));
+  assert.ok(php.includes('assets/css/daily-plan.css?v=4'));
   assert.ok(php.includes('assets/js/today-hub.js?v=5'));
-  assert.ok(php.includes('assets/js/daily-plan.js?v=3'));
+  assert.ok(php.includes('assets/js/daily-plan.js?v=4'));
+  assert.ok(php.includes('assets/js/quick-drawers.js?v=2'));
   assert.ok(php.includes('assets/js/farm-intelligence.js?v=1'));
 });
 
 test('(f) every edited file stays brace-balanced', () => {
   for (const f of ['assets/css/farmer-dashboard.css', 'assets/css/today-hub.css', 'assets/css/daily-plan.css',
-      'assets/js/today-hub.js', 'assets/js/daily-plan.js', 'lib/farm_weather_live.php',
-      'lib/today_hub.php', 'lib/farm_daily_plan.php', 'farmer_dashboard.php',
-      'includes/dashboard_topbar.php', 'includes/lang_today.php', 'includes/ui_simple.php']) {
+      'assets/js/today-hub.js', 'assets/js/daily-plan.js', 'assets/js/quick-drawers.js', 'lib/farm_weather_live.php',
+      'lib/today_hub.php', 'lib/farm_daily_plan.php', 'lib/farmer_dashboard.php', 'lib/farm_objectives.php', 'farmer_dashboard.php',
+      'includes/dashboard_topbar.php', 'includes/lang_today.php', 'includes/ui_simple.php', 'includes/quick_drawers.php',
+      'includes/lang_dashboard.php', 'includes/lang_farm.php', 'calendar.php', 'crop_health.php', 'expenses.php',
+      'auth/save_produce_listing.php']) {
     assert.ok(balanced(read(f)), f);
   }
 });

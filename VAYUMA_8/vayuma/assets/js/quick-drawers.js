@@ -1,0 +1,101 @@
+/* VAYUMA quick-log drawers: open/close + the money type swap. Triggers are
+   real links, so without JS the full pages open instead. No dependencies. */
+(function () {
+  var doc = document;
+
+  function open(id) {
+    var d = doc.getElementById('vy-drawer-' + id);
+    if (!d) return;
+    d.removeAttribute('hidden');
+    if (doc.body) doc.body.classList.add('vy-drawer-open');
+    var panel = d.querySelector('.vy-drawer__panel');
+    if (panel) {
+      if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+      if (panel.focus) panel.focus({ preventScroll: true });
+    }
+  }
+
+  function close(root) {
+    var d = typeof root === 'string'
+      ? doc.getElementById('vy-drawer-' + root)
+      : (root && root.closest ? root.closest('.vy-drawer') : null);
+    if (!d) return;
+    d.setAttribute('hidden', '');
+    if (!doc.querySelector('.vy-drawer:not([hidden])') && doc.body) {
+      doc.body.classList.remove('vy-drawer-open');
+    }
+  }
+
+  doc.addEventListener('click', function (e) {
+    if (!e.target || !e.target.closest) return;
+    var trigger = e.target.closest('[data-drawer]');
+    if (trigger) {
+      e.preventDefault();
+      open(trigger.getAttribute('data-drawer'));
+      return;
+    }
+    var closer = e.target.closest('[data-drawer-close]');
+    if (closer) close(closer);
+  });
+
+  doc.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    var openDrawers = doc.querySelectorAll('.vy-drawer:not([hidden])');
+    for (var i = 0; i < openDrawers.length; i++) close(openDrawers[i]);
+  });
+
+  /* Money drawer: expense/sale swaps the action, category set, quantity
+     row, name/date field names and the name hint. */
+  function moneyMode() {
+    var form = doc.getElementById('vyMoneyForm');
+    if (!form) return;
+    var sale = false;
+    var picked = form.querySelector('input[name="entry_type"]:checked');
+    if (picked) sale = picked.value === 'sale';
+    var action = doc.getElementById('vyMoneyAction');
+    if (action) action.setAttribute('name', sale ? 'sale_action' : 'expense_action');
+    var catExp = doc.getElementById('vyMoneyCatExp');
+    var catSale = doc.getElementById('vyMoneyCatSale');
+    if (catExp) {
+      if (sale) { catExp.setAttribute('hidden', ''); catExp.setAttribute('disabled', ''); }
+      else { catExp.removeAttribute('hidden'); catExp.removeAttribute('disabled'); }
+    }
+    if (catSale) {
+      if (sale) { catSale.removeAttribute('hidden'); catSale.removeAttribute('disabled'); }
+      else { catSale.setAttribute('hidden', ''); catSale.setAttribute('disabled', ''); }
+    }
+    var qty = doc.getElementById('vyMoneyQty');
+    if (qty) { if (sale) qty.removeAttribute('hidden'); else qty.setAttribute('hidden', ''); }
+    var name = doc.getElementById('vyMoneyName');
+    if (name) {
+      name.setAttribute('name', sale ? 'sale_name' : 'expense_name');
+      name.setAttribute('placeholder', sale ? 'e.g. Maize to NCPB' : 'e.g. DAP fertiliser');
+    }
+    var date = doc.getElementById('vyMoneyDate');
+    if (date) date.setAttribute('name', sale ? 'sale_date' : 'expense_date');
+  }
+
+  doc.addEventListener('change', function (e) {
+    if (e.target && e.target.name === 'entry_type') moneyMode();
+  });
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', moneyMode);
+  else moneyMode();
+
+  /* Public API for notification actions + deep links (#drawer-money). Only
+     allowlisted drawer keys open; anything else is ignored. */
+  var DRAWERS = ['activity', 'money', 'produce', 'scout'];
+  function openAllowed(id) {
+    if (DRAWERS.indexOf(String(id)) === -1) return false;
+    if (!doc.getElementById('vy-drawer-' + id)) return false;
+    open(id);
+    return true;
+  }
+  window.vayumaQuickDrawer = { open: openAllowed, close: close };
+  function openFromHash() {
+    var m = /^#drawer-(activity|money|produce|scout)$/.exec(window.location.hash || '');
+    if (m) openAllowed(m[1]);
+  }
+  window.addEventListener('hashchange', openFromHash);
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', openFromHash);
+  else openFromHash();
+})();

@@ -1462,11 +1462,12 @@ function vayuma_td_render_hub(array $s, array $options = []): string
             $liveLib = __DIR__ . '/farm_weather_live.php';
             if (is_file($liveLib)) require_once $liveLib;
         }
+        $wxVerdict = (string)($options['wx_verdict'] ?? '');
         $liveCard = function_exists('vayuma_livewx_render_card')
-            ? vayuma_livewx_render_card(is_array($live['wx'] ?? null) ? $live['wx'] : null, $live['coords'], $lang)
+            ? vayuma_livewx_render_card(is_array($live['wx'] ?? null) ? $live['wx'] : null, $live['coords'], $lang, ['spray' => $wxVerdict === ''])
             : '';
         $html .= '<div class="td-wx td-glass td-wx--live"><div class="td-wx__head"><h2 class="td-wx__title">' . vayuma_td_icon('partly_cloudy', 18) . '<span>' . $tr('td_wx_title') . '</span></h2></div>'
-            . '<div class="td-wx__body" data-td-wx-body aria-live="polite" aria-busy="false">' . $liveCard . '</div></div>';
+            . '<div class="td-wx__body" data-td-wx-body aria-live="polite" aria-busy="false">' . $liveCard . $wxVerdict . '</div></div>';
     } else {
         // Unified header bar (title + compact location chips + icon-only refresh + manage) + body.
         $html .= '<div class="td-wx td-glass"><div class="td-wx__head"><h2 class="td-wx__title">' . vayuma_td_icon('partly_cloudy', 18) . '<span>' . $tr('td_wx_title') . '</span></h2>'

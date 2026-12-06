@@ -199,10 +199,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dbFailed) {
             'priority' => (string)($_POST['priority'] ?? 'medium'),
             'status' => 'planned',
         ]);
+        $calReturn = (string)($_POST['return_to'] ?? '');
+        $calBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $calReturn) ? $calReturn : null;
         if ($res['ok']) {
-            $_SESSION['calendar_flash'] = 'Task added to your Smart Farm Calendar.';
+            $_SESSION[$calBack ? 'drawer_flash' : 'calendar_flash'] = $calBack ? 'Task saved.' : 'Task added to your Smart Farm Calendar.';
         } else {
-            $_SESSION['calendar_flash_error'] = (string)($res['error'] ?? 'Could not save task.');
+            $_SESSION[$calBack ? 'drawer_error' : 'calendar_flash_error'] = (string)($res['error'] ?? 'Could not save task.');
+        }
+        if ($calBack) {
+            header('Location: ' . $calBack);
+            exit;
         }
         header('Location: ' . vayuma_cal_query(['date' => vayuma_cal_valid_date((string)($_POST['date'] ?? ''))]));
         exit;

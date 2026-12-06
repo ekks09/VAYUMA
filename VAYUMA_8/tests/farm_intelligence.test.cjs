@@ -28,7 +28,7 @@ test('intelligence endpoint is allowlisted, guarded and called by the dashboard 
   assert.match(js, /data-nudge-dismiss/, 'dismiss handler');
 });
 
-test('farmer dashboard renders the strip and To-Dos without new floating layers', () => {
+test('farmer dashboard renders the strip, To-Dos and hidden-until-invoked drawers', () => {
   const dashboard = read('farmer_dashboard.php');
   assert.match(dashboard, /vayuma_intel_ensure_todos/, 'todos ensured with plan dedup');
   assert.match(dashboard, /vayuma_intel_ensure_nudges/, 'nudges ensured');
@@ -39,9 +39,14 @@ test('farmer dashboard renders the strip and To-Dos without new floating layers'
   const css = read('assets/css/farmer-dashboard.css');
   assert.match(css, /#vy-intel\.vy-intel/, 'to-do card styles');
   assert.match(css, /#vy-intel-strip\.vy-intel-strip/, 'strip styles');
-  const intelCss = css.slice(css.indexOf('8. Proactive farm intelligence'));
+  const drawerAt = css.indexOf('9. Quick-log drawers');
+  assert.ok(drawerAt !== -1, 'drawer section exists');
+  const intelCss = css.slice(css.indexOf('8. Proactive farm intelligence'), drawerAt);
   assert.doesNotMatch(intelCss, /position:\s*fixed/, 'intel cards stay in flow (single AI launcher owns fixed layers)');
   assert.doesNotMatch(intelCss, /z-index\s*:/, 'no new stacking contexts');
+  const drawerCss = css.slice(drawerAt);
+  assert.match(drawerCss, /\.vy-drawer\[hidden\] \{ display: none; \}/, 'drawers hidden until invoked');
+  assert.match(drawerCss, /width: min\(480px, 100%\)/, 'drawer sheet caps at 480px');
 });
 
 test('intel dictionary has full EN/SW parity and no raw bracket placeholders', () => {
