@@ -71,19 +71,22 @@
     const sidebar = document.querySelector('aside.va-sidebar, aside.va-dash-sidebar');
     const sidebarTarget = sidebar && (sidebar.querySelector('.va-sidebar--bottom') || sidebar);
     const accountTarget = document.querySelector('.vy-user-menu__popover');
-    // Account menu also covers shared pages with no sidebar. Dismissal of the
-    // notification never dismisses these explicit navigation controls.
-    const targets = [sidebarTarget, accountTarget].filter(Boolean);
-    if (!targets.length) {
-      const nav = document.querySelector('header.top nav');
-      if (nav) targets.push(nav);
-    }
+    const topbarTarget = document.querySelector('.va-topbar--user')
+      || document.querySelector('.va-topbar--actions')
+      || document.querySelector('header.va-topbar')
+      || document.querySelector('header.top nav');
+    // Keep a visible topbar action in addition to the convenient sidebar and
+    // account-menu entries. Dismissing the reminder must never hide install.
+    const targets = [sidebarTarget, accountTarget, topbarTarget].filter(Boolean);
     targets.forEach(target => {
       if (target.querySelector('.va-install-entry')) return;
       const entry = document.createElement('button'); entry.type = 'button';
       entry.className = 'va-install-entry' + (target === accountTarget ? ' va-install-entry--account' : (target === sidebarTarget ? '' : ' va-install-entry--top'));
-      const icon = document.createElement('span'); icon.className = 'va-install-entry__icon'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = '↓';
-      const label = document.createElement('span'); label.textContent = text('Install app', 'Sakinisha programu');
+      entry.setAttribute('aria-label', text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX'));
+      entry.title = text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX');
+      const icon = document.createElement('span'); icon.className = 'va-install-entry__icon'; icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg>';
+      const label = document.createElement('span'); label.textContent = text('Install', 'Sakinisha');
       entry.append(icon, label); entry.addEventListener('click', requestInstall);
       if (target === sidebar) target.append(entry); else target.prepend(entry);
       entries.push(entry);

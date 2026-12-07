@@ -5,26 +5,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '../vayuma');
-const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 
-test('setup strip is slim, dismissable, and reappears on progress', () => {
-  const lib = read('lib/farmer_dashboard.php');
-  assert.ok(lib.includes('fd-setup--strip'), 'strip modifier');
-  assert.ok(lib.includes('data-fd-setup-dismiss'), 'dismiss button');
-  assert.ok(lib.includes('fd_setup_strip_next'), 'next-step line');
-  const js = read('assets/js/fd-setup-strip.js');
-  assert.ok(js.includes('vayuma_setup_dismissed'), 'localStorage key');
-  assert.ok(js.includes('data-done'), 'keyed to progress signature');
-  assert.ok(js.includes('el.remove()'), 'hides strip');
+test('farm setup blueprint guides location and crop registration', () => {
   const dash = read('farmer_dashboard.php');
-  assert.ok(dash.includes('fd-setup-strip.js?v=1'), 'script loaded');
-  assert.ok(dash.includes("!$dbFailed && !empty($fdSetup['open'])"), 'shown without farm too');
-  const css = read('assets/css/farmer-dashboard.css');
-  assert.match(css, /\.fd-setup--strip \{ display: flex/, 'one-row strip');
-  assert.match(css, /\.fd-setup__dismiss \{[^}]*width: 44px/, '44px dismiss target');
+  assert.ok(dash.includes('$fdShowSetupBlueprint'), 'shown when setup needs completion');
+  assert.ok(dash.includes('$fdFarmHasDetails') && dash.includes('$fdFarmHasActiveCrops'), 'tracks location and crop progress');
+  assert.ok(dash.includes('fd-setup-blueprint__step'), 'two-step setup UI');
   const lang = read('includes/lang_dashboard.php');
-  assert.ok(lang.includes("'fd_setup_dismiss' => 'Dismiss setup reminder'"), 'EN dismiss');
-  assert.ok(lang.includes("'fd_setup_dismiss' => 'Ficha ukumbusho wa usanidi'"), 'SW dismiss');
+  assert.ok(lang.includes("'fd_setup_blueprint_location_title'"), 'localized location step');
+  assert.ok(lang.includes("'fd_setup_blueprint_crop_title'"), 'localized crop step');
 });
 
 test('brand-new farmer (0 farms) gets the 0/4 setup state', () => {
@@ -40,7 +30,7 @@ test('Tier 0 header: localized EAT date + Staff Access', () => {
   assert.ok(dash.includes("$fdEatToday->format('N')"), 'weekday formatted in EAT');
   assert.ok(dash.includes('fd-eat-date'), 'date element');
   assert.doesNotMatch(read('assets/css/farmer-dashboard-redesign.css'), /\.fd-eat-date\s*\{[^}]*display:\s*none/, 'date stays visible');
-  assert.doesNotMatch(dash, /\$hideNonStaffTopbarEntry\s*=\s*true/, 'farmer header no longer suppresses Staff Access');
+  assert.match(dash, /\$hideNonStaffTopbarEntry\s*=\s*false;/, 'farmer header keeps Staff Access visible');
   assert.match(read('includes/header_user_menu.php'), /class="vy-staff-entry" href="onboarding\.php"/, 'shared header shows Staff Access');
 });
 
@@ -73,12 +63,12 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   assert.ok(pwa.includes('Sasisho jipya liko tayari'), 'SW toast');
   assert.ok(pwa.includes('beforeinstallprompt'), 'install prompt kept');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v48'"), 'cache v38');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v50'"), 'cache v38');
   assert.ok(sw.includes('fd-setup-strip.js'), 'strip script precached');
   assert.ok(sw.includes('field-actions.js'), 'field actions precached');
   const php = read('includes/pwa.php');
-  assert.ok(php.includes('pwa.js?v=install-6'), 'pwa.js bumped');
-  assert.ok(php.includes('pwa-install.css?v=install-4'), 'install css bumped');
+  assert.ok(php.includes('pwa.js?v=install-7'), 'pwa.js bumped');
+  assert.ok(php.includes('pwa-install.css?v=install-5'), 'install css bumped');
   assert.ok(read('frontend/css/pwa-install.css').includes('.va-update-toast'), 'toast styles');
 });
 
@@ -184,6 +174,6 @@ test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout
   assert.ok(nc.includes('overscroll-behavior: contain'), 'notification list containment');
   const sub = read('assets/css/components-subscribe.css');
   assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v48'"), 'sw v40 for precached css');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v50'"), 'sw v40 for precached css');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=17'), 'dashboard css v14');
 });

@@ -82,12 +82,12 @@ test('dashboard: setup CTA and finance actions are localized and direct', () => 
   assert.ok(!dash.includes('fd_head_list'), 'no duplicate List header button');
   assert.ok(!dash.includes('fd-head-action'), 'duplicate header action removed');
   assert.ok(dash.includes('vayuma_fd_render_setup($fdSetup, $fdLang)'), 'setup CTA is localized');
-  assert.ok(dash.includes('fd-zone-cash__list'), 'produce listings remain one tap away');
+  assert.ok(read('includes/components/floating_nav.php').includes("['List Produce', 'add_produce.php', 'produce', 'produce']"), 'produce listings remain one tap away');
 });
 
 test('dashboard: one weather bar replaces duplicate forecast and verdict cards', () => {
   const dash = read('farmer_dashboard.php');
-  const bars = dash.match(/class="fd-zone-wx(?=<)/g) || [];
+  const bars = dash.match(/<section class="fd-zone-wx(?:\s|")/g) || [];
   assert.strictEqual(bars.length, 1, 'one weather bar');
   assert.doesNotMatch(dash, /wx_verdict|vayuma_aic_render\(/, 'no second weather verdict or advisory card');
 });
@@ -127,7 +127,7 @@ test('follow buttons render initial aria-pressed; JS flips it with the label', (
 
 test('SW v47 precaches premium-craft.css', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v48'"), 'cache rotated');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v50'"), 'cache rotated');
   assert.ok(sw.includes("['assets/css/premium-craft.css', 'text/css']"), 'craft sheet precached');
 });
 

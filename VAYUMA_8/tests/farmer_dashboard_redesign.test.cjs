@@ -28,7 +28,7 @@ test('farmer overview loads the dedicated redesign layer after 4-zone CSS', () =
 test('farmer overview removes duplicate header actions and keeps a compact setup strip', () => {
   const dash = read('farmer_dashboard.php');
   assert.doesNotMatch(dash, /fd-head-action/);
-  assert.ok(dash.indexOf('fd-setup-pin') < dash.indexOf('fd-zone-wx'), 'setup strip precedes weather');
+  assert.ok(dash.indexOf('fd-setup-blueprint') < dash.indexOf('fd-zone-wx'), 'setup blueprint precedes weather');
 });
 
 test('today focus saves completion through the secured calendar endpoint', () => {

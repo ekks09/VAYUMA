@@ -59,13 +59,13 @@ test('(b) header keeps EN|SW + bell+badge + profile chip, nothing else', () => {
 });
 
 // ---------- (c) strict live Open-Meteo, zero fallback/dummy ----------
-test('(c) live fetch uses the exact specification query and nothing else', () => {
+test('(c) live fetch requests the five-day dashboard weather fields', () => {
   const live = read('lib/farm_weather_live.php');
-  assert.ok(live.includes("'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m'"));
-  assert.ok(live.includes("'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_probability_max'"));
+  assert.ok(live.includes("'current' => 'temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m'"));
+  assert.ok(live.includes("'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'"));
   assert.ok(live.includes("'timezone' => 'auto'"));
-  assert.ok(live.includes("'forecast_days' => 3"));
-  assert.ok(live.includes("'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m'"), 'flagship hourly fields for the spray engine');
+  assert.ok(live.includes("'forecast_days' => 5"));
+  assert.ok(live.includes("'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m,soil_moisture_0_to_1cm'"), 'hourly fields for the dashboard and spray engine');
   assert.ok(live.includes('function vayuma_livewx_spray_hourly('));
   assert.match(live, /VAYUMA_LIVEWX_URL = 'https:\/\/api\.open-meteo\.com\/v1\/forecast'/);
 });
@@ -131,12 +131,12 @@ test('(d) selected-day preview ends with a quick-add link (PHP + JS)', () => {
 });
 
 // ---------- (e) collapsible checklist + crisp 18px checkboxes ----------
-test('(e) checklist collapses to badge+title+1-line clamp with aria-expanded', () => {
+test('(e) checklist exposes its dashboard expanded preference accessibly', () => {
   const plan = read('lib/farm_daily_plan.php');
   assert.ok(plan.includes('vy-plan__toggle') && plan.includes('data-plan-expand'));
-  assert.ok(plan.includes('aria-expanded="false"') && plan.includes('aria-controls="vy-plan-body"'));
+  assert.ok(plan.includes("($dashboardExpanded ? 'true' : 'false')") && plan.includes('aria-controls="vy-plan-body"'));
   assert.ok(plan.includes('vy-plan__toggle-badge') && plan.includes('vy-plan__toggle-title'));
-  assert.ok(plan.includes('data-plan-body hidden'));
+  assert.ok(plan.includes("($dashboardExpanded ? '' : ' hidden')"));
   const js = read('assets/js/daily-plan.js');
   assert.ok(js.includes('[data-plan-expand]') && js.includes('vy-plan-open-'));
   assert.ok(js.includes('sessionStorage'));
@@ -184,9 +184,11 @@ test('(f) cache-busting versions bumped for every touched asset', () => {
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes('assets/css/farmer-dashboard.css?v=17'));
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=4'));
-  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=7'));
-  assert.ok(php.includes('assets/js/farmer-focus.js?v=3'));
-  assert.doesNotMatch(php, /assets\/css\/(today-hub|daily-plan)\.css|assets\/js\/(today-hub|daily-plan|farm-intelligence)\.js/,
+  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=8'));
+  assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));
+  assert.ok(php.includes('assets/css/daily-plan.css?v=2'));
+  assert.ok(php.includes('assets/js/daily-plan.js?v=2'));
+  assert.doesNotMatch(php, /assets\/css\/today-hub\.css|assets\/js\/(today-hub|farm-intelligence)\.js/,
     'removed dashboard panels do not load unused assets');
   assert.ok(php.includes('assets/js/quick-drawers.js?v=3'));
 });

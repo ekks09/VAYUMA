@@ -30,13 +30,20 @@ if (!function_exists('vayuma_floating_nav')) {
             'marketplace' => '<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M9 20v-5h6v5"/>',
             'globe' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
             'plus-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
-            'more' => '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+            'more' => '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
             'farm' => '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
+            'activity' => '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17M8 14h3m-3 3h7"/>',
             'calendar-days' => '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01"/>',
             'diseases' => '<path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M5.6 18.4l2.1-2.1M12 21v-3M18.4 18.4l-2.1-2.1M21 12h-3M18.4 5.6l-2.1 2.1"/><circle cx="12" cy="12" r="5"/>',
+            'scout' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5"/>',
             'ai' => '<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>',
             'profile' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
             'orders' => '<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+            'money' => '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4m12-4v4"/>',
+            'bank' => '<path d="m3 9 9-5 9 5M5 10v8m4-8v8m6-8v8m4-8v8M3 21h18M3 18h18"/>',
+            'produce' => '<path d="M4 9h16l-1 11H5L4 9Z"/><path d="M3 9l2-5h14l2 5M8 9v4m4-4v4m4-4v4"/><path d="M12 4c0-2 1-3 3-3"/>',
+            'checkmark' => '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16.5 9"/>',
+            'close' => '<path d="m6 6 12 12M18 6 6 18"/>',
             'subscription' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
             'soil' => '<path d="M3 7h18M5 12h14M7 17h10"/><path d="M4 4h16v16H4z"/>',
             'agricultural-services' => '<path d="m14.7 6.3 3 3M5 19l8.8-8.8a4.2 4.2 0 0 0 5.6-5.6l-2.7 2.7-3-3L20 3.6a4.2 4.2 0 0 0-5.6 5.6L5 18.6z"/>',
@@ -95,8 +102,8 @@ if (!function_exists('vayuma_floating_nav')) {
                 // still lands on the Log href, so the control never dies.
                 $logActions = [
                     ['Log Activity', 'calendar.php#fc-add-h', $cDrawer !== '' ? $cDrawer : '', 'calendar-days'],
-                    ['Record Expense', 'expenses.php', 'money', 'orders'],
-                    ['List Produce', 'add_produce.php', 'produce', 'marketplace'],
+                    ['Record Expense', 'expenses.php', 'money', 'money'],
+                    ['List Produce', 'add_produce.php', 'produce', 'produce'],
                     ['Crop Scouting', 'crop_health.php#ch-scout', 'scout', 'diseases'],
                 ];
                 $out .= '<details class="m-sheet vy-dock__logsheet">';
@@ -105,7 +112,7 @@ if (!function_exists('vayuma_floating_nav')) {
                     . '<span class="m-nav__label">' . $cA11y . '</span></summary>';
                 $out .= '<div class="m-sheet--panel" role="region" aria-label="' . $cA11y . '">'
                     . '<div class="m-sheet--grab" aria-hidden="true"></div>'
-                    . '<div class="m-sheet--head"><h3>' . $cA11y . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'
+                    . '<div class="m-sheet--head"><h3>' . $cA11y . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close aria-label="' . $h($tr('dock_done', 'Done')) . '">' . $icon('close') . '<span>' . $h($tr('dock_done', 'Done')) . '</span></button></div>'
                     . '<ul class="m-more-list">';
                 foreach ($logActions as [$actLabel, $actHref, $actDrawer, $actIcon]) {
                     $actA11y = $h($label($actLabel));
@@ -121,7 +128,7 @@ if (!function_exists('vayuma_floating_nav')) {
                 . '<summary aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '" title="' . $h($tr('dock_more', 'More')) . '"' . ($moreCurrent ? ' data-current="true"' : '') . '>' . $icon('more') . '<span class="m-nav__label">' . $h($tr('dock_more', 'More')) . '</span></summary>'
                 . '<div class="m-sheet--panel" role="region" aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">'
                 . '<div class="m-sheet--grab" aria-hidden="true"></div>'
-                . '<div class="m-sheet--head"><h3>' . $h($tr('dock_more_title', 'All services & tools')) . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'
+                . '<div class="m-sheet--head"><h3>' . $h($tr('dock_more_title', 'All services & tools')) . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close aria-label="' . $h($tr('dock_done', 'Done')) . '">' . $icon('close') . '<span>' . $h($tr('dock_done', 'Done')) . '</span></button></div>'
                 . '<div class="m-more-groups">';
             if (!empty($nav['groups']) && is_array($nav['groups'])) {
                 foreach ($nav['groups'] as $groupName => $groupItems) {

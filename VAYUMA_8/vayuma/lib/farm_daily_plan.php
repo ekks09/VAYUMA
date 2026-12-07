@@ -817,6 +817,7 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     $done = $total - vayuma_dp_open_count($items);
     $pct = $total > 0 ? (int)round($done / $total * 100) : 0;
     $ai = !empty($options['ai']);
+    $dashboardExpanded = !empty($options['dashboard_expanded']);
     $autoAi = $ai && (string)$plan['basis'] !== 'ai' && (int)$plan['ai_refreshes'] === 0;
     $check = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
     $close = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -827,7 +828,8 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
         . ' data-msg-fail="' . $h(vayuma_dp_tr('plan_saved_offline')) . '"'
         . ' data-msg-refreshing="' . $h(vayuma_dp_tr('plan_refreshing')) . '"'
         . ' data-msg-done-all="' . $h(vayuma_dp_tr('plan_done_all')) . '"'
-        . ' data-msg-progress="' . $h(vayuma_dp_tr('plan_progress')) . '"';
+        . ' data-msg-progress="' . $h(vayuma_dp_tr('plan_progress')) . '"'
+        . ' data-plan-default-expanded="' . ($dashboardExpanded ? '1' : '0') . '"';
     $html = '<section' . $attrs . ' aria-labelledby="vy-plan-title">';
     $html .= '<header class="vy-plan__head"><div><h3 id="vy-plan-title">' . $h(vayuma_dp_tr('plan_title')) . '</h3>'
         . '<p class="vy-plan__sub">' . $h(vayuma_dp_tr('plan_sub')) . '</p></div>';
@@ -847,10 +849,10 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     }
     if ($firstOpenTitle === '') $firstOpenTitle = $total > 0 ? vayuma_dp_tr('plan_done_all') : vayuma_dp_tr('plan_empty');
     $chevron = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>';
-    $html .= '<button type="button" class="vy-plan__toggle" data-plan-expand aria-expanded="false" aria-controls="vy-plan-body">'
+    $html .= '<button type="button" class="vy-plan__toggle" data-plan-expand aria-expanded="' . ($dashboardExpanded ? 'true' : 'false') . '" aria-controls="vy-plan-body">'
         . '<span class="vy-plan__toggle-badge tnum" data-plan-open-count>' . $h($planOpen) . '</span>'
         . '<span class="vy-plan__toggle-title">' . $h($firstOpenTitle) . '</span>' . $chevron . '</button>';
-    $html .= '<div class="vy-plan__body-wrap" id="vy-plan-body" data-plan-body hidden>';
+    $html .= '<div class="vy-plan__body-wrap" id="vy-plan-body" data-plan-body' . ($dashboardExpanded ? '' : ' hidden') . '>';
     $siblingOpen = max(0, (int)($options['sibling_open'] ?? 0));
     if ($siblingOpen > 0 && ($total - $done) === 0) {
         $html .= '<p class="vy-plan__sibling"><a href="#vy-intel">' . $h(vayuma_dp_tr('plan_sibling_open', null, $siblingOpen)) . '</a></p>';

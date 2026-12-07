@@ -42,8 +42,11 @@
     try { sessionStorage.setItem(storeKey(mod), open ? '1' : '0'); } catch (e) { /* private mode */ }
   }
   function applyPersisted(mod) {
-    var open = false;
-    try { open = sessionStorage.getItem(storeKey(mod)) === '1'; } catch (e) { /* private mode */ }
+    var open = mod.getAttribute('data-plan-default-expanded') === '1';
+    try {
+      var saved = sessionStorage.getItem(storeKey(mod));
+      if (saved !== null) open = saved === '1';
+    } catch (e) { /* private mode */ }
     setExpanded(mod, open);
     return mod;
   }
