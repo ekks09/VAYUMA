@@ -13,6 +13,8 @@
  * marketplace updates, neutral otherwise (see lib/notification_center.php).
  */
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) return;
+if (!empty($GLOBALS['vyBellRendered'])) return;
+$GLOBALS['vyBellRendered'] = true;
 $vyNcConn = $GLOBALS['conn'] ?? ($conn ?? null);
 if (!($vyNcConn instanceof mysqli)) return;
 

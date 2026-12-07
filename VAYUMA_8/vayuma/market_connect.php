@@ -335,7 +335,7 @@ $navLinks = [
                 </div>
                 <div>
                   <div class="va-text-xs va-text-muted"><?= vayuma_market_h(t('mkt_price')) ?></div>
-                  <div class="va-font-semibold va-text-sm va-text-primary tnum"><?= vayuma_market_h(vayuma_market_kes($product['price_per_unit'])) ?>/<?= vayuma_market_h($product['unit']) ?></div>
+                  <div class="va-font-bold va-text-lg va-text-primary tnum"><?= vayuma_market_h(vayuma_market_kes($product['price_per_unit'])) ?>/<?= vayuma_market_h($product['unit']) ?></div>
                 </div>
                 <div style="grid-column:1/-1;">
                   <div class="va-text-xs va-text-muted"><?= vayuma_market_h(t('mkt_location_ph')) ?></div>

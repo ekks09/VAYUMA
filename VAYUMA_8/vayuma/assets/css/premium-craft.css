@@ -118,3 +118,22 @@ html body:has(.onboard) {
 html body:has(.onboard) :is(.va-text-muted, .muted, .va-section--sub, .hint, .va-profile-hint, .description, .meta, .note, small) {
   color: #596c60;
 }
+
+/* --- 10. Dashboard header notification badge (farmer_dashboard fd-head):
+        mirrors the bell badge language — danger fill, tabular count,
+        announced via the link's aria-label (vayuma_nc_bell_label). --- */
+html body .fd-nc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--accent-danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}

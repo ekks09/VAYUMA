@@ -371,7 +371,6 @@ $fdWindowStart = $fdEatToday->modify('-30 days')->format('Y-m-d');
 $fdWindowEnd = $fdEatToday->modify('+7 days')->format('Y-m-d');
 $cal = [];
 $priorities = ['due_today' => [], 'overdue' => [], 'upcoming' => []];
-$dashRecs = [];
 $unread = 0;
 if (!$dbFailed && $farmId > 0) {
     try {
@@ -389,17 +388,6 @@ if (!$dbFailed && $farmId > 0) {
         $unread = vayuma_notifications_unread_count($conn, $userId);
     } catch (Throwable $e) {
         error_log('VAYUMA dashboard unread count skipped: ' . substr($e->getMessage(), 0, 160));
-    }
-    try {
-        $recsStmt = $conn->prepare('SELECT id, title, body, suggested_action, basis, confidence, dedupe_key FROM farm_recommendations WHERE user_id=? AND status="pending" ORDER BY created_at DESC LIMIT 2');
-        if ($recsStmt) {
-            $recsStmt->bind_param('i', $userId);
-            $recsStmt->execute();
-            $dashRecs = $recsStmt->get_result()->fetch_all(MYSQLI_ASSOC);
-            $recsStmt->close();
-        }
-    } catch (Throwable $e) {
-        error_log('VAYUMA dashboard recommendations card skipped: ' . substr($e->getMessage(), 0, 160));
     }
 }
 
@@ -634,6 +622,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
           <?php endif; ?>
           <a class="va-btn va-btn--primary va-btn--sm fd-head-action" href="calendar.php#fc-add-h" data-drawer="activity"><?= $h(vayuma_fd_tr('fd_head_log', $fdLang)) ?></a>
           <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="farm_setup.php?step=identity&intent=new"><?= $h(vayuma_fd_tr('fd_qa_add_farm', $fdLang)) ?></a>
+          <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="notifications.php" aria-label="<?= $h(vayuma_nc_bell_label($GLOBALS['vayumaNcState']['counts'] ?? ['total' => (int)$unread])) ?>"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-bell"/></svg><?php if ($unread > 0): ?><span class="fd-nc-badge tnum"><?= $unread > 9 ? '9+' : (int)$unread ?></span><?php endif; ?></a>
         </div>
       </header>
 
@@ -995,6 +984,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
               error_log('VAYUMA today hub unavailable: ' . get_class($e));
               $todayHubHtml = '';
           }
+          ?>
           <section class="vy-bento-card fd-zone-focus" aria-labelledby="fd-zone-focus-title">
             <header class="vy-card-header">
               <div><h2 class="vy-card-title" id="fd-zone-focus-title"><?= $h(vayuma_fd_tr('fd_zone_today_focus', $fdLang)) ?></h2></div>
@@ -1075,7 +1065,6 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
           ?>
           <script src="assets/js/quick-drawers.js?v=2" defer></script>
 
-          <?php
           <?php
           /* ZONE 4 (4-zone spec): Active Crop Progress for the main crop —
              one card, the four farmer-facing steps (Land prep -> Planting ->

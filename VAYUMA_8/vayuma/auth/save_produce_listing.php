@@ -30,6 +30,12 @@ if (!vayuma_csrf_valid()) {
     vayuma_fail_produce_listing('Your session expired. Refresh the form and try again.');
 }
 
+require_once __DIR__ . '/../lib/farmer_verification.php';
+require_once __DIR__ . '/../includes/language.php';
+if (!vayuma_farmer_is_verified($conn, (int)$_SESSION['user_id'])) {
+    vayuma_fail_produce_listing(t('mkt_verified_required_body'));
+}
+
 $farmerId = (int)$_SESSION['user_id'];
 $postString = static function (string $key): string {
     $value = $_POST[$key] ?? '';
