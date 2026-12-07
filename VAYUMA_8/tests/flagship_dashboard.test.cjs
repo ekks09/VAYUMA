@@ -149,8 +149,8 @@ test('flagship strings EN/SW parity for new keys', () => {
 
 test('dashboard rows: 65/35 + 50/50 flagship structure with livestock metrics', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('vy-bento-row--65-35'), 'Row 3 enterprises|location');
-  assert.ok(php.includes('vy-bento-row--50-50 fd-row-market'), 'Row 4 community|market');
+  assert.ok(php.includes('vy-bento-row--65-35'), 'Row 3 enterprises|objectives');
+  assert.ok(php.includes('vy-bento-row--50-50'), 'Row 5 location|log');
   assert.ok(php.includes('fd-col-main') && php.includes('fd-col-side'), 'column wrappers');
   assert.ok(php.includes('farmer-dashboard.css?v=12'), 'css v12');
 });

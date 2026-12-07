@@ -24,6 +24,7 @@
  */
 
 require_once __DIR__ . '/../includes/escape.php';
+require_once __DIR__ . '/../includes/roles.php';
 
 /* ------------------------------------------------------------- i18n / esc */
 
@@ -666,7 +667,7 @@ function vayuma_fh_circle_posts(mysqli $conn, array $circleIds, int $limit = 5):
         $placeholders = implode(',', array_fill(0, count($circleIds), '?'));
         $stmt = $conn->prepare(
             'SELECT p.id, p.circle_id, p.kind, p.title, p.body, p.is_pinned, p.created_at,
-                    c.name AS circle_name, u.full_name AS author_name
+                    c.name AS circle_name, u.full_name AS author_name, u.role AS author_role
              FROM farmer_circle_posts p
              INNER JOIN farmer_circles c ON c.id = p.circle_id
              LEFT JOIN users u ON u.id = p.user_id
@@ -739,8 +740,12 @@ function vayuma_fh_render_community_preview(array $circles, array $posts, array 
         $kindKey = 'fd_comm_kind_' . $kind;
         $kindLabel = vayuma_fh_tr($kindKey, $lang);
         if ($kindLabel === $kindKey) $kindLabel = ucfirst($kind);
+        $rolePill = '';
+        if (!empty($post['author_role']) && function_exists('vayuma_role_label')) {
+            $rolePill = '<span class="fd-comm__role">' . $h(vayuma_role_label((string)$post['author_role'], $lang)) . '</span>';
+        }
         $html .= '<article class="fd-comm__post' . ($pinned ? ' is-pinned' : '') . '">'
-            . '<span class="fd-comm__kind is-' . $h($kind) . '">' . $h($kindLabel) . '</span>'
+            . '<span class="fd-comm__kind is-' . $h($kind) . '">' . $h($kindLabel) . '</span>' . $rolePill
             . ($pinned ? '<span class="fd-comm__tag">' . $h(vayuma_fh_tr('fd_comm_pinned', $lang)) . '</span>' : '')
             . '<strong>' . $h(mb_substr((string)($post['title'] ?? ''), 0, 90)) . '</strong>'
             . '<span class="fd-comm__meta">' . $h((string)($post['circle_name'] ?? '')) . '</span></article>';

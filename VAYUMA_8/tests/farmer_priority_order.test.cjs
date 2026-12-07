@@ -7,11 +7,11 @@ const root = path.join(__dirname, '../vayuma');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g, '')) { if (c === '{') d++; if (c === '}') d--; if (d < 0) return false; } return d === 0; };
 
-test('setup pinned under greeting, then Action Hub, quick bar, crops, community + pulse, log', () => {
+test('addendum priority stack: setup, hub, quick bar, crops, pulse, location+log, community', () => {
   const php = read('farmer_dashboard.php');
   const needles = ['vayuma_fd_render_setup($fdSetup', 'id="dash-action-hub"', 'vayuma_fd_render_quick_bar(',
-    'vayuma_fd_render_enterprises_bento(', 'id="dash-objectives"', 'vayuma_fd_render_farm($selectedFarm',
-    'vayuma_fh_render_community_preview(', 'vayuma_fd_render_pulse(', 'id="dash-activity"'];
+    'vayuma_fd_render_enterprises_bento(', 'id="dash-objectives"', 'vayuma_fd_render_pulse(',
+    'vayuma_fd_render_farm($selectedFarm', 'id="dash-activity"', 'vayuma_fh_render_community_preview('];
   const pos = needles.map(n => php.indexOf(n));
   for (const [i, n] of needles.entries()) assert.ok(pos[i] !== -1, `missing ${n}`);
   const sorted = [...pos].sort((a, b) => a - b);

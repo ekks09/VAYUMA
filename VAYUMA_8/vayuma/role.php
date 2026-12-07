@@ -4,6 +4,7 @@ session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/role_routes.php';
+require_once __DIR__ . '/includes/roles.php';
 $platformHomeUrl = vayuma_platform_home_route();
 $roleAccountName = (string)($_SESSION['full_name'] ?? 'VAYUMA member');
 $roleAccountEmail = (string)($_SESSION['email'] ?? $_SESSION['phone'] ?? '');
@@ -236,7 +237,7 @@ $other_roles = [
                         <?php foreach ($other_roles as $group_name => $roles): ?>
                             <h3 class="other-group-title"><?= htmlspecialchars($group_name, ENT_QUOTES, "UTF-8") ?></h3>
                             <div class="other-roles-grid">
-                                <?php foreach ($roles as [$value, $icon, $name, $description]): ?>
+                                <?php foreach ($roles as [$value, $icon, $name, $description]): $name = vayuma_role_label($value, vayuma_html_lang()); ?>
                                     <label class="other-role">
                                         <input type="radio" name="role" value="<?= htmlspecialchars($value, ENT_QUOTES, "UTF-8") ?>" <?= $value === $currentRole ? 'checked' : '' ?>>
                                         <span class="or-copy">

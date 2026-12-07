@@ -1,0 +1,509 @@
+<?php
+/**
+ * VAYUMA — Value-chain community (addendum): role-filtered feed, member
+ * directory across all 19 roles, follow/connect, structured comments and
+ * role-appropriate direct inquiries.
+ *
+ * Every query is best-effort: before the value-chain migration runs the
+ * helpers degrade to empty results / false instead of fataling, and the
+ * pages render honest empty states. Writes are ownership-checked and the
+ * caller (farmer_community.php) enforces CSRF + the account-setup gate.
+ */
+require_once __DIR__ . '/../includes/roles.php';
+
+if (!function_exists('vayuma_vc_tr')) {
+    function vayuma_vc_tr(string $key, ?string $lang = null, ...$args): string
+    {
+        if (function_exists('vayuma_fd_tr')) {
+            $v = vayuma_fd_tr($key, $lang, ...$args);
+            if ($v !== $key) return $v;
+        }
+        return $key;
+    }
+}
+if (!function_exists('vayuma_vc_h')) {
+    function vayuma_vc_h($v): string
+    {
+        return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    }
+}
+
+/** The nine structured feed topics (keys stored on farmer_circle_posts.category). */
+if (!function_exists('vayuma_vc_category_keys')) {
+    function vayuma_vc_category_keys(): array
+    {
+        return ['pest_disease', 'field_reports', 'produce_offtake', 'inputs_groupbuy',
+            'logistics_storage', 'livestock_vet', 'finance_insurance', 'extension_research', 'schemes_grants'];
+    }
+}
+if (!function_exists('vayuma_vc_categories')) {
+    function vayuma_vc_categories(?string $lang = null): array
+    {
+        $out = [];
+        foreach (vayuma_vc_category_keys() as $key) {
+            $label = vayuma_vc_tr('fd_vcc_' . $key, $lang);
+            $out[$key] = $label === 'fd_vcc_' . $key ? ucfirst(str_replace('_', ' ', $key)) : $label;
+        }
+        return $out;
+    }
+}
+if (!function_exists('vayuma_vc_category_label')) {
+    function vayuma_vc_category_label(?string $category, ?string $lang = null): string
+    {
+        $key = trim((string)$category);
+        $cats = vayuma_vc_categories($lang);
+        return $cats[$key] ?? ucfirst(str_replace('_', ' ', $key));
+    }
+}
+/** Legacy post kind derived from a feed category (dashboard preview tags). */
+if (!function_exists('vayuma_vc_kind_for_category')) {
+    function vayuma_vc_kind_for_category(string $category, bool $canPin = false): string
+    {
+        return match ($category) {
+            'pest_disease' => 'alert',
+            'extension_research' => $canPin ? 'advisory' : 'update',
+            'livestock_vet' => 'question',
+            default => 'update',
+        };
+    }
+}
+/** Category backfilled from a legacy kind when the column is absent. */
+if (!function_exists('vayuma_vc_category_for_kind')) {
+    function vayuma_vc_category_for_kind(?string $kind): string
+    {
+        return match ((string)$kind) {
+            'alert' => 'pest_disease',
+            'advisory' => 'extension_research',
+            default => 'field_reports',
+        };
+    }
+}
+
+/**
+ * Account-setup gate: a member may post/comment/follow/inquire once their
+ * profile is complete — a completed stakeholder profile, or a farmer with
+ * a recorded farm location. Reading is always allowed.
+ */
+if (!function_exists('vayuma_vc_setup_complete')) {
+    function vayuma_vc_setup_complete(mysqli $conn, int $userId): bool
+    {
+        if ($userId < 1) return false;
+        try {
+            $stmt = $conn->prepare('SELECT profile_completed, county FROM stakeholder_profiles WHERE user_id = ? LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('i', $userId);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if (is_array($row) && !empty($row['profile_completed']) && trim((string)($row['county'] ?? '')) !== '') {
+                    return true;
+                }
+            }
+        } catch (Throwable $e) {
+            // stakeholder_profiles pending — fall through to the farmer path.
+        }
+        try {
+            $stmt = $conn->prepare(
+                'SELECT 1 FROM farms f INNER JOIN farm_locations fl ON fl.farm_id = f.id
+                 WHERE f.user_id = ? AND fl.county_name IS NOT NULL AND fl.county_name <> \'\' LIMIT 1'
+            );
+            if (!$stmt) return false;
+            $stmt->bind_param('i', $userId);
+            $stmt->execute();
+            $found = $stmt->get_result()->fetch_assoc() !== null;
+            $stmt->close();
+            return $found;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+}
+
+/**
+ * Scoped, filtered feed. $opts: county (?string), circle_ids (int[]),
+ * category (?string), role (?string), scope ('local'|'all'), limit (int).
+ * Local = my circles + my county + nationwide posts. Best-effort [] on
+ * any DB failure (including pre-migration missing columns).
+ */
+if (!function_exists('vayuma_vc_feed')) {
+    function vayuma_vc_feed(mysqli $conn, array $opts = []): array
+    {
+        $limit = max(1, min(50, (int)($opts['limit'] ?? 20)));
+        $scope = (string)($opts['scope'] ?? 'local') === 'all' ? 'all' : 'local';
+        $county = trim((string)($opts['county'] ?? ''));
+        $category = trim((string)($opts['category'] ?? ''));
+        if ($category !== '' && !in_array($category, vayuma_vc_category_keys(), true)) $category = '';
+        $role = strtolower(trim((string)($opts['role'] ?? '')));
+        if ($role !== '' && !in_array($role, vayuma_role_keys(), true)) $role = '';
+        $circleIds = array_values(array_filter(array_map('intval', (array)($opts['circle_ids'] ?? []))));
+
+        $where = [];
+        $types = '';
+        $params = [];
+        if ($scope === 'local') {
+            $or = ["p.visibility = 'nationwide'"];
+            if ($circleIds) {
+                $or[] = 'p.circle_id IN (' . implode(',', array_fill(0, count($circleIds), '?')) . ')';
+                $types .= str_repeat('i', count($circleIds));
+                foreach ($circleIds as $cid) $params[] = $cid;
+            }
+            if ($county !== '') {
+                $or[] = 'c.county_name = ?';
+                $types .= 's';
+                $params[] = $county;
+            }
+            $where[] = '(' . implode(' OR ', $or) . ')';
+        }
+        if ($category !== '') { $where[] = 'p.category = ?'; $types .= 's'; $params[] = $category; }
+        if ($role !== '') { $where[] = 'LOWER(COALESCE(u.role, \'farmer\')) = ?'; $types .= 's'; $params[] = $role; }
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+
+        $selectFull = "SELECT p.id, p.circle_id, p.user_id, p.kind, p.category, p.visibility, p.title, p.body,
+                              p.is_pinned, p.created_at, c.name AS circle_name, c.county_name AS circle_county,
+                              u.full_name AS author_name, u.role AS author_role,
+                              sp.organization_name AS author_org, sp.verification_status AS author_verified
+                       FROM farmer_circle_posts p
+                       INNER JOIN farmer_circles c ON c.id = p.circle_id
+                       LEFT JOIN users u ON u.id = p.user_id
+                       LEFT JOIN stakeholder_profiles sp ON sp.user_id = p.user_id";
+        $selectLegacy = "SELECT p.id, p.circle_id, p.user_id, p.kind, 'field_reports' AS category, 'circle' AS visibility,
+                                p.title, p.body, p.is_pinned, p.created_at, c.name AS circle_name, c.county_name AS circle_county,
+                                u.full_name AS author_name, u.role AS author_role,
+                                NULL AS author_org, NULL AS author_verified
+                         FROM farmer_circle_posts p
+                         INNER JOIN farmer_circles c ON c.id = p.circle_id
+                         LEFT JOIN users u ON u.id = p.user_id";
+
+        foreach ([$selectFull, $selectLegacy] as $select) {
+            try {
+                $stmt = $conn->prepare($select . $whereSql . ' ORDER BY p.is_pinned DESC, p.created_at DESC LIMIT ' . $limit);
+                if (!$stmt) continue;
+                if ($types !== '') $stmt->bind_param($types, ...$params);
+                $stmt->execute();
+                $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+                $stmt->close();
+                if (!is_array($rows)) return [];
+                foreach ($rows as $i => $row) {
+                    if (trim((string)($row['category'] ?? '')) === '') {
+                        $rows[$i]['category'] = vayuma_vc_category_for_kind($row['kind'] ?? 'update');
+                    }
+                }
+                return $rows;
+            } catch (Throwable $e) {
+                continue;
+            }
+        }
+        return [];
+    }
+}
+
+/** Comments grouped by post id (parents first, replies nested by parent_id). */
+if (!function_exists('vayuma_vc_comments_for_posts')) {
+    function vayuma_vc_comments_for_posts(mysqli $conn, array $postIds): array
+    {
+        $postIds = array_values(array_filter(array_map('intval', $postIds)));
+        if (!$postIds) return [];
+        try {
+            $stmt = $conn->prepare(
+                'SELECT cm.id, cm.post_id, cm.user_id, cm.parent_id, cm.body, cm.created_at,
+                        u.full_name AS author_name, u.role AS author_role
+                 FROM farmer_circle_comments cm
+                 LEFT JOIN users u ON u.id = cm.user_id
+                 WHERE cm.post_id IN (' . implode(',', array_fill(0, count($postIds), '?')) . ')
+                 ORDER BY cm.created_at ASC'
+            );
+            if (!$stmt) return [];
+            $stmt->bind_param(str_repeat('i', count($postIds)), ...$postIds);
+            $stmt->execute();
+            $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $stmt->close();
+            $grouped = [];
+            foreach (is_array($rows) ? $rows : [] as $row) {
+                $grouped[(int)$row['post_id']][] = $row;
+            }
+            return $grouped;
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+}
+
+/** Ids the viewer follows (empty pre-migration). */
+if (!function_exists('vayuma_vc_following_ids')) {
+    function vayuma_vc_following_ids(mysqli $conn, int $userId): array
+    {
+        if ($userId < 1) return [];
+        try {
+            $stmt = $conn->prepare('SELECT following_id FROM community_connections WHERE follower_id = ?');
+            if (!$stmt) return [];
+            $stmt->bind_param('i', $userId);
+            $stmt->execute();
+            $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $stmt->close();
+            return array_map(static fn($r) => (int)$r['following_id'], is_array($rows) ? $rows : []);
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+}
+
+/**
+ * Member directory across the 19 roles. $opts: role (?string key),
+ * county (?string), limit (int). Trust signals: post count, active
+ * listings, follower count (best-effort zeros pre-migration).
+ */
+if (!function_exists('vayuma_vc_members')) {
+    function vayuma_vc_members(mysqli $conn, array $opts = []): array
+    {
+        $limit = max(1, min(48, (int)($opts['limit'] ?? 24)));
+        $role = strtolower(trim((string)($opts['role'] ?? '')));
+        if ($role !== '' && !in_array($role, vayuma_role_keys(), true)) $role = '';
+        $county = trim((string)($opts['county'] ?? ''));
+
+        $where = ["COALESCE(NULLIF(LOWER(TRIM(sp.role)), ''), LOWER(TRIM(COALESCE(u.role, '')))) <> ''"];
+        $types = '';
+        $params = [];
+        if ($role !== '') {
+            $where[] = "COALESCE(NULLIF(LOWER(TRIM(sp.role)), ''), LOWER(TRIM(COALESCE(u.role, '')))) = ?";
+            $types .= 's';
+            $params[] = $role;
+        }
+        if ($county !== '') {
+            $where[] = "COALESCE(sp.county, (SELECT fl.county_name FROM farms f INNER JOIN farm_locations fl ON fl.farm_id = f.id WHERE f.user_id = u.id ORDER BY f.id DESC LIMIT 1)) = ?";
+            $types .= 's';
+            $params[] = $county;
+        }
+        $sql = "SELECT u.id AS user_id, u.full_name, u.role AS user_role,
+                       sp.role AS profile_role, sp.organization_name, sp.county AS profile_county,
+                       sp.location, sp.service_area, sp.description, sp.capacity, sp.service_focus,
+                       sp.verification_status, sp.license_number,
+                       COALESCE(sp.county, (SELECT fl.county_name FROM farms f INNER JOIN farm_locations fl ON fl.farm_id = f.id WHERE f.user_id = u.id ORDER BY f.id DESC LIMIT 1)) AS member_county,
+                       (SELECT COUNT(*) FROM farmer_circle_posts p WHERE p.user_id = u.id) AS posts_count,
+                       (SELECT COUNT(*) FROM produce_listings pl WHERE pl.farmer_id = u.id AND pl.status = 'available') AS listings_count
+                FROM users u
+                LEFT JOIN stakeholder_profiles sp ON sp.user_id = u.id
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY (sp.verification_status = 'verified') DESC, u.full_name ASC
+                LIMIT " . $limit;
+        try {
+            $stmt = $conn->prepare($sql);
+            if (!$stmt) return [];
+            if ($types !== '') $stmt->bind_param($types, ...$params);
+            $stmt->execute();
+            $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $stmt->close();
+            if (!is_array($rows)) return [];
+        } catch (Throwable $e) {
+            return [];
+        }
+        // Follower counts best-effort (table arrives with the migration).
+        $followerCounts = [];
+        try {
+            $ids = array_map(static fn($r) => (int)$r['user_id'], $rows);
+            if ($ids) {
+                $cStmt = $conn->prepare('SELECT following_id, COUNT(*) AS n FROM community_connections WHERE following_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') GROUP BY following_id');
+                if ($cStmt) {
+                    $cStmt->bind_param(str_repeat('i', count($ids)), ...$ids);
+                    $cStmt->execute();
+                    foreach ($cStmt->get_result()->fetch_all(MYSQLI_ASSOC) ?: [] as $crow) {
+                        $followerCounts[(int)$crow['following_id']] = (int)$crow['n'];
+                    }
+                    $cStmt->close();
+                }
+            }
+        } catch (Throwable $e) {
+            $followerCounts = [];
+        }
+        foreach ($rows as $i => $row) {
+            $rows[$i]['followers_count'] = $followerCounts[(int)$row['user_id']] ?? 0;
+            $rows[$i]['effective_role'] = trim((string)($row['profile_role'] ?? '')) !== ''
+                ? strtolower(trim((string)$row['profile_role']))
+                : strtolower(trim((string)($row['user_role'] ?? '')));
+            $rows[$i]['display_name'] = trim((string)($row['organization_name'] ?? '')) !== ''
+                ? (string)$row['organization_name']
+                : (string)($row['full_name'] ?? '');
+        }
+        return $rows;
+    }
+}
+
+/** Toggle a follow connection. Returns true when now following. */
+if (!function_exists('vayuma_vc_toggle_follow')) {
+    function vayuma_vc_toggle_follow(mysqli $conn, int $followerId, int $followingId): bool
+    {
+        if ($followerId < 1 || $followingId < 1 || $followerId === $followingId) return false;
+        try {
+            $stmt = $conn->prepare('SELECT 1 FROM community_connections WHERE follower_id = ? AND following_id = ? LIMIT 1');
+            if (!$stmt) return false;
+            $stmt->bind_param('ii', $followerId, $followingId);
+            $stmt->execute();
+            $exists = $stmt->get_result()->fetch_assoc() !== null;
+            $stmt->close();
+            if ($exists) {
+                $del = $conn->prepare('DELETE FROM community_connections WHERE follower_id = ? AND following_id = ?');
+                if (!$del) return false;
+                $del->bind_param('ii', $followerId, $followingId);
+                $ok = (bool)$del->execute();
+                $del->close();
+                return !$ok;
+            }
+            $ins = $conn->prepare('INSERT IGNORE INTO community_connections (follower_id, following_id) VALUES (?, ?)');
+            if (!$ins) return false;
+            $ins->bind_param('ii', $followerId, $followingId);
+            $ok = (bool)$ins->execute();
+            $ins->close();
+            return $ok;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+}
+
+/** Add a comment (parent_id 0 = top-level). Replies nest one level. */
+if (!function_exists('vayuma_vc_add_comment')) {
+    function vayuma_vc_add_comment(mysqli $conn, int $userId, int $postId, int $parentId, string $body): bool
+    {
+        $body = trim($body);
+        if ($userId < 1 || $postId < 1 || $body === '') return false;
+        try {
+            $check = $conn->prepare('SELECT 1 FROM farmer_circle_posts WHERE id = ? LIMIT 1');
+            if (!$check) return false;
+            $check->bind_param('i', $postId);
+            $check->execute();
+            $postOk = $check->get_result()->fetch_assoc() !== null;
+            $check->close();
+            if (!$postOk) return false;
+            if ($parentId > 0) {
+                $pStmt = $conn->prepare('SELECT post_id FROM farmer_circle_comments WHERE id = ? LIMIT 1');
+                if (!$pStmt) return false;
+                $pStmt->bind_param('i', $parentId);
+                $pStmt->execute();
+                $pRow = $pStmt->get_result()->fetch_assoc();
+                $pStmt->close();
+                if (!is_array($pRow) || (int)$pRow['post_id'] !== $postId) return false;
+            }
+            if ($parentId > 0) {
+                $stmt = $conn->prepare('INSERT INTO farmer_circle_comments (post_id, user_id, parent_id, body) VALUES (?, ?, ?, ?)');
+                if (!$stmt) return false;
+                $stmt->bind_param('iiis', $postId, $userId, $parentId, $body);
+            } else {
+                $stmt = $conn->prepare('INSERT INTO farmer_circle_comments (post_id, user_id, body) VALUES (?, ?, ?)');
+                if (!$stmt) return false;
+                $stmt->bind_param('iis', $postId, $userId, $body);
+            }
+            $ok = (bool)$stmt->execute();
+            $stmt->close();
+            return $ok;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+}
+
+/** Send a direct inquiry/request to another member (optionally tied to a post). */
+if (!function_exists('vayuma_vc_send_inquiry')) {
+    function vayuma_vc_send_inquiry(mysqli $conn, int $fromId, int $toId, int $postId, string $subject, string $message): bool
+    {
+        $subject = mb_substr(trim($subject), 0, 160);
+        $message = mb_substr(trim($message), 0, 2000);
+        if ($fromId < 1 || $toId < 1 || $fromId === $toId || $subject === '' || $message === '') return false;
+        try {
+            if ($postId > 0) {
+                $stmt = $conn->prepare('INSERT INTO community_inquiries (from_user_id, to_user_id, post_id, subject, message) VALUES (?, ?, ?, ?, ?)');
+                if (!$stmt) return false;
+                $stmt->bind_param('iiiss', $fromId, $toId, $postId, $subject, $message);
+            } else {
+                $stmt = $conn->prepare('INSERT INTO community_inquiries (from_user_id, to_user_id, subject, message) VALUES (?, ?, ?, ?)');
+                if (!$stmt) return false;
+                $stmt->bind_param('iiss', $fromId, $toId, $subject, $message);
+            }
+            $ok = (bool)$stmt->execute();
+            $stmt->close();
+            return $ok;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+}
+
+/** Neutral role pill (accent discipline: saturated color is for actions). */
+if (!function_exists('vayuma_vc_render_role_pill')) {
+    function vayuma_vc_render_role_pill(?string $role, ?string $lang = null): string
+    {
+        $label = vayuma_role_label($role, $lang);
+        if ($label === '') return '';
+        return '<span class="vc-role-pill">' . vayuma_vc_h($label) . '</span>';
+    }
+}
+
+/**
+ * Member card: identity + role pill + verification, bio, coverage/capacity,
+ * trust signals, follow + role-appropriate inquiry actions. Never clipped.
+ */
+if (!function_exists('vayuma_vc_render_member_card')) {
+    function vayuma_vc_render_member_card(array $m, ?string $lang = null, int $viewerId = 0, array $followingIds = [], bool $setupComplete = false, string $csrfField = ''): string
+    {
+        $h = 'vayuma_vc_h';
+        $uid = (int)($m['user_id'] ?? 0);
+        $name = trim((string)($m['display_name'] ?? $m['full_name'] ?? ''));
+        if ($name === '') $name = 'Member';
+        $roleKey = (string)($m['effective_role'] ?? '');
+        $initials = '';
+        foreach (array_slice(preg_split('/\s+/', $name) ?: [], 0, 2) as $part) {
+            $initials .= mb_strtoupper(mb_substr($part, 0, 1));
+        }
+        $verified = (string)($m['verification_status'] ?? '') === 'verified';
+        $licensed = $verified && vayuma_role_is_licensed($roleKey);
+        $verifLabel = $licensed ? vayuma_vc_tr('fd_vc_licensed', $lang)
+            : ($verified ? vayuma_vc_tr('fd_vc_verified', $lang) : vayuma_vc_tr('fd_vc_pending', $lang));
+        $bio = trim((string)($m['description'] ?? ''));
+        if ($bio === '') $bio = trim((string)($m['service_focus'] ?? ''));
+        $placeBits = array_values(array_filter([
+            trim((string)($m['member_county'] ?? ($m['profile_county'] ?? ''))),
+            trim((string)($m['location'] ?? '')),
+            trim((string)($m['service_area'] ?? '')),
+        ], static fn($v) => $v !== ''));
+        $capacity = trim((string)($m['capacity'] ?? ''));
+        $focus = trim((string)($m['service_focus'] ?? ''));
+        $trust = [];
+        $trust[] = vayuma_vc_tr('fd_vc_posts_n', $lang, (int)($m['posts_count'] ?? 0));
+        if ((int)($m['listings_count'] ?? 0) > 0) $trust[] = vayuma_vc_tr('fd_vc_listings_n', $lang, (int)$m['listings_count']);
+        if ((int)($m['followers_count'] ?? 0) > 0) $trust[] = vayuma_vc_tr('fd_vc_followers_n', $lang, (int)$m['followers_count']);
+
+        $html = '<article class="vc-member" data-vc-member="' . $uid . '">'
+            . '<div class="vc-member__head"><span class="vc-member__avatar" aria-hidden="true">' . $h($initials) . '</span>'
+            . '<div class="vc-member__id"><strong class="vc-member__name">' . $h($name) . '</strong>'
+            . '<span class="vc-member__badges">' . vayuma_vc_render_role_pill($roleKey, $lang)
+            . '<span class="vc-verif-pill' . ($verified ? ' is-verified' : '') . '">' . $h($verifLabel) . '</span></span></div></div>';
+        if ($bio !== '') $html .= '<p class="vc-member__bio">' . $h(mb_substr($bio, 0, 280)) . '</p>';
+        if ($placeBits) $html .= '<p class="vc-member__meta">' . $h(implode(' · ', $placeBits)) . '</p>';
+        if ($capacity !== '') $html .= '<p class="vc-member__meta"><span>' . $h(vayuma_vc_tr('fd_vc_capacity', $lang)) . ':</span> ' . $h($capacity) . '</p>';
+        if ($focus !== '' && $focus !== $bio) $html .= '<p class="vc-member__meta"><span>' . $h(vayuma_vc_tr('fd_vc_focus', $lang)) . ':</span> ' . $h($focus) . '</p>';
+        $html .= '<p class="vc-member__trust tnum">' . $h(implode(' · ', $trust)) . '</p>';
+
+        if ($uid > 0 && $viewerId > 0 && $uid !== $viewerId) {
+            $isFollowing = in_array($uid, $followingIds, true);
+            $html .= '<div class="vc-member__actions">'
+                . '<form method="post" action="farmer_community.php">' . $csrfField
+                . '<input type="hidden" name="comm_action" value="follow_toggle">'
+                . '<input type="hidden" name="target_user_id" value="' . $uid . '">'
+                . '<button type="submit" class="va-btn ' . ($isFollowing ? 'va-btn--outline' : 'va-btn--primary') . ' va-btn--sm">'
+                . $h($isFollowing ? vayuma_vc_tr('fd_vc_unfollow', $lang) : vayuma_vc_tr('fd_vc_follow', $lang)) . '</button></form>';
+            if ($setupComplete) {
+                $html .= '<details class="vc-inquiry"><summary class="va-btn va-btn--outline va-btn--sm">' . $h(vayuma_role_inquiry_cta($roleKey, $lang)) . '</summary>'
+                    . '<form method="post" action="farmer_community.php" class="comm-form">'
+                    . $csrfField
+                    . '<input type="hidden" name="comm_action" value="inquiry">'
+                    . '<input type="hidden" name="target_user_id" value="' . $uid . '">'
+                    . '<label>' . $h(vayuma_vc_tr('fd_vc_inquiry_subject', $lang)) . '<input type="text" name="subject" maxlength="160" required class="vy-input"></label>'
+                    . '<label>' . $h(vayuma_vc_tr('fd_vc_inquiry_message', $lang)) . '<textarea name="message" rows="3" maxlength="2000" required class="vy-input" placeholder="' . $h(vayuma_vc_tr('fd_vc_inquiry_ph', $lang)) . '"></textarea></label>'
+                    . '<button type="submit" class="va-btn va-btn--primary va-btn--sm">' . $h(vayuma_vc_tr('fd_vc_inquiry', $lang)) . '</button>'
+                    . '</form></details>';
+            }
+            $html .= '</div>';
+        } elseif ($uid === $viewerId && $viewerId > 0) {
+            $html .= '<p class="vc-member__you">' . $h(vayuma_vc_tr('fd_vc_you', $lang)) . '</p>';
+        }
+        return $html . '</article>';
+    }
+}

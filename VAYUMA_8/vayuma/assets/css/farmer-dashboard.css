@@ -1102,3 +1102,4 @@ html body .m-nav span { white-space: normal; overflow: visible; text-overflow: c
 
 /* Hairline discipline on flagship cards (1px, low-opacity edge). */
 .fd-setup, .fd-pulse, .fd-herd, .fd-lc { border-width: 1px; }
+.fd-comm__role { font-size: .6875rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--fd-edge, rgba(0,0,0,.18)); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }

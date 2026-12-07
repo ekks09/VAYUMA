@@ -939,48 +939,21 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
             }
             ?>
             <?= vayuma_fd_render_enterprises_bento($farmId, $crops, $cropStageMap, $fdLang, $fdSeasonMap, $fdFocusHtml, $fdTodayIso, is_array($fdLivestockMetrics) ? $fdLivestockMetrics : []) ?>
-            <section class="vy-bento-card vy-objectives-card" id="dash-objectives" aria-label="Season objectives">
-              <?= $objectivesHtml ?>
-            </section>
             </div>
             <div class="fd-col-side fd-stack">
-              <?php if ($selectedFarm):
-                try {
-                    $fdPlaceLabel = vayuma_fh_place_label(is_array($selLoc ?? null) ? $selLoc : null);
-                    echo vayuma_fd_render_farm($selectedFarm, [
-                        'farms_count' => count($farms),
-                        'badge_html' => $trustBadgeHtml,
-                        'place_label' => $fdPlaceLabel !== '' ? $fdPlaceLabel : null,
-                        'location_html' => vayuma_fh_render_location_drawer($farmId, is_array($fdSelLoc ?? null) ? $fdSelLoc : (is_array($selLoc ?? null) ? $selLoc : null), $fdLang),
-                    ], $fdLang);
-                } catch (Throwable $e) {
-                    error_log('VAYUMA farm profile card skipped: ' . get_class($e));
-                }
-              endif; ?>
+              <section class="vy-bento-card vy-objectives-card" id="dash-objectives" aria-label="Season objectives">
+                <?= $objectivesHtml ?>
+              </section>
             </div>
           </div>
 
           <?php
-          /* ROW 4 (flagship): Community Pulse | Marketplace & Cashflow.
-             The pulse strip carries season expenses, recorded sales (+net),
-             active listings, the county price ticker and buyer matches. */
+          /* ROW 4 (addendum priority stack): Marketplace & Cashflow Snapshot.
+             Season expenses, recorded sales (+net), active listings, the
+             county price ticker and buyer matches — what pays the farmer. */
           $fdPulseListings = $totalListings === null ? null : (int)($marketSummary['listings'] ?? 0);
           ?>
-          <div class="vy-bento-row vy-bento-row--50-50 fd-row-market">
-            <?php
-            try {
-                $fdCommCircles = $fdCommPosts = $fdCommBuys = [];
-                if ($selectedFarm) {
-                    $fdCommCircles = vayuma_fh_ensure_circles($conn, $userId, $selectedFarm, $crops, is_array($fdSelLoc ?? null) ? $fdSelLoc : (is_array($selLoc ?? null) ? $selLoc : null));
-                    $fdCommIds = array_map(static fn($fdC) => (int)($fdC['id'] ?? 0), $fdCommCircles);
-                    $fdCommPosts = vayuma_fh_circle_posts($conn, $fdCommIds, 5);
-                    $fdCommBuys = vayuma_fh_group_buys($conn, $fdCommIds, 3);
-                }
-                echo vayuma_fh_render_community_preview($fdCommCircles, $fdCommPosts, $fdCommBuys, $fdLang);
-            } catch (Throwable $fdCommError) {
-                error_log('VAYUMA community preview skipped: ' . get_class($fdCommError));
-            }
-            ?>
+          <div class="vy-bento-row">
             <?php
             $fdMarketExtraHtml = '';
             try {
@@ -995,7 +968,23 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
             <?= vayuma_fd_render_pulse(is_array($cashSummary) ? $cashSummary : null, $fdPulseListings, $fdLang, $fdMarketExtraHtml) ?>
           </div>
 
-          <?php /* Recent Farm Log: full-width strip below Row 4. */ ?>
+          <?php /* ROW 5 (addendum priority stack): Verified Farm Location | Recent Farm Log. */ ?>
+          <div class="vy-bento-row vy-bento-row--50-50">
+            <div class="fd-col-side">
+              <?php if ($selectedFarm):
+                try {
+                    $fdPlaceLabel = vayuma_fh_place_label(is_array($selLoc ?? null) ? $selLoc : null);
+                    echo vayuma_fd_render_farm($selectedFarm, [
+                        'farms_count' => count($farms),
+                        'badge_html' => $trustBadgeHtml,
+                        'place_label' => $fdPlaceLabel !== '' ? $fdPlaceLabel : null,
+                        'location_html' => vayuma_fh_render_location_drawer($farmId, is_array($fdSelLoc ?? null) ? $fdSelLoc : (is_array($selLoc ?? null) ? $selLoc : null), $fdLang),
+                    ], $fdLang);
+                } catch (Throwable $e) {
+                    error_log('VAYUMA farm profile card skipped: ' . get_class($e));
+                }
+              endif; ?>
+            </div>
             <section class="vy-bento-card vy-activity-card" id="dash-activity" aria-labelledby="fd-act-title">
               <header class="vy-card-header">
                 <h2 class="vy-card-title" id="fd-act-title"><?= $h(vayuma_fd_tr('fd_log_title', $fdLang)) ?></h2>
@@ -1040,6 +1029,23 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
               <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_log_empty', $fdLang)) ?></p>
               <?php endif; ?>
             </section>
+          </div>
+
+          <?php /* ROW 6 (addendum priority stack): Vayuma Value-Chain Community Pulse. */ ?>
+            <?php
+            try {
+                $fdCommCircles = $fdCommPosts = $fdCommBuys = [];
+                if ($selectedFarm) {
+                    $fdCommCircles = vayuma_fh_ensure_circles($conn, $userId, $selectedFarm, $crops, is_array($fdSelLoc ?? null) ? $fdSelLoc : (is_array($selLoc ?? null) ? $selLoc : null));
+                    $fdCommIds = array_map(static fn($fdC) => (int)($fdC['id'] ?? 0), $fdCommCircles);
+                    $fdCommPosts = vayuma_fh_circle_posts($conn, $fdCommIds, 5);
+                    $fdCommBuys = vayuma_fh_group_buys($conn, $fdCommIds, 3);
+                }
+                echo vayuma_fh_render_community_preview($fdCommCircles, $fdCommPosts, $fdCommBuys, $fdLang);
+            } catch (Throwable $fdCommError) {
+                error_log('VAYUMA community preview skipped: ' . get_class($fdCommError));
+            }
+            ?>
         </div>
       <?php endif; ?>
 
