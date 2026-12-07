@@ -57,34 +57,38 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 $userRole = (string)$_SESSION["role"];
 $activePage = basename($_SERVER['PHP_SELF']);
 
-/* Grouped left sidebar: max 3 groups, zero duplicates with topbar/Quick Actions. */
+/* Flagship grouped sidebar IA (EN/SW): Overview | Farm | Market & Finance |
+   Community & Advisory | Account & Tools. Labels never truncate (CSS).
+   Profile & Settings stays absent here: the sidebar renders it once via the
+   shared category link, and skips any profile.php entry declared here. */
+$fdNavSw = ($current_language ?? 'en') === 'sw';
 $navGroups = [
-    'FARM WORKSPACE' => [
-        'Overview' => 'farmer_dashboard.php',
-        'My Farms' => 'my_farms.php',
-        'Crops & Livestock' => 'crops_enterprises.php',
-        'Farm Calendar' => 'calendar.php',
-        'Crop Health' => 'crop_health.php',
-        'Community' => 'farmer_community.php',
+    $fdNavSw ? 'Muhtasari' : 'Overview' => [
+        $fdNavSw ? 'Muhtasari' : 'Overview' => 'farmer_dashboard.php',
+        $fdNavSw ? 'Mashamba Yangu' : 'My Farms' => 'my_farms.php',
     ],
-    'MARKET & FINANCE' => [
-        'Marketplace' => 'market_connect.php',
-        'List Produce' => 'add_produce.php',
-        'Ledger & Cashflow' => 'expenses.php',
-        'Gov Schemes' => 'schemes.php',
+    $fdNavSw ? 'Shamba' : 'Farm' => [
+        $fdNavSw ? 'Mazao na Mifugo' : 'Enterprises' => 'crops_enterprises.php',
+        $fdNavSw ? 'Kazi na Dawa' : 'Tasks' => 'calendar.php',
+        $fdNavSw ? 'Afya ya Mazao' : 'Crop Health' => 'crop_health.php',
     ],
-    /* Profile & Settings is intentionally absent: the sidebar renders it once via the
-       shared category link (same destination as the account menu), and skips any
-       profile.php entry declared here. Secondary advisory tools live here so the
-       dashboard body stays priority-first. */
-    'ACCOUNT & TOOLS' => [
+    $fdNavSw ? 'Soko na Fedha' : 'Market & Finance' => [
+        $fdNavSw ? 'Soko' : 'Marketplace' => 'market_connect.php',
+        $fdNavSw ? 'Leja ya Fedha' : 'Ledger' => 'expenses.php',
+        $fdNavSw ? 'Tangaza Mazao Sokoni' : 'List Produce' => 'add_produce.php',
+    ],
+    $fdNavSw ? 'Jamii na Ushauri' : 'Community & Advisory' => [
+        $fdNavSw ? 'Taarifa za Karibu' : 'Community' => 'farmer_community.php',
+        $fdNavSw ? 'Miradi ya Serikali' : 'Gov Schemes' => 'schemes.php',
+    ],
+    $fdNavSw ? 'Akaunti na Zana' : 'Account & Tools' => [
         'VAYUMA TRIX AI' => 'feature_access.php?feature=ai',
-        'Climate Guidance' => 'climate.php',
-        'Soil Analysis' => 'soil_analysis.php',
-        'Farming Score' => 'farming_score.php',
-        'Crop Opportunities' => 'crop_opportunities.php',
-        'Subscription' => 'subscription.php',
-        'Help & Support' => 'help_support.php',
+        $fdNavSw ? 'Mwongozo wa Hali ya Hewa' : 'Climate Guidance' => 'climate.php',
+        $fdNavSw ? 'Uchambuzi wa Udongo' : 'Soil Analysis' => 'soil_analysis.php',
+        $fdNavSw ? 'Alama ya Kilimo' : 'Farming Score' => 'farming_score.php',
+        $fdNavSw ? 'Fursa za Mazao' : 'Crop Opportunities' => 'crop_opportunities.php',
+        $fdNavSw ? 'Usajili' : 'Subscription' => 'subscription.php',
+        $fdNavSw ? 'Msaada' : 'Help & Support' => 'help_support.php',
     ],
 ];
 $navLinks = array_merge(...array_values($navGroups));
@@ -179,6 +183,103 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['fd_action'
     exit;
 }
 
+
+
+/* Livestock daily output log (milk / eggs / feed): ownership + CSRF,
+   validated ranges, upsert per farm/enterprise/day. Requires the
+   livestock_daily_logs migration; pre-migration it flashes an error. */
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['fd_action'] ?? '') === 'log_livestock') {
+    $fdLiveToken = (string)($_SESSION['vayuma_csrf_token'] ?? '');
+    $fdLiveSent = (string)($_POST['csrf_token'] ?? ($_POST['fd_csrf'] ?? ''));
+    $fdLiveOk = $fdLiveToken !== '' && $fdLiveSent !== '' && hash_equals($fdLiveToken, $fdLiveSent);
+    $fdLiveFarmId = (int)($_POST['farm_id'] ?? 0);
+    $fdLiveCropId = max(0, (int)($_POST['crop_id'] ?? 0));
+    $fdLiveToday = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
+    $fdLiveDate = trim((string)($_POST['log_date'] ?? ''));
+    $fdLiveMilk = trim((string)($_POST['milk_litres'] ?? ''));
+    $fdLiveEggs = trim((string)($_POST['eggs_count'] ?? ''));
+    $fdLiveFeed = trim((string)($_POST['feed_stock_days'] ?? ''));
+    $fdLiveValidDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $fdLiveDate) === 1
+        && $fdLiveDate >= '2000-01-01' && $fdLiveDate <= $fdLiveToday;
+    $fdLiveValidNums = ($fdLiveMilk === '' || (is_numeric($fdLiveMilk) && (float)$fdLiveMilk >= 0 && (float)$fdLiveMilk <= 9999))
+        && ($fdLiveEggs === '' || (ctype_digit($fdLiveEggs) && (int)$fdLiveEggs <= 100000))
+        && ($fdLiveFeed === '' || (ctype_digit($fdLiveFeed) && (int)$fdLiveFeed <= 365));
+    $fdLiveHasAny = $fdLiveMilk !== '' || $fdLiveEggs !== '' || $fdLiveFeed !== '';
+    if ($fdLiveOk && $fdLiveFarmId > 0 && $userId > 0 && $fdLiveValidDate && $fdLiveValidNums && $fdLiveHasAny) {
+        try {
+            $fdLiveFarmStmt = $conn->prepare('SELECT id FROM farms WHERE id = ? AND user_id = ? AND status = "active" LIMIT 1');
+            $fdLiveFarmOk = false;
+            if ($fdLiveFarmStmt) {
+                $fdLiveFarmStmt->bind_param('ii', $fdLiveFarmId, $userId);
+                $fdLiveFarmStmt->execute();
+                $fdLiveFarmOk = $fdLiveFarmStmt->get_result()->fetch_assoc() !== null;
+                $fdLiveFarmStmt->close();
+            }
+            if (!$fdLiveFarmOk) throw new RuntimeException('farm ownership failed');
+            if ($fdLiveCropId > 0) {
+                $fdLiveCropStmt = $conn->prepare('SELECT id FROM farm_crops WHERE id = ? AND farm_id = ? LIMIT 1');
+                $fdLiveCropOk = false;
+                if ($fdLiveCropStmt) {
+                    $fdLiveCropStmt->bind_param('ii', $fdLiveCropId, $fdLiveFarmId);
+                    $fdLiveCropStmt->execute();
+                    $fdLiveCropOk = $fdLiveCropStmt->get_result()->fetch_assoc() !== null;
+                    $fdLiveCropStmt->close();
+                }
+                if (!$fdLiveCropOk) throw new RuntimeException('enterprise ownership failed');
+            }
+            $fdLiveExistingId = 0;
+            $fdLiveSel = $fdLiveCropId > 0
+                ? $conn->prepare('SELECT id FROM livestock_daily_logs WHERE user_id = ? AND farm_id = ? AND crop_id = ? AND log_date = ? LIMIT 1')
+                : $conn->prepare('SELECT id FROM livestock_daily_logs WHERE user_id = ? AND farm_id = ? AND crop_id IS NULL AND log_date = ? LIMIT 1');
+            if (!$fdLiveSel) throw new RuntimeException('livestock logs table unavailable');
+            if ($fdLiveCropId > 0) $fdLiveSel->bind_param('iiis', $userId, $fdLiveFarmId, $fdLiveCropId, $fdLiveDate);
+            else $fdLiveSel->bind_param('iis', $userId, $fdLiveFarmId, $fdLiveDate);
+            $fdLiveSel->execute();
+            $fdLiveRow = $fdLiveSel->get_result()->fetch_assoc();
+            $fdLiveSel->close();
+            if (is_array($fdLiveRow)) $fdLiveExistingId = (int)$fdLiveRow['id'];
+            // Dynamic column list: only provided metrics are written, so
+            // omitted fields stay NULL on insert / unchanged on update
+            // (mysqli type binding would otherwise coerce nulls to 0).
+            $fdLiveCols = [];
+            $fdLiveTypes = '';
+            $fdLiveVals = [];
+            if ($fdLiveMilk !== '') { $fdLiveCols[] = 'milk_litres = ?'; $fdLiveTypes .= 'd'; $fdLiveVals[] = (float)$fdLiveMilk; }
+            if ($fdLiveEggs !== '') { $fdLiveCols[] = 'eggs_count = ?'; $fdLiveTypes .= 'i'; $fdLiveVals[] = (int)$fdLiveEggs; }
+            if ($fdLiveFeed !== '') { $fdLiveCols[] = 'feed_stock_days = ?'; $fdLiveTypes .= 'i'; $fdLiveVals[] = (int)$fdLiveFeed; }
+            if ($fdLiveExistingId > 0) {
+                $fdLiveUpd = $conn->prepare('UPDATE livestock_daily_logs SET ' . implode(', ', $fdLiveCols) . ' WHERE id = ?');
+                if (!$fdLiveUpd) throw new RuntimeException('livestock update unavailable');
+                $fdLiveTypes .= 'i';
+                $fdLiveVals[] = $fdLiveExistingId;
+                $fdLiveUpd->bind_param($fdLiveTypes, ...$fdLiveVals);
+                if (!$fdLiveUpd->execute()) throw new RuntimeException('livestock update failed');
+                $fdLiveUpd->close();
+            } elseif ($fdLiveCropId > 0) {
+                $fdLiveIns = $conn->prepare('INSERT INTO livestock_daily_logs (user_id, farm_id, crop_id, log_date, ' . implode(', ', array_map(static fn($c) => str_replace(' = ?', '', $c), $fdLiveCols)) . ') VALUES (?, ?, ?, ?' . str_repeat(', ?', count($fdLiveCols)) . ')');
+                if (!$fdLiveIns) throw new RuntimeException('livestock insert unavailable');
+                $fdLiveIns->bind_param('iiis' . $fdLiveTypes, $userId, $fdLiveFarmId, $fdLiveCropId, $fdLiveDate, ...$fdLiveVals);
+                if (!$fdLiveIns->execute()) throw new RuntimeException('livestock insert failed');
+                $fdLiveIns->close();
+            } else {
+                $fdLiveIns = $conn->prepare('INSERT INTO livestock_daily_logs (user_id, farm_id, log_date, ' . implode(', ', array_map(static fn($c) => str_replace(' = ?', '', $c), $fdLiveCols)) . ') VALUES (?, ?, ?' . str_repeat(', ?', count($fdLiveCols)) . ')');
+                if (!$fdLiveIns) throw new RuntimeException('livestock insert unavailable');
+                $fdLiveIns->bind_param('iis' . $fdLiveTypes, $userId, $fdLiveFarmId, $fdLiveDate, ...$fdLiveVals);
+                if (!$fdLiveIns->execute()) throw new RuntimeException('livestock insert failed');
+                $fdLiveIns->close();
+            }
+            vayuma_farm_activity_log($conn, $fdLiveFarmId, $userId, 'livestock_output_logged', 'Livestock output logged for ' . $fdLiveDate);
+            $_SESSION['livestock_flash'] = 'saved';
+        } catch (Throwable $fdLiveError) {
+            error_log('VAYUMA livestock log failed: ' . get_class($fdLiveError));
+            $_SESSION['livestock_flash'] = 'error';
+        }
+    } else {
+        $_SESSION['livestock_flash'] = 'error';
+    }
+    header('Location: farmer_dashboard.php?farm_id=' . $fdLiveFarmId . '#dash-enterprises');
+    exit;
+}
 
 /* Topbar stays minimal: brand left, EN|SW + bell + profile chip right.
    The farm context pill is intentionally gone — the workspace bar below owns
@@ -318,6 +419,7 @@ try {
         'location' => $fdLocationDone,
         'crops' => $crops,
         'farm_id' => $farmId,
+        'payout' => trim((string)($_SESSION['phone'] ?? '')) !== '',
     ], $fdLang);
 } catch (Throwable $e) {
     error_log('VAYUMA farm setup card skipped: ' . get_class($e));
@@ -457,7 +559,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=5">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=5">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=11">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=12">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
@@ -517,7 +619,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
               'lang' => $current_language ?? null,
               'skip' => array_values(array_unique(array_merge(
                   array_merge(['farm'], $vayumaChecklistOpen ? VAYUMA_NS_CHECKLIST_KEYS : []),
-                  $fdSetupShown ? array_merge(['crop', 'planting', 'target'], vayuma_fd_setup_skip_keys($fdSetup)) : []
+                  $fdSetupShown ? array_merge(['crop', 'planting', 'payout'], vayuma_fd_setup_skip_keys($fdSetup)) : []
               ))),
           ]));
       }
@@ -563,6 +665,10 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
         unset($_SESSION['stage_flash']);
         if ($stageFlash === 'saved') echo '<div class="va-toast va-toast--success" role="status"><div class="va-toast--msg">' . h(vayuma_fd_tr('fd_stage_saved', $fdLang)) . '</div></div>';
         elseif ($stageFlash === 'error') echo '<div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">' . h(vayuma_fd_tr('fd_stage_error', $fdLang)) . '</div></div>';
+        $livestockFlash = (string)($_SESSION['livestock_flash'] ?? '');
+        unset($_SESSION['livestock_flash']);
+        if ($livestockFlash === 'saved') echo '<div class="va-toast va-toast--success" role="status"><div class="va-toast--msg">' . h(vayuma_fd_tr('fd_herd_saved', $fdLang)) . '</div></div>';
+        elseif ($livestockFlash === 'error') echo '<div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg">' . h(vayuma_fd_tr('fd_herd_error', $fdLang)) . '</div></div>';
         $objectivesHtml = vayuma_objectives_render($conn, $userId, $farms);
         ?>
         <div class="vy-bento-grid fd-workspace" id="dash-farms">
@@ -815,17 +921,29 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
               ];
           }
           ?>
-          <div class="vy-bento-row vy-bento-row--7-5">
+          <div class="vy-bento-row vy-bento-row--65-35">
+            <div class="fd-col-main">
             <?php
             $fdFocusState = vayuma_fh_classify(is_array($selectedFarm) ? $selectedFarm : [], $crops);
             $fdFocusState['farm_id'] = $farmId;
             $fdFocusHtml = vayuma_fh_render_focus($fdFocusState, $fdLang);
+            /* Real livestock output (milk/eggs/feed) from daily logs when the
+               migration has run; all-null metrics render no figures. */
+            $fdLivestockMetrics = [];
+            try {
+                if (function_exists('vayuma_fh_livestock_metrics')) {
+                    $fdLivestockMetrics = vayuma_fh_livestock_metrics($conn, $userId, $farmId);
+                }
+            } catch (Throwable $e) {
+                $fdLivestockMetrics = [];
+            }
             ?>
-            <?= vayuma_fd_render_enterprises_bento($farmId, $crops, $cropStageMap, $fdLang, $fdSeasonMap, $fdFocusHtml, $fdTodayIso) ?>
-            <div class="vy-bento-col-5 fd-stack">
-              <section class="vy-bento-card vy-objectives-card" id="dash-objectives" aria-label="Season objectives">
-                <?= $objectivesHtml ?>
-              </section>
+            <?= vayuma_fd_render_enterprises_bento($farmId, $crops, $cropStageMap, $fdLang, $fdSeasonMap, $fdFocusHtml, $fdTodayIso, is_array($fdLivestockMetrics) ? $fdLivestockMetrics : []) ?>
+            <section class="vy-bento-card vy-objectives-card" id="dash-objectives" aria-label="Season objectives">
+              <?= $objectivesHtml ?>
+            </section>
+            </div>
+            <div class="fd-col-side fd-stack">
               <?php if ($selectedFarm):
                 try {
                     $fdPlaceLabel = vayuma_fh_place_label(is_array($selLoc ?? null) ? $selLoc : null);
@@ -843,11 +961,26 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
           </div>
 
           <?php
-          /* ROW 5: Market & Cashflow Pulse — three honest numbers (season
-             expenses, recorded sales, active listings) with links out. */
+          /* ROW 4 (flagship): Community Pulse | Marketplace & Cashflow.
+             The pulse strip carries season expenses, recorded sales (+net),
+             active listings, the county price ticker and buyer matches. */
           $fdPulseListings = $totalListings === null ? null : (int)($marketSummary['listings'] ?? 0);
           ?>
-          <div class="vy-bento-row vy-bento-row--pulse">
+          <div class="vy-bento-row vy-bento-row--50-50 fd-row-market">
+            <?php
+            try {
+                $fdCommCircles = $fdCommPosts = $fdCommBuys = [];
+                if ($selectedFarm) {
+                    $fdCommCircles = vayuma_fh_ensure_circles($conn, $userId, $selectedFarm, $crops, is_array($fdSelLoc ?? null) ? $fdSelLoc : (is_array($selLoc ?? null) ? $selLoc : null));
+                    $fdCommIds = array_map(static fn($fdC) => (int)($fdC['id'] ?? 0), $fdCommCircles);
+                    $fdCommPosts = vayuma_fh_circle_posts($conn, $fdCommIds, 5);
+                    $fdCommBuys = vayuma_fh_group_buys($conn, $fdCommIds, 3);
+                }
+                echo vayuma_fh_render_community_preview($fdCommCircles, $fdCommPosts, $fdCommBuys, $fdLang);
+            } catch (Throwable $fdCommError) {
+                error_log('VAYUMA community preview skipped: ' . get_class($fdCommError));
+            }
+            ?>
             <?php
             $fdMarketExtraHtml = '';
             try {
@@ -862,9 +995,8 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
             <?= vayuma_fd_render_pulse(is_array($cashSummary) ? $cashSummary : null, $fdPulseListings, $fdLang, $fdMarketExtraHtml) ?>
           </div>
 
-          <?php /* ROW 6: Recent Farm Log + Farmer Community (setup pinned at top). */ ?>
-          <div class="vy-bento-row vy-bento-row--7-5">
-            <section class="vy-bento-card vy-bento-col-7 vy-activity-card" id="dash-activity" aria-labelledby="fd-act-title">
+          <?php /* Recent Farm Log: full-width strip below Row 4. */ ?>
+            <section class="vy-bento-card vy-activity-card" id="dash-activity" aria-labelledby="fd-act-title">
               <header class="vy-card-header">
                 <h2 class="vy-card-title" id="fd-act-title"><?= $h(vayuma_fd_tr('fd_log_title', $fdLang)) ?></h2>
                 <a class="vy-text-cta" href="notifications.php"><?= $h(vayuma_fd_tr('fd_log_alerts', $fdLang)) ?> →</a>
@@ -908,21 +1040,6 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
               <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_log_empty', $fdLang)) ?></p>
               <?php endif; ?>
             </section>
-            <?php
-            try {
-                $fdCommCircles = $fdCommPosts = $fdCommBuys = [];
-                if ($selectedFarm) {
-                    $fdCommCircles = vayuma_fh_ensure_circles($conn, $userId, $selectedFarm, $crops, is_array($fdSelLoc ?? null) ? $fdSelLoc : (is_array($selLoc ?? null) ? $selLoc : null));
-                    $fdCommIds = array_map(static fn($fdC) => (int)($fdC['id'] ?? 0), $fdCommCircles);
-                    $fdCommPosts = vayuma_fh_circle_posts($conn, $fdCommIds, 5);
-                    $fdCommBuys = vayuma_fh_group_buys($conn, $fdCommIds, 3);
-                }
-                echo vayuma_fh_render_community_preview($fdCommCircles, $fdCommPosts, $fdCommBuys, $fdLang);
-            } catch (Throwable $fdCommError) {
-                error_log('VAYUMA community preview skipped: ' . get_class($fdCommError));
-            }
-            ?>
-          </div>
         </div>
       <?php endif; ?>
 
@@ -940,6 +1057,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
 
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
+<script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
 <?php $hideRecsFab = true; require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

@@ -18,6 +18,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/language.php';
 require_once __DIR__ . '/../lib/farm_intelligence.php';
+require_once __DIR__ . '/../includes/sync_idempotency.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store, max-age=0');
@@ -118,8 +119,13 @@ try {
     if ($action === 'todo_status') {
         $todoId = (int)($_POST['todo_id'] ?? 0);
         if ($todoId < 1) vayuma_intel_json(400, ['ok' => false, 'error' => vayuma_intel_tr('intel_err_invalid')]);
+        $syncKey = vayuma_sync_key($_POST);
+        if (vayuma_sync_seen($conn, $userId, $syncKey)) {
+            vayuma_intel_json(200, ['ok' => true, 'deduped' => true, 'message' => vayuma_intel_tr('intel_saved')]);
+        }
         $result = vayuma_intel_set_todo_status($conn, $userId, $todoId, (string)($_POST['status'] ?? ''));
         if (!$result['ok']) vayuma_intel_json((int)$result['code'], ['ok' => false, 'error' => $result['error']]);
+        vayuma_sync_record($conn, $userId, $syncKey, 'farm_intelligence.todo_status');
         vayuma_intel_json(200, ['ok' => true, 'message' => vayuma_intel_tr('intel_saved')] + vayuma_intel_fragments($conn, $userId, (int)$result['farm_id']));
     }
     if ($action === 'nudge_dismiss' || $action === 'nudge_click') {

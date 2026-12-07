@@ -7,11 +7,11 @@ const root = path.join(__dirname, '../vayuma');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g, '')) { if (c === '{') d++; if (c === '}') d--; if (d < 0) return false; } return d === 0; };
 
-test('setup pinned under greeting, then Action Hub, quick bar, crops, pulse, log + community', () => {
+test('setup pinned under greeting, then Action Hub, quick bar, crops, community + pulse, log', () => {
   const php = read('farmer_dashboard.php');
   const needles = ['vayuma_fd_render_setup($fdSetup', 'id="dash-action-hub"', 'vayuma_fd_render_quick_bar(',
     'vayuma_fd_render_enterprises_bento(', 'id="dash-objectives"', 'vayuma_fd_render_farm($selectedFarm',
-    'vayuma_fd_render_pulse(', 'id="dash-activity"', 'vayuma_fh_render_community_preview('];
+    'vayuma_fh_render_community_preview(', 'vayuma_fd_render_pulse(', 'id="dash-activity"'];
   const pos = needles.map(n => php.indexOf(n));
   for (const [i, n] of needles.entries()) assert.ok(pos[i] !== -1, `missing ${n}`);
   const sorted = [...pos].sort((a, b) => a - b);
@@ -124,5 +124,5 @@ test('reorder styles stack safely and stay brace-balanced', () => {
   assert.ok(css.includes('.fd-cash__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;'));
   assert.ok(css.includes('.vy-ent-card__since { margin: 6px 0 0;'));
   assert.ok(balanced(css));
-  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=11'));
+  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=12'));
 });

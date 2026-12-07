@@ -285,7 +285,7 @@ html body .m-nav > .m-sheet { flex: 1 1 0; min-width: 0; display: flex; }
 html body .m-nav > .m-sheet > summary { width: 100%; padding: 8px 2px; min-height: 0; }
 html body .m-nav > a { padding: 8px 2px; }
 html body .m-nav > .m-sheet > summary::-webkit-details-marker { display: none; }
-html body .m-nav span { color: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .m-nav span { color: inherit; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
 html body .m-nav .va-icon { width: 22px; height: 22px; color: currentColor; }
 html body .m-nav > a.is-active,
 html body .m-nav > a[aria-current="page"] { color: var(--accent-emerald-ink); background: var(--accent-emerald); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }

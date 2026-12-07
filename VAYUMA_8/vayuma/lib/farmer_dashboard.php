@@ -234,6 +234,8 @@ function vayuma_fd_setup_state(array $in, ?string $lang = null): array
     if ($farmId > 0) {
         $push('location', $in['location'] ?? null, vayuma_fd_tr('fd_setup_step_location', $lang), 'farm_edit.php?id=' . $farmId . '#location', vayuma_fd_tr('fd_setup_cta_location', $lang));
         $push('crop', $main !== null, vayuma_fd_tr('fd_setup_step_crop', $lang), $cropsHref . ($farmId > 0 ? '&add=1' : ''), vayuma_fd_tr('fd_setup_cta_crops', $lang));
+        // Planting/herd date step always renders (4-step flagship banner),
+        // even before the first enterprise exists.
         if ($main !== null) {
             $mainName = mb_substr((string)($main['crop_name'] ?? ''), 0, 60);
             $mainLivestock = (string)($main['crop_category'] ?? 'crop') === 'livestock';
@@ -241,15 +243,12 @@ function vayuma_fd_setup_state(array $in, ?string $lang = null): array
             if ($hasDate || $mainLivestock) $plantLabel = vayuma_fd_tr('fd_setup_step_planting_done', $lang);
             else $plantLabel = vayuma_fd_tr('fd_setup_step_planting_1', $lang, $mainName);
             $push('planting', $hasDate || $mainLivestock, $plantLabel, $cropsHref, vayuma_fd_tr('fd_setup_cta_crops', $lang));
-            $hasTarget = !empty($main['target_yield']) && trim((string)($main['target_yield_unit'] ?? '')) !== '';
-            if ($hasTarget) {
-                $qty = rtrim(rtrim((string)(float)$main['target_yield'], '0'), '.');
-                $targetLabel = vayuma_fd_tr('fd_setup_step_target_done', $lang, $qty . ' ' . trim((string)$main['target_yield_unit']));
-            } else {
-                $targetLabel = vayuma_fd_tr('fd_setup_step_target', $lang, $mainName);
-            }
-            $push('target', $hasTarget, $targetLabel, $cropsHref, vayuma_fd_tr('fd_setup_cta_crops', $lang));
+        } else {
+            $push('planting', false, vayuma_fd_tr('fd_setup_step_planting', $lang), $cropsHref, vayuma_fd_tr('fd_setup_cta_crops', $lang));
         }
+        // Step 4 (flagship priority order): M-Pesa payout details on file.
+        // $in['payout'] = true when the account phone (M-Pesa number) is set.
+        $push('payout', $in['payout'] ?? null, vayuma_fd_tr('fd_setup_step_payout', $lang), 'profile.php', vayuma_fd_tr('fd_setup_cta_payout', $lang));
     }
 
     $done = count(array_filter($steps, static fn($s) => $s['done']));
@@ -287,23 +286,20 @@ function vayuma_fd_render_setup(array $state, ?string $lang = null): string
     if (empty($state['open']) || empty($state['steps'])) return '';
     $h = 'vayuma_fd_h';
     $pct = $state['total'] > 0 ? (int)round($state['done'] / $state['total'] * 100) : 0;
+    // Segmented bar (one segment per step) + the single highest-impact
+    // next action. The banner is removed from the DOM entirely at 100%
+    // (the dashboard gates rendering on $fdSetupShown).
+    $segs = '';
+    foreach ($state['steps'] as $s) {
+        $segs .= '<span class="fd-setup__seg' . ($s['done'] ? ' is-done' : '') . '"></span>';
+    }
     $html = '<section class="fd-card fd-setup vy-bento-card" id="fd-setup" data-fd-setup data-done="' . (int)$state['done'] . '" data-total="' . (int)$state['total'] . '" aria-labelledby="fd-setup-title">'
         . '<header class="fd-row fd-card__head"><div class="fd-row__text"><h2 id="fd-setup-title">' . $h(vayuma_fd_tr('fd_setup_title', $lang)) . '</h2>'
         . '<p class="fd-card__sub fd-wrap">' . $h(vayuma_fd_tr('fd_setup_next', $lang, (string)$state['active']['label'])) . '</p></div>'
-        . '<span class="fd-row__action fd-setup__count tnum" aria-hidden="true">' . (int)$state['done'] . '/' . (int)$state['total'] . '</span></header>'
-        . '<div class="fd-progress"><div class="fd-progress__meta"><span class="fd-progress__label">' . $h(vayuma_fd_tr('fd_setup_count', $lang, (int)$state['done'], (int)$state['total'])) . '</span>'
-        . '<span class="fd-progress__pct tnum" aria-hidden="true">' . $pct . '%</span></div>'
-        . '<div class="fd-setup__bar" role="progressbar" aria-valuemin="0" aria-valuemax="' . (int)$state['total'] . '" aria-valuenow="' . (int)$state['done'] . '" aria-valuetext="' . $h(vayuma_fd_tr('fd_setup_count', $lang, (int)$state['done'], (int)$state['total']) . ' · ' . vayuma_fd_tr('fd_setup_pct_label', $lang, $pct)) . '"><span style="width:' . $pct . '%"></span></div></div>'
-        . '<ol class="fd-setup__steps">';
-    foreach ($state['steps'] as $s) {
-        $isActive = $state['active'] && $s['key'] === $state['active']['key'];
-        $html .= '<li class="fd-setup__step' . ($s['done'] ? ' is-done' : '') . ($isActive ? ' is-active' : '') . '" data-step="' . $h($s['key']) . '">'
-            . '<span class="fd-setup__dot" aria-hidden="true">' . ($s['done'] ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : '') . '</span>'
-            . '<span class="fd-setup__label fd-wrap">' . $h($s['label']) . '<span class="vy-sr"> — ' . $h(vayuma_fd_tr($s['done'] ? 'fd_setup_done' : 'fd_setup_todo', $lang)) . '</span></span></li>';
-    }
-    $html .= '</ol><div class="fd-card__actions">';
+        . '<span class="fd-row__action fd-setup__count tnum" aria-hidden="true">' . (int)$state['done'] . '/' . (int)$state['total'] . ' · ' . $pct . '%</span></header>'
+        . '<div class="fd-setup__segs" role="progressbar" aria-valuemin="0" aria-valuemax="' . (int)$state['total'] . '" aria-valuenow="' . (int)$state['done'] . '" aria-valuetext="' . $h(vayuma_fd_tr('fd_setup_count', $lang, (int)$state['done'], (int)$state['total']) . ' · ' . vayuma_fd_tr('fd_setup_pct_label', $lang, $pct)) . '">' . $segs . '</div>'
+        . '<div class="fd-card__actions">';
     if ($state['primary']) $html .= '<a class="va-btn va-btn--primary va-btn--sm" data-fd-primary href="' . $h($state['primary']['href']) . '">' . $h($state['primary']['label']) . vayuma_fd_arrow() . '</a>';
-    if ($state['secondary']) $html .= '<a class="va-btn va-btn--outline va-btn--sm" data-fd-secondary href="' . $h($state['secondary']['href']) . '">' . $h($state['secondary']['label']) . '</a>';
     return $html . '</div></section>';
 }
 
@@ -653,7 +649,7 @@ function vayuma_fd_render_schedule_body(array $tl, string $planHtml = '', ?strin
  * Active Crops & Enterprises Bento card (Row 3 Left, 7 cols).
  * Pure function — receives pre-fetched $crops array and optional stage map.
  */
-function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $stageMap = [], ?string $lang = null, array $seasonMap = [], string $extraHtml = '', ?string $today = null): string
+function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $stageMap = [], ?string $lang = null, array $seasonMap = [], string $extraHtml = '', ?string $today = null, array $livestockMetrics = []): string
 {
     $h = 'vayuma_fd_h';
     $manageHref = 'crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId : '');
@@ -689,7 +685,7 @@ function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $st
         $lcHtml = '';
         $hasLc = false;
         if (function_exists('vayuma_fh_is_livestock') && vayuma_fh_is_livestock($crop)) {
-            $lcHtml = function_exists('vayuma_fh_render_herd_line') ? vayuma_fh_render_herd_line($crop, $farmId, $lang) : '';
+            $lcHtml = function_exists('vayuma_fh_render_herd_line') ? vayuma_fh_render_herd_line($crop, $farmId, $lang, $livestockMetrics ?: null) : '';
             $hasLc = $lcHtml !== '';
         } elseif (function_exists('vayuma_fh_lifecycle') && function_exists('vayuma_fh_render_lifecycle')) {
             $fdCsrf = isset($_SESSION['vayuma_csrf_token']) && is_string($_SESSION['vayuma_csrf_token']) ? $_SESSION['vayuma_csrf_token'] : '';
@@ -730,12 +726,12 @@ function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $st
             . '<div><h3 class="vy-ent-card__name">' . $h($name) . '</h3><span class="vy-ent-card__cat">' . $h($cat) . '</span></div>'
             . '</div>';
         if ($isMain) {
-            $html .= '<span class="vy-pill vy-pill--emerald">' . $h(vayuma_fd_tr('fd_bento_main_badge', $lang)) . '</span>';
+            $html .= '<span class="vy-pill">' . $h(vayuma_fd_tr('fd_bento_main_badge', $lang)) . '</span>';
         }
         $html .= '</div>';
 
         if ($stage && !empty($stage['label']) && !$hasLc) {
-            $html .= '<div class="vy-ent-card__status is-active"><span class="vy-dot vy-dot--emerald" aria-hidden="true"></span><span>' . $h((string)$stage['label']) . '</span></div>';
+            $html .= '<div class="vy-ent-card__status is-active"><span class="vy-dot" aria-hidden="true"></span><span>' . $h((string)$stage['label']) . '</span></div>';
             if (!empty($stage['note'])) {
                 $html .= '<p class="vy-ent-card__since">' . $h((string)$stage['note']) . '</p>';
             }
@@ -851,10 +847,19 @@ function vayuma_fd_render_pulse(?array $summary, $listings, ?string $lang = null
     if ($known && $exp <= 0 && $rev <= 0 && (int)$listings <= 0) {
         $html .= '<p class="vy-card-copy">' . $h(vayuma_fd_tr('fd_pulse_empty', $lang)) . '</p>';
     }
+    $netHtml = '';
+    if ($known && $exp !== null && $rev !== null) {
+        $net = $rev - $exp;
+        $netFmt = ($net > 0 ? '+' : '') . 'KES ' . number_format($net, 0);
+        $netHtml = '<div class="fd-pulse__row is-net"><dt>' . $h(vayuma_fd_tr('fd_pulse_net', $lang)) . '</dt><dd class="tnum">' . $h($netFmt) . '</dd></div>';
+    }
+    $listingsCell = $listings === null ? '—' : $h((string)(int)$listings)
+        . ((int)$listings > 0 ? ' <span class="fd-pulse__live">' . $h(vayuma_fd_tr('fd_pulse_live', $lang)) . '</span>' : '');
     $html .= '<dl class="fd-pulse__rows">'
         . '<div class="fd-pulse__row"><dt>' . $h(vayuma_fd_tr('fd_pulse_expenses', $lang)) . '</dt><dd class="tnum">' . $h($fmt($exp)) . '</dd></div>'
         . '<div class="fd-pulse__row"><dt>' . $h(vayuma_fd_tr('fd_pulse_sales', $lang)) . '</dt><dd class="tnum">' . $h($fmt($rev)) . '</dd></div>'
-        . '<div class="fd-pulse__row"><dt>' . $h(vayuma_fd_tr('fd_pulse_listings', $lang)) . '</dt><dd class="tnum">' . $h($listings === null ? '—' : (string)(int)$listings) . '</dd></div>'
+        . $netHtml
+        . '<div class="fd-pulse__row"><dt>' . $h(vayuma_fd_tr('fd_pulse_listings', $lang)) . '</dt><dd class="tnum">' . $listingsCell . '</dd></div>'
         . '</dl>'
         . '<div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="expenses.php">' . $h(vayuma_fd_tr('fd_pulse_open', $lang)) . '</a>'
         . '<a class="vy-text-cta" href="my_produce.php">' . $h(vayuma_fd_tr('fd_pulse_market', $lang)) . '</a></div>'

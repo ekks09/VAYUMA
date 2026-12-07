@@ -65,7 +65,8 @@ test('(c) live fetch uses the exact specification query and nothing else', () =>
   assert.ok(live.includes("'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_probability_max'"));
   assert.ok(live.includes("'timezone' => 'auto'"));
   assert.ok(live.includes("'forecast_days' => 3"));
-  assert.doesNotMatch(live, /'hourly'/);
+  assert.ok(live.includes("'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m'"), 'flagship hourly fields for the spray engine');
+  assert.ok(live.includes('function vayuma_livewx_spray_hourly('));
   assert.match(live, /VAYUMA_LIVEWX_URL = 'https:\/\/api\.open-meteo\.com\/v1\/forecast'/);
 });
 
@@ -179,7 +180,7 @@ test('(f) no break-all letter wrapping and no placeholder ellipses', () => {
 
 test('(f) cache-busting versions bumped for every touched asset', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=11'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=12'));
   assert.ok(php.includes('assets/css/today-hub.css?v=5'));
   assert.ok(php.includes('assets/css/daily-plan.css?v=5'));
   assert.ok(php.includes('assets/js/today-hub.js?v=5'));

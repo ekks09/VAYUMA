@@ -3,7 +3,7 @@
 //  - Today's Schedule + Farm To-Dos + Today's checklist merged into ONE
 //    Today's Action Hub with a single unified status line.
 //  - Shortened sidebar labels (no ellipsis truncation) + unclipped header pill.
-//  - Scale classification (smallholder <3ac / commercial / livestock-first)
+//  - Scale classification (smallholder <5ac / commercial / livestock-first)
 //    driving tailored focus cards; crop lifecycle stage bar with farmer-tap
 //    advance persisted server-side (ownership + CSRF, stage computed on the
 //    server) and date-derived top-dress/flowering/harvest countdowns.
@@ -32,10 +32,10 @@ test('migration adds stage, verification and community/market tables idempotentl
   }
 });
 
-test('scale classification: <3ac smallholder, 3+ commercial, livestock-first mode', () => {
+test('scale classification: <5ac smallholder, 5+ commercial, livestock-first mode', () => {
   const fh = read('lib/farmer_hub_intelligence.php');
   assert.match(fh, /function vayuma_fh_classify\(/);
-  assert.match(fh, /\$acres !== null && \$acres >= 3/);
+  assert.match(fh, /\$acres !== null && \$acres >= 5/);
   assert.match(fh, /'livestock_first'/);
   assert.match(fh, /function vayuma_fh_acres\(/);
   assert.match(fh, /2\.47105/, 'hectares convert to acres');
@@ -87,7 +87,7 @@ test('dashboard order: setup pinned under greeting, single Action Hub, no Row 2'
 
 test('sidebar labels shortened and header pill unclipped', () => {
   const php = read('farmer_dashboard.php');
-  for (const label of ["'Crops & Livestock' => 'crops_enterprises.php'", "'Ledger & Cashflow' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'"]) {
+  for (const label of ["'Enterprises' => 'crops_enterprises.php'", "'Ledger' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Community' => 'farmer_community.php'", "'Tasks' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
     assert.ok(php.includes(label), label);
   }
   assert.doesNotMatch(php, /'Crops & Enterprises' =>|'Expenses & Ledger' =>|'Government Schemes' =>/);

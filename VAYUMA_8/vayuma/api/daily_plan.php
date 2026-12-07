@@ -18,6 +18,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/language.php';
 require_once __DIR__ . '/../lib/farm_daily_plan.php';
+require_once __DIR__ . '/../includes/sync_idempotency.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store, max-age=0');
@@ -57,8 +58,13 @@ try {
     if ($action === 'toggle') {
         $itemId = (int)($_POST['item_id'] ?? 0);
         if ($itemId < 1) vayuma_plan_json(400, ['ok' => false, 'error' => 'Invalid request.']);
+        $syncKey = vayuma_sync_key($_POST);
+        if (vayuma_sync_seen($conn, $userId, $syncKey)) {
+            vayuma_plan_json(200, ['ok' => true, 'deduped' => true]);
+        }
         $result = vayuma_daily_plan_toggle($conn, $userId, $itemId, (string)($_POST['done'] ?? '1') === '1');
         if (!$result['ok']) vayuma_plan_json((int)$result['code'], ['ok' => false, 'error' => $result['error']]);
+        vayuma_sync_record($conn, $userId, $syncKey, 'daily_plan.toggle');
         vayuma_plan_json(200, ['ok' => true, 'html' => vayuma_plan_html($conn, $userId, (int)$result['farm_id'])]);
     }
     if ($action === 'remove') {

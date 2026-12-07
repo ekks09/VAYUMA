@@ -61,6 +61,19 @@
     statusFor(scope, err && err.name === 'AbortError' ? '' : msg);
   }
 
+  function queueTodo(scope, todoId, nextStatus) {
+    // Offline path: persist the status change in the IndexedDB sync queue.
+    if (!window.VayumaQueue || !scope) return false;
+    VayumaQueue.enqueue('api/farm_intelligence.php', {
+      csrf_token: scope.getAttribute('data-csrf') || '',
+      action: 'todo_status',
+      todo_id: todoId,
+      status: nextStatus
+    });
+    statusFor(scope, scope.getAttribute('data-msg-queued') || VayumaQueue.queuedText());
+    return true;
+  }
+
   doc.addEventListener('click', function (ev) {
     var nudgeLink = ev.target.closest('[data-nudge-click]');
     if (nudgeLink) {
@@ -98,11 +111,17 @@
       ev.preventDefault();
       busy(toggle, true);
       var next = li.classList.contains('is-done') ? 'pending' : 'completed';
-      post(card, { action: 'todo_status', todo_id: li.getAttribute('data-todo') || '0', status: next }).then(function (j) {
+      var todoId = li.getAttribute('data-todo') || '0';
+      if (!navigator.onLine && queueTodo(card, todoId, next)) { busy(toggle, false); li.classList.toggle('is-done', next === 'completed'); return; }
+      post(card, { action: 'todo_status', todo_id: todoId, status: next }).then(function (j) {
         if (applyFragments(j, j.message || card.getAttribute('data-msg-saved'))) return;
         busy(toggle, false);
         fail(card, null);
-      }, function (err) { busy(toggle, false); fail(card, err); });
+      }, function (err) {
+        busy(toggle, false);
+        if (!queueTodo(card, todoId, next)) fail(card, err);
+        else li.classList.toggle('is-done', next === 'completed');
+      });
       return;
     }
 
@@ -113,11 +132,13 @@
       if (!card2 || !li2 || snooze.disabled) return;
       ev.preventDefault();
       busy(snooze, true);
-      post(card2, { action: 'todo_status', todo_id: li2.getAttribute('data-todo') || '0', status: 'snoozed' }).then(function (j) {
+      var snoozeId = li2.getAttribute('data-todo') || '0';
+      if (!navigator.onLine && queueTodo(card2, snoozeId, 'snoozed')) { busy(snooze, false); return; }
+      post(card2, { action: 'todo_status', todo_id: snoozeId, status: 'snoozed' }).then(function (j) {
         if (applyFragments(j, j.message || card2.getAttribute('data-msg-saved'))) return;
         busy(snooze, false);
         fail(card2, null);
-      }, function (err) { busy(snooze, false); fail(card2, err); });
+      }, function (err) { busy(snooze, false); if (!queueTodo(card2, snoozeId, 'snoozed')) fail(card2, err); });
       return;
     }
 

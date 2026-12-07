@@ -72,6 +72,21 @@
     }
   }
 
+  function queueToggle(mod, li, done) {
+    // Offline path: keep the optimistic tick, persist the mutation in the
+    // IndexedDB sync queue, and tell the farmer it will sync.
+    if (!window.VayumaQueue) return false;
+    li.classList.remove('is-saving');
+    VayumaQueue.enqueue('api/daily_plan.php', {
+      csrf_token: mod.getAttribute('data-csrf') || '',
+      action: 'toggle',
+      item_id: li.getAttribute('data-item'),
+      done: done ? '1' : '0'
+    });
+    status(mod, mod.getAttribute('data-msg-queued') || VayumaQueue.queuedText());
+    return true;
+  }
+
   function toggle(mod, li) {
     var btn = li.querySelector('[data-plan-toggle]');
     var done = !li.classList.contains('is-done');
@@ -79,6 +94,7 @@
     li.classList.add('is-saving');
     if (btn) { btn.setAttribute('aria-pressed', done ? 'true' : 'false'); btn.disabled = true; }
     progress(mod);
+    if (!navigator.onLine && queueToggle(mod, li, done)) return;
     post(mod, { action: 'toggle', item_id: li.getAttribute('data-item'), done: done ? '1' : '0' })
       .then(function (j) {
         if (j.ok) { swap(mod, j.html); return; }
@@ -89,6 +105,7 @@
         status(mod, j.error || mod.getAttribute('data-msg-fail'));
       })
       .catch(function () {
+        if (queueToggle(mod, li, done)) return;
         li.classList.toggle('is-done', !done);
         li.classList.remove('is-saving');
         if (btn) { btn.setAttribute('aria-pressed', !done ? 'true' : 'false'); btn.disabled = false; }

@@ -78,8 +78,8 @@ function vayuma_fh_is_livestock(array $crop): bool
 /**
  * Auto-classify the farm. Livestock-first when the primary enterprise is
  * livestock or at least half the enterprises are; otherwise smallholder
- * under 3 acres (unknown size reads smallholder — most Kenyan farms are),
- * commercial at 3+ acres.
+ * under 5 acres (unknown size reads smallholder — most Kenyan farms are),
+ * commercial at 5+ acres.
  */
 function vayuma_fh_classify(array $farm, array $crops): array
 {
@@ -96,7 +96,7 @@ function vayuma_fh_classify(array $farm, array $crops): array
     $primaryLivestock = $primary !== null && vayuma_fh_is_livestock($primary);
     if ($total > 0 && ($primaryLivestock || ($livestock > 0 && $livestock * 2 >= $total))) {
         $mode = 'livestock_first';
-    } elseif ($acres !== null && $acres >= 3) {
+    } elseif ($acres !== null && $acres >= 5) {
         $mode = 'commercial';
     } else {
         $mode = 'smallholder';
@@ -164,7 +164,7 @@ function vayuma_fh_render_focus(array $state, ?string $lang = null): string
         : '';
     $html = '<section class="fd-focus" id="fd-focus" aria-labelledby="fd-focus-title">'
         . '<div class="fd-focus__head"><h3 id="fd-focus-title">' . $h(vayuma_fh_tr('fd_fh_focus_title', $lang)) . '</h3>'
-        . '<span class="vy-pill vy-pill--emerald">' . $h(vayuma_fh_tr((string)($state['label_key'] ?? 'fd_fh_scale_smallholder'), $lang) . $sizeBit) . '</span></div>'
+        . '<span class="vy-pill">' . $h(vayuma_fh_tr((string)($state['label_key'] ?? 'fd_fh_scale_smallholder'), $lang) . $sizeBit) . '</span></div>'
         . '<div class="fd-focus__grid">';
     foreach ($cards as $card) {
         $html .= '<article class="fd-focus__card">'
@@ -184,9 +184,10 @@ function vayuma_fh_stages(): array
     return [
         ['key' => 'land_prep', 'label_key' => 'fd_lc_land_prep'],
         ['key' => 'planting', 'label_key' => 'fd_lc_planting'],
+        ['key' => 'emergence', 'label_key' => 'fd_lc_emergence'],
         ['key' => 'vegetative', 'label_key' => 'fd_lc_vegetative'],
         ['key' => 'flowering', 'label_key' => 'fd_lc_flowering'],
-        ['key' => 'pest_watch', 'label_key' => 'fd_lc_pest_watch'],
+        ['key' => 'grain_fill', 'label_key' => 'fd_lc_grain_fill'],
         ['key' => 'harvest', 'label_key' => 'fd_lc_harvest'],
         ['key' => 'post_harvest', 'label_key' => 'fd_lc_post_harvest'],
     ];
@@ -194,6 +195,9 @@ function vayuma_fh_stages(): array
 
 function vayuma_fh_stage_index(?string $key): ?int
 {
+    // Legacy stage keys stored before the canonical 8-stage set.
+    $aliases = ['pest_watch' => 'flowering', 'fruiting' => 'grain_fill', 'maturity' => 'harvest', 'established' => 'vegetative'];
+    if ($key !== null && isset($aliases[$key])) $key = $aliases[$key];
     foreach (vayuma_fh_stages() as $i => $stage) {
         if ($stage['key'] === $key) return $i;
     }
@@ -242,12 +246,12 @@ function vayuma_fh_lifecycle(array $crop, string $today): array
             if ($dayNum < 1) $dateIndex = 0;
             else {
                 $f = $dayNum / $cycle;
-                $dateIndex = $f < 0.12 ? 1 : ($f < 0.45 ? 2 : ($f < 0.62 ? 3 : ($f < 0.88 ? 4 : ($f <= 1.0 ? 5 : 6))));
+                $dateIndex = $f < 0.06 ? 1 : ($f < 0.15 ? 2 : ($f < 0.45 ? 3 : ($f < 0.62 ? 4 : ($f < 0.85 ? 5 : ($f <= 1.0 ? 6 : 7)))));
             }
         } elseif ($type === 'perennial') {
-            $dateIndex = 2;
+            $dateIndex = 3;
         } else {
-            $dateIndex = 2; // enterprise with a date: established/growing
+            $dateIndex = 3; // enterprise with a date: established/growing
         }
     } else {
         $dateIndex = 0; // recorded but not planted yet: land prep
@@ -262,7 +266,7 @@ function vayuma_fh_lifecycle(array $crop, string $today): array
         $harvestDate = (new DateTimeImmutable($plant))->modify('+' . $cycle . ' days')->format('Y-m-d');
     }
     $daysToHarvest = $harvestDate !== null ? vayuma_fh_day_diff($today, $harvestDate) : null;
-    $preharvest = !$isLivestock && $type === 'annual' && $daysToHarvest !== null && $daysToHarvest >= 0 && $daysToHarvest <= 21;
+    $preharvest = !$isLivestock && $type === 'annual' && $daysToHarvest !== null && $daysToHarvest >= 0 && ($daysToHarvest <= 21 || $index === 6);
 
     $topdressIn = null;
     $floweringIn = null;
@@ -277,10 +281,14 @@ function vayuma_fh_lifecycle(array $crop, string $today): array
         'index' => $index,
         'key' => $index !== null ? $stages[$index]['key'] : null,
         'label_key' => $index !== null ? $stages[$index]['label_key'] : null,
-        'next_key' => ($index !== null && $index < 6) ? $stages[$index + 1]['key'] : null,
-        'next_label_key' => ($index !== null && $index < 6) ? $stages[$index + 1]['label_key'] : null,
-        'pct' => $index !== null ? (int)round($index / 6 * 100) : 0,
+        'next_key' => ($index !== null && $index < 7) ? $stages[$index + 1]['key'] : null,
+        'next_label_key' => ($index !== null && $index < 7) ? $stages[$index + 1]['label_key'] : null,
+        'pct' => $index !== null ? (int)round($index / 7 * 100) : 0,
         'manual' => $manual,
+        'crop_name' => trim((string)($crop['crop_name'] ?? '')),
+        'acreage' => isset($crop['acreage']) && is_numeric($crop['acreage']) ? (float)$crop['acreage'] : null,
+        'target_qty' => isset($crop['target_yield']) && is_numeric($crop['target_yield']) ? (float)$crop['target_yield'] : null,
+        'target_unit' => trim((string)($crop['target_yield_unit'] ?? '')),
         'is_livestock' => $isLivestock,
         'type' => $type,
         'day' => $dayNum,
@@ -325,7 +333,7 @@ function vayuma_fh_render_lifecycle(array $lc, int $cropId, int $farmId, string 
     }
     $label = vayuma_fh_tr((string)$lc['label_key'], $lang);
     $dayBit = (isset($lc['day']) && is_int($lc['day']) && $lc['day'] > 0)
-        ? ' · ' . vayuma_fh_tr('fd_verdict_day', $lang, $lc['day']) : '';
+        ? ' · ' . vayuma_fh_tr('fd_lc_dap', $lang, $lc['day']) : '';
     $html = '<div class="fd-lc" data-fd-lifecycle>'
         . '<div class="fd-lc__head"><span class="fd-lc__label">' . $h(vayuma_fh_tr('fd_lc_current', $lang, $label)) . '</span>'
         . '<span class="tnum">' . $h($dayBit !== '' ? trim($dayBit, ' ·') : '') . '</span>'
@@ -334,8 +342,26 @@ function vayuma_fh_render_lifecycle(array $lc, int $cropId, int $farmId, string 
         . '<div class="fd-lc__bar" role="img" aria-label="' . $h($label . ' · ' . $lc['pct'] . '%') . '">' . $segs . '</div>';
     $countdown = vayuma_fh_countdown_text($lc, $lang);
     if ($countdown !== '') $html .= '<p class="fd-lc__count tnum">' . $h($countdown) . '</p>';
+    if (!empty($lc['harvest_date'])) {
+        $harvestLabel = function_exists('vayuma_fd_date_display')
+            ? vayuma_fd_date_display($lc['harvest_date'], $lang)
+            : (string)$lc['harvest_date'];
+        $html .= '<p class="fd-lc__window">' . $h(vayuma_fh_tr('fd_lc_harvest_window', $lang, $harvestLabel)) . '</p>';
+    }
     if (!empty($lc['preharvest']) && $cropId > 0) {
+        $preBits = [];
+        if (!empty($lc['crop_name'])) $preBits[] = (string)$lc['crop_name'];
+        if (isset($lc['acreage']) && is_numeric($lc['acreage']) && (float)$lc['acreage'] > 0) {
+            $preBits[] = rtrim(rtrim((string)(float)$lc['acreage'], '0'), '.') . ' ac';
+        }
+        if (isset($lc['days_to_harvest']) && is_int($lc['days_to_harvest']) && $lc['days_to_harvest'] >= 0) {
+            $preBits[] = vayuma_fh_tr('fd_lc_harvest_ready_in', $lang, $lc['days_to_harvest']);
+        }
+        if (isset($lc['target_qty']) && is_numeric($lc['target_qty']) && (float)$lc['target_qty'] > 0 && !empty($lc['target_unit'])) {
+            $preBits[] = 'Est. ' . rtrim(rtrim((string)(float)$lc['target_qty'], '0'), '.') . ' ' . (string)$lc['target_unit'];
+        }
         $html .= '<p class="fd-lc__pre"><strong>' . $h(vayuma_fh_tr('fd_lc_preharvest', $lang)) . '</strong> '
+            . ($preBits ? '<span>' . $h(implode(' · ', $preBits)) . '</span> ' : '')
             . '<a class="vy-text-cta" href="add_produce.php?crop=' . $cropId . '">' . $h(vayuma_fh_tr('fd_lc_prelist_cta', $lang)) . ' →</a></p>';
     }
     if ($cropId > 0 && ($lc['next_key'] ?? null) !== null) {
@@ -352,15 +378,80 @@ function vayuma_fh_render_lifecycle(array $lc, int $cropId, int $farmId, string 
 }
 
 /** Herd & flock line for livestock enterprises (no crop lifecycle). */
-function vayuma_fh_render_herd_line(array $crop, int $farmId, ?string $lang = null): string
+function vayuma_fh_render_herd_line(array $crop, int $farmId, ?string $lang = null, ?array $metrics = null): string
 {
     $h = 'vayuma_fh_h';
     $href = 'calendar.php#fc-add-h';
+    $fmtNum = static fn($v): string => rtrim(rtrim(number_format((float)$v, 1, '.', ''), '0'), '.');
+    $metricBits = '';
+    if (is_array($metrics)) {
+        $bits = [];
+        if (isset($metrics['milk_today']) && is_numeric($metrics['milk_today'])) {
+            $bits[] = vayuma_fh_tr('fd_herd_today_milk', $lang, $fmtNum($metrics['milk_today']));
+        }
+        if (isset($metrics['milk_avg7']) && is_numeric($metrics['milk_avg7'])) {
+            $bits[] = vayuma_fh_tr('fd_herd_avg_milk', $lang, $fmtNum($metrics['milk_avg7']));
+        }
+        if (isset($metrics['eggs_today']) && is_numeric($metrics['eggs_today'])) {
+            $bits[] = vayuma_fh_tr('fd_herd_today_eggs', $lang, (int)$metrics['eggs_today']);
+        }
+        if ($bits) $metricBits .= '<p class="fd-herd__metrics tnum">' . $h(implode(' · ', $bits)) . '</p>';
+        if (isset($metrics['feed_stock_days']) && is_numeric($metrics['feed_stock_days'])) {
+            $daysLeft = (int)$metrics['feed_stock_days'];
+            $metricBits .= '<p class="fd-herd__feed' . ($daysLeft <= 5 ? ' is-low' : '') . ' tnum">'
+                . $h(vayuma_fh_tr($daysLeft <= 5 ? 'fd_herd_feed_low' : 'fd_herd_feed_ok', $lang, $daysLeft)) . '</p>';
+        }
+    }
     return '<div class="fd-herd" data-fd-herd>'
         . '<p class="fd-herd__title">' . $h(vayuma_fh_tr('fd_ent_herd_title', $lang)) . '</p>'
         . '<p class="fd-herd__body">' . $h(vayuma_fh_tr('fd_ent_herd_body', $lang)) . '</p>'
-        . '<a class="vy-text-cta" href="' . $h($href) . '">' . $h(vayuma_fh_tr('fd_ent_herd_cta', $lang)) . ' →</a>'
+        . $metricBits
+        . '<div class="fd-herd__actions"><button type="button" class="va-btn va-btn--outline va-btn--sm" data-drawer="livestock">'
+        . $h(vayuma_fh_tr('fd_ent_herd_cta', $lang)) . '</button>'
+        . '<a class="vy-text-cta" href="' . $h($href) . '">' . $h(vayuma_fh_tr('fd_fh_open_calendar', $lang)) . ' →</a></div>'
         . '</div>';
+}
+
+/**
+ * Real livestock output metrics from livestock_daily_logs (best-effort):
+ * today's milk/eggs (EAT date), 7-day milk average, latest feed stock days.
+ * Returns all-null metrics when no logs exist — never invented figures.
+ */
+function vayuma_fh_livestock_metrics(mysqli $conn, int $userId, int $farmId): array
+{
+    $out = ['milk_today' => null, 'milk_avg7' => null, 'eggs_today' => null, 'feed_stock_days' => null, 'last_date' => null];
+    if ($userId < 1 || $farmId < 1) return $out;
+    try {
+        $eatToday = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
+        $from7 = (new DateTimeImmutable($eatToday))->modify('-7 days')->format('Y-m-d');
+        $stmt = $conn->prepare(
+            'SELECT log_date, milk_litres, eggs_count, feed_stock_days FROM livestock_daily_logs
+             WHERE user_id = ? AND farm_id = ? AND log_date >= ? AND log_date <= ?
+             ORDER BY log_date ASC'
+        );
+        if (!$stmt) return $out;
+        $stmt->bind_param('iiss', $userId, $farmId, $from7, $eatToday);
+        $stmt->execute();
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        if (!is_array($rows) || !$rows) return $out;
+        $milkValues = [];
+        foreach ($rows as $row) {
+            $out['last_date'] = (string)$row['log_date'];
+            if (isset($row['feed_stock_days']) && is_numeric($row['feed_stock_days'])) {
+                $out['feed_stock_days'] = (int)$row['feed_stock_days'];
+            }
+            if ((string)$row['log_date'] === $eatToday) {
+                if (isset($row['milk_litres']) && is_numeric($row['milk_litres'])) $out['milk_today'] = (float)$row['milk_litres'];
+                if (isset($row['eggs_count']) && is_numeric($row['eggs_count'])) $out['eggs_today'] = (int)$row['eggs_count'];
+            }
+            if (isset($row['milk_litres']) && is_numeric($row['milk_litres'])) $milkValues[] = (float)$row['milk_litres'];
+        }
+        if ($milkValues) $out['milk_avg7'] = round(array_sum($milkValues) / count($milkValues), 1);
+        return $out;
+    } catch (Throwable $e) {
+        return $out;
+    }
 }
 
 /* ------------------------------------------------- location verification */
@@ -382,11 +473,14 @@ function vayuma_fh_location_state(?array $loc): array
     $hasCounty = $county !== '' || !empty($loc['county_id']);
     $official = in_array($source, ['catalogue', 'gps'], true);
     $columnStatus = trim((string)($loc['verification_status'] ?? ''));
-    $verified = $columnStatus === 'verified'
+    $fieldVerified = $columnStatus === 'verified';
+    $verified = $fieldVerified
         || ($source === 'gps' && $hasGps)
         || ($source === 'catalogue' && $hasCounty && $hasWard);
     $missing = !$hasCounty && !$hasGps;
+    $state = $missing ? 'missing' : ($fieldVerified ? 'field_verified' : ($hasGps ? 'gps_pinned' : 'unverified'));
     return [
+        'state' => $state,
         'status' => $missing ? 'missing' : ($verified ? 'verified' : 'pending'),
         'has_gps' => $hasGps,
         'has_ward' => $hasWard,
@@ -419,22 +513,38 @@ function vayuma_fh_render_location_drawer(int $farmId, ?array $loc, ?string $lan
     if ($farmId < 1) return '';
     $h = 'vayuma_fh_h';
     $state = vayuma_fh_location_state($loc);
-    $statusKey = $state['status'] === 'verified' ? 'fd_loc_verified' : ($state['status'] === 'missing' ? 'fd_loc_missing' : 'fd_loc_pending');
+    $statusKey = ($state['state'] ?? '') === 'field_verified' ? 'fd_loc_field_verified'
+        : (($state['state'] ?? '') === 'gps_pinned' ? 'fd_loc_gps_pinned'
+        : ($state['state'] === 'missing' ? 'fd_loc_missing' : 'fd_loc_unverified'));
     $mark = static fn(bool $done): string => $done
         ? '<span class="fd-loc-drawer__mark is-done" aria-hidden="true">✓</span>'
         : '<span class="fd-loc-drawer__mark" aria-hidden="true">○</span>';
+    $regionLine = '';
+    if (!empty($state['county']) && function_exists('vayuma_county_centroid')) {
+        $centroid = vayuma_county_centroid($state['county']);
+        if (is_array($centroid) && !empty($centroid['region'])) {
+            $regionLine .= '<p>' . $h(vayuma_fh_tr('fd_loc_region', $lang)) . ': ' . $h((string)$centroid['region']) . '</p>';
+        }
+    }
+    if ($state['has_gps']) {
+        $regionLine .= '<p class="tnum">' . $h(vayuma_fh_tr('fd_loc_coords', $lang)) . ': '
+            . number_format((float)$state['lat'], 4, '.', '') . '°, ' . number_format((float)$state['lon'], 4, '.', '') . '°</p>';
+    }
     $html = '<details class="fd-loc-drawer" id="fd-loc-drawer">'
         . '<summary class="fd-loc-drawer__summary"><span class="fd-loc-drawer__status is-' . $state['status'] . '">' . $h(vayuma_fh_tr($statusKey, $lang)) . '</span>'
         . '<span class="fd-loc-drawer__hint">' . $h(vayuma_fh_tr('fd_loc_drawer_title', $lang)) . '</span></summary>'
         . '<div class="fd-loc-drawer__body">'
-        . '<p>' . $h(vayuma_fh_tr('fd_loc_drawer_body', $lang)) . '</p><ul>';
+        . '<p>' . $h(vayuma_fh_tr('fd_loc_drawer_body', $lang)) . '</p>' . $regionLine . '<ul>';
     $html .= '<li>' . $mark($state['has_gps']) . $h(vayuma_fh_tr('fd_loc_step_gps', $lang)) . '</li>';
     $html .= '<li>' . $mark($state['official'] && $state['has_ward']) . $h(vayuma_fh_tr('fd_loc_step_official', $lang)) . '</li>';
-    $html .= '<li>' . $mark($state['status'] === 'verified') . $h(vayuma_fh_tr('fd_loc_step_docs', $lang)) . '</li>';
+    $html .= '<li>' . $mark(($state['state'] ?? '') === 'field_verified') . $h(vayuma_fh_tr('fd_loc_step_docs', $lang)) . '</li>';
     $html .= '</ul>';
     if ($state['status'] !== 'verified') {
         $html .= '<a class="va-btn va-btn--primary va-btn--sm" href="farm_edit.php?id=' . $farmId . '#location">'
             . $h(vayuma_fh_tr('fd_loc_cta', $lang)) . ' →</a>';
+    } else {
+        $html .= '<a class="vy-text-cta" href="farm_edit.php?id=' . $farmId . '#location">'
+            . $h(vayuma_fh_tr('fd_loc_update_pin', $lang)) . ' →</a>';
     }
     return $html . '</div></details>';
 }
@@ -620,13 +730,20 @@ function vayuma_fh_render_community_preview(array $circles, array $posts, array 
             . ' <span class="tnum">(' . (int)($circle['member_count'] ?? 0) . ')</span></a></li>';
     }
     $html .= '</ul>';
+    $shownPosts = 0;
     foreach ($posts as $post) {
+        if ($shownPosts >= 3) break;
+        $shownPosts++;
         $pinned = !empty($post['is_pinned']);
+        $kind = (string)($post['kind'] ?? 'update');
+        $kindKey = 'fd_comm_kind_' . $kind;
+        $kindLabel = vayuma_fh_tr($kindKey, $lang);
+        if ($kindLabel === $kindKey) $kindLabel = ucfirst($kind);
         $html .= '<article class="fd-comm__post' . ($pinned ? ' is-pinned' : '') . '">'
+            . '<span class="fd-comm__kind is-' . $h($kind) . '">' . $h($kindLabel) . '</span>'
             . ($pinned ? '<span class="fd-comm__tag">' . $h(vayuma_fh_tr('fd_comm_pinned', $lang)) . '</span>' : '')
             . '<strong>' . $h(mb_substr((string)($post['title'] ?? ''), 0, 90)) . '</strong>'
             . '<span class="fd-comm__meta">' . $h((string)($post['circle_name'] ?? '')) . '</span></article>';
-        break; // preview shows the single most important (pinned-first) post
     }
     foreach ($groupBuys as $buy) {
         $html .= '<p class="fd-comm__buy"><span class="fd-comm__tag">' . $h(vayuma_fh_tr('fd_comm_groupbuy', $lang)) . '</span> '

@@ -23,7 +23,7 @@ if (!function_exists('vayuma_floating_nav')) {
         };
         $icon = static fn(string $name): string => '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . $h(preg_replace('/[^a-z0-9-]/', '', $name)) . '"/></svg>';
         $current = (string)strtok($current, '?');
-        $hasMore = !empty($nav['more']);
+        $hasMore = !empty($nav['more']) || !empty($nav['groups']);
 
         $out = '<nav class="m-nav vy-dock' . ($hasMore ? ' m-nav--six' : '') . '" aria-label="' . $h($tr('dock_primary', 'Primary')) . '">';
         foreach ((array)($nav['primary'] ?? []) as $text => $item) {
@@ -38,12 +38,26 @@ if (!function_exists('vayuma_floating_nav')) {
                 . '<div class="m-sheet--panel" role="region" aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">'
                 . '<div class="m-sheet--grab" aria-hidden="true"></div>'
                 . '<div class="m-sheet--head"><h3>' . $h($tr('dock_more_title', 'All services & tools')) . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'
-                . '<ul class="m-more-list">';
-            foreach ((array)$nav['more'] as $text => $item) {
-                [$href, $iconName] = $item;
-                $out .= '<li><a href="' . $h($href) . '">' . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a></li>';
+                . '<div class="m-more-groups">';
+            if (!empty($nav['groups']) && is_array($nav['groups'])) {
+                foreach ($nav['groups'] as $groupName => $groupItems) {
+                    if (!is_array($groupItems) || !$groupItems) continue;
+                    $out .= '<p class="m-more-group-title">' . $h($label((string)$groupName)) . '</p><ul class="m-more-list">';
+                    foreach ($groupItems as $text => $item) {
+                        [$href, $iconName] = $item;
+                        $out .= '<li><a href="' . $h($href) . '">' . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a></li>';
+                    }
+                    $out .= '</ul>';
+                }
+            } else {
+                $out .= '<ul class="m-more-list">';
+                foreach ((array)($nav['more'] ?? []) as $text => $item) {
+                    [$href, $iconName] = $item;
+                    $out .= '<li><a href="' . $h($href) . '">' . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a></li>';
+                }
+                $out .= '</ul>';
             }
-            $out .= '</ul></div></details>';
+            $out .= '</div></div></details>';
         }
         return $out . '</nav>';
     }

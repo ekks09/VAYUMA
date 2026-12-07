@@ -39,6 +39,7 @@ function vayuma_livewx_query(float $lat, float $lon): string
         'longitude' => round($lon, 4),
         'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
         'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m',
         'timezone' => 'auto',
         'forecast_days' => 3,
     ]);
@@ -263,6 +264,24 @@ function vayuma_livewx_fetch(float $lat, float $lon): ?array
     }
     if ($days === []) return null;
 
+    $hourlyRows = [];
+    $hourlyRaw = is_array($data['hourly'] ?? null) ? $data['hourly'] : [];
+    $hTimes = is_array($hourlyRaw['time'] ?? null) ? array_values($hourlyRaw['time']) : [];
+    $hTemp = is_array($hourlyRaw['temperature_2m'] ?? null) ? array_values($hourlyRaw['temperature_2m']) : [];
+    $hRain = is_array($hourlyRaw['precipitation_probability'] ?? null) ? array_values($hourlyRaw['precipitation_probability']) : [];
+    $hWind = is_array($hourlyRaw['wind_speed_10m'] ?? null) ? array_values($hourlyRaw['wind_speed_10m']) : [];
+    $hHum = is_array($hourlyRaw['relative_humidity_2m'] ?? null) ? array_values($hourlyRaw['relative_humidity_2m']) : [];
+    foreach (array_slice($hTimes, 0, 72) as $i => $timeStr) {
+        if (!is_string($timeStr) || $timeStr === '') continue;
+        $hourlyRows[] = [
+            'time' => $timeStr,
+            'temp' => vayuma_livewx_num($hTemp[$i] ?? null),
+            'rain_prob' => vayuma_livewx_num($hRain[$i] ?? null),
+            'wind' => vayuma_livewx_num($hWind[$i] ?? null),
+            'humidity' => vayuma_livewx_num($hHum[$i] ?? null),
+        ];
+    }
+
     $code = isset($current['weather_code']) && is_numeric($current['weather_code']) ? (int)$current['weather_code'] : null;
     $temp = vayuma_livewx_num($current['temperature_2m'] ?? null);
     // A live card without a temperature is not a live card: fail honestly.
@@ -276,6 +295,7 @@ function vayuma_livewx_fetch(float $lat, float $lon): ?array
         'observed_at' => is_string($current['time'] ?? null) ? (string)$current['time'] : null,
         'timezone' => is_string($data['timezone'] ?? null) && $data['timezone'] !== '' ? (string)$data['timezone'] : 'Africa/Nairobi',
         'daily' => $days,
+        'hourly' => $hourlyRows,
         'fetched_at' => gmdate('Y-m-d H:i:s'),
     ];
 }
@@ -327,6 +347,91 @@ function vayuma_livewx_spray_note(array $wx, ?string $lang = null): ?array
     }
     if (($verdict['tone'] ?? 'info') === 'info') return null;
     return ['tone' => (string)$verdict['tone'], 'line' => (string)$verdict['line']];
+}
+
+
+/**
+ * Deterministic hourly spray verdict (flagship spec):
+ *   GO      rain <20% next 4h, wind 3–15 km/h, temp 15–28°C
+ *   CAUTION wind 16–22 km/h or temp 29–32°C in the next 6h
+ *   HOLD    rain ≥30% within 3h, wind >22 km/h, or dead calm <2 km/h
+ * Returns null when no hourly rows exist (caller falls back to the
+ * daily-aggregate note). Tones map to existing td-preview__spray classes:
+ * good / caution / bad.
+ */
+function vayuma_livewx_spray_hourly(array $wx, ?string $lang = null): ?array
+{
+    $lang = function_exists('vayuma_td_lang') ? vayuma_td_lang($lang) : 'en';
+    $tr = static fn(string $key, ...$a): string => function_exists('vayuma_td_tr') ? vayuma_td_tr($key, $lang, ...$a) : $key;
+    $rows = is_array($wx['hourly'] ?? null) ? $wx['hourly'] : [];
+    if (!$rows) return null;
+    $tzName = is_string($wx['timezone'] ?? null) && $wx['timezone'] !== '' ? (string)$wx['timezone'] : 'Africa/Nairobi';
+    try {
+        $tz = new DateTimeZone($tzName);
+    } catch (Throwable $e) {
+        $tz = new DateTimeZone('Africa/Nairobi');
+    }
+    $now = new DateTimeImmutable('now', $tz);
+    $startIdx = null;
+    foreach ($rows as $i => $row) {
+        try {
+            $at = new DateTimeImmutable(str_replace('T', ' ', (string)($row['time'] ?? '')), $tz);
+        } catch (Throwable $e) {
+            continue;
+        }
+        if ($at >= $now->modify('-1 hour')) { $startIdx = $i; break; }
+    }
+    if ($startIdx === null) $startIdx = 0;
+    $next6 = array_slice($rows, $startIdx, 6);
+    if (!$next6) return null;
+    $rainNext6 = null; $windMax6 = null; $tempMax6 = null; $tempMin6 = null;
+    $rainHoldAt = null; $goUntil = null;
+    foreach ($next6 as $j => $row) {
+        $rain = isset($row['rain_prob']) && is_numeric($row['rain_prob']) ? (float)$row['rain_prob'] : null;
+        $wind = isset($row['wind']) && is_numeric($row['wind']) ? (float)$row['wind'] : null;
+        $temp = isset($row['temp']) && is_numeric($row['temp']) ? (float)$row['temp'] : null;
+        if ($rain !== null) $rainNext6 = $rainNext6 === null ? $rain : max($rainNext6, $rain);
+        if ($wind !== null) $windMax6 = $windMax6 === null ? $wind : max($windMax6, $wind);
+        if ($temp !== null) {
+            $tempMax6 = $tempMax6 === null ? $temp : max($tempMax6, $temp);
+            $tempMin6 = $tempMin6 === null ? $temp : min($tempMin6, $temp);
+        }
+        if ($rainHoldAt === null && $j < 3 && $rain !== null && $rain >= 30) {
+            $rainHoldAt = vayuma_livewx_hm((string)($row['time'] ?? ''), $tzName);
+        }
+        $goOk = ($rain === null || $rain < 20) && ($wind === null || ($wind >= 3 && $wind <= 15)) && ($temp === null || ($temp >= 15 && $temp <= 28));
+        if ($goUntil === null && !$goOk) {
+            $goUntil = vayuma_livewx_hm((string)($row['time'] ?? ''), $tzName);
+        }
+    }
+    $firstWind = isset($next6[0]['wind']) && is_numeric($next6[0]['wind']) ? (float)$next6[0]['wind'] : null;
+    $base = ['rain_next6' => $rainNext6, 'wind_max6' => $windMax6, 'temp_max6' => $tempMax6];
+    if ($rainHoldAt !== null && $rainHoldAt !== '') {
+        return $base + ['verdict' => 'HOLD', 'tone' => 'bad', 'line' => $tr('td_spray_hold_rain_at', $rainHoldAt)];
+    }
+    if ($windMax6 !== null && $windMax6 > 22) {
+        return $base + ['verdict' => 'HOLD', 'tone' => 'bad', 'line' => $tr('td_spray_hold_wind', (int)round($windMax6))];
+    }
+    if ($firstWind !== null && $firstWind < 2) {
+        return $base + ['verdict' => 'HOLD', 'tone' => 'bad', 'line' => $tr('td_spray_hold_calm')];
+    }
+    if (($windMax6 !== null && $windMax6 >= 16) || ($tempMax6 !== null && $tempMax6 >= 29 && $tempMax6 <= 32)) {
+        return $base + ['verdict' => 'CAUTION', 'tone' => 'caution', 'line' => $tr('td_spray_caution')];
+    }
+    $rain4 = null;
+    foreach (array_slice($next6, 0, 4) as $row) {
+        if (isset($row['rain_prob']) && is_numeric($row['rain_prob'])) {
+            $rain4 = $rain4 === null ? (float)$row['rain_prob'] : max($rain4, (float)$row['rain_prob']);
+        }
+    }
+    if (($rain4 === null || $rain4 < 20) && ($windMax6 === null || $windMax6 <= 15)
+        && ($tempMax6 === null || ($tempMax6 >= 15 && $tempMax6 <= 28))) {
+        $line = ($goUntil !== null && $goUntil !== '')
+            ? $tr('td_spray_go_until', $goUntil)
+            : $tr('td_spray_go');
+        return $base + ['verdict' => 'GO', 'tone' => 'good', 'line' => $line];
+    }
+    return $base + ['verdict' => 'CAUTION', 'tone' => 'caution', 'line' => $tr('td_spray_caution')];
 }
 
 /** "HH:MM" in the farm timezone from an Open-Meteo timestamp. */
@@ -412,7 +517,11 @@ function vayuma_livewx_render_card(?array $wx, array $coords, ?string $lang = nu
         . '<span class="td-stat-pill td-glass--soft">' . $icon('wind', 14) . '<span class="td-stat-pill__body"><small>' . $h($tr('td_wx_wind')) . '</small><b>' . $h($windStat) . '</b></span></span>'
         . '</div>';
 
-    $spray = vayuma_livewx_spray_note($wx, $lang);
+    $sprayHourly = vayuma_livewx_spray_hourly($wx, $lang);
+    $spray = $sprayHourly ?? vayuma_livewx_spray_note($wx, $lang);
+    if ($sprayHourly !== null && isset($sprayHourly['rain_next6']) && is_numeric($sprayHourly['rain_next6'])) {
+        $rainStat = $num($sprayHourly['rain_next6']) . '%';
+    }
     if (($options['spray'] ?? true) && $spray !== null && ($spray['line'] ?? '') !== '') {
         $html .= '<p class="td-preview__spray is-' . $h($spray['tone']) . '">' . $icon('spray', 15) . '<span>' . $h($spray['line']) . '</span></p>';
     }
