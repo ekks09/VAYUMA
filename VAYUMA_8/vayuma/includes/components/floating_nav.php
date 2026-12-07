@@ -3,7 +3,7 @@
  * VAYUMA — Floating bottom dock (mobile + tablet, hidden ≥1025px).
  *
  * A frosted-glass dock floating 14px from the screen edges and above the
- * home-indicator safe area. Five primary destinations plus a "More" bottom
+ * home-indicator safe area. Primary destinations plus a "More" bottom
  * sheet; the active route is an emerald pill. Icon-only on mobile: visible
  * text labels are hidden (.m-nav__label) so long words never wrap mid-word
  * at 360px; every slot carries a translated aria-label + title instead.
@@ -24,7 +24,37 @@ if (!function_exists('vayuma_floating_nav')) {
             if (function_exists('t')) { $v = t($key); if ($v !== $key) return $v; }
             return $english;
         };
-        $icon = static fn(string $name): string => '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261203#va-icon-' . $h(preg_replace('/[^a-z0-9-]/', '', $name)) . '"/></svg>';
+        $iconShapes = [
+            'dashboard' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/>',
+            'crops' => '<path d="M12 21v-9"/><path d="M12 14c-4.1 0-6.8-2.7-6.8-6.8 4.3 0 6.8 2.4 6.8 6.8Z"/><path d="M12 12c0-4.2 2.5-6.8 6.8-6.8 0 4.4-2.7 6.8-6.8 6.8Z"/>',
+            'marketplace' => '<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M9 20v-5h6v5"/>',
+            'globe' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
+            'plus-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+            'more' => '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+            'farm' => '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
+            'calendar-days' => '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01"/>',
+            'diseases' => '<path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M5.6 18.4l2.1-2.1M12 21v-3M18.4 18.4l-2.1-2.1M21 12h-3M18.4 5.6l-2.1 2.1"/><circle cx="12" cy="12" r="5"/>',
+            'ai' => '<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>',
+            'profile' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+            'orders' => '<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+            'subscription' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+            'soil' => '<path d="M3 7h18M5 12h14M7 17h10"/><path d="M4 4h16v16H4z"/>',
+            'agricultural-services' => '<path d="m14.7 6.3 3 3M5 19l8.8-8.8a4.2 4.2 0 0 0 5.6-5.6l-2.7 2.7-3-3L20 3.6a4.2 4.2 0 0 0-5.6 5.6L5 18.6z"/>',
+            'weather' => '<circle cx="17" cy="7" r="3"/><path d="M17 1v2M23 7h-2M5 19a4 4 0 1 1 .7-7.9A6 6 0 0 1 18 13h.5a3.5 3.5 0 1 1 0 7H5"/>',
+            'bell' => '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+            'target' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m14.8 9.2 5-5"/>',
+            'education' => '<path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H12v17H5.5A2.5 2.5 0 0 0 3 22z"/><path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H12v17h6.5a2.5 2.5 0 0 1 2.5 2z"/>',
+            'help' => '<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.6 1.3c-.9 1.2-2.2 1.4-2.2 3.2M12 17h.01"/>',
+            'transport' => '<path d="M3 6h11v12H3zM14 10h4l3 3v5h-7z"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="17.5" cy="18.5" r="1.5"/>',
+            'tag' => '<path d="M20 13 13 20l-9-9V4h7z"/><circle cx="8" cy="8" r="1"/>',
+        ];
+        $icon = static function (string $name) use ($h, $iconShapes): string {
+            if (isset($iconShapes[$name])) {
+                return '<svg class="va-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $iconShapes[$name] . '</svg>';
+            }
+            $safeName = preg_replace('/[^a-z0-9-]/', '', $name);
+            return '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261203#va-icon-' . $h($safeName) . '"/></svg>';
+        };
         $current = (string)strtok($current, '?');
         $hasMore = !empty($nav['more']) || !empty($nav['groups']);
 

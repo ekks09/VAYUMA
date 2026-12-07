@@ -28,14 +28,26 @@ test('farmer overview removes duplicate header actions and keeps a compact setup
   assert.ok(dash.indexOf('fd-setup-pin') < dash.indexOf('fd-zone-wx'), 'setup strip precedes weather');
 });
 
-test('today focus exposes a real pressed checkbox state and local persistence', () => {
+test('today focus saves completion through the secured calendar endpoint', () => {
   const dash = read('farmer_dashboard.php');
   const js = read('assets/js/farmer-focus.js');
-  assert.match(dash, /data-fd-focus-check/);
+  const endpoint = read('api/calendar_task.php');
+  assert.match(dash, /data-fd-task-complete/);
+  assert.match(dash, /data-activity-id=/);
   assert.match(dash, /aria-pressed="false"/);
   assert.match(js, /addEventListener\('click'/);
+  assert.match(js, /api\/calendar_task\.php/);
+  assert.match(js, /credentials: 'same-origin'/);
   assert.match(js, /setAttribute\('aria-pressed'/);
-  assert.match(js, /localStorage\.setItem/);
+  assert.doesNotMatch(js, /localStorage/);
+  assert.match(endpoint, /vayuma_csrf_valid\(\)/);
+  assert.match(endpoint, /a\.user_id=\?/);
+});
+
+test('mobile sidebar drawer remains available above the bottom dock', () => {
+  const css = read('assets/css/farmer-dashboard-redesign.css');
+  assert.doesNotMatch(css, /\.fd-bento-page \.va-sidebar\s*\{[^}]*display:\s*none/);
+  assert.match(css, /body\.va-sidebar-open \.m-nav\s*\{\s*visibility:\s*hidden;\s*pointer-events:\s*none;/);
 });
 
 test('redesign preserves EN/SW labels and mobile dock clearance', () => {

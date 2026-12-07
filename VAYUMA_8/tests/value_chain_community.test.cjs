@@ -131,19 +131,15 @@ test('community page: all roles may read; writes gated; filters, follow, comment
   assert.ok(page.includes('farmer-dashboard.css?v=17'), 'css v12');
 });
 
-test('dashboard priority stack: pulse (4) before location (5) before community (6)', () => {
+test('dashboard keeps commerce and community directly accessible outside the four-zone overview', () => {
   const php = read('farmer_dashboard.php');
-  const at = s => php.indexOf(s);
-  assert.ok(at('vayuma_fd_render_enterprises_bento(') < at('vayuma_fd_render_pulse('), 'enterprises before marketplace');
-  assert.ok(at('vayuma_fd_render_pulse(') < at('vayuma_fd_render_farm($selectedFarm'), 'marketplace before location');
-  assert.ok(at('vayuma_fd_render_farm($selectedFarm') < at('vayuma_fh_render_community_preview('), 'location before community');
-  assert.ok(at('id="dash-action-hub"') < at('vayuma_fd_render_enterprises_bento('), 'hub before enterprises');
-  assert.ok(at('vayuma_fd_render_setup($fdSetup') < at('id="dash-action-hub"'), 'setup first');
-  // Preview carries author role pills.
-  const fh = read('lib/farmer_hub_intelligence.php');
-  assert.ok(fh.includes('u.role AS author_role'), 'posts select author role');
-  assert.ok(fh.includes('fd-comm__role'), 'preview role pill');
-  assert.ok(fh.includes('vayuma_role_label'), 'pill uses canonical labels');
+  assert.ok(php.includes("'Marketplace' => 'market_connect.php'"), 'marketplace in sidebar');
+  assert.ok(php.includes("'Local Pulse' => 'farmer_community.php'"), 'community in sidebar');
+  const zones = ['fd-zone-wx', 'fd-zone-cash', 'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
+  assert.ok(zones.every((position, index) => position >= 0 && (index === 0 || position > zones[index - 1])),
+    'overview follows the four-zone order');
+  assert.doesNotMatch(php, /vayuma_fd_render_pulse\(|vayuma_fh_render_community_preview\(/,
+    'secondary feeds do not duplicate the main workflow');
 });
 
 test('community strings EN/SW parity for vc keys', () => {

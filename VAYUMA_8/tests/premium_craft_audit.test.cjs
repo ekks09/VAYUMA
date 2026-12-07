@@ -77,18 +77,19 @@ test('dock gaps closed on the three pages that lacked it', () => {
   }
 });
 
-test('dashboard: duplicate List header button + raw Add farm string removed', () => {
+test('dashboard: setup CTA and finance actions are localized and direct', () => {
   const dash = read('farmer_dashboard.php');
-  assert.ok(!dash.includes('fd_head_list'), 'header List duplicate gone (Zone 2 pill remains)');
-  assert.ok(!dash.includes('>+ Add farm<'), 'raw English Add farm string gone');
-  assert.ok(dash.includes("vayuma_fd_tr('fd_qa_add_farm'"), 'Add farm now localized');
-  assert.ok(dash.includes('fd-head-action'), 'Log header action preserved');
+  assert.ok(!dash.includes('fd_head_list'), 'no duplicate List header button');
+  assert.ok(!dash.includes('fd-head-action'), 'duplicate header action removed');
+  assert.ok(dash.includes('vayuma_fd_render_setup($fdSetup, $fdLang)'), 'setup CTA is localized');
+  assert.ok(dash.includes('fd-zone-cash__list'), 'produce listings remain one tap away');
 });
 
-test('dashboard: exactly one weather verdict render (no contradictions)', () => {
+test('dashboard: one weather bar replaces duplicate forecast and verdict cards', () => {
   const dash = read('farmer_dashboard.php');
-  const hits = dash.match(/'wx_verdict'\s*=>/g) || [];
-  assert.strictEqual(hits.length, 1, 'single wx_verdict payload assignment');
+  const bars = dash.match(/class="fd-zone-wx(?=<)/g) || [];
+  assert.strictEqual(bars.length, 1, 'one weather bar');
+  assert.doesNotMatch(dash, /wx_verdict|vayuma_aic_render\(/, 'no second weather verdict or advisory card');
 });
 
 test('KES standardized on farmer commerce; payment surfaces keep KSh', () => {

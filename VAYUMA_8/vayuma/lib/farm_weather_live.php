@@ -65,6 +65,66 @@ function vayuma_livewx_num($value): ?float
 }
 
 /**
+ * Adapt the shared WeatherService bundle to the compact dashboard-card shape.
+ *
+ * @param array<string, mixed> $bundle
+ * @return array<string, mixed>|null
+ */
+function vayuma_livewx_from_service_bundle(array $bundle): ?array
+{
+    if (empty($bundle['ok'])) return null;
+
+    $current = is_array($bundle['current'] ?? null) ? $bundle['current'] : [];
+    $dailyRows = is_array($bundle['daily_7d'] ?? null) ? $bundle['daily_7d'] : [];
+    $hourlyRows = is_array($bundle['hourly_24h'] ?? null) ? $bundle['hourly_24h'] : [];
+    $daily = [];
+    foreach (array_slice($dailyRows, 0, 3) as $row) {
+        if (!is_array($row)) continue;
+        $date = (string)($row['date'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) continue;
+        $daily[] = [
+            'date' => $date,
+            'tmax' => vayuma_livewx_num($row['temp_max_c'] ?? null),
+            'tmin' => vayuma_livewx_num($row['temp_min_c'] ?? null),
+            'rain_prob' => vayuma_livewx_num($row['rain_prob_pct'] ?? null),
+        ];
+    }
+
+    $hourly = [];
+    foreach (array_slice($hourlyRows, 0, 24) as $row) {
+        if (!is_array($row)) continue;
+        $hourly[] = [
+            'time' => (string)($row['time'] ?? ''),
+            'temp' => vayuma_livewx_num($row['temp_c'] ?? null),
+            'rain_prob' => vayuma_livewx_num($row['rain_prob_pct'] ?? null),
+            'wind' => vayuma_livewx_num($row['wind_kmh'] ?? null),
+            'humidity' => vayuma_livewx_num($row['humidity_pct'] ?? null),
+        ];
+    }
+
+    $code = is_numeric($current['weather_code'] ?? null)
+        ? (int)$current['weather_code']
+        : (is_numeric($dailyRows[0]['weather_code'] ?? null) ? (int)$dailyRows[0]['weather_code'] : null);
+    $temp = vayuma_livewx_num($current['temp_c'] ?? null);
+    if ($daily === [] || ($temp === null && $code === null)) return null;
+
+    return [
+        'temp' => $temp,
+        'humidity' => vayuma_livewx_num($current['humidity_pct'] ?? null),
+        'precip' => vayuma_livewx_num($current['precipitation_mm'] ?? null),
+        'code' => $code,
+        'wind' => vayuma_livewx_num($current['wind_kmh'] ?? null),
+        'observed_at' => is_string($current['observed_at'] ?? null) ? $current['observed_at'] : null,
+        'timezone' => is_string($bundle['timezone'] ?? null) && $bundle['timezone'] !== ''
+            ? $bundle['timezone'] : 'Africa/Nairobi',
+        'daily' => $daily,
+        'hourly' => $hourly,
+        'fetched_at' => (string)($bundle['fetched_at'] ?? ''),
+        'is_stale' => !empty($bundle['is_stale']),
+    ];
+}
+
+/**
  * Clean human label for the farm's saved place (PURE): the most specific
  * saved town first, then the county — never coordinates, never blank.
  * Returns e.g. "Kamau · Nyeri", "Nyeri County", or the farm name.

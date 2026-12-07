@@ -71,18 +71,19 @@ test('lifecycle stages, countdowns and server-side advance', () => {
   assert.match(lib, /vayuma_fh_render_herd_line\(/);
 });
 
-test('dashboard order: setup pinned under greeting, single Action Hub, no Row 2', () => {
+test('dashboard order: setup strip and four direct-access zones', () => {
   const php = read('farmer_dashboard.php');
   const greetAt = php.indexOf('vy-workspace-bar__title');
   const setupAt = php.indexOf('vayuma_fd_render_setup($fdSetup');
-  const hubAt = php.indexOf('id="dash-action-hub"');
+  const weatherAt = php.indexOf('class="fd-zone-wx');
+  const cashAt = php.indexOf('class="fd-zone-cash');
+  const focusAt = php.indexOf('class="vy-bento-card fd-zone-focus');
+  const cropAt = php.indexOf('class="vy-bento-card fd-zone-crop');
   assert.ok(greetAt !== -1 && setupAt > greetAt, 'setup below greeting');
-  assert.ok(hubAt > setupAt, 'hub after setup');
-  assert.doesNotMatch(php, /id="dash-actions"/);
-  assert.match(php, /vayuma_fh_render_action_summary\(/);
-  assert.match(php, /'today_open' => \$fdActionOpen/);
-  assert.match(php, /vayuma_fd_tr\('fd_actions_title'/);
-  assert.match(php, /'schedule_title' => vayuma_fd_tr\('fd_actions_title'/);
+  assert.ok(setupAt < weatherAt && weatherAt < cashAt && cashAt < focusAt && focusAt < cropAt,
+    'setup precedes the four zones in the required order');
+  assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-actions"|fd-zone-more/,
+    'no action hub or fold-away sections remain');
 });
 
 test('sidebar labels shortened and header pill unclipped', () => {
@@ -121,14 +122,13 @@ test('farm location UI: cascade + GPS + Leaflet pin post to farm_locations', () 
   assert.match(handler, /latitude=VALUES\(latitude\)/);
 });
 
-test('location verification drawer explains the unlock path', () => {
+test('farm edit explains location verification and weather links to setup', () => {
   const fh = read('lib/farmer_hub_intelligence.php');
   assert.match(fh, /function vayuma_fh_location_state\(/);
   assert.match(fh, /function vayuma_fh_render_location_drawer\(/);
   assert.match(fh, /fd_loc_step_docs/, 'title/lease/co-op officer step');
   const dash = read('farmer_dashboard.php');
-  assert.match(dash, /'location_html' => vayuma_fh_render_location_drawer\(/);
-  assert.match(dash, /'place_label' =>/);
+  assert.match(dash, /farm_setup\.php\?step=location/, 'weather bar links to farm setup');
   const edit = read('farm_edit.php');
   assert.match(edit, /extension officer verifies your title, lease or co-operative ID/);
 });
@@ -149,7 +149,7 @@ test('community page: circles, membership-gated posts, pinned advisories, group 
   assert.match(fh, /function vayuma_fh_ensure_circles\(/);
   assert.match(fh, /INSERT INTO farmer_circles/);
   const dash = read('farmer_dashboard.php');
-  assert.match(dash, /vayuma_fh_render_community_preview\(/);
+  assert.match(dash, /dashboard_sidebar\.php/);
   assert.match(dash, /'Local Pulse' => 'farmer_community\.php'/);
 });
 
@@ -166,8 +166,9 @@ test('marketplace: real price ticker, buyer matches, Offer Produce', () => {
   const lib = read('lib/farmer_dashboard.php');
   assert.match(lib, /\$extraHtml/, 'pulse carries ticker + matches');
   const dash = read('farmer_dashboard.php');
-  assert.match(dash, /vayuma_fh_render_price_ticker\(vayuma_fh_price_rows\(\$conn\)/);
-  assert.match(dash, /vayuma_fh_render_buyer_matches\(vayuma_fh_buyer_matches\(/);
+  assert.match(dash, /'Marketplace' => 'market_connect\.php'/,
+    'marketplace remains a direct sidebar destination, not a crowded dashboard preview');
+  assert.match(dash, /'List Produce' => 'add_produce\.php'/);
 });
 
 test('new dashboard strings have EN + SW parity', () => {

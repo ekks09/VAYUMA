@@ -98,11 +98,12 @@ test('Zone 2: finance actions expose record counts, cashflow formula and ledger 
   assert.ok(pulse.includes("array_key_exists('available', $summary)"), 'secondary cashflow view respects summary availability');
 });
 
-test('clutter cut: no Quick Field Actions bar, fold-away details, tailored cards moved', () => {
+test('direct-access overview removes accordions and duplicate action bars', () => {
   const php = dash();
   const comm = read('farmer_community.php');
   assert.doesNotMatch(php, /vayuma_fd_render_quick_bar\(\$farmId/, 'quick bar gone from Overview');
-  assert.ok((php.match(/fd-zone-more/g) || []).length >= 5, 'fold-away sections');
+  assert.doesNotMatch(php, /fd-zone-more|fd-zone-schedule|fd-zone-objectives/, 'accordion sections removed');
+  assert.ok(php.includes('fd-zone-focus') && php.includes('fd-zone-crop'), 'four primary zones remain');
   assert.ok(comm.includes('vayuma_fh_render_focus'), 'tailored cards on Community tab');
   assert.doesNotMatch(php, /fd_fh_focus_title/, 'no tailored strip on Overview');
 });

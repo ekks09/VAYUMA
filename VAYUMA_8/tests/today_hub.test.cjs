@@ -32,12 +32,17 @@ test('no forced GPS: geolocation only behind the opt-in button', () => {
   assert.match(js, /gpsBtn\.addEventListener\('click', function \(\) \{ useMyLocation\(null\); \}\);/);
   assert.equal((js.match(/useMyLocation\(/g) || []).length, 3, 'declaration + button + fallback link only');
   assert.match(js, /action: 'here'/, 'device location saves itself (no name, no Save)');
-  assert.doesNotMatch(read('farmer_dashboard.php').split('today_hub.php')[1].split('dash-farms')[0], /geolocation/);
+  const dashboard = read('farmer_dashboard.php');
+  assert.doesNotMatch(dashboard, /navigator\.geolocation|today-hub\.js/,
+    'the overview does not trigger geolocation or load the removed Today hub');
 });
 
-test('dashboard has one Weather & Spray Advisory block, after the header', () => {
+test('dashboard uses the compact cached weather bar instead of the old Today hub', () => {
   const dash = read('farmer_dashboard.php');
-  assert.ok(dash.indexOf('vayuma_td_render_hub(') > dash.indexOf('</header>'));
+  assert.ok(dash.indexOf('WeatherService.php') < dash.indexOf('class="fd-zone-wx'));
+  assert.ok(dash.indexOf('class="fd-zone-wx') < dash.indexOf('class="fd-zone-cash'));
+  assert.match(dash, /vayuma_livewx_from_service_bundle\(\$weatherBundle\)/);
+  assert.doesNotMatch(dash, /vayuma_td_render_hub\(/, 'the crowded Today hub is not duplicated on Overview');
   assert.doesNotMatch(dash, /m-weather--v2|Rain outlook, next three days|Use farm weather instead|Weather for planning/);
   assert.doesNotMatch(dash, /vayuma_aic_render\(/, 'no second "Free weather — live + 7 days" card');
 });
@@ -82,7 +87,8 @@ test('glassmorphic day widget: frosted cards, pills and day preview', () => {
   assert.match(js, /selectPreview\(a\.getAttribute\('data-td-date'\)\)/, 'strip days preview instead of opening the drawer');
   assert.match(js, /openCalendar\(b\.getAttribute\('data-td-open-cal'\)\)/, 'Calendar button still opens the drawer');
   const dash = read('farmer_dashboard.php');
-  assert.match(dash, /'today_open' => \$fdActionOpen/, 'dashboard feeds merged Action Hub open count');
+  assert.match(dash, /\$fdTl\['overdue'\]/, 'Focus prioritizes overdue farm tasks');
+  assert.match(dash, /fd-zone-week/, 'Focus keeps the compact day strip');
 });
 
 test('day preview dictionary has full EN/SW parity and honest spray copy', () => {

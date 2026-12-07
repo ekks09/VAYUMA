@@ -15,7 +15,7 @@
    2x2 cash grid, Today's Focus (week strip + first task + Ask AI), Active
    Farm Progress. Emerald is reserved for the weather bar, active day, List
    pill, farm lifecycle and the active dock icon. Secondary
-   sections fold into collapsed <details> below the zones.
+   secondary workflows remain in the sidebar and bottom navigation.
    ========================================================================== */
 .fd-greet-2line { overflow-wrap: anywhere; word-break: normal; }
 .fd-farm-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 0; min-width: 0; }
@@ -110,20 +110,6 @@
 @media (min-width: 600px) {
   .fd-farm-progress__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-.fd-zone-more { margin-top: 12px; min-width: 0; }
-.fd-zone-more__title {
-  display: flex; align-items: center; min-height: 44px; padding: 10px 14px;
-  border-radius: 12px; cursor: pointer; list-style: none;
-  background: var(--fd-raised, #18221D);
-  border: 1px solid var(--fd-edge, rgba(255, 255, 255, .08));
-  color: var(--fd-text-2, #9CAFA4); font-size: .875rem; font-weight: 700;
-  overflow-wrap: anywhere; word-break: normal;
-}
-.fd-zone-more__title::-webkit-details-marker { display: none; }
-.fd-zone-more__title::after { content: "\25BE"; margin-left: auto; flex: none; padding-left: 10px; }
-.fd-zone-more[open] > .fd-zone-more__title::after { content: "\25B4"; }
-.fd-zone-more__title:focus-visible { outline: 3px solid var(--fd-emerald, #10B981); outline-offset: 2px; }
 
 /* Overview clearance: the dock footprint + safe area (96px + inset). */
 .fd-bento-page .va-main--content, .fd-bento-page .va-page-main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
