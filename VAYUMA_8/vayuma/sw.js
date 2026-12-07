@@ -1,5 +1,5 @@
 /* Only the offline document and explicitly listed public files may be cached. */
-const CACHE = 'vayuma-public-v44';
+const CACHE = 'vayuma-public-v45';
 const ROOT = new URL('./', self.registration.scope);
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
@@ -103,6 +103,7 @@ const PUBLIC_FILES = new Map([
   ['assets/js/avatar-uploader.js', 'javascript'],
   ['assets/js/post-media.js', 'javascript'],
   ['assets/css/community-media.css', 'text/css'],
+  ['assets/css/storefront.css', 'text/css'],
   ['assets/css/farmer-dashboard.css', 'text/css'],
   ['assets/css/four-zone-overview.css', 'text/css'],
   ['assets/js/weather-intelligence.js', 'javascript'],

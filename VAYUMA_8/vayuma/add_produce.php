@@ -273,6 +273,30 @@ if ($prefillCropId > 0) {
 
                 </div>
 
+                <?php
+                /* Availability (migration 2026_12_listing_availability.sql):
+                   the select only renders once the column exists. */
+                $apHasAvail = false;
+                try {
+                    $apRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
+                    if ($apRes) { $apHasAvail = $apRes->num_rows > 0; $apRes->close(); }
+                } catch (Throwable $e) { $apHasAvail = false; }
+                if ($apHasAvail):
+                ?>
+                <div class="va-profile-form-group">
+
+                    <label for="availability">
+                        <?= htmlspecialchars(t('produce_availability'), ENT_QUOTES, 'UTF-8') ?>
+                    </label>
+
+                    <select id="availability" name="availability" class="va-input">
+                        <option value="ready"><?= htmlspecialchars(t('mkt_avail_ready'), ENT_QUOTES, 'UTF-8') ?></option>
+                        <option value="preharvest"><?= htmlspecialchars(t('mkt_avail_preharvest'), ENT_QUOTES, 'UTF-8') ?></option>
+                        <option value="bulk"><?= htmlspecialchars(t('mkt_avail_bulk'), ENT_QUOTES, 'UTF-8') ?></option>
+                    </select>
+
+                </div>
+                <?php endif; ?>
 
                 <div class="va-profile-form-group">
 
@@ -323,6 +347,7 @@ if ($prefillCropId > 0) {
                     <button type="button" class="produce-chip" data-chip-unit="kg"><?= htmlspecialchars(t('produce_unit_kg'), ENT_QUOTES, 'UTF-8') ?></button>
                     <button type="button" class="produce-chip" data-chip-unit="litres"><?= htmlspecialchars(t('produce_unit_litres'), ENT_QUOTES, 'UTF-8') ?></button>
                     <button type="button" class="produce-chip" data-chip-unit="trays"><?= htmlspecialchars(t('produce_unit_trays'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <button type="button" class="produce-chip" data-chip-unit="bunch"><?= htmlspecialchars(t('produce_unit_bunch'), ENT_QUOTES, 'UTF-8') ?></button>
                 </div>
 
                 </div>
@@ -333,7 +358,7 @@ if ($prefillCropId > 0) {
             <div class="va-profile-form-group">
 
                 <label for="price_per_unit">
-                    Expected Price per Unit (KSh)
+                    Expected Price per Unit (KES)
                 </label>
 
                 <input

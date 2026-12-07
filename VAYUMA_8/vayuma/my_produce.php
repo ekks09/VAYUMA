@@ -264,7 +264,7 @@ $result =
 
                 <strong>
 
-                    KSh
+                    KES
                     <?php echo number_format(
                         $row["price_per_unit"],
                         2
@@ -343,7 +343,7 @@ $result =
                     <input type="hidden" name="listing_id" value="<?= (int)$row['id'] ?>">
                     <input type="hidden" name="action" value="update">
                     <label class="listing-edit-label">Update quantity <input class="listing-edit-input" type="text" inputmode="decimal" name="quantity" placeholder="<?= htmlspecialchars(number_format((float)$row['quantity'], 2, '.', ''), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars((string)$row['unit'], ENT_QUOTES, 'UTF-8') ?>" maxlength="12"></label>
-                    <label class="listing-edit-label">Update price (KSh) <input class="listing-edit-input" type="text" inputmode="decimal" name="price_per_unit" placeholder="<?= htmlspecialchars(number_format((float)$row['price_per_unit'], 2, '.', ''), ENT_QUOTES, 'UTF-8') ?>" maxlength="12"></label>
+                    <label class="listing-edit-label">Update price (KES) <input class="listing-edit-input" type="text" inputmode="decimal" name="price_per_unit" placeholder="<?= htmlspecialchars(number_format((float)$row['price_per_unit'], 2, '.', ''), ENT_QUOTES, 'UTF-8') ?>" maxlength="12"></label>
                     <button type="submit" class="remove-button" data-busy-label="Saving listing…">Save changes</button>
                 </form>
                 <?php if ($mpStatus === 'available'): ?>

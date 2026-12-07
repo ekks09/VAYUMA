@@ -40,6 +40,33 @@ if ($result->num_rows === 0) {
 $produce = $result->fetch_assoc();
 $stmt->close();
 
+/** KES display: tabular, no forced decimals (storefront spec §4.1). */
+function vayuma_pd_kes($value): string {
+    $f = (float)$value;
+    return 'KES ' . number_format($f, $f === floor($f) ? 0 : 2);
+}
+
+/* Message Seller (storefront spec §4.1): role-contextual inquiry to the
+   listing owner through the community inquiry store (inbox threading
+   §5.3). CSRF + profile-setup gate mirror farmer_community.php. */
+$msgSellerNotice = (string)($_SESSION['msg_seller_notice'] ?? '');
+unset($_SESSION['msg_seller_notice']);
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['listing_action'] ?? '') === 'message_seller') {
+    require_once __DIR__ . '/lib/value_chain_community.php';
+    $sellerId = (int)($produce['farmer_id'] ?? 0);
+    $msgBody = trim((string)($_POST['message'] ?? ''));
+    if (!vayuma_csrf_valid() || $currentUserId < 1 || $sellerId < 1 || $sellerId === $currentUserId) {
+        $_SESSION['msg_seller_notice'] = 'error';
+    } elseif (!vayuma_vc_setup_complete($conn, $currentUserId)) {
+        $_SESSION['msg_seller_notice'] = 'gate';
+    } else {
+        $subject = 'Listing: ' . (string)($produce['produce_name'] ?? 'Produce');
+        $_SESSION['msg_seller_notice'] = vayuma_vc_send_inquiry($conn, $currentUserId, $sellerId, 0, $subject, $msgBody) ? 'sent' : 'error';
+    }
+    header('Location: produce_details.php?id=' . $produce_id . '#message-seller');
+    exit;
+}
+
 $navLinks = [
     'Dashboard' => $dashboardLink,
     'Marketplace' => 'market_connect.php',
@@ -47,6 +74,7 @@ $navLinks = [
 
 ?>
 
+<link rel="stylesheet" href="assets/css/storefront.css?v=1">
 <main class="va-page-main" id="va-main-content">
   <div class="va-container">
     <?php $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; ?>
@@ -128,7 +156,7 @@ $navLinks = [
           </div>
           <div>
             <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Price Per Unit</div>
-            <div class="va-font-semibold va-text-primary va-text-lg">KSh <?= number_format((float)$produce['price_per_unit'], 2) ?></div>
+            <div class="va-font-semibold va-text-primary va-text-lg"><?= h(vayuma_pd_kes($produce['price_per_unit'])) ?></div>
           </div>
           <div>
             <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Location</div>
@@ -207,6 +235,7 @@ $navLinks = [
         <div class="va-card va-card--p va-mb-6" style="background:#fffbeb;border-color:#fde3a7;">
           <h3 class="va-font-semibold va-text-warning va-mb-2">This is Your Listing</h3>
           <p class="va-text-muted va-text-sm">You cannot purchase your own produce listing. Manage it from My Produce.</p>
+          <a href="my_produce.php" class="va-btn va-btn--primary va-btn--sm" style="margin-top:10px;"><?= h(t('mkt_manage_listing')) ?></a>
         </div>
         <?php elseif ($currentUserId === 0): ?>
         <div class="va-card va-card--p va-mb-6" style="background:#f8fafc;border-color:#e2e8f0;">
@@ -218,6 +247,36 @@ $navLinks = [
         <div class="va-card va-card--p va-mb-6" style="background:#f8fafc;border-color:#e2e8f0;" role="status">
           <h3 class="va-font-semibold va-text-primary va-mb-2">Purchasing is unavailable for this account</h3>
           <p class="va-text-muted va-text-sm">Your current account role cannot submit produce requests.</p>
+        </div>
+        <?php endif; ?>
+
+        <?php if ($currentUserId > 0 && (int)($produce['farmer_id'] ?? 0) !== $currentUserId): ?>
+        <div class="va-card va-card--p va-mb-6" id="message-seller">
+          <h3 class="va-font-semibold va-text-primary va-mb-2"><?= h(t('msg_seller_title')) ?></h3>
+          <?php if ($msgSellerNotice === 'sent'): ?>
+            <p class="va-alert va-alert--success" role="status"><?= h(t('msg_seller_sent')) ?></p>
+          <?php elseif ($msgSellerNotice === 'gate'): ?>
+            <p class="va-alert" role="status"><?= h(t('msg_seller_gate')) ?></p>
+          <?php elseif ($msgSellerNotice === 'error'): ?>
+            <p class="va-alert va-alert--error" role="alert"><?= h(vayuma_lang_is_sw() ? 'Ujumbe huo haukutumwa. Tafadhali jaribu tena.' : 'That message could not be sent. Please try again.') ?></p>
+          <?php endif; ?>
+          <?php
+          require_once __DIR__ . '/lib/value_chain_community.php';
+          if (vayuma_vc_setup_complete($conn, $currentUserId)):
+          ?>
+          <form method="post" action="produce_details.php?id=<?= $produce_id ?>">
+            <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="listing_action" value="message_seller">
+            <div class="va-field">
+              <label class="va-field-label" for="seller-message"><?= h(t('msg_seller_title')) ?></label>
+              <textarea id="seller-message" name="message" rows="3" maxlength="2000" required class="va-input" placeholder="<?= h(t('msg_seller_ph')) ?>"></textarea>
+            </div>
+            <button type="submit" class="va-btn va-btn--primary va-btn--sm" style="margin-top:10px;"><?= h(t('msg_seller_send')) ?></button>
+          </form>
+          <?php else: ?>
+            <p class="va-text-muted va-text-sm"><?= h(t('msg_seller_gate')) ?></p>
+            <a href="profile.php" class="va-btn va-btn--outline va-btn--sm" style="margin-top:10px;"><?= h(t('msg_seller_title')) ?> →</a>
+          <?php endif; ?>
         </div>
         <?php endif; ?>
 
@@ -279,7 +338,7 @@ if (isset($relStmt)) {
     <div style="width:100%;height:140px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);">🌾</div>
     <?php endif; ?>
     <div class="va-font-semibold va-text-primary va-text-lg"><?= h($rel['produce_name']) ?></div>
-    <div class="va-text-muted va-text-sm"><?= h($rel['quantity'] ?? '1') ?> <?= h($rel['unit']) ?> · KSh <?= number_format((float)$rel['price_per_unit'], 2) ?>/<?= h($rel['unit']) ?></div>
+    <div class="va-text-muted va-text-sm"><?= h($rel['quantity'] ?? '1') ?> <?= h($rel['unit']) ?> · <?= h(vayuma_pd_kes($rel['price_per_unit'])) ?>/<?= h($rel['unit']) ?></div>
     <a href="produce_details.php?id=<?= (int)$rel['id'] ?>" class="va-btn va-btn--outline va-btn--sm va-w-full va-mt-3">View</a>
   </div>
   <?php endforeach; ?>

@@ -1,0 +1,18 @@
+/* =============================================================================
+   VAYUMA — Online storefront (dedicated stylesheet, premium spec §4).
+   Loaded after the base styles on market_connect.php + produce_details.php
+   only. Base tokens stay read-only (docs/ui_pwa_discipline.md); this file
+   references them and never redefines custom properties. Prices use
+   tabular-nums via the .tnum utility on the markup side.
+   ========================================================================== */
+
+.mkt-pill {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px;
+  border-radius: 999px; border: 1px solid rgba(16, 185, 129, .45);
+  background: rgba(16, 185, 129, .12); color: #065f46;
+  font-size: .72rem; font-weight: 700; overflow-wrap: anywhere;
+}
+.mkt-pill.is-owner { background: var(--accent-emerald, #10B981); border-color: transparent; color: #052e1b; }
+.mkt-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mkt-card__actions .va-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.mkt-seller-role { font-weight: 600; color: var(--va-text-secondary, #5b6b60); }
