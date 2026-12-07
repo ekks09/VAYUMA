@@ -30,6 +30,7 @@
     if (!e.target || !e.target.closest) return;
     var trigger = e.target.closest('[data-drawer]');
     if (trigger) {
+      if (!doc.getElementById('vy-drawer-' + trigger.getAttribute('data-drawer'))) return;
       e.preventDefault();
       open(trigger.getAttribute('data-drawer'));
       return;

@@ -29,7 +29,7 @@ test('grouped nav IA: farmer dock is Overview/Enterprises/Market + grouped More'
   const market = nav.indexOf("'Market' => ['market_connect.php'");
   assert.ok(overview !== -1 && enterprises > overview && market > enterprises, 'dock order');
   for (const g of ["'Farm' =>", "'Market & Finance' =>", "'Community & Advisory' =>"]) assert.ok(nav.includes(g), g);
-  for (const link of ["'Tasks' => ['calendar.php'", "'Ledger' => ['expenses.php'", "'Community' => ['farmer_community.php'", "'Gov Schemes' => ['schemes.php'"]) {
+  for (const link of ["'Tasks & Spray' => ['calendar.php'", "'Cashbook' => ['expenses.php'", "'Local Pulse' => ['farmer_community.php'", "'Gov Schemes' => ['schemes.php'"]) {
     assert.ok(nav.includes(link), link);
   }
   const dock = read('includes/components/floating_nav.php');
@@ -40,8 +40,8 @@ test('grouped nav IA: farmer dock is Overview/Enterprises/Market + grouped More'
 test('dashboard sidebar carries the flagship groups in EN/SW', () => {
   const php = read('farmer_dashboard.php');
   for (const label of ["'Overview' => 'farmer_dashboard.php'", "'Enterprises' => 'crops_enterprises.php'",
-    "'Tasks' => 'calendar.php'", "'Marketplace' => 'market_connect.php'", "'Ledger' => 'expenses.php'",
-    "'Community' => 'farmer_community.php'", "'Gov Schemes' => 'schemes.php'"]) {
+    "'Tasks & Spray' => 'calendar.php'", "'Marketplace' => 'market_connect.php'", "'Cashbook' => 'expenses.php'",
+    "'Local Pulse' => 'farmer_community.php'", "'Gov Schemes' => 'schemes.php'"]) {
     assert.ok(php.includes(label), label);
   }
   for (const sw of ['Muhtasari', 'Mazao na Mifugo', 'Kazi na Dawa', 'Leja ya Fedha', 'Taarifa za Karibu', 'Miradi ya Serikali']) {
@@ -152,5 +152,5 @@ test('dashboard rows: 65/35 + 50/50 flagship structure with livestock metrics', 
   assert.ok(php.includes('vy-bento-row--65-35'), 'Row 3 enterprises|objectives');
   assert.ok(php.includes('vy-bento-row--50-50'), 'Row 5 location|log');
   assert.ok(php.includes('fd-col-main') && php.includes('fd-col-side'), 'column wrappers');
-  assert.ok(php.includes('farmer-dashboard.css?v=12'), 'css v12');
+  assert.ok(php.includes('farmer-dashboard.css?v=13'), 'css v12');
 });

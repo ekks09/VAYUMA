@@ -502,6 +502,18 @@ function vayuma_livewx_render_card(?array $wx, array $coords, ?string $lang = nu
         ? $num($today['tmax'] ?? null) . '° / ' . $num($today['tmin'] ?? null) . '°' : '—';
     $observed = vayuma_livewx_hm($wx['observed_at'] ?? null, (string)($wx['timezone'] ?? 'Africa/Nairobi'));
     $meta = $observed !== '' ? $tr('td_live_updated', $observed) : $tr('td_live_badge_live');
+    // Freshness at a glance (master spec Tier 2): "Updated Xm ago" beats a
+    // bare clock time outdoors; older readings keep the clock form.
+    $obsRaw = trim((string)($wx['observed_at'] ?? ''));
+    if ($obsRaw !== '') {
+        try {
+            $obsTz = new DateTimeZone(((string)($wx['timezone'] ?? '') !== '') ? (string)$wx['timezone'] : 'Africa/Nairobi');
+            $obsDt = new DateTimeImmutable(str_replace('T', ' ', $obsRaw), $obsTz);
+            $mins = (int)floor(((new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->getTimestamp() - $obsDt->getTimestamp()) / 60);
+            if ($mins < 1) $meta = $tr('td_live_updated_now');
+            elseif ($mins < 180) $meta = $tr('td_live_updated_ago', $mins);
+        } catch (Throwable $e) { /* keep the clock-time meta */ }
+    }
 
     $html .= '<div class="vy-livewx__hero">'
         . '<span class="vy-livewx__icon">' . $icon($cond, 40) . '</span>'

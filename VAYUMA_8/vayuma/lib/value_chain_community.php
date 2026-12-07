@@ -484,14 +484,14 @@ if (!function_exists('vayuma_vc_render_member_card')) {
         if ($uid > 0 && $viewerId > 0 && $uid !== $viewerId) {
             $isFollowing = in_array($uid, $followingIds, true);
             $html .= '<div class="vc-member__actions">'
-                . '<form method="post" action="farmer_community.php">' . $csrfField
+                . '<form method="post" action="farmer_community.php" data-field-action="community_follow">' . $csrfField
                 . '<input type="hidden" name="comm_action" value="follow_toggle">'
                 . '<input type="hidden" name="target_user_id" value="' . $uid . '">'
-                . '<button type="submit" class="va-btn ' . ($isFollowing ? 'va-btn--outline' : 'va-btn--primary') . ' va-btn--sm">'
+                . '<button type="submit" data-vc-follow-toggle data-follow-alt="' . $h($isFollowing ? vayuma_vc_tr('fd_vc_follow', $lang) : vayuma_vc_tr('fd_vc_unfollow', $lang)) . '" class="va-btn ' . ($isFollowing ? 'va-btn--outline' : 'va-btn--primary') . ' va-btn--sm">'
                 . $h($isFollowing ? vayuma_vc_tr('fd_vc_unfollow', $lang) : vayuma_vc_tr('fd_vc_follow', $lang)) . '</button></form>';
             if ($setupComplete) {
                 $html .= '<details class="vc-inquiry"><summary class="va-btn va-btn--outline va-btn--sm">' . $h(vayuma_role_inquiry_cta($roleKey, $lang)) . '</summary>'
-                    . '<form method="post" action="farmer_community.php" class="comm-form">'
+                    . '<form method="post" action="farmer_community.php" class="comm-form" data-field-action="community_inquiry">'
                     . $csrfField
                     . '<input type="hidden" name="comm_action" value="inquiry">'
                     . '<input type="hidden" name="target_user_id" value="' . $uid . '">'

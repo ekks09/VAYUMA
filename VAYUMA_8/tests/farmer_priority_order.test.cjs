@@ -68,14 +68,14 @@ test('crops show stage plus days-since with an honest harvest line', () => {
   assert.ok(lang.includes(`'fd_bento_harvest_unset' => 'Tarehe ya mavuno haijawekwa'`));
 });
 
-test('pulse pairs expenses with recorded sales, listings and ledger links', () => {
+test('pulse pairs expenses with recorded sales, listings, List Produce + Record actions', () => {
   const lib = read('lib/farmer_dashboard.php');
   assert.ok(lib.includes('function vayuma_fd_render_pulse('));
   const end = lib.indexOf('function vayuma_fd_render_cashflow(');
   const body = lib.slice(lib.indexOf('function vayuma_fd_render_pulse('), end === -1 ? undefined : end);
-  for (const key of ['fd_pulse_expenses', 'fd_pulse_sales', 'fd_pulse_listings', 'fd_pulse_empty', 'fd_pulse_open', 'fd_pulse_market']) assert.ok(body.includes(key), key);
+  for (const key of ['fd_pulse_expenses', 'fd_pulse_sales', 'fd_pulse_listings', 'fd_pulse_empty', 'fd_pulse_list', 'fd_pulse_record']) assert.ok(body.includes(key), key);
   assert.ok(body.includes(`href="expenses.php"`));
-  assert.ok(body.includes(`href="my_produce.php"`));
+  assert.ok(body.includes(`href="add_produce.php"`));
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes(`require_once __DIR__ . '/lib/farm_expenses.php';`));
   assert.ok(php.includes('vayuma_expense_season_summary($conn, $userId, $farmId)'));
@@ -124,5 +124,5 @@ test('reorder styles stack safely and stay brace-balanced', () => {
   assert.ok(css.includes('.fd-cash__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;'));
   assert.ok(css.includes('.vy-ent-card__since { margin: 6px 0 0;'));
   assert.ok(balanced(css));
-  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=12'));
+  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=13'));
 });

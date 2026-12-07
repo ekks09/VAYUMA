@@ -366,7 +366,7 @@ function vayuma_fh_render_lifecycle(array $lc, int $cropId, int $farmId, string 
             . '<a class="vy-text-cta" href="add_produce.php?crop=' . $cropId . '">' . $h(vayuma_fh_tr('fd_lc_prelist_cta', $lang)) . ' →</a></p>';
     }
     if ($cropId > 0 && ($lc['next_key'] ?? null) !== null) {
-        $html .= '<form method="post" action="farmer_dashboard.php" class="fd-lc__advance">'
+        $html .= '<form method="post" action="farmer_dashboard.php" class="fd-lc__advance" data-field-action="advance_stage">'
             . '<input type="hidden" name="fd_action" value="advance_stage">'
             . '<input type="hidden" name="crop_id" value="' . $cropId . '">'
             . '<input type="hidden" name="farm_id" value="' . $farmId . '">'

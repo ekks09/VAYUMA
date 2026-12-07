@@ -1103,3 +1103,23 @@ html body .m-nav span { white-space: normal; overflow: visible; text-overflow: c
 /* Hairline discipline on flagship cards (1px, low-opacity edge). */
 .fd-setup, .fd-pulse, .fd-herd, .fd-lc { border-width: 1px; }
 .fd-comm__role { font-size: .6875rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--fd-edge, rgba(0,0,0,.18)); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+
+/* Master-spec slim setup strip: one calm row, hairline edge, no shadow
+   slab. The dismiss × keeps a 44px tap target without visual weight. */
+.fd-setup--strip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px 10px 16px; border-width: 1px; box-shadow: none; }
+.fd-setup--strip .fd-setup__main { flex: 1 1 240px; min-width: 0; }
+.fd-setup__title { font-size: .8125rem; font-weight: 800; letter-spacing: .02em; margin: 0; }
+.fd-setup__next { margin: 2px 0 0; font-size: .8125rem; color: var(--fd-muted, inherit); }
+.fd-setup__count { font-weight: 700; color: var(--fd-emerald, inherit); white-space: nowrap; }
+.fd-setup--strip .fd-setup__segs { flex: 0 0 84px; margin: 0; }
+.fd-setup__actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.fd-setup__dismiss { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--fd-muted, inherit); font-size: 22px; line-height: 1; cursor: pointer; }
+.fd-setup__dismiss:hover, .fd-setup__dismiss:focus-visible { background: var(--fd-sunken, rgba(127,127,127,.12)); color: var(--fd-text, inherit); }
+.fd-eat-date { margin: 2px 0 0; font-size: .8125rem; color: var(--fd-muted, inherit); }
+.fd-head-action { min-height: 44px; display: inline-flex; align-items: center; }
+.fd-tl__upcoming { margin-top: 10px; border-top: 1px solid var(--fd-edge, rgba(127,127,127,.18)); padding-top: 8px; }
+.fd-tl__upcoming-sum { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: .875rem; }
+.vc-role-chips { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.vc-role-chips::-webkit-scrollbar { display: none; }
+.vc-chip { scroll-snap-align: start; flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--fd-edge, rgba(127,127,127,.25)); font-size: .8125rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.vc-chip.is-active { background: var(--accent-primary, #10b981); border-color: transparent; color: #fff; }

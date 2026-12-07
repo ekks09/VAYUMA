@@ -69,16 +69,16 @@ $navGroups = [
     ],
     $fdNavSw ? 'Shamba' : 'Farm' => [
         $fdNavSw ? 'Mazao na Mifugo' : 'Enterprises' => 'crops_enterprises.php',
-        $fdNavSw ? 'Kazi na Dawa' : 'Tasks' => 'calendar.php',
+        $fdNavSw ? 'Kazi na Dawa' : 'Tasks & Spray' => 'calendar.php',
         $fdNavSw ? 'Afya ya Mazao' : 'Crop Health' => 'crop_health.php',
     ],
     $fdNavSw ? 'Soko na Fedha' : 'Market & Finance' => [
         $fdNavSw ? 'Soko' : 'Marketplace' => 'market_connect.php',
-        $fdNavSw ? 'Leja ya Fedha' : 'Ledger' => 'expenses.php',
+        $fdNavSw ? 'Leja ya Fedha' : 'Cashbook' => 'expenses.php',
         $fdNavSw ? 'Tangaza Mazao Sokoni' : 'List Produce' => 'add_produce.php',
     ],
     $fdNavSw ? 'Jamii na Ushauri' : 'Community & Advisory' => [
-        $fdNavSw ? 'Taarifa za Karibu' : 'Community' => 'farmer_community.php',
+        $fdNavSw ? 'Taarifa za Karibu' : 'Local Pulse' => 'farmer_community.php',
         $fdNavSw ? 'Miradi ya Serikali' : 'Gov Schemes' => 'schemes.php',
     ],
     $fdNavSw ? 'Akaunti na Zana' : 'Account & Tools' => [
@@ -424,7 +424,7 @@ try {
 } catch (Throwable $e) {
     error_log('VAYUMA farm setup card skipped: ' . get_class($e));
 }
-$fdSetupShown = !$dbFailed && $farms && !empty($fdSetup['open']);
+$fdSetupShown = !$dbFailed && !empty($fdSetup['open']);
 $vayumaChecklistOpen = ($vayumaActivation && !$vayumaActivation['all_done']) || $fdSetupShown;
 
 /* Sync trial reminders, deterministic evaluators & marketplace demand signals */
@@ -559,7 +559,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=5">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=5">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=12">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=13">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
@@ -575,6 +575,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
       <header class="vy-workspace-bar">
         <div class="vy-workspace-bar__left">
           <h1 class="vy-workspace-bar__title"><?= $h($heroGreeting) ?></h1>
+          <p class="fd-eat-date tnum"><?= $h($fdEatToday->format('D, d M Y')) ?> · EAT</p>
           <?php if (!$selectedFarm && $trustBadgeHtml !== ''): ?><?= $trustBadgeHtml ?><?php endif; ?>
         </div>
         <div class="vy-workspace-bar__right">
@@ -589,7 +590,9 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
             <noscript><button type="submit" class="va-btn va-btn--outline va-btn--sm">Switch</button></noscript>
           </form>
           <?php endif; ?>
-          <a class="va-btn va-btn--outline va-btn--sm" href="farm_setup.php?step=identity&intent=new">+ Add farm</a>
+          <a class="va-btn va-btn--primary va-btn--sm fd-head-action" href="calendar.php#fc-add-h" data-drawer="activity"><?= $h(vayuma_fd_tr('fd_head_log', $fdLang)) ?></a>
+          <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="add_produce.php"><?= $h(vayuma_fd_tr('fd_head_list', $fdLang)) ?></a>
+          <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="farm_setup.php?step=identity&intent=new">+ Add farm</a>
         </div>
       </header>
 
@@ -1064,6 +1067,8 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 <script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
+<script src="assets/js/fd-setup-strip.js?v=1" defer></script>
+<script src="assets/js/field-actions.js?v=1" defer></script>
 <?php $hideRecsFab = true; require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

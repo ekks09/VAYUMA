@@ -23,29 +23,32 @@ function vayuma_workspace_nav(string $role): array
 
     switch ($role) {
         case 'farmer':
-            /* Flagship IA: mobile dock = Overview / Enterprises / Market +
-               More drawer (4 slots). 'groups' drives the drawer headings
-               (and mirrors the dashboard sidebar grouping). */
+            /* Master-spec IA: mobile dock = Overview / Enterprises /
+               [+ Log centre FAB] / Market / Community + grouped More
+               drawer. 'groups' drives the drawer headings (and mirrors
+               the dashboard sidebar grouping). */
             return [
                 'primary' => [
                     'Overview' => ['farmer_dashboard.php', 'dashboard'],
                     'Enterprises' => ['crops_enterprises.php', 'crops'],
                     'Market' => ['market_connect.php', 'marketplace'],
+                    'Community' => ['farmer_community.php', 'globe'],
                 ],
+                'center' => ['+ Log', 'calendar.php#fc-add-h', 'activity'],
                 'groups' => [
                     'Farm' => [
                         'My Farms' => ['my_farms.php', 'farm'],
-                        'Tasks' => ['calendar.php', 'calendar-days'],
+                        'Tasks & Spray' => ['calendar.php', 'calendar-days'],
                         'Crop Health' => ['crop_health.php', 'diseases'],
                         'Intelligence' => ['intelligence.php', 'ai'],
                         'Profile' => ['profile.php', 'profile'],
                     ],
                     'Market & Finance' => [
-                        'Ledger' => ['expenses.php', 'orders'],
+                        'Cashbook' => ['expenses.php', 'orders'],
                         'List Produce' => ['add_produce.php', 'marketplace'],
                     ],
                     'Community & Advisory' => [
-                        'Community' => ['farmer_community.php', 'globe'],
+                        'Local Pulse' => ['farmer_community.php', 'globe'],
                         'Gov Schemes' => ['schemes.php', 'target'],
                     ],
                 ],

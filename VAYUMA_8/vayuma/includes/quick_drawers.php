@@ -194,7 +194,7 @@ function vayuma_quick_drawers_render(array $ctx): string
         if (!preg_match('/livestock|poultry|dairy|cattle|goat|sheep|pig|rabbit/', $ccat)) continue;
         $livestockOptions .= '<option value="' . $cid . '">' . $h($cname) . '</option>';
     }
-    $livestock = '<form method="post" action="farmer_dashboard.php" class="vy-drawer__form">'
+    $livestock = '<form data-field-action="log_livestock" method="post" action="farmer_dashboard.php" class="vy-drawer__form">'
         . $csrf
         . '<input type="hidden" name="fd_action" value="log_livestock">'
         . '<input type="hidden" name="farm_id" value="' . $farmId . '">'

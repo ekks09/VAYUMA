@@ -26,11 +26,24 @@ if (!function_exists('vayuma_floating_nav')) {
         $hasMore = !empty($nav['more']) || !empty($nav['groups']);
 
         $out = '<nav class="m-nav vy-dock' . ($hasMore ? ' m-nav--six' : '') . '" aria-label="' . $h($tr('dock_primary', 'Primary')) . '">';
+        $dockIndex = 0;
         foreach ((array)($nav['primary'] ?? []) as $text => $item) {
             [$href, $iconName] = $item;
             $active = $current !== '' && $current === (string)strtok((string)$href, '?');
             $out .= '<a href="' . $h($href) . '"' . ($active ? ' class="is-active" aria-current="page"' : '') . '>'
                 . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a>';
+            $dockIndex++;
+            // Elevated centre quick action (master spec Tier 0/2.3): the
+            // farmer dock's +Log opens the activity drawer where present
+            // and falls back to its href everywhere else.
+            if ($dockIndex === 2 && !empty($nav['center']) && is_array($nav['center'])) {
+                [$cLabel, $cHref, $cDrawer] = array_pad(array_values($nav['center']), 3, '');
+                $out .= '<a class="vy-dock__center" href="' . $h($cHref) . '"'
+                    . ($cDrawer !== '' ? ' data-drawer="' . $h($cDrawer) . '"' : '')
+                    . ' aria-label="' . $h($label((string)$cLabel)) . '">'
+                    . '<span class="vy-dock__center-fab" aria-hidden="true"></span>'
+                    . '<span>' . $h($label((string)$cLabel)) . '</span></a>';
+            }
         }
         if ($hasMore) {
             $out .= '<details class="m-sheet m-nav--more">'

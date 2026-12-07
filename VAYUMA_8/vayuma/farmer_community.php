@@ -351,7 +351,7 @@ $fdLang = vayuma_fd_lang($current_language ?? null);
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=12">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=13">
 <style>
   .comm-grid { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 900px) { .comm-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -465,6 +465,13 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div style="display:grid;gap:16px;min-width:0;">
           <section class="vy-bento-card comm-card" aria-labelledby="vc-feed-title">
             <h2 class="vy-card-title" id="vc-feed-title"><?= $h(vayuma_fd_tr('fd_vc_feed_title', $fdLang)) ?><?= $activeCircle ? ' · ' . $h($activeCircle['name']) : '' ?></h2>
+            <div class="vc-role-chips" role="group" aria-label="<?= $h(vayuma_fd_tr('fd_vc_filter_role', $fdLang)) ?>">
+              <?php $vcChipBase = ['scope' => $feedScope]; if ($feedCategory !== '') $vcChipBase['cat'] = $feedCategory; if ($activeCircleId > 0) $vcChipBase['circle'] = $activeCircleId; ?>
+              <a class="vc-chip<?= $feedRole === '' ? ' is-active' : '' ?>" href="farmer_community.php?<?= $h(http_build_query($vcChipBase)) ?>"><?= $h(vayuma_fd_tr('fd_vc_all_roles', $fdLang)) ?></a>
+              <?php foreach (vayuma_roles() as $chipRole => $chipDef): ?>
+              <a class="vc-chip<?= $feedRole === $chipRole ? ' is-active' : '' ?>" href="farmer_community.php?<?= $h(http_build_query($vcChipBase + ['role' => $chipRole])) ?>"><?= $h(vayuma_role_label($chipRole, $fdLang)) ?></a>
+              <?php endforeach; ?>
+            </div>
             <form method="get" action="farmer_community.php" class="vc-filters">
               <?php if ($activeCircleId > 0): ?><input type="hidden" name="circle" value="<?= $activeCircleId ?>"><?php endif; ?>
               <label><?= $h(vayuma_fd_tr('fd_vc_scope_local', $fdLang)) ?>
@@ -522,7 +529,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   <?php endforeach; ?>
                   <?php if ($vcSetupComplete): ?>
                   <details><summary class="vy-text-cta"><?= $h(vayuma_fd_tr('fd_vc_reply', $fdLang)) ?></summary>
-                    <form method="post" action="farmer_community.php" class="comm-comment-form"><?= vayuma_csrf_field() ?>
+                    <form method="post" action="farmer_community.php" class="comm-comment-form" data-field-action="community_comment"><?= vayuma_csrf_field() ?>
                       <input type="hidden" name="comm_action" value="comment">
                       <input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>">
                       <input type="hidden" name="parent_id" value="<?= (int)$comment['id'] ?>">
@@ -537,7 +544,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               </div>
               <?php endif; ?>
               <?php if ($vcSetupComplete): ?>
-              <form method="post" action="farmer_community.php" class="comm-comment-form"><?= vayuma_csrf_field() ?>
+              <form method="post" action="farmer_community.php" class="comm-comment-form" data-field-action="community_comment"><?= vayuma_csrf_field() ?>
                 <input type="hidden" name="comm_action" value="comment">
                 <input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>">
                 <input type="hidden" name="circle_id" value="<?= $activeCircleId ?>">
@@ -546,7 +553,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               </form>
               <?php if ((int)($post['user_id'] ?? 0) !== $userId && (int)($post['user_id'] ?? 0) > 0): ?>
               <details class="vc-inquiry"><summary class="vy-text-cta"><?= $h(vayuma_role_inquiry_cta((string)($post['author_role'] ?? ''), $fdLang)) ?></summary>
-                <form method="post" action="farmer_community.php" class="comm-form"><?= vayuma_csrf_field() ?>
+                <form method="post" action="farmer_community.php" class="comm-form" data-field-action="community_inquiry"><?= vayuma_csrf_field() ?>
                   <input type="hidden" name="comm_action" value="inquiry">
                   <input type="hidden" name="target_user_id" value="<?= (int)$post['user_id'] ?>">
                   <input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>">
@@ -678,5 +685,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
   </div>
 </main>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
+<script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
+<script src="assets/js/field-actions.js?v=1" defer></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

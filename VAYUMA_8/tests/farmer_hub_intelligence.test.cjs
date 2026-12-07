@@ -87,7 +87,7 @@ test('dashboard order: setup pinned under greeting, single Action Hub, no Row 2'
 
 test('sidebar labels shortened and header pill unclipped', () => {
   const php = read('farmer_dashboard.php');
-  for (const label of ["'Enterprises' => 'crops_enterprises.php'", "'Ledger' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Community' => 'farmer_community.php'", "'Tasks' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
+  for (const label of ["'Enterprises' => 'crops_enterprises.php'", "'Cashbook' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Local Pulse' => 'farmer_community.php'", "'Tasks & Spray' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
     assert.ok(php.includes(label), label);
   }
   assert.doesNotMatch(php, /'Crops & Enterprises' =>|'Expenses & Ledger' =>|'Government Schemes' =>/);
@@ -150,7 +150,7 @@ test('community page: circles, membership-gated posts, pinned advisories, group 
   assert.match(fh, /INSERT INTO farmer_circles/);
   const dash = read('farmer_dashboard.php');
   assert.match(dash, /vayuma_fh_render_community_preview\(/);
-  assert.match(dash, /'Community' => 'farmer_community\.php'/);
+  assert.match(dash, /'Local Pulse' => 'farmer_community\.php'/);
 });
 
 test('marketplace: real price ticker, buyer matches, Offer Produce', () => {
