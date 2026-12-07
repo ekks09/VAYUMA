@@ -217,6 +217,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             error_log('VAYUMA profile farm setup save failed.');
             $suFail('farm_enterprise', 'su-farm', t('su_err_save'), $bOld);
         }
+    } elseif ($actionSection === 'farm_enterprise') {
+        // Never route a farm-settings POST through the personal-profile saver
+        // when its sync schema is missing; that used to discard the farm form.
+        $suFail('farm_enterprise', 'su-farm', 'Farm settings are not ready yet. Complete or edit your farm in Farm setup, then try again.', (array)$_POST);
     } elseif ($actionSection === 'intelligence' && $syncReady) {
         /* ---- Section C: Intelligence & Daily To-Do Preferences (+ sync) ---- */
         $cOld = [];
@@ -473,6 +477,7 @@ $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family la
 <h1><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?></h1>
 <p><?= $h($isFarmer ? t('su_profile_lead') : 'Manage your personal details and profile photo.') ?></p>
 <?php if ($isFarmer): ?><p class="su-verify"><span class="su-badge<?= $suIsVerified ? ' is-verified' : '' ?>"><?= $h($suIsVerified ? t('su_verified') : t('su_pending')) ?></span></p><?php endif; ?>
+<?php if ($isFarmer && !$syncReady): ?><section class="vy-profile__card su-card" id="su-farm"><h2><?= $h(t('su_farm_title')) ?></h2><p class="vy-profile__message" role="status">Farm settings are available in the guided setup while dashboard sync is being prepared.</p><a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&amp;start=1">Open Farm setup</a></section><?php endif; ?>
 <?php if ($isFarmer && $syncReady): ?>
 <nav class="su-anchors" aria-label="<?= $h(t('su_profile_title')) ?>">
 <a href="#su-personal"><?= $h(t('su_anchor_personal')) ?></a>

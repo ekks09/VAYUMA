@@ -134,49 +134,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } elseif ($action === 'post' && $circleId > 0 && ($canPin || $isMember($circleId) || $vcSetupComplete)) {
             if (!$vcSetupComplete) { $commFlash('setup'); }
             else {
-            $category = trim((string)($_POST['category'] ?? ''));
-            if (!in_array($category, vayuma_vc_category_keys(), true)) $category = 'field_reports';
-            $kind = vayuma_vc_kind_for_category($category, $canPin);
-            $visibility = trim((string)($_POST['visibility'] ?? 'circle'));
-            if (!in_array($visibility, ['circle', 'county', 'nationwide'], true)) $visibility = 'circle';
-            if ($visibility === 'nationwide' && !$canNationwide) $visibility = 'county';
-            $title = mb_substr(trim((string)($_POST['title'] ?? '')), 0, 160);
+            $category = 'field_reports';
+            $kind = 'update';
+            $visibility = 'circle';
             $body = mb_substr(trim((string)($_POST['body'] ?? '')), 0, 2000);
-            $pinned = ($canPin && !empty($_POST['is_pinned'])) ? 1 : 0;
-            if ($title === '') throw new RuntimeException('title required');
-            // Optional structured trade card + attached photos (spec §3.2).
-            $tradeCommodity = mb_substr(trim((string)($_POST['trade_commodity'] ?? '')), 0, 120);
-            $tradeQuantity = mb_substr(trim((string)($_POST['trade_quantity'] ?? '')), 0, 80);
-            $tradeWindow = mb_substr(trim((string)($_POST['trade_window'] ?? '')), 0, 120);
-            $tradePriceRaw = trim((string)($_POST['trade_price'] ?? ''));
-            $tradePrice = ($tradePriceRaw !== '' && is_numeric($tradePriceRaw) && (float)$tradePriceRaw >= 0) ? (float)$tradePriceRaw : null;
-            $mediaIds = array_slice(array_values(array_filter(array_map('intval', (array)($_POST['media_ids'] ?? [])))), 0, 3);
+            $title = mb_substr($body !== '' ? $body : 'Photo update', 0, 160);
+            $pinned = 0;
+            $mediaIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['media_ids'] ?? [])), static fn($id) => $id > 0)));
+            if (!$mediaIds || count($mediaIds) > 3) throw new RuntimeException('Add 1 to 3 photos before posting.');
             // Posting joins the circle implicitly (setup-complete members).
             $joinStmt = $conn->prepare('INSERT IGNORE INTO farmer_circle_members (circle_id, user_id) VALUES (?,?)');
             if ($joinStmt) { $joinStmt->bind_param('ii', $circleId, $userId); $joinStmt->execute(); $joinStmt->close(); }
-            $stmt = null;
-            $tradePrepared = false;
-            if ($tradeCommodity !== '' || $tradeQuantity !== '' || $tradePrice !== null || $tradeWindow !== '') {
-                $stmt = $conn->prepare('INSERT INTO farmer_circle_posts (circle_id, user_id, kind, category, visibility, title, body, is_pinned, trade_commodity, trade_quantity, trade_price_kes, trade_window) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
-                $tradePrepared = (bool)$stmt;
-            }
-            if (!$stmt) {
-                $stmt = $conn->prepare('INSERT INTO farmer_circle_posts (circle_id, user_id, kind, category, visibility, title, body, is_pinned) VALUES (?,?,?,?,?,?,?,?)');
-            }
+            $stmt = $conn->prepare('INSERT INTO farmer_circle_posts (circle_id, user_id, kind, category, visibility, title, body, is_pinned) VALUES (?,?,?,?,?,?,?,?)');
             if (!$stmt) {
                 // Pre-migration fallback: legacy columns only.
                 $stmt = $conn->prepare('INSERT INTO farmer_circle_posts (circle_id, user_id, kind, title, body, is_pinned) VALUES (?,?,?,?,?,?)');
                 if (!$stmt) throw new RuntimeException('post unavailable');
-                $stmt->bind_param('iissii', $circleId, $userId, $kind, $title, $body, $pinned);
-            } elseif ($tradePrepared) {
-                $stmt->bind_param('iisssssi' . 'ssds', $circleId, $userId, $kind, $category, $visibility, $title, $body, $pinned, $tradeCommodity, $tradeQuantity, $tradePrice, $tradeWindow);
+                $stmt->bind_param('iisssi', $circleId, $userId, $kind, $title, $body, $pinned);
             } else {
                 $stmt->bind_param('iisssssi', $circleId, $userId, $kind, $category, $visibility, $title, $body, $pinned);
             }
             $stmt->execute();
             $newPostId = (int)$conn->insert_id;
             $stmt->close();
-            if ($newPostId > 0 && $mediaIds) vayuma_vc_attach_media($conn, $newPostId, $userId, $mediaIds);
+            if ($newPostId < 1 || vayuma_vc_attach_media($conn, $newPostId, $userId, $mediaIds) !== count($mediaIds)) {
+                if ($newPostId > 0) { $deletePost = $conn->prepare('DELETE FROM farmer_circle_posts WHERE id=? AND user_id=?'); if ($deletePost) { $deletePost->bind_param('ii', $newPostId, $userId); $deletePost->execute(); $deletePost->close(); } }
+                throw new RuntimeException('Photo upload expired. Please add the photos again.');
+            }
             $commFlash('saved');
             }
         } elseif ($action === 'follow_toggle') {
@@ -494,7 +478,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
 <link rel="stylesheet" href="assets/css/community-media.css?v=3">
-<link rel="stylesheet" href="assets/css/community-social.css?v=2">
+<link rel="stylesheet" href="assets/css/community-social.css?v=3">
 
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid" data-va-drawer-until="1023">
@@ -780,7 +764,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php if (($post['visibility'] ?? 'circle') === 'nationwide'): ?><span class="comm-tag"><?= $h(vayuma_fd_tr('fd_vc_vis_nationwide', $fdLang)) ?></span><?php endif; ?>
                 <time><?= $h((string)($post['created_at'] ?? '')) ?></time>
               </div>
-              <strong><?= $h($post['title']) ?></strong>
+              <?php $postHasPhoto = !empty($mediaByPost[(int)$post['id']] ?? []); if (!$postHasPhoto || trim((string)($post['body'] ?? '')) === ''): ?><strong><?= $h($post['title']) ?></strong><?php endif; ?>
               <?php if (trim((string)($post['body'] ?? '')) !== ''): ?><p><?= $h($post['body']) ?></p><?php endif; ?>
               <?php if (!empty($post['trade_commodity'])): ?>
               <p class="vc-trade"><strong><?= $h(vayuma_fd_tr('fd_vc_trade', $fdLang)) ?>:</strong> <?= $h((string)$post['trade_commodity']) ?><?php if (!empty($post['trade_quantity'])): ?> · <?= $h((string)$post['trade_quantity']) ?><?php endif; ?><?php if ((float)($post['trade_price_kes'] ?? 0) > 0): ?> · <span class="tnum">KES <?= $h(number_format((float)$post['trade_price_kes'], 0)) ?></span><?php endif; ?><?php if (!empty($post['trade_window'])): ?> · <?= $h((string)$post['trade_window']) ?><?php endif; ?></p>
@@ -936,43 +920,19 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
           <?php if ($vcSetupComplete && $composerCircleId > 0): ?>
           <section class="vy-bento-card comm-card" id="vc-composer" aria-label="Create a post">
-            <h2 class="vy-card-title"><?= $h(vayuma_fd_tr('fd_vc_create_post', $fdLang)) ?></h2>
-            <form method="post" action="farmer_community.php" class="comm-form">
+            <div class="vc-composer-head">
+              <?= vayuma_media_avatar_html($userId, $currentUserAvatar ?? null, (string)($currentUserName ?? 'Farmer'), $userId, 'vc-avatar vc-avatar--sm') ?>
+              <div><h2 class="vy-card-title"><?= $h(vayuma_fd_tr('fd_vc_create_post', $fdLang)) ?></h2><p>Share a photo with your farming community.</p></div>
+            </div>
+            <form method="post" action="farmer_community.php" class="comm-form vc-photo-composer">
               <?= vayuma_csrf_field() ?>
               <input type="hidden" name="comm_action" value="post">
               <input type="hidden" name="circle_id" value="<?= $composerCircleId ?>">
-              <div class="comm-row">
-                <label><?= $h(vayuma_fd_tr('fd_vc_category', $fdLang)) ?>
-                  <select name="category" class="vy-input vy-input--select">
-                    <?php foreach (vayuma_vc_categories($fdLang) as $catKey => $catLabel): ?>
-                    <option value="<?= $h($catKey) ?>"><?= $h($catLabel) ?></option>
-                    <?php endforeach; ?>
-                  </select>
-                </label>
-                <label><?= $h(vayuma_fd_tr('fd_vc_visibility', $fdLang)) ?>
-                  <select name="visibility" class="vy-input vy-input--select">
-                    <option value="circle"><?= $h(vayuma_fd_tr('fd_vc_vis_circle', $fdLang)) ?></option>
-                    <option value="county"><?= $h(vayuma_fd_tr('fd_vc_vis_county', $fdLang)) ?></option>
-                    <?php if ($canNationwide): ?><option value="nationwide"><?= $h(vayuma_fd_tr('fd_vc_vis_nationwide', $fdLang)) ?></option><?php endif; ?>
-                  </select>
-                </label>
-                <?php if ($canPin): ?>
-                <label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;"><input type="checkbox" name="is_pinned" value="1"> Pin advisory</label>
-                <?php endif; ?>
-              </div>
-              <label>Title<input type="text" name="title" maxlength="160" required class="vy-input" placeholder="e.g. Fall armyworm seen in maize at Ruiru"></label>
-              <label>Details<textarea name="body" rows="4" maxlength="2000" class="vy-input" placeholder="What did you observe? Which ward, which crop stage, what did you do?"></textarea></label>
-              <label>Photos (up to 3, optional)<input type="file" name="media_files[]" accept="image/jpeg,image/png,image/webp" multiple data-post-media-input></label>
+              <label class="vc-caption-label"><span class="sr-only">Caption (optional)</span><textarea name="body" rows="2" maxlength="2000" class="vy-input" placeholder="Write a caption… (optional)"></textarea></label>
+              <label class="vc-photo-picker"><span aria-hidden="true">＋</span><strong>Add photos</strong><small>Choose up to 3 images</small><input type="file" name="media_files[]" accept="image/jpeg,image/png,image/webp" multiple data-post-media-input></label>
               <div class="vc-media-previews" data-post-media-previews></div>
-              <details class="vc-trade-form"><summary><?= $h(vayuma_fd_tr('fd_vc_trade', $fdLang)) ?> (optional)</summary>
-                <div class="comm-row">
-                  <label>Commodity<input type="text" name="trade_commodity" maxlength="120" class="vy-input" placeholder="e.g. Grade 1 tomatoes"></label>
-                  <label>Quantity<input type="text" name="trade_quantity" maxlength="80" class="vy-input" placeholder="e.g. 40 crates"></label>
-                  <label>Price (KES)<input type="text" name="trade_price" inputmode="decimal" class="vy-input" placeholder="e.g. 3200"></label>
-                  <label>Available<input type="text" name="trade_window" maxlength="120" class="vy-input" placeholder="e.g. From 20 Dec · 2 weeks"></label>
-                </div>
-              </details>
-              <div><button type="submit" class="va-btn va-btn--primary va-btn--sm">Post to circle</button></div>
+              <p class="vc-photo-error" data-photo-error role="status" aria-live="polite"></p>
+              <div class="vc-composer-foot"><span>Images only · shared with this circle</span><button type="submit" class="va-btn va-btn--primary va-btn--sm" data-photo-submit>Share photo</button></div>
             </form>
           </section>
           <?php endif; ?>

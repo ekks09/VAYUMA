@@ -76,6 +76,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                     <div class="ld-hero-ctas">
                         <a class="ld-btn ld-btn--primary ld-btn--lg" href="login.php">Get Started</a>
                         <a class="ld-btn ld-btn--outline ld-btn--lg" href="#solutions">Explore</a>
+                        <button class="ld-btn ld-btn--install" type="button" data-pwa-install aria-label="Install VAYUMA TRIX app"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg><span>Install app</span></button>
                     </div>
                 </div>
                 <div class="ld-hero-media">

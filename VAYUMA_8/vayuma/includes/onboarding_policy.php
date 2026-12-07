@@ -67,9 +67,9 @@ function vayuma_onboarding_validate(array $input, array $counties, bool $farmerI
     $unit = $get('farm_size_unit');
     $language = $get('preferred_language');
     $role = $get('role');
-    $farmerId = $get('farmer_id');
     $location = $get('farmer_location');
     require_once __DIR__ . '/farmer_identity.php';
+    $farmerId = vayuma_farmer_id_normalize($get('farmer_id'));
     require_once __DIR__ . '/role_routes.php';
     if ($name === '' || mb_strlen($name, 'UTF-8') > 100 || mb_strlen($name, 'UTF-8') < 2) return [null, 'Enter a full name of 2 to 100 characters.'];
     if ($phone === null) return [null, 'Enter a valid phone number.'];

@@ -23,7 +23,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     elseif (!vayuma_csrf_valid()) { http_response_code(403); $error = 'Your session expired. Refresh and try again.'; }
     elseif ($action === 'claim_account') {
         $phoneValue = is_string($_POST['phone'] ?? null) ? trim($_POST['phone']) : '';
-        $farmerId = is_string($_POST['farmer_id'] ?? null) ? trim($_POST['farmer_id']) : '';
+        $farmerId = is_string($_POST['farmer_id'] ?? null) ? vayuma_farmer_id_normalize(trim($_POST['farmer_id'])) : '';
         $emailValue = is_string($_POST['email'] ?? null) ? strtolower(trim($_POST['email'])) : '';
         $claimPassword = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
         $confirm = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
@@ -158,7 +158,7 @@ $tr = static fn($en,$kiswahili) => $sw ? $kiswahili : $en;
       <input type="hidden" name="action" value="claim_account">
       <div class="onboard-grid">
         <label><?= $h($tr('Phone number','Nambari ya simu')) ?><input type="tel" id="claim-phone" name="phone" inputmode="tel" autocomplete="tel" required value="<?= $h($phoneValue) ?>"></label>
-        <label><?= $h($tr('National ID number','Nambari ya kitambulisho')) ?><input type="text" name="farmer_id" inputmode="numeric" pattern="[0-9]{5,20}" minlength="5" maxlength="20" autocomplete="off" required></label>
+        <label><?= $h($tr('National ID number','Nambari ya kitambulisho')) ?><input type="text" name="farmer_id" inputmode="numeric" minlength="5" maxlength="30" autocomplete="off" required><small>Spaces and dashes are okay.</small></label>
         <label><?= $h($tr('Email address for sign-in','Barua pepe ya kuingia')) ?><input type="email" name="email" maxlength="100" autocomplete="email" required value="<?= $h($emailValue) ?>"></label>
         <label><?= $h($tr('Choose password','Chagua nenosiri')) ?><input type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
         <label><?= $h($tr('Confirm password','Thibitisha nenosiri')) ?><input type="password" name="confirm_password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
