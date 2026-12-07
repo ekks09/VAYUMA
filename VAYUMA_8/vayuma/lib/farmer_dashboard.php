@@ -130,7 +130,8 @@ function vayuma_fd_render_farm(array $farm, array $opts = [], ?string $lang = nu
     if ($id < 1) return '';
     $notSet = vayuma_fd_tr('fd_farm_not_set', $lang);
     $name = vayuma_display_label((string)($farm['farm_name'] ?? ''), vayuma_fd_tr('fd_qa_my_farms', $lang));
-    $place = vayuma_display_label((string)($farm['county_name'] ?? ''), vayuma_display_label((string)($farm['village'] ?? ''), $notSet));
+    $place = trim((string)($opts['place_label'] ?? ''));
+    if ($place === '') $place = vayuma_display_label((string)($farm['county_name'] ?? ''), vayuma_display_label((string)($farm['village'] ?? ''), $notSet));
     $manual = ($farm['location_source'] ?? '') === 'manual' && $place !== $notSet;
     $size = $notSet;
     if (isset($farm['farm_size']) && $farm['farm_size'] !== '' && is_numeric($farm['farm_size']) && (float)$farm['farm_size'] > 0) {
@@ -162,6 +163,7 @@ function vayuma_fd_render_farm(array $farm, array $opts = [], ?string $lang = nu
         . '<div class="fd-spec__cell"><dt>' . $h(vayuma_fd_tr('fd_farm_enterprises', $lang)) . '</dt><dd class="fd-wrap"><span class="tnum">' . $h(vayuma_fd_tr('fd_farm_ent_n', $lang, $count)) . '</span>'
         . ($main !== '' ? '<span class="fd-spec__sub">' . $h(vayuma_fd_tr('fd_farm_main', $lang, mb_substr($main, 0, 60))) . '</span>' : '') . '</dd></div>'
         . '</dl>';
+    $html .= (string)($opts['location_html'] ?? '');
     if (!isset($taken[vayuma_fd_href_key('crops_enterprises.php?farm_id=' . $id)])) {
         $html .= '<div class="fd-card__actions"><a class="va-btn va-btn--outline va-btn--sm" href="crops_enterprises.php?farm_id=' . $id . '">' . $h(vayuma_fd_tr('fd_setup_cta_crops', $lang)) . '</a></div>';
     }
@@ -651,7 +653,7 @@ function vayuma_fd_render_schedule_body(array $tl, string $planHtml = '', ?strin
  * Active Crops & Enterprises Bento card (Row 3 Left, 7 cols).
  * Pure function — receives pre-fetched $crops array and optional stage map.
  */
-function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $stageMap = [], ?string $lang = null, array $seasonMap = []): string
+function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $stageMap = [], ?string $lang = null, array $seasonMap = [], string $extraHtml = '', ?string $today = null): string
 {
     $h = 'vayuma_fd_h';
     $manageHref = 'crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId : '');
@@ -682,6 +684,18 @@ function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $st
         $harvestLine = (!$isLivestock && $plantDate !== '')
             ? '<p class="vy-ent-card__harvest"><a class="vy-ent-card__link" href="' . $h($manageHref) . '">' . $h(vayuma_fd_tr('fd_bento_harvest_unset', $lang)) . ' →</a></p>'
             : '';
+        /* Lifecycle stage bar (land prep -> post-harvest) with manual
+           advance + countdowns; livestock gets herd prompts instead. */
+        $lcHtml = '';
+        $hasLc = false;
+        if (function_exists('vayuma_fh_is_livestock') && vayuma_fh_is_livestock($crop)) {
+            $lcHtml = function_exists('vayuma_fh_render_herd_line') ? vayuma_fh_render_herd_line($crop, $farmId, $lang) : '';
+            $hasLc = $lcHtml !== '';
+        } elseif (function_exists('vayuma_fh_lifecycle') && function_exists('vayuma_fh_render_lifecycle')) {
+            $fdCsrf = isset($_SESSION['vayuma_csrf_token']) && is_string($_SESSION['vayuma_csrf_token']) ? $_SESSION['vayuma_csrf_token'] : '';
+            $lcHtml = vayuma_fh_render_lifecycle(vayuma_fh_lifecycle($crop, $today ?? date('Y-m-d')), $cid, $farmId, $fdCsrf, $lang);
+            $hasLc = $lcHtml !== '';
+        }
         /* Season progress: 3-segment stage bar (Planted -> Growing ->
            Harvest) plus harvested-vs-target from the farmer's own records. */
         $season = $seasonMap[$cid] ?? [];
@@ -690,7 +704,7 @@ function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $st
         $agroLabel = (string)($season['label'] ?? '');
         $segFill = in_array($agroKey, ['maturity', 'harvest'], true) ? 3 : (in_array($agroKey, ['vegetative', 'flowering', 'fruiting', 'established'], true) ? 2 : ($agroKey === 'establishment' ? 1 : 0));
         $seasonHtml = '<div class="vy-ent-card__season">';
-        if ($segFill > 0 && !$isLivestock) {
+        if ($segFill > 0 && !$isLivestock && !$hasLc) {
             $segName = $segFill >= 3 ? vayuma_fd_tr('fd_ent_stage_3', $lang) : ($segFill === 2 ? vayuma_fd_tr('fd_ent_stage_2', $lang) : vayuma_fd_tr('fd_ent_stage_1', $lang));
             $segs = '';
             for ($fdSeg = 1; $fdSeg <= 3; $fdSeg++) $segs .= '<span class="' . ($fdSeg <= $segFill ? 'is-on' : '') . '"></span>';
@@ -720,9 +734,16 @@ function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $st
         }
         $html .= '</div>';
 
-        if ($stage && !empty($stage['label'])) {
+        if ($stage && !empty($stage['label']) && !$hasLc) {
             $html .= '<div class="vy-ent-card__status is-active"><span class="vy-dot vy-dot--emerald" aria-hidden="true"></span><span>' . $h((string)$stage['label']) . '</span></div>';
             if (!empty($stage['note'])) {
+                $html .= '<p class="vy-ent-card__since">' . $h((string)$stage['note']) . '</p>';
+            }
+            $html .= $harvestLine;
+            $actionHref = $scoutHref;
+            $actionText = vayuma_fd_tr('fd_bento_log_scouting', $lang);
+        } elseif ($hasLc) {
+            if ($stage && !empty($stage['note'])) {
                 $html .= '<p class="vy-ent-card__since">' . $h((string)$stage['note']) . '</p>';
             }
             $html .= $harvestLine;
@@ -743,10 +764,10 @@ function vayuma_fd_render_enterprises_bento(int $farmId, array $crops, array $st
             $actionText = vayuma_fd_tr('fd_bento_set_date', $lang);
         }
 
-        $html .= $seasonHtml . '<div class="vy-ent-card__foot"><a class="vy-ent-card__link" href="' . $h($actionHref) . '">' . $h($actionText) . ' →</a></div>'
+        $html .= $seasonHtml . $lcHtml . '<div class="vy-ent-card__foot"><a class="vy-ent-card__link" href="' . $h($actionHref) . '">' . $h($actionText) . ' →</a></div>'
             . '</article>';
     }
-    $html .= '</div></section>';
+    $html .= '</div>' . $extraHtml . '</section>';
     return $html;
 }
 
@@ -817,7 +838,7 @@ function vayuma_fd_render_field_verdict(?array $wx, ?array $crop, ?string $stage
  * expenses, recorded sales, active listings — with links out to the
  * ledger and the marketplace. Null inputs render '—', never fake zeros.
  */
-function vayuma_fd_render_pulse(?array $summary, $listings, ?string $lang = null): string
+function vayuma_fd_render_pulse(?array $summary, $listings, ?string $lang = null, string $extraHtml = ''): string
 {
     $h = 'vayuma_fd_h';
     $known = is_array($summary);
@@ -837,6 +858,7 @@ function vayuma_fd_render_pulse(?array $summary, $listings, ?string $lang = null
         . '</dl>'
         . '<div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="expenses.php">' . $h(vayuma_fd_tr('fd_pulse_open', $lang)) . '</a>'
         . '<a class="vy-text-cta" href="my_produce.php">' . $h(vayuma_fd_tr('fd_pulse_market', $lang)) . '</a></div>'
+        . $extraHtml
         . '</section>';
     return $html;
 }

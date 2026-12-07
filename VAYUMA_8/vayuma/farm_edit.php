@@ -50,6 +50,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     <link rel="stylesheet" href="frontend/css/components.css">
     <link rel="stylesheet" href="frontend/css/farm-setup.css?v=2">
     <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=2">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body class="fs-body">
 <main class="fs-page">
@@ -109,6 +110,7 @@ $countiesStatic = vayuma_kenya_counties_static();
             </div>
 
             <h2 id="location" class="fs-section-title" style="margin-top:22px;">Location</h2>
+            <p class="fs-note">Verified farms get exact micro-climate weather and appear in county buyer matching. Verification unlocks when you pin the farm GPS and choose county, sub-county and ward from the official list — or when a ward extension officer verifies your title, lease or co-operative ID.</p>
             <input type="hidden" name="location_mode" id="location_mode" value="<?= htmlspecialchars($val('location_mode', ($loc['location_source'] ?? 'catalogue') === 'manual' ? 'manual' : 'catalogue'), ENT_QUOTES, 'UTF-8') ?>">
             <script id="locPrefill" type="application/json"><?= json_encode(['c' => (int)($loc['county_id'] ?? 0), 's' => (int)($loc['sub_county_id'] ?? 0), 'w' => (int)($loc['ward_id'] ?? 0)], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 
@@ -200,6 +202,8 @@ $countiesStatic = vayuma_kenya_counties_static();
                     </button>
                     <button type="button" class="fs-gps__clear" id="gpsClear" <?= $editHasGps ? '' : 'hidden' ?>><?= $hh(t('fs_gps_remove')) ?></button>
                 </div>
+                <div id="farmMapPin" class="fs-gps__map" style="height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--border-subtle);margin-top:10px;" aria-label="Farm map: tap or drag the pin to set the farm GPS"></div>
+                <p class="fs-gps__privacy">Tap the map or drag the pin to pin the farm point, or use the Pin Farm GPS button above. The pin is saved when you press Save changes.</p>
                 <input type="hidden" name="latitude" id="latitude" value="<?= $hh($editHasGps ? $editLat : '') ?>">
                 <input type="hidden" name="longitude" id="longitude" value="<?= $hh($editHasGps ? $editLon : '') ?>">
                 <input type="hidden" name="clear_coordinates" id="gpsClearFlag" value="1" disabled>
@@ -216,6 +220,8 @@ $countiesStatic = vayuma_kenya_counties_static();
 </main>
 
 <script src="frontend/js/farm-setup.js?v=3" defer></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+<script src="frontend/js/farm-map-pin.js?v=1" defer></script>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 </body>

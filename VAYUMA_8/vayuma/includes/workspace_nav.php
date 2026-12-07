@@ -32,7 +32,7 @@ function vayuma_workspace_nav(string $role): array
                     'Profile' => ['profile.php', 'profile'],
                 ],
                 'more' => [
-                    'Crops & Enterprises' => ['crops_enterprises.php', 'crops'],
+                    'Crops & Livestock' => ['crops_enterprises.php', 'crops'],
                     'Farm Profile' => ['farm.php', 'soil'],
                     'Agricultural Services' => ['services.php', 'agricultural-services'],
                     'Weather' => ['weather.php', 'weather'],
