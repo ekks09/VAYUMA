@@ -18,6 +18,17 @@
 
 .va-install-entry--account { width:calc(100% - 1rem); margin:.4rem .5rem; font-size:.9rem; }
 .va-install-entry--account[hidden] { display:none; }
+.va-install-launcher { position:fixed; z-index:430; right:max(14px,env(safe-area-inset-right)); bottom:calc(18px + env(safe-area-inset-bottom,0px)); display:inline-flex; align-items:center; gap:8px; min-height:46px; padding:0 15px; border:1px solid rgba(167,243,208,.32); border-radius:999px; background:linear-gradient(135deg,#0f5132,#087d42); color:#effcf3; box-shadow:0 12px 30px rgba(0,0,0,.3); font:700 .78rem/1 var(--font-sans,"Plus Jakarta Sans",system-ui,sans-serif); cursor:pointer; }
+.va-install-launcher svg { width:17px; height:17px; flex:none; }
+.ld-btn--install { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:48px; padding:0 18px; border:1px solid rgba(9,83,49,.3); border-radius:999px; background:#eff9f0; color:#0a5734; font:700 .9rem/1 var(--font-sans,"Plus Jakarta Sans",system-ui,sans-serif); cursor:pointer; }
+.ld-btn--install:hover { background:#d8f0df; }
+.ld-btn--install:focus-visible { outline:3px solid #f59e0b; outline-offset:3px; }
+.ld-btn--install[hidden] { display:none; }
+.va-install-launcher:hover { background:linear-gradient(135deg,#087d42,#10b981); }
+.va-install-launcher:focus-visible { outline:3px solid #f59e0b; outline-offset:3px; }
+.va-install-launcher[hidden] { display:none; }
+@media (max-width:640px) { .va-install-launcher { right:max(12px,env(safe-area-inset-right)); bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + 14px + env(safe-area-inset-bottom,0px)); } }
+@media (display-mode:standalone) { .va-install-launcher { display:none; } }
 @media (prefers-reduced-motion: reduce) {
   .va-install-notice,.va-install-dialog { -webkit-backdrop-filter:none; backdrop-filter:none; background:rgba(10,22,17,.97); }
 }

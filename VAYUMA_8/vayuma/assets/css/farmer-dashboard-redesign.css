@@ -1273,13 +1273,13 @@ html body.va-sidebar-open .m-nav { visibility: hidden; pointer-events: none; }
   html body .fd-overview .fd-field-insight,
   html body .fd-overview .fd-activity { border-radius: 17px; }
   html body .fd-overview .fd-zone-wx__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html body .fd-overview .fd-zone-wx__outlook { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-  html body .fd-overview .fd-zone-wx__outlook-day { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 8px 3px; }
-  html body .fd-overview .fd-zone-wx__outlook-label { justify-items: center; font-size: .5625rem; }
-  html body .fd-overview .fd-zone-wx__outlook-label small { grid-column: 1 / -1; }
-  html body .fd-overview .fd-zone-wx__outlook-temps { gap: 3px; }
-  html body .fd-overview .fd-zone-wx__outlook-temps strong { font-size: .6875rem; }
-  html body .fd-overview .fd-zone-wx__outlook-temps small { font-size: .5625rem; }
+  html body .fd-overview .fd-zone-wx__outlook { display: flex; gap: 8px; overflow-x: auto; padding: 12px 1px 5px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  html body .fd-overview .fd-zone-wx__outlook-day { flex: 0 0 108px; grid-template-columns: minmax(0, 1fr); justify-items: start; padding: 10px; scroll-snap-align: start; }
+  html body .fd-overview .fd-zone-wx__outlook-label { justify-items: start; font-size: .625rem; }
+  html body .fd-overview .fd-zone-wx__outlook-label small { grid-column: auto; }
+  html body .fd-overview .fd-zone-wx__outlook-temps { gap: 5px; }
+  html body .fd-overview .fd-zone-wx__outlook-temps strong { font-size: .75rem; }
+  html body .fd-overview .fd-zone-wx__outlook-temps small { font-size: .625rem; }
   html body .fd-overview .fd-calendar__weekdays,
   html body .fd-overview .fd-calendar__grid { gap: 2px; }
   html body .fd-overview .fd-calendar__day { min-height: 42px; border-radius: 8px; }

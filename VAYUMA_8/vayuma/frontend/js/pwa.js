@@ -7,6 +7,7 @@
   let installEvent = null;
   let notice = null;
   const entries = [];
+  const launchers = [];
   let dialog = null;
   let returnFocus = null;
   const dismissalKey = 'vayuma-install-dismissed-until';
@@ -27,6 +28,8 @@
     installEvent = null;
     if (notice) { notice.remove(); notice = null; }
     entries.forEach(entry => { entry.hidden = true; });
+    launchers.forEach(entry => { entry.hidden = true; });
+    document.querySelectorAll('[data-pwa-install]').forEach(entry => { entry.hidden = true; });
     closeDialog();
   });
 
@@ -92,6 +95,25 @@
       entries.push(entry);
     });
   }
+  function wireInstallTriggers() {
+    document.querySelectorAll('[data-pwa-install]').forEach(entry => {
+      if (entry.dataset.pwaInstallBound === '1') return;
+      entry.dataset.pwaInstallBound = '1';
+      if (standalone()) { entry.hidden = true; return; }
+      entry.addEventListener('click', requestInstall);
+    });
+  }
+  function addPersistentLauncher() {
+    if (standalone() || !document.querySelector('meta[name="vayuma-authenticated"][content="1"]')) return;
+    const entry = document.createElement('button');
+    entry.type = 'button';
+    entry.className = 'va-install-launcher';
+    entry.setAttribute('aria-label', text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX'));
+    entry.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg><span>' + text('Install app', 'Sakinisha programu') + '</span>';
+    entry.addEventListener('click', requestInstall);
+    document.body.append(entry);
+    launchers.push(entry);
+  }
   function showNotice() {
     if (!document.body || notice || standalone() || dismissed() || !(isIOS || isAndroid || installEvent)) return;
     notice = document.createElement('section'); notice.className = 'va-install-notice'; notice.setAttribute('aria-label', text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX'));
@@ -102,7 +124,7 @@
     const later = document.createElement('button'); later.type = 'button'; later.className = 'va-install-later'; later.textContent = text('Not now', 'Sio sasa'); later.addEventListener('click', () => { rememberDismissal(); notice.remove(); notice = null; });
     actions.append(install, later); notice.append(title, message, actions); document.body.append(notice);
   }
-  function initialize() { addEntry(); showNotice(); }
+  function initialize() { addEntry(); wireInstallTriggers(); addPersistentLauncher(); showNotice(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, {once:true}); else initialize();
   /* Connectivity indicator (agri-PWA research pattern): rural users need a
      visible, honest offline state. No claims about background syncing. */

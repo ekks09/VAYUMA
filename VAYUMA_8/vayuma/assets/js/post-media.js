@@ -18,12 +18,29 @@
     if (!box) return;
     var csrfInput = form.querySelector('input[name="csrf_token"]');
     var csrf = csrfInput ? csrfInput.value : '';
+    var submit = form.querySelector('[data-photo-submit]');
+    var message = form.querySelector('[data-photo-error]');
+    var pending = 0;
+
+    form.addEventListener('submit', function (event) {
+      var uploaded = form.querySelectorAll('input[name="media_ids[]"]').length;
+      var failed = box.querySelector('.vc-media-preview.is-error');
+      if (pending > 0 || failed || uploaded < 1 || uploaded > MAX) {
+        event.preventDefault();
+        if (message) message.textContent = pending > 0
+          ? (isSw ? 'Subiri picha zikamilishe kupakiwa.' : 'Wait for the photos to finish uploading, then share again.')
+          : (isSw ? 'Ongeza picha 1 hadi 3 ili kushiriki.' : 'Add 1 to 3 photos before sharing.');
+      }
+    });
 
     input.addEventListener('change', function () {
       var files = Array.prototype.slice.call(input.files || []);
       files.forEach(function (file) {
         var existing = box.querySelectorAll('.vc-media-preview').length;
-        if (existing >= MAX) return;
+        if (existing >= MAX) {
+          if (message) message.textContent = isSw ? 'Unaweza kuongeza picha tatu pekee.' : 'You can add up to 3 photos.';
+          return;
+        }
         var cell = document.createElement('div');
         cell.className = 'vc-media-preview';
         var img = document.createElement('img');
@@ -52,6 +69,8 @@
         var body = new FormData();
         body.append('media', file);
         body.append('csrf_token', csrf);
+        pending++;
+        if (submit) submit.disabled = true;
         var xhr = new XMLHttpRequest();
         xhr.open('POST', 'api/community/upload_media.php', true);
         xhr.setRequestHeader('Accept', 'application/json');
@@ -59,6 +78,8 @@
           if (e.lengthComputable) fill.style.width = Math.round((e.loaded / e.total) * 100) + '%';
         };
         xhr.onload = function () {
+          pending = Math.max(0, pending - 1);
+          if (submit) submit.disabled = pending > 0;
           var json = null;
           try { json = JSON.parse(xhr.responseText || '{}'); } catch (err) {}
           if (xhr.status >= 200 && xhr.status < 300 && json && json.ok && json.id) {
@@ -77,6 +98,8 @@
           }
         };
         xhr.onerror = function () {
+          pending = Math.max(0, pending - 1);
+          if (submit) submit.disabled = pending > 0;
           cell.classList.add('is-error');
           bar.remove();
         };

@@ -50,7 +50,8 @@ function farm_setup_progress_upsert(mysqli $conn, int $userId, array $fields): v
     if (!$stmt) throw new RuntimeException('Progress unavailable');
     $init = 'welcome';
     $stmt->bind_param('is', $userId, $init);
-    $stmt->execute(); $stmt->close();
+    if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('Progress unavailable'); }
+    $stmt->close();
 
     $sets = []; $types = ''; $vals = [];
     if (array_key_exists('current_step', $fields)) { $sets[] = 'current_step=?'; $types .= 's'; $vals[] = $fields['current_step']; }
@@ -63,8 +64,15 @@ function farm_setup_progress_upsert(mysqli $conn, int $userId, array $fields): v
     $stmt = $conn->prepare('UPDATE farmer_onboarding_progress SET ' . implode(', ', $sets) . ' WHERE user_id=?');
     if (!$stmt) throw new RuntimeException('Progress unavailable');
     $types .= 'i'; $vals[] = $userId;
-    $stmt->bind_param($types, ...$vals);
-    $stmt->execute(); $stmt->close();
+    // bind_param() requires references. Passing ...$vals directly can fail
+    // on supported PHP runtimes, rolling the whole farm-step transaction back.
+    $bindArgs = [$types];
+    foreach (array_keys($vals) as $index) $bindArgs[] = &$vals[$index];
+    if (!call_user_func_array([$stmt, 'bind_param'], $bindArgs) || !$stmt->execute()) {
+        $stmt->close();
+        throw new RuntimeException('Progress save failed');
+    }
+    $stmt->close();
 }
 
 /** Fetch a farm only if it belongs to the signed-in farmer. */
@@ -467,6 +475,35 @@ try {
         if (!$flags || !(int)$flags['identity_done'] || !(int)$flags['location_done'] || !(int)$flags['baseline_done']) {
             $conn->rollback();
             farm_setup_fail($step, ['farm' => 'Complete every step before finishing setup.'], [], $farmId);
+        }
+        // Put completed farmer profiles into the staff review queue. Never
+        // auto-approve account identity from farm setup alone.
+        $reviewInfo = $conn->prepare(
+            'SELECT fl.county_name, NULLIF(CONCAT_WS(\', \', NULLIF(fl.sub_county_name, \'\'), NULLIF(fl.ward_name, \'\'), NULLIF(fl.village, \'\')), \'\') AS location, u.phone
+             FROM farm_locations fl INNER JOIN users u ON u.id=? WHERE fl.farm_id=? LIMIT 1'
+        );
+        if (!$reviewInfo) throw new RuntimeException('Verification review data unavailable');
+        $reviewInfo->bind_param('ii', $userId, $farmId);
+        if (!$reviewInfo->execute()) { $reviewInfo->close(); throw new RuntimeException('Verification review data unavailable'); }
+        $reviewData = $reviewInfo->get_result()->fetch_assoc();
+        $reviewInfo->close();
+        $reviewCounty = trim((string)($reviewData['county_name'] ?? ''));
+        if ($reviewCounty !== '') {
+            $reviewRole = 'farmer';
+            $reviewName = (string)$farm['farm_name'];
+            $reviewLocation = (string)($reviewData['location'] ?? '');
+            $reviewPhone = (string)($reviewData['phone'] ?? '');
+            $reviewProfile = $conn->prepare(
+                "INSERT INTO stakeholder_profiles (user_id, role, organization_name, county, location, contact_phone, verification_status, profile_completed)
+                 VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), 'pending', 1)
+                 ON DUPLICATE KEY UPDATE role=VALUES(role), organization_name=VALUES(organization_name), county=VALUES(county),
+                   location=VALUES(location), contact_phone=VALUES(contact_phone),
+                   verification_status=IF(verification_status='verified', 'verified', 'pending'), profile_completed=1"
+            );
+            if (!$reviewProfile) throw new RuntimeException('Verification review queue unavailable');
+            $reviewProfile->bind_param('isssss', $userId, $reviewRole, $reviewName, $reviewCounty, $reviewLocation, $reviewPhone);
+            if (!$reviewProfile->execute()) { $reviewProfile->close(); throw new RuntimeException('Verification review queue unavailable'); }
+            $reviewProfile->close();
         }
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'done', 'review_done' => 1]);
         $conn->commit();

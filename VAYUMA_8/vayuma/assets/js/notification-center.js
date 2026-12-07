@@ -23,11 +23,14 @@
   var LIFE_MS = 10000;
   var SAFE_URL = /^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(#[A-Za-z0-9_-]+)?$/;
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var seenKey = 'vy-nc-seen-' + (cfg.key || 'x');
+  // Installed apps share origin storage with their browser tab. Keep their
+  // seen IDs separate so a toast dismissed on the website still appears in PWA.
+  var standaloneMode = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var seenKey = 'vy-nc-seen-' + (standaloneMode ? 'pwa-' : 'web-') + (cfg.key || 'x');
   var memorySeen = [];
   var stack = null;
   var lastTotal = cfg.counts ? (cfg.counts.total | 0) : 0;
-  var pollMs = Math.max(30, cfg.poll | 0 || 120) * 1000;
+  var pollMs = standaloneMode ? 30000 : Math.max(30, cfg.poll | 0 || 120) * 1000;
   var pollTimer = null;
   var lastPoll = Date.now();
   var stopped = false;
@@ -470,7 +473,7 @@
     post('feed', cfg.setupPush === false ? { setup_push: '0' } : null).then(function (r) {
       if (r.status === 401 || r.status === 403) { stopped = true; return; }
       if (r.status === 200 && r.json.ok) {
-        pollMs = Math.max(30000, (cfg.poll | 0 || 120) * 1000);
+        pollMs = standaloneMode ? 30000 : Math.max(30000, (cfg.poll | 0 || 120) * 1000);
         updateBell(r.json.counts, r.json.label);
         showNew(r.json.items);
       } else {
@@ -509,7 +512,7 @@
   function boot() {
     armPanel();
     setTimeout(function () { showNew(cfg.items || []); }, reduceMotion ? 300 : 900);
-    schedule();
+    poll();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

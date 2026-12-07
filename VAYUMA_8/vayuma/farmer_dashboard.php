@@ -528,6 +528,13 @@ if ($verificationStatus !== null) {
                       $liveWx = vayuma_livewx_fetch((float)$liveCoords['lat'], (float)$liveCoords['lon']);
                   }
               }
+              // The shared service uses the full agronomic payload. Retry the
+              // compact Open-Meteo dashboard request when that bundle is
+              // unavailable or cannot be mapped, so a transient cache/schema
+              // issue does not leave the dashboard card blank.
+              if ($liveWx === null && $liveCoords['lat'] !== null && $liveCoords['lon'] !== null) {
+                  $liveWx = vayuma_livewx_fetch((float)$liveCoords['lat'], (float)$liveCoords['lon']);
+              }
               $liveWxPayload = [
                   'wx' => $liveWx, 'coords' => $liveCoords, 'farm_id' => $farmId,
                   'is_stale' => !empty($weatherBundle['is_stale']),
@@ -874,7 +881,7 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=5">
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=4">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=10">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=11">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>

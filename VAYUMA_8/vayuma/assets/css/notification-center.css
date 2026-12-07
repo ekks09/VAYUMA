@@ -89,7 +89,7 @@
 /* -------------------------------------------------------------- pop-ups */
 .vy-nc-stack {
   position: fixed;
-  z-index: 450; /* above the dock (70) and page toasts (400) */
+  z-index: 9990; /* above the dock and page-level toasts in browser and installed PWA */
   top: calc(var(--va-topbar-height, 64px) + 12px);
   right: max(16px, env(safe-area-inset-right));
   width: min(380px, calc(100vw - 32px));
@@ -258,6 +258,9 @@
   .vy-nc-toast.is-out { transform: translateY(18px) scale(.98); }
   .vy-nc-toast__icon { width: 32px; height: 32px; border-radius: 10px; }
   .vy-nc-toast__body { -webkit-line-clamp: 2; }
+}
+@media (display-mode: standalone) and (max-width: 640px) {
+  .vy-nc-stack { top: calc(env(safe-area-inset-top, 0px) + var(--va-topbar-height, 58px) + 8px); bottom: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
