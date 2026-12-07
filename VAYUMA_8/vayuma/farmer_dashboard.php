@@ -874,7 +874,7 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=5">
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=4">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=8">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=10">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>

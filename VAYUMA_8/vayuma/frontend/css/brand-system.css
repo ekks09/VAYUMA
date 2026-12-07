@@ -298,8 +298,8 @@ html body .m-nav span { color: inherit; max-width: 100%; overflow-wrap: anywhere
 html body .m-nav .m-nav__label { display: none; }
 /* Elevated centre action: identical on every page (mirrors mobile-app.css
    so shells that never load that file still render the same +Log FAB). */
-html body .m-nav .vy-dock__center-fab { position: relative; flex: none; width: 48px; height: 48px; margin-top: -20px; border-radius: 50%; background: var(--va-primary, #087D42); box-shadow: 0 6px 16px rgb(8 125 66 / .35); display: grid; place-items: center; }
-html body .m-nav .vy-dock__center-fab .va-icon { width: 26px; height: 26px; color: #fff; }
+html body .m-nav .vy-dock__center-fab { position: relative; flex: none; width: 40px; height: 40px; margin-top: -12px; border-radius: 50%; background: var(--va-primary, #087D42); box-shadow: 0 6px 16px rgb(8 125 66 / .35); display: grid; place-items: center; }
+html body .m-nav .vy-dock__center-fab .va-icon { width: 20px; height: 20px; color: #fff; }
 html body .m-nav .va-icon { width: 22px; height: 22px; color: currentColor; }
 html body .m-nav > a.is-active,
 html body .m-nav > a[aria-current="page"] { color: var(--accent-emerald-ink); background: var(--accent-emerald); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }

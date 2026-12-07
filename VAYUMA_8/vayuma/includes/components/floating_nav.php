@@ -25,6 +25,7 @@ if (!function_exists('vayuma_floating_nav')) {
             return $english;
         };
         $iconShapes = [
+            'home' => '<path d="m3 10 9-7 9 7"/><path d="M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/>',
             'dashboard' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/>',
             'crops' => '<path d="M12 21v-9"/><path d="M12 14c-4.1 0-6.8-2.7-6.8-6.8 4.3 0 6.8 2.4 6.8 6.8Z"/><path d="M12 12c0-4.2 2.5-6.8 6.8-6.8 0 4.4-2.7 6.8-6.8 6.8Z"/>',
             'marketplace' => '<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M9 20v-5h6v5"/>',

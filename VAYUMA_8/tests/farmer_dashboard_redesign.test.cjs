@@ -31,6 +31,16 @@ test('farmer overview removes duplicate header actions and keeps a compact setup
   assert.ok(dash.indexOf('fd-setup-blueprint') < dash.indexOf('fd-zone-wx'), 'setup blueprint precedes weather');
 });
 
+test('mobile weather card keeps its content in a single column', () => {
+  const dash = read('farmer_dashboard.php');
+  const css = read('assets/css/farmer-dashboard-redesign.css');
+  assert.match(dash, /farmer-dashboard-redesign\.css\?v=10/);
+  const weatherGridRules = [...css.matchAll(/fd-zone-wx \{ grid-template-columns: ([^;]+); \}/g)];
+  assert.ok(weatherGridRules.length >= 2, 'both tablet layers define the mobile weather grid');
+  assert.ok(weatherGridRules.every((rule) => rule[1] === 'minmax(0, 1fr)'),
+    'later tablet rules must not restore the collapsing side-by-side columns');
+});
+
 test('today focus saves completion through the secured calendar endpoint', () => {
   const dash = read('farmer_dashboard.php');
   const js = read('assets/js/farmer-focus.js');

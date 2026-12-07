@@ -46,6 +46,33 @@ try {
     $availRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
     if ($availRes) { $mktHasAvail = $availRes->num_rows > 0; $availRes->close(); }
 } catch (Throwable $e) { $mktHasAvail = false; }
+$mktHasCategories = false;
+$mktHasCategoryId = false;
+$mktHasProfiles = false;
+$mktHasProfileVerification = false;
+try {
+    $categoryTableRes = $conn->query("SHOW TABLES LIKE 'produce_categories'");
+    if ($categoryTableRes) { $mktHasCategories = $categoryTableRes->num_rows > 0; $categoryTableRes->close(); }
+    if ($mktHasCategories) {
+        $categoryColumnRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'category_id'");
+        if ($categoryColumnRes) { $mktHasCategoryId = $categoryColumnRes->num_rows > 0; $categoryColumnRes->close(); }
+    }
+    $profileTableRes = $conn->query("SHOW TABLES LIKE 'stakeholder_profiles'");
+    $mktHasProfiles = $profileTableRes && $profileTableRes->num_rows > 0;
+    if ($profileTableRes) $profileTableRes->close();
+    if ($mktHasProfiles) {
+        $profileColumnRes = $conn->query("SHOW COLUMNS FROM stakeholder_profiles LIKE 'verification_status'");
+        $mktHasProfileVerification = $profileColumnRes && $profileColumnRes->num_rows > 0;
+        if ($profileColumnRes) $profileColumnRes->close();
+    }
+} catch (Throwable $e) {
+    $mktHasCategories = false;
+    $mktHasCategoryId = false;
+    $mktHasProfileVerification = false;
+}
+// Category filters are an optional migration. Ignore stale category URLs if
+// the deployed database has not applied it yet, so the rest of the market loads.
+if (!$mktHasCategories || !$mktHasCategoryId) $categoryId = 0;
 
 $allowedSorts = ['latest' => 'pl.created_at DESC', 'price_low' => 'pl.price_per_unit ASC', 'price_high' => 'pl.price_per_unit DESC', 'name' => 'pl.produce_name ASC'];
 $sortSql = $allowedSorts[$sort] ?? 'pl.created_at DESC';
@@ -54,12 +81,14 @@ $sql = "
     SELECT
         pl.id, pl.farmer_id, pl.produce_name, pl.category, pl.quantity,
         pl.unit, pl.price_per_unit, pl.location, pl.harvest_date,
-        pl.description, pl.image, pl.status, pl.created_at, " . ($mktHasAvail ? 'pl.availability AS availability,' : 'NULL AS availability,') . "
+        pl.description, pl.image, pl.status, pl.created_at,
+        " . ($mktHasCategoryId ? 'pl.category_id AS category_id,' : 'NULL AS category_id,') . "
+        " . ($mktHasAvail ? 'pl.availability AS availability,' : 'NULL AS availability,') . "
         u.full_name AS farmer_name, u.role AS farmer_role,
-        sp.verification_status AS farmer_verification
+        " . ($mktHasProfileVerification ? 'sp.verification_status AS farmer_verification' : "'unverified' AS farmer_verification") . "
     FROM produce_listings pl
     LEFT JOIN users u ON pl.farmer_id = u.id
-    LEFT JOIN stakeholder_profiles sp ON sp.user_id = pl.farmer_id
+    " . ($mktHasProfileVerification ? 'LEFT JOIN stakeholder_profiles sp ON sp.user_id = pl.farmer_id' : '') . "
     WHERE pl.status = 'available'
 ";
 $params = [];
@@ -97,7 +126,7 @@ if ($mktHasAvail && $availability !== '') {
     $params[] = $availability;
     $types .= 's';
 }
-if ($verifiedOnly) {
+if ($verifiedOnly && $mktHasProfileVerification) {
     // pl.*-only subquery so the COUNT query (which has no join) stays correct.
     $sql .= " AND pl.farmer_id IN (SELECT user_id FROM stakeholder_profiles WHERE verification_status = 'verified')";
 }
@@ -215,7 +244,7 @@ $navLinks = [
           <input type="text" name="location" placeholder="<?= vayuma_market_h(t('mkt_location_ph')) ?>" value="<?= vayuma_market_h($location) ?>" class="va-input va-text-sm" style="max-width:140px;">
           <input type="number" name="min_price" placeholder="<?= vayuma_market_h(t('mkt_min_price')) ?>" value="<?= vayuma_market_h($minPrice) ?>" class="va-input va-text-sm" style="max-width:110px;">
           <input type="number" name="max_price" placeholder="<?= vayuma_market_h(t('mkt_max_price')) ?>" value="<?= vayuma_market_h($maxPrice) ?>" class="va-input va-text-sm" style="max-width:110px;">
-          <select name="category_id" class="va-input va-text-sm">
+          <?php if ($mktHasCategories && $mktHasCategoryId): ?><select name="category_id" class="va-input va-text-sm">
             <option value=""><?= vayuma_market_h(t('mkt_all_categories')) ?></option>
             <?php
             $catFilterStmt = $conn->prepare('SELECT id, name FROM produce_categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC');
@@ -225,7 +254,7 @@ $navLinks = [
             ?>
             <option value="<?= (int)$catFilterRow['id'] ?>" <?= (isset($categoryId) && $categoryId == $catFilterRow['id']) ? 'selected' : '' ?>><?= htmlspecialchars($catFilterRow['name']) ?></option>
             <?php endwhile; $catFilterStmt->close(); ?>
-          </select>
+          </select><?php endif; ?>
           <?php if ($mktHasAvail): ?>
           <select name="availability" class="va-input va-text-sm" aria-label="<?= vayuma_market_h(t('mkt_availability')) ?>">
             <option value="" <?= $availability === '' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_avail_all')) ?></option>
@@ -250,7 +279,7 @@ $navLinks = [
 
       <?php /* Category names resolved ONCE for the page (Step 5C: no per-listing queries). */
       $marketCatMap = [];
-      $marketCatStmt = $conn->query('SELECT id, name, color_hex FROM produce_categories');
+      $marketCatStmt = $mktHasCategories ? $conn->query('SELECT id, name, color_hex FROM produce_categories') : false;
       if ($marketCatStmt) {
           while ($marketCatRow = $marketCatStmt->fetch_assoc()) {
               $marketCatMap[(int)$marketCatRow['id']] = $marketCatRow;

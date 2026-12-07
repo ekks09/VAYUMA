@@ -159,5 +159,5 @@ test('dashboard has four direct zones and responsive farm progress', () => {
   assert.ok(php.includes('fd-zone-crop'));
   assert.ok(php.includes('farmer-dashboard.css?v=17'));
   assert.ok(php.includes('four-zone-overview.css?v=4'));
-  assert.ok(php.includes('farmer-dashboard-redesign.css?v=7'));
+  assert.ok(php.includes('farmer-dashboard-redesign.css?v=10'));
 });

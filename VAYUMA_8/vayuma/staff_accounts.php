@@ -21,6 +21,8 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/onboarding_policy.php';
 require_once __DIR__ . '/includes/onboarding_lock.php';
 require_once __DIR__ . '/includes/login_identity.php';
+require_once __DIR__ . '/includes/farmer_identity.php';
+require_once __DIR__ . '/includes/schema_guard.php';
 require_once __DIR__ . '/config/admin.php';
 require_once __DIR__ . '/includes/account_admin.php';
 
@@ -240,7 +242,7 @@ $kinds = [
 if (!$schemaReady) unset($kinds['test']);
 
 $detailId = ctype_digit((string)($_GET['user'] ?? '')) ? (int)$_GET['user'] : 0;
-$detail = null; $detailRecord = null; $detailAudit = []; $detailFarms = null; $detailBlockers = []; $detailStaffRecords = 0;
+$detail = null; $detailRecord = null; $detailNationalId = ''; $detailNationalIdUnavailable = false; $detailAudit = []; $detailFarms = null; $detailBlockers = []; $detailStaffRecords = 0;
 $rows = []; $more = false; $counts = null; $listError = false;
 $kind = is_string($_GET['kind'] ?? null) && isset($kinds[$_GET['kind']]) ? $_GET['kind'] : 'all';
 $roleFilter = is_string($_GET['role'] ?? null) && ($_GET['role'] === 'none' || in_array($_GET['role'], $roles, true)) ? $_GET['role'] : '';
@@ -254,8 +256,15 @@ try {
         $stmt->bind_param('i', $detailId); $stmt->execute();
         $detail = $stmt->get_result()->fetch_assoc() ?: null; $stmt->close();
         if ($detail) {
-            $stmt = $conn->prepare('SELECT r.id, r.county, r.stakeholder_role, r.created_at, r.claimed_at, s.full_name AS staff_name FROM onboarding_records r LEFT JOIN users s ON s.id=r.onboarded_by_user_id WHERE r.claimed_by_user_id=? LIMIT 1');
+            $hasNationalIdColumn = vayuma_schema_has_column($conn, 'onboarding_records', 'farmer_id_ciphertext');
+            $nationalIdColumn = vayuma_schema_select($conn, 'onboarding_records', 'r', 'farmer_id_ciphertext', 'NULL');
+            $stmt = $conn->prepare("SELECT r.id, r.county, r.stakeholder_role, r.created_at, r.claimed_at, $nationalIdColumn, s.full_name AS staff_name FROM onboarding_records r LEFT JOIN users s ON s.id=r.onboarded_by_user_id WHERE r.claimed_by_user_id=? LIMIT 1");
             if ($stmt) { $stmt->bind_param('i', $detailId); $stmt->execute(); $detailRecord = $stmt->get_result()->fetch_assoc() ?: null; $stmt->close(); }
+            if ($detailRecord && ($detailRecord['stakeholder_role'] ?? '') === 'farmer' && !$hasNationalIdColumn) $detailNationalIdUnavailable = true;
+            elseif (!empty($detailRecord['farmer_id_ciphertext'])) {
+                try { $detailNationalId = vayuma_farmer_id_decrypt($detailRecord['farmer_id_ciphertext']); }
+                catch (Throwable $e) { $detailNationalIdUnavailable = true; error_log('VAYUMA staff account ID unavailable.'); }
+            }
             $detailFarms = vayuma_account_count($conn, 'SELECT COUNT(*) FROM farms WHERE user_id=?', $detailId);
             $detailStaffRecords = vayuma_account_count($conn, 'SELECT COUNT(*) FROM onboarding_records WHERE onboarded_by_user_id=?', $detailId);
             if ($schemaReady) {
@@ -355,6 +364,7 @@ $badges = static function (array $row) use ($tr, $h): string {
   <div class="vy-acc-profile-head"><div><h2><?= $h($detail['full_name']) ?><?= $isSelfDetail ? ' <small>(' . $h($tr('you', 'wewe')) . ')</small>' : '' ?></h2><div class="vy-acc-badges"><?= $badges($detail + ['record_id' => $detailRecord ? $detailRecord['id'] : null, 'staff_records' => $detailStaffRecords]) ?></div></div><span class="vy-acc-id">#<?= (int)$detail['id'] ?></span></div>
   <dl class="vy-acc-facts">
     <div><dt><?= $h($tr('Phone', 'Simu')) ?></dt><dd><?= $h($detail['phone']) ?></dd></div>
+    <?php if ($detailRecord && ($detailRecord['stakeholder_role'] ?? '') === 'farmer'): ?><div><dt><?= $h($tr('National ID', 'Nambari ya kitambulisho')) ?></dt><dd><?php if ($detailNationalId !== ''): ?><span class="onboard-id" data-id="<?= $h($detailNationalId) ?>" data-mask="••••<?= $h(substr($detailNationalId, -4)) ?>">••••<?= $h(substr($detailNationalId, -4)) ?></span><button type="button" class="onboard-id-toggle" aria-pressed="false" data-show="<?= $h($tr('Show ID', 'Onyesha kitambulisho')) ?>" data-hide="<?= $h($tr('Hide ID', 'Ficha kitambulisho')) ?>" hidden><?= $h($tr('Show ID', 'Onyesha kitambulisho')) ?></button><?php else: ?><?= $h($detailNationalIdUnavailable ? $tr('Unavailable', 'Haipatikani') : '—') ?><?php endif; ?></dd></div><?php endif; ?>
     <div><dt><?= $h($tr('Email', 'Barua pepe')) ?></dt><dd><?= $h($detail['email'] ?: '—') ?></dd></div>
     <div><dt><?= $h($tr('Category', 'Aina')) ?></dt><dd><?= $h(vayuma_account_role_label($detail['role'], $sw)) ?></dd></div>
     <div><dt><?= $h($tr('Registered', 'Alisajiliwa')) ?></dt><dd><?= $h($detail['created_at']) ?></dd></div>
@@ -467,4 +477,4 @@ $badges = static function (array $row) use ($tr, $h): string {
   <p class="vy-acc-help"><?= $h($tr('Staff-enrolled means a staff onboarding record was claimed by this account. Search stays in this request, not the address bar.', 'Imesajiliwa na wafanyakazi maana yake rekodi ya wafanyakazi iliunganishwa na akaunti hii. Utafutaji hauonekani kwenye anwani.')) ?></p>
 </section>
 <?php endif; ?>
-</main></body></html>
+</main><script src="assets/js/onboarding-workspace.js?v=11" defer></script></body></html>
