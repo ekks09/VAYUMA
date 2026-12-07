@@ -9,6 +9,7 @@
 -- output for any skipped statement or schema-specific mismatch.
 --
 -- The bundle adds/repairs calendar task and audit tables, farm weather cache,
+-- identity/onboarding tables, persisted setup lifecycle and dashboard sync,
 -- daily plans and Kenyan agronomy rules, crop lifecycle fields, community
 -- circles/posts/comments/media/reactions/connections, and notification support.
 -- The application code does not apply these migrations automatically.
@@ -125,6 +126,202 @@ CREATE TABLE IF NOT EXISTS farmer_onboarding_progress (
 
 -- ===== END SOURCE: farms_core.sql =====
 
+
+-- ===== BEGIN SOURCE: identity_and_onboarding.sql =====
+-- =============================================================================
+-- VAYUMA · TiDB identity, onboarding & farmer-ID migration  (RUNNABLE)
+-- -----------------------------------------------------------------------------
+-- Fixes broken signup and farmer registration.
+--
+-- Why this is needed:
+--   * register_process.php checks duplicates / reads back via users.phone_identity
+--     and users.email_identity (generated columns). Those were never created on
+--     TiDB, so every signup failed with "Registration check unavailable".
+--   * save_farmer.php reads/writes farmer_profiles.farmer_id_ciphertext, which
+--     did not exist, so the farmer national ID could never be stored.
+--   * Onboarding (enabled via VAYUMA_ONBOARDING_ENABLED / VAYUMA_STAFF_ONBOARD_KEY)
+--     needs onboarding_records, onboarding_phone_locks and onboarding_unlock_limits.
+--
+-- TiDB notes:
+--   * Uses VIRTUAL generated columns. TiDB CANNOT add STORED generated columns with
+--     ALTER TABLE and does not support NULLIF inside them -- do NOT use the
+--     STORED/NULLIF version from staging/sql/05_identity_unique_MANUAL.sql.
+--   * All statements are IF NOT EXISTS / CREATE ... IF NOT EXISTS so the file is
+--     safe to re-run. Run it ONCE per environment.
+--   * BEFORE running, resolve any duplicate normalized phones/emails (see the
+--     pre-check queries at the bottom). The unique indexes will fail to build if
+--     duplicates exist.
+--
+-- How to apply:
+--   A) TiDB Cloud SQL Editor: select vayuma_db, paste & run this whole file.
+--   B) Repo CLI: php run_migration.php vayuma/database/migrations/identity_and_onboarding.sql
+--   (Adjust config/db.php / environment variables to point at TiDB first.)
+-- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 1. users.phone_identity  (normalized phone, VIRTUAL generated)
+--    Replicates vayuma_onboarding_phone()/login_identity normalization:
+--    trims, strips spaces/dashes/parens/tabs, converts +254… / 254… to 0…
+-- -----------------------------------------------------------------------------
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS phone_identity VARCHAR(30)
+  GENERATED ALWAYS AS (
+    CASE
+      WHEN phone IS NULL OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '') = ''
+        THEN NULL
+      WHEN LEFT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), 4) = '+254'
+        AND CHAR_LENGTH(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '')) = 13
+        THEN CONCAT('0', SUBSTRING(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), 5))
+      WHEN LEFT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), 3) = '254'
+        AND CHAR_LENGTH(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '')) = 12
+        THEN CONCAT('0', SUBSTRING(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), 4))
+      ELSE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '')
+    END
+  ) VIRTUAL;
+
+-- -----------------------------------------------------------------------------
+-- 2. users.email_identity  (lower-cased/trimmed email, VIRTUAL generated)
+-- -----------------------------------------------------------------------------
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS email_identity VARCHAR(190)
+  GENERATED ALWAYS AS (
+    CASE
+      WHEN email IS NULL OR TRIM(email) = '' THEN NULL
+      ELSE LOWER(TRIM(email))
+    END
+  ) VIRTUAL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_phone_identity ON users (phone_identity);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_identity ON users (email_identity);
+
+-- -----------------------------------------------------------------------------
+-- 3. users.avatar_url  (referenced by avatar/profile code)
+-- -----------------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(255) NULL;
+
+-- -----------------------------------------------------------------------------
+-- 4. user_subscriptions trial/free-month columns (part of the TiDB change set)
+-- -----------------------------------------------------------------------------
+ALTER TABLE user_subscriptions ADD COLUMN IF NOT EXISTS dashboard_free_month CHAR(7) NULL;
+ALTER TABLE user_subscriptions ADD COLUMN IF NOT EXISTS dashboard_free_until_utc DATETIME NULL;
+
+-- -----------------------------------------------------------------------------
+-- 5. onboarding_phone_locks  (serializes phone writes across signup/profile/staff)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS onboarding_phone_locks (
+    phone_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY
+);
+
+-- -----------------------------------------------------------------------------
+-- 6. onboarding_records  (staff intake; claimed by a real account)
+--    Includes farmer_id_ciphertext + farmer_location used by farmer onboarding
+--    and the claim/registration flow.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS onboarding_records (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    phone_identity VARCHAR(30) NOT NULL,
+    county VARCHAR(100) NOT NULL,
+    stakeholder_role VARCHAR(60) NOT NULL,
+    activity VARCHAR(255) NOT NULL,
+    farm_size DECIMAL(9,2) NULL,
+    farm_size_unit VARCHAR(12) NULL,
+    preferred_language VARCHAR(5) NOT NULL,
+    onboarded_by_user_id INT NOT NULL,
+    farmer_id_ciphertext VARCHAR(255) NULL,
+    farmer_location VARCHAR(255) NULL,
+    claim_code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    claim_expires_at DATETIME NULL,
+    claim_attempts INT NOT NULL DEFAULT 0,
+    claimed_by_user_id INT NULL,
+    claimed_at DATETIME NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_onboarding_phone (phone_identity),
+    KEY idx_onboarding_created (created_at, id),
+    KEY idx_onboarding_staff (onboarded_by_user_id, created_at),
+    UNIQUE KEY uq_onboarding_claimed_user (claimed_by_user_id),
+    CONSTRAINT fk_onboarding_claimed_user FOREIGN KEY (claimed_by_user_id) REFERENCES users(id),
+    CONSTRAINT fk_onboarding_staff FOREIGN KEY (onboarded_by_user_id) REFERENCES users(id)
+);
+
+-- -----------------------------------------------------------------------------
+-- 7. onboarding_unlock_limits  (account-scoped staff passphrase attempt limit)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS onboarding_unlock_limits (
+    user_id INT NOT NULL PRIMARY KEY,
+    failures INT NOT NULL DEFAULT 0,
+    window_started_at DATETIME NOT NULL,
+    CONSTRAINT fk_onboarding_unlock_user FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+-- -----------------------------------------------------------------------------
+-- 8. farmer_profiles.farmer_id_ciphertext  (encrypted national ID)
+--    Required by save_farmer.php / profile_setup.php / claim_account.php.
+-- -----------------------------------------------------------------------------
+ALTER TABLE farmer_profiles ADD COLUMN IF NOT EXISTS farmer_id_ciphertext VARCHAR(255) NULL;
+
+-- -----------------------------------------------------------------------------
+-- 9. user_avatars  (JPEG thumbnails; enable with VAYUMA_AVATAR_STORAGE=tidb)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_avatars (
+    user_id INT NOT NULL PRIMARY KEY,
+    jpeg_bytes MEDIUMBLOB NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_user_avatars_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- -----------------------------------------------------------------------------
+-- 10. soil_test_records  (user-entered lab reports)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS soil_test_records (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    sample_date DATE NOT NULL,
+    location VARCHAR(160) NOT NULL,
+    depth_cm DECIMAL(6,2) NOT NULL,
+    laboratory VARCHAR(160) NOT NULL,
+    method VARCHAR(255) NOT NULL,
+    results_json TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_soil_records_user_date (user_id, sample_date),
+    CONSTRAINT fk_soil_record_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- -----------------------------------------------------------------------------
+-- 11. ai_daily_usage  (per-user daily request counter)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ai_daily_usage (
+    user_id INT NOT NULL,
+    usage_date DATE NOT NULL,
+    request_count INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, usage_date),
+    CONSTRAINT fk_ai_usage_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- =============================================================================
+-- PRE-CHECK (run BEFORE applying, on the current schema):
+--   Counts rows whose normalized phone/email would collide once the unique
+--   indexes are built. If either count > 0, deduplicate first or the CREATE
+--   UNIQUE INDEX statements will fail.
+-- =============================================================================
+-- SELECT COUNT(*) AS duplicate_phones FROM (
+--     SELECT phone_identity FROM (
+--         SELECT CASE
+--             WHEN phone IS NULL OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '') = '' THEN NULL
+--             WHEN LEFT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), 4) = '+254' AND CHAR_LENGTH(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '')) = 13 THEN CONCAT('0', SUBSTRING(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), 5))
+--             WHEN LEFT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), 3) = '254' AND CHAR_LENGTH(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '')) = 12 THEN CONCAT('0', SUBSTRING(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), ''), 4))
+--             ELSE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(phone), ' ', ''), '-', ''), '(', ''), ')', ''), CHAR(9), '')
+--         END AS phone_identity FROM users
+--     ) t WHERE phone_identity IS NOT NULL
+--     GROUP BY phone_identity HAVING COUNT(*) > 1
+-- ) d;
+--
+-- SELECT COUNT(*) AS duplicate_emails FROM (
+--     SELECT CASE WHEN email IS NULL OR TRIM(email) = '' THEN NULL ELSE LOWER(TRIM(email)) END AS email_identity
+--     FROM users
+-- ) t WHERE email_identity IS NOT NULL
+-- GROUP BY email_identity HAVING COUNT(*) > 1;
+-- ===== END SOURCE: identity_and_onboarding.sql =====
 
 -- ===== BEGIN SOURCE: agronomy_intelligence_core.sql =====
 -- ============================================================================
@@ -1320,6 +1517,126 @@ CREATE TABLE IF NOT EXISTS intelligence_feedback_events (
 
 -- ===== END SOURCE: 2026_12_farm_intelligence.sql =====
 
+
+-- ===== BEGIN SOURCE: 2026_12_setup_wizard_sync.sql =====
+-- ============================================================================
+-- VAYUMA — Persisted Setup Flow, Profile Settings & Dashboard Sync Schema
+-- (TiDB Cloud / MySQL 8 safe and idempotent)
+-- ----------------------------------------------------------------------------
+-- Realizes the 3-phase lifecycle (setup_wizard.php gate → return-login
+-- bypass → profile/sidebar edits with immediate sync):
+--
+--   1. farmer_intelligence_profiles  + setup lifecycle columns
+--        (primary_farm_id, setup_current_step, setup_completed_at,
+--         last_synced_at + index). Created by 2026_12_farm_intelligence.sql;
+--        every ADD COLUMN here is information_schema-guarded, so this file
+--        is safe to re-run and safe to apply before OR after that migration
+--        (guards no-op when the table is absent).
+--   2. enterprise_stage_states       + dashboard-sync columns
+--        (user_id [backfilled from farms], enterprise_category, anchor_type,
+--         next_recommended_action + index). The spec's enterprise_code and
+--        cycle_anchor_date reuse the existing enterprise_key / reference_date
+--        columns (aliased at the SQL layer in includes/dashboard_sync.php)
+--        so the intelligence engine and the sync engine never disagree.
+--   3. farmer_daily_tasks            NEW — materialized daily checklist and
+--        the single source of truth read by farmer_dashboard.php,
+--        calendar.php (FullCalendar feed) and notifications.php deep-links.
+--
+-- Key types are signed INT to match the existing users / farms / farm_crops
+-- primary keys (UNSIGNED keys would refuse the foreign keys below).
+-- Run with: php run_migration.php database/migrations/2026_12_setup_wizard_sync.sql
+-- ============================================================================
+
+SET NAMES utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 1. Setup lifecycle columns on farmer_intelligence_profiles
+-- ---------------------------------------------------------------------------
+SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'farmer_intelligence_profiles' AND COLUMN_NAME = 'primary_farm_id');
+SET @s := IF(@i = 0, 'ALTER TABLE farmer_intelligence_profiles ADD COLUMN primary_farm_id INT NULL AFTER user_id', 'SELECT "primary_farm_id exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'farmer_intelligence_profiles' AND COLUMN_NAME = 'setup_current_step');
+SET @s := IF(@i = 0, 'ALTER TABLE farmer_intelligence_profiles ADD COLUMN setup_current_step TINYINT UNSIGNED NOT NULL DEFAULT 1', 'SELECT "setup_current_step exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'farmer_intelligence_profiles' AND COLUMN_NAME = 'setup_completed_at');
+SET @s := IF(@i = 0, 'ALTER TABLE farmer_intelligence_profiles ADD COLUMN setup_completed_at DATETIME NULL DEFAULT NULL', 'SELECT "setup_completed_at exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'farmer_intelligence_profiles' AND COLUMN_NAME = 'last_synced_at');
+SET @s := IF(@i = 0, 'ALTER TABLE farmer_intelligence_profiles ADD COLUMN last_synced_at DATETIME NULL DEFAULT NULL', 'SELECT "last_synced_at exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @i := (SELECT COUNT(*) FROM information_schema.STATISTICS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'farmer_intelligence_profiles' AND INDEX_NAME = 'idx_setup_completed');
+SET @s := IF(@i = 0, 'CREATE INDEX idx_setup_completed ON farmer_intelligence_profiles (setup_completed_at)', 'SELECT "idx_setup_completed exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- 2. Dashboard-sync columns on enterprise_stage_states
+-- ---------------------------------------------------------------------------
+SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enterprise_stage_states' AND COLUMN_NAME = 'user_id');
+SET @s := IF(@i = 0, 'ALTER TABLE enterprise_stage_states ADD COLUMN user_id INT NULL AFTER id', 'SELECT "ess user_id exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enterprise_stage_states' AND COLUMN_NAME = 'enterprise_category');
+SET @s := IF(@i = 0, 'ALTER TABLE enterprise_stage_states ADD COLUMN enterprise_category ENUM(''cereals_staples'',''horticulture'',''tree_perennial'',''livestock_poultry'') NULL AFTER enterprise_label', 'SELECT "enterprise_category exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enterprise_stage_states' AND COLUMN_NAME = 'anchor_type');
+SET @s := IF(@i = 0, 'ALTER TABLE enterprise_stage_states ADD COLUMN anchor_type ENUM(''planting'',''calving'',''batch_start'',''manual_stage'') NOT NULL DEFAULT ''manual_stage'' AFTER reference_date', 'SELECT "anchor_type exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enterprise_stage_states' AND COLUMN_NAME = 'next_recommended_action');
+SET @s := IF(@i = 0, 'ALTER TABLE enterprise_stage_states ADD COLUMN next_recommended_action VARCHAR(255) NULL DEFAULT NULL AFTER anchor_type', 'SELECT "next_recommended_action exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @i := (SELECT COUNT(*) FROM information_schema.STATISTICS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enterprise_stage_states' AND INDEX_NAME = 'idx_ess_user_farm');
+SET @s := IF(@i = 0, 'CREATE INDEX idx_ess_user_farm ON enterprise_stage_states (user_id, farm_id)', 'SELECT "idx_ess_user_farm exists"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- Backfill user_id from the owning farm (ownership is always via farms.user_id).
+-- Guarded: runs only when both the table and the new column exist.
+SET @t := (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enterprise_stage_states');
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enterprise_stage_states' AND COLUMN_NAME = 'user_id');
+SET @s := IF(@t = 1 AND @c = 1, 'UPDATE enterprise_stage_states ess INNER JOIN farms f ON f.id = ess.farm_id SET ess.user_id = f.user_id WHERE ess.user_id IS NULL', 'SELECT "ess user_id backfill skipped"');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- 3. Daily Actionable Checklist Tasks (single source of truth)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS farmer_daily_tasks (
+  id INT NOT NULL AUTO_INCREMENT,
+  user_id INT NOT NULL,
+  farm_id INT NOT NULL,
+  enterprise_id INT NULL,
+  task_date DATE NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  guidance_note TEXT NULL,
+  task_source ENUM('stage_engine', 'weather_advisory', 'setup_nudge', 'custom_objective') NOT NULL DEFAULT 'stage_engine',
+  priority ENUM('high', 'normal', 'low') NOT NULL DEFAULT 'normal',
+  is_completed TINYINT(1) NOT NULL DEFAULT 0,
+  completed_at DATETIME NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_daily_task_dedup (user_id, farm_id, task_date, title),
+  KEY idx_user_date (user_id, task_date),
+  CONSTRAINT fk_fdt_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_fdt_farm FOREIGN KEY (farm_id) REFERENCES farms (id) ON DELETE CASCADE,
+  CONSTRAINT fk_fdt_enterprise FOREIGN KEY (enterprise_id) REFERENCES farm_crops (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- ===== END SOURCE: 2026_12_setup_wizard_sync.sql =====
 
 -- ===== BEGIN SOURCE: 2026_12_intel_rules_seed.sql =====
 -- ============================================================================

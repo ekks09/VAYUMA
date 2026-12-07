@@ -21,3 +21,22 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
+      ## Staff workspace: set a long passphrase, then add staff phone numbers
+      ## (comma-separated 07… numbers). Both checks apply to the signed-in account.
+      - key: VAYUMA_STAFF_ONBOARD_KEY
+        sync: false
+      - key: VAYUMA_ONBOARDING_PHONES
+        sync: false
+      - key: VAYUMA_STAFF_ADMIN_KEY
+        sync: false
+      - key: VAYUMA_ADMIN_USER_IDS
+        sync: false
+      ## Farmer IDs are optional for profile saves but required for staff ID
+      ## entry/claiming. Use a stable base64-encoded 32-byte secret.
+      - key: VAYUMA_FARMER_ID_KEY
+        sync: false
+      ## Explicit opt-in: account claiming stays disabled until both are enabled.
+      - key: VAYUMA_ONBOARDING_ENABLED
+        value: "0"
+      - key: VAYUMA_CLAIM_ENABLED
+        value: "0"

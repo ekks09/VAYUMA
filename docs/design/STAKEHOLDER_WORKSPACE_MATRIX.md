@@ -410,7 +410,7 @@ Each role entry defines:
 | --- | --- |
 | Primary objective | Onboard farmers and pre-register records without granting public admin rights. |
 | Entry | `onboarding.php`, linked from the account menu and subscription page |
-| Gates | Signed-in account + phone allowlist (`VAYUMA_ONBOARDING_ALLOWED_PHONES`) + staff passphrase (`VAYUMA_STAFF_ONBOARD_KEY`) + CSRF + rate limiting |
+| Gates | Signed-in account + phone allowlist (`VAYUMA_ONBOARDING_PHONES`; legacy aliases remain supported) + staff passphrase (`VAYUMA_STAFF_ONBOARD_KEY`) + CSRF + rate limiting |
 | Capabilities | Search records, create onboarding records, generate claim codes, update farmer ID, export CSV |
 | Restrictions | Does not create accounts, does not grant admin, does not bypass verification |
 | UX requirement | Visibly separate from public navigation; explain the privileged nature; lock session without signing out |

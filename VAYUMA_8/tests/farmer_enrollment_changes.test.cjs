@@ -16,7 +16,7 @@ test('dashboard free-day predicate does not grant paid subscription entitlement'
  assert.deepEqual(run(code),[true,false,false]);
 });
 test('export requires unlock and CSRF, and sanitizes spreadsheet formulas', () => {
- const s=read('farmer_export.php'); assert.match(s,/onboarding_unlocked_user_id/); assert.match(s,/onboarding_key_fingerprint/); assert.match(s,/vayuma_csrf_valid/); assert.match(s,/vayuma_csv_cell/); assert.match(s,/claimed_by_user_id IS NULL/); assert.match(s,/vayuma_farmer_id_decrypt/);
+ const s=read('farmer_export.php'); assert.match(s,/onboarding_unlocked_user_id/); assert.match(s,/onboarding_key_fingerprint/); assert.match(s,/vayuma_csrf_valid/); assert.match(s,/vayuma_csv_cell/); assert.match(s,/`?claimed_by_user_id`? IS NULL/); assert.match(s,/vayuma_farmer_id_decrypt/);
 });
 test('ID key failure is closed and fields are encrypted before persistence', () => {
  assert.match(read('includes/farmer_identity.php'),/sodium_crypto_secretbox\(/);

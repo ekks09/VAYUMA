@@ -87,7 +87,11 @@ if ($role === 'farmer' && getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv(
         $claimStmt = $conn->prepare('SELECT r.id FROM onboarding_records r WHERE r.claimed_by_user_id=? AND NOT EXISTS (SELECT 1 FROM farmer_profiles fp WHERE fp.user_id=r.claimed_by_user_id) LIMIT 1');
         $claimStmt->bind_param('i', $claimUserId); $claimStmt->execute(); $needsProfile = $claimStmt->get_result()->fetch_assoc(); $claimStmt->close();
         if ($needsProfile) { header('Location: ../profile_setup.php'); exit; }
-    } catch (Throwable $e) { error_log('VAYUMA claimed profile lookup unavailable.'); http_response_code(503); exit('VAYUMA is temporarily unavailable. Please try again later.'); }
+    } catch (Throwable $e) {
+        // Optional claimed-record prefill/routing must not block a valid login
+        // on a deployment that has not applied the onboarding schema yet.
+        error_log('VAYUMA claimed profile lookup unavailable; continuing normal farmer routing.');
+    }
 }
 
 /* Resume-where-you-left-off: a farmer who abandoned the guided farm-setup

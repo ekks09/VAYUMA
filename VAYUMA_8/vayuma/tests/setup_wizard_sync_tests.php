@@ -181,13 +181,26 @@ check('farm units are acres|hectares', vayuma_farm_units() === ['acres', 'hectar
 $wizardSrc = $src('setup_wizard.php');
 $profileSrc = $src('profile.php');
 $dashSrc = $src('farmer_dashboard.php');
-check('setup_completed_at has a single writer (the wizard)',
-    substr_count($wizardSrc, 'setup_completed_at') >= 2 && substr_count($profileSrc, 'setup_completed_at') === 0
-    && substr_count($src('auth/save_farm_step.php'), 'setup_completed_at') === 0
-    && substr_count($src('auth/update_farm.php'), 'setup_completed_at') === 0
-    && substr_count($src('auth/update_farm_crops.php'), 'setup_completed_at') === 0);
-check('wizard completion stamps + syncs in one transaction',
-    str_contains($wizardSrc, 'syncFarmerDashboardState($conn, $userId, $farmId, true)'));
+$lifecycleSrc = $src('includes/setup_lifecycle.php');
+$completionWriterPattern = '/SET\\s+[^;]*setup_completed_at\\s*=/i';
+check('setup_completed_at has one shared transactional writer',
+    preg_match($completionWriterPattern, $lifecycleSrc) === 1
+    && preg_match($completionWriterPattern, $wizardSrc) === 0
+    && preg_match($completionWriterPattern, $profileSrc) === 0
+    && preg_match($completionWriterPattern, $src('auth/save_farm_step.php')) === 0
+    && preg_match($completionWriterPattern, $src('auth/update_farm.php')) === 0
+    && preg_match($completionWriterPattern, $src('auth/update_farm_crops.php')) === 0);
+check('wizard and conversational completion use the shared lifecycle writer',
+    str_contains($wizardSrc, 'vayuma_complete_farmer_setup($conn, $userId, $farmId)')
+    && str_contains($src('onboarding/save_step.php'), 'vayuma_complete_farmer_setup($conn, $userId, $farmId)'));
+check('shared completion verifies farm ownership and syncs in the caller transaction',
+    str_contains($lifecycleSrc, 'id=? AND user_id=? AND status="active" LIMIT 1 FOR UPDATE')
+    && str_contains($lifecycleSrc, 'syncFarmerDashboardState($conn, $userId, $farmId, true)')
+    && !str_contains($lifecycleSrc, '->commit('));
+check('conversational completion is CSRF protected and marks review done',
+    str_contains($src('onboarding/save_step.php'), 'vayuma_csrf_valid')
+    && str_contains($src('onboarding/save_step.php'), "'review_done' => 1")
+    && str_contains($src('onboarding/step.php'), 'name="step" value="complete"'));
 check('wizard bypass + CSRF guards present',
     str_contains($wizardSrc, 'skip_onboarding') && str_contains($wizardSrc, 'vayuma_csrf_valid'));
 check('profile hub carries all 4 action sections',

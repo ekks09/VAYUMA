@@ -3,6 +3,7 @@ session_start();
 header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/onboarding_config.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
     header('Location: login.php'); exit;
@@ -12,7 +13,9 @@ require_once __DIR__ . '/config/db.php';
 $user_id = (int)$_SESSION['user_id'];
 $farmProfile = []; $profileDuplicate = false;
 try {
-    $stmt = $conn->prepare('SELECT farm_name,county,sub_county,farm_location,farm_size,farm_size_unit,farming_experience,main_crops,soil_type,irrigation,secondary_crop,farmer_id_ciphertext FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
+    $idStorageReady = vayuma_schema_has_column($conn, 'farmer_profiles', 'farmer_id_ciphertext');
+    $idSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id_ciphertext', 'NULL', 'farmer_id_ciphertext');
+    $stmt = $conn->prepare('SELECT farm_name,county,sub_county,farm_location,farm_size,farm_size_unit,farming_experience,main_crops,soil_type,irrigation,secondary_crop,' . $idSelect . ' FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
     $stmt->bind_param('i', $user_id); $stmt->execute(); $result = $stmt->get_result();
     $farmProfile = $result->fetch_assoc() ?: []; $profileDuplicate = (bool)$result->fetch_assoc(); $stmt->close();
 } catch (Throwable $e) {
@@ -20,15 +23,23 @@ try {
     http_response_code(503); exit('Farm profile is temporarily unavailable. Please try again.');
 }
 // A verified, claimed record can prefill missing fields; it is never shown before ownership verification.
-if (!$farmProfile && !$profileDuplicate && getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1') {
+if (!$farmProfile && !$profileDuplicate && vayuma_onboarding_claim_enabled()) {
     try {
-        $claim = $conn->prepare("SELECT county,activity,farm_size,farm_size_unit,farmer_location,farmer_id_ciphertext FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
+        if (!vayuma_schema_has_table($conn, 'onboarding_records')) throw new RuntimeException('Optional claim table missing');
+        $claimIdSelect = vayuma_schema_select($conn, 'onboarding_records', '', 'farmer_id_ciphertext', 'NULL', 'farmer_id_ciphertext');
+        $claim = $conn->prepare("SELECT county,activity,farm_size,farm_size_unit,farmer_location," . $claimIdSelect . " FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
         $claim->bind_param('i', $user_id); $claim->execute(); $claimed = $claim->get_result()->fetch_assoc(); $claim->close();
         if ($claimed) $farmProfile = ['farmer_id_ciphertext'=>$claimed['farmer_id_ciphertext'], 'county'=>$claimed['county'], 'farm_location'=>$claimed['farmer_location'], 'main_crops'=>$claimed['activity'], 'farm_size'=>$claimed['farm_size'], 'farm_size_unit'=>$claimed['farm_size_unit']];
-    } catch (Throwable $e) { error_log('VAYUMA claim prefill unavailable.'); http_response_code(503); exit('Farm profile is temporarily unavailable. Please try again.'); }
+    } catch (Throwable $e) {
+        // Prefill is a convenience only. The member's own editable profile is
+        // still usable if the optional staff-record schema is unavailable.
+        error_log('VAYUMA claim prefill unavailable.');
+        $claimPrefillUnavailable = true;
+    }
 }
 $hasSavedFarmerId = !empty($farmProfile['farmer_id_ciphertext']);
 unset($farmProfile['farmer_id_ciphertext']);
+$claimPrefillUnavailable = $claimPrefillUnavailable ?? false;
 $profileError = (string)($_SESSION['farm_profile_error'] ?? ''); unset($_SESSION['farm_profile_error']);
 $old = $_SESSION['farm_profile_old'] ?? []; unset($_SESSION['farm_profile_old']);
 if (is_array($old)) foreach ($old as $key => $value) if (is_string($value)) $farmProfile[$key] = $value;
@@ -134,6 +145,7 @@ $email = $_SESSION['email'] ?? '';
 
 
     <?php if ($profileDuplicate): ?><p role="alert">Multiple farm profiles were found. Please contact support before editing.</p><?php elseif ($profileError !== ''): ?><p role="alert"><?= htmlspecialchars($profileError, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+    <?php if ($claimPrefillUnavailable): ?><p role="status">Details from your staff record could not be loaded. You can still enter and save your farm profile below.</p><?php endif; ?>
     <form action="auth/save_farmer.php"
           method="POST"><?= vayuma_csrf_field() ?>
 
@@ -156,8 +168,8 @@ $email = $_SESSION['email'] ?? '';
             <div class="va-profile-form-grid">
                 <div class="va-profile-form-group">
                     <label class="va-profile-label-field" for="farmer-id">National ID number</label>
-                    <input class="va-profile-input" id="farmer-id" name="farmer_id" type="text" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-                    <small class="va-profile-hint"><?= $hasSavedFarmerId ? 'An ID is already recorded. Leave blank to keep it, or type a replacement.' : 'Optional — used for identity features. Type the digits only; spaces or dashes are removed automatically. You can also add it later. No ID photo or scan is needed.' ?></small>
+                    <input class="va-profile-input" id="farmer-id" name="farmer_id" type="text" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, '')" <?= $idStorageReady ? '' : 'disabled' ?>>
+                    <small class="va-profile-hint"><?= !$idStorageReady ? 'ID storage is unavailable until the onboarding database migration is applied. You can still save your farm profile.' : ($hasSavedFarmerId ? 'An ID is already recorded. Leave blank to keep it, or type a replacement.' : 'Optional — used for identity features. Type the digits only; spaces or dashes are removed automatically. You can also add it later. No ID photo or scan is needed.') ?></small>
                 </div>
                 <div class="va-profile-form-group">
 

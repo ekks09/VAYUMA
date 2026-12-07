@@ -24,8 +24,9 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     }
     require_once __DIR__ . '/account_admin.php';
     require_once __DIR__ . '/onboarding_policy.php';
+    require_once __DIR__ . '/onboarding_config.php';
     $vyUserIdInt = (int)$_SESSION['user_id'];
-    $vyStaffPhones = (string)(getenv('VAYUMA_STAFF_ONBOARD_PHONES') ?: '');
+    $vyStaffPhones = vayuma_onboarding_staff_phones();
     $vyIsStaff = vayuma_account_is_site_admin($vyUserIdInt)
         || vayuma_staff_unlocked($vyUserIdInt)
         || vayuma_staff_admin_active($vyUserIdInt)

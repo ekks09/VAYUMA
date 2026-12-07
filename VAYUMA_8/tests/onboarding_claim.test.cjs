@@ -16,7 +16,7 @@ class FakeConn {public $state; function __construct(){$this->state=json_decode(f
   const put=o=>fs.writeFileSync(statePath,JSON.stringify(o)), get=()=>JSON.parse(fs.readFileSync(statePath));
   const request=({token=code,csrf='token',enabled='1',password='very-strong-pass'}={})=>{
    const snippet=`ini_set('display_errors','0'); session_start(); $_SESSION=['vayuma_csrf_token'=>'token']; $_SERVER['REQUEST_METHOD']='POST'; $_SERVER['SCRIPT_NAME']='/claim_account.php'; $_POST=['csrf_token'=>${JSON.stringify(csrf)},'phone'=>'+254712345678','farmer_id'=>${JSON.stringify(token)},'email'=>'farmer@example.com','password'=>${JSON.stringify(password)},'confirm_password'=>${JSON.stringify(password)}]; require ${JSON.stringify(path.join(dir,'claim_account.php'))};`;
-   const r=spawnSync(php,['-r',snippet],{encoding:'utf8',env:{...process.env,VAYUMA_ONBOARDING_ENABLED:'1',VAYUMA_CLAIM_ENABLED:enabled,TEST_STATE:statePath}}); assert.equal(r.status,0,r.stderr);return r.stdout;
+   const r=spawnSync(php,['-r',snippet],{encoding:'utf8',env:{...process.env,VAYUMA_ONBOARDING_ENABLED:'1',VAYUMA_CLAIM_ENABLED:enabled,VAYUMA_FARMER_ID_KEY:Buffer.alloc(32,9).toString('base64'),TEST_STATE:statePath}}); assert.equal(r.status,0,r.stderr);return r.stdout;
   };
   put({...initial}); let out=request({enabled:'0'});assert.match(out,/not available yet/i);assert.equal(get().claimed_by_user_id,null);
   out=request({csrf:'wrong'});assert.match(out,/session expired/i);assert.equal(get().claim_attempts,0);
