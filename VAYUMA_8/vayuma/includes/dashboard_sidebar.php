@@ -60,6 +60,10 @@
   <?php if (empty($topbarLanguage)): vayuma_language_selector(); endif; ?>
   <div class="va-sidebar--bottom">
     <?php require __DIR__ . '/notification_bell.php'; ?>
+    <button type="button" class="va-install-entry" data-pwa-install aria-label="<?= htmlspecialchars(function_exists('t') && t('install_app') !== 'install_app' ? t('install_app') : 'Install app', ENT_QUOTES, 'UTF-8') ?>">
+      <span class="va-install-entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg></span>
+      <span><?= htmlspecialchars(function_exists('t') && t('install_app') !== 'install_app' ? t('install_app') : 'Install app', ENT_QUOTES, 'UTF-8') ?></span>
+    </button>
     <?php if (empty($hideSidebarSubscriptionBtn)): ?>
     <a href="subscription.php" class="va-btn va-btn--outline va-btn--sm va-mb-3" style="width:auto;">Subscription</a>
     <?php endif; ?>

@@ -114,6 +114,57 @@ $countiesStatic = vayuma_kenya_counties_static();
             <input type="hidden" name="location_mode" id="location_mode" value="<?= htmlspecialchars($val('location_mode', ($loc['location_source'] ?? 'catalogue') === 'manual' ? 'manual' : 'catalogue'), ENT_QUOTES, 'UTF-8') ?>">
             <script id="locPrefill" type="application/json"><?= json_encode(['c' => (int)($loc['county_id'] ?? 0), 's' => (int)($loc['sub_county_id'] ?? 0), 'w' => (int)($loc['ward_id'] ?? 0)], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 
+            <div class="fs-location-primary" id="gpsCardSection">
+                <h3 class="fs-section-title">Pin your precise farm location</h3>
+                <p class="fs-note">Use your device location or adjust the pin on the map. This gives your farm more accurate local weather.</p>
+            <?php
+            $editLat = $val('latitude', isset($loc['latitude']) && $loc['latitude'] !== null ? rtrim(rtrim(number_format((float)$loc['latitude'], 6, '.', ''), '0'), '.') : '');
+            $editLon = $val('longitude', isset($loc['longitude']) && $loc['longitude'] !== null ? rtrim(rtrim(number_format((float)$loc['longitude'], 6, '.', ''), '0'), '.') : '');
+            $editHasGps = $editLat !== '' && $editLon !== '' && vayuma_kenya_coordinates_valid($editLat, $editLon);
+            $hh = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+            $editCentroids = [];
+            foreach ($countiesStatic as $staticCounty) {
+                $cc = vayuma_county_centroid($staticCounty);
+                if ($cc) $editCentroids[] = ['n' => $staticCounty, 'k' => vayuma_county_key($staticCounty), 'a' => $cc['lat'], 'o' => $cc['lon']];
+            }
+            ?>
+            <script id="countyCentroids" type="application/json"><?= json_encode($editCentroids, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+            <script id="gpsStrings" type="application/json"><?= json_encode([
+                'locating' => t('fs_gps_locating'), 'ok' => t('fs_gps_ok'), 'saved' => t('fs_gps_saved'), 'accuracy' => t('fs_gps_accuracy'),
+                'near' => t('fs_gps_near'), 'low' => t('fs_gps_low'), 'denied' => t('fs_gps_denied'), 'unavailable' => t('fs_gps_unavailable'),
+                'timeout' => t('fs_gps_timeout'), 'unsupported' => t('fs_gps_unsupported'), 'insecure' => t('fs_gps_insecure'),
+                'again' => t('fs_gps_btn_again'), 'capture' => t('fs_gps_btn'), 'hint' => t('fs_gps_hint'),
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
+            <div class="fs-gps" id="gpsCard" data-state="<?= $editHasGps ? 'ok' : 'idle' ?>">
+                <div class="fs-gps__row">
+                    <span class="fs-gps__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>
+                    </span>
+                    <div class="fs-gps__body">
+                        <strong class="fs-gps__title"><?= $hh(t('fs_gps_title')) ?></strong>
+                        <p class="fs-gps__status" id="gpsStatus" role="status" aria-live="polite"><?= $editHasGps ? $hh(t('fs_gps_saved') . ' · ' . $editLat . ', ' . $editLon) : $hh(t('fs_gps_hint')) ?></p>
+                    </div>
+                </div>
+                <div class="fs-gps__actions">
+                    <button type="button" class="fs-btn fs-btn--primary fs-gps__btn" id="gpsBtn">
+                        <svg class="fs-gps__spin" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+                        <span id="gpsBtnLabel"><?= $hh($editHasGps ? t('fs_gps_btn_again') : t('fs_gps_btn')) ?></span>
+                    </button>
+                    <button type="button" class="fs-gps__clear" id="gpsClear" <?= $editHasGps ? '' : 'hidden' ?>><?= $hh(t('fs_gps_remove')) ?></button>
+                </div>
+                <div id="farmMapPin" class="fs-gps__map" style="height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--border-subtle);margin-top:10px;" aria-label="Farm map: tap or drag the pin to set the farm GPS"></div>
+                <p class="fs-gps__privacy">Tap the map or drag the pin to pin the farm point, or use the Pin Farm GPS button above. The pin is saved when you press Save changes.</p>
+                <input type="hidden" name="latitude" id="latitude" value="<?= $hh($editHasGps ? $editLat : '') ?>">
+                <input type="hidden" name="longitude" id="longitude" value="<?= $hh($editHasGps ? $editLon : '') ?>">
+                <input type="hidden" name="clear_coordinates" id="gpsClearFlag" value="1" disabled>
+                <?php if ($e = $err('latitude')): ?><p class="fs-error"><?= $hh($e) ?></p><?php endif; ?>
+                <p class="fs-gps__privacy"><?= $hh(t('fs_gps_privacy')) ?></p>
+            </div>
+            </div>
+
+            <h3 class="fs-section-title" style="margin-top:22px;">Other location details</h3>
+            <p class="fs-note">Choose the official county and area below, or enter them manually if they are not listed.</p>
+
             <div class="fs-mode-switch" role="group" aria-label="Location entry mode">
                 <button type="button" class="fs-mode" data-mode="catalogue">Official list</button>
                 <button type="button" class="fs-mode" data-mode="manual">Manual entry</button>
@@ -165,50 +216,6 @@ $countiesStatic = vayuma_kenya_counties_static();
                 <label for="village">Village / estate (optional)</label>
                 <input id="village" name="village" type="text" maxlength="150" value="<?= htmlspecialchars($val('village', $loc['village'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 <?php if ($e = $err('village')): ?><p class="fs-error"><?= htmlspecialchars($e, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
-            </div>
-
-            <?php
-            $editLat = $val('latitude', isset($loc['latitude']) && $loc['latitude'] !== null ? rtrim(rtrim(number_format((float)$loc['latitude'], 6, '.', ''), '0'), '.') : '');
-            $editLon = $val('longitude', isset($loc['longitude']) && $loc['longitude'] !== null ? rtrim(rtrim(number_format((float)$loc['longitude'], 6, '.', ''), '0'), '.') : '');
-            $editHasGps = $editLat !== '' && $editLon !== '' && vayuma_kenya_coordinates_valid($editLat, $editLon);
-            $hh = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
-            $editCentroids = [];
-            foreach ($countiesStatic as $staticCounty) {
-                $cc = vayuma_county_centroid($staticCounty);
-                if ($cc) $editCentroids[] = ['n' => $staticCounty, 'k' => vayuma_county_key($staticCounty), 'a' => $cc['lat'], 'o' => $cc['lon']];
-            }
-            ?>
-            <script id="countyCentroids" type="application/json"><?= json_encode($editCentroids, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
-            <script id="gpsStrings" type="application/json"><?= json_encode([
-                'locating' => t('fs_gps_locating'), 'ok' => t('fs_gps_ok'), 'saved' => t('fs_gps_saved'), 'accuracy' => t('fs_gps_accuracy'),
-                'near' => t('fs_gps_near'), 'low' => t('fs_gps_low'), 'denied' => t('fs_gps_denied'), 'unavailable' => t('fs_gps_unavailable'),
-                'timeout' => t('fs_gps_timeout'), 'unsupported' => t('fs_gps_unsupported'), 'insecure' => t('fs_gps_insecure'),
-                'again' => t('fs_gps_btn_again'), 'capture' => t('fs_gps_btn'), 'hint' => t('fs_gps_hint'),
-            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
-            <div class="fs-gps" id="gpsCard" data-state="<?= $editHasGps ? 'ok' : 'idle' ?>">
-                <div class="fs-gps__row">
-                    <span class="fs-gps__icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>
-                    </span>
-                    <div class="fs-gps__body">
-                        <strong class="fs-gps__title"><?= $hh(t('fs_gps_title')) ?></strong>
-                        <p class="fs-gps__status" id="gpsStatus" role="status" aria-live="polite"><?= $editHasGps ? $hh(t('fs_gps_saved') . ' · ' . $editLat . ', ' . $editLon) : $hh(t('fs_gps_hint')) ?></p>
-                    </div>
-                </div>
-                <div class="fs-gps__actions">
-                    <button type="button" class="fs-btn fs-btn--primary fs-gps__btn" id="gpsBtn">
-                        <svg class="fs-gps__spin" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
-                        <span id="gpsBtnLabel"><?= $hh($editHasGps ? t('fs_gps_btn_again') : t('fs_gps_btn')) ?></span>
-                    </button>
-                    <button type="button" class="fs-gps__clear" id="gpsClear" <?= $editHasGps ? '' : 'hidden' ?>><?= $hh(t('fs_gps_remove')) ?></button>
-                </div>
-                <div id="farmMapPin" class="fs-gps__map" style="height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--border-subtle);margin-top:10px;" aria-label="Farm map: tap or drag the pin to set the farm GPS"></div>
-                <p class="fs-gps__privacy">Tap the map or drag the pin to pin the farm point, or use the Pin Farm GPS button above. The pin is saved when you press Save changes.</p>
-                <input type="hidden" name="latitude" id="latitude" value="<?= $hh($editHasGps ? $editLat : '') ?>">
-                <input type="hidden" name="longitude" id="longitude" value="<?= $hh($editHasGps ? $editLon : '') ?>">
-                <input type="hidden" name="clear_coordinates" id="gpsClearFlag" value="1" disabled>
-                <?php if ($e = $err('latitude')): ?><p class="fs-error"><?= $hh($e) ?></p><?php endif; ?>
-                <p class="fs-gps__privacy"><?= $hh(t('fs_gps_privacy')) ?></p>
             </div>
 
             <div class="fs-actions">

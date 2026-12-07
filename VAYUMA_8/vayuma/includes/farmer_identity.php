@@ -1,7 +1,6 @@
 <?php
-/** IDs are confidential. Configure a stable base64-encoded 32-byte secret in
- * VAYUMA_FARMER_ID_KEY, backed up separately from the database. Losing or
- * changing it without re-encryption makes previously saved IDs unreadable. */
+/** National IDs are stored as plain strings for new records. The encryption
+ * helpers below remain only to read older rows created by the legacy flow. */
 function vayuma_farmer_id_normalize(string $value): string {
     // Accept IDs typed or pasted with spaces, dashes or other separators
     // (e.g. "12345678 001", "1234-5678") and keep the digits only.

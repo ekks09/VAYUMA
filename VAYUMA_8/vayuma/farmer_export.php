@@ -7,6 +7,7 @@ header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/farmer_identity.php';
+require_once __DIR__ . '/includes/onboarding_config.php';
 require_once __DIR__ . '/includes/onboarding_search.php';
 $staffId = (int)($_SESSION['user_id'] ?? 0);
 $key = getenv('VAYUMA_STAFF_ONBOARD_KEY');
@@ -42,6 +43,7 @@ try {
       "SELECT 'Registered account' AS `record_type`,u.`id` AS `account_id`,u.`full_name`,u.`phone`,u.`email`,u.`created_at`,
        COALESCE(NULLIF(f.`county`,''),r.`county`) AS `county`, f.`sub_county`,
        COALESCE(NULLIF(f.`farm_location`,''),r.`farmer_location`) AS `location`,
+       COALESCE(NULLIF(f.`farmer_id`,''),r.`farmer_id`) AS `farmer_id`,
        COALESCE(f.`farmer_id_ciphertext`,r.`farmer_id_ciphertext`) AS `id_cipher`,
        f.`farm_name`, COALESCE(NULLIF(f.`main_crops`,''),r.`activity`) AS `activity`,
        COALESCE(f.`farm_size`,r.`farm_size`) AS `farm_size`, COALESCE(f.`farm_size_unit`,r.`farm_size_unit`) AS `farm_size_unit`,
@@ -53,7 +55,7 @@ try {
        WHERE LOWER(TRIM(u.`role`))='farmer' OR r.`id` IS NOT NULL OR f.`id` IS NOT NULL",
       "SELECT 'Staff record not claimed' AS `record_type`,NULL AS `account_id`,r.`full_name`,r.`phone_identity` AS `phone`,
        NULL AS `email`,NULL AS `created_at`,r.`county`,NULL AS `sub_county`,r.`farmer_location` AS `location`,
-       r.`farmer_id_ciphertext` AS `id_cipher`,NULL AS `farm_name`,r.`activity`,r.`farm_size`,r.`farm_size_unit`,
+       r.`farmer_id` AS `farmer_id`,r.`farmer_id_ciphertext` AS `id_cipher`,NULL AS `farm_name`,r.`activity`,r.`farm_size`,r.`farm_size_unit`,
        r.`preferred_language`,r.`created_at` AS `onboarded_at`,staff.`full_name` AS `onboarded_by`,
        NULL AS `farming_experience`,NULL AS `soil_type`,NULL AS `irrigation`,NULL AS `secondary_crop`,NULL AS `current_role`
        FROM `onboarding_records` AS `r` LEFT JOIN `users` AS `staff` ON staff.`id`=r.`onboarded_by_user_id`
@@ -71,10 +73,12 @@ try {
         if (!$result) throw new RuntimeException('Report query failed');
         while ($row = $result->fetch_assoc()) {
             if ($tokens && !vayuma_onboarding_matches($row, $tokens)) continue;
-            $id = ''; $idStatus = 'Not recorded';
-            if (!empty($row['id_cipher'])) {
+            $id = trim((string)($row['farmer_id'] ?? '')); $idStatus = $id !== '' ? 'Available' : 'Not recorded';
+            if ($id === '' && !empty($row['id_cipher']) && vayuma_onboarding_id_key_configured()) {
                 try { $id = vayuma_farmer_id_decrypt($row['id_cipher']); $idStatus = 'Available'; }
                 catch (Throwable $idError) { $idStatus = 'Unavailable'; $unavailableIds++; }
+            } elseif ($id === '' && !empty($row['id_cipher'])) {
+                $idStatus = 'Unavailable'; $unavailableIds++;
             }
             $values = [$row['record_type'],$row['account_id'],$row['full_name'],$row['phone'],$row['email'],$row['created_at'],$row['county'],$row['sub_county'],$row['location'],$id,$idStatus,$row['farm_name'],$row['activity'],$row['farm_size'],$row['farm_size_unit'],$row['preferred_language'],$row['onboarded_at'],$row['onboarded_by'],$row['farming_experience'],$row['soil_type'],$row['irrigation'],$row['secondary_crop'],$row['current_role']];
             foreach ($values as $i => $value) $values[$i] = vayuma_csv_cell($value, $i === 3 || $i === 9);

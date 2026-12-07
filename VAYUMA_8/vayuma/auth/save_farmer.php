@@ -13,6 +13,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../profil
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/farmer_identity.php';
 require_once __DIR__ . '/../includes/onboarding_config.php';
+require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 
 /*
 | Onboarding stays low-friction: only the essentials are required.
@@ -53,8 +54,14 @@ try {
     $lock->bind_param('i', $userId); $lock->execute();
     $user = $lock->get_result()->fetch_assoc(); $lock->close();
     if (!$user) throw new RuntimeException('User unavailable');
-    $idColumnReady = vayuma_schema_has_column($conn, 'farmer_profiles', 'farmer_id_ciphertext');
-    $idSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id_ciphertext', 'NULL', 'farmer_id_ciphertext');
+    $idColumnReady = vayuma_schema_has_column($conn, 'farmer_profiles', 'farmer_id');
+    if ($farmerId !== '' && !$idColumnReady) {
+        $conn->rollback();
+        $_SESSION['farm_profile_error'] = 'National ID storage is not ready yet. Apply the farmer ID database update, then try again.';
+        $_SESSION['farm_profile_old'] = $data;
+        header('Location: ../profile_setup.php'); exit;
+    }
+    $idSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id', 'NULL', 'farmer_id');
     $lookup = $conn->prepare('SELECT id, farm_name, county, sub_county, farm_location, farm_size, farm_size_unit, farming_experience, main_crops, soil_type, irrigation, secondary_crop, ' . $idSelect . ' FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
     $lookup->bind_param('i', $userId); $lookup->execute();
     $result = $lookup->get_result(); $existing = $result->fetch_assoc(); $duplicate = $result->fetch_assoc(); $lookup->close();
@@ -75,65 +82,18 @@ try {
         $data['farm_name'] = $accountName !== '' ? mb_substr($accountName . ' Farm', 0, $limits['farm_name'], 'UTF-8') : 'My Farm';
     }
     if ($data['farm_location'] === '') $data['farm_location'] = $data['sub_county'];
-    $cipher = null;
-    if ($farmerId !== '') {
-        if (!$idColumnReady) {
-            $_SESSION['onboarding_notice_key'] = 'onboard_id_unconfigured';
-        }
+    $farmerIdValue = $farmerId !== '' ? $farmerId : trim((string)($existing['farmer_id'] ?? ''));
+    if ($farmerIdValue === '' && $idColumnReady) {
+        // Carry forward a staff-entered ID after the account has been claimed.
         try {
-            $cipher = $idColumnReady ? vayuma_farmer_id_encrypt($farmerId) : null;
-        } catch (RuntimeException $e) {
-            /* Step: onboarding must never dead-end on a server configuration
-               gap. Fail closed on confidentiality (the ID is NEVER stored in
-               plaintext) but CONTINUE: save the profile without the ID and
-               tell the member it can be added later. */
-            error_log('VAYUMA farmer ID encryption unavailable.');
-            /* Keep any previously stored ciphertext — a configuration gap must
-               never destroy the member's recorded ID; only a NEW ID cannot be
-               written while the key is missing. */
-            $cipher = (isset($existing['farmer_id_ciphertext']) && (string)$existing['farmer_id_ciphertext'] !== '')
-                ? (string)$existing['farmer_id_ciphertext']
-                : null;
-            $_SESSION['onboarding_notice_key'] = 'onboard_id_unconfigured';
-        }
-    } else {
-        $cipher = $existing['farmer_id_ciphertext'] ?? null;
-        if (!$cipher && $idColumnReady) {
-            // A staff-entered ID may be carried forward only after the record was claimed.
-            // Optional: deployments without the staff-intake table (or with an
-            // older schema) simply have no record to carry forward — never a
-            // reason to block the member's own profile save.
-            try {
-                $claimed = $conn->prepare("SELECT farmer_id_ciphertext FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
-                if ($claimed) {
-                    $claimed->bind_param('i', $userId);
-                    if ($claimed->execute()) {
-                        $claimRow = $claimed->get_result()->fetch_assoc();
-                        $cipher = $claimRow['farmer_id_ciphertext'] ?? null;
-                    }
-                    $claimed->close();
-                }
-            } catch (Throwable $claimError) {
-                error_log('VAYUMA onboarding record lookup skipped: ' . get_class($claimError));
-                $cipher = null;
+            $claimed = $conn->prepare("SELECT farmer_id FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
+            if ($claimed) {
+                $claimed->bind_param('i', $userId);
+                if ($claimed->execute()) $farmerIdValue = trim((string)($claimed->get_result()->fetch_assoc()['farmer_id'] ?? ''));
+                $claimed->close();
             }
-        }
-    }
-    if (!$cipher) {
-        /* No staff record, no stored cipher, nothing entered: onboarding
-           continues without an ID (column is nullable). Identity features
-           stay unavailable until the member adds one — never simulated. */
-        $_SESSION['onboarding_notice_key'] = 'onboard_id_skipped_key';
-    }
-    // Fail closed if a saved ID is unreadable with the configured key.
-    // A saved ID that cannot be read with the configured key is kept as-is
-    // (never overwritten or exposed); the profile save itself continues.
-    if ($idColumnReady && $cipher !== null && $farmerId === '') {
-        try {
-            vayuma_farmer_id_decrypt($cipher);
-        } catch (Throwable $decryptError) {
-            error_log('VAYUMA stored farmer ID unreadable with the configured key.');
-            $_SESSION['onboarding_notice_key'] = 'onboard_id_unconfigured';
+        } catch (Throwable $claimError) {
+            error_log('VAYUMA onboarding ID carry-forward skipped.');
         }
     }
     if ($existing) {
@@ -147,14 +107,125 @@ try {
     if (!$stmt->execute()) throw new RuntimeException('Profile save failed');
     $stmt->close();
     if ($idColumnReady) {
-        $saveId = $conn->prepare('UPDATE farmer_profiles SET farmer_id_ciphertext=? WHERE user_id=?');
+        $saveId = $conn->prepare('UPDATE farmer_profiles SET farmer_id=? WHERE user_id=?');
         if (!$saveId) throw new RuntimeException('Profile save failed');
-        $saveId->bind_param('si', $cipher, $userId);
+        $saveId->bind_param('si', $farmerIdValue, $userId);
         if (!$saveId->execute()) throw new RuntimeException('Profile save failed');
         $saveId->close();
     }
-    if ($cipher === null) {
-        $_SESSION['onboarding_notice_key'] = $_SESSION['onboarding_notice_key'] ?? 'onboard_id_skipped_key';
+
+    // Keep the older Profile form and the canonical farm records used by the
+    // dashboard/weather widgets in sync. A SAVEPOINT lets the profile remain
+    // usable on deployments where the farm setup migrations are not applied.
+    $canonicalFarmId = 0;
+    try {
+        $conn->query('SAVEPOINT vayuma_profile_farm_sync');
+        try {
+            if (vayuma_schema_has_table($conn, 'farmer_intelligence_profiles')) {
+                $primary = $conn->prepare('SELECT primary_farm_id FROM farmer_intelligence_profiles WHERE user_id=? LIMIT 1');
+                if ($primary) {
+                    $primary->bind_param('i', $userId); $primary->execute();
+                    $canonicalFarmId = (int)($primary->get_result()->fetch_assoc()['primary_farm_id'] ?? 0);
+                    $primary->close();
+                }
+            }
+            if ($canonicalFarmId > 0) {
+                $farmLookup = $conn->prepare('SELECT id FROM farms WHERE id=? AND user_id=? AND status="active" LIMIT 1 FOR UPDATE');
+                if ($farmLookup) {
+                    $farmLookup->bind_param('ii', $canonicalFarmId, $userId); $farmLookup->execute();
+                    if (!$farmLookup->get_result()->fetch_assoc()) $canonicalFarmId = 0;
+                    $farmLookup->close();
+                } else $canonicalFarmId = 0;
+            }
+            if ($canonicalFarmId < 1) {
+                $farmLookup = $conn->prepare('SELECT id FROM farms WHERE user_id=? AND status="active" ORDER BY id ASC LIMIT 1 FOR UPDATE');
+                if ($farmLookup) {
+                    $farmLookup->bind_param('i', $userId); $farmLookup->execute();
+                    $canonicalFarmId = (int)($farmLookup->get_result()->fetch_assoc()['id'] ?? 0);
+                    $farmLookup->close();
+                }
+            }
+
+            $canonicalSize = vayuma_farm_size_valid($data['farm_size']);
+            $canonicalUnit = in_array($data['farm_size_unit'], vayuma_farm_units(), true) ? $data['farm_size_unit'] : 'acres';
+            $canonicalName = trim($data['farm_name']) !== '' ? $data['farm_name'] : 'My Farm';
+            if ($canonicalFarmId > 0) {
+                if ($canonicalSize !== null) {
+                    $farmSave = $conn->prepare('UPDATE farms SET farm_name=?, farm_size=?, farm_size_unit=? WHERE id=? AND user_id=?');
+                    if (!$farmSave) throw new RuntimeException('Farm sync unavailable');
+                    $farmSave->bind_param('sdsii', $canonicalName, $canonicalSize, $canonicalUnit, $canonicalFarmId, $userId);
+                } else {
+                    $farmSave = $conn->prepare('UPDATE farms SET farm_name=?, farm_size_unit=? WHERE id=? AND user_id=?');
+                    if (!$farmSave) throw new RuntimeException('Farm sync unavailable');
+                    $farmSave->bind_param('ssii', $canonicalName, $canonicalUnit, $canonicalFarmId, $userId);
+                }
+            } else {
+                if ($canonicalSize !== null) {
+                    $farmSave = $conn->prepare('INSERT INTO farms (user_id,farm_name,farm_size,farm_size_unit) VALUES (?,?,?,?)');
+                    if (!$farmSave) throw new RuntimeException('Farm sync unavailable');
+                    $farmSave->bind_param('isds', $userId, $canonicalName, $canonicalSize, $canonicalUnit);
+                } else {
+                    $farmSave = $conn->prepare('INSERT INTO farms (user_id,farm_name,farm_size,farm_size_unit) VALUES (?,?,NULL,?)');
+                    if (!$farmSave) throw new RuntimeException('Farm sync unavailable');
+                    $farmSave->bind_param('iss', $userId, $canonicalName, $canonicalUnit);
+                }
+            }
+            if (!$farmSave->execute()) { $farmSave->close(); throw new RuntimeException('Farm sync failed'); }
+            if ($canonicalFarmId < 1) $canonicalFarmId = (int)$conn->insert_id;
+            $farmSave->close();
+            if ($canonicalFarmId < 1) throw new RuntimeException('Farm sync failed');
+
+            $locationLookup = $conn->prepare('SELECT county_name,sub_county_name,village FROM farm_locations WHERE farm_id=? LIMIT 1 FOR UPDATE');
+            if (!$locationLookup) throw new RuntimeException('Farm location sync unavailable');
+            $locationLookup->bind_param('i', $canonicalFarmId); $locationLookup->execute();
+            $canonicalLocation = $locationLookup->get_result()->fetch_assoc(); $locationLookup->close();
+            $locationChanged = !$canonicalLocation
+                || trim((string)($canonicalLocation['county_name'] ?? '')) !== $data['county']
+                || trim((string)($canonicalLocation['sub_county_name'] ?? '')) !== $data['sub_county']
+                || trim((string)($canonicalLocation['village'] ?? '')) !== $data['farm_location'];
+            $locationUpdate = $locationChanged
+                ? 'county_id=NULL,sub_county_id=NULL,ward_id=NULL,county_name=VALUES(county_name),sub_county_name=VALUES(sub_county_name),ward_name=NULL,village=VALUES(village),latitude=NULL,longitude=NULL,location_source="manual"'
+                : 'county_name=VALUES(county_name),sub_county_name=VALUES(sub_county_name),village=VALUES(village)';
+            $locSave = $conn->prepare(
+                'INSERT INTO farm_locations (farm_id,county_id,sub_county_id,ward_id,county_name,sub_county_name,ward_name,village,latitude,longitude,location_source)
+                 VALUES (?,NULL,NULL,NULL,?,?,NULL,?,NULL,NULL,"manual") ON DUPLICATE KEY UPDATE ' . $locationUpdate
+            );
+            if (!$locSave) throw new RuntimeException('Farm location sync unavailable');
+            $canonicalCounty = $data['county']; $canonicalArea = $data['sub_county']; $canonicalVillage = $data['farm_location'];
+            $locSave->bind_param('isss', $canonicalFarmId, $canonicalCounty, $canonicalArea, $canonicalVillage);
+            if (!$locSave->execute()) { $locSave->close(); throw new RuntimeException('Farm location sync failed'); }
+            $locSave->close();
+
+            $cropName = trim($data['main_crops']);
+            if ($cropName !== '' && mb_strlen($cropName, 'UTF-8') <= 120) {
+                $cropInfo = vayuma_crop_catalogue_entry($cropName);
+                $cropName = $cropInfo['name'] ?? $cropName;
+                $cropCategory = $cropInfo['crop_category'] ?? 'crop';
+                $productionType = $cropInfo['production_type'] ?? 'seasonal';
+                $primaryCrop = $conn->prepare('SELECT id FROM farm_crops WHERE farm_id=? AND is_primary=1 ORDER BY id LIMIT 1 FOR UPDATE');
+                if (!$primaryCrop) throw new RuntimeException('Crop sync unavailable');
+                $primaryCrop->bind_param('i', $canonicalFarmId); $primaryCrop->execute();
+                $primaryCropId = (int)($primaryCrop->get_result()->fetch_assoc()['id'] ?? 0); $primaryCrop->close();
+                if ($primaryCropId > 0) {
+                    $cropSave = $conn->prepare('UPDATE farm_crops SET crop_name=?,crop_category=?,production_type=? WHERE id=? AND farm_id=?');
+                    if (!$cropSave) throw new RuntimeException('Crop sync unavailable');
+                    $cropSave->bind_param('sssii', $cropName, $cropCategory, $productionType, $primaryCropId, $canonicalFarmId);
+                } else {
+                    $isPrimary = 1; $nullDate = null; $nullPlantation = null;
+                    $cropSave = $conn->prepare('INSERT INTO farm_crops (farm_id,crop_name,crop_category,production_type,is_primary,planting_date,plantation_type,establishment_date) VALUES (?,?,?,?,?,?,?,?)');
+                    if (!$cropSave) throw new RuntimeException('Crop sync unavailable');
+                    $cropSave->bind_param('isssisss', $canonicalFarmId, $cropName, $cropCategory, $productionType, $isPrimary, $nullDate, $nullPlantation, $nullDate);
+                }
+                if (!$cropSave->execute()) { $cropSave->close(); throw new RuntimeException('Crop sync failed'); }
+                $cropSave->close();
+            }
+        } catch (Throwable $syncError) {
+            $conn->query('ROLLBACK TO SAVEPOINT vayuma_profile_farm_sync');
+            error_log('VAYUMA profile-to-dashboard farm sync skipped: ' . get_class($syncError));
+        }
+        $conn->query('RELEASE SAVEPOINT vayuma_profile_farm_sync');
+    } catch (Throwable $savepointError) {
+        error_log('VAYUMA profile-to-dashboard farm sync unavailable.');
     }
     if (!$conn->commit()) throw new RuntimeException('Profile save failed');
     unset($_SESSION['farm_profile_old']);

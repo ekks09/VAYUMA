@@ -299,7 +299,8 @@ try {
 $completeness = $selectedFarm ? vayuma_farm_completeness($selectedFarm, null, [], $progress) : null;
 if ($selectedFarm) {
     try {
-        $locStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
+        $verificationColumn = vayuma_schema_select($conn, 'farm_locations', '', 'verification_status', "''", 'verification_status');
+        $locStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, location_source, latitude, longitude, ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
         if ($locStmt) {
             $locStmt->bind_param('i', $farmId);
             $locStmt->execute();
@@ -482,7 +483,7 @@ $fdAiHtml = vayuma_fd_render_ai($fdAiOn, $fdLang);
 $trustBadgeHtml = '';
 if ($verificationStatus !== null) {
     $trust_status = $verificationStatus ?? 'unverified';
-    $trust_label = $verificationStatus === 'verified' ? 'Verified' : ($verificationStatus === 'pending' ? 'Verification pending' : 'Unverified');
+    $trust_label = $verificationStatus === 'verified' ? vayuma_fd_tr('fd_account_verified', $fdLang) : ($verificationStatus === 'pending' ? vayuma_fd_tr('fd_account_verification_pending', $fdLang) : vayuma_fd_tr('fd_account_unverified', $fdLang));
     ob_start();
     require __DIR__ . '/includes/trust_badge.php';
     $trustBadgeHtml = (string)ob_get_clean();
@@ -513,7 +514,8 @@ if ($verificationStatus !== null) {
               if (($weatherBundle['code'] ?? '') === 'missing_coordinates') {
                   $fdSelLoc = null;
                   try {
-                      $fdLocStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
+                      $verificationColumn = vayuma_schema_select($conn, 'farm_locations', '', 'verification_status', "''", 'verification_status');
+                      $fdLocStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source, ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
                       if ($fdLocStmt) {
                           $fdLocStmt->bind_param('i', $farmId);
                           $fdLocStmt->execute();
@@ -904,8 +906,9 @@ unset($_SESSION['livestock_flash']);
             <p class="fd-farm-badge">
               <span class="fd-farm-badge__mark" aria-hidden="true"><?= $fdZoneMoneyIcon('farm') ?></span>
               <span class="fd-farm-badge__name"><?= $h($selectedFarm ? (string)($selectedFarm['farm_name'] ?? '') : vayuma_fd_tr('fd_header_no_farm', $fdLang)) ?><?php if ($selectedFarm && !empty($selectedFarm['farm_size']) && is_numeric($selectedFarm['farm_size'])): ?> · <?= $h(rtrim(rtrim(number_format((float)$selectedFarm['farm_size'], 2, '.', ''), '0'), '.')) ?> <?= $h((string)($selectedFarm['farm_size_unit'] ?? 'ac')) ?><?php endif; ?></span>
-              <?php if ((string)($selLoc['location_source'] ?? '') === 'gps'): ?>
-                <span class="fd-farm-badge__verified">✓ <?= $h(vayuma_fd_tr('fd_zone_verified', $fdLang)) ?></span>
+              <?php if (is_array($selLoc ?? null)): $fdFarmLocationState = vayuma_fh_location_state($selLoc); ?>
+                <?php if (($fdFarmLocationState['status'] ?? '') === 'verified'): ?><span class="fd-farm-badge__verified">✓ <?= $h(vayuma_fd_tr('fd_farm_location_verified', $fdLang)) ?></span>
+                <?php elseif (($fdFarmLocationState['status'] ?? '') === 'pending'): ?><span class="fd-farm-badge__verified is-pending">◷ <?= $h(vayuma_fd_tr('fd_farm_location_pending', $fdLang)) ?></span><?php endif; ?>
               <?php endif; ?>
             </p>
             <?php
@@ -1047,7 +1050,7 @@ unset($_SESSION['livestock_flash']);
               <strong><?= $h($fdZoneWx === null ? vayuma_fd_tr('fd_weather_unavailable_body', $fdLang) : ($fdZoneVerdict !== '' ? $fdZoneVerdict : '—')) ?></strong>
               <?php if ($fdZoneUpdated !== ''): ?><span class="fd-zone-wx__meta"><?= $h($fdZoneUpdated) ?></span><?php endif; ?>
               <?php if ($fdZoneWx === null): ?>
-                <a class="fd-zone-wx__action" href="<?= $farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'farm_setup.php?step=location' . ($farmId > 0 ? '&amp;farm_id=' . (int)$farmId : '') : 'farmer_dashboard.php?farm_id=' . (int)$farmId ?>"><?= $h(vayuma_fd_tr($farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'fd_zone_wx_setup' : 'fd_zone_wx_retry', $fdLang)) ?></a>
+                <a class="fd-zone-wx__action" href="<?= $farmId < 1 ? 'farm_setup.php?step=identity&start=1' : ((($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'farm_edit.php?id=' . (int)$farmId : 'farmer_dashboard.php?farm_id=' . (int)$farmId) ?>"><?= $h(vayuma_fd_tr($farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'fd_zone_wx_setup' : 'fd_zone_wx_retry', $fdLang)) ?></a>
               <?php endif; ?>
             </div>
             <?php if ($fdZoneOutlook): ?>

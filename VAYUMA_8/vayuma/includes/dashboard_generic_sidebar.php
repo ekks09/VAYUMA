@@ -18,6 +18,10 @@
   </nav>
   <?php vayuma_language_selector(); ?>
   <div class="va-sidebar--bottom" aria-label="Account utilities">
+    <button type="button" class="va-install-entry" data-pwa-install aria-label="Install app">
+      <span class="va-install-entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg></span>
+      <span>Install app</span>
+    </button>
     <a class="va-dash-sidebar--nav-item" href="subscription.php">Subscription</a>
     <a class="va-dash-sidebar--nav-item" href="auth/logout.php">Sign out</a>
   </div>

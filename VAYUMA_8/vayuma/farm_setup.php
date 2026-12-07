@@ -10,6 +10,7 @@ header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/activation_checklist.php';
+require_once __DIR__ . '/includes/schema_guard.php';
 require_once __DIR__ . '/lib/trial_reminders.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/farm_setup_catalogue.php';
@@ -108,11 +109,13 @@ $err = static fn(string $key): ?string => $stepErrors[$step][$key] ?? null;
 /* ---------- National ID status (account identity chip) ---------- */
 $idRecorded = null; // null = unknown, true/false = recorded/not
 try {
-    $stmt = $conn->prepare('SELECT farmer_id_ciphertext FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 1');
+    $farmerIdSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id', 'NULL', 'farmer_id');
+    $legacyFarmerIdSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id_ciphertext', 'NULL', 'farmer_id_ciphertext');
+    $stmt = $conn->prepare('SELECT ' . $farmerIdSelect . ',' . $legacyFarmerIdSelect . ' FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 1');
     if ($stmt) {
         $stmt->bind_param('i', $userId); $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc(); $stmt->close();
-        $idRecorded = !empty($row['farmer_id_ciphertext']);
+        $idRecorded = !empty($row['farmer_id']) || !empty($row['farmer_id_ciphertext']);
     }
 } catch (Throwable $e) { $idRecorded = null; }
 

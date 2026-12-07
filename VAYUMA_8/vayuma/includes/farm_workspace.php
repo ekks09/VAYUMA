@@ -168,10 +168,10 @@ function vayuma_farm_completeness(?array $farm, ?array $location, array $crops, 
     $hrefs = [
         'identity' => 'farm_edit.php' . ($farmId ? '?id=' . $farmId : ''),
         'size' => 'farm_edit.php' . ($farmId ? '?id=' . $farmId : ''),
-        'location' => 'farm_edit.php' . ($farmId ? '?id=' . $farmId . '#location' : ''),
+        'location' => 'farm_edit.php' . ($farmId ? '?id=' . $farmId . '#gpsCardSection' : ''),
         'primary' => 'crops_enterprises.php' . ($farmId ? '?farm_id=' . $farmId : ''),
         'date' => 'crops_enterprises.php' . ($farmId ? '?farm_id=' . $farmId : ''),
-        'consent' => 'farm_setup.php?step=baseline' . ($farmId ? '&farm_id=' . $farmId : ''),
+        'consent' => $farmId ? 'farm_setup.php?step=baseline&farm_id=' . $farmId : 'farm_setup.php?step=identity&start=1',
     ];
     $doneCount = 0;
     $out = [];

@@ -149,6 +149,27 @@ function vayuma_nc_destination(array $n): array
     ];
     $label = $labels[$type] ?? 'nc_act_default';
     $action = (string)($n['action_url'] ?? '');
+    // Derive setup reminder destinations from their step key. This repairs
+    // historical pop-ups whose link pointed to the generic profile hub or a
+    // farm page without its required farm_id.
+    if ($type === 'setup_reminder') {
+        $key = (string)($n['dedupe_key'] ?? '');
+        if (preg_match('/^nc_setup:\d+:([a-z_]+):/', $key, $m)) {
+            $farmId = (int)($n['farm_id'] ?? 0);
+            $setupRoute = match ($m[1]) {
+                'profile' => 'profile_setup.php',
+                'farm' => $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCardSection' : 'setup_wizard.php?step=1',
+                'crop' => $farmId > 0 ? 'crops_enterprises.php?farm_id=' . $farmId : 'my_farms.php',
+                'gps' => $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCard' : 'my_farms.php',
+                'ai_prefs' => 'ai_preferences.php',
+                'buyer' => 'buyer_profile.php',
+                'consumer' => 'consumer_profile.php',
+                default => $action !== '' && $action !== 'profile.php' ? $action : 'profile_setup.php',
+            };
+            return [$setupRoute, $label];
+        }
+        if ($action === '' || $action === 'profile.php') $action = 'profile_setup.php';
+    }
     if (vayuma_nc_safe_url($action)) {
         $drawer = vayuma_nc_drawer_key($action);
         if ($drawer !== '') return ['farmer_dashboard.php#drawer-' . $drawer, $label];
@@ -169,7 +190,7 @@ function vayuma_nc_destination(array $n): array
         'marketplace_bulletin' => 'market_connect.php', 'marketplace_opportunity' => 'my_produce.php',
         'trial_ending' => 'subscription.php', 'trial_ended' => 'subscription.php',
         'daily_checklist' => 'farmer_dashboard.php#fd-checklist', 'agenda_reminder' => 'farmer_dashboard.php#fd-checklist',
-        'setup_complete' => $farmId > 0 ? 'farm.php?id=' . $farmId : 'my_farms.php', 'setup_reminder' => 'profile.php',
+        'setup_complete' => $farmId > 0 ? 'farm.php?id=' . $farmId : 'my_farms.php', 'setup_reminder' => 'profile_setup.php',
         'ai_alert' => 'ai_preferences.php', 'ai_insight' => 'intelligence.php', 'recommendation_new' => 'intelligence.php',
     ];
     if (isset($byType[$type])) return [$byType[$type], $label];
@@ -420,13 +441,13 @@ function vayuma_nc_setup_steps(mysqli $conn, int $userId, string $role): array
     $row = $farm[0] ?? null;
     $farmId = (int)($row['id'] ?? 0);
     $hasLocation = $row !== null && ((int)($row['county_id'] ?? 0) > 0 || trim((string)($row['county_name'] ?? '')) !== '');
-    $steps[] = ['key' => 'farm', 'done' => $farmId > 0 && $hasLocation,
-        'url' => $farmId > 0 ? 'farm_setup.php?step=location&farm_id=' . $farmId : 'farm_setup.php?step=identity&start=1'];
+    $steps[] = ['key' => 'farm', 'farm_id' => $farmId > 0 ? $farmId : null, 'done' => $farmId > 0 && $hasLocation,
+        'url' => $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCardSection' : 'farm_setup.php?step=identity&start=1'];
     if ($farmId < 1) return $steps;
 
-    $steps[] = ['key' => 'crop', 'done' => $done(vayuma_nc_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ?', $userId)),
+    $steps[] = ['key' => 'crop', 'farm_id' => $farmId, 'done' => $done(vayuma_nc_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ?', $userId)),
         'url' => 'crops_enterprises.php?farm_id=' . $farmId];
-    $steps[] = ['key' => 'gps', 'done' => !$hasLocation || ($row['latitude'] ?? null) !== null, 'url' => 'farm_edit.php?id=' . $farmId . '#gpsCard'];
+    $steps[] = ['key' => 'gps', 'farm_id' => $farmId, 'done' => !$hasLocation || ($row['latitude'] ?? null) !== null, 'url' => 'farm_edit.php?id=' . $farmId . '#gpsCard'];
     $steps[] = ['key' => 'ai_prefs', 'done' => $done(vayuma_nc_count($conn, 'SELECT COUNT(*) AS n FROM farmer_ai_preferences WHERE user_id = ?', $userId)), 'url' => 'ai_preferences.php'];
     return $steps;
 }
@@ -500,7 +521,7 @@ function vayuma_nc_setup_sync(mysqli $conn, int $userId, string $role, bool $for
         vayuma_nc_tr('nc_setup_' . $next['key'] . '_title'),
         vayuma_nc_tr('nc_setup_' . $next['key'] . '_body'),
         $prefix . date('oW'),
-        null,
+        isset($next['farm_id']) ? (int)$next['farm_id'] : null,
         null,
         null,
         ['priority' => 'normal', 'action_url' => (string)$next['url']]

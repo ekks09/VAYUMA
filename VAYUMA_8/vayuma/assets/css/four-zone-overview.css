@@ -21,6 +21,7 @@
 .fd-farm-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 0; min-width: 0; }
 .fd-farm-badge__name { min-width: 0; overflow-wrap: anywhere; word-break: normal; font-weight: 700; color: var(--fd-text-2, #9CAFA4); }
 .fd-farm-badge__verified { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 800; color: #052e1b; background: var(--fd-emerald, #10B981); }
+.fd-farm-badge__verified.is-pending { color: #5a3b04; background: #f4c86a; }
 .fd-hero-date { margin-top: 4px; }
 
 .fd-zone-wx {

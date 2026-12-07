@@ -475,11 +475,11 @@ function vayuma_fh_location_state(?array $loc): array
     $official = in_array($source, ['catalogue', 'gps'], true);
     $columnStatus = trim((string)($loc['verification_status'] ?? ''));
     $fieldVerified = $columnStatus === 'verified';
-    $verified = $fieldVerified
-        || ($source === 'gps' && $hasGps)
-        || ($source === 'catalogue' && $hasCounty && $hasWard);
+    // GPS alone is useful for weather, but it does not verify a farm.
+    // Require an official area chain and a pin, or explicit field verification.
+    $verified = $fieldVerified || ($official && $hasCounty && $hasWard && $hasGps);
     $missing = !$hasCounty && !$hasGps;
-    $state = $missing ? 'missing' : ($fieldVerified ? 'field_verified' : ($hasGps ? 'gps_pinned' : 'unverified'));
+    $state = $missing ? 'missing' : ($fieldVerified ? 'field_verified' : ($verified ? 'verified' : ($hasGps ? 'gps_pinned' : 'unverified')));
     return [
         'state' => $state,
         'status' => $missing ? 'missing' : ($verified ? 'verified' : 'pending'),
@@ -515,8 +515,9 @@ function vayuma_fh_render_location_drawer(int $farmId, ?array $loc, ?string $lan
     $h = 'vayuma_fh_h';
     $state = vayuma_fh_location_state($loc);
     $statusKey = ($state['state'] ?? '') === 'field_verified' ? 'fd_loc_field_verified'
+        : (($state['state'] ?? '') === 'verified' ? 'fd_loc_verified'
         : (($state['state'] ?? '') === 'gps_pinned' ? 'fd_loc_gps_pinned'
-        : ($state['state'] === 'missing' ? 'fd_loc_missing' : 'fd_loc_unverified'));
+        : ($state['state'] === 'missing' ? 'fd_loc_missing' : 'fd_loc_unverified')));
     $mark = static fn(bool $done): string => $done
         ? '<span class="fd-loc-drawer__mark is-done" aria-hidden="true">✓</span>'
         : '<span class="fd-loc-drawer__mark" aria-hidden="true">○</span>';
@@ -538,11 +539,12 @@ function vayuma_fh_render_location_drawer(int $farmId, ?array $loc, ?string $lan
         . '<p>' . $h(vayuma_fh_tr('fd_loc_drawer_body', $lang)) . '</p>' . $regionLine . '<ul>';
     $html .= '<li>' . $mark($state['has_gps']) . $h(vayuma_fh_tr('fd_loc_step_gps', $lang)) . '</li>';
     $html .= '<li>' . $mark($state['official'] && $state['has_ward']) . $h(vayuma_fh_tr('fd_loc_step_official', $lang)) . '</li>';
-    $html .= '<li>' . $mark(($state['state'] ?? '') === 'field_verified') . $h(vayuma_fh_tr('fd_loc_step_docs', $lang)) . '</li>';
+    $html .= '<li>' . $mark(($state['status'] ?? '') === 'verified') . $h(vayuma_fh_tr('fd_loc_step_docs', $lang)) . '</li>';
     $html .= '</ul>';
     if ($state['status'] !== 'verified') {
+        $ctaKey = !empty($state['has_gps']) ? 'fd_loc_complete_details' : 'fd_loc_cta';
         $html .= '<a class="va-btn va-btn--primary va-btn--sm" href="farm_edit.php?id=' . $farmId . '#location">'
-            . $h(vayuma_fh_tr('fd_loc_cta', $lang)) . ' →</a>';
+            . $h(vayuma_fh_tr($ctaKey, $lang)) . ' →</a>';
     } else {
         $html .= '<a class="vy-text-cta" href="farm_edit.php?id=' . $farmId . '#location">'
             . $h(vayuma_fh_tr('fd_loc_update_pin', $lang)) . ' →</a>';
