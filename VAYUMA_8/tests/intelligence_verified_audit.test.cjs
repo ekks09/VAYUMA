@@ -1,0 +1,117 @@
+// Intelligence wiring + verified-only marketplace + notification bell audit.
+//  - Regression: farmer_dashboard.php shipped with a missing `?>` after the
+//    today-hub try/catch and a duplicated `<?php` before Zone 4 (production
+//    500 on Render, 2026-12-07). Both patterns are locked out here; the
+//    wasm TOKEN_PARSE lint over all 428 PHP files is the deeper proof.
+//  - Guidance is wired exactly once per surface: subscription banner
+//    (trial hidden), activation checklist (gone when done), next-steps
+//    (capped, snoozable, skips checklist/setup keys), Zone 3 today-hub
+//    with intel/daily-plan fallback. The dead $dashRecs query is gone.
+//  - Notification bell now renders in the shared dashboard sidebar (guarded
+//    against double-render) and the flagship header carries a badge driven
+//    by the already-computed unread count.
+//  - Marketplace listing is verified-only: page notice + endpoint gate both
+//    read stakeholder_profiles.verification_status via one fail-closed
+//    helper; copy exists in EN + SW.
+//  - Floating AI launcher ships via pwa.php on ui_simple pages (dashboard
+//    included); storefront price is prominent (three card actions kept).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..', 'vayuma');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+test('dashboard parse-error regressions locked out', () => {
+  const dash = read('farmer_dashboard.php');
+  assert.doesNotMatch(dash, /<\?php\s*<\?php/, 'no duplicated <?php open tag');
+  const hubLog = dash.indexOf("error_log('VAYUMA today hub unavailable");
+  const zone3 = dash.indexOf('<section class="vy-bento-card fd-zone-focus"');
+  assert.ok(hubLog !== -1 && zone3 > hubLog, 'zone 3 section present after hub try/catch');
+  assert.ok(dash.slice(hubLog, zone3).includes('?>'), 'PHP block closed with ?> before Zone 3 HTML');
+  assert.ok(dash.includes("'wx_verdict' => $fdVerdictHtml"), 'weather verdict wiring preserved');
+});
+
+test('dead dashboard recommendations query removed', () => {
+  const dash = read('farmer_dashboard.php');
+  assert.ok(!dash.includes('$dashRecs'), 'no unused $dashRecs variable');
+  assert.ok(!dash.includes('dashboard recommendations card skipped'), 'dead query block gone');
+});
+
+test('guidance stack renders once each, calmly gated', () => {
+  const dash = read('farmer_dashboard.php');
+  assert.ok(dash.includes("render_subscription_banner($conn, $userId, false, ['hide_active_trial' => true])"), 'banner hides active trial');
+  assert.ok(dash.includes("!$vayumaActivation['all_done']"), 'checklist only while incomplete');
+  assert.ok(dash.includes('vayuma_ns_render(vayuma_ns_steps('), 'next-steps engine rendered');
+  assert.ok(dash.includes('VAYUMA_NS_CHECKLIST_KEYS'), 'next-steps skips checklist keys (no double guidance)');
+  assert.ok(dash.includes('vayuma_td_render_hub('), 'today-hub intelligence rendered in Zone 3');
+  assert.ok(dash.includes("$todayHubHtml === '' && ($intelTodosHtml !== '' || $dailyPlanHtml !== '')"), 'intel fallback only when hub empty');
+  const ns = read('lib/next_steps.php');
+  assert.ok(ns.includes('VAYUMA_NS_MAX'), 'next-steps capped by design');
+  assert.ok(ns.includes('never writes notifications'), 'engine is pull-only (no notification spam)');
+});
+
+test('notification bell mounted in shared sidebar, render-once guarded', () => {
+  const bell = read('includes/notification_bell.php');
+  assert.ok(bell.includes("$GLOBALS['vyBellRendered']"), 'bell guards double-render');
+  assert.ok(bell.includes("define('VAYUMA_NC_ASSETS', true)"), 'assets emitted once');
+  const side = read('includes/dashboard_sidebar.php');
+  assert.ok(side.includes("require __DIR__ . '/notification_bell.php'"), 'sidebar includes bell');
+  assert.ok(read('includes/header_user_menu.php').includes('notification_bell.php'), 'topbar pages keep their bell');
+});
+
+test('flagship header carries unread badge from the computed count', () => {
+  const dash = read('farmer_dashboard.php');
+  assert.ok(dash.includes('vayuma_notifications_unread_count($conn, $userId)'), 'unread count computed server-side');
+  assert.ok(dash.includes('href="notifications.php"'), 'header badge links to notification centre');
+  assert.ok(dash.includes('fd-nc-badge'), 'badge element rendered when unread');
+  assert.ok(dash.includes('vayuma_nc_bell_label'), 'accessible label from nc lib');
+  assert.ok(read('assets/css/premium-craft.css').includes('.fd-nc-badge'), 'badge styled in craft layer');
+  assert.ok(read('assets/js/notification-center.js').includes("credentials: 'same-origin'"), 'feed poll sends session cookie');
+  assert.ok(read('api/notification_center.php').includes('vayuma_csrf_valid()'), 'endpoint CSRF-checked');
+});
+
+test('verified-only listing: one fail-closed helper', () => {
+  const helper = read('lib/farmer_verification.php');
+  assert.ok(helper.includes("=== 'verified'"), 'requires fully verified status');
+  assert.ok(helper.includes('stakeholder_profiles WHERE user_id = ?'), 'prepared statement on profiles');
+  assert.strictEqual(helper.match(/return false/g)?.length >= 3, true, 'every failure path returns false');
+});
+
+test('add-produce page and save endpoint both enforce the gate', () => {
+  const page = read('add_produce.php');
+  assert.ok(page.includes('vayuma_farmer_is_verified($conn'), 'page computes verification');
+  assert.ok(page.includes("t('mkt_verified_required_title')"), 'page shows localized notice');
+  assert.ok(page.includes('href="profile.php"'), 'notice points at profile completion');
+  assert.ok(page.indexOf('if (!$farmerVerified)') < page.indexOf('auth/save_produce_listing.php'), 'form only renders for verified farmers');
+  const save = read('auth/save_produce_listing.php');
+  const csrfAt = save.indexOf('vayuma_csrf_valid()');
+  const gateAt = save.indexOf('vayuma_farmer_is_verified($conn');
+  assert.ok(csrfAt !== -1 && gateAt > csrfAt, 'endpoint gates after CSRF, before insert');
+  assert.ok(save.includes('vayuma_fail_produce_listing'), 'endpoint rejects via shared failure path');
+});
+
+test('verified-gate copy exists in EN and SW', () => {
+  const lang = read('includes/language.php');
+  for (const key of ['mkt_verified_required_title', 'mkt_verified_required_body', 'mkt_verified_required_cta']) {
+    assert.strictEqual(lang.match(new RegExp(`'${key}'\\s*=>`, 'g'))?.length, 2, key + ' defined in both dictionaries');
+  }
+});
+
+test('storefront: prominent KES price, three card actions intact', () => {
+  const market = read('market_connect.php');
+  assert.ok(market.includes('va-font-bold va-text-lg va-text-primary tnum'), 'price is large/bold/tabular');
+  assert.ok(market.includes('vayuma_market_kes($product[\'price_per_unit\'])'), 'price uses KES helper');
+  assert.ok(market.includes("t('mkt_view_details')"), 'explicit details action kept for keyboard users');
+  assert.ok(market.includes("t('mkt_order_reserve')") && market.includes("t('mkt_message_seller')"), 'order + message actions remain');
+  assert.ok(market.includes("verification_status = 'verified'"), 'verified-sellers filter intact');
+});
+
+test('floating AI launcher ships on the dashboard shell', () => {
+  const pwa = read('includes/pwa.php');
+  assert.ok(pwa.includes('frontend/css/ai-chat.css?v=16'), 'ai-chat CSS loaded for signed-in members');
+  assert.ok(pwa.includes('frontend/js/ai-chat.js?v=18'), 'ai-chat JS loaded for signed-in members');
+  assert.ok(read('farmer_dashboard.php').includes("require_once __DIR__ . '/includes/ui_simple.php'"), 'dashboard rides ui_simple -> pwa.php');
+  assert.ok(read('frontend/js/ai-chat.js').includes('vayuma-ai-fab'), 'launcher element created by ai-chat.js');
+});

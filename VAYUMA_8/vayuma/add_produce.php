@@ -14,6 +14,9 @@ if (
     exit;
 }
 
+require_once __DIR__ . '/lib/farmer_verification.php';
+$farmerVerified = vayuma_farmer_is_verified($conn, (int)$_SESSION['user_id']);
+
 $full_name = $_SESSION["full_name"] ?? "Farmer";
 $listingError = (string)($_SESSION['produce_listing_error'] ?? '');
 unset($_SESSION['produce_listing_error']);
@@ -155,6 +158,13 @@ if ($prefillCropId > 0) {
       <div class="va-profile-error" role="status">No produce categories are available right now. Please try again later.</div>
     <?php endif; ?>
 
+    <?php if (!$farmerVerified): ?>
+      <div class="va-profile-card" role="status">
+        <h2><?= htmlspecialchars(t('mkt_verified_required_title'), ENT_QUOTES, 'UTF-8') ?></h2>
+        <p><?= htmlspecialchars(t('mkt_verified_required_body'), ENT_QUOTES, 'UTF-8') ?></p>
+        <p><a class="va-btn va-btn--primary" href="profile.php"><?= htmlspecialchars(t('mkt_verified_required_cta'), ENT_QUOTES, 'UTF-8') ?></a></p>
+      </div>
+    <?php else: ?>
     <div class="va-profile-card">
         <?php vayuma_offline_banner('add_produce', 'auth/save_produce_listing.php'); ?>
 
@@ -433,6 +443,7 @@ if ($prefillCropId > 0) {
             </button>
 
         </form>
+        <?php endif; ?>
 
 
         <div class="note">

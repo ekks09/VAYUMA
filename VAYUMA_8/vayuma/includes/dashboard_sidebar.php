@@ -59,6 +59,7 @@
   </nav>
   <?php if (empty($topbarLanguage)): vayuma_language_selector(); endif; ?>
   <div class="va-sidebar--bottom">
+    <?php require __DIR__ . '/notification_bell.php'; ?>
     <?php if (empty($hideSidebarSubscriptionBtn)): ?>
     <a href="subscription.php" class="va-btn va-btn--outline va-btn--sm va-mb-3" style="width:auto;">Subscription</a>
     <?php endif; ?>
