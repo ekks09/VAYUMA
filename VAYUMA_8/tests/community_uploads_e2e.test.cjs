@@ -167,3 +167,23 @@ test('header/sidebar/member surfaces honour adapter avatar URLs', () => {
   assert.ok(vc.includes("href=\"profile.php?id=' . $uid"), 'member card profile link');
   assert.ok(vc.includes('fd_vc_gps_verified'), 'gps pill');
 });
+
+test('posts repair migration converges simplified hand-created tables', () => {
+  const sql = read('database/migrations/2026_12_community_posts_repair.sql');
+  // Canonical parents created first so FKs can resolve.
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS farmer_circles'), 'circles canonical');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS farmer_circle_members'), 'members canonical');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS farmer_circle_posts'), 'posts canonical');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS community_post_media'), 'media canonical');
+  // Every column the app writes gets a guarded ADD COLUMN.
+  for (const col of ['circle_id', 'kind', 'title', 'body', 'is_pinned', 'category', 'visibility', 'trade_commodity']) {
+    assert.ok(sql.includes("column_name = '" + col + "'"), 'guard ' + col);
+    assert.ok(sql.includes('ADD COLUMN ' + col), 'add ' + col);
+  }
+  assert.ok(sql.includes('ADD COLUMN trade_quantity') && sql.includes('ADD COLUMN trade_price_kes') && sql.includes('ADD COLUMN trade_window'), 'trade cols added together');
+  // FKs only when absent and orphan-free.
+  assert.ok(sql.includes('fk_circle_posts_circle'), 'circle FK guard');
+  assert.ok(sql.includes('fk_circle_posts_user'), 'user FK guard');
+  assert.ok(sql.includes('@orphans = 0'), 'orphan-safe FK adds');
+  assert.ok(sql.includes('INFORMATION_SCHEMA.TABLE_CONSTRAINTS'), 'constraint checks');
+});
