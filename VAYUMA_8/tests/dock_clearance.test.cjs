@@ -38,6 +38,20 @@ test('centre + Log slot uses the plus-circle SVG, not CSS-drawn bars', () => {
   assert.ok(mob.includes('.vy-dock__center-fab .va-icon { width: 26px; height: 26px; color: #fff; }'), 'centre icon sized');
 });
 
+test('home uses a house glyph and the centre action is compact', () => {
+  const nav = read('includes/workspace_nav.php');
+  assert.ok(nav.includes("'Overview' => ['farmer_dashboard.php', 'home']"), 'farmer Overview uses home icon');
+  assert.ok(nav.includes("'Home' => ['buyer_dashboard.php', 'home']"), 'buyer Home uses home icon');
+  const dock = read('includes/components/floating_nav.php');
+  assert.ok(dock.includes("'home' => '<path d=\"m3 10 9-7 9 7\"/>"), 'house SVG shape');
+  const brand = read('frontend/css/brand-system.css');
+  assert.ok(brand.includes('.vy-dock__center-fab { position: relative; flex: none; width: 40px; height: 40px; margin-top: -12px;'), 'compact centre action');
+  assert.ok(brand.includes('.vy-dock__center-fab .va-icon { width: 20px; height: 20px;'), 'compact centre icon');
+  const overview = read('assets/css/farmer-dashboard-redesign.css');
+  assert.ok(overview.includes('vy-dock__center-fab { display: grid; place-items: center; width: 40px; height: 40px;'), 'farmer dock override matches');
+  assert.ok(overview.includes('vy-dock__center-fab { width: 38px; height: 38px; min-height: 38px; }'), 'small-screen action stays compact');
+});
+
 test('page containers reserve the full dock footprint (>=88px + safe area)', () => {
   const tokens = read('assets/css/vayuma-tokens.css');
   for (const sel of ['html body .ch-page', 'html body main.container', 'html body main.va-form-page', 'html body main.va-generic-main']) {
@@ -73,10 +87,10 @@ test('floating shield FAB parks clear of the dock top edge (no collision)', () =
 test('asset versions and SW cache bumped so phones fetch the fix', () => {
   assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v50'"), 'sw v41');
   const pwa = read('includes/pwa.php');
-  assert.ok(pwa.includes('brand-system.css?v=11'), 'brand v9');
+  assert.ok(pwa.includes('brand-system.css?v=12'), 'brand v12');
   assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');
   assert.ok(pwa.includes('ai-chat.css?v=16'), 'ai-chat v15');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=17'), 'farmer css v15');
-  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard-redesign.css?v=8'), 'overview css v8');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard-redesign.css?v=10'), 'overview css v10');
   assert.ok(read('includes/components/floating_nav.php').includes('icons.svg?v=20261203'), 'sprite v20261203');
 });

@@ -100,6 +100,14 @@ test('weather bar uses cached WeatherService data and gives a location fallback'
   assert.match(dash, /farm_setup\.php\?step=location/);
 });
 
+test('upstream weather failures keep the resolved farm point for an accurate retry state', () => {
+  const service = read('app/Services/WeatherService.php');
+  const unavailable = service.slice(service.indexOf("'code' => 'unavailable'"));
+  assert.match(unavailable, /'latitude' => round\(\$coords\['lat'\], 4\)/);
+  assert.match(unavailable, /'longitude' => round\(\$coords\['lon'\], 4\)/);
+  assert.match(unavailable, /'mode' => \$coords\['mode'\]/);
+});
+
 test('checklist renders AI tasks without the AI suggested badge', () => {
   const plan = read('lib/farm_daily_plan.php');
   assert.match(plan, /\$badgeHtml = \(string\)\$item\['source'\] === 'ai'\s*\?\s*''/s);

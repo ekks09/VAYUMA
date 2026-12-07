@@ -16,7 +16,7 @@ This is the consolidated VAYUMA build through the M-Pesa Daraja Sandbox stage.
 - Existing Daraja STK Push flow retained.
 
 ## Database setup order
-Run these in phpMyAdmin against `vayuma_db` as needed:
+Run the numbered migrations in order in the TiDB Cloud SQL Editor (or phpMyAdmin) against the application database, as needed:
 1. `database/migrations/stakeholder_profiles.sql`
 2. `database/migrations/orders_marketplace.sql` (only if marketplace columns are not already present)
 3. `database/migrations/stakeholder_offers.sql`
@@ -49,6 +49,11 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 29. `database/migrations/2026_12_weather_locations_and_events.sql` (dashboard Today hub: `user_weather_locations` for extra saved weather places and `user_calendar_events` for events added from the date strip and calendar drawer; idempotent. Required for adding weather locations and calendar events. Before it runs, the hub still shows farm weather, the forecast and the date strip)
 30. `database/migrations/2026_12_setup_wizard_sync.sql` (persisted setup lifecycle and immediate dashboard checklist sync; idempotent. Required for the setup-complete gate, setup wizard and sync-dependent profile sections. The consolidated `tidb_farmer_dashboard_weather_community.sql` bundle includes both this migration and `identity_and_onboarding.sql`)
 31. **Onboarding repair shortcut:** `database/migrations/2026_12_onboarding_repair.sql` is a standalone, copy-paste-ready TiDB script combining the required identity/claim, farm-setup, intelligence-base and setup-sync schema. Use it instead of steps 7, 8, 30 and the intelligence-base portion of the dashboard bundle when repairing an existing VAYUMA database. It finishes with verification queries and does not delete data.
+32. `database/migrations/2026_12_farmer_stage_community_marketplace.sql` (farmer lifecycle stages, buyer requests, commodity prices and the base farmer community circles/posts)
+33. `database/migrations/2026_12_community_posts_repair.sql` (converges legacy community post tables to the shape used by Community; run before the community media migration)
+34. `database/migrations/2026_12_value_chain_community.sql` (community categories/visibility, follows, comments and direct inquiries)
+35. `database/migrations/2026_12_community_media_profiles.sql` (community post media and richer member profiles)
+36. `database/migrations/2026_12_community_social.sql` (opt-in member presence and post reactions)
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 
@@ -76,7 +81,7 @@ VAYUMA_CLAIM_ENABLED=1
 ```
 
 - Staff Access requires a signed-in account **and** the staff passphrase. When `VAYUMA_ONBOARDING_PHONES` is set, the signed-in account's current phone must also be allowed; explicit site admins in `VAYUMA_ADMIN_USER_IDS` are trusted. The older `VAYUMA_ONBOARDING_ALLOWED_PHONES` and `VAYUMA_STAFF_ONBOARD_PHONES` names remain aliases, but new deployments should use `VAYUMA_ONBOARDING_PHONES` everywhere.
-- Claiming requires **both** flags. With either flag off, claim CTAs and claim actions stay disabled; staff intake itself is not disabled by these claiming flags.
+- Claiming requires **both** flags. The farmer enters the enrolled phone and National ID and sets an email and password for sign-in; the claim flow does not send SMS and needs no SMS-provider credentials. Five incorrect National ID attempts lock the claim. With either feature flag off, claim CTAs and claim actions stay disabled; staff intake itself is not disabled by these claiming flags.
 - Without a valid `VAYUMA_FARMER_ID_KEY` (or before the ID-storage column migration is applied), IDs are never stored in plaintext. Staff and farmers can still save the rest of onboarding; claiming and ID correction stay unavailable until the key/schema is configured. The profile page explains this instead of failing the whole setup.
 - If the location seed has not run, staff county entry uses the validated 47-county catalogue. Detailed sub-county/ward choices still require the official location migration/seed.
 - The conversational onboarding flow completes its saved progress with a CSRF-protected POST. When migration 30 is present, that same transaction also stamps the persisted setup lifecycle and synchronizes the dashboard. Without it, the conversational flow still finishes and the legacy dashboard remains available.

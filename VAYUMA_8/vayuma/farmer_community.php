@@ -33,6 +33,22 @@ $userId = (int)$_SESSION['user_id'];
 $canPin = in_array($role, ['extension_officer', 'government_officer', 'admin'], true);
 $canNationwide = $canPin || in_array($role, ['veterinary_officer', 'cooperative', 'ngo_partner', 'strategic_partner'], true);
 $vcSetupComplete = vayuma_vc_setup_complete($conn, $userId);
+$vcCoreSchemaReady = null;
+try {
+    $vcCoreSchemaReady = true;
+    foreach (['farmer_circles', 'farmer_circle_members', 'farmer_circle_posts'] as $vcTable) {
+        $vcTableStmt = $conn->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1');
+        if (!$vcTableStmt) throw new RuntimeException('community schema check unavailable');
+        $vcTableStmt->bind_param('s', $vcTable);
+        $vcTableStmt->execute();
+        $vcTableFound = $vcTableStmt->get_result()->fetch_assoc() !== null;
+        $vcTableStmt->close();
+        if (!$vcTableFound) { $vcCoreSchemaReady = false; break; }
+    }
+} catch (Throwable $e) {
+    $vcCoreSchemaReady = null;
+    error_log('VAYUMA community schema check unavailable: ' . get_class($e));
+}
 $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
 $commFlash = static function (string $kind) use ($userId): void {
@@ -503,6 +519,12 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <span aria-hidden="true">→</span>
         </a>
       </section>
+
+      <?php if ($vcCoreSchemaReady === false): ?>
+        <div class="vc-social-notice" role="status">
+          Community circles are not installed on this server yet. Ask your administrator to apply the community migrations listed in <code>VAYUMA_MASTER_INSTALL.md</code>.
+        </div>
+      <?php endif; ?>
 
       <?php if (!$socialFeaturesAvailable): ?>
       <div class="vc-social-notice" role="status"><?= $h(vayuma_fd_tr('fd_vc_social_migration_notice', $fdLang)) ?></div>

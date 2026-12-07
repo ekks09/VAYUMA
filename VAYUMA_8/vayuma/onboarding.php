@@ -102,11 +102,11 @@ try {
                 $newId = is_string($_POST['farmer_id'] ?? null) ? trim($_POST['farmer_id']) : '';
                 if (!vayuma_farmer_id_valid($newId)) throw new DomainException('Enter a valid farmer ID number (5 to 20 digits).');
                 $cipher = vayuma_farmer_id_encrypt($newId); unset($newId);
-                $update = $conn->prepare("UPDATE onboarding_records SET farmer_id_ciphertext=?, claim_attempts=0 WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
+                $update = $conn->prepare("UPDATE onboarding_records SET farmer_id_ciphertext=?, claim_attempts=0, claim_code_hash=NULL, claim_expires_at=NULL WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
                 if (!$update) throw new RuntimeException('Record unavailable');
                 $update->bind_param('si', $cipher, $recordId);
             } else {
-                $update = $conn->prepare("UPDATE onboarding_records SET claim_attempts=0 WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
+                $update = $conn->prepare("UPDATE onboarding_records SET claim_attempts=0, claim_code_hash=NULL, claim_expires_at=NULL WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
                 if (!$update) throw new RuntimeException('Record unavailable');
                 $update->bind_param('i', $recordId);
             }

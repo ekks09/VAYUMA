@@ -393,12 +393,12 @@ final class OpenMeteoProvider implements WeatherProviderInterface
             ['Accept: application/json'],
             'VAYUMA-Agritech/2.0 (+https://vayuma.com)'
         );
-        if ($res['errno'] !== 0) {
+        if ($res['errno'] !== 0 || $res['status'] !== 200 || $res['body'] === '') {
             error_log(sprintf(
                 'VAYUMA Open-Meteo fetch failed: status %d errno %d %s',
                 $res['status'],
                 $res['errno'],
-                $res['error']
+                $res['error'] !== '' ? $res['error'] : 'upstream returned no forecast'
             ));
         }
         return [

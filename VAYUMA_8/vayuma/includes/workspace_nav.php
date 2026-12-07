@@ -40,7 +40,7 @@ function vayuma_workspace_nav(string $role): array
                the dashboard sidebar grouping). */
             return [
                 'primary' => [
-                    'Overview' => ['farmer_dashboard.php', 'dashboard'],
+                    'Overview' => ['farmer_dashboard.php', 'home'],
                     'Enterprises' => ['crops_enterprises.php', 'crops'],
                     'Market' => ['market_connect.php', 'marketplace'],
                     'Community' => ['farmer_community.php', 'globe'],
@@ -82,7 +82,7 @@ function vayuma_workspace_nav(string $role): array
         case 'buyer':
             return [
                 'primary' => [
-                    'Home' => ['buyer_dashboard.php', 'dashboard'],
+                    'Home' => ['buyer_dashboard.php', 'home'],
                     'Marketplace' => ['market_connect.php', 'marketplace'],
                     'My Orders' => ['my_orders.php', 'orders'],
                     'Deliveries' => ['deliveries.php', 'transport'],
@@ -97,7 +97,7 @@ function vayuma_workspace_nav(string $role): array
         case 'extension_officer':
             return [
                 'primary' => [
-                    'Home' => ['extension_dashboard.php', 'dashboard'],
+                    'Home' => ['extension_dashboard.php', 'home'],
                     'Marketplace' => ['market_connect.php', 'marketplace'],
                     'Requests' => ['stakeholder_requests.php', 'orders'],
                     'Directory' => ['stakeholder_directory.php', 'globe'],
@@ -117,7 +117,7 @@ function vayuma_workspace_nav(string $role): array
             $dashboard = vayuma_role_route($role, 'dashboard') ?: 'dashboard.php';
             return [
                 'primary' => [
-                    'Home' => [$dashboard, 'dashboard'],
+                    'Home' => [$dashboard, 'home'],
                     'Marketplace' => ['market_connect.php', 'marketplace'],
                     'Requests' => ['stakeholder_requests.php', 'orders'],
                     'Directory' => ['stakeholder_directory.php', 'globe'],

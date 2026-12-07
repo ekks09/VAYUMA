@@ -14,6 +14,7 @@
 -- circles/posts/comments/media/reactions/connections, and notification support.
 -- The application code does not apply these migrations automatically.
 
+USE vayuma_db;
 SET NAMES utf8mb4;
 
 -- ===== BEGIN SOURCE: farms_core.sql =====

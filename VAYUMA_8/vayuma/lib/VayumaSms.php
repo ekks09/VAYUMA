@@ -75,7 +75,8 @@ final class VayumaSms
             ? 'sent' : 'failed';
         $failure = $status === 'failed'
             ? ($error ?: ($recipient['status'] ?? ('HTTP ' . $statusCode))) : null;
-        $this->updateLog($messageId, $status, $providerId, $failure, $body ?: null);
+        $loggedResponse = $type === 'account_claim_otp' ? null : ($body ?: null);
+        $this->updateLog($messageId, $status, $providerId, $failure, $loggedResponse);
 
         return ['ok' => $status === 'sent', 'id' => $messageId, 'provider_id' => $providerId, 'error' => $failure];
     }
@@ -97,6 +98,7 @@ final class VayumaSms
             error_log('VAYUMA SMS log table missing. Apply database/migrations/ussd_sms_system.sql.');
             return 0;
         }
+        if ($type === 'account_claim_otp') $message = 'Account claim verification code [redacted].';
         $stmt->bind_param('ssss', $phone, $message, $type, $status);
         $stmt->execute();
         $id = (int)$stmt->insert_id;
