@@ -44,6 +44,14 @@ function vayuma_activation_steps(mysqli $conn, int $userId, string $role): ?arra
 
         // 3. First crop registered on one of the member's own farms?
         $cropDone = false;
+        $cropFarmId = 0;
+        $farmStmt = $conn->prepare('SELECT id FROM farms WHERE user_id = ? AND status = "active" ORDER BY id ASC LIMIT 1');
+        if ($farmStmt) {
+            $farmStmt->bind_param('i', $userId);
+            $farmStmt->execute();
+            $cropFarmId = (int)($farmStmt->get_result()->fetch_assoc()['id'] ?? 0);
+            $farmStmt->close();
+        }
         $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ?');
         if ($stmt) {
             $stmt->bind_param('i', $userId);
@@ -51,7 +59,8 @@ function vayuma_activation_steps(mysqli $conn, int $userId, string $role): ?arra
             $cropDone = ((int)($stmt->get_result()->fetch_assoc()['n'] ?? 0)) > 0;
             $stmt->close();
         }
-        $steps[] = ['done' => $cropDone, 'label' => t('checklist_step_crop'), 'url' => 'farm_setup.php?step=baseline', 'highlight' => false];
+        $cropUrl = $cropFarmId > 0 ? 'crops_enterprises.php?farm_id=' . $cropFarmId . '&add=1' : 'farm_setup.php?step=identity&start=1';
+        $steps[] = ['done' => $cropDone, 'label' => t('checklist_step_crop'), 'url' => $cropUrl, 'highlight' => false];
 
         // 4. First marketplace listing created?
         $listingDone = false;

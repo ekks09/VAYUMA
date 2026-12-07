@@ -12,14 +12,12 @@ require_once __DIR__ . '/includes/onboarding_config.php';
 if (($_SESSION['logged_in'] ?? false) === true) { header('Location: dashboard.php'); exit; }
 
 $enabled = vayuma_onboarding_claim_enabled();
-$idKeyReady = vayuma_onboarding_id_key_configured();
 $error = ''; $phoneValue = ''; $emailValue = '';
 unset($_SESSION['claim_pending_record_id'], $_SESSION['claim_pending_phone']);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
     if (!$enabled) { http_response_code(503); $error = 'Account claiming is not available yet.'; }
-    elseif (!$idKeyReady) { http_response_code(503); $error = 'Account claiming is unavailable until the farmer ID encryption key is configured. Contact an administrator.'; }
     elseif (!vayuma_csrf_valid()) { http_response_code(403); $error = 'Your session expired. Refresh and try again.'; }
     elseif ($action === 'claim_account') {
         $phoneValue = is_string($_POST['phone'] ?? null) ? trim($_POST['phone']) : '';
@@ -42,13 +40,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if (!$conn->begin_transaction()) throw new RuntimeException('Claim unavailable');
                 $transaction = true;
                 vayuma_onboarding_lock_phone($conn, $phone);
-                $stmt = $conn->prepare("SELECT id,full_name,farmer_id_ciphertext,claim_attempts,claimed_by_user_id FROM onboarding_records WHERE phone_identity=? AND stakeholder_role='farmer' LIMIT 1 FOR UPDATE");
+                $stmt = $conn->prepare("SELECT id,full_name,farmer_id,farmer_id_ciphertext,claim_attempts,claimed_by_user_id FROM onboarding_records WHERE phone_identity=? AND stakeholder_role='farmer' LIMIT 1 FOR UPDATE");
                 if (!$stmt) throw new RuntimeException('Claim lookup unavailable');
                 $stmt->bind_param('s', $phone);
                 if (!$stmt->execute()) throw new RuntimeException('Claim lookup unavailable');
                 $record = $stmt->get_result()->fetch_assoc();
                 $stmt->close();
-                $storedId = ($record && !empty($record['farmer_id_ciphertext'])) ? vayuma_farmer_id_decrypt($record['farmer_id_ciphertext']) : '';
+                $storedId = trim((string)($record['farmer_id'] ?? ''));
+                if ($storedId === '' && $record && !empty($record['farmer_id_ciphertext']) && vayuma_onboarding_id_key_configured()) {
+                    try { $storedId = vayuma_farmer_id_decrypt($record['farmer_id_ciphertext']); } catch (Throwable $legacyIdError) { $storedId = ''; }
+                }
                 $valid = $record
                     && $record['claimed_by_user_id'] === null
                     && (int)$record['claim_attempts'] < 5
@@ -150,7 +151,7 @@ $tr = static fn($en,$kiswahili) => $sw ? $kiswahili : $en;
     <p><?= $h($tr('Enter the phone number and National ID recorded by staff. No SMS code is sent.','Weka nambari ya simu na kitambulisho kilichorekodiwa na mfanyakazi. Hakuna msimbo wa SMS unaotumwa.')) ?></p>
     <p class="onboard-note"><?= $h($tr('After the details match, set an email and password for sign-in. Then complete your profile. A claim does not activate a subscription.','Baada ya taarifa kulingana, weka barua pepe na nenosiri la kuingia. Kisha kamilisha wasifu wako. Kuunganisha hakuwashi usajili.')) ?></p>
     <?php if (!$enabled): ?><p class="onboard-error" role="status"><?= $h($tr('Account claiming is not available yet.','Kuunganisha akaunti bado hakupatikani.')) ?></p>
-    <?php elseif (!$idKeyReady): ?><p class="onboard-error" role="status"><?= $h($tr('Account claiming is unavailable until the farmer ID encryption key is configured. Contact an administrator.','Kuunganisha akaunti hakupatikani hadi ufunguo wa usimbaji wa kitambulisho uwekwe. Wasiliana na msimamizi.')) ?></p><?php endif; ?>
+    <?php endif; ?>
     <?php if ($error !== ''): ?><p class="onboard-error" role="alert"><?= $h($error) ?></p><?php endif; ?>
 
     <form method="post" action="claim_account.php">
@@ -164,7 +165,7 @@ $tr = static fn($en,$kiswahili) => $sw ? $kiswahili : $en;
         <label><?= $h($tr('Confirm password','Thibitisha nenosiri')) ?><input type="password" name="confirm_password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
       </div>
       <p><?= $h($tr('Five incorrect National ID attempts lock this claim. Contact staff if your details need correcting or the claim is locked.','Majaribio matano yasiyo sahihi ya kitambulisho hufunga dai hili. Wasiliana na wafanyakazi kurekebisha taarifa au kufungua dai.')) ?></p>
-      <button type="submit" <?= $enabled && $idKeyReady ? '' : 'disabled' ?>><?= $h($tr('Claim and create account','Unganisha na ufungue akaunti')) ?></button>
+      <button type="submit" <?= $enabled ? '' : 'disabled' ?>><?= $h($tr('Claim and create account','Unganisha na ufungue akaunti')) ?></button>
     </form>
   </section>
 </main>

@@ -60,6 +60,10 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                 <a href="#contact">Contact</a>
                 <a href="login.php">Login</a>
                 <a href="register.php">Create account</a>
+                <button class="ld-menu-install" type="button" data-pwa-install aria-label="Install VAYUMA TRIX app">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg>
+                    <span>Install app</span>
+                </button>
             </nav>
         </details>
     </header>

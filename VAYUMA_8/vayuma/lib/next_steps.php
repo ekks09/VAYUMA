@@ -566,6 +566,17 @@ function vayuma_ns_signals($conn, int $userId, string $role, array $ctx = []): a
     $active = '"scheduled","due_soon","due_today","rescheduled"';
     if ($role === 'farmer') {
         $farms = vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farms WHERE user_id = ?', 'i', $userId);
+        $linkFarmId = $farmId ?? 0;
+        if ($linkFarmId < 1) {
+            try {
+                $farmStmt = $conn->prepare('SELECT id FROM farms WHERE user_id=? AND status="active" ORDER BY id ASC LIMIT 1');
+                if ($farmStmt) {
+                    $farmStmt->bind_param('i', $userId); $farmStmt->execute();
+                    $linkFarmId = (int)($farmStmt->get_result()->fetch_assoc()['id'] ?? 0);
+                    $farmStmt->close();
+                }
+            } catch (Throwable $e) { $linkFarmId = 0; }
+        }
         $signals = [
             'requests' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM orders WHERE seller_id = ? AND status = "pending"', 'i', $userId),
             'overdue' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farm_calendar_activities WHERE user_id = ? AND (status = "overdue" OR (status IN (' . $active . ') AND scheduled_date < ?))', 'is', $userId, $today),
@@ -574,13 +585,14 @@ function vayuma_ns_signals($conn, int $userId, string $role, array $ctx = []): a
             'profile' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farmer_profiles WHERE user_id = ?', 'i', $userId),
             'access' => vayuma_ns_access($conn, $userId),
             'farms' => $farms,
+            'farm_id' => $linkFarmId,
             'crops' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ?', 'i', $userId),
             // Livestock and other enterprises never need a planting date (same
             // rule as the dashboard's Farm Setup Progress card); older schemas
             // without crop_category fall back to counting every enterprise.
             'undated' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? AND (fc.planting_date IS NULL OR fc.planting_date < "1900-01-01") AND (fc.establishment_date IS NULL OR fc.establishment_date < "1900-01-01") AND (fc.crop_category IS NULL OR LOWER(fc.crop_category) NOT REGEXP "livestock|poultry|dairy|cattle|goat|sheep|pig|fish|aqua|bee|api|rabbit")', 'i', $userId)
                 ?? vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? AND (fc.planting_date IS NULL OR fc.planting_date < "1900-01-01") AND (fc.establishment_date IS NULL OR fc.establishment_date < "1900-01-01")', 'i', $userId),
-            'places' => vayuma_ns_count($conn, 'SELECT (SELECT COUNT(*) FROM user_weather_locations WHERE user_id = ?) + (SELECT COUNT(*) FROM farm_locations fl INNER JOIN farms f ON f.id = fl.farm_id WHERE f.user_id = ? AND fl.latitude IS NOT NULL) AS n', 'ii', $userId, $userId),
+            'places' => vayuma_ns_count($conn, 'SELECT (SELECT COUNT(*) FROM user_weather_locations WHERE user_id = ?) + (SELECT COUNT(*) FROM farm_locations fl INNER JOIN farms f ON f.id = fl.farm_id WHERE f.user_id = ? AND (fl.county_id IS NOT NULL OR NULLIF(TRIM(fl.county_name), "") IS NOT NULL)) AS n', 'ii', $userId, $userId),
             'listings' => vayuma_ns_count($conn, 'SELECT COUNT(*) AS n FROM produce_listings WHERE farmer_id = ?', 'i', $userId),
             'weather_conflict' => null, 'harvest_ready' => null, 'planting_soon' => null,
         ];
@@ -667,6 +679,7 @@ function vayuma_ns_build(string $role, array $s, string $lang = 'en', array $ski
 
     if ($role === 'farmer') {
         $farms = $n('farms');
+        $farmId = (int)($s['farm_id'] ?? 0);
         $crops = $n('crops');
         $weather = is_array($s['weather_conflict'] ?? null) ? $s['weather_conflict'] : null;
         $weatherCount = (int)($weather['count'] ?? 0);
@@ -687,13 +700,13 @@ function vayuma_ns_build(string $role, array $s, string $lang = 'en', array $ski
         if ($n('profile') === 0) $add('profile', 30, 'setup', 'profile_setup.php');
         if (($s['access'] ?? null) === false) $add('access', 32, 'setup', 'subscription.php');
         if ($farms === 0) $add('farm', 34, 'setup', 'farm_setup.php?step=identity&start=1');
-        if ($farms > 0 && $crops === 0) $add('crop', 36, 'setup', 'farm_setup.php?step=crop#add-crop');
+        if ($farms > 0 && $crops === 0) $add('crop', 36, 'setup', $farmId > 0 ? 'crops_enterprises.php?farm_id=' . $farmId . '&add=1' : 'crops_enterprises.php?add=1');
         if ($crops > 0 && ($c = $n('undated')) > 0) {
             $add('planting', 45, 'action', 'crops_enterprises.php');
             $steps[count($steps) - 1]['body'] = $steps[count($steps) - 1]['detail'] = vayuma_ns_tr('planting_b_' . ($c === 1 ? '1' : 'n'), $lang, $c);
         }
         if ($crops > 0 && $n('tasks') === 0) $add('calendar', 50, 'action', 'calendar.php?focus=plan#fc-enterprises-h');
-        if ($farms > 0 && $n('places') === 0) $add('weather', 55, 'action', 'farmer_dashboard.php#td-locs');
+        if ($farms > 0 && $n('places') === 0) $add('weather', 55, 'action', $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCardSection' : 'farm_setup.php?step=identity&start=1');
         if ($crops > 0 && $n('listings') === 0 && !$harvest) $add('listing', 60, 'action', 'add_produce.php');
     } elseif ($role === 'buyer' || $role === 'consumer') {
         if (($c = $n('accepted')) > 0) $add('accepted', 10, 'urgent', 'my_orders.php', $c);

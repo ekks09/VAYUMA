@@ -281,7 +281,8 @@
 .sc-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  /* Sit above the fixed mobile dock so modal save/delete actions stay usable. */
+  z-index: 1400;
   background: rgba(5, 11, 8, 0.76);
   backdrop-filter: blur(8px);
   display: flex;

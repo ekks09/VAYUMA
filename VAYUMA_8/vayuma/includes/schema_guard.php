@@ -118,8 +118,8 @@ if (!function_exists('vayuma_schema_columns')) {
                 'tables' => ['onboarding_records', 'onboarding_phone_locks', 'onboarding_unlock_limits'],
                 'columns' => [
                     'users' => ['phone_identity', 'email_identity'],
-                    'farmer_profiles' => ['farmer_id_ciphertext'],
-                    'onboarding_records' => ['farmer_id_ciphertext', 'claim_attempts', 'claimed_by_user_id'],
+                    'farmer_profiles' => ['farmer_id'],
+                    'onboarding_records' => ['farmer_id', 'claim_attempts', 'claimed_by_user_id'],
                 ],
             ],
             'phase1_location_foundation.sql' => [

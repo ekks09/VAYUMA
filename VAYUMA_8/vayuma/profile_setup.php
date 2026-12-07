@@ -13,9 +13,10 @@ require_once __DIR__ . '/config/db.php';
 $user_id = (int)$_SESSION['user_id'];
 $farmProfile = []; $profileDuplicate = false;
 try {
-    $idStorageReady = vayuma_schema_has_column($conn, 'farmer_profiles', 'farmer_id_ciphertext');
-    $idSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id_ciphertext', 'NULL', 'farmer_id_ciphertext');
-    $stmt = $conn->prepare('SELECT farm_name,county,sub_county,farm_location,farm_size,farm_size_unit,farming_experience,main_crops,soil_type,irrigation,secondary_crop,' . $idSelect . ' FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
+    $idStorageReady = vayuma_schema_has_column($conn, 'farmer_profiles', 'farmer_id');
+    $idSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id', 'NULL', 'farmer_id');
+    $legacyIdSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id_ciphertext', 'NULL', 'farmer_id_ciphertext');
+    $stmt = $conn->prepare('SELECT farm_name,county,sub_county,farm_location,farm_size,farm_size_unit,farming_experience,main_crops,soil_type,irrigation,secondary_crop,' . $idSelect . ',' . $legacyIdSelect . ' FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
     $stmt->bind_param('i', $user_id); $stmt->execute(); $result = $stmt->get_result();
     $farmProfile = $result->fetch_assoc() ?: []; $profileDuplicate = (bool)$result->fetch_assoc(); $stmt->close();
 } catch (Throwable $e) {
@@ -26,10 +27,10 @@ try {
 if (!$farmProfile && !$profileDuplicate && vayuma_onboarding_claim_enabled()) {
     try {
         if (!vayuma_schema_has_table($conn, 'onboarding_records')) throw new RuntimeException('Optional claim table missing');
-        $claimIdSelect = vayuma_schema_select($conn, 'onboarding_records', '', 'farmer_id_ciphertext', 'NULL', 'farmer_id_ciphertext');
+        $claimIdSelect = vayuma_schema_select($conn, 'onboarding_records', '', 'farmer_id', 'NULL', 'farmer_id');
         $claim = $conn->prepare("SELECT county,activity,farm_size,farm_size_unit,farmer_location," . $claimIdSelect . " FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
         $claim->bind_param('i', $user_id); $claim->execute(); $claimed = $claim->get_result()->fetch_assoc(); $claim->close();
-        if ($claimed) $farmProfile = ['farmer_id_ciphertext'=>$claimed['farmer_id_ciphertext'], 'county'=>$claimed['county'], 'farm_location'=>$claimed['farmer_location'], 'main_crops'=>$claimed['activity'], 'farm_size'=>$claimed['farm_size'], 'farm_size_unit'=>$claimed['farm_size_unit']];
+        if ($claimed) $farmProfile = ['farmer_id'=>$claimed['farmer_id'], 'county'=>$claimed['county'], 'farm_location'=>$claimed['farmer_location'], 'main_crops'=>$claimed['activity'], 'farm_size'=>$claimed['farm_size'], 'farm_size_unit'=>$claimed['farm_size_unit']];
     } catch (Throwable $e) {
         // Prefill is a convenience only. The member's own editable profile is
         // still usable if the optional staff-record schema is unavailable.
@@ -37,8 +38,8 @@ if (!$farmProfile && !$profileDuplicate && vayuma_onboarding_claim_enabled()) {
         $claimPrefillUnavailable = true;
     }
 }
-$hasSavedFarmerId = !empty($farmProfile['farmer_id_ciphertext']);
-unset($farmProfile['farmer_id_ciphertext']);
+$hasSavedFarmerId = !empty($farmProfile['farmer_id']) || !empty($farmProfile['farmer_id_ciphertext']);
+unset($farmProfile['farmer_id'], $farmProfile['farmer_id_ciphertext']);
 $claimPrefillUnavailable = $claimPrefillUnavailable ?? false;
 $profileError = (string)($_SESSION['farm_profile_error'] ?? ''); unset($_SESSION['farm_profile_error']);
 $old = $_SESSION['farm_profile_old'] ?? []; unset($_SESSION['farm_profile_old']);

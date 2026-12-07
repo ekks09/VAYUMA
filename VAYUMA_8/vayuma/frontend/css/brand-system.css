@@ -349,7 +349,8 @@ html body .vayuma-ai-fab { background: var(--bg-surface-elevated); border: 1px s
   html body:has(.m-nav) .vayuma-ai-fab { bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 12px + var(--safe-bottom)); right: 18px; width: 52px; height: 52px; }
   /* Any <main> on a dock page clears the full dock footprint + breathing
      room, so final form actions (Save/Submit) scroll fully into view. */
-  html body:has(.m-nav) main { padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom)); }
+  html body:has(.m-nav) main:not(:has(.va-main--content)),
+  html body:has(.m-nav) .va-main--content { padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 40px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important; scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 40px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
   html body:has(.m-nav) .vayuma-ai-fab img { width: 36px; height: 36px; }
 }
 

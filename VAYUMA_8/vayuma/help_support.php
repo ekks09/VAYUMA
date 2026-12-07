@@ -56,7 +56,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <li><a href="farm_setup.php">Farm setup</a> — register a farm step by step. Your answers are saved at every step, so you can leave and continue later.</li>
           <li><a href="my_farms.php">My Farms</a> — every farm on your account. You can manage more than one farm; each keeps its own location and enterprises.</li>
           <li><a href="crops_enterprises.php">Crops &amp; Enterprises</a> — record what each farm grows or keeps, and choose the main enterprise.</li>
-          <li><a href="profile_setup.php">National ID</a> — your ID is recorded once on your farmer profile and protected with encryption.</li>
+          <li><a href="profile_setup.php">National ID</a> — your ID is recorded on your farmer profile for account identity checks.</li>
         </ul>
 
         <h2>Common questions</h2>

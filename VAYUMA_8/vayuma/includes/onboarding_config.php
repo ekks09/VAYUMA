@@ -30,7 +30,7 @@ function vayuma_onboarding_staff_key_configured(): bool
     return is_string($value) && $value !== '';
 }
 
-/** Validate the encoded key shape here; farmer_identity.php owns encryption. */
+/** Optional compatibility key for reading IDs saved by the legacy encrypted flow. */
 function vayuma_onboarding_id_key_configured(): bool
 {
     $value = getenv('VAYUMA_FARMER_ID_KEY');
@@ -50,12 +50,12 @@ function vayuma_onboarding_schema_missing($conn, bool $staff = false): array
     $missing = [];
     $tables = ['onboarding_records', 'onboarding_phone_locks'];
     $columns = [
-        'onboarding_records' => ['farmer_id_ciphertext', 'claim_attempts', 'claimed_by_user_id'],
+        'onboarding_records' => ['farmer_id', 'claim_attempts', 'claimed_by_user_id'],
         'users' => ['phone_identity', 'email_identity'],
     ];
     if ($staff) {
         $tables[] = 'onboarding_unlock_limits';
-        $columns['farmer_profiles'] = ['farmer_id_ciphertext'];
+        $columns['farmer_profiles'] = ['farmer_id'];
     }
     foreach ($tables as $table) {
         if (!vayuma_schema_has_table($conn, $table)) $missing[] = 'table ' . $table;

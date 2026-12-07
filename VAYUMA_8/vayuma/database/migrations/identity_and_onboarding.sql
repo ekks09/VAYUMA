@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS onboarding_phone_locks (
 
 -- -----------------------------------------------------------------------------
 -- 6. onboarding_records  (staff intake; claimed by a real account)
---    Includes farmer_id_ciphertext + farmer_location used by farmer onboarding
+--    Includes farmer_id + legacy ciphertext + farmer_location used by onboarding
 --    and the claim/registration flow.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS onboarding_records (
@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS onboarding_records (
     farm_size_unit VARCHAR(12) NULL,
     preferred_language VARCHAR(5) NOT NULL,
     onboarded_by_user_id INT NOT NULL,
+    farmer_id VARCHAR(32) NULL,
     farmer_id_ciphertext VARCHAR(255) NULL,
     farmer_location VARCHAR(255) NULL,
     claim_code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
@@ -128,6 +129,7 @@ CREATE TABLE IF NOT EXISTS onboarding_unlock_limits (
 -- 8. farmer_profiles.farmer_id_ciphertext  (encrypted national ID)
 --    Required by save_farmer.php / profile_setup.php / claim_account.php.
 -- -----------------------------------------------------------------------------
+ALTER TABLE farmer_profiles ADD COLUMN IF NOT EXISTS farmer_id VARCHAR(32) NULL;
 ALTER TABLE farmer_profiles ADD COLUMN IF NOT EXISTS farmer_id_ciphertext VARCHAR(255) NULL;
 
 -- -----------------------------------------------------------------------------

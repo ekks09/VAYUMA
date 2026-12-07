@@ -240,6 +240,28 @@ final class WeatherService
         $village = trim((string)($farm['village'] ?? ''));
         $ward = trim((string)($farm['ward_name'] ?? ''));
 
+        // Compatibility bridge: older farmer profile screens stored place
+        // names in farmer_profiles while dashboard weather reads the
+        // canonical farm_locations table. Use those saved names when the
+        // canonical row is empty, then resolve a real county centroid below.
+        if (($countyName === '' || ($village === '' && $ward === '')) && (int)($farm['user_id'] ?? 0) > 0) {
+            try {
+                $profileStmt = $this->conn->prepare('SELECT county,sub_county,farm_location FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 1');
+                if ($profileStmt) {
+                    $profileUserId = (int)$farm['user_id'];
+                    $profileStmt->bind_param('i', $profileUserId);
+                    $profileStmt->execute();
+                    $profilePlace = $profileStmt->get_result()->fetch_assoc() ?: [];
+                    $profileStmt->close();
+                    if ($countyName === '') $countyName = trim((string)($profilePlace['county'] ?? ''));
+                    if ($village === '') $village = trim((string)($profilePlace['farm_location'] ?? ''));
+                    if ($ward === '') $ward = trim((string)($profilePlace['sub_county'] ?? ''));
+                }
+            } catch (Throwable $e) {
+                // Keep canonical farm data as the primary source of truth.
+            }
+        }
+
         if ($countyName === '' && !empty($farm['county_id'])) {
             try {
                 $stmt = $this->conn->prepare("SELECT name FROM administrative_units WHERE id = ? AND unit_type = 'county' LIMIT 1");
