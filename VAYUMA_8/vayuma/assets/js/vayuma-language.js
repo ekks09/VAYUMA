@@ -68,7 +68,7 @@
     'HOLD · Rain Risk — Delay Spray':'SUBIRI · Mvua Inatarajiwa — Ahirisha Dawa',
     'Vegetative / Top-Dressing':'Ukuaji / Kuweka Mbolea ya Kukuzia','Harvest Ready':'Tayari Kuvunwa',
     'Pin Exact Farm GPS':'Weka Alama ya GPS ya Shamba','List Produce':'Tangaza Mazao Sokoni',
-    'Season Expenses':'Gharama za Msimu','Recorded Sales':'Mauzo Yaliyorekodiwa','Buyer Dashboard':'Dashibodi ya Mnunuzi',
+    'Farm Expenses':'Gharama za Shamba','Recorded Sales':'Mauzo Yaliyorekodiwa','Buyer Dashboard':'Dashibodi ya Mnunuzi',
     'Consumer Dashboard':'Dashibodi ya Mtumiaji','Cooperative Dashboard':'Dashibodi ya Ushirika',
     'Researcher Dashboard':'Dashibodi ya Mtafiti','Extension Dashboard':'Dashibodi ya Afisa Ugani',
     'Transport Dashboard':'Dashibodi ya Msafirishaji','Finance Dashboard':'Dashibodi ya Fedha',

@@ -88,6 +88,9 @@ function subscription_for_user(mysqli $conn, int $userId): ?array
     if ($row && empty($row['billing_interval'])) {
         $row['billing_interval'] = $row['plan_billing_interval'] ?: 'monthly';
     }
+    if ($row) {
+        $row['trial_days'] = ($row['plan_type'] ?? '') === 'paid' ? 30 : 0;
+    }
     return $row ?: null;
 }
 

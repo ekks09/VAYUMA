@@ -144,7 +144,7 @@ test('generation dedupes per farm/day; dismissal is CSRF-protected POST', () => 
 test('asset versions bumped; service worker cache rotates', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.includes('assets/css/farmer-dashboard.css?v=17'));
-  assert.ok(dash.includes('assets/js/quick-drawers.js?v=2'));
+  assert.ok(dash.includes('assets/js/quick-drawers.js?v=3'));
   assert.ok(read('includes/pwa.php').includes('frontend/css/pwa-install.css?v=install-4'));
   assert.match(read('sw.js'), /const CACHE = 'vayuma-public-v47'/);
 });

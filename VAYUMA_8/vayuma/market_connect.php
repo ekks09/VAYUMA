@@ -153,7 +153,7 @@ $navLinks = [
 
 ?>
 
-<link rel="stylesheet" href="assets/css/storefront.css?v=1">
+<link rel="stylesheet" href="assets/css/storefront.css?v=2">
 <main class="va-page-main" id="va-main-content">
   <div class="va-container<?= $dashboardShell ? ' va-simple-dashboard-grid' : '' ?>">
     <?php if ($dashboardShell): ?>
@@ -298,11 +298,11 @@ $navLinks = [
         <div class="va-d-grid va-gap-4" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));">
           <?php if ($totalListings > 0): ?>
             <?php while ($product = $result->fetch_assoc()): ?>
-            <article class="va-card va-card--p va-mb-4" style="cursor:pointer;" onclick="window.location.href='produce_details.php?id=<?= (int)$product['id'] ?>'">
+            <article class="va-card va-card--p mkt-product-card" aria-labelledby="mkt-product-title-<?= (int)$product['id'] ?>">
               <?php if (!empty($product['image'])): ?>
-                <img src="<?= vayuma_market_h($product['image']) ?>" alt="<?= vayuma_market_h($product['produce_name']) ?>" loading="lazy" decoding="async" style="width:100%;height:200px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-3);background:#edf4ed;">
+                <img class="mkt-product-card__image" src="<?= vayuma_market_h($product['image']) ?>" alt="" loading="lazy" decoding="async">
               <?php else: ?>
-                <div style="width:100%;height:200px;border-radius:var(--va-radius);background:#edf4ed;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:var(--va-space-3);">
+                <div class="mkt-product-card__placeholder" aria-hidden="true">
                   <?php
                   $cat = strtolower($product['category'] ?? '');
                   echo strpos($cat, 'vegetable') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-vegetables"/></svg>' : (strpos($cat, 'fruit') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-apple"/></svg>' : (strpos($cat, 'livestock') !== false ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-cattle"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg>'));
@@ -326,7 +326,7 @@ $navLinks = [
               }
               ?>
               <div class="va-text-xs va-font-semibold va-text-uppercase va-text-xs va-mb-1" style="color:<?= $catBadgeColor ?>;"><?= vayuma_market_h($catBadgeLabel) ?></div>
-              <h3 class="va-text-lg va-font-bold va-text-primary va-mb-2"><?= vayuma_market_h($product['produce_name']) ?></h3>
+              <h3 class="va-text-lg va-font-bold va-text-primary va-mb-2 mkt-product-card__heading" id="mkt-product-title-<?= (int)$product['id'] ?>"><a class="mkt-product-card__title" href="produce_details.php?id=<?= (int)$product['id'] ?>"><?= vayuma_market_h($product['produce_name']) ?></a></h3>
               <p class="va-text-sm va-text-secondary va-mb-3" style="line-height:1.5;min-height:45px;"><?= vayuma_market_h($product['description'] ?? 'Fresh agricultural produce from a VAYUMA farmer.') ?></p>
               <div class="va-d-grid va-gap-2" style="grid-template-columns:1fr 1fr;border-top:1px solid var(--va-border);padding-top:var(--va-space-3);margin-top:var(--va-space-3);">
                 <div>

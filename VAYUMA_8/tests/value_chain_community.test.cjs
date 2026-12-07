@@ -46,6 +46,53 @@ test('migration adds categories, visibility, connections, comments, inquiries', 
   assert.ok(sql.includes('pest_disease'), 'category backfill');
 });
 
+test('social community migration adds opt-in presence and persistent reactions', () => {
+  const sql = read('database/migrations/2026_12_community_social.sql');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS community_presence'));
+  assert.ok(sql.includes('last_active_at DATETIME DEFAULT NULL'));
+  assert.ok(sql.includes('is_visible TINYINT(1) NOT NULL DEFAULT 0'), 'presence starts private');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS community_post_reactions'));
+  assert.ok(sql.includes('PRIMARY KEY (post_id, user_id, reaction_type)'), 'reactions are unique per member/type');
+  const vc = read('lib/value_chain_community.php');
+  for (const fn of ['vayuma_vc_presence_for_users', 'vayuma_vc_presence_opted_in', 'vayuma_vc_presence_touch',
+    'vayuma_vc_can_view_post', 'vayuma_vc_reactions_for_posts', 'vayuma_vc_set_reaction']) {
+    assert.ok(vc.includes('function ' + fn + '('), fn);
+  }
+  assert.ok(vc.includes('LOCATE(?, p.title)'), 'feed search is parameterized and literal');
+  assert.ok(vc.includes("p.circle_id = ?"), 'selected circle scopes the feed');
+});
+
+test('social community UI keeps presence private and reactions authorized', () => {
+  const page = read('farmer_community.php');
+  const presence = read('api/community/presence.php');
+  const reaction = read('api/community/reaction.php');
+  const routes = read('api/community/.htaccess');
+  const socialJs = read('assets/js/social-community.js');
+  const socialCss = read('assets/css/community-social.css');
+  const sw = read('sw.js');
+  assert.ok(page.includes('data-vc-presence-setting'), 'explicit presence sharing control');
+  assert.ok(socialJs.includes('function shiftOnlineCount(change)'), 'presence count updates incrementally');
+  assert.ok(socialJs.includes('function setOwnPresencePrivate()'), 'private state is reflected for the current member');
+  assert.doesNotMatch(socialJs, /querySelectorAll\('\[data-presence-state="online"\]'\)/, 'count is not limited to rendered member rows');
+  assert.ok(page.includes('data-vc-reaction-form'), 'server-rendered reaction form fallback');
+  assert.ok(page.includes('data-vc-open-thread'), 'active discussions open their thread');
+  assert.ok(page.includes('data-vc-profile-trigger'), 'member snapshot trigger');
+  assert.ok(page.includes('name="q"'), 'feed search control');
+  assert.ok(presence.includes('vayuma_csrf_valid()'), 'presence writes require CSRF');
+  assert.ok(presence.includes('visibleRaw'), 'presence writes require an explicit privacy choice');
+  assert.ok(reaction.includes('vayuma_csrf_valid()'), 'reaction writes require CSRF');
+  assert.ok(reaction.includes('vayuma_vc_setup_complete('), 'reaction writes require completed setup');
+  assert.ok(reaction.includes('vayuma_vc_can_view_post('), 'reaction writes enforce feed visibility');
+  assert.ok(routes.includes('presence|reaction'), 'endpoints are explicitly allowlisted');
+  assert.ok(socialJs.includes('URLSearchParams(new FormData(form))'), 'reactions use async requests');
+  assert.ok(socialJs.includes('history.pushState'), 'circle and filter navigation stay in-page');
+  assert.ok(socialJs.includes('dialog.showModal()'), 'member previews open accessibly');
+  assert.ok(sw.includes("['assets/js/social-community.js', 'javascript']"), 'social JS can be cached as a public asset');
+  assert.ok(sw.includes("['assets/css/community-social.css', 'text/css']"), 'social CSS can be cached as a public asset');
+  assert.ok(socialCss.includes('grid-template-columns: minmax(210px, 248px) minmax(420px, 1fr) minmax(230px, 276px)'), 'desktop three-column hub');
+  assert.ok(socialCss.includes('@media (max-width: 600px)'), 'small-screen layout');
+});
+
 test('feed library: 9 categories, scoped query, setup gate, follow/comment/inquiry writes', () => {
   const vc = read('lib/value_chain_community.php');
   for (const fn of ['vayuma_vc_categories', 'vayuma_vc_feed', 'vayuma_vc_members', 'vayuma_vc_setup_complete',
@@ -106,7 +153,8 @@ test('community strings EN/SW parity for vc keys', () => {
   const en = lang.slice(enStart, swStart);
   const sw = lang.slice(swStart);
   for (const key of ['fd_vc_feed_title', 'fd_vc_members_title', 'fd_vc_follow', 'fd_vc_comment', 'fd_vc_inquiry',
-    'fd_vc_setup_gate_t', 'fd_vc_verified', 'fd_vc_licensed', 'fd_vcc_pest_disease', 'fd_vcc_schemes_grants']) {
+    'fd_vc_setup_gate_t', 'fd_vc_verified', 'fd_vc_licensed', 'fd_vcc_pest_disease', 'fd_vcc_schemes_grants',
+    'fd_vc_social_kicker', 'fd_vc_people_now', 'fd_vc_share_presence', 'fd_vc_reactions', 'fd_vc_open_thread']) {
     assert.ok(en.includes("'" + key + "'"), 'EN ' + key);
     assert.ok(sw.includes("'" + key + "'"), 'SW ' + key);
   }

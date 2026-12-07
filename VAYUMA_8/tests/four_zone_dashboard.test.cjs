@@ -1,6 +1,6 @@
 // 4-Zone Farmer Dashboard (spec): Overview order is Top bar -> Zone 1
 // greeting/weather -> Zone 2 cash grid -> Zone 3 Today's Focus -> Zone 4
-// Active Crop Progress -> dock. No duplicate checklists, no contradictory
+// Active Farm Progress -> dock. No duplicate checklists, no contradictory
 // forecast boxes, KES only, centre + opens the 4-action Log sheet.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -62,17 +62,40 @@ test("Zone 3: Today's Focus with week strip, task row and Ask AI", () => {
   assert.ok(js.includes('[data-ai-open]'), 'ai-chat opens on data-ai-open');
 });
 
-test('Zone 4: Active Crop Progress with steps and mark-next-stage CTA', () => {
+test('Zone 4: Active Farm Progress covers every crop with lifecycle and engagement actions', () => {
   const php = dash();
   const css = read('assets/css/four-zone-overview.css');
+  const lifecycle = read('lib/farmer_hub_intelligence.php');
   assert.ok(php.includes('fd_zone_crop_progress'), 'card title key');
-  for (const step of ['Land prep', 'Planting', 'Weeding', 'Harvest']) {
-    assert.ok(php.includes(`'${step}'`), `step ${step}`);
-  }
-  assert.ok(php.includes('fd_zone_mark_next'), 'mark next key');
-  assert.ok(php.includes('data-field-action="advance_stage"'), 'advance stage form');
-  assert.ok(php.includes('fd-zone-crop__btn'), 'full-width CTA');
-  assert.ok(css.includes('.fd-zone-crop__fill'), 'progress fill styles');
+  assert.ok(php.includes('foreach ((array)$crops as $fdZoneCropRow)'), 'iterate all registered enterprises');
+  assert.ok(php.includes('vayuma_fh_lifecycle($fdZoneCropRow, $fdTodayIso)'), 'use crop lifecycle helper per enterprise');
+  assert.ok(php.includes('vayuma_fh_render_lifecycle('), 'render lifecycle stage and secure update action');
+  assert.ok(lifecycle.includes('data-field-action="advance_stage"'), 'existing stage-update handler remains wired');
+  assert.ok(php.includes('fd-farm-progress__grid'), 'responsive enterprise progress cards');
+  assert.ok(php.includes('fd_zone_progress_ai_prompt'), 'crop and stage-specific guidance prompt');
+  assert.ok(php.includes('data-drawer="activity" data-crop-id='), 'plan activity for a selected crop');
+  assert.ok(php.includes('data-drawer="money" data-money-mode="expense" data-crop-id='), 'expense action preselects crop');
+  assert.ok(php.includes('data-drawer="money" data-money-mode="sale" data-crop-id='), 'sale action preselects crop');
+  assert.ok(css.includes('.fd-farm-progress__grid'), 'responsive farm progress styles');
+});
+
+test('Zone 2: finance actions expose record counts, cashflow formula and ledger fallbacks', () => {
+  const php = dash();
+  const ledger = read('expenses.php');
+  const summary = read('lib/farm_expenses.php');
+  const pulse = read('lib/farmer_dashboard.php');
+  const lang = read('includes/lang_dashboard.php');
+  assert.ok(php.includes('fd_zone_expense_records'), 'expense record count');
+  assert.ok(php.includes('fd_zone_sale_records'), 'sales record count');
+  assert.ok(php.includes('fd_zone_cashflow_formula'), 'cashflow formula');
+  assert.ok(lang.includes("'fd_zone_expenses' => 'Farm Expenses'"), 'totals are not mislabeled as seasonal');
+  assert.ok(lang.includes('All-time · %d expense records'), 'ledger period is explicit');
+  assert.ok(php.includes("'—'"), 'missing summary displays unavailable rather than zero');
+  assert.ok(php.includes('expenses.php?farm='), 'cashflow links to farm-scoped full ledger');
+  assert.ok(ledger.includes("$_GET['crop']"), 'full ledger accepts a crop preselection');
+  assert.ok(ledger.includes("$selectedCropId === (int)$c['id'] ? 'selected' : ''"), 'fallback selects the requested crop');
+  assert.ok(summary.includes("'available' => false") && summary.includes("$summary['available'] = true"), 'summary distinguishes a query failure from real zero totals');
+  assert.ok(pulse.includes("array_key_exists('available', $summary)"), 'secondary cashflow view respects summary availability');
 });
 
 test('clutter cut: no Quick Field Actions bar, fold-away details, tailored cards moved', () => {
@@ -96,11 +119,13 @@ test('dock centre + opens the 4-action Log sheet', () => {
 test('EN/SW zone keys present and natural', () => {
   const src = lang();
   for (const key of ['fd_zone_expenses', 'fd_zone_sales', 'fd_zone_net', 'fd_zone_listings',
-    'fd_zone_today_focus', 'fd_zone_ask_ai', 'fd_zone_crop_progress', 'fd_zone_mark_next',
+    'fd_zone_today_focus', 'fd_zone_ask_ai', 'fd_zone_crop_progress',
+    'fd_zone_progress_count', 'fd_zone_progress_ai_prompt', 'fd_zone_cashflow_formula',
     'fd_greet_morning_l1', 'fd_zone_verified']) {
     assert.ok(src.includes(`'${key}'`), key);
   }
   assert.ok(src.includes('Habari ya asubuhi,'), 'SW two-line morning greeting');
   assert.ok(src.includes('Usinyunyize dawa leo'), 'SW hold-spraying line');
   assert.ok(src.includes('Lengo la Leo'), 'SW focus title');
+  assert.ok(src.includes('Maendeleo ya Shamba'), 'SW farm progress title');
 });

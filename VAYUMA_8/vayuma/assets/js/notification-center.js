@@ -2,8 +2,8 @@
    VAYUMA — Friendly notification pop-ups + live header bell.
    Config comes from <script id="vyNcConfig"> (includes/notification_bell.php).
 
-   - New unread notifications slide in (max 3, then a "+N more" card), each
-     linking to its destination. AI alerts (red) stay until acted on; other
+   - At most one unread notification slides in at a time; a batch links to
+     the centre for the rest. AI alerts (red) stay until acted on; other
      pop-ups hide after 10 s, paused while hovered or focused.
    - × hides a pop-up for now (it stays in the bell and the centre);
      "Dismiss" removes it for good. Esc hides the newest pop-up.
@@ -19,7 +19,7 @@
   var cfg;
   try { cfg = JSON.parse(cfgEl.textContent || '{}'); } catch (e) { return; }
   var S = cfg.strings || {};
-  var MAX_VISIBLE = 3;
+  var MAX_VISIBLE = 1;
   var LIFE_MS = 10000;
   var SAFE_URL = /^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(#[A-Za-z0-9_-]+)?$/;
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -161,7 +161,7 @@
     }, delay || 0);
   }
 
-  function toast(item, delay) {
+  function toast(item, delay, extra) {
     var tone = /^(red|amber|neutral)$/.test(item.tone) ? item.tone : 'neutral';
     var node = el('div', 'vy-nc-toast vy-nc-toast--' + tone);
     node.setAttribute('data-id', String(item.id));
@@ -190,6 +190,12 @@
     open.insertAdjacentHTML('beforeend', svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 14));
     open.addEventListener('click', function () { beaconRead(item.id); });
     actions.appendChild(open);
+    if (extra > 0) {
+      var moreLabel = S.viewAll || 'View all';
+      var more = el('a', 'vy-nc-toast__open', moreLabel + ' (' + String(extra) + ')');
+      more.href = cfg.centre;
+      actions.appendChild(more);
+    }
 
     var dismiss = el('button', 'vy-nc-toast__dismiss', S.dismiss || 'Dismiss');
     dismiss.type = 'button';
@@ -229,30 +235,6 @@
     show(node, delay);
   }
 
-  function summary(extra, delay) {
-    var node = el('div', 'vy-nc-toast vy-nc-toast--summary');
-    node.setAttribute('role', 'group');
-    var icon = el('span', 'vy-nc-toast__icon');
-    icon.innerHTML = svg(ICONS.general);
-    node.appendChild(icon);
-    var main = el('div', 'vy-nc-toast__main');
-    main.appendChild(el('p', 'vy-nc-toast__title', extra === 1 ? (S.moreOne || '1 more') : String(S.more || '%d more').replace('%d', String(extra))));
-    var actions = el('div', 'vy-nc-toast__actions');
-    var link = el('a', 'vy-nc-toast__open', S.viewAll || 'View all');
-    link.href = cfg.centre;
-    actions.appendChild(link);
-    main.appendChild(actions);
-    node.appendChild(main);
-    var close = el('button', 'vy-nc-toast__close');
-    close.type = 'button';
-    close.setAttribute('aria-label', S.hide || 'Hide for now');
-    close.innerHTML = svg('<path d="M18 6 6 18M6 6l12 12"/>', 18);
-    close.addEventListener('click', function () { closeToast(node); });
-    node.appendChild(close);
-    armAutoHide(node);
-    show(node, delay);
-  }
-
   function pageOf(url) { return String(url || '').split(/[?#]/)[0]; }
 
   function showNew(items) {
@@ -268,14 +250,14 @@
       return it && it.id && seen.indexOf(it.id) === -1 && gone.indexOf(it.id) === -1 && visibleIds.indexOf(String(it.id)) === -1 && pageOf(it.url) !== here;
     });
     if (!fresh.length) return;
+    var urgency = { red: 0, amber: 1, neutral: 2 };
+    fresh.sort(function (a, b) {
+      return (urgency[a.tone] == null ? 2 : urgency[a.tone]) - (urgency[b.tone] == null ? 2 : urgency[b.tone]);
+    });
     var room = Math.max(0, MAX_VISIBLE - current.length);
-    var showNow = fresh.slice(0, fresh.length > room ? Math.max(0, room - 1) : room);
-    showNow.forEach(function (it, idx) { toast(it, idx * (reduceMotion ? 0 : 380)); });
-    var rest = fresh.length - showNow.length;
-    if (rest > 0 && room > 0) {
-      fresh.slice(showNow.length).forEach(function (it) { markSeen(it.id); });
-      summary(rest, showNow.length * (reduceMotion ? 0 : 380));
-    }
+    if (room < 1) return;
+    fresh.slice(1).forEach(function (it) { markSeen(it.id); });
+    toast(fresh[0], 0, fresh.length - 1);
   }
 
   /* ---------------------------------------------------------- panel */

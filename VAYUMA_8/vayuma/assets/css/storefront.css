@@ -16,3 +16,47 @@
 .mkt-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .mkt-card__actions .va-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .mkt-seller-role { font-weight: 600; color: var(--va-text-secondary, #5b6b60); }
+
+.mkt-product-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: clamp(14px, 2vw, 20px);
+  overflow: hidden;
+  border: 1px solid var(--va-border, #dce7df);
+  border-radius: var(--va-radius-lg, 16px);
+  background: var(--va-surface, #fff);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.mkt-product-card:hover {
+  border-color: rgba(8, 125, 66, .35);
+  box-shadow: 0 14px 32px rgba(20, 54, 35, .1);
+  transform: translateY(-2px);
+}
+.mkt-product-card__image,
+.mkt-product-card__placeholder {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  margin: 0 0 14px;
+  border-radius: 12px;
+  background: #edf4ed;
+  object-fit: cover;
+}
+.mkt-product-card__placeholder { color: #087d42; }
+.mkt-product-card__heading { line-height: 1.3; }
+.mkt-product-card__title { color: inherit; text-decoration: none; }
+.mkt-product-card__title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mkt-product-card__title:focus-visible {
+  border-radius: 3px;
+  outline: 3px solid var(--va-primary, #087d42);
+  outline-offset: 3px;
+}
+.mkt-product-card > .mkt-card__actions { margin-top: auto; padding-top: 12px; }
+.mkt-product-card .mkt-card__actions .va-btn { flex: 1 1 auto; }
+@media (prefers-reduced-motion: reduce) {
+  .mkt-product-card { transition: none; }
+  .mkt-product-card:hover { transform: none; }
+}

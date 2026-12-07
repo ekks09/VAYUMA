@@ -74,7 +74,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                     <h1>Everything farming needs, in one place.</h1>
                     <p>Manage your farm, get daily crop and weather guidance, reach buyers, and book agricultural services on VAYUMA TRIX.</p>
                     <div class="ld-hero-ctas">
-                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="join.php">Get Started</a>
+                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="login.php">Get Started</a>
                         <a class="ld-btn ld-btn--outline ld-btn--lg" href="#solutions">Explore</a>
                     </div>
                 </div>
@@ -238,7 +238,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                         <p>Start free in minutes—set up your farm or business once, save your progress, and grow at your pace.</p>
                     </div>
                     <div class="ld-hero-ctas">
-                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="join.php">Get Started</a>
+                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="login.php">Get Started</a>
                         <a class="ld-btn ld-btn--outline ld-btn--lg" href="login.php">Login</a>
                     </div>
                 </div>

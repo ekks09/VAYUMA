@@ -214,7 +214,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stakeholderName = trim((string)($_POST['stakeholder_name'] ?? ''));
         $billingInterval = (string)($_POST['billing_interval'] ?? 'monthly');
         $paystackPlanCode = trim((string)($_POST['paystack_plan_code'] ?? ''));
-        $trialDaysInput = trim((string)($_POST['trial_days'] ?? ''));
 
         if ($planId === false || $planId === null) {
             $error = 'Select a valid subscription plan.';
@@ -228,8 +227,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Select a valid plan status.';
         } elseif ($planType === 'paid' && !preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $priceInput)) {
             $error = 'Enter a valid plan price with no more than two decimal places.';
-        } elseif ($planType === 'paid' && !preg_match('/^\d{1,3}$/', $trialDaysInput)) {
-            $error = 'Enter the trial length in days (0-90). Free and negotiated plans never offer a trial.';
         } elseif (strlen($paystackPlanCode) > 100) {
             $error = 'The Paystack plan code must be 100 characters or fewer.';
         } else {
@@ -248,8 +245,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$planExists) {
                     $error = 'That subscription plan no longer exists. Reload the page and try again.';
                 } elseif ($planType === 'paid') {
-                    $trialDays = (int)$trialDaysInput;
-                    if ($trialDays > 90) $trialDays = 90;
+                    $trialDays = 30;
                     $update = $conn->prepare(
                         'UPDATE subscription_plans
                          SET stakeholder_name=?, plan_type=?, monthly_price=?, billing_interval=?,
@@ -259,7 +255,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (!$update) {
                         throw new mysqli_sql_exception('Unable to prepare plan update.');
                     }
-                    $update->bind_param('ssssssiii', $stakeholderName, $planType, $priceInput, $billingInterval, $paystackPlanCode, $trialDays, $activeInput, $planId);
+                    $activePlan = (int)$activeInput;
+                    $update->bind_param('sssssiii', $stakeholderName, $planType, $priceInput, $billingInterval, $paystackPlanCode, $trialDays, $activePlan, $planId);
                     if ((string)$oldPlan['monthly_price'] !== $priceInput) {
                         vayuma_price_history_record($conn, (int)$planId, $oldPlan['monthly_price'], $priceInput, (string)($oldPlan['currency'] ?: 'KES'), $billingInterval, $userId, 'Price changed by administrator.');
                     }
@@ -282,7 +279,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($error === '') {
                     vayuma_reconcile_plan_memberships($conn, (int)$planId, (string)$oldPlan['plan_type'], $planType, $billingInterval, $userId);
-                    vayuma_audit($conn, $userId, 'plan_updated', 'subscription_plan', (int)$planId, 'Plan saved: type=' . $planType . ', interval=' . $billingInterval . ', trial_days=' . ($planType === 'paid' ? (int)$trialDaysInput : 0) . '.', 'admin');
+                    vayuma_audit($conn, $userId, 'plan_updated', 'subscription_plan', (int)$planId, 'Plan saved: type=' . $planType . ', interval=' . $billingInterval . ', trial_days=' . ($planType === 'paid' ? 30 : 0) . '.', 'admin');
                     if (!$conn->commit()) throw new RuntimeException('Plan transaction commit failed');
                     $_SESSION['subscription_plan_message'] = 'Subscription plan saved.';
                     header('Location: admin_subscriptions.php');
@@ -406,6 +403,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <th>Price (KSh)</th>
               <th>Interval</th>
               <th>Type</th>
+              <th>Trial days</th>
               <th>Paystack plan code (auto-created)</th>
               <th>Status</th>
               <th>Action</th>
@@ -415,7 +413,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <?php
             if (!$plansResult):
             ?>
-              <tr><td colspan="7"><div class="va-toast va-toast--error" role="alert">Subscription plans could not be loaded. Refresh the page to retry.</div></td></tr>
+              <tr><td colspan="8"><div class="va-toast va-toast--error" role="alert">Subscription plans could not be loaded. Refresh the page to retry.</div></td></tr>
             <?php
             else:
             foreach ($plans as $p):
@@ -448,8 +446,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 </select>
               </td>
               <td>
-                <label class="sr-only" for="<?= h($planFormId) ?>-trial-days">Trial days for <?= h($p['stakeholder_name']) ?></label>
-                <input id="<?= h($planFormId) ?>-trial-days" form="<?= h($planFormId) ?>" type="number" name="trial_days" min="0" max="90" value="<?= h((string)($p['trial_days'] ?? ($p['plan_type'] === 'paid' ? '30' : '0'))) ?>" class="va-input va-text-sm" style="width:80px;" <?= $p['plan_type'] === 'paid' ? '' : 'disabled' ?>>
+                <span class="va-text-sm"><?= $p['plan_type'] === 'paid' ? '30 days · once per account' : 'Not applicable' ?></span>
               </td>
               <td>
                 <label class="sr-only" for="<?= h($planFormId) ?>-paystack-code">Paystack plan code</label>

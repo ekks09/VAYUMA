@@ -12,7 +12,7 @@ test('admin pricing updates are authorized, CSRF protected and use the submitted
   fs.cpSync(root,dir,{recursive:true});
   fs.writeFileSync(path.join(dir,'config/db.php'), `<?php
 class ResultFake {public $num_rows=1; private $rows; function __construct($rows=[]){$this->rows=$rows;} function fetch_all($mode){return [];} function fetch_assoc(){return array_shift($this->rows) ?: null;} }
-class StmtFake {private $sql;private $params=[];function __construct($sql){$this->sql=$sql;}function bind_param($types,&...$args){$this->params=&$args;}function execute(){if(strpos($this->sql,'UPDATE subscription_plans')===0)$GLOBALS['updated']=array_values($this->params);return true;}function get_result(){return new ResultFake(strpos($this->sql,'SELECT id, plan_type FROM subscription_plans')!==false ? [['id'=>1,'plan_type'=>'paid']] : []);}function close(){} }
+class StmtFake {private $sql;private $params=[];function __construct($sql){$this->sql=$sql;}function bind_param($types,&...$args){if(strlen($types)!==count($args))throw new RuntimeException('Parameter type count mismatch');$this->params=&$args;}function execute(){if(strpos($this->sql,'UPDATE subscription_plans')===0)$GLOBALS['updated']=array_values($this->params);return true;}function get_result(){return new ResultFake(strpos($this->sql,'SELECT id, plan_type FROM subscription_plans')!==false ? [['id'=>1,'plan_type'=>'paid']] : []);}function close(){} }
 class DbFake {public $error='';function begin_transaction(){return true;}function commit(){return true;}function rollback(){return true;}function prepare($sql){return new StmtFake($sql);}function query($sql){return new ResultFake();} }
 $conn=new DbFake();
 `);
@@ -24,4 +24,15 @@ $conn=new DbFake();
    else {assert.equal(result.update,null); if(user===8) {assert.equal(result.status,403);assert.match(r.stdout,/Access denied/);} else assert.match(r.stdout,/Your session expired/);}
   }
  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('admin pricing fields align and subscription checkout states stay explicit', () => {
+ const admin=fs.readFileSync(path.join(root,'admin_subscriptions.php'),'utf8');
+ assert.match(admin,/<th>Trial days<\/th>\s*<th>Paystack plan code \(auto-created\)<\/th>/);
+ assert.match(admin,/bind_param\('sssssiii',\s*\$stakeholderName,\s*\$planType,\s*\$priceInput,\s*\$billingInterval,\s*\$paystackPlanCode,\s*\$trialDays,\s*\$activePlan,\s*\$planId\)/);
+ assert.match(admin,/\$trialDays = 30;/);
+ assert.doesNotMatch(admin,/name="trial_days"/);
+ const subscription=fs.readFileSync(path.join(root,'subscription.php'),'utf8');
+ assert.ok(subscription.includes('M-Pesa payment is temporarily unavailable'));
+ assert.ok(subscription.includes('Other payment methods and institutional invoices'));
+ assert.ok(subscription.includes('provider-confirmed payment'));
 });

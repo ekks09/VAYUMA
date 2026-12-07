@@ -130,5 +130,6 @@ test('landing stays honest, branded and Nairobi-anchored', () => {
   assert.doesNotMatch(alts, /farmer|person|people|face|hand|worker|child|man |woman/i);
   assert.ok(welcome.includes("new DateTimeZone('Africa/Nairobi')"));
   assert.ok(welcome.includes('landing.css?v=2'));
-  assert.ok(welcome.includes('join.php') && welcome.includes('register.php') && welcome.includes('login.php'));
+  assert.ok(welcome.includes('register.php') && welcome.includes('login.php'));
+  assert.equal((welcome.match(/class="ld-btn ld-btn--primary ld-btn--lg" href="login\.php">Get Started<\/a>/g) || []).length, 2);
 });

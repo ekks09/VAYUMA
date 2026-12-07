@@ -164,13 +164,16 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                     </button>
                 </form>
 
-                <div class="login-divider"><span><?= htmlspecialchars(t('or'), ENT_QUOTES, 'UTF-8') ?></span></div>
-                <p class="register-prompt">
-                    <?= htmlspecialchars(t('no_account'), ENT_QUOTES, 'UTF-8') ?>
-                    <a href="register.php">
+                <div class="login-create-account">
+                    <div class="login-create-account__copy">
+                        <strong><?= htmlspecialchars(t('no_account'), ENT_QUOTES, 'UTF-8') ?></strong>
+                        <span><?= htmlspecialchars(t('register_intro'), ENT_QUOTES, 'UTF-8') ?></span>
+                    </div>
+                    <a class="login-create-account__link" href="register.php">
                         <?= htmlspecialchars(t('create_account'), ENT_QUOTES, 'UTF-8') ?>
+                        <svg class="vy-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                     </a>
-                </p>
+                </div>
                 <div class="login-trust">
                     🔒 <?= htmlspecialchars(t('secure_account'), ENT_QUOTES, 'UTF-8') ?>
                 </div>

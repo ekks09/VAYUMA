@@ -13,8 +13,8 @@
 /* =============================================================================
    4-ZONE OVERVIEW (spec): greeting + farm badge, ONE emerald weather bar,
    2x2 cash grid, Today's Focus (week strip + first task + Ask AI), Active
-   Crop Progress. Emerald is reserved for the weather bar, active day, List
-   pill, progress fill, Zone 4 CTA and the active dock icon. Secondary
+   Farm Progress. Emerald is reserved for the weather bar, active day, List
+   pill, farm lifecycle and the active dock icon. Secondary
    sections fold into collapsed <details> below the zones.
    ========================================================================== */
 .fd-greet-2line { overflow-wrap: anywhere; word-break: normal; }
@@ -40,8 +40,17 @@
   border: 1px solid var(--fd-edge, rgba(255, 255, 255, .08));
   border-radius: 14px;
 }
+.fd-zone-cash__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
 .fd-zone-cash__label { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--fd-text-2, #9CAFA4); overflow-wrap: anywhere; word-break: normal; }
+.fd-zone-cash__icon-action { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; min-height: 44px; margin: -6px -6px 0 0; border-radius: 10px; color: #a9e3bf; }
+.fd-zone-cash__icon-action:hover { background: rgba(34, 197, 94, .12); color: #22C55E; }
+.fd-zone-cash__icon-action:focus-visible { outline: 3px solid var(--fd-emerald, #10B981); outline-offset: 2px; }
 .fd-zone-cash__value { margin: 6px 0 0; font-size: 1.25rem; font-weight: 800; color: var(--fd-text, #F3F6F4); overflow-wrap: anywhere; word-break: normal; }
+.fd-zone-cash__meta { margin: 3px 0 0; color: var(--fd-muted, #84958b); font-size: .72rem; line-height: 1.3; overflow-wrap: anywhere; }
+.fd-zone-cash__action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 5px 8px; border-radius: 10px; color: #a9e3bf; font-size: .75rem; font-weight: 800; line-height: 1.2; text-decoration: none; }
+.fd-zone-cash__action:hover { background: rgba(34, 197, 94, .12); color: #22C55E; }
+.fd-zone-cash__action:focus-visible { outline: 3px solid var(--fd-emerald, #10B981); outline-offset: 2px; }
+.fd-zone-cash__action .va-icon { flex: none; }
 .fd-zone-cash__listrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-top: 6px; }
 .fd-zone-cash__listrow .fd-zone-cash__value { margin: 0; }
 .fd-zone-cash__list {
@@ -72,21 +81,35 @@
 .fd-zone-task__ai:focus-visible { outline: 3px solid var(--fd-emerald, #10B981); outline-offset: 2px; }
 
 .fd-zone-crop { margin-top: 12px; }
-.fd-zone-crop__track { height: 10px; margin-top: 12px; border-radius: 999px; background: #123524; overflow: hidden; }
-.fd-zone-crop__fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #10B981, #22C55E); }
-.fd-zone-crop__steps { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px 0 0; padding: 0; list-style: none; min-width: 0; }
-.fd-zone-crop__step { font-size: .8125rem; font-weight: 600; color: var(--fd-muted, #64786D); overflow-wrap: anywhere; word-break: normal; }
-.fd-zone-crop__step.is-on { color: var(--fd-text, #F3F6F4); font-weight: 800; }
-.fd-zone-crop__advance { margin-top: 14px; }
-.fd-zone-crop__btn {
-  display: flex; align-items: center; justify-content: center; width: 100%;
-  min-height: 48px; padding: 12px 16px; border: 0; border-radius: 12px;
-  background: #22C55E; color: #052e1b;
-  font-size: .9375rem; font-weight: 800; cursor: pointer;
-  overflow-wrap: anywhere; word-break: normal;
+.fd-zone-crop .vy-card-header { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+.fd-zone-crop .vy-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-farm-progress__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
+.fd-farm-progress__item { min-width: 0; padding: 12px; border: 1px solid var(--fd-edge, rgba(255, 255, 255, .08)); border-radius: 14px; background: rgba(5, 11, 8, .28); }
+.fd-farm-progress__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fd-farm-progress__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; min-height: 44px; border: 1px solid rgba(34, 197, 94, .24); border-radius: 12px; background: rgba(34, 197, 94, .08); color: #8fe0aa; }
+.fd-farm-progress__icon:hover { background: rgba(34, 197, 94, .16); color: #22C55E; }
+.fd-farm-progress__icon:focus-visible { outline: 3px solid var(--fd-emerald, #10B981); outline-offset: 2px; }
+.fd-farm-progress__identity { flex: 1 1 auto; min-width: 0; }
+.fd-farm-progress__identity h3 { margin: 0; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.25; }
+.fd-farm-progress__identity h3 a { color: var(--fd-text, #F3F6F4); text-decoration: none; }
+.fd-farm-progress__identity h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fd-farm-progress__identity p { margin: 3px 0 0; color: var(--fd-muted, #84958b); font-size: .72rem; line-height: 1.3; overflow-wrap: anywhere; }
+.fd-farm-progress__pct { flex: none; color: #8fe0aa; font-size: .78rem; font-weight: 800; }
+.fd-farm-progress__item .fd-lc { margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.fd-farm-progress__item .fd-lc__advance .va-btn { min-height: 44px; }
+.fd-farm-progress__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.fd-farm-progress__actions a { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #a9e3bf; font: inherit; font-size: .72rem; font-weight: 800; line-height: 1.2; text-align: left; text-decoration: none; cursor: pointer; }
+.fd-farm-progress__actions button { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #a9e3bf; font: inherit; font-size: .72rem; font-weight: 800; line-height: 1.2; text-align: left; text-decoration: none; cursor: pointer; }
+.fd-farm-progress__actions a:hover,
+.fd-farm-progress__actions button:hover { border-color: rgba(34, 197, 94, .2); background: rgba(34, 197, 94, .1); color: #22C55E; }
+.fd-farm-progress__actions a:focus-visible,
+.fd-farm-progress__actions button:focus-visible { outline: 3px solid var(--fd-emerald, #10B981); outline-offset: 2px; }
+.fd-farm-progress__actions .va-icon { flex: none; }
+.fd-farm-progress__empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 14px; border: 1px dashed var(--fd-edge, rgba(255, 255, 255, .18)); border-radius: 12px; }
+.fd-farm-progress__empty p { flex: 1 1 200px; margin: 0; color: var(--fd-text-2, #9CAFA4); font-size: .875rem; line-height: 1.45; }
+@media (min-width: 600px) {
+  .fd-farm-progress__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.fd-zone-crop__btn:hover { background: #16A34A; color: #fff; }
-.fd-zone-crop__btn:focus-visible { outline: 3px solid var(--fd-emerald, #10B981); outline-offset: 2px; }
 
 .fd-zone-more { margin-top: 12px; min-width: 0; }
 .fd-zone-more__title {

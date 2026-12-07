@@ -70,6 +70,9 @@ unset($_SESSION['onboarding_notice'], $_SESSION['onboarding_notice_key']);
 $onboardingNotice = $onboardingNoticeKey !== '' ? t($onboardingNoticeKey) : '';
 vayuma_trial_reminders_sync($conn, (int)$_SESSION['user_id']);
 $paid = $subscription && $subscription['plan_type'] === 'paid';
+$priceCandidate = $subscription['monthly_price'] ?? null;
+$priceConfigured = !$paid || (is_numeric($priceCandidate) && (float)$priceCandidate > 0);
+$monthlyPriceFormatted = $paid && $priceConfigured ? number_format((float)$priceCandidate, 2) : null;
 $status = $subscription['status'] ?? 'payment_due';
 $billingInterval = $subscription['plan_billing_interval'] ?? $subscription['billing_interval'] ?? 'monthly';
 $role = (string)($_SESSION['role'] ?? '');
@@ -77,6 +80,13 @@ $profileRoute = vayuma_role_route($role, 'profile');
 $profileUrl = $profileRoute !== null ? $profileRoute . '?from=subscription.php' : 'role.php';
 $dashboardUrl = vayuma_role_route($role, 'dashboard');
 $dashboardAccessible = subscription_is_accessible($subscription) || subscription_dashboard_day_accessible($subscription);
+$accessEndsAt = $subscription && ($subscription['status'] ?? '') === 'trialing'
+    ? ($subscription['trial_ends_at'] ?? null)
+    : (($subscription && ($subscription['status'] ?? '') === 'active') ? ($subscription['expires_at'] ?? null) : null);
+$accessEndsTs = is_string($accessEndsAt) && $accessEndsAt !== '' ? strtotime($accessEndsAt) : false;
+$remainingDays = $accessEndsTs !== false
+    ? max(0, (int)ceil(($accessEndsTs - time()) / 86400))
+    : null;
 /* "What your plan gives you": REAL capabilities of this platform for the
    member's own category — no invented features, no testimonials. */
 $valueMap = [
@@ -122,16 +132,39 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 
 <style>
-.vy-trial-hero{box-sizing:border-box;background:var(--va-premium-gradient,linear-gradient(130deg,#063B24,#066A36 52%,#087D42));color:#fff;border-radius:20px;padding:clamp(20px,4vw,34px);margin:0 0 24px;overflow-wrap:anywhere;box-shadow:var(--va-shadow-premium,0 18px 48px rgba(6,59,36,.22))}.vy-trial-hero h2{color:#fff;font-size:clamp(28px,5vw,44px);margin:8px 0}.vy-trial-hero p{max-width:64ch;line-height:1.5}.vy-trial-hero .vy-trial-tag{display:inline-block;background:#E2B93B;color:#173D2A;padding:6px 12px;border-radius:999px;font-weight:800}.vy-trial-hero .va-btn{background:#fff;color:#066A36;border:0;white-space:normal}.vy-trial-hero .va-btn--accent{background:#E2B93B;color:#173D2A}.vy-trial-hero .va-btn--accent:hover{background:#C9A22E}.vy-trial-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 24px}.vy-trial-card{box-sizing:border-box;min-width:0;background:#fff;border:1px solid #DCE8DD;border-radius:14px;padding:18px;overflow-wrap:anywhere}.vy-trial-card h3{margin:0 0 8px}.vy-trial-card ul{padding-left:20px;line-height:1.6}.vy-trial-card p{line-height:1.5}
+.vy-trial-hero{box-sizing:border-box;background:var(--va-premium-gradient,linear-gradient(130deg,#063B24,#066A36 52%,#087D42));color:#fff;border-radius:20px;padding:clamp(20px,4vw,34px);margin:0 0 24px;overflow-wrap:anywhere;box-shadow:var(--va-shadow-premium,0 18px 48px rgba(6,59,36,.22))}.vy-trial-hero h2{color:#fff;font-size:clamp(28px,5vw,44px);margin:8px 0}.vy-trial-hero p{max-width:64ch;line-height:1.5}.vy-trial-hero .vy-trial-tag{display:inline-block;background:#E2B93B;color:#173D2A;padding:6px 12px;border-radius:999px;font-weight:800}.vy-trial-hero .va-btn{background:#fff;color:#066A36;border:0;white-space:normal}.vy-trial-hero .va-btn--accent{background:#E2B93B;color:#173D2A}.vy-trial-hero .va-btn--accent:hover{background:#C9A22E}.vy-trial-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 24px}.vy-trial-card{box-sizing:border-box;min-width:0;background:rgba(255,255,255,.82);border:1px solid rgba(23,61,42,.14);border-radius:16px;padding:18px;overflow-wrap:anywhere;box-shadow:0 14px 34px rgba(23,61,42,.08);animation:vy-sub-card-in .45s ease both}.vy-trial-card h3{margin:0 0 8px}.vy-trial-card ul{padding-left:20px;line-height:1.6}.vy-trial-card p{line-height:1.5}@supports (backdrop-filter:blur(12px)){.vy-trial-card{backdrop-filter:blur(12px) saturate(1.08);-webkit-backdrop-filter:blur(12px) saturate(1.08)}}.vy-trial-card:nth-child(2){animation-delay:.06s}.vy-trial-card:nth-child(3){animation-delay:.12s}.vy-payment-options{position:relative;isolation:isolate;overflow:hidden;margin-top:18px;padding:18px;border:1px solid rgba(16,91,57,.2);border-radius:16px;background:linear-gradient(135deg,rgba(8,59,37,.96),rgba(8,106,65,.92));color:#f5fff8;box-shadow:0 16px 38px rgba(8,59,37,.18);animation:vy-sub-card-in .45s ease both}.vy-payment-options:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 92% 0,rgba(193,229,131,.2),transparent 42%)}.vy-payment-options h3{margin:0;font-size:1.05rem;color:#fff}.vy-payment-options p{max-width:70ch;line-height:1.55;color:rgba(245,255,248,.82)}.vy-payment-options__row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.14)}.vy-payment-options__row:last-of-type{border-bottom:0}.vy-payment-options__label{font-weight:800}.vy-payment-options__state{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(255,255,255,.09);font-size:.75rem;font-weight:800;white-space:nowrap}.vy-payment-options__state:before{content:"";width:7px;height:7px;border-radius:50%;background:#f3be53;box-shadow:0 0 0 3px rgba(243,190,83,.13)}@keyframes vy-sub-card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}@media(max-width:540px){.vy-payment-options__row{align-items:flex-start;flex-direction:column;gap:7px}}@media(prefers-reduced-motion:reduce){.vy-trial-card,.vy-payment-options{animation:none}}
 </style>
 <?php
 /* Hero reflects the member's REAL state, so nobody is offered something the
    server would refuse (e.g. a trial on an already-active plan). */
 $sw = vayuma_lang_is_sw();
 $L = static fn(string $en, string $swText): string => $sw ? $swText : $en;
+$categoryDescriptions = [
+    'farmer' => ['en' => 'Manage farms, crops and seasonal records in one workspace.', 'sw' => 'Simamia mashamba, mazao na rekodi za msimu katika sehemu moja.'],
+    'consumer' => ['en' => 'Browse agricultural products and connect with sellers.', 'sw' => 'Vinjari bidhaa za kilimo na uwasiliane na wauzaji.'],
+    'buyer' => ['en' => 'Find produce and connect with farmers and suppliers.', 'sw' => 'Tafuta mazao na uwasiliane na wakulima na wasambazaji.'],
+    'transport_provider' => ['en' => 'Present transport services and connect with delivery requests.', 'sw' => 'Onyesha huduma za usafiri na upokee maombi ya usafirishaji.'],
+    'input_supplier' => ['en' => 'Show farm inputs and connect with agricultural customers.', 'sw' => 'Onyesha pembejeo za kilimo na uwasiliane na wateja.'],
+    'manufacturer' => ['en' => 'Connect agricultural processing with suppliers and markets.', 'sw' => 'Unganisha usindikaji wa kilimo na wasambazaji pamoja na masoko.'],
+    'warehouse_provider' => ['en' => 'Present storage services to produce owners and traders.', 'sw' => 'Onyesha huduma za uhifadhi kwa wenye mazao na wafanyabiashara.'],
+    'retailer' => ['en' => 'Source agricultural goods and manage retail opportunities.', 'sw' => 'Pata bidhaa za kilimo na simamia fursa za rejareja.'],
+    'agribusiness' => ['en' => 'Coordinate produce trading and value-chain connections.', 'sw' => 'Ratibu biashara ya mazao na miunganisho ya mnyororo wa thamani.'],
+    'cooperative' => ['en' => 'Organize member activity and collective market links.', 'sw' => 'Panga shughuli za wanachama na miunganisho ya masoko ya pamoja.'],
+    'researcher' => ['en' => 'Share agricultural research and connect with sector partners.', 'sw' => 'Shiriki utafiti wa kilimo na uwasiliane na washirika wa sekta.'],
+    'extension_officer' => ['en' => 'Support farmers with practical agricultural guidance.', 'sw' => 'Saidia wakulima kwa mwongozo wa vitendo wa kilimo.'],
+    'veterinary_officer' => ['en' => 'Offer livestock health services and connect with farmers.', 'sw' => 'Toa huduma za afya ya mifugo na uwasiliane na wakulima.'],
+    'financial_institution' => ['en' => 'Connect agricultural finance services with potential clients.', 'sw' => 'Unganisha huduma za fedha za kilimo na wateja watarajiwa.'],
+    'insurance_provider' => ['en' => 'Present agricultural cover and connect with growers.', 'sw' => 'Onyesha bima ya kilimo na uwasiliane na wakulima.'],
+    'government_officer' => ['en' => 'Share public programmes and connect with agriculture stakeholders.', 'sw' => 'Shiriki mipango ya umma na uwasiliane na wadau wa kilimo.'],
+    'ngo_partner' => ['en' => 'Coordinate agricultural programmes and development partnerships.', 'sw' => 'Ratibu mipango ya kilimo na ushirikiano wa maendeleo.'],
+    'agricultural_service_provider' => ['en' => 'Offer machinery, irrigation and other farm services.', 'sw' => 'Toa huduma za mashine, umwagiliaji na huduma nyingine za shamba.'],
+    'strategic_partner' => ['en' => 'Build a tailored partnership with VAYUMA.', 'sw' => 'Jenga ushirikiano maalum na VAYUMA.'],
+];
+$categoryDescription = $categoryDescriptions[$role][$sw ? 'sw' : 'en']
+    ?? $L('A workspace and plan for your selected VAYUMA category.', 'Eneo la kazi na mpango wa aina uliyochagua kwenye VAYUMA.');
 $heroAccessible = $subscription ? subscription_is_accessible($subscription) : false;
 $trialDays = (int)($subscription['trial_days'] ?? 0);
-$trialEligible = $subscription && $paid && $trialDays > 0 && empty($subscription['has_used_trial']) && !$heroAccessible;
+$trialEligible = $subscription && $paid && $priceConfigured && $trialDays > 0 && empty($subscription['has_used_trial']) && !$heroAccessible;
 $isTrialing = $subscription && $status === 'trialing' && $heroAccessible;
 $isActivePaid = $subscription && $paid && $heroAccessible && !$isTrialing;
 $categoryName = (string)($subscription['stakeholder_name'] ?? 'VAYUMA');
@@ -139,7 +172,7 @@ $trialEndsTs = !empty($subscription['trial_ends_at']) ? strtotime((string)$subsc
 $trialDaysLeft = $trialEndsTs ? max(0, (int)ceil(($trialEndsTs - time()) / 86400)) : 0;
 $trialPct = ($isTrialing && $trialDays > 0) ? max(4, min(100, (int)round($trialDaysLeft / $trialDays * 100))) : 0;
 $heroState = $subscriptionUnavailable ? 'unavailable'
-    : ($trialEligible ? 'gift' : ($isTrialing ? 'trialing' : ($isActivePaid ? 'active' : ($subscription && !$paid ? 'plan' : ($subscription ? 'renew' : 'none')))));
+    : ($paid && !$priceConfigured ? 'price-unavailable' : ($trialEligible ? 'gift' : ($isTrialing ? 'trialing' : ($isActivePaid ? 'active' : ($subscription && !$paid ? 'plan' : ($subscription ? 'renew' : 'none'))))));
 $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
 ?>
 <section class="vy-trial-hero vy-trial-hero--<?= h($heroState) ?>" aria-labelledby="trial-hero-title">
@@ -185,6 +218,9 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <h2 id="trial-hero-title"><?= h($L('Plan details are loading slowly', 'Maelezo ya mpango yanachelewa')) ?></h2>
     <p><?= h($L('We could not load your plan just now. Nothing has changed on your account — please try again in a moment.', 'Hatukuweza kupakia mpango wako sasa hivi. Hakuna kilichobadilika kwenye akaunti yako — tafadhali jaribu tena baada ya muda mfupi.')) ?></p>
     <a href="subscription.php" class="va-btn va-btn--outline"><?= h($L('Try again', 'Jaribu tena')) ?></a>
+  <?php elseif ($heroState === 'price-unavailable'): ?>
+    <h2 id="trial-hero-title"><?= h($L('Your category price is not configured', 'Bei ya aina ya akaunti yako haijawekwa')) ?></h2>
+    <p><?= h($L('We cannot show a reliable amount for your plan right now. Please contact VAYUMA support before claiming a trial or making a payment.', 'Hatuwezi kuonyesha kiasi sahihi cha mpango wako kwa sasa. Tafadhali wasiliana na usaidizi wa VAYUMA kabla ya kudai jaribio au kufanya malipo.')) ?></p>
   <?php else: ?>
     <h2 id="trial-hero-title"><?= h($L('Plan information is unavailable', 'Taarifa za mpango hazipatikani')) ?></h2>
     <p><?= h($L('Please try again later or contact VAYUMA support.', 'Tafadhali jaribu tena baadaye au wasiliana na VAYUMA.')) ?></p>
@@ -196,9 +232,12 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <p class="va-text-xs" style="margin-top:8px;color:#69786E;"><?= h(t('value_note')) ?></p>
   </section>
   <section class="vy-trial-card"><h3>Your category plan</h3>
-    <?php if ($subscription && $paid): ?><p><strong>KSh <?= number_format((float)($subscription['monthly_price'] ?? 0), 2) ?></strong> / <?= h(str_replace('_', ' ', $billingInterval)) ?></p><p>Your category’s configured plan price.</p>
-    <?php elseif ($subscription && $subscription['plan_type'] === 'free'): ?><p><strong>Free plan</strong></p><p>No subscription payment required for this category.</p>
-    <?php elseif ($subscription): ?><p><strong>Negotiated plan</strong></p><p>Access is subject to approval and agreed terms.</p>
+    <p><?= h($categoryDescription) ?></p>
+    <?php if ($subscription && $paid): ?>
+      <?php if ($monthlyPriceFormatted !== null): ?><p><strong>KSh <?= h($monthlyPriceFormatted) ?></strong> / <?= h(str_replace('_', ' ', $billingInterval)) ?></p><?php else: ?><p><strong>Price unavailable</strong></p><?php endif; ?>
+      <p>One 30-day trial per account, when eligible. Payment after the trial is not automatic.</p>
+    <?php elseif ($subscription && $subscription['plan_type'] === 'free'): ?><p><strong>Free plan · KSh 0</strong></p><p>No subscription payment required for this category.</p>
+    <?php elseif ($subscription): ?><p><strong>Negotiated plan · custom price</strong></p><p>Access and any fees follow approved terms.</p>
     <?php else: ?><p>Plan details are unavailable.</p><?php endif; ?>
   </section>
   <section class="vy-trial-card"><h3>Included experience</h3><ul><li>VAYUMA TRIX AI for signed-in members</li><li>Category dashboard, subject to access</li><li>Climate and soil insights when eligible</li></ul><a href="role.php">Explore all categories <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></section>
@@ -208,6 +247,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <div>
       <h1 class="va-section--title">Your Subscription</h1>
       <p class="va-section--sub">Stakeholder: <strong><?= h($subscription['stakeholder_name'] ?? 'Unknown') ?></strong></p>
+      <p class="va-section--sub"><?= h($categoryDescription) ?></p>
     </div>
     <span class="va-status va-status--<?= in_array($status, ['active', 'trialing'], true) ? 'active' : ($status === 'payment_due' ? 'payment-due' : ($status === 'expired' ? 'expired' : ($status === 'free_account' ? 'free' : 'negotiated'))) ?>">
       <?= h(subscription_status_label($status)) ?>
@@ -248,19 +288,21 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <?php if ($dashboardUrl !== null): ?><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary">Open dashboard</a><?php endif; ?>
   <?php elseif ($paid && $status === 'trialing' && $dashboardAccessible): ?>
     <h2>30-day trial active</h2>
-    <p>Your trial ends <?= h($subscription['trial_ends_at']) ?>. There is no automatic charge when it ends.</p>
+    <p><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?> remaining. Your trial ends <?= h(date('d M Y', strtotime((string)$subscription['trial_ends_at']))) ?>.</p>
+    <?php if ($monthlyPriceFormatted !== null): ?><p>Your category price is KSh <?= h($monthlyPriceFormatted) ?> / <?= h(str_replace('_', ' ', $billingInterval)) ?> after the trial. Nothing is charged automatically; payment must be started and confirmed.</p><?php endif; ?>
     <?php if ($dashboardUrl !== null): ?><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary">Continue to dashboard</a><?php endif; ?>
   <?php elseif ($paid && $status === 'active' && $dashboardAccessible && $dashboardUrl !== null): ?>
     <div class="va-text-center va-py-8">
       <div class="va-text-2xl va-font-bold va-text-success">Subscription active</div>
-      <p class="va-text-muted va-text-sm va-mt-2">Your access is active. Continue to your stakeholder dashboard.</p>
-      <?php if (!empty($subscription['expires_at'])): ?><p class="va-text-muted va-text-sm">Expires <?= h(date('d M Y', strtotime($subscription['expires_at']))) ?></p><?php endif; ?>
+      <?php if ($monthlyPriceFormatted !== null): ?><p class="va-text-muted va-text-sm va-mt-2">KSh <?= h($monthlyPriceFormatted) ?> / <?= h(str_replace('_', ' ', $billingInterval)) ?> for your <?= h($subscription['stakeholder_name'] ?? 'VAYUMA') ?> plan.</p><?php endif; ?>
+      <?php if (!empty($subscription['expires_at'])): ?><p class="va-text-muted va-text-sm"><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?> remaining · Access ends <?= h(date('d M Y', strtotime($subscription['expires_at']))) ?></p><?php endif; ?>
+      <p class="va-text-muted va-text-sm">Your category records remain saved if access expires.</p>
       <a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary va-btn--sm va-mt-4">Continue to Dashboard</a>
     </div>
   <?php elseif ($paid): ?>
     <div class="va-d-flex va-justify-between va-items-center va-mb-4">
       <div>
-        <div class="va-text-2xl va-font-bold va-text-primary">KSh <?= number_format((float)($subscription['monthly_price'] ?? 0), 2) ?></div>
+        <?php if ($monthlyPriceFormatted !== null): ?><div class="va-text-2xl va-font-bold va-text-primary">KSh <?= h($monthlyPriceFormatted) ?></div><?php else: ?><div class="va-text-2xl va-font-bold va-text-warning">Price unavailable</div><?php endif; ?>
         <div class="va-text-muted va-text-sm">/ <?= h(str_replace('_', ' ', $billingInterval)) ?></div>
       </div>
       <div class="va-text-right">
@@ -277,7 +319,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
       Your plan and price come from the VAYUMA pricing catalogue. Access starts only after payment is verified.
     </p>
 
-    <?php if ((int)($subscription['trial_days'] ?? 0) > 0 && empty($subscription['has_used_trial']) && !subscription_is_accessible($subscription)): ?>
+    <?php if ($priceConfigured && (int)($subscription['trial_days'] ?? 0) > 0 && empty($subscription['has_used_trial']) && !subscription_is_accessible($subscription)): ?>
       <form method="post" action="claim_trial.php">
         <?= vayuma_csrf_field() ?>
         <button class="va-btn va-btn--primary" type="submit"><?= h(sprintf(t('claim_cta'), (int)($subscription['trial_days'] ?? 30))) ?></button>
@@ -285,7 +327,19 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <?php endif; ?>
     <?php if (subscription_is_accessible($subscription)): ?><?php elseif (!$freeDayUsed): ?><form method="post" action="claim_dashboard_day.php" class="va-mt-4"><?= vayuma_csrf_field() ?><button class="va-btn va-btn--outline" type="submit">Claim 24 hours of dashboard access this month</button></form><?php else: ?><p>This month’s free dashboard access has been used.</p><?php endif; ?>
     <p class="va-text-muted va-text-sm">One dashboard-only window per Nairobi calendar month; it does not unlock paid features.</p>
-    <p role="status">Online payment and renewal are currently disabled. Contact VAYUMA support for help with your plan.</p>
+    <section class="vy-payment-options" aria-labelledby="vy-payment-options-title" role="status">
+      <h3 id="vy-payment-options-title"><?= h($L('Payment options', 'Chaguo za malipo')) ?></h3>
+      <div class="vy-payment-options__row">
+        <span class="vy-payment-options__label">M-Pesa</span>
+        <span class="vy-payment-options__state"><?= h($L('Temporarily unavailable', 'Haipatikani kwa sasa')) ?></span>
+      </div>
+      <p><?= h($L('M-Pesa payment is temporarily unavailable while VAYUMA completes payment reconciliation checks. Your status changes to active only after a provider-confirmed payment.', 'Malipo ya M-Pesa hayapatikani kwa sasa wakati VAYUMA inakamilisha ukaguzi wa ulinganishaji wa malipo. Hali yako itabadilika kuwa hai baada tu ya malipo kuthibitishwa na mtoa huduma.')) ?></p>
+      <div class="vy-payment-options__row">
+        <span class="vy-payment-options__label"><?= h($L('Other payment methods and institutional invoices', 'Njia nyingine za malipo na ankara za taasisi')) ?></span>
+        <span class="vy-payment-options__state"><?= h($L('Planned', 'Zinapangwa')) ?></span>
+      </div>
+      <p><?= h($L('These options are not available yet. Strategic and institutional accounts can use the existing negotiated-plan approval process.', 'Chaguo hizi bado hazipatikani. Akaunti za kimkakati na taasisi zinaweza kutumia utaratibu uliopo wa kuidhinisha mpango maalum.')) ?></p>
+    </section>
 
   <?php elseif ($subscription['plan_type'] === 'free'): ?>
     <div class="va-text-center va-py-8">
@@ -321,23 +375,35 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
   <?php else: ?>
     <div class="va-admin-metrics" style="margin:10px 0 4px;">
       <div class="va-admin-metric">
-        <strong><?= ($subscription['plan_type'] ?? '') === 'free' ? 'Free' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Negotiated' : 'KSh ' . number_format((float)($subscription['monthly_price'] ?? 0), 2)) ?></strong>
-        <span><?= ($subscription['plan_type'] ?? '') === 'free' ? 'No payment required for your category' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Custom terms agreed with VAYUMA' : 'Per month — your category plan price') ?></span>
+        <strong><?= ($subscription['plan_type'] ?? '') === 'free' ? 'Free · KSh 0' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Negotiated' : ($monthlyPriceFormatted !== null ? 'KSh ' . h($monthlyPriceFormatted) : 'Price unavailable')) ?></strong>
+        <span><?= ($subscription['plan_type'] ?? '') === 'free' ? 'No payment required for your category' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Custom terms agreed with VAYUMA' : ($monthlyPriceFormatted !== null ? 'Per month — your category plan price' : 'Contact VAYUMA support to confirm the price')) ?></span>
       </div>
       <div class="va-admin-metric">
         <strong><?= h(ucfirst(str_replace('_', ' ', (string)$status))) ?></strong>
         <span>Current subscription state</span>
       </div>
       <div class="va-admin-metric">
-        <strong><?= !empty($subscription['trial_ends_at']) && ($status ?? '') === 'trialing' ? h(date('d M Y', strtotime((string)$subscription['trial_ends_at']))) : '—' ?></strong>
-        <span>Trial ends (no automatic charge)</span>
+        <?php if ($remainingDays !== null): ?>
+          <strong><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?></strong>
+          <span><?= ($status ?? '') === 'trialing' ? 'Free trial remaining' : 'Paid access remaining' ?></span>
+        <?php elseif (($subscription['plan_type'] ?? '') === 'free'): ?>
+          <strong>No expiry</strong><span>Free category access</span>
+        <?php elseif (($subscription['plan_type'] ?? '') === 'negotiated'): ?>
+          <strong><?= $dashboardAccessible ? 'As agreed' : 'Pending' ?></strong><span>Negotiated access period</span>
+        <?php elseif (($status ?? '') === 'active'): ?>
+          <strong>No expiry date</strong><span>Access is active</span>
+        <?php elseif (($status ?? '') === 'trialing'): ?>
+          <strong>Not available</strong><span>Trial end date not recorded</span>
+        <?php else: ?>
+          <strong>0 days</strong><span>No active access period</span>
+        <?php endif; ?>
       </div>
       <div class="va-admin-metric">
-        <strong><?= !empty($subscription['expires_at']) ? h(date('d M Y', strtotime((string)$subscription['expires_at']))) : '—' ?></strong>
-        <span>Paid access until</span>
+        <strong><?= $accessEndsTs !== false ? h(date('d M Y', $accessEndsTs)) : '—' ?></strong>
+        <span><?= ($status ?? '') === 'trialing' ? 'Trial ends' : 'Access ends' ?></span>
       </div>
     </div>
-    <p class="va-text-xs va-text-muted" style="margin:4px 0 0;">Dates come from your subscription record; a dash means that state does not apply to you.</p>
+    <p class="va-text-xs va-text-muted" style="margin:4px 0 0;">A trial or paid period ends on the date shown. VAYUMA does not charge automatically; renewals require a confirmed payment.</p>
   <?php endif; ?>
 </section>
 

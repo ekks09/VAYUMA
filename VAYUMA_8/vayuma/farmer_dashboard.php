@@ -286,7 +286,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['fd_action'
    the greeting and the farm switcher. */
 $bootSkeleton = 'farmer';
 $topbarLanguage = 'compact';
-$hideNonStaffTopbarEntry = true;
 $hideTopbarTrialPill = true;
 $showTopbarProfilePill = true;
 $fdShell = true;
@@ -349,7 +348,7 @@ if (!$dbFailed) {
     }
 }
 
-/* Season ledger summary for the Row 5 cashflow card. Best-effort: the row
+/* All-time farm ledger summary for the cashflow cards. Best-effort: the row
    renders the market card alone when the ledger is unavailable. */
 $cashSummary = null;
 if (!$dbFailed && $farmId > 0) {
@@ -394,6 +393,12 @@ if (!$dbFailed && $farmId > 0) {
 if (empty($_SESSION['vayuma_csrf_token'])) $_SESSION['vayuma_csrf_token'] = bin2hex(random_bytes(32));
 $fdLang = vayuma_fd_lang($current_language ?? null);
 $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$fdWeekdayNames = explode(',', vayuma_fd_tr('fd_tl_days', $fdLang));
+$fdMonthNames = explode(',', vayuma_fd_tr('fd_tl_months', $fdLang));
+$fdEatDateLabel = trim(($fdWeekdayNames[(int)$fdEatToday->format('N') - 1] ?? $fdEatToday->format('D'))
+    . ', ' . $fdEatToday->format('d') . ' '
+    . ($fdMonthNames[(int)$fdEatToday->format('n') - 1] ?? $fdEatToday->format('M'))
+    . ' ' . $fdEatToday->format('Y'));
 $greetName = trim($full_name) !== '' ? $full_name : 'Farmer';
 $firstName = trim((string)(explode(' ', $greetName)[0] ?? $greetName));
 
@@ -582,7 +587,8 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=5">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=6">
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
-      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=1">
+      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=2">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=3">
 
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
@@ -605,7 +611,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
               <span class="fd-farm-badge__verified">✓ <?= $h(vayuma_fd_tr('fd_zone_verified', $fdLang)) ?></span>
             <?php endif; ?>
           </p>
-          <p class="fd-eat-date tnum"><?= $h($fdEatToday->format('D, d M Y')) ?> · EAT</p>
+          <p class="fd-eat-date tnum"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"/></svg><?= $h($fdEatDateLabel) ?> · EAT</p>
           <?php if (!$selectedFarm && $trustBadgeHtml !== ''): ?><?= $trustBadgeHtml ?><?php endif; ?>
         </div>
         <div class="vy-workspace-bar__right">
@@ -620,28 +626,31 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
             <noscript><button type="submit" class="va-btn va-btn--outline va-btn--sm">Switch</button></noscript>
           </form>
           <?php endif; ?>
-          <a class="va-btn va-btn--primary va-btn--sm fd-head-action" href="calendar.php#fc-add-h" data-drawer="activity"><?= $h(vayuma_fd_tr('fd_head_log', $fdLang)) ?></a>
-          <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="farm_setup.php?step=identity&intent=new"><?= $h(vayuma_fd_tr('fd_qa_add_farm', $fdLang)) ?></a>
-          <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="notifications.php" aria-label="<?= $h(vayuma_nc_bell_label($GLOBALS['vayumaNcState']['counts'] ?? ['total' => (int)$unread])) ?>"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-bell"/></svg><?php if ($unread > 0): ?><span class="fd-nc-badge tnum"><?= $unread > 9 ? '9+' : (int)$unread ?></span><?php endif; ?></a>
         </div>
       </header>
 
+      <?php if ($fdSetupShown): ?>
+      <div class="fd-setup-pin"><?= vayuma_fd_render_setup($fdSetup, $fdLang) ?></div>
+      <?php endif; ?>
+
       <?php
-      /* ZONE 1 (4-zone spec): ONE solid emerald live-weather bar under the
-         greeting — temp, condition, rain chance and the spray verdict on a
-         single line. Replaces every weather card on Overview: no second
-         forecast box, no contradictory empty states. Renders nothing when
-         there is no live payload (never invents weather). */
+      /* ZONE 1 (4-zone spec): one farm-weather summary with a clear
+         unavailable state. Never substitute sample or regional data. */
       $fdZoneWx = is_array($liveWxPayload['wx'] ?? null) ? $liveWxPayload['wx'] : null;
-      if ($fdZoneWx !== null):
-          $fdZonePlace = is_array($selLoc ?? null) ? trim((string)($selLoc['ward_name'] ?? '')) : '';
-          if ($fdZonePlace === '') $fdZonePlace = is_array($selLoc ?? null) ? trim((string)($selLoc['sub_county_name'] ?? '')) : '';
-          if ($fdZonePlace === '') $fdZonePlace = is_array($selLoc ?? null) ? trim((string)($selLoc['county_name'] ?? '')) : '';
+      $fdZonePlace = is_array($selLoc ?? null) ? trim((string)($selLoc['ward_name'] ?? '')) : '';
+      if ($fdZonePlace === '') $fdZonePlace = is_array($selLoc ?? null) ? trim((string)($selLoc['sub_county_name'] ?? '')) : '';
+      if ($fdZonePlace === '') $fdZonePlace = is_array($selLoc ?? null) ? trim((string)($selLoc['county_name'] ?? '')) : '';
+      $fdZoneApprox = ($liveWxPayload['coords']['mode'] ?? '') === 'county' && !empty($liveWxPayload['coords']['approximate']);
+      $fdZoneLine = vayuma_fd_tr('fd_zone_wx_unavailable', $fdLang);
+      $fdZoneUpdated = '';
+      if ($fdZoneWx !== null) {
           $fdZoneCond = '';
           try {
               if (function_exists('vayuma_livewx_condition')) {
                   $fdZoneCondKey = vayuma_livewx_condition(isset($fdZoneWx['code']) && is_numeric($fdZoneWx['code']) ? (int)$fdZoneWx['code'] : null);
-                  $fdZoneCond = $fdZoneCondKey !== '' ? ucfirst(str_replace('_', ' ', $fdZoneCondKey)) : '';
+                  $fdZoneCond = function_exists('vayuma_aip_tr')
+                      ? vayuma_aip_tr('aip_cond_' . $fdZoneCondKey, $fdLang)
+                      : ucfirst(str_replace('_', ' ', $fdZoneCondKey));
               }
           } catch (Throwable $e) { $fdZoneCond = ''; }
           $fdZoneRain = null;
@@ -663,38 +672,83 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
           elseif ($fdZoneCond !== '') $fdZoneParts[] = $fdZoneCond;
           if ($fdZoneRain !== null) $fdZoneParts[] = (int)round($fdZoneRain) . '% ' . ($fdLang === 'sw' ? 'Mvua' : 'Rain');
           $fdZoneLine = implode(' · ', $fdZoneParts);
+          if ($fdZoneLine === '') $fdZoneLine = vayuma_fd_tr('fd_zone_wx_unavailable', $fdLang);
           if ($fdZonePlace !== '') $fdZoneLine .= ($fdZoneLine !== '' ? ' ' : '') . '(' . $fdZonePlace . ')';
+          if ($fdZoneApprox) $fdZoneLine .= ' · ' . vayuma_fd_tr('fd_zone_wx_approximate', $fdLang);
           if ($fdZoneVerdict !== '') $fdZoneLine .= ($fdZoneLine !== '' ? ' — ' : '') . $fdZoneVerdict;
-          if ($fdZoneLine !== ''): ?>
-      <div class="fd-zone-wx" role="status" aria-label="<?= $h(vayuma_fd_tr('fd_weather_title', $fdLang)) ?>">
+          $fdZoneObserved = trim((string)($fdZoneWx['observed_at'] ?? ''));
+          if ($fdZoneObserved !== '') {
+              try {
+                  $fdZoneTz = new DateTimeZone((string)($fdZoneWx['timezone'] ?? 'Africa/Nairobi') ?: 'Africa/Nairobi');
+                  $fdZoneObservedAt = new DateTimeImmutable(str_replace('T', ' ', $fdZoneObserved), $fdZoneTz);
+                  $fdZoneAgeMinutes = max(0, (int)floor(($fdEatToday->getTimestamp() - $fdZoneObservedAt->getTimestamp()) / 60));
+                  if ($fdZoneAgeMinutes < 1) $fdZoneUpdated = vayuma_fd_tr('fd_zone_wx_updated_now', $fdLang);
+                  elseif ($fdZoneAgeMinutes < 180) $fdZoneUpdated = vayuma_fd_tr('fd_zone_wx_updated_ago', $fdLang, $fdZoneAgeMinutes);
+                  else $fdZoneUpdated = vayuma_fd_tr('fd_zone_wx_updated_at', $fdLang, $fdZoneObservedAt->setTimezone(new DateTimeZone('Africa/Nairobi'))->format('H:i'));
+              } catch (Throwable $e) { $fdZoneUpdated = ''; }
+          }
+      }
+          ?>
+      <div class="fd-zone-wx<?= $fdZoneWx === null ? ' is-unavailable' : '' ?>" role="status" aria-label="<?= $h(vayuma_fd_tr('fd_weather_title', $fdLang)) ?>">
         <svg class="fd-zone-wx__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/></svg>
-        <p class="fd-zone-wx__line tnum"><?= $h($fdZoneLine) ?></p>
-      </div>
+        <div class="fd-zone-wx__content">
+          <p class="fd-zone-wx__line tnum"><?= $h($fdZoneLine) ?></p>
+          <?php if ($fdZoneWx !== null && $fdZoneUpdated !== ''): ?><p class="fd-zone-wx__meta"><?= $h($fdZoneUpdated) ?></p><?php endif; ?>
+          <?php if ($fdZoneWx === null): ?>
+            <?php if ($farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none')): ?>
+              <a class="fd-zone-wx__action" href="farm_setup.php?step=location<?= $farmId > 0 ? '&amp;farm_id=' . (int)$farmId : '' ?>"><?= $h(vayuma_fd_tr('fd_zone_wx_setup', $fdLang)) ?></a>
+            <?php else: ?>
+              <a class="fd-zone-wx__action" href="farmer_dashboard.php?farm_id=<?= (int)$farmId ?>"><?= $h(vayuma_fd_tr('fd_zone_wx_retry', $fdLang)) ?></a>
+            <?php endif; ?>
           <?php endif; ?>
-      <?php endif; ?>
+        </div>
+      </div>
 
       <?php
-      /* ZONE 2 (4-zone spec): 2x2 cash grid — Season Expenses, Recorded
+      /* ZONE 2 (4-zone spec): 2x2 cash grid — all-time farm expenses, recorded
          Sales, Net Cashflow (KES only) and Active Listings with the green
          List pill. Replaces the old pulse/cashflow rows on Overview. */
       $fdZoneCash = is_array($cashSummary ?? null) ? $cashSummary : null;
-      $fdZoneExp = $fdZoneCash !== null ? (float)($fdZoneCash['total_expenses'] ?? 0) : null;
-      $fdZoneRev = $fdZoneCash !== null ? (float)($fdZoneCash['total_revenue'] ?? 0) : null;
-      $fdZoneFmt = static function ($v): string { return $v === null ? 'KES 0' : 'KES ' . number_format((float)$v, 0); };
+      $fdZoneCashAvailable = $fdZoneCash !== null
+          && (!array_key_exists('available', $fdZoneCash) || !empty($fdZoneCash['available']));
+      $fdZoneExp = $fdZoneCashAvailable && isset($fdZoneCash['total_expenses']) && is_numeric($fdZoneCash['total_expenses']) ? (float)$fdZoneCash['total_expenses'] : null;
+      $fdZoneRev = $fdZoneCashAvailable && isset($fdZoneCash['total_revenue']) && is_numeric($fdZoneCash['total_revenue']) ? (float)$fdZoneCash['total_revenue'] : null;
+      $fdZoneFmt = static function ($v): string { return $v === null ? '—' : 'KES ' . number_format((float)$v, 0); };
       $fdZoneNet = ($fdZoneExp !== null && $fdZoneRev !== null) ? ($fdZoneRev - $fdZoneExp) : null;
+      $fdZoneExpenseCount = $fdZoneCashAvailable ? (int)($fdZoneCash['expense_count'] ?? 0) : null;
+      $fdZoneSaleCount = $fdZoneCashAvailable ? (int)($fdZoneCash['sale_count'] ?? 0) : null;
+      $fdZoneLedgerHref = 'expenses.php?farm=' . (int)$farmId;
+      $fdZoneMoneyIcon = static function (string $name): string {
+          return '<svg class="va-icon" width="17" height="17" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"/></svg>';
+      };
       ?>
       <section class="fd-zone-cash" aria-label="<?= $h(vayuma_fd_tr('fd_pulse_title', $fdLang)) ?>">
         <div class="fd-zone-cash__cell">
-          <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></p>
+          <div class="fd-zone-cash__heading">
+            <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></p>
+            <a class="fd-zone-cash__icon-action" href="<?= $h($fdZoneLedgerHref) ?>" data-drawer="money" data-money-mode="expense" aria-label="<?= $h(vayuma_fd_tr('fd_zone_progress_record_expense', $fdLang)) ?>"><?= $fdZoneMoneyIcon('money') ?></a>
+          </div>
           <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneExp)) ?></p>
+          <?php if ($fdZoneExpenseCount !== null): ?><p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_zone_expense_records', $fdLang, $fdZoneExpenseCount)) ?></p><?php endif; ?>
+          <a class="fd-zone-cash__action" href="<?= $h($fdZoneLedgerHref) ?>" data-drawer="money" data-money-mode="expense"><?= $fdZoneMoneyIcon('plus-circle') ?><span><?= $h(vayuma_fd_tr('fd_zone_progress_record_expense', $fdLang)) ?></span></a>
         </div>
         <div class="fd-zone-cash__cell">
-          <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_sales', $fdLang)) ?></p>
+          <div class="fd-zone-cash__heading">
+            <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_sales', $fdLang)) ?></p>
+            <a class="fd-zone-cash__icon-action" href="<?= $h($fdZoneLedgerHref . '#sales') ?>" data-drawer="money" data-money-mode="sale" aria-label="<?= $h(vayuma_fd_tr('fd_zone_progress_record_sale', $fdLang)) ?>"><?= $fdZoneMoneyIcon('bank') ?></a>
+          </div>
           <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneRev)) ?></p>
+          <?php if ($fdZoneSaleCount !== null): ?><p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_zone_sale_records', $fdLang, $fdZoneSaleCount)) ?></p><?php endif; ?>
+          <a class="fd-zone-cash__action" href="<?= $h($fdZoneLedgerHref . '#sales') ?>" data-drawer="money" data-money-mode="sale"><?= $fdZoneMoneyIcon('plus-circle') ?><span><?= $h(vayuma_fd_tr('fd_zone_progress_record_sale', $fdLang)) ?></span></a>
         </div>
         <div class="fd-zone-cash__cell">
-          <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_net', $fdLang)) ?></p>
+          <div class="fd-zone-cash__heading">
+            <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_net', $fdLang)) ?></p>
+            <a class="fd-zone-cash__icon-action" href="<?= $h($fdZoneLedgerHref) ?>" aria-label="<?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?>"><?= $fdZoneMoneyIcon('bank') ?></a>
+          </div>
           <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneNet)) ?></p>
+          <p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_zone_cashflow_formula', $fdLang)) ?></p>
+          <a class="fd-zone-cash__action" href="<?= $h($fdZoneLedgerHref) ?>"><?= $fdZoneMoneyIcon('money') ?><span><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?></span></a>
         </div>
         <div class="fd-zone-cash__cell fd-zone-cash__cell--listings">
           <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_listings', $fdLang)) ?></p>
@@ -704,10 +758,6 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
           </div>
         </div>
       </section>
-
-      <?php if ($fdSetupShown): ?>
-      <div class="fd-setup-pin"><?= vayuma_fd_render_setup($fdSetup, $fdLang) ?></div>
-      <?php endif; ?>
 
       <?php $setupBanner = ($_GET['setup'] ?? '') === 'complete' ? 'complete' : (($_GET['setup'] ?? '') === 'done' ? 'done' : null); ?>
       <?php if ($setupBanner !== null && !$dbFailed && $farms): ?>
@@ -913,7 +963,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
               for ($fdZoneI = 0; $fdZoneI < 7; $fdZoneI++) {
                   $fdZoneDayObj = $fdZoneMonday->modify('+' . $fdZoneI . ' days');
                   $fdZoneWeek[] = [
-                      'label' => $fdZoneDayObj->format('D'),
+                      'label' => $fdWeekdayNames[(int)$fdZoneDayObj->format('N') - 1] ?? $fdZoneDayObj->format('D'),
                       'num' => (int)$fdZoneDayObj->format('j'),
                       'is_today' => $fdZoneDayObj->format('Y-m-d') === $fdTodayIso,
                   ];
@@ -990,7 +1040,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
               <div><h2 class="vy-card-title" id="fd-zone-focus-title"><?= $h(vayuma_fd_tr('fd_zone_today_focus', $fdLang)) ?></h2></div>
             </header>
             <?php if ($fdZoneWeek !== []): ?>
-            <ol class="fd-zone-week" aria-label="<?= $h($fdEatToday->format('D, d M Y')) ?> · EAT">
+            <ol class="fd-zone-week" aria-label="<?= $h($fdEatDateLabel) ?> · EAT">
               <?php foreach ($fdZoneWeek as $fdZoneW): ?>
               <li class="fd-zone-week__day<?= $fdZoneW['is_today'] ? ' is-today' : '' ?>"<?= $fdZoneW['is_today'] ? ' aria-current="date"' : '' ?>><span class="fd-zone-week__name"><?= $h($fdZoneW['label']) ?></span><span class="fd-zone-week__num tnum"><?= (int)$fdZoneW['num'] ?></span></li>
               <?php endforeach; ?>
@@ -998,7 +1048,13 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
             <?php endif; ?>
             <?php if ($fdZoneTask !== null): ?>
             <div class="fd-zone-task">
-              <span class="fd-zone-task__box" aria-hidden="true"></span>
+              <button type="button"
+                      class="fd-zone-task__check"
+                      data-fd-focus-check
+                      data-focus-title="<?= $h($fdZoneTaskTitle) ?>"
+                      data-focus-date="<?= $h($fdEatToday->format('Y-m-d')) ?>"
+                      aria-label="<?= $h(vayuma_fd_tr('fd_zone_mark_done', $fdLang)) ?>"
+                      aria-pressed="false"></button>
               <a class="fd-zone-task__title" href="<?= $h($fdZoneTaskLink) ?>"><?= $h($fdZoneTaskTitle) ?></a>
               <button type="button" class="fd-zone-task__ai" data-ai-open data-ai-prompt="<?= $h($fdZoneTaskTitle) ?>"><?= $h(vayuma_fd_tr('fd_zone_ask_ai', $fdLang)) ?></button>
             </div>
@@ -1063,68 +1119,91 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
               error_log('VAYUMA quick drawers skipped: ' . get_class($e));
           }
           ?>
-          <script src="assets/js/quick-drawers.js?v=2" defer></script>
+          <script src="assets/js/quick-drawers.js?v=3" defer></script>
 
           <?php
-          /* ZONE 4 (4-zone spec): Active Crop Progress for the main crop —
-             one card, the four farmer-facing steps (Land prep -> Planting ->
-             Weeding -> Harvest), progress fill, and the full-width
-             Mark-next-stage action. The canonical 8-stage lifecycle and the
-             Enterprises tab keep the detailed staging. */
-          $fdZoneLc = null;
-          $fdZoneMain = null;
-          foreach ((array)$crops as $fdZoneCropRow) {
-              if (!empty($fdZoneCropRow['is_primary'])) { $fdZoneMain = $fdZoneCropRow; break; }
-          }
-          if ($fdZoneMain === null && !empty($crops)) $fdZoneMain = $crops[0];
-          $fdZoneSteps = [
-              ['label' => 'Land prep', 'keys' => ['land_prep']],
-              ['label' => 'Planting', 'keys' => ['planting', 'emergence']],
-              ['label' => 'Weeding', 'keys' => ['vegetative', 'flowering', 'grain_fill']],
-              ['label' => 'Harvest', 'keys' => ['harvest', 'post_harvest']],
-          ];
-          $fdZoneStepIdx = 0;
-          $fdZoneStepPct = 0;
-          $fdZoneNextLabel = null;
+          /* ZONE 4: farm-wide lifecycle cards. Every registered crop gets its
+             own crop-profile-aware stage, harvest timing and update action. */
+          $fdZoneProgressRows = [];
           $fdZoneCsrf = isset($_SESSION['vayuma_csrf_token']) && is_string($_SESSION['vayuma_csrf_token']) ? $_SESSION['vayuma_csrf_token'] : '';
-          if ($fdZoneMain !== null && function_exists('vayuma_fh_lifecycle')) {
-              $fdZoneLc = vayuma_fh_lifecycle($fdZoneMain, $fdTodayIso);
-              $fdZoneCurKey = (string)($fdZoneLc['key'] ?? '');
-              foreach ($fdZoneSteps as $fdZoneSi => $fdZoneStep) {
-                  if (in_array($fdZoneCurKey, $fdZoneStep['keys'], true)) { $fdZoneStepIdx = $fdZoneSi; break; }
-                  if ($fdZoneSi < 3) $fdZoneStepIdx = $fdZoneSi + 1;
-              }
-              $fdZoneStepPct = (int)round(($fdZoneStepIdx + 1) / count($fdZoneSteps) * 100);
-              if (($fdZoneLc['next_key'] ?? null) !== null && function_exists('vayuma_fh_tr')) {
-                  $fdZoneNextLabel = vayuma_fh_tr((string)$fdZoneLc['next_label_key'], $fdLang);
-              }
+          foreach ((array)$crops as $fdZoneCropRow) {
+              $fdZoneCropId = (int)($fdZoneCropRow['id'] ?? 0);
+              if ($fdZoneCropId < 1) continue;
+              $fdZoneCropName = vayuma_display_label((string)($fdZoneCropRow['crop_name'] ?? ''), vayuma_fd_tr('fd_setup_step_crop', $fdLang));
+              $fdZoneIsLivestock = function_exists('vayuma_fh_is_livestock') && vayuma_fh_is_livestock($fdZoneCropRow);
+              $fdZoneProduction = strtolower(trim((string)($fdZoneCropRow['production_type'] ?? '')));
+              $fdZoneTypeKey = $fdZoneIsLivestock ? 'fd_zone_progress_type_livestock'
+                  : (in_array($fdZoneProduction, ['perennial', 'plantation'], true) ? 'fd_zone_progress_type_perennial' : 'fd_zone_progress_type_seasonal');
+              $fdZoneLifecycle = (!$fdZoneIsLivestock && function_exists('vayuma_fh_lifecycle'))
+                  ? vayuma_fh_lifecycle($fdZoneCropRow, $fdTodayIso) : null;
+              $fdZoneStageLabel = is_array($fdZoneLifecycle) && !empty($fdZoneLifecycle['label_key']) && function_exists('vayuma_fh_tr')
+                  ? vayuma_fh_tr((string)$fdZoneLifecycle['label_key'], $fdLang)
+                  : vayuma_fd_tr($fdZoneTypeKey, $fdLang);
+              $fdZoneIcon = function_exists('vayuma_enterprise_icon')
+                  ? vayuma_enterprise_icon((string)($fdZoneCropRow['crop_name'] ?? ''), (string)($fdZoneCropRow['crop_category'] ?? 'crop'))
+                  : 'crops';
+              $fdZoneManagementHref = 'crops_enterprises.php?farm_id=' . (int)$farmId;
+              $fdZoneCounty = trim((string)($selLoc['county_name'] ?? '')) ?: 'Kenya';
+              $fdZonePrompt = $fdZoneIsLivestock
+                  ? vayuma_fd_tr('fd_zone_progress_ai_prompt_livestock', $fdLang, $fdZoneCropName, $fdZoneCounty)
+                  : vayuma_fd_tr('fd_zone_progress_ai_prompt', $fdLang, $fdZoneCropName, $fdZoneStageLabel, $fdZoneCounty);
+              $fdZoneCropLedgerHref = $fdZoneLedgerHref . '&crop=' . $fdZoneCropId;
+              $fdZoneProgressRows[] = [
+                  'id' => $fdZoneCropId, 'name' => $fdZoneCropName, 'type' => $fdZoneTypeKey,
+                  'icon' => $fdZoneIcon, 'href' => $fdZoneManagementHref, 'stage' => $fdZoneStageLabel,
+                  'lifecycle' => $fdZoneLifecycle, 'livestock' => $fdZoneIsLivestock, 'prompt' => $fdZonePrompt,
+                  'ledger_href' => $fdZoneCropLedgerHref,
+                  'main' => !empty($fdZoneCropRow['is_primary']),
+              ];
           }
-          if ($fdZoneMain !== null):
           ?>
+          <?php if ($farmId > 0): ?>
           <section class="vy-bento-card fd-zone-crop" id="dash-enterprises" aria-labelledby="fd-zone-crop-title">
             <header class="vy-card-header">
               <div>
                 <h2 class="vy-card-title" id="fd-zone-crop-title"><?= $h(vayuma_fd_tr('fd_zone_crop_progress', $fdLang)) ?></h2>
-                <p class="vy-card-sub"><?= $h((string)($fdZoneMain['crop_name'] ?? '')) ?><?= !empty($fdZoneMain['is_primary']) ? ' (' . $h($fdLang === 'sw' ? 'Kuu' : 'Main') . ')' : '' ?></p>
+                <p class="vy-card-sub"><?= $h(vayuma_fd_tr('fd_zone_progress_count', $fdLang, count($fdZoneProgressRows))) ?></p>
               </div>
-              <div class="vy-card-actions"><a class="va-btn va-btn--outline va-btn--sm" href="crops_enterprises.php<?= $farmId > 0 ? '?farm_id=' . (int)$farmId : '' ?>"><?= $h(vayuma_fd_tr('fd_bento_manage', $fdLang)) ?> →</a></div>
+              <div class="vy-card-actions">
+                <a class="va-btn va-btn--outline va-btn--sm" href="crops_enterprises.php?farm_id=<?= (int)$farmId ?>"><?= $h(vayuma_fd_tr('fd_bento_manage', $fdLang)) ?> →</a>
+                <a class="va-btn va-btn--primary va-btn--sm" href="crops_enterprises.php?farm_id=<?= (int)$farmId ?>&amp;add=1"><?= $h(vayuma_fd_tr('fd_zone_progress_add_crop', $fdLang)) ?></a>
+              </div>
             </header>
-            <div class="fd-zone-crop__track" role="progressbar" aria-valuenow="<?= $fdZoneStepPct ?>" aria-valuemin="0" aria-valuemax="100" aria-label="<?= $h((string)($fdZoneMain['crop_name'] ?? '')) ?>">
-              <span class="fd-zone-crop__fill" style="width: <?= $fdZoneStepPct ?>%"></span>
-            </div>
-            <ol class="fd-zone-crop__steps">
-              <?php foreach ($fdZoneSteps as $fdZoneSi => $fdZoneStep): ?>
-              <li class="fd-zone-crop__step<?= $fdZoneSi <= $fdZoneStepIdx ? ' is-on' : '' ?>"<?= $fdZoneSi === $fdZoneStepIdx ? ' aria-current="step"' : '' ?>><?= $h($fdZoneStep['label']) ?></li>
+            <?php if ($fdZoneProgressRows): ?>
+            <div class="fd-farm-progress__grid">
+              <?php foreach ($fdZoneProgressRows as $fdZoneProgress): ?>
+              <article class="fd-farm-progress__item">
+                <header class="fd-farm-progress__head">
+                  <a class="fd-farm-progress__icon" href="<?= $h($fdZoneProgress['href']) ?>" aria-label="<?= $h(vayuma_fd_tr('fd_zone_progress_manage_crop', $fdLang, $fdZoneProgress['name'])) ?>">
+                    <svg class="va-icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= $h($fdZoneProgress['icon']) ?>"/></svg>
+                  </a>
+                  <div class="fd-farm-progress__identity">
+                    <h3><a href="<?= $h($fdZoneProgress['href']) ?>"><?= $h($fdZoneProgress['name']) ?></a></h3>
+                    <p><?= $h(vayuma_fd_tr($fdZoneProgress['type'], $fdLang)) ?><?= $fdZoneProgress['main'] ? ' · ' . $h(vayuma_fd_tr('fd_zone_progress_primary', $fdLang)) : '' ?></p>
+                  </div>
+                  <?php if ($fdZoneProgress['lifecycle'] !== null): ?>
+                  <span class="fd-farm-progress__pct tnum"><?= (int)($fdZoneProgress['lifecycle']['pct'] ?? 0) ?>%</span>
+                  <?php endif; ?>
+                </header>
+                <?php if ($fdZoneProgress['lifecycle'] !== null && function_exists('vayuma_fh_render_lifecycle')): ?>
+                  <?= vayuma_fh_render_lifecycle($fdZoneProgress['lifecycle'], (int)$fdZoneProgress['id'], (int)$farmId, $fdZoneCsrf, $fdLang) ?>
+                <?php elseif ($fdZoneProgress['livestock'] && function_exists('vayuma_fh_render_herd_line')): ?>
+                  <?= vayuma_fh_render_herd_line(['id' => $fdZoneProgress['id'], 'crop_name' => $fdZoneProgress['name']], (int)$farmId, $fdLang) ?>
+                <?php endif; ?>
+                <div class="fd-farm-progress__actions">
+                  <a href="calendar.php#fc-add-h" data-drawer="activity" data-crop-id="<?= (int)$fdZoneProgress['id'] ?>"><?= $fdZoneMoneyIcon('calendar-days') ?><span><?= $h(vayuma_fd_tr('fd_zone_progress_activity', $fdLang)) ?></span></a>
+                  <a href="<?= $h($fdZoneProgress['ledger_href']) ?>" data-drawer="money" data-money-mode="expense" data-crop-id="<?= (int)$fdZoneProgress['id'] ?>"><?= $fdZoneMoneyIcon('money') ?><span><?= $h(vayuma_fd_tr('fd_zone_progress_record_expense', $fdLang)) ?></span></a>
+                  <a href="<?= $h($fdZoneProgress['ledger_href'] . '#sales') ?>" data-drawer="money" data-money-mode="sale" data-crop-id="<?= (int)$fdZoneProgress['id'] ?>"><?= $fdZoneMoneyIcon('bank') ?><span><?= $h(vayuma_fd_tr('fd_zone_progress_record_sale', $fdLang)) ?></span></a>
+                  <button type="button" data-ai-open data-ai-prompt="<?= $h($fdZoneProgress['prompt']) ?>"><?= $fdZoneMoneyIcon('ai') ?><span><?= $h(vayuma_fd_tr('fd_zone_progress_ask_ai', $fdLang)) ?></span></button>
+                </div>
+              </article>
               <?php endforeach; ?>
-            </ol>
-            <?php if ($fdZoneNextLabel !== null && (int)($fdZoneMain['id'] ?? 0) > 0): ?>
-            <form method="post" action="farmer_dashboard.php" class="fd-zone-crop__advance" data-field-action="advance_stage">
-              <input type="hidden" name="fd_action" value="advance_stage">
-              <input type="hidden" name="crop_id" value="<?= (int)$fdZoneMain['id'] ?>">
-              <input type="hidden" name="farm_id" value="<?= (int)$farmId ?>">
-              <input type="hidden" name="fd_csrf" value="<?= $h($fdZoneCsrf) ?>">
-              <button type="submit" class="fd-zone-crop__btn"><?= $h(vayuma_fd_tr('fd_zone_mark_next', $fdLang)) ?>: <?= $h($fdZoneNextLabel) ?></button>
-            </form>
+            </div>
+            <?php else: ?>
+            <div class="fd-farm-progress__empty">
+              <p><?= $h(vayuma_fd_tr('fd_zone_progress_empty', $fdLang)) ?></p>
+              <a class="va-btn va-btn--primary va-btn--sm" href="crops_enterprises.php?farm_id=<?= (int)$farmId ?>&amp;add=1"><?= $h(vayuma_fd_tr('fd_zone_progress_add_crop', $fdLang)) ?></a>
+            </div>
             <?php endif; ?>
           </section>
           <?php endif; ?>
@@ -1182,7 +1261,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
 
           <?php
           /* ROW 4 (addendum priority stack): Marketplace & Cashflow Snapshot.
-             Season expenses, recorded sales (+net), active listings, the
+             All-time farm expenses, recorded sales (+net), active listings, the
              county price ticker and buyer matches — what pays the farmer. */
           $fdPulseListings = $totalListings === null ? null : (int)($marketSummary['listings'] ?? 0);
           ?>
@@ -1312,6 +1391,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
 <script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
 <script src="assets/js/fd-setup-strip.js?v=1" defer></script>
 <script src="assets/js/field-actions.js?v=2" defer></script>
+<script src="assets/js/farmer-focus.js?v=1" defer></script>
 <?php $hideRecsFab = true; require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
