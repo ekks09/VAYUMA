@@ -4,9 +4,12 @@
  *
  * A frosted-glass dock floating 14px from the screen edges and above the
  * home-indicator safe area. Five primary destinations plus a "More" bottom
- * sheet; the active route is an emerald pill. Labels are translated through
- * the platform dictionary (English / Kiswahili). Styling:
- * frontend/css/brand-system.css §6; <main> reserves 96px + safe area so no
+ * sheet; the active route is an emerald pill. Icon-only on mobile: visible
+ * text labels are hidden (.m-nav__label) so long words never wrap mid-word
+ * at 360px; every slot carries a translated aria-label + title instead.
+ * Styling:
+ * frontend/css/brand-system.css §6; <main> reserves the full dock
+ * footprint + 24px + safe area so no
  * content ever sits behind the dock (assets/css/vayuma-tokens.css §9).
  *
  * Hiding a link here is never authorisation — every destination enforces
@@ -21,7 +24,7 @@ if (!function_exists('vayuma_floating_nav')) {
             if (function_exists('t')) { $v = t($key); if ($v !== $key) return $v; }
             return $english;
         };
-        $icon = static fn(string $name): string => '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . $h(preg_replace('/[^a-z0-9-]/', '', $name)) . '"/></svg>';
+        $icon = static fn(string $name): string => '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261203#va-icon-' . $h(preg_replace('/[^a-z0-9-]/', '', $name)) . '"/></svg>';
         $current = (string)strtok($current, '?');
         $hasMore = !empty($nav['more']) || !empty($nav['groups']);
 
@@ -30,24 +33,26 @@ if (!function_exists('vayuma_floating_nav')) {
         foreach ((array)($nav['primary'] ?? []) as $text => $item) {
             [$href, $iconName] = $item;
             $active = $current !== '' && $current === (string)strtok((string)$href, '?');
-            $out .= '<a href="' . $h($href) . '"' . ($active ? ' class="is-active" aria-current="page"' : '') . '>'
-                . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a>';
+            $a11y = $h($label((string)$text));
+            $out .= '<a href="' . $h($href) . '" aria-label="' . $a11y . '" title="' . $a11y . '"' . ($active ? ' class="is-active" aria-current="page"' : '') . '>'
+                . $icon((string)$iconName) . '<span class="m-nav__label">' . $a11y . '</span></a>';
             $dockIndex++;
             // Elevated centre quick action (master spec Tier 0/2.3): the
             // farmer dock's +Log opens the activity drawer where present
             // and falls back to its href everywhere else.
             if ($dockIndex === 2 && !empty($nav['center']) && is_array($nav['center'])) {
                 [$cLabel, $cHref, $cDrawer] = array_pad(array_values($nav['center']), 3, '');
+                $cA11y = $h($label((string)$cLabel));
                 $out .= '<a class="vy-dock__center" href="' . $h($cHref) . '"'
                     . ($cDrawer !== '' ? ' data-drawer="' . $h($cDrawer) . '"' : '')
-                    . ' aria-label="' . $h($label((string)$cLabel)) . '">'
-                    . '<span class="vy-dock__center-fab" aria-hidden="true"></span>'
-                    . '<span>' . $h($label((string)$cLabel)) . '</span></a>';
+                    . ' aria-label="' . $cA11y . '" title="' . $cA11y . '">'
+                    . '<span class="vy-dock__center-fab" aria-hidden="true">' . $icon('plus-circle') . '</span>'
+                    . '<span class="m-nav__label">' . $cA11y . '</span></a>';
             }
         }
         if ($hasMore) {
             $out .= '<details class="m-sheet m-nav--more">'
-                . '<summary aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">' . $icon('more') . '<span>' . $h($tr('dock_more', 'More')) . '</span></summary>'
+                . '<summary aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '" title="' . $h($tr('dock_more', 'More')) . '">' . $icon('more') . '<span class="m-nav__label">' . $h($tr('dock_more', 'More')) . '</span></summary>'
                 . '<div class="m-sheet--panel" role="region" aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">'
                 . '<div class="m-sheet--grab" aria-hidden="true"></div>'
                 . '<div class="m-sheet--head"><h3>' . $h($tr('dock_more_title', 'All services & tools')) . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'

@@ -419,14 +419,22 @@ html.vy-motion .is-revealed {
 
 /* ---------- 9. Floating dock & safe areas --------------------------- */
 html body .va-page-main,
+html body .ch-page,
 html body main.shell,
+html body main.container,
+html body main.va-form-page,
 html body main.va-generic-main,
 html body main[id="va-main-content"] {
-  padding-bottom: calc(96px + var(--safe-bottom));
+  /* Full dock footprint (66 + 2*14) + 24px breathing room + safe area:
+     >= 88px at every viewport, so Save/Submit always scrolls clear. */
+  padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom));
 }
 @media (min-width: 1025px) {
   html body .va-page-main,
+  html body .ch-page,
   html body main.shell,
+  html body main.container,
+  html body main.va-form-page,
   html body main.va-generic-main,
   html body main[id="va-main-content"] { padding-bottom: 32px; }
 }

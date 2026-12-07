@@ -73,7 +73,7 @@ $transportDelivered = vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM delivery
 <style>
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3">
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=4">
 
 </head>
 

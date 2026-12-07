@@ -181,14 +181,14 @@ test('standalone PWA meta, hidden FABs and safe footer hold', () => {
 // ---------- versions + wiring ----------
 test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=14'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=15'));
   assert.ok(php.includes('assets/css/daily-plan.css?v=5'));
-  assert.ok(php.includes('assets/css/today-hub.css?v=5'));
+  assert.ok(php.includes('assets/css/today-hub.css?v=6'));
   assert.ok(php.includes('frontend/css/farm-workspace.css?v=3'));
   assert.ok(php.includes('frontend/css/elevate.css?v=3'));
   assert.ok(!php.includes('farmer-dashboard.css?v=4'));
   const shell = read('includes/ui_simple.php');
-  assert.ok(shell.includes('frontend/css/mobile-app.css?v=3'));
+  assert.ok(shell.includes('frontend/css/mobile-app.css?v=4'));
   const close = read('includes/ui_simple_close.php');
   assert.ok(close.includes('frontend/js/vayuma-ui.js?v=2'));
   let hits = 0;

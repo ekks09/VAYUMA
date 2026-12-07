@@ -302,7 +302,10 @@
 .td-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 14px 10px 18px; border-bottom: 1px solid var(--td-edge); }
 .td-sheet__head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--td-text); }
 .td-sheet__head h2 .td-ico { color: var(--td-emerald); }
-.td-sheet__body { overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px calc(18px + var(--safe-bottom, 0px)); }
+.td-sheet__body { overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px calc(18px + var(--safe-bottom, 0px)); scroll-padding-bottom: calc(18px + var(--safe-bottom, 0px)); }
+/* Sheets share z-1200 with the dock: reserve the full dock footprint so
+   sheet submit actions clear both the dock and the virtual keyboard. */
+body:has(.m-nav) .td-sheet__body { padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 24px + var(--safe-bottom, 0px)); scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 24px + var(--safe-bottom, 0px)); }
 .td-sheet__intro { margin: 0 0 12px; font-size: .85rem; color: var(--td-text-2); line-height: 1.45; }
 @media (min-width: 720px) {
   .td-sheet { align-items: center; padding: 24px; }

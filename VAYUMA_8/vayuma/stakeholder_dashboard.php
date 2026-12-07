@@ -73,7 +73,7 @@ $full_name = $_SESSION["full_name"] ?? "Member";
 <style>
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3">
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=4">
 </head>
 <body class="m-has-nav">
 <div class="va-dash-layout"><?php

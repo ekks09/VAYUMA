@@ -37,7 +37,7 @@ $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'gen
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
 <?php if (!empty($dashboardShell)): ?><link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6"><?php endif; ?>
-<?php if (!empty($mobileNav)): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"><?php endif; ?>
+<?php if (!empty($mobileNav)): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=4"><?php endif; ?>
 </head>
 <body class="va-page<?= !empty($dashboardShell) ? ' va-simple-dashboard' : '' ?><?= !empty($mobileNav) ? ' m-has-nav' : '' ?><?= !empty($fdShell) ? ' fd-shell' : '' ?>">
   <!-- Skip to content link for keyboard users -->

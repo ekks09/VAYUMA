@@ -113,9 +113,10 @@ body:has(.td-sheet:not([hidden])) .vayuma-ai-fab { z-index: 1100; }
 body:has(details.m-sheet[open]) .vayuma-ai-fab { z-index: 60; }
 body.va-sidebar-open .vayuma-ai-fab { z-index: 999; }
 @media (max-width: 767px) {
-  /* The full-width mobile dock (~62px tall, 10px off the bottom edge) owns
-     the bottom edge, so the launcher parks above it with a 12px gap. */
-  .vayuma-ai-fab { right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+  /* The floating dock (66px tall, 14px off the bottom edge + safe area)
+     owns the bottom edge, so the launcher parks clear above its top edge
+     (dock-height + 2*gap + 12px breathing room) and never touches it. */
+  .vayuma-ai-fab { right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); }
 }
 body:has(.va-install-backdrop) .va-install-backdrop { z-index: 10001; }
 body.vy-chat-open { overflow: hidden; }
