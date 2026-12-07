@@ -13,6 +13,28 @@
   function fmt(template, value) { return String(template || '').replace(/%[sd]/, String(value)); }
   function countyKey(name) { return String(name || '').toLowerCase().replace(/[^a-z]/g, ''); }
 
+  /* Choose one clear location method while retaining its entered values. */
+  var locationMethod = document.getElementById('location_method');
+  var locationChoices = document.querySelectorAll('[data-location-choice]');
+  if (locationMethod && locationChoices.length) {
+    var setLocationMethod = function (method) {
+      method = method === 'area' ? 'area' : 'gps';
+      locationMethod.value = method;
+      document.querySelectorAll('[data-location-option]').forEach(function (panel) {
+        panel.hidden = panel.getAttribute('data-location-option') !== method;
+      });
+      locationChoices.forEach(function (button) {
+        var selected = button.getAttribute('data-location-choice') === method;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+    };
+    locationChoices.forEach(function (button) {
+      button.addEventListener('click', function () { setLocationMethod(button.getAttribute('data-location-choice')); });
+    });
+    setLocationMethod(locationMethod.value || 'gps');
+  }
+
   /* ---------- Step 2: location mode + dependent selects ---------- */
   var modeInput = document.getElementById('location_mode');
   var countySel = document.getElementById('county_id');

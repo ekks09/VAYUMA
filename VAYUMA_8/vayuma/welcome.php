@@ -22,7 +22,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
     <meta property="og:description" content="One platform for farm management, agricultural services, market access and intelligent farming support in Kenya.">
     <meta property="og:type" content="website">
     <title>VAYUMA — Agriculture works better when everything connects</title>
-    <link rel="stylesheet" href="assets/css/landing.css?v=2">
+    <link rel="stylesheet" href="assets/css/landing.css?v=3">
 </head>
 
 <body class="ld-body">
@@ -42,6 +42,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                 <a href="#ecosystem">Stakeholder ecosystem</a>
                 <a href="#how">How it works</a>
                 <a href="#contact">Contact</a>
+                <button class="ld-menu-install" type="button" data-pwa-install aria-label="Install VAYUMA TRIX app"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg><span>Install app</span></button>
             </nav>
             <div class="ld-nav-cta">
                 <a class="ld-btn ld-btn--outline ld-btn--sm" href="login.php">Login</a>

@@ -159,19 +159,21 @@ try {
 
         $village = trim((string)($_POST['village'] ?? ''));
         $manualMode = ($_POST['location_mode'] ?? '') === 'manual';
+        $locationMethod = ($_POST['location_method'] ?? 'gps') === 'area' ? 'area' : 'gps';
+        $saveLocationOnly = isset($_POST['save_location_only']) && $locationMethod === 'gps';
         $countyId = (int)($_POST['county_id'] ?? 0);
         $subCountyId = (int)($_POST['sub_county_id'] ?? 0);
         $wardId = (int)($_POST['ward_id'] ?? 0);
         $countyName = trim((string)($_POST['county_name'] ?? ''));
         $subCountyName = trim((string)($_POST['sub_county_name'] ?? ''));
         $wardName = trim((string)($_POST['ward_name'] ?? ''));
-        $latRaw = trim((string)($_POST['latitude'] ?? ''));
-        $lonRaw = trim((string)($_POST['longitude'] ?? ''));
+        $latRaw = $locationMethod === 'gps' ? trim((string)($_POST['latitude'] ?? '')) : '';
+        $lonRaw = $locationMethod === 'gps' ? trim((string)($_POST['longitude'] ?? '')) : '';
 
         $old = ['location_mode' => $manualMode ? 'manual' : 'catalogue', 'county_id' => $countyId,
             'sub_county_id' => $subCountyId, 'ward_id' => $wardId, 'village' => $village,
             'county_name' => $countyName, 'sub_county_name' => $subCountyName, 'ward_name' => $wardName,
-            'latitude' => $latRaw, 'longitude' => $lonRaw];
+            'latitude' => $latRaw, 'longitude' => $lonRaw, 'location_method' => $locationMethod];
         $errors = [];
         if (mb_strlen($village, 'UTF-8') > 150) $errors['village'] = 'Village/estate can be up to 150 characters.';
 
@@ -188,6 +190,9 @@ try {
             }
         }
         $hasGps = $lat !== null;
+        if (isset($_POST['save_location_only']) && !$hasGps) {
+            $errors['gps'] = 'Pin your precise farm location before saving it.';
+        }
 
         $saveCountyId = null; $saveSubId = null; $saveWardId = null;
         $names = ['county' => '', 'sub_county' => '', 'ward' => ''];
@@ -283,7 +288,7 @@ try {
         if (!$stmt->execute()) throw new RuntimeException('Location save failed');
         $stmt->close();
 
-        farm_setup_progress_upsert($conn, $userId, ['current_step' => 'baseline', 'location_done' => 1, 'active_farm_id' => $farmId]);
+        farm_setup_progress_upsert($conn, $userId, ['current_step' => $saveLocationOnly ? 'location' : 'baseline', 'location_done' => 1, 'active_farm_id' => $farmId]);
         $conn->commit();
         /* Dashboard sync: location drives weather + checklist context (never fatal). */
         try {
@@ -292,7 +297,11 @@ try {
             error_log('VAYUMA dashboard sync skipped.');
         }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
-        header('Location: ../farm_setup.php?step=baseline&farm_id=' . $farmId . '&saved=1#add-crop'); // farm saved → straight to its first crop
+        if ($saveLocationOnly) {
+            header('Location: ../farm_setup.php?step=location&farm_id=' . $farmId . '&saved=1#gpsCard');
+        } else {
+            header('Location: ../farm_setup.php?step=baseline&farm_id=' . $farmId . '&saved=1#add-crop');
+        }
         exit;
     }
 

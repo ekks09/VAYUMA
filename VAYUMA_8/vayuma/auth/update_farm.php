@@ -28,6 +28,7 @@ $farmSize = vayuma_farm_size_valid($_POST['farm_size'] ?? '');
 $unit = (string)($_POST['farm_size_unit'] ?? 'acres');
 $tenure = (string)($_POST['land_tenure'] ?? '');
 $village = trim((string)($_POST['village'] ?? ''));
+$locationMethod = ($_POST['location_method'] ?? 'gps') === 'area' ? 'area' : 'gps';
 $manualMode = ($_POST['location_mode'] ?? '') === 'manual';
 $countyId = (int)($_POST['county_id'] ?? 0);
 $subCountyId = (int)($_POST['sub_county_id'] ?? 0);
@@ -40,6 +41,7 @@ $old = [
     'farm_name' => $farmName, 'farm_size' => (string)($_POST['farm_size'] ?? ''),
     'farm_size_unit' => $unit, 'land_tenure' => $tenure,
     'location_mode' => $manualMode ? 'manual' : 'catalogue',
+    'location_method' => $locationMethod,
     'county_id' => $countyId, 'sub_county_id' => $subCountyId, 'ward_id' => $wardId,
     'county_name' => $countyName, 'sub_county_name' => $subCountyName, 'ward_name' => $wardName,
     'village' => $village,
@@ -66,9 +68,9 @@ try {
      * are present they pin the farm: the county → sub-county → ward chain may
      * then be partial (any chosen level is still validated against its
      * parent), exactly like the setup wizard. "Remove location" clears them. */
-    $clearCoords = isset($_POST['clear_coordinates']);
-    $latInput = trim((string)($_POST['latitude'] ?? ''));
-    $lonInput = trim((string)($_POST['longitude'] ?? ''));
+    $clearCoords = isset($_POST['clear_coordinates']) || $locationMethod === 'area';
+    $latInput = $locationMethod === 'gps' ? trim((string)($_POST['latitude'] ?? '')) : '';
+    $lonInput = $locationMethod === 'gps' ? trim((string)($_POST['longitude'] ?? '')) : '';
     $lat = null; $lon = null;
     if (!$clearCoords && ($latInput !== '' || $lonInput !== '')) {
         if (vayuma_kenya_coordinates_valid($latInput, $lonInput)) {
@@ -79,6 +81,9 @@ try {
         }
     }
     $hasGps = $lat !== null;
+    if (isset($_POST['save_precise_location']) && !$hasGps) {
+        $errors['latitude'] = 'Pin the precise farm location on the map before saving it.';
+    }
     $old['latitude'] = $hasGps ? (string)$lat : '';
     $old['longitude'] = $hasGps ? (string)$lon : '';
 
@@ -211,7 +216,7 @@ try {
         error_log('VAYUMA dashboard sync skipped.');
     }
     unset($_SESSION['farm_edit_errors'], $_SESSION['farm_edit_old']);
-    header('Location: ../farm.php?id=' . $farmId . '&saved=1');
+    header('Location: ../farm_edit.php?id=' . $farmId . '&saved=1#gpsCardSection');
     exit;
 } catch (Throwable $e) {
     try { $conn->rollback(); } catch (Throwable $ignored) {}

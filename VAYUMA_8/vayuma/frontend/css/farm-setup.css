@@ -56,6 +56,17 @@
 .fs-chip--todo { border-color: var(--va-primary); color: var(--va-primary); }
 .fs-section-title { font-size: 16px; color: #173D2A; margin: 26px 0 10px; }
 
+/* Location method: make the precise GPS path the first, clear choice. */
+.fs-location-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.fs-location-choice { display: grid; gap: 5px; min-height: 74px; padding: 12px 14px; border: 1px solid var(--va-border-light); border-radius: 14px; background: var(--va-surface, #fff); color: #173D2A; text-align: left; font: inherit; cursor: pointer; }
+.fs-location-choice strong { font-size: 14px; }
+.fs-location-choice span { color: var(--va-text-secondary, #69786E); font-size: 12px; line-height: 1.45; }
+.fs-location-choice.is-active { border-color: var(--va-primary); background: var(--va-primary-light); box-shadow: 0 0 0 2px color-mix(in srgb, var(--va-primary) 14%, transparent); }
+.fs-location-choice:focus-visible { outline: 3px solid var(--va-border-focus, #087d42); outline-offset: 2px; }
+.fs-save-location { margin-top: 12px; width: 100%; justify-content: center; }
+[data-location-option][hidden] { display: none !important; }
+@media (max-width: 480px) { .fs-location-choices { grid-template-columns: 1fr; } }
+
 /* Farm list */
 .fs-farm-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
 .fs-farm-card { background: var(--va-surface, #fff); border: 1px solid var(--va-border-light); border-radius: var(--va-radius-lg); padding: 14px 16px; }

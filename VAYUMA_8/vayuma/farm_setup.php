@@ -185,6 +185,7 @@ $todayIso = date('Y-m-d');
     <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
     <link rel="stylesheet" href="frontend/css/layout.css">
     <link rel="stylesheet" href="frontend/css/farm-setup.css?v=2">
+    <?php if ($step === 'location'): ?><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><?php endif; ?>
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
     <style>
         .fs-hero-media { border-radius: var(--va-radius-lg); overflow: hidden; margin-bottom: var(--va-space-5); }
@@ -371,10 +372,17 @@ $todayIso = date('Y-m-d');
             <input type="hidden" name="step" value="location">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <input type="hidden" name="location_mode" id="location_mode" value="<?= $h($val('location_mode', ($location['location_source'] ?? 'catalogue') === 'manual' ? 'manual' : 'catalogue')) ?>">
+            <input type="hidden" name="location_method" id="location_method" value="<?= $h($val('location_method', 'gps')) ?>">
             <script id="locPrefill" type="application/json"><?= json_encode(['c' => (int)($location['county_id'] ?? 0), 's' => (int)($location['sub_county_id'] ?? 0), 'w' => (int)($location['ward_id'] ?? 0)], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
             <script id="countyCentroids" type="application/json"><?= $centroidsJs ?></script>
             <script id="gpsStrings" type="application/json"><?= $gpsStrings ?></script>
 
+            <div class="fs-location-choices" role="group" aria-label="Choose how to set your farm location">
+                <button type="button" class="fs-location-choice" data-location-choice="gps" aria-pressed="true"><strong>Pin precise farm GPS</strong><span>Use your location and map pin for local weather.</span></button>
+                <button type="button" class="fs-location-choice" data-location-choice="area" aria-pressed="false"><strong>Choose my area</strong><span>Select a county and area instead.</span></button>
+            </div>
+
+            <div id="gpsLocationOption" data-location-option="gps">
             <div class="fs-gps" id="gpsCard" data-state="<?= $hasSavedGps ? 'ok' : 'idle' ?>">
                 <div class="fs-gps__row">
                     <span class="fs-gps__icon" aria-hidden="true">
@@ -395,9 +403,14 @@ $todayIso = date('Y-m-d');
                 <input type="hidden" name="latitude" id="latitude" value="<?= $h($hasSavedGps ? $gpsLat : '') ?>">
                 <input type="hidden" name="longitude" id="longitude" value="<?= $h($hasSavedGps ? $gpsLon : '') ?>">
                 <?php if ($e = $err('gps')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
+                <div id="farmMapPin" class="fs-gps__map" style="height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--va-border-light);margin-top:10px;" aria-label="Farm map: tap or drag the pin to set the farm GPS"></div>
+                <p class="fs-gps__privacy">Tap the map or drag the pin to place your farm location. Save it here, or continue to the next setup step.</p>
+                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" name="save_location_only" value="1">Save precise location</button>
                 <p class="fs-gps__privacy"><?= $h(t('fs_gps_privacy')) ?></p>
             </div>
 
+            </div>
+            <div id="areaLocationOption" data-location-option="area" hidden>
             <h2 class="fs-subhead"><?= $h(t('fs_area_title')) ?></h2>
             <p class="fs-hint fs-area-note" id="areaNote" data-gps="<?= $h(t('fs_area_optional_gps')) ?>" data-nogps="<?= $h(t('fs_area_required')) ?>"><?= $h($hasSavedGps ? t('fs_area_optional_gps') : t('fs_area_required')) ?></p>
 
@@ -454,6 +467,7 @@ $todayIso = date('Y-m-d');
                 <label for="village"><?= $h(t('fs_village')) ?> <small>(<?= $h(t('fs_optional')) ?>)</small></label>
                 <input id="village" name="village" type="text" maxlength="150" value="<?= $h($val('village', $location['village'] ?? '')) ?>" placeholder="e.g. Kwa Ndeiya">
                 <?php if ($e = $err('village')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
+            </div>
             </div>
 
             <div class="fs-actions">
@@ -670,7 +684,8 @@ $todayIso = date('Y-m-d');
     </footer>
 </main>
 
-<script src="frontend/js/farm-setup.js?v=3" defer></script>
+<script src="frontend/js/farm-setup.js?v=4" defer></script>
+<?php if ($step === 'location'): ?><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="frontend/js/farm-map-pin.js?v=2" defer></script><?php endif; ?>
 <script src="assets/js/vayuma-language.js" defer></script>
 </body>
 </html>
