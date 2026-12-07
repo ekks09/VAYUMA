@@ -1,4 +1,7 @@
 -- VAYUMA Community social features: opt-in presence and post reactions.
+-- Prerequisites: users, farmer_circle_posts (apply the community core/repair
+-- migrations first). Run from the application root:
+--   php run_migration.php database/migrations/2026_12_community_social.sql
 -- Safe to apply repeatedly.
 
 CREATE TABLE IF NOT EXISTS community_presence (

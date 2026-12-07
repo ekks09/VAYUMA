@@ -5,31 +5,33 @@
    ========================================================================== */
 
 :root {
-  --wx-canvas: #0A120E;
-  --wx-hero-grad: linear-gradient(180deg, #163326 0%, #0F231A 55%, #0A120E 100%);
-  --wx-hero-mist: radial-gradient(640px 420px at 50% -8%, rgba(52, 211, 153, 0.08), transparent 68%);
-  --wx-bento-bg: #14221B;
-  --wx-bento-edge: rgba(167, 243, 208, 0.08);
-  --wx-bento-edge-hover: rgba(167, 243, 208, 0.20);
-  --wx-highlight-grad: linear-gradient(145deg, #2D5E4C 0%, #1D4033 100%);
-  --wx-pill-lime: #A3E635;
-  --wx-pill-emerald: #10B981;
+  --wx-canvas: var(--bg-canvas, #090D0B);
+  --wx-hero-grad: linear-gradient(180deg, var(--bg-surface-elevated, #18221D) 0%, var(--bg-surface, #111814) 100%);
+  --wx-hero-mist: radial-gradient(640px 420px at 50% -8%, rgba(16, 185, 129, .12), transparent 68%);
+  --wx-bento-bg: var(--bg-surface, #111814);
+  --wx-bento-edge: var(--edge, rgba(167, 243, 208, .1));
+  --wx-bento-edge-hover: var(--edge-strong, rgba(167, 243, 208, .24));
+  --wx-highlight-grad: linear-gradient(145deg, rgba(16, 185, 129, .18), var(--bg-surface, #111814));
+  --wx-pill-lime: #6EE7B7;
+  --wx-pill-emerald: var(--accent-emerald, #10B981);
   --wx-pill-ink: #052E16;
-  --wx-gold: #FBBF24;
-  --wx-gold-deep: #F59E0B;
+  --wx-gold: var(--accent-gold, #F59E0B);
+  --wx-gold-deep: #D97706;
   --wx-sky: #60A5FA;
   --wx-danger: #EF4444;
-  --wx-text-main: #F3F6F4;
+  --wx-text-main: var(--text-primary, #F3F6F4);
   --wx-text-sub: #A7F3D0;
-  --wx-text-muted: #9CA3AF;
-  --wx-radius-bento: 24px;
-  --wx-radius-briefing: 20px;
+  --wx-text-muted: var(--text-muted, #9CA3AF);
+  --wx-radius-bento: var(--radius-outer, 22px);
+  --wx-radius-briefing: var(--radius-inner, 14px);
   --wx-radius-pill: 999px;
 }
 
 .va-weather-suite {
   display: grid;
   gap: 20px;
+  min-width: 0;
+  max-width: 100%;
   color: var(--wx-text-main);
   font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);
   padding-bottom: 36px;
@@ -97,6 +99,7 @@
 
 .wx-back-pill {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
@@ -123,6 +126,7 @@
 }
 .wx-farm-pill {
   appearance: none;
+  min-height: 44px;
   -webkit-appearance: none;
   background: linear-gradient(145deg, rgba(45, 94, 76, 0.75) 0%, rgba(29, 64, 51, 0.85) 100%);
   border: 1px solid rgba(163, 230, 53, 0.35);
@@ -273,6 +277,7 @@
 
 .wx-refresh-btn {
   margin-left: auto;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -314,6 +319,7 @@
 }
 .wx-place-bar__input {
   flex: 1;
+  min-height: 44px;
   min-width: 190px;
   background: rgba(10, 18, 14, 0.65);
   border: 1px solid var(--wx-bento-edge);
@@ -333,6 +339,7 @@
 }
 .wx-place-result {
   display: flex;
+  min-height: 44px;
   justify-content: space-between;
   align-items: center;
   padding: 8px 12px;
@@ -396,8 +403,8 @@
   background: rgba(10, 18, 14, 0.4);
   border: 1px solid rgba(167, 243, 208, 0.18);
   color: var(--wx-text-sub);
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -548,6 +555,7 @@
 }
 .wx-radar-play {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 6px;
   padding: 5px 12px;
@@ -864,6 +872,7 @@
 }
 .wx-btn-reschedule {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
@@ -877,6 +886,7 @@
   cursor: pointer;
 }
 .wx-btn-dismiss {
+  min-height: 44px;
   padding: 7px 13px;
   border-radius: var(--wx-radius-pill);
   background: transparent;
@@ -929,9 +939,23 @@
   .wx-hero {
     padding: 18px;
   }
+  .wx-hero__topbar { align-items: stretch; }
+  .wx-farm-pill-wrap { width: 100%; }
+  .wx-farm-pill { width: 100%; max-width: 100%; }
+  .wx-hero__main { gap: 14px; }
+  .wx-hero__temp-row { gap: 12px; min-width: 0; }
+  .wx-hero__glyph { width: 64px; height: 64px; }
+  .wx-hero__glyph svg { width: 64px; height: 64px; }
   .wx-hero__temp {
     font-size: 3.75rem;
   }
+  .wx-place-bar { padding: 10px; }
+  .wx-place-bar__input { min-width: 0; width: 100%; flex-basis: 100%; }
+  .wx-card { min-width: 0; padding: 16px; }
+  .wx-card__head { align-items: flex-start; flex-wrap: wrap; }
+  .wx-bento-grid { gap: 10px; }
+  .wx-tile { min-width: 0; padding: 14px; }
+  .wx-tile__head { align-items: flex-start; }
   .wx-tile__metric {
     font-size: 1.85rem;
   }

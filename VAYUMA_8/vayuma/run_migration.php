@@ -67,14 +67,12 @@ foreach ($statements as $i => $stmt) {
     if (strtoupper(substr($stmt, 0, 6)) === 'DECLARE') continue;
     
     try {
-        if ($conn->query($stmt) === TRUE) {
-            $success++;
-            echo "  [" . ($i + 1) . "] OK\n";
-        } else {
-            // Some statements (like SET @sql) return false but are OK
-            $success++;
-            echo "  [" . ($i + 1) . "] OK (no result set)\n";
+        $result = $conn->query($stmt);
+        if ($result === false) {
+            throw new RuntimeException($conn->error !== '' ? $conn->error : 'Migration statement failed');
         }
+        $success++;
+        echo "  [" . ($i + 1) . "] OK\n";
     } catch (Throwable $e) {
         $failed++;
         echo "  [" . ($i + 1) . "] FAILED: " . $e->getMessage() . "\n";

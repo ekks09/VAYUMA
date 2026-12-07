@@ -18,6 +18,9 @@ test('farmer overview loads the dedicated redesign layer after 4-zone CSS', () =
   assert.match(css, /env\(safe-area-inset-bottom/);
   assert.match(css, /padding:\s*14px 18px calc\(112px/);
   assert.match(css, /\.fd-zone-cash\s*\{[^}]*gap:/s);
+  const brand = read('frontend/css/brand-system.css');
+  assert.match(brand, /body\.fd-shell \.vy-user-menu--pill \.vy-user-menu__trigger\s*\{[^}]*width:\s*auto/s);
+  assert.match(brand, /body\.fd-shell \.vy-user-menu__name\s*\{[^}]*text-overflow:\s*ellipsis/s);
   assert.match(zoneCss, /\.fd-farm-progress__grid\s*\{[^}]*grid-template-columns:[^;]+/s);
   assert.match(zoneCss, /grid-template-columns:\s*repeat\(2,/);
 });

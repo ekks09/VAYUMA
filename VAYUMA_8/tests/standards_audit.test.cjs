@@ -68,13 +68,14 @@ test('Standard 2: tap targets >= 44px on every new control', () => {
     assert.ok(m, `${sel} rule missing`);
     return m[1];
   };
-  for (const sel of ['.fd-zone-cash__list', '.fd-zone-cash__action', '.fd-zone-cash__icon-action',
+  for (const sel of ['.fd-zone-cash__action', '.fd-zone-cash__icon-action',
     '.fd-farm-progress__icon', '.fd-farm-progress__actions a',
     '.fd-farm-progress__actions button', '.fd-zone-task__ai', '.fd-zone-task__title']) {
     assert.match(block(sel), /min-height:\s*(44|48)px/, `${sel} must be >= 44px`);
   }
   assert.match(redesign, /\.fd-bento-page \.fd-zone-wx__action\s*\{[^}]*min-height:\s*44px/s);
-  assert.match(redesign, /\.fd-bento-page \.fd-zone-cash__list\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(redesign, /\.fd-zone-cash__section-link\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(redesign, /\.fd-activity__farm\s*\{[^}]*min-height:\s*44px/s);
   assert.match(redesign, /\.fd-zone-focus__calendar,[\s\S]*?\{[^}]*min-height:\s*44px/s);
   const taskCheckRule = redesign.slice(redesign.lastIndexOf('.fd-bento-page .fd-zone-task__check {'));
   assert.match(taskCheckRule, /min-height:\s*44px/, 'task toggle final tap target must be >= 44px');
@@ -154,7 +155,7 @@ test('Standard 4: manifest valid, icons real PNGs at declared sizes', () => {
 
 test('Standard 4: service worker caches public shell only, never authenticated HTML', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'vayuma-public-v47'/, 'cache rotated to v44');
+  assert.match(sw, /const CACHE = 'vayuma-public-v48'/, 'cache rotated to v44');
   const filesBlock = sw.slice(sw.indexOf('PUBLIC_FILES'), sw.indexOf('self.addEventListener(\'install\''));
   assert.doesNotMatch(filesBlock, /\.php/, 'no PHP pages in the precache list');
   assert.ok(filesBlock.includes('assets/css/farmer-dashboard.css'), 'dashboard CSS precached');

@@ -229,6 +229,12 @@ html body :is(.va-topbar, .va-dash-topbar, .va-header, .va-simple-header) {
   padding-top: var(--safe-top);
 }
 html body :is(.va-topbar, .va-dash-topbar) :is(a, span, strong) { color: inherit; }
+/* Compact profile pills keep their identity without widening the page. */
+@media (min-width: 721px) {
+  html body.fd-shell .vy-user-menu--pill .vy-user-menu__trigger { width: auto; min-width: 44px; }
+  html body.fd-shell .vy-user-menu__meta { display: grid; max-width: 150px; }
+  html body.fd-shell .vy-user-menu__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 @media (min-width: 1025px) { html body:has(.va-topbar) .va-sidebar .va-sidebar--logo { display: none; } }
 
 html body .va-mobile-menu-btn {
@@ -298,7 +304,11 @@ html body .m-nav .va-icon { width: 22px; height: 22px; color: currentColor; }
 html body .m-nav > a.is-active,
 html body .m-nav > a[aria-current="page"] { color: var(--accent-emerald-ink); background: var(--accent-emerald); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 html body .m-nav > a.is-active .va-icon { color: var(--accent-emerald-ink); }
+html body .m-nav > .m-sheet.is-active > summary { color: var(--accent-emerald-ink); background: var(--accent-emerald); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+html body .m-nav > .m-sheet.is-active > summary .va-icon { color: var(--accent-emerald-ink); }
 html body .m-nav > .m-sheet[open] > summary { color: var(--text-primary); background: rgba(255, 255, 255, 0.06); }
+html body .m-nav > a:focus-visible,
+html body .m-nav > .m-sheet > summary:focus-visible { outline: 2px solid #6EE7B7; outline-offset: -3px; }
 html body .m-nav { transform: none; }
 @media (min-width: 768px) and (max-width: 1024px) { html body .m-nav { left: 50%; right: auto; width: min(560px, 92vw); transform: translateX(-50%); } }
 @media (min-width: 1025px) { html body .m-nav { display: none; } }

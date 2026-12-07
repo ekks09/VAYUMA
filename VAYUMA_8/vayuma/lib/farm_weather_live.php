@@ -7,10 +7,10 @@
  *      one-time Open-Meteo geocoding lookup for the saved town/ward/county
  *      (persisted to farm_locations so reloads and deploys never re-ask),
  *      else the saved county centroid (honestly labelled approximate).
- *   2. Fetch ONE strict live forecast with the exact specification query —
- *      current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m
- *      daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max
- *      timezone=auto&forecast_days=3 — and nothing else.
+ *   2. Fetch ONE strict live forecast with the compact dashboard query —
+ *      current temperature/humidity/precipitation/code/wind, daily highs,
+ *      lows and rain probability, plus hourly temperature/rain/wind/humidity
+ *      for the spray window; timezone=auto&forecast_days=3.
  *   3. Render one compact card: temperature + icon + condition label, Rain /
  *      Humidity / Wind in tabular numerals, and a one-line spray note ONLY
  *      when conditions are relevant (hold or window). No seasonal fallback,
@@ -31,7 +31,7 @@ const VAYUMA_LIVEWX_TIMEOUT = 6;
 const VAYUMA_LIVEWX_WIND_LIMIT = 15;
 const VAYUMA_LIVEWX_RAIN_LIMIT = 60;
 
-/** Exact specification query — no hourly, no extra fields, 3 days. */
+/** Compact dashboard query — current + daily + hourly spray-window fields, 3 days. */
 function vayuma_livewx_query(float $lat, float $lon): string
 {
     return http_build_query([

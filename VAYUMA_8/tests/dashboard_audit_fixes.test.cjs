@@ -19,5 +19,5 @@ test('extension forms enforce shared scope and do not disclose SQL errors',()=>{
 test('staff entry and honest metric/error states are present',()=>{
  assert.match(read('role.php'),/href="onboarding.php"/);assert.doesNotMatch(read('onboarding.php'),/subscription_guard\.php/);assert.match(read('onboarding.php'),/Registered farmer accounts/);assert.match(read('onboarding.php'),/Staff onboarding farmer records/);
  assert.match(read('includes/onboarding_lock.php'),/!is_string\(\$configured\)/);const core=read('stakeholder_dashboard_core.php');assert.match(core,/'offers'=>null/);assert.match(core,/Unavailable/);assert.match(core,/Accepted buyer orders/);
- assert.match(read('farmer_dashboard.php'),/\$totalListings === null/);const buyer=read('buyer_dashboard.php');assert.match(buyer,/\$savedCount === null/);assert.match(buyer,/!\$ordersAvailable/);assert.doesNotMatch(buyer,/onclick="window.location.href/);
+ assert.doesNotMatch(read('farmer_dashboard.php'),/\$totalListings|\$categoryStats|produce_listings/);const buyer=read('buyer_dashboard.php');assert.match(buyer,/\$savedCount === null/);assert.match(buyer,/!\$ordersAvailable/);assert.doesNotMatch(buyer,/onclick="window.location.href/);
 });

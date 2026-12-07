@@ -91,6 +91,10 @@ test('social community UI keeps presence private and reactions authorized', () =
   assert.ok(sw.includes("['assets/css/community-social.css', 'text/css']"), 'social CSS can be cached as a public asset');
   assert.ok(socialCss.includes('grid-template-columns: minmax(210px, 248px) minmax(420px, 1fr) minmax(230px, 276px)'), 'desktop three-column hub');
   assert.ok(socialCss.includes('@media (max-width: 600px)'), 'small-screen layout');
+  assert.ok(socialCss.includes('.vc-reaction {') && socialCss.includes('min-height: 44px;'), 'reaction controls meet the 44px touch contract');
+  assert.ok(socialCss.includes('.vc-profile-dialog__close') && socialCss.includes('width: 44px; height: 44px;'), 'dialog close is touch-sized');
+  assert.ok(socialCss.includes('.comm-card > summary.vy-card-title') && socialCss.includes('min-height: 44px; cursor: pointer;'), 'circle creation summary is touch-sized');
+  assert.ok(page.includes('community-social.css?v=2'), 'community skin cache version bumped');
 });
 
 test('feed library: 9 categories, scoped query, setup gate, follow/comment/inquiry writes', () => {

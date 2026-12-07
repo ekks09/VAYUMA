@@ -69,7 +69,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
 <script src="frontend/js/dashboard-sidebar-icons.js?v=3" defer></script>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=10">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=11">
 <link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
 <link rel="stylesheet" href="assets/css/components-steps.css?v=phase-1">
 <link rel="stylesheet" href="assets/css/components-crops.css?v=phase-1">
@@ -78,7 +78,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="stylesheet" href="assets/css/components-ratings.css?v=phase-4">
 <link rel="stylesheet" href="assets/css/components-offline.css?v=phase-5">
 <link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
-<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-1">
+<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-3">
 <link rel="stylesheet" href="assets/css/components-subscribe.css?v=subscribe-1">
 <script src="assets/js/vayuma-motion.js?v=1" defer></script>
 <script src="frontend/js/page-loader.js?v=1" defer></script>

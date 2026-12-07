@@ -322,6 +322,24 @@ html body .fd-overview .fd-zone-wx__icon .va-icon { width: 23px; height: 23px; }
 html body .fd-overview .fd-zone-wx__lead > div { flex: 1 1 auto; min-width: 0; }
 html body .fd-overview .fd-zone-wx__kicker { margin: 0; color: var(--text-primary); font-size: .875rem; font-weight: 800; }
 html body .fd-overview .fd-zone-wx__place { margin: 3px 0 0; color: var(--text-secondary); font-size: .75rem; line-height: 1.35; }
+html body .fd-overview .fd-zone-wx__status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: 7px;
+  padding: 2px 8px;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: .625rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+html body .fd-overview .fd-zone-wx__status.is-live { background: var(--accent-emerald-soft); border-color: rgba(16, 185, 129, .28); color: #A7F3D0; }
+html body .fd-overview .fd-zone-wx__status.is-saved { background: var(--accent-gold-soft); border-color: rgba(245, 158, 11, .28); color: #FDE68A; }
+html body .fd-overview .fd-zone-wx__status.is-unavailable { background: var(--accent-danger-soft); border-color: rgba(239, 68, 68, .25); color: #FCA5A5; }
 html body .fd-overview .fd-zone-wx__open {
   display: inline-grid;
   place-items: center;
@@ -389,15 +407,59 @@ html body .fd-bento-page .fd-zone-wx__action {
   text-decoration: none;
 }
 html body .fd-overview .fd-zone-wx__action:hover { border-color: rgba(16, 185, 129, .45); }
+html body .fd-overview .fd-zone-wx__outlook {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+html body .fd-overview .fd-zone-wx__outlook-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 9px;
+  min-width: 0;
+  padding: 10px 11px;
+  background: var(--bg-surface-sunken);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+}
+html body .fd-overview .fd-zone-wx__outlook-day.is-today { border-color: rgba(16, 185, 129, .3); background: rgba(16, 185, 129, .06); }
+html body .fd-overview .fd-zone-wx__outlook-label { display: grid; gap: 2px; min-width: 0; color: var(--text-primary); font-size: .6875rem; font-weight: 800; line-height: 1.2; }
+html body .fd-overview .fd-zone-wx__outlook-label small { color: var(--text-muted); font-size: .5625rem; font-weight: 700; }
+html body .fd-overview .fd-zone-wx__outlook-temps { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+html body .fd-overview .fd-zone-wx__outlook-temps strong { color: var(--text-primary); font-size: .8125rem; font-weight: 800; }
+html body .fd-overview .fd-zone-wx__outlook-temps small { color: var(--text-muted); font-size: .625rem; font-weight: 700; }
+html body .fd-overview .fd-zone-wx__outlook-rain { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 5px; color: #6EE7B7; font-size: .625rem; font-weight: 800; }
+html body .fd-overview .fd-zone-wx__outlook-rain svg { width: 13px; height: 13px; }
 
 /* ---------- Zone 2: cash grid ---------------------------------------------- */
 html body .fd-overview .fd-zone-cash {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   min-width: 0;
   margin: 0;
 }
+html body .fd-overview .fd-zone-cash__section-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  min-width: 0;
+  padding: 2px 2px 0;
+}
+html body .fd-overview .fd-zone-cash__eyebrow { margin: 0 0 4px; color: var(--text-muted); font-size: .625rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+html body .fd-overview .fd-zone-cash__section-head h2 { margin: 0; color: var(--text-primary); font-size: clamp(1.15rem, 1rem + .55vw, 1.55rem); font-weight: 800; letter-spacing: -.03em; }
+html body .fd-overview .fd-zone-cash__section-sub { margin: 5px 0 0; color: var(--text-secondary); font-size: .75rem; line-height: 1.45; }
+html body .fd-overview .fd-zone-cash__section-link { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; color: #6EE7B7; font-size: .75rem; font-weight: 800; text-decoration: none; }
+html body .fd-overview .fd-zone-cash__section-link:hover { color: #A7F3D0; text-decoration: underline; text-underline-offset: 3px; }
+html body .fd-overview .fd-zone-cash__section-link svg { flex: none; }
 html body .fd-overview .fd-zone-cash__cell {
   display: flex;
   flex-direction: column;
@@ -446,24 +508,25 @@ html body .fd-overview .fd-zone-cash__action {
 }
 html body .fd-overview .fd-zone-cash__action:hover { color: #A7F3D0; text-decoration: underline; text-underline-offset: 3px; }
 html body .fd-overview .fd-zone-cash__action .va-icon { width: 16px; height: 16px; flex: none; }
-html body .fd-overview .fd-zone-cash__listrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; margin-top: 8px; }
-html body .fd-overview .fd-zone-cash__listrow .fd-zone-cash__value { margin: 0; }
-html body .fd-bento-page .fd-zone-cash__list {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 14px;
-  background: var(--accent-emerald);
-  border: 1px solid var(--accent-emerald);
-  border-radius: var(--radius-pill);
-  color: var(--accent-emerald-ink);
-  font-size: .75rem;
-  font-weight: 800;
-  text-decoration: none;
-  white-space: nowrap;
+html body .fd-overview .fd-zone-cash__breakdown {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 15px 17px;
+  background: var(--bg-surface-sunken);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-inner);
 }
-html body .fd-overview .fd-zone-cash__list:hover { background: #34D399; border-color: #34D399; }
+html body .fd-overview .fd-zone-cash__breakdown-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+html body .fd-overview .fd-zone-cash__breakdown-head h3 { margin: 0; color: var(--text-primary); font-size: .8125rem; font-weight: 800; }
+html body .fd-overview .fd-zone-cash__breakdown-head > span { color: var(--text-muted); font-size: .625rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+html body .fd-overview .fd-zone-cash__categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0; padding: 0; list-style: none; }
+html body .fd-overview .fd-zone-cash__categories li { min-width: 0; }
+html body .fd-overview .fd-zone-cash__category-label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; margin-bottom: 6px; color: var(--text-secondary); font-size: .6875rem; }
+html body .fd-overview .fd-zone-cash__category-label span { min-width: 0; overflow-wrap: anywhere; }
+html body .fd-overview .fd-zone-cash__category-label strong { flex: none; color: var(--text-primary); font-size: .6875rem; font-weight: 800; }
+html body .fd-overview .fd-zone-cash__category-track { height: 5px; overflow: hidden; background: rgba(255, 255, 255, .08); border-radius: var(--radius-pill); }
+html body .fd-overview .fd-zone-cash__category-track span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent-emerald), #6EE7B7); border-radius: inherit; }
+html body .fd-overview .fd-zone-cash__breakdown-empty { margin: 0; color: var(--text-muted); font-size: .75rem; line-height: 1.5; }
 
 /* ---------- Zones 3 and 4: focus + farm progress --------------------------- */
 html body .fd-overview-primary {
@@ -790,6 +853,28 @@ html body .fd-overview .va-objective__progress-form { display: flex; align-items
 html body .fd-overview .va-objective__progress-form .vy-input { width: 84px; min-height: 44px; }
 html body .fd-overview .va-objective-meta { color: var(--text-muted); font-size: .6875rem; }
 
+/* ---------- Genuine recent farm activity --------------------------------- */
+html body .fd-overview .fd-activity { min-width: 0; margin: 0; padding: 20px; background: var(--bg-surface); border: 1px solid var(--edge); border-top-color: var(--edge-top); border-radius: var(--radius-outer); }
+html body .fd-overview .fd-activity__head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px 18px; }
+html body .fd-overview .fd-activity__eyebrow { margin: 0 0 5px; color: var(--text-muted); font-size: .625rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+html body .fd-overview .fd-activity__head h2 { margin: 0; color: var(--text-primary); font-size: clamp(1.05rem, .95rem + .45vw, 1.35rem); font-weight: 800; letter-spacing: -.025em; }
+html body .fd-overview .fd-activity__head .va-btn { gap: 7px; }
+html body .fd-overview .fd-activity__list { display: grid; gap: 0; margin: 15px 0 0; padding: 0; list-style: none; }
+html body .fd-overview .fd-activity__item { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 11px; min-width: 0; padding: 13px 0; border-top: 1px solid var(--edge); }
+html body .fd-overview .fd-activity__mark { display: inline-grid; place-items: center; width: 38px; height: 38px; background: var(--accent-emerald-soft); border: 1px solid rgba(16, 185, 129, .2); border-radius: var(--radius-control); color: #6EE7B7; }
+html body .fd-overview .fd-activity__mark .va-icon { width: 18px; height: 18px; }
+html body .fd-overview .fd-activity__body { min-width: 0; }
+html body .fd-overview .fd-activity__title-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+html body .fd-overview .fd-activity__title-row strong { min-width: 0; color: var(--text-primary); font-size: .8125rem; font-weight: 800; line-height: 1.4; }
+html body .fd-overview .fd-activity__date { flex: none; color: var(--text-muted); font-size: .625rem; font-weight: 700; }
+html body .fd-overview .fd-activity__detail { margin: 4px 0 0; color: var(--text-secondary); font-size: .75rem; line-height: 1.5; }
+html body .fd-overview .fd-activity__farm { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: #6EE7B7; font-size: .6875rem; font-weight: 800; text-decoration: none; }
+html body .fd-overview .fd-activity__farm:hover { color: #A7F3D0; text-decoration: underline; text-underline-offset: 3px; }
+html body .fd-overview .fd-activity__farm .va-icon { width: 14px; height: 14px; flex: none; }
+html body .fd-overview .fd-activity__empty { display: flex; align-items: center; gap: 12px; margin-top: 15px; padding: 15px; background: var(--bg-surface-sunken); border: 1px dashed var(--edge-strong); border-radius: var(--radius-inner); }
+html body .fd-overview .fd-activity__empty-icon { display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none; background: var(--accent-emerald-soft); border-radius: var(--radius-control); color: #6EE7B7; }
+html body .fd-overview .fd-activity__empty p { margin: 0; color: var(--text-secondary); font-size: .75rem; line-height: 1.5; }
+
 /* ---------- Footer, dock and responsive behaviour ------------------------- */
 html body .fd-overview .vy-dash-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--edge); }
 html body .fd-overview .vy-dash-footer__copy { margin: 0; color: var(--text-muted); font-size: .6875rem; }
@@ -809,6 +894,10 @@ html body.va-sidebar-open .m-nav { visibility: hidden; pointer-events: none; }
   html body .fd-overview .fd-zone-wx { grid-template-columns: minmax(0, 1fr) auto; }
   html body .fd-overview .fd-zone-wx__metrics { grid-column: 1 / -1; }
 }
+@media (max-width: 760px) {
+  html body .fd-overview .fd-zone-cash { grid-template-columns: minmax(0, 1fr); }
+  html body .fd-overview .fd-zone-cash__categories { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 680px) {
   html body .fd-overview-page .va-main--content { padding: 14px 18px calc(112px + env(safe-area-inset-bottom, 0px));
   padding-left: max(18px, env(safe-area-inset-left));
@@ -827,6 +916,7 @@ html body.va-sidebar-open .m-nav { visibility: hidden; pointer-events: none; }
   html body .fd-overview .fd-zone-cash__cell { padding: 14px; }
   html body .fd-overview .fd-zone-focus__summary { grid-template-columns: minmax(0, 1fr); }
   html body .fd-overview :is(.fd-zone-focus, .fd-zone-crop) { padding: 17px; border-radius: var(--radius-inner); }
+  html body .fd-overview .fd-activity { padding: 17px; border-radius: var(--radius-inner); }
   html body .fd-overview .fd-overview-state { grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 20px 17px; }
   html body .fd-overview .fd-overview-state > .va-btn { grid-column: 1 / -1; justify-self: start; }
   html body .fd-overview .vy-drawer__panel { top: auto; width: 100%; height: auto; max-height: 92vh; max-height: 92dvh; border-left: 0; border-top: 1px solid var(--edge-strong); border-radius: var(--radius-outer) var(--radius-outer) 0 0; }
@@ -836,11 +926,15 @@ html body.va-sidebar-open .m-nav { visibility: hidden; pointer-events: none; }
   html body .fd-overview .fd-zone-cash { grid-template-columns: minmax(0, 1fr); }
   html body .fd-overview .fd-zone-wx__metric { padding: 9px 7px; }
   html body .fd-overview .fd-zone-wx__metric span { font-size: .5625rem; }
+  html body .fd-overview .fd-zone-wx__outlook { grid-template-columns: minmax(0, 1fr); }
+  html body .fd-overview .fd-zone-wx__outlook-day { grid-template-columns: minmax(0, 1fr) auto auto; }
+  html body .fd-overview .fd-zone-wx__outlook-rain { grid-column: auto; }
   html body .fd-overview .fd-farm-progress__grid { grid-template-columns: minmax(0, 1fr); }
   html body .fd-overview .fd-zone-crop .vy-card-actions { width: 100%; }
   html body .fd-overview .fd-zone-crop .vy-card-actions .va-btn { flex: 1 1 auto; }
   html body .fd-overview .fd-zone-task__check span { display: none; }
   html body .fd-overview .fd-zone-task__check { width: 44px; padding: 0; }
+  html body .fd-overview .fd-activity__head .va-btn { width: 100%; }
   html body .fd-overview .fd-overview-state { grid-template-columns: minmax(0, 1fr); }
   html body .fd-overview .fd-overview-state__icon { width: 46px; height: 46px; }
 }
