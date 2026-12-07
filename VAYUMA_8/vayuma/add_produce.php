@@ -75,6 +75,7 @@ if ($prefillCropId > 0) {
 <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
+<link rel="stylesheet" href="assets/css/premium-craft.css?v=1">
 <style>
 .va-profile-page { max-width: 950px; margin: 0 auto; padding: var(--va-space-6); }
 .va-profile-brand { text-align: center; margin-bottom: var(--va-space-6); }
@@ -459,7 +460,7 @@ if ($prefillCropId > 0) {
 
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <script src="assets/js/vayuma-language.js" defer></script>
-<script src="assets/js/produce-form.js?v=1" defer></script>
+<script src="assets/js/produce-form.js?v=2" defer></script>
 <?php vayuma_offline_script('add_produce'); ?>
 </body>
 

@@ -153,7 +153,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                       'title' => vayuma_rd_t('order_n', (int)($order['id'] ?? 0)) . ((string)($order['produce_name'] ?? '') !== '' ? ' · ' . $order['produce_name'] : ''),
                       'meta' => [
                           trim(($order['quantity'] ?? '') . ' ' . ($order['unit'] ?? '')),
-                          'KSh ' . number_format((float)($order['total_amount'] ?? 0), 2),
+                          'KES ' . number_format((float)($order['total_amount'] ?? 0), 2),
                           !empty($order['seller_name']) ? vayuma_rd_t('seller', $order['seller_name']) : '',
                           $status === 'accepted' ? vayuma_rd_t('review_payment') : '',
                       ],

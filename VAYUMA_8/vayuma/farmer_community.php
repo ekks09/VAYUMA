@@ -410,6 +410,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
 <link rel="stylesheet" href="assets/css/community-media.css?v=3">
+<link rel="stylesheet" href="assets/css/premium-craft.css?v=1">
 <style>
   .comm-grid { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 900px) { .comm-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -697,7 +698,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <span><a href="profile.php?id=<?= (int)($post['user_id'] ?? 0) ?>"><?= $h($authorDisplay) ?></a></span>
                 <?php if ($vcSetupComplete && $userId > 0 && (int)($post['user_id'] ?? 0) !== $userId):
                   $postIsFollowing = in_array((int)$post['user_id'], $followingIds, true); ?>
-                <form method="post" action="farmer_community.php" data-field-action="community_follow" class="vc-post-follow"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="follow_toggle"><input type="hidden" name="target_user_id" value="<?= (int)$post['user_id'] ?>"><button type="submit" data-vc-follow-toggle data-follow-alt="<?= $h($postIsFollowing ? vayuma_fd_tr('fd_vc_follow', $fdLang) : vayuma_fd_tr('fd_vc_unfollow', $fdLang)) ?>" class="va-btn <?= $postIsFollowing ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm"><?= $h($postIsFollowing ? vayuma_fd_tr('fd_vc_unfollow', $fdLang) : vayuma_fd_tr('fd_vc_follow', $fdLang)) ?></button></form>
+                <form method="post" action="farmer_community.php" data-field-action="community_follow" class="vc-post-follow"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="follow_toggle"><input type="hidden" name="target_user_id" value="<?= (int)$post['user_id'] ?>"><button type="submit" data-vc-follow-toggle aria-pressed="<?= $postIsFollowing ? 'true' : 'false' ?>" data-follow-alt="<?= $h($postIsFollowing ? vayuma_fd_tr('fd_vc_follow', $fdLang) : vayuma_fd_tr('fd_vc_unfollow', $fdLang)) ?>" class="va-btn <?= $postIsFollowing ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm"><?= $h($postIsFollowing ? vayuma_fd_tr('fd_vc_unfollow', $fdLang) : vayuma_fd_tr('fd_vc_follow', $fdLang)) ?></button></form>
                 <?php endif; ?>
                 <span><?= $h((string)($post['circle_name'] ?? '')) ?><?= !empty($post['circle_county']) ? ' · ' . $h((string)$post['circle_county']) : '' ?></span>
                 <?php if (($post['visibility'] ?? 'circle') === 'nationwide'): ?><span class="comm-tag"><?= $h(vayuma_fd_tr('fd_vc_vis_nationwide', $fdLang)) ?></span><?php endif; ?>
@@ -897,7 +898,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 </main>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
-<script src="assets/js/field-actions.js?v=1" defer></script>
+<script src="assets/js/field-actions.js?v=2" defer></script>
 <script src="assets/js/post-media.js?v=1" defer></script>
 <script>(function(){var d=document.getElementById('vc-create-circle');if(d&&location.hash==='#vc-create-circle')d.open=true;document.querySelectorAll('[data-open-circle-form]').forEach(function(a){a.addEventListener('click',function(){if(d)d.open=true;});});})();</script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>

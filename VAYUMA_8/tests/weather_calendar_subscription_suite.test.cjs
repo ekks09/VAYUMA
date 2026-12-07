@@ -178,7 +178,7 @@ test('7. Offline IndexedDB store & Service Worker privacy boundaries', () => {
   assert.match(storeSrc, /flushQueue/);
 
   // Service worker must keep v35 cache name, zero .php files in PUBLIC_FILES, and local UMD vendors cached
-  assert.match(swSrc, /const CACHE = 'vayuma-public-v45'/);
+  assert.match(swSrc, /const CACHE = 'vayuma-public-v46'/);
   assert.doesNotMatch(swSrc, /\.php',/);
   assert.match(swSrc, /assets\/vendor\/fullcalendar\.global\.min\.js/);
   assert.match(swSrc, /assets\/vendor\/chart\.umd\.min\.js/);

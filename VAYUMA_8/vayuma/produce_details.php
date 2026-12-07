@@ -75,6 +75,7 @@ $navLinks = [
 ?>
 
 <link rel="stylesheet" href="assets/css/storefront.css?v=1">
+<link rel="stylesheet" href="assets/css/premium-craft.css?v=1">
 <main class="va-page-main" id="va-main-content">
   <div class="va-container">
     <?php $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; ?>
@@ -345,6 +346,7 @@ if (isset($relStmt)) {
 </div>
 <?php endif; ?>
 
+<?php require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
 
 <?php

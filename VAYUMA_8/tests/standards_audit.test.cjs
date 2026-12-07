@@ -146,7 +146,7 @@ test('Standard 4: manifest valid, icons real PNGs at declared sizes', () => {
 
 test('Standard 4: service worker caches public shell only, never authenticated HTML', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'vayuma-public-v45'/, 'cache rotated to v44');
+  assert.match(sw, /const CACHE = 'vayuma-public-v46'/, 'cache rotated to v44');
   const filesBlock = sw.slice(sw.indexOf('PUBLIC_FILES'), sw.indexOf('self.addEventListener(\'install\''));
   assert.doesNotMatch(filesBlock, /\.php/, 'no PHP pages in the precache list');
   assert.ok(filesBlock.includes('assets/css/farmer-dashboard.css'), 'dashboard CSS precached');

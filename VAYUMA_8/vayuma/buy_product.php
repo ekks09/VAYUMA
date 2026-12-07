@@ -253,7 +253,7 @@ if ((float)$produce["quantity"] <= 0) {
 
                     <p class="price">
 
-                        KSh
+                        KES
                         <?= number_format(
                             (float)$produce["price_per_unit"],
                             2
@@ -331,7 +331,7 @@ if ((float)$produce["quantity"] <= 0) {
 
                 <div class="total">
 
-                    KSh
+                    KES
                     <span id="total">
                         <?= number_format(
                             (float)$produce["price_per_unit"],

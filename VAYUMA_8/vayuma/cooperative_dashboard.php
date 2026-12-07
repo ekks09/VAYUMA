@@ -251,7 +251,7 @@ try {
                 ['icon' => 'orders', 'label' => 'Member requests', 'value' => $rdPending, 'hint' => 'Pending requests on your offers', 'href' => 'stakeholder_requests.php', 'tone' => (int)($rdPending ?? 0) > 0 ? 'warn' : ''],
                 ['icon' => 'crops', 'label' => 'Produce', 'value' => $cooperativeStats === null ? null : number_format((int)$cooperativeStats['listing_count']), 'hint' => $cooperativeStats === null ? 'Listing data is unavailable' : 'Available listings on your account', 'href' => 'my_produce.php'],
                 ['icon' => 'marketplace', 'label' => 'Market Orders', 'value' => $cooperativeStats === null ? null : number_format((int)$cooperativeStats['order_count']), 'hint' => $cooperativeStats === null ? 'Order data is unavailable' : 'Orders for your listings'],
-                ['icon' => 'money', 'label' => 'Sales', 'value' => $cooperativeStats === null ? null : 'KSh ' . number_format((float)$cooperativeStats['sales_total'], 2), 'hint' => $cooperativeStats === null ? 'Payment data is unavailable' : 'Verified paid orders', 'tone' => $cooperativeStats !== null && (float)$cooperativeStats['sales_total'] > 0 ? 'ok' : ''],
+                ['icon' => 'money', 'label' => 'Sales', 'value' => $cooperativeStats === null ? null : 'KES ' . number_format((float)$cooperativeStats['sales_total'], 2), 'hint' => $cooperativeStats === null ? 'Payment data is unavailable' : 'Verified paid orders', 'tone' => $cooperativeStats !== null && (float)$cooperativeStats['sales_total'] > 0 ? 'ok' : ''],
             ], 'Cooperative summary'); ?>
 
     <?= vayuma_rd_role_groups($conn, $rdUserId, 'cooperative') ?>

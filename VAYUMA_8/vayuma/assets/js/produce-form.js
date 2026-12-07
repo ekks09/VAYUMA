@@ -46,22 +46,40 @@
     }
   }
 
+  // Pressed-state bookkeeping for chip groups: exactly one chip (or
+  // none, after a manual edit) carries aria-pressed="true".
+  function markPressed(group, active) {
+    if (!group) return;
+    group.querySelectorAll('[data-chip-value], [data-chip-unit]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b === active ? 'true' : 'false');
+    });
+  }
+  function clearPressed(group) { markPressed(group, null); }
+
   // Crop chips fill the produce name; typing stays available afterwards.
   var nameInput = document.getElementById('produce_name');
+  var cropGroup = document.querySelector('[data-chip-group="crop"]');
   document.querySelectorAll('[data-chip-value]').forEach(function (btn) {
+    btn.setAttribute('aria-pressed', 'false');
     btn.addEventListener('click', function () {
       if (!nameInput) return;
       nameInput.value = btn.getAttribute('data-chip-value') || '';
       nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+      markPressed(cropGroup, btn);
       nameInput.focus();
     });
   });
+  if (nameInput) {
+    nameInput.addEventListener('input', function () { clearPressed(cropGroup); });
+  }
 
   // Unit chips set the unit select; bag chips also prefill quantity
   // when it is still empty (custom values are never overwritten).
   var unitSelect = document.getElementById('unit');
   var qtyInput = document.getElementById('quantity');
+  var unitGroup = document.querySelector('[data-chip-group="unit"]');
   document.querySelectorAll('[data-chip-unit]').forEach(function (btn) {
+    btn.setAttribute('aria-pressed', 'false');
     btn.addEventListener('click', function () {
       if (unitSelect) {
         unitSelect.value = btn.getAttribute('data-chip-unit') || '';
@@ -69,6 +87,10 @@
       }
       var qty = btn.getAttribute('data-chip-qty');
       if (qty && qtyInput && !qtyInput.value) qtyInput.value = qty;
+      markPressed(unitGroup, btn);
     });
   });
+  if (unitSelect) {
+    unitSelect.addEventListener('change', function () { clearPressed(unitGroup); });
+  }
 })();

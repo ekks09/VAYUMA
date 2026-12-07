@@ -92,6 +92,7 @@ $result =
 <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
+<link rel="stylesheet" href="assets/css/premium-craft.css?v=1">
 <style>
 .va-profile-page { max-width: 950px; margin: 0 auto; padding: var(--va-space-6); }
 .va-profile-brand { text-align: center; margin-bottom: var(--va-space-6); }
@@ -420,6 +421,7 @@ $result =
 </main>
 
 <script src="assets/js/vayuma-language.js" defer></script>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 
 </html>

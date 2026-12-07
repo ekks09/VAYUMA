@@ -107,7 +107,7 @@ test('add produce: tappable photo card with preview/validation + quick chips', (
   assert.ok(page.includes('data-chip-unit'), 'unit chips');
   assert.ok(page.includes('data-chip-qty="90"'), '90kg bag chip');
   assert.ok(page.includes('<option value="trays">'), 'trays unit option');
-  assert.ok(page.includes('produce-form.js?v=1'), 'form script loaded');
+  assert.ok(page.includes('produce-form.js?v=2'), 'form script loaded');
   assert.ok(page.includes("require __DIR__ . '/includes/mobile_bottom_nav.php'"), 'dock present');
   const js = read('assets/js/produce-form.js');
   assert.ok(js.includes('5 * 1024 * 1024'), '5MB limit');

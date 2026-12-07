@@ -1,0 +1,100 @@
+/* =====================================================================
+   VAYUMA — Premium craft layer (UI refinement pass)
+   ---------------------------------------------------------------------
+   Loaded AFTER the base sheets on farmer-facing pages. Reads ONLY from
+   the shared token system (assets/css/vayuma-tokens.css + brand-system
+   aliases); it defines no :root tokens of its own, so the token
+   fingerprints in tests/standards_audit.test.cjs stay valid.
+
+   Purpose (spec §3–§4): complete component states, >=44px tap targets
+   outside the dashboard-scoped sheet, visible pressed states for
+   chips/toggles, layered card surfaces with 1px hairlines, sheet drag
+   handles, and tabular numerals wherever money/counts render.
+   ===================================================================== */
+
+/* --- 1. Keyboard focus is always visible (WCAG focus indicator) --- */
+html body :focus-visible {
+  outline: 2px solid var(--va-border-focus, var(--accent-emerald));
+  outline-offset: 2px;
+}
+
+/* --- 2. Tap targets: small buttons meet the 44px minimum everywhere
+        premium-craft.css loads (base is 38px; the dashboard sheet only
+        ever raised them inside .fd-bento-page). --- */
+html body .va-btn--sm {
+  min-height: 44px;
+}
+
+/* --- 3. Tabular numerals: .tnum was previously defined only inside
+        the dashboard stylesheet, so money/counts on Expenses, My
+        Produce and the storefront rendered with proportional figures
+        and jittered while typing. --- */
+html body .tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- 4. Chips: complete default/hover/active/pressed states.
+        Pressed = emerald fill (colour) AND aria-pressed (label), per
+        the WANDR rule that state is never carried by colour alone. --- */
+html body .produce-chip:hover,
+html body .mkt-pill:hover {
+  border-color: var(--va-primary);
+  color: var(--va-primary);
+}
+html body .produce-chip:active,
+html body .mkt-pill:active {
+  transform: scale(.97);
+}
+html body .produce-chip[aria-pressed="true"],
+html body .mkt-pill[aria-pressed="true"] {
+  background: var(--va-primary);
+  border-color: var(--va-primary);
+  color: var(--va-text-inverse, #fff);
+}
+html body .produce-chip[aria-pressed="true"]:hover,
+html body .mkt-pill[aria-pressed="true"]:hover {
+  color: var(--va-text-inverse, #fff);
+}
+
+/* --- 5. Follow toggle (community post headers + profile): pressed
+        state mirrors the label flip done in field-actions.js, so
+        sighted and screen-reader users get the same signal. --- */
+html body [data-vc-follow-toggle][aria-pressed="true"] {
+  background: var(--va-primary-light);
+  border-color: var(--va-primary);
+  color: var(--va-primary);
+}
+
+/* --- 6. Layered surfaces: cards sit on the tonal ladder with a 1px
+        hairline edge and a faint top-edge highlight (never pure
+        black/white jumps — elevation is tonal, WANDR-style). --- */
+html body .va-card {
+  border: 1px solid var(--va-border);
+  box-shadow: inset 0 1px 0 var(--edge-top, transparent);
+}
+
+/* --- 7. Bottom sheets (Eleken): a visible drag handle affords the
+        swipe-down dismissal gesture; panels already pad for the safe
+        area in mobile-app.css. --- */
+html body .m-sheet--panel::before {
+  content: "";
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 2px auto 10px;
+  border-radius: 999px;
+  background: var(--va-border);
+}
+
+/* --- 8. Disabled + loading button states (spec §4): a submitting
+        button dims and shows a wait cursor instead of looking dead
+        or inviting double-taps. --- */
+html body .va-btn:disabled,
+html body button.va-btn[disabled] {
+  opacity: .55;
+  pointer-events: none;
+}
+html body .va-btn[aria-busy="true"] {
+  opacity: .7;
+  cursor: wait;
+}

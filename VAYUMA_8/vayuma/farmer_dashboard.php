@@ -595,6 +595,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
       <link rel="stylesheet" href="assets/css/today-hub.css?v=6">
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=1">
+      <link rel="stylesheet" href="assets/css/premium-craft.css?v=1">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
@@ -632,8 +633,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
           </form>
           <?php endif; ?>
           <a class="va-btn va-btn--primary va-btn--sm fd-head-action" href="calendar.php#fc-add-h" data-drawer="activity"><?= $h(vayuma_fd_tr('fd_head_log', $fdLang)) ?></a>
-          <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="add_produce.php"><?= $h(vayuma_fd_tr('fd_head_list', $fdLang)) ?></a>
-          <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="farm_setup.php?step=identity&intent=new">+ Add farm</a>
+          <a class="va-btn va-btn--outline va-btn--sm fd-head-action" href="farm_setup.php?step=identity&intent=new"><?= $h(vayuma_fd_tr('fd_qa_add_farm', $fdLang)) ?></a>
         </div>
       </header>
 
@@ -1322,7 +1322,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 <script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
 <script src="assets/js/fd-setup-strip.js?v=1" defer></script>
-<script src="assets/js/field-actions.js?v=1" defer></script>
+<script src="assets/js/field-actions.js?v=2" defer></script>
 <?php $hideRecsFab = true; require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

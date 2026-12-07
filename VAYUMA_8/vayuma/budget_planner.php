@@ -189,7 +189,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
             <div class="va-profile-form-group">
 
                 <label for="pricePerKg">
-                    Expected Selling Price (KSh/kg)
+                    Expected Selling Price (KES/kg)
                 </label>
 
                 <input
@@ -227,7 +227,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     type="number"
                     id="seeds"
                     min="0"
-                    placeholder="KSh"
+                    placeholder="KES"
                 >
 
             </div>
@@ -245,7 +245,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     type="number"
                     id="fertilizer"
                     min="0"
-                    placeholder="KSh"
+                    placeholder="KES"
                 >
 
             </div>
@@ -263,7 +263,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     type="number"
                     id="pesticides"
                     min="0"
-                    placeholder="KSh"
+                    placeholder="KES"
                 >
 
             </div>
@@ -281,7 +281,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     type="number"
                     id="labour"
                     min="0"
-                    placeholder="KSh"
+                    placeholder="KES"
                 >
 
             </div>
@@ -299,7 +299,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     type="number"
                     id="transport"
                     min="0"
-                    placeholder="KSh"
+                    placeholder="KES"
                 >
 
             </div>
@@ -317,7 +317,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     type="number"
                     id="irrigation"
                     min="0"
-                    placeholder="KSh"
+                    placeholder="KES"
                 >
 
             </div>
@@ -335,7 +335,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                     type="number"
                     id="other"
                     min="0"
-                    placeholder="KSh"
+                    placeholder="KES"
                 >
 
             </div>
@@ -379,7 +379,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </h4>
 
                 <strong id="totalExpenses">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -392,7 +392,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </h4>
 
                 <strong id="revenue">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -414,7 +414,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 class="profit-value"
                 id="profit"
             >
-                KSh 0
+                KES 0
             </div>
 
             <p id="margin">
@@ -442,7 +442,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </span>
 
                 <strong id="showSeeds">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -455,7 +455,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </span>
 
                 <strong id="showFertilizer">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -468,7 +468,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </span>
 
                 <strong id="showPesticides">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -481,7 +481,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </span>
 
                 <strong id="showLabour">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -494,7 +494,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </span>
 
                 <strong id="showTransport">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -507,7 +507,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </span>
 
                 <strong id="showIrrigation">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -520,7 +520,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
                 </span>
 
                 <strong id="showOther">
-                    KSh 0
+                    KES 0
                 </strong>
 
             </div>
@@ -562,7 +562,7 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 
 function formatMoney(amount) {
 
-    return "KSh " +
+    return "KES " +
         amount.toLocaleString(
             "en-KE",
             {

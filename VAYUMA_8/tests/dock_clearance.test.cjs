@@ -68,7 +68,7 @@ test('floating shield FAB parks clear of the dock top edge (no collision)', () =
 });
 
 test('asset versions and SW cache bumped so phones fetch the fix', () => {
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v45'"), 'sw v41');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v46'"), 'sw v41');
   const pwa = read('includes/pwa.php');
   assert.ok(pwa.includes('brand-system.css?v=10'), 'brand v9');
   assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');

@@ -374,7 +374,7 @@ unset($_SESSION['rfq_error'], $_SESSION['rfq_success']);
                         <span class="rfq-item__status"><?= ucfirst((string)$resp['status']) ?></span>
                     </div>
                     <div class="rfq-item__meta">
-                        <span>Quoted: KSh <?= number_format((float)$resp['quoted_price'], 2) ?></span>
+                        <span>Quoted: KES <?= number_format((float)$resp['quoted_price'], 2) ?></span>
                         <span><?= $h($resp['rfq_quantity']) ?> <?= $h($resp['rfq_unit']) ?></span>
                     </div>
                     <?php if ($resp['note'] !== ''): ?>
