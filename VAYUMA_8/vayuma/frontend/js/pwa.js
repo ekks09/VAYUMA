@@ -27,11 +27,20 @@
   window.addEventListener('appinstalled', () => {
     installEvent = null;
     if (notice) { notice.remove(); notice = null; }
-    entries.forEach(entry => { entry.hidden = true; });
+    entries.forEach(markInstalled);
     launchers.forEach(entry => { entry.hidden = true; });
-    document.querySelectorAll('[data-pwa-install]').forEach(entry => { entry.hidden = true; });
+    document.querySelectorAll('[data-pwa-install], .va-install-entry').forEach(markInstalled);
     closeDialog();
   });
+
+  function markInstalled(entry) {
+    if (!entry) return;
+    entry.hidden = false;
+    entry.setAttribute('aria-label', text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa'));
+    entry.title = text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa');
+    const label = Array.from(entry.querySelectorAll('span')).find(node => !node.classList.contains('va-install-entry__icon'));
+    if (label) label.textContent = text('App installed', 'Programu imesakinishwa');
+  }
 
   function closeDialog() {
     if (!dialog) return;
@@ -44,23 +53,27 @@
     if (isAndroid) return text('Open your browser menu (usually the three dots), then choose Install app or Add to Home screen. The wording depends on your browser.', 'Fungua menyu ya kivinjari (kwa kawaida nukta tatu), kisha chagua Sakinisha programu au Ongeza kwenye skrini ya mwanzo. Maneno hutegemea kivinjari chako.');
     return text('Use your browser menu and choose Install app or Add to Home screen, if available. You can continue using VAYUMA TRIX in your browser.', 'Tumia menyu ya kivinjari chako na uchague Sakinisha programu au Ongeza kwenye skrini ya mwanzo, ikiwa inapatikana. Unaweza kuendelea kutumia VAYUMA TRIX kwenye kivinjari.');
   }
-  function showInstructions() {
+  function showDialog(titleText, messageText) {
     if (dialog) return;
     returnFocus = document.activeElement;
     dialog = document.createElement('div');
     dialog.className = 'va-install-backdrop';
     const box = document.createElement('section');
     box.className = 'va-install-dialog'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'va-install-title');
-    const title = document.createElement('h2'); title.id = 'va-install-title'; title.textContent = text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX');
-    const paragraph = document.createElement('p'); paragraph.textContent = instructions();
+    const title = document.createElement('h2'); title.id = 'va-install-title'; title.textContent = titleText;
+    const paragraph = document.createElement('p'); paragraph.textContent = messageText;
     const close = document.createElement('button'); close.type = 'button'; close.className = 'va-install-close'; close.textContent = text('Got it', 'Nimeelewa'); close.addEventListener('click', closeDialog);
     box.append(title, paragraph, close); dialog.append(box); document.body.append(dialog);
     dialog.addEventListener('click', e => { if (e.target === dialog) closeDialog(); });
     dialog.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeDialog(); } else if (e.key === 'Tab') { e.preventDefault(); close.focus(); } });
     close.focus();
   }
+  function showInstructions() { showDialog(text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX'), instructions()); }
   async function requestInstall() {
-    if (standalone()) return;
+    if (standalone()) {
+      showDialog(text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa'), text('This app is already installed on this device. Open it from your home screen.', 'Programu hii tayari imesakinishwa kwenye kifaa hiki. Ifungue kutoka kwenye skrini yako ya mwanzo.'));
+      return;
+    }
     if (!installEvent) { showInstructions(); return; }
     const event = installEvent; installEvent = null;
     try {
@@ -70,7 +83,6 @@
     // Browsers may dispatch a fresh beforeinstallprompt after a dismissal.
   }
   function addEntry() {
-    if (standalone()) return;
     const sidebar = document.querySelector('aside.va-sidebar, aside.va-dash-sidebar');
     const sidebarTarget = sidebar && (sidebar.querySelector('.va-sidebar--bottom') || sidebar);
     const accountTarget = document.querySelector('.vy-user-menu__popover');
@@ -91,6 +103,7 @@
       icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg>';
       const label = document.createElement('span'); label.textContent = text('Install', 'Sakinisha');
       entry.append(icon, label); entry.addEventListener('click', requestInstall);
+      if (standalone()) markInstalled(entry);
       if (target === sidebar) target.append(entry); else target.prepend(entry);
       entries.push(entry);
     });
@@ -99,8 +112,8 @@
     document.querySelectorAll('[data-pwa-install]').forEach(entry => {
       if (entry.dataset.pwaInstallBound === '1') return;
       entry.dataset.pwaInstallBound = '1';
-      if (standalone()) { entry.hidden = true; return; }
       entry.addEventListener('click', requestInstall);
+      if (standalone()) markInstalled(entry);
     });
   }
   function addPersistentLauncher() {
