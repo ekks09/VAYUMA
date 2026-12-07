@@ -81,3 +81,34 @@ test('dock Log sheet drawer trigger opens the drawer and closes the sheet', { sk
   assert.equal(drawer.hasAttribute('hidden'), false, 'drawer opened');
   assert.equal(sheet.hasAttribute('open'), false, 'sheet closed when drawer opened');
 });
+
+test('crop quick actions preselect the drawer mode and enterprise', { skip: !JSDOM && 'jsdom not installed' }, () => {
+  const dom = makeDom(`
+    <a href="expenses.php" data-drawer="money" data-money-mode="sale" data-crop-id="23">Record sale</a>
+    <a href="calendar.php" data-drawer="activity" data-crop-id="23">Plan activity</a>
+    <div class="vy-drawer" id="vy-drawer-money" hidden>
+      <div class="vy-drawer__panel"><button data-drawer-close>Close</button>
+        <form id="vyMoneyForm">
+          <input type="hidden" id="vyMoneyAction" name="expense_action">
+          <input type="radio" name="entry_type" value="expense" checked>
+          <input type="radio" name="entry_type" value="sale">
+          <select id="vyMoneyCrop"><option value="">Whole farm</option><option value="23">Avocado</option></select>
+          <select id="vyMoneyCatExp"></select><select id="vyMoneyCatSale"></select>
+          <div id="vyMoneyQty"></div><input id="vyMoneyName"><input id="vyMoneyDate">
+        </form>
+      </div>
+    </div>
+    <div class="vy-drawer" id="vy-drawer-activity" hidden>
+      <div class="vy-drawer__panel"><select id="vyActCrop"><option value="">Whole farm</option><option value="23">Avocado</option></select></div>
+    </div>`);
+  const { window } = dom;
+  window.eval(read('assets/js/quick-drawers.js'));
+  const doc = window.document;
+  doc.querySelector('[data-drawer="money"]').click();
+  assert.equal(doc.querySelector('input[name="entry_type"][value="sale"]').checked, true);
+  assert.equal(doc.getElementById('vyMoneyCrop').value, '23');
+  assert.equal(doc.getElementById('vyMoneyAction').getAttribute('name'), 'sale_action');
+  doc.querySelector('#vy-drawer-money [data-drawer-close]').click();
+  doc.querySelector('[data-drawer="activity"]').click();
+  assert.equal(doc.getElementById('vyActCrop').value, '23');
+});

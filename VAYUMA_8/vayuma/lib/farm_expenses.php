@@ -1,7 +1,7 @@
 <?php
 /** VAYUMA Phase 8 — Expense tracker.
  *
- * Log input costs by farm/plot/crop, view season-level profit vs cost.
+ * Log input costs by farm/plot/crop and view all-time farm cashflow.
  * Table `farm_expenses` is created idempotently on first use — no separate
  * migration required.
  *
@@ -156,10 +156,10 @@ function vayuma_expense_delete(mysqli $conn, int $expenseId, int $userId): bool 
     }
 }
 
-/** Season-level summary: total expenses vs recorded sales from farm_sales (honest zeros). */
+/** Farm ledger totals: expenses vs recorded sales; availability distinguishes failures from honest zeros. */
 function vayuma_expense_season_summary(mysqli $conn, int $userId, ?int $farmId = null): array {
     vayuma_expense_ensure_tables($conn);
-    $summary = ['total_expenses' => 0.0, 'total_revenue' => 0.0, 'profit' => 0.0, 'expense_count' => 0, 'by_category' => []];
+    $summary = ['total_expenses' => 0.0, 'total_revenue' => 0.0, 'profit' => 0.0, 'expense_count' => 0, 'by_category' => [], 'available' => false];
     try {
         $sql = 'SELECT COALESCE(SUM(amount),0) AS total, COUNT(*) AS cnt FROM farm_expenses WHERE user_id=?';
         $types = 'i';
@@ -201,14 +201,14 @@ function vayuma_expense_season_summary(mysqli $conn, int $userId, ?int $farmId =
         $params3 = [$userId];
         if ($farmId !== null) { $sql3 .= ' AND farm_id=?'; $types3 .= 'i'; $params3[] = $farmId; }
         $stmt3 = $conn->prepare($sql3);
-        if ($stmt3) {
-            $stmt3->bind_param($types3, ...$params3);
-            $stmt3->execute();
-            $r3 = $stmt3->get_result()->fetch_assoc();
-            $stmt3->close();
-            $summary['total_revenue'] = (float)($r3['revenue'] ?? 0);
-            $summary['sale_count'] = (int)($r3['cnt'] ?? 0);
-        }
+        if (!$stmt3) return $summary;
+        $stmt3->bind_param($types3, ...$params3);
+        $stmt3->execute();
+        $r3 = $stmt3->get_result()->fetch_assoc();
+        $stmt3->close();
+        $summary['total_revenue'] = (float)($r3['revenue'] ?? 0);
+        $summary['sale_count'] = (int)($r3['cnt'] ?? 0);
+        $summary['available'] = true;
         $summary['profit'] = $summary['total_revenue'] - $summary['total_expenses'];
     } catch (Throwable $e) {
         error_log('VAYUMA expense summary unavailable: ' . $e->getMessage());

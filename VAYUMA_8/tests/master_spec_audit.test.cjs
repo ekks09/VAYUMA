@@ -34,18 +34,14 @@ test('brand-new farmer (0 farms) gets the 0/4 setup state', () => {
   assert.ok(lib.includes("$push('location', false"), 'location step open');
 });
 
-test('Tier 0 header: EAT date + 44px Log Activity / List Produce / Add Farm', () => {
+test('Tier 0 header: localized EAT date + Staff Access', () => {
   const dash = read('farmer_dashboard.php');
-  assert.ok(dash.includes("$fdEatToday->format('D, d M Y')"), 'EAT date');
+  assert.ok(dash.includes('$fdEatDateLabel'), 'localized EAT date');
+  assert.ok(dash.includes("$fdEatToday->format('N')"), 'weekday formatted in EAT');
   assert.ok(dash.includes('fd-eat-date'), 'date element');
-  assert.ok(dash.includes('data-drawer="activity"'), 'log opens drawer');
-  assert.ok(dash.includes('fd-head-action'), 'header action class');
-  assert.ok(dash.includes("href=\"add_produce.php\""), 'list produce href');
-  const css = read('assets/css/farmer-dashboard.css');
-  assert.match(css, /\.fd-head-action \{ min-height: 44px/, '44px triggers');
-  const lang = read('includes/lang_dashboard.php');
-  assert.ok(lang.includes("'fd_head_log' => 'Log Activity'"), 'EN log');
-  assert.ok(lang.includes("'fd_head_list' => 'Tangaza Mazao Sokoni'"), 'SW list');
+  assert.doesNotMatch(read('assets/css/farmer-dashboard-redesign.css'), /\.fd-eat-date\s*\{[^}]*display:\s*none/, 'date stays visible');
+  assert.doesNotMatch(dash, /\$hideNonStaffTopbarEntry\s*=\s*true/, 'farmer header no longer suppresses Staff Access');
+  assert.match(read('includes/header_user_menu.php'), /class="vy-staff-entry" href="onboarding\.php"/, 'shared header shows Staff Access');
 });
 
 test('timeline upcoming sits collapsed under one toggle', () => {

@@ -3,9 +3,21 @@
 (function () {
   var doc = document;
 
-  function open(id) {
+  function open(id, options) {
     var d = doc.getElementById('vy-drawer-' + id);
     if (!d) return;
+    options = options || {};
+    if (id === 'money') {
+      var mode = options.moneyMode === 'sale' ? 'sale' : 'expense';
+      var modeInput = d.querySelector('input[name="entry_type"][value="' + mode + '"]');
+      if (modeInput) modeInput.checked = true;
+      var moneyCrop = doc.getElementById('vyMoneyCrop');
+      if (moneyCrop) moneyCrop.value = options.cropId ? String(options.cropId) : '';
+      moneyMode();
+    } else if (id === 'activity') {
+      var activityCrop = doc.getElementById('vyActCrop');
+      if (activityCrop) activityCrop.value = options.cropId ? String(options.cropId) : '';
+    }
     /* The trigger may live inside the dock Log sheet — close any open
        bottom sheet so it never stays layered over the drawer. */
     var sheets = doc.querySelectorAll('.m-sheet[open]');
@@ -36,7 +48,10 @@
     if (trigger) {
       if (!doc.getElementById('vy-drawer-' + trigger.getAttribute('data-drawer'))) return;
       e.preventDefault();
-      open(trigger.getAttribute('data-drawer'));
+      open(trigger.getAttribute('data-drawer'), {
+        moneyMode: trigger.getAttribute('data-money-mode'),
+        cropId: trigger.getAttribute('data-crop-id')
+      });
       return;
     }
     var closer = e.target.closest('[data-drawer-close]');
@@ -92,7 +107,7 @@
   function openAllowed(id) {
     if (DRAWERS.indexOf(String(id)) === -1) return false;
     if (!doc.getElementById('vy-drawer-' + id)) return false;
-    open(id);
+    open(id, { moneyMode: id === 'money' ? 'expense' : null });
     return true;
   }
   window.vayumaQuickDrawer = { open: openAllowed, close: close };

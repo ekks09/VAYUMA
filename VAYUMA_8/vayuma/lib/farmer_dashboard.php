@@ -851,21 +851,24 @@ function vayuma_fd_render_field_verdict(?array $wx, ?array $crop, ?string $stage
 }
 
 /**
- * Market & Cashflow Pulse (Row 5): three honest numbers — season
+ * Market & Cashflow Pulse (Row 5): three honest numbers — all-time farm
  * expenses, recorded sales, active listings — with links out to the
  * ledger and the marketplace. Null inputs render '—', never fake zeros.
  */
 function vayuma_fd_render_pulse(?array $summary, $listings, ?string $lang = null, string $extraHtml = ''): string
 {
     $h = 'vayuma_fd_h';
-    $known = is_array($summary);
-    $exp = $known ? (float)($summary['total_expenses'] ?? 0) : null;
-    $rev = $known ? (float)($summary['total_revenue'] ?? 0) : null;
+    $known = is_array($summary)
+        && (!array_key_exists('available', $summary) || !empty($summary['available']));
+    $exp = $known && isset($summary['total_expenses']) && is_numeric($summary['total_expenses'])
+        ? (float)$summary['total_expenses'] : null;
+    $rev = $known && isset($summary['total_revenue']) && is_numeric($summary['total_revenue'])
+        ? (float)$summary['total_revenue'] : null;
     $fmt = static fn($v): string => $v === null ? '—' : 'KES ' . number_format((float)$v, 0);
     $html = '<section class="vy-bento-card fd-pulse" id="fd-pulse" aria-labelledby="fd-pulse-title">'
         . '<header class="vy-card-header"><div><h2 class="vy-card-title" id="fd-pulse-title">' . $h(vayuma_fd_tr('fd_pulse_title', $lang)) . '</h2>'
         . '<p class="vy-card-sub">' . $h(vayuma_fd_tr('fd_pulse_sub', $lang)) . '</p></div></header>';
-    if ($known && $exp <= 0 && $rev <= 0 && (int)$listings <= 0) {
+    if ($known && $exp !== null && $rev !== null && $exp <= 0 && $rev <= 0 && (int)$listings <= 0) {
         $html .= '<p class="vy-card-copy">' . $h(vayuma_fd_tr('fd_pulse_empty', $lang)) . '</p>';
     }
     $netHtml = '';
@@ -890,21 +893,23 @@ function vayuma_fd_render_pulse(?array $summary, $listings, ?string $lang = null
 }
 
 /**
- * Market & Cashflow companion (Row 5): season expenses vs recorded sales
- * from lib/farm_expenses.php. Callers pass the summary array; zeros are
- * real totals, never placeholders.
+ * Market & Cashflow companion (Row 5): all-time farm expenses vs recorded
+ * sales from lib/farm_expenses.php. Unknown totals remain unavailable.
  */
 function vayuma_fd_render_cashflow(array $summary, ?string $lang = null): string
 {
     $h = 'vayuma_fd_h';
-    $fmt = static fn($v): string => 'KES ' . number_format((float)$v, 0);
-    $exp = (float)($summary['total_expenses'] ?? 0);
-    $rev = (float)($summary['total_revenue'] ?? 0);
-    $bal = (float)($summary['profit'] ?? ($rev - $exp));
+    $available = !array_key_exists('available', $summary) || !empty($summary['available']);
+    $fmt = static fn($v): string => $v === null ? '—' : 'KES ' . number_format((float)$v, 0);
+    $exp = $available && isset($summary['total_expenses']) && is_numeric($summary['total_expenses'])
+        ? (float)$summary['total_expenses'] : null;
+    $rev = $available && isset($summary['total_revenue']) && is_numeric($summary['total_revenue'])
+        ? (float)$summary['total_revenue'] : null;
+    $bal = $exp !== null && $rev !== null ? $rev - $exp : null;
     $html = '<section class="vy-bento-card vy-bento-col-5 fd-cash" id="fd-cashflow" aria-labelledby="fd-cash-title">'
         . '<header class="vy-card-header"><div><h2 class="vy-card-title" id="fd-cash-title">' . $h(vayuma_fd_tr('fd_cash_title', $lang)) . '</h2>'
         . '<p class="vy-card-sub">' . $h(vayuma_fd_tr('fd_cash_sub', $lang)) . '</p></div></header>';
-    if ($exp <= 0 && $rev <= 0) {
+    if ($exp !== null && $rev !== null && $exp <= 0 && $rev <= 0) {
         $html .= '<p class="vy-card-copy">' . $h(vayuma_fd_tr('fd_cash_empty', $lang)) . '</p>';
     }
     $html .= '<dl class="fd-cash__rows">'

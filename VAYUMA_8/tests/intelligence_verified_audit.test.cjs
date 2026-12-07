@@ -65,8 +65,8 @@ test('flagship header carries unread badge from the computed count', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.includes('vayuma_notifications_unread_count($conn, $userId)'), 'unread count computed server-side');
   assert.ok(dash.includes('href="notifications.php"'), 'header badge links to notification centre');
-  assert.ok(dash.includes('fd-nc-badge'), 'badge element rendered when unread');
-  assert.ok(dash.includes('vayuma_nc_bell_label'), 'accessible label from nc lib');
+  assert.ok(read('includes/notification_bell.php').includes('vy-bell__badge'), 'shared header badge rendered when unread');
+  assert.ok(read('includes/notification_bell.php').includes('vayuma_nc_bell_label'), 'accessible label from nc lib');
   assert.ok(read('assets/css/premium-craft.css').includes('.fd-nc-badge'), 'badge styled in craft layer');
   assert.ok(read('assets/js/notification-center.js').includes("credentials: 'same-origin'"), 'feed poll sends session cookie');
   assert.ok(read('api/notification_center.php').includes('vayuma_csrf_valid()'), 'endpoint CSRF-checked');

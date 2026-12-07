@@ -1,8 +1,8 @@
 <?php
 /** VAYUMA Phase 8 — Expense tracker page (+ Phase A recorded sales).
  *
- * Log input costs and sales income by farm/plot/crop; season profit is
- * recorded sales minus recorded expenses. Honest zeros until data exists.
+ * Log input costs and sales income by farm/plot/crop; farm cashflow is
+ * all recorded sales minus all recorded expenses. Honest zeros until data exists.
  * Farmer-only. CSRF + authenticated session on every POST.
  */
 
@@ -181,6 +181,7 @@ if ($selectedFarmId < 1 && count($farms) > 0) $selectedFarmId = (int)$farms[0]['
 $expenses = vayuma_expense_list($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
 $sales = vayuma_sale_list($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
 $summary = vayuma_expense_season_summary($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
+$summaryAvailable = !array_key_exists('available', $summary) || !empty($summary['available']);
 $farm = null;
 $crops = [];
 $plots = [];
@@ -194,19 +195,29 @@ if ($selectedFarmId > 0) {
             $stmt->close();
         }
     } catch (Throwable $e) { error_log('VAYUMA expense farm load unavailable: ' . $e->getMessage()); }
-    try {
-        $stmt = $conn->prepare('SELECT id, crop_name FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC LIMIT 30');
-        if ($stmt) {
-            $stmt->bind_param('i', $selectedFarmId);
-            $stmt->execute();
-            $res = $stmt->get_result();
-            while ($row = $res->fetch_assoc()) $crops[] = $row;
-            $stmt->close();
-        }
-    } catch (Throwable $e) { error_log('VAYUMA expense crop list unavailable: ' . $e->getMessage()); }
-    try {
-        $plots = vayuma_plot_list($conn, $selectedFarmId, $userId);
-    } catch (Throwable $e) { error_log('VAYUMA expense plot list unavailable: ' . $e->getMessage()); }
+    if ($farm) {
+        try {
+            $stmt = $conn->prepare('SELECT id, crop_name FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC');
+            if ($stmt) {
+                $stmt->bind_param('i', $selectedFarmId);
+                $stmt->execute();
+                $res = $stmt->get_result();
+                while ($row = $res->fetch_assoc()) $crops[] = $row;
+                $stmt->close();
+            }
+        } catch (Throwable $e) { error_log('VAYUMA expense crop list unavailable: ' . $e->getMessage()); }
+        try {
+            $plots = vayuma_plot_list($conn, $selectedFarmId, $userId);
+        } catch (Throwable $e) { error_log('VAYUMA expense plot list unavailable: ' . $e->getMessage()); }
+    }
+}
+$requestedCropId = (int)($_GET['crop'] ?? 0);
+$selectedCropId = 0;
+foreach ($crops as $cropOption) {
+    if ((int)($cropOption['id'] ?? 0) === $requestedCropId) {
+        $selectedCropId = $requestedCropId;
+        break;
+    }
 }
 
 $categoryLabels = [
@@ -255,27 +266,30 @@ $seasonUnits = vayuma_season_units();
         <?php if ($selectedFarmId > 0 && $farm): ?>
         <section class="ch-card">
             <h1><?= $h(t('expense_heading', 'Farm Expenses')) ?></h1>
-            <p class="ch-lead"><?= $h(t('expense_lead', 'Log input costs by farm, plot and crop. Track season-level profit vs cost.')) ?></p>
+            <p class="ch-lead"><?= $h(t('expense_lead', 'Log input costs and sales income by farm, plot and crop. Farm cashflow is all recorded sales minus all recorded expenses.')) ?></p>
 
-            <!-- Season summary -->
+            <!-- Farm ledger totals -->
+            <?php if (!$summaryAvailable): ?>
+            <p class="ch-lead" role="status"><?= $h(t('expense_summary_unavailable', 'Farm totals are temporarily unavailable. Your recorded transactions are unchanged.')) ?></p>
+            <?php endif; ?>
             <div class="vy-expense-summary">
                 <div class="vy-expense-summary__card">
                     <div>
                         <div class="vy-expense-summary__label"><?= $h(t('expense_total_expenses', 'Total expenses')) ?></div>
-                        <div class="vy-expense-summary__value tnum"><?= $h(t('expense_currency', 'KES')) ?> <?= number_format($summary['total_expenses'], 2) ?></div>
+                        <div class="vy-expense-summary__value tnum"><?= $summaryAvailable ? $h(t('expense_currency', 'KES')) . ' ' . number_format($summary['total_expenses'], 2) : '—' ?></div>
                     </div>
-                    <div class="vy-expense-summary__value vy-expense-summary__value--<?= $summary['profit'] >= 0 ? 'profit' : 'loss' ?>">
-                        <?= $h(t('expense_profit', 'Profit')) ?>: <?= $h(t('expense_currency', 'KES')) ?> <?= number_format(abs($summary['profit']), 2) ?>
+                    <div class="vy-expense-summary__value<?= $summaryAvailable ? ' vy-expense-summary__value--' . ($summary['profit'] >= 0 ? 'profit' : 'loss') : '' ?>">
+                        <?= $summaryAvailable ? $h(t('expense_profit', 'Profit')) . ': ' . $h(t('expense_currency', 'KES')) . ' ' . number_format(abs($summary['profit']), 2) : '—' ?>
                     </div>
                 </div>
                 <div class="vy-expense-summary__card">
                     <div>
                         <div class="vy-expense-summary__label"><?= $h(t('expense_revenue', 'Recorded sales')) ?></div>
-                        <div class="vy-expense-summary__value tnum"><?= $h(t('expense_currency', 'KES')) ?> <?= number_format($summary['total_revenue'], 2) ?></div>
+                        <div class="vy-expense-summary__value tnum"><?= $summaryAvailable ? $h(t('expense_currency', 'KES')) . ' ' . number_format($summary['total_revenue'], 2) : '—' ?></div>
                     </div>
                     <div>
                         <div class="vy-expense-summary__label"><?= $h(t('expense_count', 'Items logged')) ?></div>
-                        <div class="vy-expense-summary__value"><?= (int)$summary['expense_count'] ?></div>
+                        <div class="vy-expense-summary__value"><?= $summaryAvailable ? (int)$summary['expense_count'] : '—' ?></div>
                     </div>
                 </div>
             </div>
@@ -318,7 +332,7 @@ $seasonUnits = vayuma_season_units();
                             <select id="expenseCrop" name="crop_id">
                                 <option value=""><?= $h(t('expense_no_crop', 'None')) ?></option>
                                 <?php foreach ($crops as $c): ?>
-                                <option value="<?= (int)$c['id'] ?>"><?= $h($c['crop_name']) ?></option>
+                                <option value="<?= (int)$c['id'] ?>" <?= $selectedCropId === (int)$c['id'] ? 'selected' : '' ?>><?= $h($c['crop_name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -373,7 +387,7 @@ $seasonUnits = vayuma_season_units();
             <div class="vy-empty vy-empty--compact" role="status">
                 <span class="vy-empty--icon" aria-hidden="true">💰</span>
                 <h2 class="vy-empty--title"><?= $h(t('expense_no_expenses', 'No expenses yet')) ?></h2>
-                <p class="vy-empty--body"><?= $h(t('expense_no_expenses_body', 'Log your first input cost to track season-level profit vs cost.')) ?></p>
+                <p class="vy-empty--body"><?= $h(t('expense_no_expenses_body', 'Log your first input cost to start tracking recorded farm expenses and cashflow.')) ?></p>
             </div>
             <?php endif; ?>
 
@@ -386,11 +400,11 @@ $seasonUnits = vayuma_season_units();
                 <div class="vy-expense-summary__card">
                     <div>
                         <div class="vy-expense-summary__label"><?= $h(t('sale_total')) ?></div>
-                        <div class="vy-expense-summary__value"><?= $h(t('expense_currency')) ?> <?= number_format($summary['total_revenue'], 2) ?></div>
+                        <div class="vy-expense-summary__value"><?= $summaryAvailable ? $h(t('expense_currency')) . ' ' . number_format($summary['total_revenue'], 2) : '—' ?></div>
                     </div>
                     <div>
                         <div class="vy-expense-summary__label"><?= $h(t('sale_count')) ?></div>
-                        <div class="vy-expense-summary__value"><?= (int)($summary['sale_count'] ?? 0) ?></div>
+                        <div class="vy-expense-summary__value"><?= $summaryAvailable ? (int)($summary['sale_count'] ?? 0) : '—' ?></div>
                     </div>
                 </div>
             </div>
@@ -446,7 +460,7 @@ $seasonUnits = vayuma_season_units();
                             <select id="saleCrop" name="crop_id">
                                 <option value=""><?= $h(t('sale_no_crop')) ?></option>
                                 <?php foreach ($crops as $c): ?>
-                                <option value="<?= (int)$c['id'] ?>"><?= $h($c['crop_name']) ?></option>
+                                <option value="<?= (int)$c['id'] ?>" <?= $selectedCropId === (int)$c['id'] ? 'selected' : '' ?>><?= $h($c['crop_name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>

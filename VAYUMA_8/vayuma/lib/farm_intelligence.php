@@ -207,8 +207,16 @@ function vayuma_intel_weather_day(mysqli $conn, array $farm, string $date): arra
     }
     $source = (string)($weather['source'] ?? 'none');
     $days = is_array($weather['days'] ?? null) ? $weather['days'] : [];
-    $day = $days[$date] ?? ($days ? reset($days) : null);
-    $day = is_array($day) ? $day : [];
+    $day = $days[$date] ?? null;
+    if (!is_array($day)) {
+        foreach ($days as $candidate) {
+            if (is_array($candidate) && (string)($candidate['date'] ?? '') === $date) {
+                $day = $candidate;
+                break;
+            }
+        }
+    }
+    if (!is_array($day)) return $empty;
     $current = is_array($weather['current'] ?? null) ? $weather['current'] : [];
     $num = static function ($v): ?float {
         return is_numeric($v) ? (float)$v : null;
@@ -232,6 +240,9 @@ function vayuma_intel_weather_day(mysqli $conn, array $farm, string $date): arra
 function vayuma_intel_spray_verdict(array $wx, ?string $lang = null): array
 {
     $lang = vayuma_intel_lang($lang);
+    if (empty($wx['measured'])) {
+        return ['ok' => null, 'note' => vayuma_intel_tr('intel_spray_unknown', $lang)];
+    }
     $wind = $wx['wind'];
     $prob = $wx['rain_prob'];
     $mm = $wx['rain_mm'];
@@ -355,13 +366,13 @@ function vayuma_intel_build_todos(array $crops, array $wx, string $date, array $
             if ($cad === 'every_3_days' && (($doy + $entId) % 3) !== 0) continue;
             if ($cad === 'weekly' && (($doy + $entId) % 7) !== 0) continue;
             $gate = is_array($rule['wx'] ?? null) ? $rule['wx'] : [];
-            if (!empty($gate['require']) && !vayuma_intel_gates_met((array)$gate['require'], $wx)) continue;
+            if (!empty($gate['require']) && (empty($wx['measured']) || !vayuma_intel_gates_met((array)$gate['require'], $wx))) continue;
             $intent = vayuma_intel_rule_intent($rule);
             if ($intent !== null && in_array($entId . ':' . $intent, $covered, true)) continue;
 
             $priority = (int)($rule['pri'] ?? 50);
             $wxNote = null;
-            if (!empty($gate['boost']) && vayuma_intel_gates_met((array)$gate['boost'], $wx)) {
+            if (!empty($gate['boost']) && !empty($wx['measured']) && vayuma_intel_gates_met((array)$gate['boost'], $wx)) {
                 $priority = max(1, $priority - 15);
                 $wxNote = vayuma_intel_gate_note((array)$gate['boost'], $wx, $lang);
             }

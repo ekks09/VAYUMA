@@ -103,6 +103,8 @@ const PUBLIC_FILES = new Map([
   ['assets/js/avatar-uploader.js', 'javascript'],
   ['assets/js/post-media.js', 'javascript'],
   ['assets/css/community-media.css', 'text/css'],
+  ['assets/js/social-community.js', 'javascript'],
+  ['assets/css/community-social.css', 'text/css'],
   ['assets/css/storefront.css', 'text/css'],
   ['assets/css/premium-craft.css', 'text/css'],
   ['assets/css/farmer-dashboard.css', 'text/css'],

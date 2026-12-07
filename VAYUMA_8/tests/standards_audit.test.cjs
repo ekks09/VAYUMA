@@ -67,10 +67,11 @@ test('Standard 2: tap targets >= 44px on every new control', () => {
     assert.ok(m, `${sel} rule missing`);
     return m[1];
   };
-  for (const sel of ['.fd-zone-cash__list', '.fd-zone-task__ai', '.fd-zone-more__title', '.fd-zone-task__title']) {
+  for (const sel of ['.fd-zone-cash__list', '.fd-zone-cash__action', '.fd-zone-cash__icon-action',
+    '.fd-farm-progress__icon', '.fd-farm-progress__actions a',
+    '.fd-zone-task__ai', '.fd-zone-more__title', '.fd-zone-task__title']) {
     assert.match(block(sel), /min-height:\s*(44|48)px/, `${sel} must be >= 44px`);
   }
-  assert.match(block('.fd-zone-crop__btn'), /min-height:\s*48px/, 'primary CTA 48px');
   assert.match(css, /\.fd-bento-page \.va-btn--sm \{[^}]*min-height:\s*44px/, 'dashboard small buttons raised to 44px');
   assert.match(css, /\.m-nav > a[^}]*min-height:\s*44px/, 'dock links >= 44px');
   assert.match(css, /\.vy-drawer__close \{[^}]*min-height:\s*44px/, 'drawer close >= 44px');
@@ -89,7 +90,8 @@ test('Standard 2: dvh shells, safe-area clearance, no 360px overflow risks', () 
   for (const m of zoneCss.matchAll(/(?:^|[^-])width:\s*(\d+)px/g)) {
     assert.ok(Number(m[1]) <= 360, `fixed width ${m[1]}px overflows 360px viewport`);
   }
-  for (const m of zoneCss.matchAll(/min-width:\s*(\d+)px/g)) {
+  const declarations = zoneCss.replace(/@media\s*\(min-width:\s*\d+px\)/g, '');
+  for (const m of declarations.matchAll(/min-width:\s*(\d+)px/g)) {
     assert.ok(Number(m[1]) <= 360, `fixed min-width ${m[1]}px overflows 360px viewport`);
   }
 });
@@ -120,7 +122,7 @@ test('Standard 3: feature preservation manifest — AI, auth, forms intact', () 
 
 test('Standard 3b: zone data is computed BEFORE the markup that prints it', () => {
   const dash = read('farmer_dashboard.php');
-  assert.ok(dash.indexOf("$liveWxPayload = ['wx'") < dash.indexOf('class="fd-zone-wx"'),
+  assert.ok(dash.indexOf("$liveWxPayload = ['wx'") < dash.indexOf('class="fd-zone-wx'),
     'live weather fetched before the Zone 1 bar renders');
   assert.ok(dash.indexOf('$cashSummary = vayuma_expense_season_summary') < dash.indexOf('class="fd-zone-cash"'),
     'cash summary computed before the Zone 2 grid renders');

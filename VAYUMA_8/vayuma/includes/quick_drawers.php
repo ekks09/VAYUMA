@@ -102,6 +102,8 @@ function vayuma_quick_drawers_render(array $ctx): string
         . '<div class="vy-drawer__radios" role="radiogroup" aria-label="' . $h($t('Type', 'Aina')) . '">'
         . '<label><input type="radio" name="entry_type" value="expense" checked> ' . $h($t('Expense', 'Gharama')) . '</label>'
         . '<label><input type="radio" name="entry_type" value="sale"> ' . $h($t('Sale', 'Mauzo')) . '</label></div></div>'
+        . ($cropOptions !== '' ? '<div class="vy-drawer__field"><label for="vyMoneyCrop">' . $h($t('Crop or enterprise (optional)', 'Zao au mradi (hiari)')) . '</label>'
+            . '<select id="vyMoneyCrop" name="crop_id"><option value="">' . $h($t('Whole farm', 'Shamba zima')) . '</option>' . $cropOptions . '</select></div>' : '')
         . '<div class="vy-drawer__field"><label for="vyMoneyName">' . $h($t('Name', 'Jina')) . ' *</label>'
         . '<input id="vyMoneyName" name="expense_name" type="text" maxlength="120" required placeholder="' . $h($t('e.g. DAP fertiliser', 'mf. Mbolea ya DAP')) . '"></div>'
         . '<div class="vy-drawer__row"><div class="vy-drawer__field"><label for="vyMoneyCat">' . $h($t('Category', 'Kundi')) . ' *</label>'

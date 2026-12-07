@@ -105,6 +105,8 @@ test('language persistence: cookie + localStorage + users.preferred_lang endpoin
   const js = read('assets/js/vayuma-language.js');
   assert.ok(js.includes("localStorage.setItem('vayuma_lang'"), 'localStorage mirror');
   assert.ok(js.includes('api/preference.php'), 'DB write fired on toggle');
+  assert.ok(js.includes("'Farm Expenses':'Gharama za Shamba'"), 'updated farm-expense label is translated');
+  assert.ok(lang.includes('vayuma-language.js?v=language-4'), 'updated translation asset is cache-busted');
   const pref = read('api/preference.php');
   assert.ok(pref.includes('UPDATE users SET preferred_lang'), 'endpoint persists');
   assert.ok(pref.includes('vayuma_csrf_valid'), 'endpoint is CSRF-checked');
@@ -143,7 +145,7 @@ test('flagship strings EN/SW parity for new keys', () => {
   }
   assert.ok(lang.includes('Kazi za Leo Shambani'), 'SW Action Hub title');
   assert.ok(lang.includes('Tangaza Mazao Sokoni'), 'SW List Produce');
-  assert.ok(lang.includes('Gharama za Msimu'), 'SW Season Expenses');
+  assert.ok(lang.includes('Gharama za Shamba'), 'SW farm expense totals are labeled accurately');
   assert.ok(lang.includes('Mauzo Yaliyorekodiwa'), 'SW Recorded Sales');
 });
 

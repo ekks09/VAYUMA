@@ -8,7 +8,7 @@
 --
 -- Adds:
 --   1. 'suspended' subscription status (admin-imposed, inaccessible).
---   2. subscription_plans.trial_days (admin-configurable; paid plans only).
+--   2. subscription_plans.trial_days (fixed 30 days for paid plans; 0 otherwise).
 --   3. subscription_plan_price_history   — price changes never rewrite history.
 --   4. subscription_provider_events      — callback/webhook replay protection
 --                                          (M-Pesa + future providers; Paystack

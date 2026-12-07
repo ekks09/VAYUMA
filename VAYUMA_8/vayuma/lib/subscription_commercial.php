@@ -58,14 +58,13 @@ function vayuma_price_history_record($conn, int $planId, $oldAmount, $newAmount,
  * Trial eligibility — PAID category accounts only (approved business rule).
  * Pure function: usable without a database connection in tests.
  *   - The account's plan must be type 'paid'.
- *   - The plan must have trial_days > 0 (admin-configurable; default 30).
+ *   - Every paid plan receives one fixed 30-day trial.
  *   - The account must not have used a trial before (flag survives role changes).
  *   - The account must not hold an active paid period right now.
  */
 function vayuma_trial_claimable(?array $subscription): bool {
     if (!$subscription) return false;
     if (($subscription['plan_type'] ?? '') !== 'paid') return false;
-    if ((int)($subscription['trial_days'] ?? 0) <= 0) return false;
     if (!empty($subscription['has_used_trial'])) return false;
     if (!empty($subscription['expires_at']) && strtotime((string)$subscription['expires_at']) > time()) return false;
     if (($subscription['status'] ?? '') === 'trialing') return false;
@@ -75,8 +74,7 @@ function vayuma_trial_claimable(?array $subscription): bool {
 /** Trial length for a plan row (paid plans only; others never offer trials). */
 function vayuma_trial_days_for_plan(?array $plan): int {
     if (!$plan || ($plan['plan_type'] ?? '') !== 'paid') return 0;
-    $days = (int)($plan['trial_days'] ?? 0);
-    return $days > 0 ? min($days, 90) : 0;
+    return 30;
 }
 
 /**

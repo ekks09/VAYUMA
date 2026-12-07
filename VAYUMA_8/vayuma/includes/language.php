@@ -186,7 +186,7 @@ $translations['en'] += [
 $translations['en'] += [
  'expense_title' => 'Expense Tracker',
  'expense_heading' => 'Farm Expenses',
- 'expense_lead' => 'Log input costs and sales income by farm, plot and crop. Season profit is recorded sales minus expenses.',
+        'expense_lead' => 'Log input costs and sales income by farm, plot and crop. Farm cashflow is all recorded sales minus all recorded expenses.',
  'expense_select_farm' => 'Select a farm to log expenses and sales.',
  'expense_select_farm_label' => 'Select your farm',
  'expense_add' => 'Add expense',
@@ -208,13 +208,14 @@ $translations['en'] += [
  'expense_revenue' => 'Recorded sales',
  'expense_profit' => 'Profit',
  'expense_count' => 'Items logged',
+        'expense_summary_unavailable' => 'Farm totals are temporarily unavailable. Your recorded transactions are unchanged.',
  'expense_no_expenses' => 'No expenses yet',
- 'expense_no_expenses_body' => 'Log your first input cost to track season-level profit vs cost.',
+        'expense_no_expenses_body' => 'Log your first input cost to start tracking recorded farm expenses and cashflow.',
  'expense_delete' => 'Delete',
  'expense_delete_confirm' => 'Delete this expense?',
  'sale_title' => 'Recorded Sales',
  'sale_heading' => 'Sales & Income',
- 'sale_lead' => 'Record cash you have received, per sale. Sales feed your season profit on the dashboard.',
+ 'sale_lead' => 'Record cash received for each sale. Sales appear in the all-time farm cashflow summary.',
  'sale_add' => 'Add sale',
  'sale_name' => 'Sale name',
  'sale_name_placeholder' => 'e.g. Maize to NCPB',
@@ -236,7 +237,7 @@ $translations['en'] += [
  'sale_total' => 'Total sales',
  'sale_count' => 'Sales logged',
  'sale_no_sales' => 'No sales yet',
- 'sale_no_sales_body' => 'Record your first sale so your season profit reflects real income.',
+ 'sale_no_sales_body' => 'Record your first sale so your farm cashflow reflects real income.',
  'sale_delete' => 'Delete',
  'sale_delete_confirm' => 'Delete this sale?',
 ];
@@ -696,7 +697,7 @@ $translations['sw'] += [
  	/* Expense tracker (Phase 8). */
  	'expense_title' => 'Expense Tracker',
  	'expense_heading' => 'Farm Expenses',
- 	'expense_lead' => 'Log input costs and sales income by farm, plot and crop. Season profit is recorded sales minus expenses.',
+        'expense_lead' => 'Log input costs and sales income by farm, plot and crop. Farm cashflow is all recorded sales minus all recorded expenses.',
  	'expense_select_farm' => 'Select a farm to log expenses and sales.',
  	'expense_select_farm_label' => 'Select your farm',
  	'expense_add' => 'Add expense',
@@ -718,15 +719,16 @@ $translations['sw'] += [
  	'expense_revenue' => 'Recorded sales',
  	'expense_profit' => 'Profit',
  	'expense_count' => 'Items logged',
+        'expense_summary_unavailable' => 'Farm totals are temporarily unavailable. Your recorded transactions are unchanged.',
  	'expense_no_expenses' => 'No expenses yet',
- 	'expense_no_expenses_body' => 'Log your first input cost to track season-level profit vs cost.',
+        'expense_no_expenses_body' => 'Log your first input cost to start tracking recorded farm expenses and cashflow.',
  	'expense_delete' => 'Delete',
  	'expense_delete_confirm' => 'Delete this expense?',
 
  /* Recorded sales (Phase A). English until a full translation lands. */
  'sale_title' => 'Recorded Sales',
  'sale_heading' => 'Sales & Income',
- 'sale_lead' => 'Record cash you have received, per sale. Sales feed your season profit on the dashboard.',
+ 'sale_lead' => 'Record cash received for each sale. Sales appear in the all-time farm cashflow summary.',
  'sale_add' => 'Add sale',
  'sale_name' => 'Sale name',
  'sale_name_placeholder' => 'e.g. Maize to NCPB',
@@ -748,7 +750,7 @@ $translations['sw'] += [
  'sale_total' => 'Total sales',
  'sale_count' => 'Sales logged',
  'sale_no_sales' => 'No sales yet',
- 'sale_no_sales_body' => 'Record your first sale so your season profit reflects real income.',
+ 'sale_no_sales_body' => 'Record your first sale so your farm cashflow reflects real income.',
  'sale_delete' => 'Delete',
  'sale_delete_confirm' => 'Delete this sale?',
 
@@ -1050,7 +1052,7 @@ function vayuma_language_selector(bool $compact = false): void {
     .va-language-selector--compact a:focus-visible { outline: 3px solid var(--accent-primary, #10B981); outline-offset: 2px; }
     .va-language-selector--compact + .va-topbar--user { margin-left: 8px; }
     </style>
-        <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-3" defer></script><?php endif;
+        <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-4" defer></script><?php endif;
         return;
     }
     $printAssets = !$assetsPrinted;
@@ -1106,6 +1108,6 @@ function vayuma_language_selector(bool $compact = false): void {
         <a href="<?= htmlspecialchars(vayuma_language_url('en'), ENT_QUOTES, 'UTF-8') ?>" lang="en" hreflang="en" class="<?= $current_language === 'en' ? 'active' : '' ?>"<?= $current_language === 'en' ? ' aria-current="true"' : '' ?>>English</a>
         <a href="<?= htmlspecialchars(vayuma_language_url('sw'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" class="<?= $current_language === 'sw' ? 'active' : '' ?>"<?= $current_language === 'sw' ? ' aria-current="true"' : '' ?>>Kiswahili</a>
     </nav>
-    <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-3" defer></script><?php endif; ?>
+    <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-4" defer></script><?php endif; ?>
     <?php
 }

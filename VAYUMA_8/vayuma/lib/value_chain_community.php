@@ -171,6 +171,8 @@ if (!function_exists('vayuma_vc_feed')) {
         $role = strtolower(trim((string)($opts['role'] ?? '')));
         if ($role !== '' && !in_array($role, vayuma_role_keys(), true)) $role = '';
         $circleIds = array_values(array_filter(array_map('intval', (array)($opts['circle_ids'] ?? []))));
+        $circleId = max(0, (int)($opts['circle_id'] ?? 0));
+        $search = trim(mb_substr((string)($opts['search'] ?? ''), 0, 100));
 
         $where = [];
         $types = '';
@@ -197,6 +199,13 @@ if (!function_exists('vayuma_vc_feed')) {
         }
         if ($category !== '') { $where[] = 'p.category = ?'; $types .= 's'; $params[] = $category; }
         if ($role !== '') { $where[] = 'LOWER(COALESCE(u.role, \'farmer\')) = ?'; $types .= 's'; $params[] = $role; }
+        if ($circleId > 0) { $where[] = 'p.circle_id = ?'; $types .= 'i'; $params[] = $circleId; }
+        if ($search !== '') {
+            $where[] = '(LOCATE(?, p.title) > 0 OR LOCATE(?, p.body) > 0)';
+            $types .= 'ss';
+            $params[] = $search;
+            $params[] = $search;
+        }
         $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 
         $selectFull = "SELECT p.id, p.circle_id, p.user_id, p.kind, p.category, p.visibility, p.title, p.body,
@@ -237,6 +246,198 @@ if (!function_exists('vayuma_vc_feed')) {
             }
         }
         return [];
+    }
+}
+
+/** Presence lookup is limited to the member ids already visible to the viewer. */
+if (!function_exists('vayuma_vc_presence_for_users')) {
+    function vayuma_vc_presence_for_users(mysqli $conn, array $userIds): ?array
+    {
+        $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds), static fn($id) => $id > 0)));
+        if (!$userIds) return [];
+        try {
+            $stmt = $conn->prepare(
+                'SELECT user_id, TIMESTAMPDIFF(MINUTE, last_active_at, UTC_TIMESTAMP()) AS minutes_since
+                 FROM community_presence
+                 WHERE is_visible = 1 AND last_active_at IS NOT NULL
+                   AND last_active_at >= UTC_TIMESTAMP() - INTERVAL 1 DAY
+                   AND user_id IN (' . implode(',', array_fill(0, count($userIds), '?')) . ')'
+            );
+            if (!$stmt) return null;
+            $stmt->bind_param(str_repeat('i', count($userIds)), ...$userIds);
+            $stmt->execute();
+            $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC) ?: [];
+            $stmt->close();
+            $presence = [];
+            foreach ($rows as $row) {
+                $minutes = max(0, (int)($row['minutes_since'] ?? 0));
+                $presence[(int)$row['user_id']] = $minutes <= 3 ? 'online' : ($minutes <= 30 ? 'recent' : 'away');
+            }
+            return $presence;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+}
+
+/** Whether the signed-in user has chosen to share active status. */
+if (!function_exists('vayuma_vc_presence_opted_in')) {
+    function vayuma_vc_presence_opted_in(mysqli $conn, int $userId): ?bool
+    {
+        if ($userId < 1) return false;
+        try {
+            $stmt = $conn->prepare('SELECT is_visible FROM community_presence WHERE user_id = ? LIMIT 1');
+            if (!$stmt) return null;
+            $stmt->bind_param('i', $userId);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            return is_array($row) && (int)($row['is_visible'] ?? 0) === 1;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+}
+
+/** Update the viewer's own presence, respecting their explicit sharing choice. */
+if (!function_exists('vayuma_vc_presence_touch')) {
+    function vayuma_vc_presence_touch(mysqli $conn, int $userId, bool $visible): bool
+    {
+        if ($userId < 1) return false;
+        try {
+            $stmt = $conn->prepare(
+                'INSERT INTO community_presence (user_id, last_active_at, is_visible)
+                 VALUES (?, IF(? = 1, UTC_TIMESTAMP(), NULL), ?)
+                 ON DUPLICATE KEY UPDATE
+                   last_active_at = IF(VALUES(is_visible) = 1, UTC_TIMESTAMP(), NULL),
+                   is_visible = VALUES(is_visible)'
+            );
+            if (!$stmt) return false;
+            $visibleInt = $visible ? 1 : 0;
+            $stmt->bind_param('iii', $userId, $visibleInt, $visibleInt);
+            $ok = (bool)$stmt->execute();
+            $stmt->close();
+            return $ok;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+}
+
+/** Match reaction access to the feed's local, all-counties, or following scope. */
+if (!function_exists('vayuma_vc_can_view_post')) {
+    function vayuma_vc_can_view_post(mysqli $conn, int $userId, int $postId, string $scope = 'local'): bool
+    {
+        if ($userId < 1 || $postId < 1) return false;
+        if (!in_array($scope, ['local', 'all', 'following'], true)) $scope = 'local';
+        try {
+            $stmt = $conn->prepare(
+                'SELECT p.user_id, p.visibility, c.county_name,
+                        EXISTS(SELECT 1 FROM farmer_circle_members m WHERE m.circle_id = p.circle_id AND m.user_id = ?) AS is_member,
+                        EXISTS(SELECT 1 FROM community_connections cc WHERE cc.follower_id = ? AND cc.following_id = p.user_id) AS is_following,
+                        COALESCE(NULLIF(sp.county, \'\'),
+                          (SELECT fl.county_name FROM farms f
+                           INNER JOIN farm_locations fl ON fl.farm_id = f.id
+                           WHERE f.user_id = ? ORDER BY f.id DESC LIMIT 1)) AS viewer_county
+                 FROM farmer_circle_posts p
+                 INNER JOIN farmer_circles c ON c.id = p.circle_id
+                 LEFT JOIN stakeholder_profiles sp ON sp.user_id = ?
+                 WHERE p.id = ? LIMIT 1'
+            );
+            if (!$stmt) return false;
+            $stmt->bind_param('iiiii', $userId, $userId, $userId, $userId, $postId);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if (!is_array($row)) return false;
+            if ($scope === 'all') return true;
+            if ($scope === 'following') {
+                return (int)$row['user_id'] === $userId || (int)($row['is_following'] ?? 0) === 1;
+            }
+            if ((string)($row['visibility'] ?? '') === 'nationwide' || (int)($row['is_member'] ?? 0) === 1) return true;
+            $circleCounty = trim((string)($row['county_name'] ?? ''));
+            $viewerCounty = trim((string)($row['viewer_county'] ?? ''));
+            return $circleCounty !== '' && $viewerCounty !== '' && strcasecmp($circleCounty, $viewerCounty) === 0;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+}
+
+/** Aggregated reactions and the viewer's state, keyed by post and reaction type. */
+if (!function_exists('vayuma_vc_reactions_for_posts')) {
+    function vayuma_vc_reactions_for_posts(mysqli $conn, array $postIds, int $viewerId = 0): ?array
+    {
+        $postIds = array_values(array_unique(array_filter(array_map('intval', $postIds), static fn($id) => $id > 0)));
+        if (!$postIds) return [];
+        $types = ['like', 'support', 'insightful'];
+        $summary = [];
+        foreach ($postIds as $postId) {
+            foreach ($types as $type) $summary[$postId][$type] = ['count' => 0, 'active' => false];
+        }
+        try {
+            $stmt = $conn->prepare(
+                'SELECT post_id, reaction_type, COUNT(*) AS reaction_count,
+                        MAX(user_id = ?) AS viewer_active
+                 FROM community_post_reactions
+                 WHERE post_id IN (' . implode(',', array_fill(0, count($postIds), '?')) . ')
+                 GROUP BY post_id, reaction_type'
+            );
+            if (!$stmt) return null;
+            $params = array_merge([$viewerId], $postIds);
+            $stmt->bind_param('i' . str_repeat('i', count($postIds)), ...$params);
+            $stmt->execute();
+            $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC) ?: [];
+            $stmt->close();
+            foreach ($rows as $row) {
+                $postId = (int)$row['post_id'];
+                $type = (string)$row['reaction_type'];
+                if (!isset($summary[$postId][$type])) continue;
+                $summary[$postId][$type] = [
+                    'count' => (int)$row['reaction_count'],
+                    'active' => (int)$row['viewer_active'] === 1,
+                ];
+            }
+            return $summary;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+}
+
+/** Set a reaction to the requested state (safe to retry); returns its count or null on failure. */
+if (!function_exists('vayuma_vc_set_reaction')) {
+    function vayuma_vc_set_reaction(mysqli $conn, int $userId, int $postId, string $reactionType, bool $active, string $scope = 'local'): ?int
+    {
+        if (!in_array($reactionType, ['like', 'support', 'insightful'], true)
+            || !vayuma_vc_can_view_post($conn, $userId, $postId, $scope)) return null;
+        try {
+            if ($active) {
+                $stmt = $conn->prepare(
+                    'INSERT IGNORE INTO community_post_reactions (post_id, user_id, reaction_type) VALUES (?, ?, ?)'
+                );
+            } else {
+                $stmt = $conn->prepare(
+                    'DELETE FROM community_post_reactions WHERE post_id = ? AND user_id = ? AND reaction_type = ?'
+                );
+            }
+            if (!$stmt) return null;
+            $stmt->bind_param('iis', $postId, $userId, $reactionType);
+            $ok = (bool)$stmt->execute();
+            $stmt->close();
+            if (!$ok) return null;
+            $count = $conn->prepare(
+                'SELECT COUNT(*) AS n FROM community_post_reactions WHERE post_id = ? AND reaction_type = ?'
+            );
+            if (!$count) return null;
+            $count->bind_param('is', $postId, $reactionType);
+            $count->execute();
+            $result = $count->get_result()->fetch_assoc();
+            $count->close();
+            return (int)($result['n'] ?? 0);
+        } catch (Throwable $e) {
+            return null;
+        }
     }
 }
 
@@ -565,7 +766,11 @@ if (!function_exists('vayuma_vc_render_member_card')) {
         $html = '<article class="vc-member" data-vc-member="' . $uid . '">'
             . '<div class="vc-member__head">' . vayuma_media_avatar_html($uid, $m['avatar_url'] ?? null, $name, $viewerId, 'vc-member__avatar')
             . '<div class="vc-member__id"><strong class="vc-member__name">'
-            . ($uid > 0 ? '<a href="profile.php?id=' . $uid . '">' . $h($name) . '</a>' : $h($name)) . '</strong>'
+            . ($uid > 0 ? '<a href="profile.php?id=' . $uid . '" data-vc-profile-trigger data-profile-name="' . $h($name)
+                . '" data-profile-role="' . $h(vayuma_role_label($roleKey, $lang))
+                . '" data-profile-bio="' . $h($bio)
+                . '" data-profile-location="' . $h(implode(' · ', $placeBits))
+                . '" data-profile-posts="' . (int)($m['posts_count'] ?? 0) . '">' . $h($name) . '</a>' : $h($name)) . '</strong>'
             . '<span class="vc-member__badges">' . vayuma_vc_render_role_pill($roleKey, $lang)
             . '<span class="vc-verif-pill' . ($verified ? ' is-verified' : '') . '">' . $h($verifLabel) . '</span>'
             . ($gpsVerified ? '<span class="vc-verif-pill is-verified">' . $h(vayuma_vc_tr('fd_vc_gps_verified', $lang)) . '</span>' : '')

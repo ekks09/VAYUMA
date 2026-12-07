@@ -153,10 +153,11 @@ test('6. Subscription & 1-Month Free Trial Onboarding (`subscribe.php`) + CLI Re
   assert.match(sub, /action="claim_trial\.php"/);
   assert.match(sub, /vayuma_csrf_field\(\)/);
   assert.match(sub, /Subscribe Now — KES/);
-  assert.match(sub, /M-Pesa STK &amp; Paybill/);
-  assert.match(sub, /Airtel Money/);
-  assert.match(sub, /Visa \/ Mastercard/);
-  assert.match(sub, /data-vs-cycle="seasonal"/);
+  assert.match(sub, /M-Pesa · Temporarily unavailable/);
+  assert.match(sub, /Other methods · Planned/);
+  assert.match(sub, /Institutional invoices · Planned/);
+  assert.match(sub, /\$plan\['monthly_price'\] \?\? \$subscription\['monthly_price'\]/);
+  assert.doesNotMatch(sub, /299\.00|Airtel Money|Visa \/ Mastercard|data-vs-cycle="seasonal"/);
 
   // Subtle topbar pill during active trial
   assert.match(headerMenu, /vy-nav-trial-pill/);

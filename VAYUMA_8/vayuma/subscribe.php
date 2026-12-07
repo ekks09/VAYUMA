@@ -76,12 +76,18 @@ try {
     $subscriptionError = 'Subscription plan details are temporarily unavailable. Please retry in a moment.';
 }
 
-$monthlyAmount = (float)($plan['monthly_price'] ?? ($subscription['monthly_price'] ?? 299.00));
-// Seasonal (4-month Kenya cropping season) exact fee: 4 months with 10% seasonal savings
-$seasonalAmount = round($monthlyAmount * 4 * 0.90, 2);
-
-$kesMonthlyFormatted = number_format($monthlyAmount, 2);
-$kesSeasonalFormatted = number_format($seasonalAmount, 2);
+$priceCandidate = $plan['monthly_price'] ?? $subscription['monthly_price'] ?? null;
+$monthlyAmount = is_numeric($priceCandidate) && (float)$priceCandidate > 0
+    ? (float)$priceCandidate
+    : null;
+$planReady = $plan !== null && (($plan['plan_type'] ?? '') !== 'paid' || $monthlyAmount !== null);
+$kesMonthlyFormatted = $monthlyAmount !== null ? number_format($monthlyAmount, 2) : '';
+if (!$planReady && $plan !== null) {
+    $trialClaimable = false;
+    if ($subscriptionError === '') {
+        $subscriptionError = 'This paid plan has no valid price configured. Please contact VAYUMA support.';
+    }
+}
 
 $projectedBillingDate = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))
     ->modify('+' . $trialDays . ' days')
@@ -158,38 +164,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
         Real-time Open-Meteo agronomic weather, smart recurring crop calendars, weather-linked spray advisories, and direct marketplace trade — priced clearly in Kenya Shillings.
       </p>
 
-      <!-- Monthly vs Seasonal Billing Cycle Switch -->
-      <div class="vs-cycle-switch" role="tablist" aria-label="Billing cycle">
-        <button
-          type="button"
-          role="tab"
-          class="vs-cycle-btn is-active"
-          aria-selected="true"
-          data-vs-cycle="monthly"
-          data-vs-price="<?= h($kesMonthlyFormatted) ?>"
-          data-vs-period="/ month"
-          data-vs-note="Billed every 30 days in Kenya Shillings. Cancel anytime."
-        >
-          Monthly
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="vs-cycle-btn"
-          aria-selected="false"
-          data-vs-cycle="seasonal"
-          data-vs-price="<?= h($kesSeasonalFormatted) ?>"
-          data-vs-period="/ 4-mo season"
-          data-vs-note="Covers a full 4-month cropping season (10% seasonal savings). Cancel anytime."
-        >
-          Seasonal <span class="vs-cycle-save">Save 10%</span>
-        </button>
-      </div>
     </header>
 
-    <?php if ($plan === null): ?>
+    <?php if (!$planReady): ?>
       <section class="vs-card">
-        <p style="margin:0;color:var(--sub-muted);">No subscription plan is configured for your account category yet. Please visit <a href="help_support.php" style="color:var(--sub-lime);">Help &amp; Support</a>.</p>
+        <p style="margin:0;color:var(--sub-muted);">A valid subscription plan is not configured for your account category yet. Please visit <a href="help_support.php" style="color:var(--sub-lime);">Help &amp; Support</a>.</p>
       </section>
     <?php elseif (($plan['plan_type'] ?? '') === 'free'): ?>
       <section class="vs-card vs-card--featured">
@@ -225,9 +204,9 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="vs-price-row">
           <span class="vs-price-currency">KES</span>
           <span class="vs-price-amount" id="vsPriceAmount"><?= h($kesMonthlyFormatted) ?></span>
-          <span class="vs-price-period" id="vsPricePeriod">/ month</span>
+          <span class="vs-price-period">/ month</span>
         </div>
-        <p class="vs-price-caption" id="vsPriceNote">Billed every 30 days in Kenya Shillings. Cancel anytime.</p>
+        <p class="vs-price-caption">Billed monthly in Kenya Shillings. Longer billing periods can be added from Admin Subscription &amp; Pricing.</p>
 
         <ul class="vs-features" aria-label="Included capabilities">
           <?php foreach ($planFeatures as $feat): ?>
@@ -346,31 +325,31 @@ require_once __DIR__ . '/includes/ui_simple.php';
               </form>
             <?php else: ?>
               <a class="vs-cta-btn" href="subscription.php#subscription-details" id="vsSubscribeNowBtn">
-                Subscribe Now — KES <?= h($kesMonthlyFormatted) ?>/mo
+                View plan &amp; payment status — KES <?= h($kesMonthlyFormatted) ?>/mo
               </a>
             <?php endif; ?>
           </div>
         <?php endif; ?>
 
-        <!-- ==================== 4. TRUST SIGNALS & PAYMENT BADGES ==================== -->
+        <!-- ==================== 4. PAYMENT AVAILABILITY ==================== -->
         <div class="vs-trust-strip">
-          <div class="vs-pay-badges" aria-label="Supported Kenyan and international payment methods">
+          <div class="vs-pay-badges" aria-label="Payment availability">
             <span class="vs-pay-badge vs-pay-badge--mpesa">
               <i data-lucide="smartphone" width="14" height="14" aria-hidden="true"></i>
-              <span>M-Pesa STK &amp; Paybill</span>
+              <span>M-Pesa · Temporarily unavailable</span>
             </span>
             <span class="vs-pay-badge vs-pay-badge--airtel">
               <i data-lucide="wallet" width="14" height="14" aria-hidden="true"></i>
-              <span>Airtel Money</span>
+              <span>Other methods · Planned</span>
             </span>
             <span class="vs-pay-badge vs-pay-badge--card">
               <i data-lucide="credit-card" width="14" height="14" aria-hidden="true"></i>
-              <span>Visa / Mastercard</span>
+              <span>Institutional invoices · Planned</span>
             </span>
           </div>
           <span style="font-size:0.78rem;color:var(--sub-muted);">
             <i data-lucide="lock" width="13" height="13" style="vertical-align:-2px;" aria-hidden="true"></i>
-            256-bit TLS · Instant receipts
+            Access follows confirmed payment · Receipts in Billing
           </span>
         </div>
       </section>
@@ -394,7 +373,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </details>
         <details class="vs-faq-item">
           <summary>Which payment methods are supported in Kenya?</summary>
-          <p>VAYUMA's billing engine supports Safaricom M-Pesa (STK Push &amp; Paybill reference), Airtel Money, and Visa/Mastercard via Paystack, with downloadable receipts on your Billing page.</p>
+          <p>M-Pesa payment is temporarily unavailable while VAYUMA completes payment reconciliation checks. Other payment methods and institutional invoices are planned. Access is activated only after a payment is confirmed; confirmed payments appear in Billing with a receipt.</p>
         </details>
       </div>
     </section>
@@ -407,30 +386,6 @@ require_once __DIR__ . '/includes/ui_simple.php';
   if (window.lucide && typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
   }
-  var btns = document.querySelectorAll('[data-vs-cycle]');
-  var amountEl = document.getElementById('vsPriceAmount');
-  var periodEl = document.getElementById('vsPricePeriod');
-  var noteEl = document.getElementById('vsPriceNote');
-  var subNowBtn = document.getElementById('vsSubscribeNowBtn');
-
-  btns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      btns.forEach(function (b) {
-        b.classList.toggle('is-active', b === btn);
-        b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
-      });
-      var price = btn.getAttribute('data-vs-price') || '';
-      var period = btn.getAttribute('data-vs-period') || '';
-      var note = btn.getAttribute('data-vs-note') || '';
-      if (amountEl) amountEl.textContent = price;
-      if (periodEl) periodEl.textContent = period;
-      if (noteEl) noteEl.textContent = note;
-      if (subNowBtn) {
-        var suffix = btn.getAttribute('data-vs-cycle') === 'seasonal' ? '/season' : '/mo';
-        subNowBtn.textContent = 'Subscribe Now — KES ' + price + suffix;
-      }
-    });
-  });
 })();
 </script>
 
