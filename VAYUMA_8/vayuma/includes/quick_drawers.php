@@ -22,7 +22,7 @@ function vayuma_quick_drawers_render(array $ctx): string
     $sw = !empty($ctx['sw']);
     $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     $csrf = function_exists('vayuma_csrf_field') ? vayuma_csrf_field() : '';
-    $t = static fn(string $en, string $swText) use ($sw): string => $sw ? $swText : $en;
+    $t = static fn(string $en, string $swText): string => $sw ? $swText : $en;
 
     $shell = static function (string $id, string $title, string $body, string $closeLabel) use ($h): string {
         return '<div class="vy-drawer" id="vy-drawer-' . $id . '" role="dialog" aria-modal="true" aria-labelledby="vy-drawer-' . $id . '-t" hidden>'
@@ -184,6 +184,34 @@ function vayuma_quick_drawers_render(array $ctx): string
         . '<button type="submit" class="va-btn va-btn--primary">' . $h($t('Save scouting log', 'Hifadhi ukaguzi')) . '</button></form>'
         . $fallback('crop_health.php#ch-scout', $t('Full scouting form (plots, photos)', 'Fomu kamili (vitalu, picha)'));
 
+    /* 6. Log livestock output -> livestock_daily_logs (dashboard handler). */
+    $livestockOptions = '';
+    foreach ($crops as $c) {
+        $cid = (int)($c['id'] ?? 0);
+        $cname = trim((string)($c['crop_name'] ?? ''));
+        $ccat = strtolower(trim((string)($c['crop_category'] ?? '')));
+        if ($cid < 1 || $cname === '') continue;
+        if (!preg_match('/livestock|poultry|dairy|cattle|goat|sheep|pig|rabbit/', $ccat)) continue;
+        $livestockOptions .= '<option value="' . $cid . '">' . $h($cname) . '</option>';
+    }
+    $livestock = '<form data-field-action="log_livestock" method="post" action="farmer_dashboard.php" class="vy-drawer__form">'
+        . $csrf
+        . '<input type="hidden" name="fd_action" value="log_livestock">'
+        . '<input type="hidden" name="farm_id" value="' . $farmId . '">'
+        . '<div class="vy-drawer__field"><label for="vyLivestockDate">' . $h($t('Date', 'Tarehe')) . ' *</label>'
+        . '<input id="vyLivestockDate" name="log_date" type="date" value="' . $h($today) . '" max="' . $h($today) . '" required></div>'
+        . ($livestockOptions !== ''
+            ? '<div class="vy-drawer__field"><label for="vyLivestockEnt">' . $h($t('Livestock enterprise (optional)', 'Kundi la mifugo (hiari)')) . '</label>'
+              . '<select id="vyLivestockEnt" name="crop_id"><option value="">' . $h($t('Whole farm', 'Shamba zima')) . '</option>' . $livestockOptions . '</select></div>'
+            : '')
+        . '<div class="vy-drawer__row"><div class="vy-drawer__field"><label for="vyLivestockMilk">' . $h($t('Milk (litres)', 'Maziwa (lita)')) . '</label>'
+        . '<input id="vyLivestockMilk" name="milk_litres" type="number" step="0.1" min="0" max="9999" placeholder="0.0"></div>'
+        . '<div class="vy-drawer__field"><label for="vyLivestockEggs">' . $h($t('Eggs collected', 'Mayai yaliyokusanywa')) . '</label>'
+        . '<input id="vyLivestockEggs" name="eggs_count" type="number" step="1" min="0" max="100000" placeholder="0"></div></div>'
+        . '<div class="vy-drawer__field"><label for="vyLivestockFeed">' . $h($t('Feed stock remaining (days)', 'Malisho yaliyobaki (siku)')) . '</label>'
+        . '<input id="vyLivestockFeed" name="feed_stock_days" type="number" step="1" min="0" max="365" placeholder="0"></div>'
+        . '<button type="submit" class="va-btn va-btn--primary">' . $h($t('Save output', 'Hifadhi rekodi')) . '</button></form>';
+
     /* 5. Set objective -> season objectives. */
     $objective = '<form method="post" action="auth/save_objective.php" class="vy-drawer__form">' . $csrf
         . '<input type="hidden" name="action" value="create">'
@@ -197,7 +225,8 @@ function vayuma_quick_drawers_render(array $ctx): string
         . '<input id="vyObjDue" name="due_date" type="date"></div>'
         . '<button type="submit" class="va-btn va-btn--primary">' . $h($t('Set objective', 'Weka lengo')) . '</button></form>';
 
-    return $shell('activity', $t('Log activity', 'Rekodi shughuli'), $activity, $closeLabel)
+    return $shell('livestock', $t('Log milk / eggs / feed', 'Rekodi maziwa / mayai / malisho'), $livestock, $closeLabel)
+        . $shell('activity', $t('Log activity', 'Rekodi shughuli'), $activity, $closeLabel)
         . $shell('money', $t('Record expense / sale', 'Rekodi gharama / mauzo'), $money, $closeLabel)
         . $shell('produce', $t('List produce', 'Tangaza mazao'), $produce, $closeLabel)
         . $shell('scout', $t('Log scouting', 'Rekodi ukaguzi'), $scout, $closeLabel)

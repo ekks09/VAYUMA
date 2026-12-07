@@ -1,0 +1,11 @@
+# Only explicitly allowlisted community endpoints are exposed in api/community/.
+# Without this file the parent api/.htaccess deny-all answers 403 before PHP runs.
+<FilesMatch "^(upload_media)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

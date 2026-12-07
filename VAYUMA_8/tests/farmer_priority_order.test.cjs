@@ -7,15 +7,17 @@ const root = path.join(__dirname, '../vayuma');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g, '')) { if (c === '{') d++; if (c === '}') d--; if (d < 0) return false; } return d === 0; };
 
-test('rows run schedule, actions, quick bar, crops, pulse, log, setup', () => {
+test('addendum priority stack: setup, hub, quick bar, crops, pulse, location+log, community', () => {
   const php = read('farmer_dashboard.php');
-  const needles = ['id="dash-calendar"', 'id="dash-actions"', 'vayuma_fd_render_quick_bar(',
-    'vayuma_fd_render_enterprises_bento(', 'id="dash-objectives"', 'vayuma_fd_render_farm($selectedFarm',
-    'vayuma_fd_render_pulse(', 'id="dash-activity"', 'vayuma_fd_render_setup($fdSetup'];
+  const needles = ['vayuma_fd_render_setup($fdSetup', 'id="dash-action-hub"', 'vayuma_fd_render_quick_bar(',
+    'vayuma_fd_render_enterprises_bento(', 'id="dash-objectives"', 'vayuma_fd_render_pulse(',
+    'vayuma_fd_render_farm($selectedFarm', 'id="dash-activity"', 'vayuma_fh_render_community_preview('];
   const pos = needles.map(n => php.indexOf(n));
   for (const [i, n] of needles.entries()) assert.ok(pos[i] !== -1, `missing ${n}`);
   const sorted = [...pos].sort((a, b) => a - b);
   assert.deepEqual(pos, sorted);
+  assert.ok(php.indexOf('vy-workspace-bar__title') < php.indexOf('vayuma_fd_render_setup($fdSetup'), 'setup sits below the greeting header');
+  assert.doesNotMatch(php, /id="dash-actions"/, 'redundant Row 2 Action Center merged into the hub');
 });
 
 test('secondary tools left the dashboard body for the sidebar', () => {
@@ -26,7 +28,7 @@ test('secondary tools left the dashboard body for the sidebar', () => {
   assert.doesNotMatch(php, /vy-bento-row--4-4-4/);
   for (const link of [`'Climate Guidance' => 'climate.php'`, `'Soil Analysis' => 'soil_analysis.php'`,
       `'Farming Score' => 'farming_score.php'`, `'Crop Opportunities' => 'crop_opportunities.php'`,
-      `'Government Schemes' => 'schemes.php'`]) assert.ok(php.includes(link), link);
+      `'Gov Schemes' => 'schemes.php'`]) assert.ok(php.includes(link), link);
 });
 
 test('quick bar carries the four daily field tasks only', () => {
@@ -39,14 +41,17 @@ test('quick bar carries the four daily field tasks only', () => {
   assert.ok(body.includes(`data-fd-quick="' . count($actions)`));
 });
 
-test('hub schedule carries the timeline; checklist and todos own row 2', () => {
+test('Action Hub merges timeline, todos and checklist with one status line', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes(`vayuma_fd_render_timeline($fdTl, '', $fdLang, $fdCategoryLabel, ['bare' => true, 'farm_id' => $farmId])`));
-  const actionsAt = php.indexOf('id="dash-actions"');
-  assert.ok(actionsAt !== -1);
-  const after = php.slice(actionsAt);
-  assert.ok(after.includes('<?= $intelTodosHtml ?>') && after.includes('<?= $dailyPlanHtml ?>'));
-  assert.ok(after.includes(`href="calendar.php#fc-add-h"`));
+  assert.ok(php.includes(`vayuma_fd_render_timeline($fdTl, $fdActionStackHtml, $fdLang, $fdCategoryLabel, ['bare' => true, 'farm_id' => $farmId])`));
+  assert.ok(php.includes(`'today_open' => $fdActionOpen`));
+  assert.ok(php.includes('vayuma_fh_render_action_summary('));
+  const hubAt = php.indexOf('$fdActionStackHtml =');
+  assert.ok(hubAt !== -1);
+  const stack = php.slice(hubAt, hubAt + 700);
+  assert.ok(stack.includes('$intelTodosHtml') && stack.includes('$dailyPlanHtml'));
+  assert.ok(stack.includes(`href="calendar.php#fc-add-h"`));
+  assert.doesNotMatch(php, /id="dash-actions"/);
   for (const script of ['assets/js/today-hub.js?v=5', 'assets/js/daily-plan.js?v=4', 'assets/js/farm-intelligence.js?v=1']) assert.ok(php.includes(script), script);
 });
 
@@ -63,26 +68,27 @@ test('crops show stage plus days-since with an honest harvest line', () => {
   assert.ok(lang.includes(`'fd_bento_harvest_unset' => 'Tarehe ya mavuno haijawekwa'`));
 });
 
-test('pulse pairs expenses with recorded sales, listings and ledger links', () => {
+test('pulse pairs expenses with recorded sales, listings, List Produce + Record actions', () => {
   const lib = read('lib/farmer_dashboard.php');
   assert.ok(lib.includes('function vayuma_fd_render_pulse('));
   const end = lib.indexOf('function vayuma_fd_render_cashflow(');
   const body = lib.slice(lib.indexOf('function vayuma_fd_render_pulse('), end === -1 ? undefined : end);
-  for (const key of ['fd_pulse_expenses', 'fd_pulse_sales', 'fd_pulse_listings', 'fd_pulse_empty', 'fd_pulse_open', 'fd_pulse_market']) assert.ok(body.includes(key), key);
+  for (const key of ['fd_pulse_expenses', 'fd_pulse_sales', 'fd_pulse_listings', 'fd_pulse_empty', 'fd_pulse_list', 'fd_pulse_record']) assert.ok(body.includes(key), key);
   assert.ok(body.includes(`href="expenses.php"`));
-  assert.ok(body.includes(`href="my_produce.php"`));
+  assert.ok(body.includes(`href="add_produce.php"`));
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes(`require_once __DIR__ . '/lib/farm_expenses.php';`));
   assert.ok(php.includes('vayuma_expense_season_summary($conn, $userId, $farmId)'));
-  assert.ok(php.includes('vayuma_fd_render_pulse(is_array($cashSummary) ? $cashSummary : null, $fdPulseListings, $fdLang)'));
+  assert.ok(php.includes('vayuma_fd_render_pulse(is_array($cashSummary) ? $cashSummary : null, $fdPulseListings, $fdLang, $fdMarketExtraHtml)'));
 });
 
-test('setup hides at 100% and sits beside the recent log at row 6', () => {
+test('setup hides at 100% and is pinned under the greeting, community at row 6', () => {
   const lib = read('lib/farmer_dashboard.php');
   assert.ok(lib.includes(`if (empty($state['open']) || empty($state['steps'])) return '';`));
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes('<?php if ($fdSetupShown): ?>') && php.includes('<?= vayuma_fd_render_setup($fdSetup, $fdLang) ?>'));
-  assert.ok(php.includes(`!$fdSetupShown ? ' fd-row-solo' : ''`));
+  assert.ok(php.indexOf('fd-setup-pin') < php.indexOf('id="dash-action-hub"'), 'setup renders before the Action Hub');
+  assert.ok(php.includes('vayuma_fh_render_community_preview('));
   assert.ok(php.includes('array_slice($activities, 0, 5)'));
   assert.ok(php.includes(`href="notifications.php"`));
 });
@@ -118,5 +124,5 @@ test('reorder styles stack safely and stay brace-balanced', () => {
   assert.ok(css.includes('.fd-cash__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;'));
   assert.ok(css.includes('.vy-ent-card__since { margin: 6px 0 0;'));
   assert.ok(balanced(css));
-  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=9'));
+  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=14'));
 });

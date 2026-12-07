@@ -23,14 +23,27 @@ if (!function_exists('vayuma_floating_nav')) {
         };
         $icon = static fn(string $name): string => '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . $h(preg_replace('/[^a-z0-9-]/', '', $name)) . '"/></svg>';
         $current = (string)strtok($current, '?');
-        $hasMore = !empty($nav['more']);
+        $hasMore = !empty($nav['more']) || !empty($nav['groups']);
 
         $out = '<nav class="m-nav vy-dock' . ($hasMore ? ' m-nav--six' : '') . '" aria-label="' . $h($tr('dock_primary', 'Primary')) . '">';
+        $dockIndex = 0;
         foreach ((array)($nav['primary'] ?? []) as $text => $item) {
             [$href, $iconName] = $item;
             $active = $current !== '' && $current === (string)strtok((string)$href, '?');
             $out .= '<a href="' . $h($href) . '"' . ($active ? ' class="is-active" aria-current="page"' : '') . '>'
                 . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a>';
+            $dockIndex++;
+            // Elevated centre quick action (master spec Tier 0/2.3): the
+            // farmer dock's +Log opens the activity drawer where present
+            // and falls back to its href everywhere else.
+            if ($dockIndex === 2 && !empty($nav['center']) && is_array($nav['center'])) {
+                [$cLabel, $cHref, $cDrawer] = array_pad(array_values($nav['center']), 3, '');
+                $out .= '<a class="vy-dock__center" href="' . $h($cHref) . '"'
+                    . ($cDrawer !== '' ? ' data-drawer="' . $h($cDrawer) . '"' : '')
+                    . ' aria-label="' . $h($label((string)$cLabel)) . '">'
+                    . '<span class="vy-dock__center-fab" aria-hidden="true"></span>'
+                    . '<span>' . $h($label((string)$cLabel)) . '</span></a>';
+            }
         }
         if ($hasMore) {
             $out .= '<details class="m-sheet m-nav--more">'
@@ -38,12 +51,26 @@ if (!function_exists('vayuma_floating_nav')) {
                 . '<div class="m-sheet--panel" role="region" aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">'
                 . '<div class="m-sheet--grab" aria-hidden="true"></div>'
                 . '<div class="m-sheet--head"><h3>' . $h($tr('dock_more_title', 'All services & tools')) . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'
-                . '<ul class="m-more-list">';
-            foreach ((array)$nav['more'] as $text => $item) {
-                [$href, $iconName] = $item;
-                $out .= '<li><a href="' . $h($href) . '">' . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a></li>';
+                . '<div class="m-more-groups">';
+            if (!empty($nav['groups']) && is_array($nav['groups'])) {
+                foreach ($nav['groups'] as $groupName => $groupItems) {
+                    if (!is_array($groupItems) || !$groupItems) continue;
+                    $out .= '<p class="m-more-group-title">' . $h($label((string)$groupName)) . '</p><ul class="m-more-list">';
+                    foreach ($groupItems as $text => $item) {
+                        [$href, $iconName] = $item;
+                        $out .= '<li><a href="' . $h($href) . '">' . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a></li>';
+                    }
+                    $out .= '</ul>';
+                }
+            } else {
+                $out .= '<ul class="m-more-list">';
+                foreach ((array)($nav['more'] ?? []) as $text => $item) {
+                    [$href, $iconName] = $item;
+                    $out .= '<li><a href="' . $h($href) . '">' . $icon((string)$iconName) . '<span>' . $h($label((string)$text)) . '</span></a></li>';
+                }
+                $out .= '</ul>';
             }
-            $out .= '</ul></div></details>';
+            $out .= '</div></div></details>';
         }
         return $out . '</nav>';
     }

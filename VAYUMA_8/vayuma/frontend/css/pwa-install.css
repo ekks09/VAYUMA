@@ -19,3 +19,8 @@
 @media (prefers-reduced-motion: reduce) {
   .va-install-notice,.va-install-dialog { -webkit-backdrop-filter:none; backdrop-filter:none; background:rgba(10,22,17,.97); }
 }
+
+/* Service-worker update toast ("New update ready — tap to refresh"). */
+.va-update-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 120; display: flex; align-items: center; gap: 4px; max-width: min(94vw, 440px); padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--va-primary, #0F5132); color: #fff; box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
+.va-update-toast__btn { border: 0; background: transparent; color: #fff; font: inherit; font-size: 14px; font-weight: 700; min-height: 44px; cursor: pointer; white-space: nowrap; }
+.va-update-toast__close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 20px; cursor: pointer; }

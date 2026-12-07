@@ -60,8 +60,8 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <meta name="apple-mobile-web-app-title" content="VAYUMA TRIX">
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
 <link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
-<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-3">
-<script src="frontend/js/pwa.js?v=install-5" defer></script>
+<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-4">
+<script src="frontend/js/pwa.js?v=install-6" defer></script>
 <script src="frontend/js/shell-feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
 <script src="frontend/js/user-menu.js?v=1" defer></script>

@@ -23,10 +23,11 @@
  */
 
 require_once __DIR__ . '/today_hub.php';
+require_once __DIR__ . '/../includes/http_client.php';
 
 const VAYUMA_LIVEWX_URL = 'https://api.open-meteo.com/v1/forecast';
-const VAYUMA_LIVEWX_CONNECT_TIMEOUT = 2;
-const VAYUMA_LIVEWX_TIMEOUT = 4;
+const VAYUMA_LIVEWX_CONNECT_TIMEOUT = 3;
+const VAYUMA_LIVEWX_TIMEOUT = 6;
 const VAYUMA_LIVEWX_WIND_LIMIT = 15;
 const VAYUMA_LIVEWX_RAIN_LIMIT = 60;
 
@@ -38,6 +39,7 @@ function vayuma_livewx_query(float $lat, float $lon): string
         'longitude' => round($lon, 4),
         'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
         'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m',
         'timezone' => 'auto',
         'forecast_days' => 3,
     ]);
@@ -97,27 +99,14 @@ function vayuma_livewx_geocode(string $town, string $county): ?array
     if (function_exists('vayuma_td_geocode')) {
         return vayuma_td_geocode($town, $county);
     }
-    if (!function_exists('curl_init') || trim($town) === '') return null;
+    if (trim($town) === '') return null;
     $url = 'https://geocoding-api.open-meteo.com/v1/search?' . http_build_query([
         'name' => trim($town), 'count' => 5, 'language' => 'en',
         'format' => 'json', 'countryCode' => 'KE',
     ]);
-    try {
-        $ch = curl_init($url);
-        if ($ch === false) return null;
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 3,
-            CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'],
-            CURLOPT_USERAGENT => 'VAYUMA-TRIX/1.0 (+farm weather)',
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-    } catch (Throwable $e) {
-        return null;
-    }
-    if (!is_string($body) || $status !== 200 || strlen($body) > 200000) return null;
+    $res = vayuma_http_get($url, 3, 4, 200000);
+    if ($res['errno'] !== 0 || $res['status'] !== 200 || $res['body'] === '') return null;
+    $body = $res['body'];
     $data = json_decode($body, true);
     $results = is_array($data) ? ($data['results'] ?? null) : null;
     if (!is_array($results) || !$results) return null;
@@ -187,12 +176,15 @@ function vayuma_livewx_ensure_farm_coords(mysqli $conn, int $farmId, array $farm
     }
     $county = trim((string)($loc['county_name'] ?? ($farm['county_name'] ?? '')));
 
-    // Geocode at most once per farm per session: a miss stays a miss until
-    // the member saves a better place name or reloads tomorrow.
+    // Geocode at most once per farm per hour: a transient network failure
+    // must not poison the whole session (the old once-per-session flag made
+    // "Weather unavailable" permanent until re-login). Legacy flag value 1
+    // reads as a long-ago attempt, so existing sessions retry immediately.
     $tried = isset($_SESSION['vy_livewx_geo_tried']) && is_array($_SESSION['vy_livewx_geo_tried'])
         ? $_SESSION['vy_livewx_geo_tried'] : [];
-    if ($towns !== [] && empty($tried[$farmId])) {
-        $tried[$farmId] = 1;
+    $lastTry = (int)($tried[$farmId] ?? 0);
+    if ($towns !== [] && (time() - $lastTry) >= 3600) {
+        $tried[$farmId] = time();
         $_SESSION['vy_livewx_geo_tried'] = $tried;
         foreach ($towns as $town) {
             $hit = vayuma_livewx_geocode($town, $county);
@@ -229,26 +221,27 @@ function vayuma_livewx_ensure_farm_coords(mysqli $conn, int $farmId, array $farm
  */
 function vayuma_livewx_fetch(float $lat, float $lon): ?array
 {
-    if (!vayuma_livewx_valid_coords($lat, $lon) || !function_exists('curl_init')) return null;
-    try {
-        $ch = curl_init(VAYUMA_LIVEWX_URL . '?' . vayuma_livewx_query($lat, $lon));
-        if ($ch === false) return null;
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => VAYUMA_LIVEWX_CONNECT_TIMEOUT,
-            CURLOPT_TIMEOUT => VAYUMA_LIVEWX_TIMEOUT,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'],
-            CURLOPT_USERAGENT => 'VAYUMA-TRIX/1.0 (+farm weather)',
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-    } catch (Throwable $e) {
+    if (!vayuma_livewx_valid_coords($lat, $lon)) return null;
+    $res = vayuma_http_get(
+        VAYUMA_LIVEWX_URL . '?' . vayuma_livewx_query($lat, $lon),
+        VAYUMA_LIVEWX_CONNECT_TIMEOUT,
+        VAYUMA_LIVEWX_TIMEOUT,
+        200000
+    );
+    if ($res['errno'] !== 0 || $res['status'] !== 200 || $res['body'] === '') {
+        // Diagnosable trace (once per request): errno 60 = CA bundle missing,
+        // 28 = timeout, 6 = DNS — previously this failed silently forever.
+        static $logged = false;
+        if (!$logged) {
+            $logged = true;
+            error_log(sprintf(
+                'VAYUMA live weather fetch failed (lat %.4f lon %.4f): status %d errno %d %s',
+                $lat, $lon, $res['status'], $res['errno'], $res['error']
+            ));
+        }
         return null;
     }
-    if (!is_string($body) || $status !== 200 || strlen($body) > 200000) return null;
+    $body = $res['body'];
     $data = json_decode($body, true);
     if (!is_array($data)) return null;
 
@@ -271,6 +264,24 @@ function vayuma_livewx_fetch(float $lat, float $lon): ?array
     }
     if ($days === []) return null;
 
+    $hourlyRows = [];
+    $hourlyRaw = is_array($data['hourly'] ?? null) ? $data['hourly'] : [];
+    $hTimes = is_array($hourlyRaw['time'] ?? null) ? array_values($hourlyRaw['time']) : [];
+    $hTemp = is_array($hourlyRaw['temperature_2m'] ?? null) ? array_values($hourlyRaw['temperature_2m']) : [];
+    $hRain = is_array($hourlyRaw['precipitation_probability'] ?? null) ? array_values($hourlyRaw['precipitation_probability']) : [];
+    $hWind = is_array($hourlyRaw['wind_speed_10m'] ?? null) ? array_values($hourlyRaw['wind_speed_10m']) : [];
+    $hHum = is_array($hourlyRaw['relative_humidity_2m'] ?? null) ? array_values($hourlyRaw['relative_humidity_2m']) : [];
+    foreach (array_slice($hTimes, 0, 72) as $i => $timeStr) {
+        if (!is_string($timeStr) || $timeStr === '') continue;
+        $hourlyRows[] = [
+            'time' => $timeStr,
+            'temp' => vayuma_livewx_num($hTemp[$i] ?? null),
+            'rain_prob' => vayuma_livewx_num($hRain[$i] ?? null),
+            'wind' => vayuma_livewx_num($hWind[$i] ?? null),
+            'humidity' => vayuma_livewx_num($hHum[$i] ?? null),
+        ];
+    }
+
     $code = isset($current['weather_code']) && is_numeric($current['weather_code']) ? (int)$current['weather_code'] : null;
     $temp = vayuma_livewx_num($current['temperature_2m'] ?? null);
     // A live card without a temperature is not a live card: fail honestly.
@@ -284,6 +295,7 @@ function vayuma_livewx_fetch(float $lat, float $lon): ?array
         'observed_at' => is_string($current['time'] ?? null) ? (string)$current['time'] : null,
         'timezone' => is_string($data['timezone'] ?? null) && $data['timezone'] !== '' ? (string)$data['timezone'] : 'Africa/Nairobi',
         'daily' => $days,
+        'hourly' => $hourlyRows,
         'fetched_at' => gmdate('Y-m-d H:i:s'),
     ];
 }
@@ -337,6 +349,91 @@ function vayuma_livewx_spray_note(array $wx, ?string $lang = null): ?array
     return ['tone' => (string)$verdict['tone'], 'line' => (string)$verdict['line']];
 }
 
+
+/**
+ * Deterministic hourly spray verdict (flagship spec):
+ *   GO      rain <20% next 4h, wind 3–15 km/h, temp 15–28°C
+ *   CAUTION wind 16–22 km/h or temp 29–32°C in the next 6h
+ *   HOLD    rain ≥30% within 3h, wind >22 km/h, or dead calm <2 km/h
+ * Returns null when no hourly rows exist (caller falls back to the
+ * daily-aggregate note). Tones map to existing td-preview__spray classes:
+ * good / caution / bad.
+ */
+function vayuma_livewx_spray_hourly(array $wx, ?string $lang = null): ?array
+{
+    $lang = function_exists('vayuma_td_lang') ? vayuma_td_lang($lang) : 'en';
+    $tr = static fn(string $key, ...$a): string => function_exists('vayuma_td_tr') ? vayuma_td_tr($key, $lang, ...$a) : $key;
+    $rows = is_array($wx['hourly'] ?? null) ? $wx['hourly'] : [];
+    if (!$rows) return null;
+    $tzName = is_string($wx['timezone'] ?? null) && $wx['timezone'] !== '' ? (string)$wx['timezone'] : 'Africa/Nairobi';
+    try {
+        $tz = new DateTimeZone($tzName);
+    } catch (Throwable $e) {
+        $tz = new DateTimeZone('Africa/Nairobi');
+    }
+    $now = new DateTimeImmutable('now', $tz);
+    $startIdx = null;
+    foreach ($rows as $i => $row) {
+        try {
+            $at = new DateTimeImmutable(str_replace('T', ' ', (string)($row['time'] ?? '')), $tz);
+        } catch (Throwable $e) {
+            continue;
+        }
+        if ($at >= $now->modify('-1 hour')) { $startIdx = $i; break; }
+    }
+    if ($startIdx === null) $startIdx = 0;
+    $next6 = array_slice($rows, $startIdx, 6);
+    if (!$next6) return null;
+    $rainNext6 = null; $windMax6 = null; $tempMax6 = null; $tempMin6 = null;
+    $rainHoldAt = null; $goUntil = null;
+    foreach ($next6 as $j => $row) {
+        $rain = isset($row['rain_prob']) && is_numeric($row['rain_prob']) ? (float)$row['rain_prob'] : null;
+        $wind = isset($row['wind']) && is_numeric($row['wind']) ? (float)$row['wind'] : null;
+        $temp = isset($row['temp']) && is_numeric($row['temp']) ? (float)$row['temp'] : null;
+        if ($rain !== null) $rainNext6 = $rainNext6 === null ? $rain : max($rainNext6, $rain);
+        if ($wind !== null) $windMax6 = $windMax6 === null ? $wind : max($windMax6, $wind);
+        if ($temp !== null) {
+            $tempMax6 = $tempMax6 === null ? $temp : max($tempMax6, $temp);
+            $tempMin6 = $tempMin6 === null ? $temp : min($tempMin6, $temp);
+        }
+        if ($rainHoldAt === null && $j < 3 && $rain !== null && $rain >= 30) {
+            $rainHoldAt = vayuma_livewx_hm((string)($row['time'] ?? ''), $tzName);
+        }
+        $goOk = ($rain === null || $rain < 20) && ($wind === null || ($wind >= 3 && $wind <= 15)) && ($temp === null || ($temp >= 15 && $temp <= 28));
+        if ($goUntil === null && !$goOk) {
+            $goUntil = vayuma_livewx_hm((string)($row['time'] ?? ''), $tzName);
+        }
+    }
+    $firstWind = isset($next6[0]['wind']) && is_numeric($next6[0]['wind']) ? (float)$next6[0]['wind'] : null;
+    $base = ['rain_next6' => $rainNext6, 'wind_max6' => $windMax6, 'temp_max6' => $tempMax6];
+    if ($rainHoldAt !== null && $rainHoldAt !== '') {
+        return $base + ['verdict' => 'HOLD', 'tone' => 'bad', 'line' => $tr('td_spray_hold_rain_at', $rainHoldAt)];
+    }
+    if ($windMax6 !== null && $windMax6 > 22) {
+        return $base + ['verdict' => 'HOLD', 'tone' => 'bad', 'line' => $tr('td_spray_hold_wind', (int)round($windMax6))];
+    }
+    if ($firstWind !== null && $firstWind < 2) {
+        return $base + ['verdict' => 'HOLD', 'tone' => 'bad', 'line' => $tr('td_spray_hold_calm')];
+    }
+    if (($windMax6 !== null && $windMax6 >= 16) || ($tempMax6 !== null && $tempMax6 >= 29 && $tempMax6 <= 32)) {
+        return $base + ['verdict' => 'CAUTION', 'tone' => 'caution', 'line' => $tr('td_spray_caution')];
+    }
+    $rain4 = null;
+    foreach (array_slice($next6, 0, 4) as $row) {
+        if (isset($row['rain_prob']) && is_numeric($row['rain_prob'])) {
+            $rain4 = $rain4 === null ? (float)$row['rain_prob'] : max($rain4, (float)$row['rain_prob']);
+        }
+    }
+    if (($rain4 === null || $rain4 < 20) && ($windMax6 === null || $windMax6 <= 15)
+        && ($tempMax6 === null || ($tempMax6 >= 15 && $tempMax6 <= 28))) {
+        $line = ($goUntil !== null && $goUntil !== '')
+            ? $tr('td_spray_go_until', $goUntil)
+            : $tr('td_spray_go');
+        return $base + ['verdict' => 'GO', 'tone' => 'good', 'line' => $line];
+    }
+    return $base + ['verdict' => 'CAUTION', 'tone' => 'caution', 'line' => $tr('td_spray_caution')];
+}
+
 /** "HH:MM" in the farm timezone from an Open-Meteo timestamp. */
 function vayuma_livewx_hm(?string $value, string $timezone): string
 {
@@ -384,8 +481,14 @@ function vayuma_livewx_render_card(?array $wx, array $coords, ?string $lang = nu
             . '<p class="vy-livewx__unavailable-title">' . $h($tr('td_live_unavailable_t')) . '</p>'
             . '<p class="vy-livewx__unavailable-body">' . $h($tr('td_live_unavailable_b')) . '</p>'
             . '<button type="button" class="td-btn td-btn--ghost td-btn--sm" data-livewx-retry>'
-            . $icon('refresh', 14) . '<span>' . $h($tr('td_live_retry')) . '</span></button>'
-            . '</div>';
+            . $icon('refresh', 14) . '<span>' . $h($tr('td_live_retry')) . '</span></button>';
+        // No resolved coordinates: retrying can never succeed — offer the fix.
+        $locationHref = (string)($options['location_href'] ?? '');
+        if (($coords['mode'] ?? '') === 'none' && $locationHref !== '') {
+            $html .= '<a class="td-btn td-btn--ghost td-btn--sm" href="' . $h($locationHref) . '">'
+                . '<span>' . $h($tr('td_live_add_location')) . '</span></a>';
+        }
+        $html .= '</div>';
         return $html . '</div>';
     }
 
@@ -399,6 +502,18 @@ function vayuma_livewx_render_card(?array $wx, array $coords, ?string $lang = nu
         ? $num($today['tmax'] ?? null) . '° / ' . $num($today['tmin'] ?? null) . '°' : '—';
     $observed = vayuma_livewx_hm($wx['observed_at'] ?? null, (string)($wx['timezone'] ?? 'Africa/Nairobi'));
     $meta = $observed !== '' ? $tr('td_live_updated', $observed) : $tr('td_live_badge_live');
+    // Freshness at a glance (master spec Tier 2): "Updated Xm ago" beats a
+    // bare clock time outdoors; older readings keep the clock form.
+    $obsRaw = trim((string)($wx['observed_at'] ?? ''));
+    if ($obsRaw !== '') {
+        try {
+            $obsTz = new DateTimeZone(((string)($wx['timezone'] ?? '') !== '') ? (string)$wx['timezone'] : 'Africa/Nairobi');
+            $obsDt = new DateTimeImmutable(str_replace('T', ' ', $obsRaw), $obsTz);
+            $mins = (int)floor(((new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->getTimestamp() - $obsDt->getTimestamp()) / 60);
+            if ($mins < 1) $meta = $tr('td_live_updated_now');
+            elseif ($mins < 180) $meta = $tr('td_live_updated_ago', $mins);
+        } catch (Throwable $e) { /* keep the clock-time meta */ }
+    }
 
     $html .= '<div class="vy-livewx__hero">'
         . '<span class="vy-livewx__icon">' . $icon($cond, 40) . '</span>'
@@ -414,7 +529,11 @@ function vayuma_livewx_render_card(?array $wx, array $coords, ?string $lang = nu
         . '<span class="td-stat-pill td-glass--soft">' . $icon('wind', 14) . '<span class="td-stat-pill__body"><small>' . $h($tr('td_wx_wind')) . '</small><b>' . $h($windStat) . '</b></span></span>'
         . '</div>';
 
-    $spray = vayuma_livewx_spray_note($wx, $lang);
+    $sprayHourly = vayuma_livewx_spray_hourly($wx, $lang);
+    $spray = $sprayHourly ?? vayuma_livewx_spray_note($wx, $lang);
+    if ($sprayHourly !== null && isset($sprayHourly['rain_next6']) && is_numeric($sprayHourly['rain_next6'])) {
+        $rainStat = $num($sprayHourly['rain_next6']) . '%';
+    }
     if (($options['spray'] ?? true) && $spray !== null && ($spray['line'] ?? '') !== '') {
         $html .= '<p class="td-preview__spray is-' . $h($spray['tone']) . '">' . $icon('spray', 15) . '<span>' . $h($spray['line']) . '</span></p>';
     }

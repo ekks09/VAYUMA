@@ -1,0 +1,191 @@
+// Master build prompt audit: slim dismissable setup strip, Tier 0 header,
+// collapsed upcoming, weather freshness, SW update toast, 5-slot dock,
+// spec nav labels, pulse actions, offline field-action endpoint.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const root = path.join(__dirname, '../vayuma');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+
+test('setup strip is slim, dismissable, and reappears on progress', () => {
+  const lib = read('lib/farmer_dashboard.php');
+  assert.ok(lib.includes('fd-setup--strip'), 'strip modifier');
+  assert.ok(lib.includes('data-fd-setup-dismiss'), 'dismiss button');
+  assert.ok(lib.includes('fd_setup_strip_next'), 'next-step line');
+  const js = read('assets/js/fd-setup-strip.js');
+  assert.ok(js.includes('vayuma_setup_dismissed'), 'localStorage key');
+  assert.ok(js.includes('data-done'), 'keyed to progress signature');
+  assert.ok(js.includes('el.remove()'), 'hides strip');
+  const dash = read('farmer_dashboard.php');
+  assert.ok(dash.includes('fd-setup-strip.js?v=1'), 'script loaded');
+  assert.ok(dash.includes("!$dbFailed && !empty($fdSetup['open'])"), 'shown without farm too');
+  const css = read('assets/css/farmer-dashboard.css');
+  assert.match(css, /\.fd-setup--strip \{ display: flex/, 'one-row strip');
+  assert.match(css, /\.fd-setup__dismiss \{[^}]*width: 44px/, '44px dismiss target');
+  const lang = read('includes/lang_dashboard.php');
+  assert.ok(lang.includes("'fd_setup_dismiss' => 'Dismiss setup reminder'"), 'EN dismiss');
+  assert.ok(lang.includes("'fd_setup_dismiss' => 'Ficha ukumbusho wa usanidi'"), 'SW dismiss');
+});
+
+test('brand-new farmer (0 farms) gets the 0/4 setup state', () => {
+  const lib = read('lib/farmer_dashboard.php');
+  assert.ok(lib.includes('No farm yet'), 'no-farm branch');
+  assert.ok(lib.includes("farm_setup.php?step=identity&intent=new"), 'registration funnel');
+  assert.ok(lib.includes("$push('location', false"), 'location step open');
+});
+
+test('Tier 0 header: EAT date + 44px Log Activity / List Produce / Add Farm', () => {
+  const dash = read('farmer_dashboard.php');
+  assert.ok(dash.includes("$fdEatToday->format('D, d M Y')"), 'EAT date');
+  assert.ok(dash.includes('fd-eat-date'), 'date element');
+  assert.ok(dash.includes('data-drawer="activity"'), 'log opens drawer');
+  assert.ok(dash.includes('fd-head-action'), 'header action class');
+  assert.ok(dash.includes("href=\"add_produce.php\""), 'list produce href');
+  const css = read('assets/css/farmer-dashboard.css');
+  assert.match(css, /\.fd-head-action \{ min-height: 44px/, '44px triggers');
+  const lang = read('includes/lang_dashboard.php');
+  assert.ok(lang.includes("'fd_head_log' => 'Log Activity'"), 'EN log');
+  assert.ok(lang.includes("'fd_head_list' => 'Tangaza Mazao Sokoni'"), 'SW list');
+});
+
+test('timeline upcoming sits collapsed under one toggle', () => {
+  const lib = read('lib/farmer_dashboard.php');
+  assert.ok(lib.includes('data-fd-upcoming'), 'details wrapper');
+  assert.ok(lib.includes('fd-tl__upcoming-sum'), 'summary toggle');
+  assert.ok(lib.includes('fd_tl_upcoming'), 'label key');
+  const lang = read('includes/lang_dashboard.php');
+  assert.ok(lang.includes("'fd_tl_upcoming' => 'Upcoming'"), 'EN upcoming');
+  assert.ok(lang.includes("'fd_tl_upcoming' => 'Zijazo'"), 'SW upcoming');
+});
+
+test('weather meta shows relative freshness in EN/SW', () => {
+  const wx = read('lib/farm_weather_live.php');
+  assert.ok(wx.includes('td_live_updated_ago'), 'ago key used');
+  assert.ok(wx.includes('td_live_updated_now'), 'now key used');
+  assert.ok(wx.includes("new DateTimeZone('Africa/Nairobi')"), 'EAT anchored');
+  const lang = read('includes/lang_today.php');
+  assert.ok(lang.includes("'td_live_updated_ago' => 'Updated %d min ago'"), 'EN ago');
+  assert.ok(lang.includes("'td_live_updated_ago' => 'Imesasishwa dakika %d zilizopita'"), 'SW ago');
+  assert.ok(lang.includes("'td_live_updated_now' => 'Updated just now'"), 'EN now');
+  assert.ok(lang.includes("'td_live_updated_now' => 'Imesasishwa sasa hivi'"), 'SW now');
+});
+
+test('PWA: update toast, v38 cache, new scripts precached', () => {
+  const pwa = read('frontend/js/pwa.js');
+  assert.ok(pwa.includes('controllerchange'), 'controllerchange listener');
+  assert.ok(pwa.includes('New update ready — tap to refresh'), 'EN toast');
+  assert.ok(pwa.includes('Sasisho jipya liko tayari'), 'SW toast');
+  assert.ok(pwa.includes('beforeinstallprompt'), 'install prompt kept');
+  const sw = read('sw.js');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v40'"), 'cache v38');
+  assert.ok(sw.includes('fd-setup-strip.js'), 'strip script precached');
+  assert.ok(sw.includes('field-actions.js'), 'field actions precached');
+  const php = read('includes/pwa.php');
+  assert.ok(php.includes('pwa.js?v=install-6'), 'pwa.js bumped');
+  assert.ok(php.includes('pwa-install.css?v=install-4'), 'install css bumped');
+  assert.ok(read('frontend/css/pwa-install.css').includes('.va-update-toast'), 'toast styles');
+});
+
+test('dock: Overview / Enterprises / +Log FAB / Market / Community / More', () => {
+  const nav = read('includes/workspace_nav.php');
+  assert.ok(nav.includes("'center' => ['+ Log', 'calendar.php#fc-add-h', 'activity']"), 'center def');
+  assert.ok(nav.includes("'Community' => ['farmer_community.php', 'globe']"), 'community slot');
+  const dock = read('includes/components/floating_nav.php');
+  assert.ok(dock.includes('vy-dock__center'), 'center rendered');
+  assert.ok(dock.includes("data-drawer="), 'drawer hook');
+  const css = read('frontend/css/mobile-app.css');
+  assert.ok(css.includes('.vy-dock__center-fab'), 'FAB styles');
+  assert.ok(css.includes('vy-dock__center-fab::before'), 'CSS plus');
+  const qd = read('assets/js/quick-drawers.js');
+  assert.ok(qd.includes("getElementById('vy-drawer-'"), 'drawer-missing guard');
+});
+
+test('spec sidebar labels: Tasks & Spray / Cashbook / Local Pulse (EN+SW)', () => {
+  for (const f of ['includes/workspace_nav.php', 'farmer_dashboard.php']) {
+    const src = read(f);
+    assert.ok(src.includes("'Tasks & Spray'"), f + ' tasks & spray');
+    assert.ok(src.includes("'Cashbook'"), f + ' cashbook');
+    assert.ok(src.includes("'Local Pulse'"), f + ' local pulse');
+  }
+  const lang = read('includes/language.php');
+  for (const k of ["'nav:Tasks & Spray'=>'Kazi na Dawa'", "'nav:Cashbook'=>'Leja ya Fedha'", "'nav:Local Pulse'=>'Taarifa za Karibu'", "'nav:+ Log'=>'+ Rekodi'"]) {
+    assert.ok(lang.includes(k), k);
+  }
+});
+
+test('pulse Tier 4 actions: List Produce + Record Expense/Sale', () => {
+  const lib = read('lib/farmer_dashboard.php');
+  assert.ok(lib.includes('fd_pulse_list'), 'list key used');
+  assert.ok(lib.includes('fd_pulse_record'), 'record key used');
+  assert.ok(lib.includes('href="add_produce.php"'), 'list href');
+  const lang = read('includes/lang_dashboard.php');
+  assert.ok(lang.includes("'fd_pulse_list' => 'List Produce'"), 'EN list');
+  assert.ok(lang.includes("'fd_pulse_record' => 'Rekodi Gharama / Mauzo'"), 'SW record');
+});
+
+test('offline field-action endpoint covers stage, livestock, follow, comment, inquiry', () => {
+  const api = read('api/field_action.php');
+  for (const a of ['advance_stage', 'log_livestock', 'community_follow', 'community_comment', 'community_inquiry']) {
+    assert.ok(api.includes("'" + a + "'"), a);
+  }
+  assert.ok(api.includes('vayuma_csrf_valid()'), 'CSRF');
+  assert.ok(api.includes('vayuma_sync_seen('), 'idempotency check');
+  assert.ok(api.includes('vayuma_sync_record('), 'idempotency record');
+  assert.ok(api.includes('vayuma_vc_setup_complete('), 'community setup gate');
+  assert.ok(api.includes('vayuma_vc_toggle_follow('), 'follow write');
+  assert.ok(api.includes('vayuma_vc_add_comment('), 'comment write');
+  assert.ok(api.includes('vayuma_vc_send_inquiry('), 'inquiry write');
+  assert.ok(api.includes('vayuma_fh_lifecycle('), 'stage lifecycle');
+  assert.ok(read('api/.htaccess').includes('field_action'), 'allowlisted');
+  const js = read('assets/js/field-actions.js');
+  assert.ok(js.includes('VayumaQueue.enqueue('), 'queue enqueue');
+  assert.ok(js.includes('api/field_action.php'), 'endpoint');
+  assert.ok(js.includes('data-field-action'), 'form marker');
+  // Forms opt in across dashboard + community surfaces.
+  assert.ok(read('lib/farmer_hub_intelligence.php').includes('data-field-action="advance_stage"'), 'stage form');
+  assert.ok(read('includes/quick_drawers.php').includes('data-field-action="log_livestock"'), 'livestock form');
+  assert.ok(read('lib/value_chain_community.php').includes('data-field-action="community_follow"'), 'follow form');
+  assert.ok(read('lib/value_chain_community.php').includes('data-vc-follow-toggle'), 'follow flip');
+  const page = read('farmer_community.php');
+  assert.ok(page.includes('data-field-action="community_comment"'), 'comment forms');
+  assert.ok(page.includes('data-field-action="community_inquiry"'), 'inquiry forms');
+  assert.ok(page.includes('vayuma-offline-queue.js'), 'queue loaded');
+  assert.ok(page.includes('field-actions.js'), 'actions loaded');
+});
+
+test('community role chips: scroll-snap bar driving the feed role filter', () => {
+  const page = read('farmer_community.php');
+  assert.ok(page.includes('vc-role-chips'), 'chip bar');
+  assert.ok(page.includes('vc-chip'), 'chips');
+  assert.ok(page.includes("['role' => $chipRole]"), 'role param links');
+  const css = read('assets/css/farmer-dashboard.css');
+  assert.ok(css.includes('scroll-snap-type: x mandatory'), 'snap scroll');
+  assert.ok(css.includes('.vc-chip.is-active'), 'active chip');
+});
+
+test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout', () => {
+  const layout = read('frontend/css/layout.css');
+  assert.ok(layout.includes('height: 100vh;\n  height: 100dvh;'), 'sidebar dvh with vh fallback');
+  assert.ok(layout.includes('overscroll-behavior: contain'), 'nav containment');
+  assert.ok(layout.includes('scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + var(--safe-bottom'), 'nav scroll padding clears dock');
+  assert.ok(layout.includes('padding-bottom: calc(var(--va-space-3) + var(--safe-bottom'), 'sidebar bottom safe-area');
+  assert.ok(layout.includes('min-height: 44px'), 'logout 44px in layout');
+  const fd = read('assets/css/farmer-dashboard.css');
+  assert.ok(fd.includes('.va-sidebar--bottom .va-logout-item { min-height: 44px'), 'farmer logout 44px (was 36px)');
+  assert.ok(fd.includes('.vy-drawer { position: fixed; inset: 0; z-index: 120; height: 100vh; height: 100dvh; }'), 'drawer dvh');
+  assert.ok(fd.includes('scroll-padding-bottom: calc(24px + var(--safe-bottom'), 'drawer body scroll padding');
+  assert.ok(fd.includes('.vy-drawer__body { overflow-y: auto; padding: 18px 20px calc(24px + var(--safe-bottom'), 'drawer body safe padding');
+  const sheet = read('frontend/css/mobile-app.css');
+  assert.ok(sheet.includes('overscroll-behavior: contain; scroll-padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px))'), 'bottom sheet containment');
+  const menu = read('frontend/css/user-menu.css');
+  assert.ok(menu.includes('max-height:calc(100dvh - 72px)'), 'popover dvh');
+  assert.ok(menu.includes('overscroll-behavior:contain'), 'popover containment');
+  const tokens = read('assets/css/vayuma-tokens.css');
+  assert.ok(tokens.includes('@media (max-width: 1024px) {\n  html { scroll-padding-bottom:'), 'page scroll padding above dock');
+  const nc = read('assets/css/notification-center.css');
+  assert.ok(nc.includes('overscroll-behavior: contain'), 'notification list containment');
+  const sub = read('assets/css/components-subscribe.css');
+  assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v40'"), 'sw v40 for precached css');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=14'), 'dashboard css v14');
+});

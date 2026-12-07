@@ -1,0 +1,12 @@
+# Only explicitly allowlisted Next Steps endpoints are exposed in api/next_steps/.
+# Without this file the parent api/.htaccess deny-all answers 403 for every
+# next-steps action (done / later / telemetry) before PHP runs.
+<FilesMatch "^(action|feed|telemetry)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

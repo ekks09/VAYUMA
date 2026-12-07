@@ -1008,7 +1008,12 @@ function vayuma_intel_render_todos(array $todos, array $options = []): string
         if (($t['status'] ?? 'pending') === 'completed') $done++;
         else $open++;
     }
-    if (!$todos && !$explore) return '';
+    // Empty lists render nothing by default (API fragments stay lean), but
+    // the dashboard forces the card so "Farm To-Dos for today" is always
+    // visible for a registered farm — with an honest empty state instead of
+    // a silently missing section.
+    $force = !empty($options['force']);
+    if (!$todos && !$explore && !$force) return '';
     $planOpen = (int)($options['plan_open'] ?? 0);
 
     $check = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
@@ -1031,13 +1036,27 @@ function vayuma_intel_render_todos(array $todos, array $options = []): string
             . $h(vayuma_intel_tr('intel_exp_' . $level, $lang)) . '</button>';
     }
     $html .= '</div></header>';
-    $countText = $todos && $open === 0 ? vayuma_intel_tr('intel_done_all', $lang) : vayuma_intel_tr('intel_progress', $lang, $open, $done);
+    $countText = !$todos ? '' : ($open === 0 ? vayuma_intel_tr('intel_done_all', $lang) : vayuma_intel_tr('intel_progress', $lang, $open, $done));
     $html .= '<p class="vy-intel__count" data-intel-count>' . $h($countText) . '</p>';
     $html .= '<p class="vy-intel__status" role="status" aria-live="polite" data-intel-status></p>';
 
     if (!$todos) {
-        // Rest-day line only when the daily checklist is genuinely free too.
-        if ($planOpen === 0) $html .= '<p class="vy-intel__rest">' . $h(vayuma_intel_tr('intel_rest_day', $lang)) . '</p>';
+        if (!empty($options['has_enterprises'])) {
+            // Enterprises exist but nothing is due today: rest-day line only
+            // when the daily checklist is genuinely free too.
+            if ($planOpen === 0) {
+                $html .= '<p class="vy-intel__rest">' . $h(vayuma_intel_tr('intel_rest_day', $lang)) . '</p>';
+            } else {
+                $html .= '<p class="vy-intel__rest vy-intel__empty">' . $h(vayuma_intel_tr('intel_todos_empty_day', $lang))
+                    . ' <a href="calendar.php">' . $h(vayuma_intel_tr('intel_todos_empty_cta_calendar', $lang)) . ' →</a></p>';
+            }
+        } else {
+            // No crops/livestock yet: the engine has nothing to pick from —
+            // say so and offer the one action that unlocks daily tasks.
+            $cropsHref = 'crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId : '');
+            $html .= '<p class="vy-intel__rest vy-intel__empty">' . $h(vayuma_intel_tr('intel_todos_empty_crops', $lang))
+                . ' <a href="' . $h($cropsHref) . '">' . $h(vayuma_intel_tr('intel_todos_empty_cta_crops', $lang)) . ' →</a></p>';
+        }
     } else {
         $html .= '<ul class="vy-intel__list">';
         foreach ($todos as $todo) {

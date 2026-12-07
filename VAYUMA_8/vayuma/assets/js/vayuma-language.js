@@ -10,6 +10,24 @@
   const activeLink = document.querySelector('.va-language-selector a.active');
   const language = activeLink ? (activeLink.getAttribute('lang') === 'sw' ? 'sw' : 'en') : (document.documentElement.lang || 'en');
   document.documentElement.lang = language;
+  // Persist the choice: localStorage always, DB (users.preferred_lang) via
+  // api/preference.php when signed in. Clicks on the toggle fire the POST;
+  // normal navigation (session + cookie) still applies.
+  try { localStorage.setItem('vayuma_lang', language); } catch (e) { /* private mode */ }
+  document.addEventListener('click', function (ev) {
+    var link = ev.target.closest ? ev.target.closest('.va-language-selector a[lang]') : null;
+    if (!link) return;
+    var chosen = link.getAttribute('lang') === 'sw' ? 'sw' : 'en';
+    try { localStorage.setItem('vayuma_lang', chosen); } catch (e) { /* ignore */ }
+    var csrfEl = document.querySelector('[data-csrf]');
+    var csrfInput = document.querySelector('input[name="csrf_token"], input[name="_token"]');
+    var token = (csrfEl && csrfEl.getAttribute('data-csrf')) || (csrfInput && csrfInput.value) || '';
+    if (!token || !window.fetch) return;
+    var body = new URLSearchParams();
+    body.append('lang', chosen);
+    body.append('csrf_token', token);
+    fetch('api/preference.php', { method: 'POST', body: body, credentials: 'same-origin' }).catch(function () { /* session/cookie still persist */ });
+  });
   if (language !== 'sw') return;
 
   const dictionary = {
@@ -45,7 +63,12 @@
     'English':'Kiingereza','Kiswahili':'Kiswahili','Language':'Lugha',
     'Pending':'Inasubiri','Approved':'Imeidhinishwa','Rejected':'Imekataliwa','Completed':'Imekamilika',
     'Paid':'Imelipwa','Unpaid':'Haijalipwa','Available':'Inapatikana','Unavailable':'Haipatikani',
-    'Farmer Dashboard':'Dashibodi ya Mkulima','Buyer Dashboard':'Dashibodi ya Mnunuzi',
+    'Farmer Dashboard':'Dashibodi ya Mkulima',
+    "Today's Action Hub":'Kazi za Leo Shambani','GO · Good Spray Window':'SAWA · Muda Mzuri wa Kupiga Dawa',
+    'HOLD · Rain Risk — Delay Spray':'SUBIRI · Mvua Inatarajiwa — Ahirisha Dawa',
+    'Vegetative / Top-Dressing':'Ukuaji / Kuweka Mbolea ya Kukuzia','Harvest Ready':'Tayari Kuvunwa',
+    'Pin Exact Farm GPS':'Weka Alama ya GPS ya Shamba','List Produce':'Tangaza Mazao Sokoni',
+    'Season Expenses':'Gharama za Msimu','Recorded Sales':'Mauzo Yaliyorekodiwa','Buyer Dashboard':'Dashibodi ya Mnunuzi',
     'Consumer Dashboard':'Dashibodi ya Mtumiaji','Cooperative Dashboard':'Dashibodi ya Ushirika',
     'Researcher Dashboard':'Dashibodi ya Mtafiti','Extension Dashboard':'Dashibodi ya Afisa Ugani',
     'Transport Dashboard':'Dashibodi ya Msafirishaji','Finance Dashboard':'Dashibodi ya Fedha',

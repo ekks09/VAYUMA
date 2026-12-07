@@ -25,6 +25,7 @@
  */
 
 require_once __DIR__ . '/ai_preferences.php';
+require_once __DIR__ . '/../includes/http_client.php';
 
 const VAYUMA_FWS_URL = 'https://api.open-meteo.com/v1/forecast';
 const VAYUMA_FWS_TTL_MINUTES = 30;
@@ -146,7 +147,6 @@ function vayuma_fws_normalise_hours($hourly, ?string $from): array
 /** One live Open-Meteo request within the strict budget. Null on failure. */
 function vayuma_fws_fetch_live(float $lat, float $lon): ?array
 {
-    if (!function_exists('curl_init')) return null;
     $query = http_build_query([
         'latitude' => round($lat, 2), 'longitude' => round($lon, 2),
         'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
@@ -154,26 +154,14 @@ function vayuma_fws_fetch_live(float $lat, float $lon): ?array
         'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max',
         'timezone' => 'Africa/Nairobi', 'forecast_days' => 7, 'forecast_hours' => 30,
     ]);
-    try {
-        $ch = curl_init(VAYUMA_FWS_URL . '?' . $query);
-        if ($ch === false) return null;
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => VAYUMA_FWS_CONNECT_TIMEOUT,
-            CURLOPT_TIMEOUT => VAYUMA_FWS_TIMEOUT,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'],
-            CURLOPT_USERAGENT => 'VAYUMA-TRIX/1.0 (+farm weather)',
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-    } catch (Throwable $e) {
-        return null;
-    }
-    if (!is_string($body) || $status !== 200 || strlen($body) > 500000) return null;
-    $decoded = json_decode($body, true);
+    $res = vayuma_http_get(
+        VAYUMA_FWS_URL . '?' . $query,
+        VAYUMA_FWS_CONNECT_TIMEOUT,
+        VAYUMA_FWS_TIMEOUT,
+        500000
+    );
+    if ($res['errno'] !== 0 || $res['status'] !== 200 || $res['body'] === '') return null;
+    $decoded = json_decode($res['body'], true);
     return is_array($decoded) ? vayuma_fws_normalise_open_meteo($decoded) : null;
 }
 

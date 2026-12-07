@@ -23,22 +23,42 @@ function vayuma_workspace_nav(string $role): array
 
     switch ($role) {
         case 'farmer':
+            /* Master-spec IA: mobile dock = Overview / Enterprises /
+               [+ Log centre FAB] / Market / Community + grouped More
+               drawer. 'groups' drives the drawer headings (and mirrors
+               the dashboard sidebar grouping). */
             return [
                 'primary' => [
-                    'Home' => ['farmer_dashboard.php', 'dashboard'],
-                    'My Farms' => ['my_farms.php', 'farm'],
-                    'Calendar' => ['calendar.php', 'calendar-days'],
-                    'Intelligence' => ['intelligence.php', 'ai'],
-                    'Profile' => ['profile.php', 'profile'],
+                    'Overview' => ['farmer_dashboard.php', 'dashboard'],
+                    'Enterprises' => ['crops_enterprises.php', 'crops'],
+                    'Market' => ['market_connect.php', 'marketplace'],
+                    'Community' => ['farmer_community.php', 'globe'],
+                ],
+                'center' => ['+ Log', 'calendar.php#fc-add-h', 'activity'],
+                'groups' => [
+                    'Farm' => [
+                        'My Farms' => ['my_farms.php', 'farm'],
+                        'Tasks & Spray' => ['calendar.php', 'calendar-days'],
+                        'Crop Health' => ['crop_health.php', 'diseases'],
+                        'Intelligence' => ['intelligence.php', 'ai'],
+                        'Profile' => ['profile.php', 'profile'],
+                    ],
+                    'Market & Finance' => [
+                        'Cashbook' => ['expenses.php', 'orders'],
+                        'List Produce' => ['add_produce.php', 'marketplace'],
+                    ],
+                    'Community & Advisory' => [
+                        'Local Pulse' => ['farmer_community.php', 'globe'],
+                        'Inbox' => ['community_inbox.php', 'bell'],
+                        'Gov Schemes' => ['schemes.php', 'target'],
+                    ],
                 ],
                 'more' => [
-                    'Crops & Enterprises' => ['crops_enterprises.php', 'crops'],
                     'Farm Profile' => ['farm.php', 'soil'],
                     'Agricultural Services' => ['services.php', 'agricultural-services'],
                     'Weather' => ['weather.php', 'weather'],
                     'Notifications' => ['notifications.php', 'bell'],
                     'AI Preferences' => ['ai_preferences.php', 'ai'],
-                    'Market Connect' => ['market_connect.php', 'marketplace'],
                     'Climate Guidance' => ['climate.php', 'globe'],
                     'Soil Analysis' => ['soil_analysis.php', 'soil'],
                     'Crop Calendar' => ['crop_calendar.php', 'education'],

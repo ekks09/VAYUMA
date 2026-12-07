@@ -17,7 +17,7 @@ test('farmer topbar is one 56px flex row with no farm pill', () => {
   const dash = read('assets/css/farmer-dashboard.css');
   assert.doesNotMatch(dash, /\.va-topbar--context/);
   assert.match(dash, /\.fd-shell \.va-topbar \{\s*height: 56px; min-height: 56px; max-height: 56px;/s);
-  assert.match(dash, /\.fd-shell \.va-sidebar--nav a\.va-nav-item > span \{[^}]*white-space: nowrap; overflow: hidden; text-overflow: ellipsis;/s);
+  assert.match(dash, /\.fd-shell \.va-sidebar--nav a\.va-nav-item > span \{[^}]*white-space: normal;/s);
   const topbar = read('includes/dashboard_topbar.php');
   assert.doesNotMatch(topbar, /topbarContextLabel|va-topbar--context/);
   assert.ok(topbar.indexOf('va-mobile-menu-btn') < topbar.indexOf('va-topbar--brand'));
@@ -181,8 +181,8 @@ test('standalone PWA meta, hidden FABs and safe footer hold', () => {
 // ---------- versions + wiring ----------
 test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=9'));
-  assert.ok(php.includes('assets/css/daily-plan.css?v=4'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=14'));
+  assert.ok(php.includes('assets/css/daily-plan.css?v=5'));
   assert.ok(php.includes('assets/css/today-hub.css?v=5'));
   assert.ok(php.includes('frontend/css/farm-workspace.css?v=3'));
   assert.ok(php.includes('frontend/css/elevate.css?v=3'));

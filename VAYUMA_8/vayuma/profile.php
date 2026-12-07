@@ -8,6 +8,7 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/user_menu_data.php';
 require_once __DIR__ . '/includes/avatar_storage.php';
+require_once __DIR__ . '/lib/media_storage.php';
 require_once __DIR__ . '/includes/identity_errors.php';
 require_once __DIR__ . '/includes/onboarding_policy.php';
 require_once __DIR__ . '/includes/login_identity.php';
@@ -31,6 +32,90 @@ $suFail = static function (string $section, string $anchor, string $message, arr
 $transactionStarted = false; $avatarLock = null; $avatarBackup = null; $avatarTarget = null; $avatarChanged = false;
 $error = ''; $notice = (string)($_SESSION['profile_hub_notice'] ?? ''); unset($_SESSION['profile_hub_notice']);
 $id = (int)$_SESSION['user_id'];
+/* Public profile (spec §2): profile.php?id=<other member> renders their
+   rich public card — avatar, verified role badge, tiers, bio, tags,
+   scope, capacity, counts — with follow + inquiry actions. */
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (int)$_GET['id'] > 0 && (int)$_GET['id'] !== $id) {
+    require_once __DIR__ . '/includes/roles.php';
+    require_once __DIR__ . '/lib/farmer_dashboard.php';
+    require_once __DIR__ . '/lib/value_chain_community.php';
+    $vcPubId = (int)$_GET['id'];
+    $vcPub = vayuma_vc_public_profile($conn, $vcPubId);
+    if (is_array($vcPub)) {
+        $vcLang = ($current_language ?? 'en') === 'sw' ? 'sw' : 'en';
+        $vcH = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+        $vcProf = is_array($vcPub['profile'] ?? null) ? $vcPub['profile'] : [];
+        $vcTiers = is_array($vcPub['tiers'] ?? null) ? $vcPub['tiers'] : [];
+        $vcCounts = is_array($vcPub['counts'] ?? null) ? $vcPub['counts'] : [];
+        $vcScope = array_values(array_filter([
+            trim((string)($vcProf['county'] ?? '')),
+            trim((string)($vcProf['sub_county'] ?? '')),
+            trim((string)($vcProf['ward'] ?? ($vcProf['location'] ?? ''))),
+            trim((string)($vcProf['service_area'] ?? '')),
+        ], static fn($v) => $v !== ''));
+        $vcTags = array_values(array_filter(array_map('trim', explode(',', (string)($vcProf['tags'] ?? '')))));
+        $vcFollowing = in_array($vcPubId, vayuma_vc_following_ids($conn, $id), true);
+        ?>
+<!DOCTYPE html>
+<html lang="<?= $vcH(vayuma_html_lang()) ?>">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><?= $vcH($vcPub['display_name']) ?> | VAYUMA TRIX</title>
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=14">
+<link rel="stylesheet" href="assets/css/community-media.css?v=1">
+</head>
+<body>
+<main class="vc-public-profile">
+  <p><a href="farmer_community.php">← <?= $vcH(vayuma_fd_tr('fd_vc_feed_title', $vcLang)) ?></a></p>
+  <div class="vc-public-profile__head">
+    <?= vayuma_media_avatar_html($vcPubId, $vcPub['avatar_url'] ?? null, (string)$vcPub['display_name'], $id, 'vc-avatar vc-avatar--lg') ?>
+    <div>
+      <h1><?= $vcH($vcPub['display_name']) ?></h1>
+      <p><?= vayuma_vc_render_role_pill($vcPub['role'], $vcLang) ?>
+      <?php if (!empty($vcTiers['account'])): ?><span class="vc-verif-pill is-verified"><?= $vcH(vayuma_vc_tr('fd_vc_verified', $vcLang)) ?></span><?php endif; ?>
+      <?php if (!empty($vcTiers['gps'])): ?><span class="vc-verif-pill is-verified"><?= $vcH(vayuma_vc_tr('fd_vc_gps_verified', $vcLang)) ?></span><?php endif; ?>
+      <?php if (!empty($vcTiers['licensed'])): ?><span class="vc-verif-pill is-verified"><?= $vcH(vayuma_vc_tr('fd_vc_licensed', $vcLang)) ?></span><?php endif; ?></p>
+    </div>
+  </div>
+  <?php if (trim((string)($vcProf['description'] ?? '')) !== ''): ?><p><?= $vcH(mb_substr((string)$vcProf['description'], 0, 500)) ?></p><?php endif; ?>
+  <?php if ($vcTags): ?><p class="vc-tags"><?php foreach ($vcTags as $vcTag): ?><span class="vc-tag-chip"><?= $vcH($vcTag) ?></span><?php endforeach; ?></p><?php endif; ?>
+  <?php if ($vcScope): ?><p><?= $vcH(implode(' · ', $vcScope)) ?></p><?php endif; ?>
+  <?php if (trim((string)($vcProf['capacity'] ?? '')) !== ''): ?><p><strong><?= $vcH(vayuma_vc_tr('fd_vc_capacity', $vcLang)) ?>:</strong> <?= $vcH((string)$vcProf['capacity']) ?></p><?php endif; ?>
+  <?php if (trim((string)($vcProf['service_focus'] ?? '')) !== ''): ?><p><strong><?= $vcH(vayuma_vc_tr('fd_vc_focus', $vcLang)) ?>:</strong> <?= $vcH((string)$vcProf['service_focus']) ?></p><?php endif; ?>
+  <div class="vc-public-profile__counts tnum">
+    <span><b><?= (int)($vcCounts['followers'] ?? 0) ?></b><?= $vcH(vayuma_vc_tr('fd_vc_followers_n', $vcLang, (int)($vcCounts['followers'] ?? 0))) ?></span>
+    <span><b><?= (int)($vcCounts['following'] ?? 0) ?></b><?= $vcH($vcLang === 'sw' ? 'Anayewafuata' : 'Following') ?></span>
+    <span><b><?= (int)($vcCounts['posts'] ?? 0) ?></b><?= $vcH(vayuma_vc_tr('fd_vc_posts_n', $vcLang, (int)($vcCounts['posts'] ?? 0))) ?></span>
+  </div>
+  <div class="vc-member__actions">
+    <form method="post" action="farmer_community.php" data-field-action="community_follow">
+      <?= vayuma_csrf_field() ?>
+      <input type="hidden" name="comm_action" value="follow_toggle">
+      <input type="hidden" name="target_user_id" value="<?= $vcPubId ?>">
+      <button type="submit" class="va-btn <?= $vcFollowing ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm" data-vc-follow-toggle data-follow-alt="<?= $vcH($vcFollowing ? vayuma_vc_tr('fd_vc_follow', $vcLang) : vayuma_vc_tr('fd_vc_unfollow', $vcLang)) ?>"><?= $vcH($vcFollowing ? vayuma_vc_tr('fd_vc_unfollow', $vcLang) : vayuma_vc_tr('fd_vc_follow', $vcLang)) ?></button>
+    </form>
+    <details class="vc-inquiry"><summary class="va-btn va-btn--outline va-btn--sm"><?= $vcH(vayuma_role_inquiry_cta($vcPub['role'], $vcLang)) ?></summary>
+      <form method="post" action="farmer_community.php" class="comm-form" data-field-action="community_inquiry">
+        <?= vayuma_csrf_field() ?>
+        <input type="hidden" name="comm_action" value="inquiry">
+        <input type="hidden" name="target_user_id" value="<?= $vcPubId ?>">
+        <label><?= $vcH(vayuma_vc_tr('fd_vc_inquiry_subject', $vcLang)) ?><input type="text" name="subject" maxlength="160" required class="vy-input"></label>
+        <label><?= $vcH(vayuma_vc_tr('fd_vc_inquiry_message', $vcLang)) ?><textarea name="message" rows="3" maxlength="2000" required class="vy-input" placeholder="<?= $vcH(vayuma_vc_tr('fd_vc_inquiry_ph', $vcLang)) ?>"></textarea></label>
+        <button type="submit" class="va-btn va-btn--primary va-btn--sm"><?= $vcH(vayuma_vc_tr('fd_vc_inquiry', $vcLang)) ?></button>
+      </form>
+    </details>
+  </div>
+</main>
+<script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
+<script src="assets/js/field-actions.js?v=1" defer></script>
+</body>
+</html>
+        <?php
+        exit;
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($actionSection === 'farm_enterprise' && $syncReady) {
         /* ---- Section B: Saved Farm & Enterprise Setup (+ immediate sync) ---- */
@@ -380,7 +465,7 @@ if ($suLocation && trim((string)($suLocation['county_name'] ?? '')) !== '') {
 $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family land' => 'Family / Communal', 'Communal land' => 'Communal land', 'Other' => 'Other'];
 ?>
 <!doctype html><html lang="<?= $h(vayuma_html_lang()) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=1"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><link rel="stylesheet" href="assets/css/community-media.css?v=1"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=1"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
 <header class="vy-profile__header"><a href="<?= $h($returnTo) ?>"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><?= $returnTo === 'role.php' ? 'Back to category selection' : ($returnTo === 'subscription.php' ? 'Back to subscription' : 'Back to dashboard') ?></a><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
 <main class="vy-profile">
 <h1><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?></h1>
@@ -399,7 +484,7 @@ $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family la
 <label for="full_name">Full name</label><input id="full_name" name="full_name" required maxlength="100" value="<?= $h($user['full_name'] ?? '') ?>">
 <label for="phone">Phone number</label><input id="phone" name="phone" type="tel" required maxlength="20" value="<?= $h($user['phone'] ?? '') ?>">
 <label for="email">Email address (optional)</label><input id="email" name="email" type="email" maxlength="100" value="<?= $h($user['email'] ?? '') ?>">
-<label for="avatar">Profile photo</label><input id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" <?= $storageReady ? '' : 'disabled' ?>><small><?= $storageReady ? 'JPEG, PNG or WebP. Photos are cropped and compressed before saving.' : 'Photo uploads are unavailable until durable storage and image processing are configured.' ?></small><p id="vy-photo-status" role="status"></p>
+<div class="va-avatar-uploader" data-avatar-uploader><span class="va-avatar-uploader__preview"><?= vayuma_media_avatar_html((int)$id, $user['avatar_url'] ?? null, (string)($user['full_name'] ?? ($_SESSION['full_name'] ?? 'Member')), (int)$id, 'vc-avatar') ?></span><div><label for="avatar">Profile photo</label><input id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp"><small>JPEG, PNG or WebP up to 5 MB. Photos are cropped square and compressed before saving.</small><div class="va-avatar-uploader__progress" hidden><span></span></div><p id="vy-photo-status" role="status"></p></div></div>
 <button type="submit" data-busy-label="Saving changes…"><?= $h($isFarmer ? t('su_save_personal') : 'Save changes') ?></button></form>
 <p class="su-linkrow"><a href="role.php">Change account category →</a></p></section>
 <?php if ($isFarmer && $syncReady): ?>
@@ -509,7 +594,7 @@ $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family la
 </section>
 <?php endif; ?>
 <section class="vy-profile__card"><h2>Subscription</h2><p><?= $h($plan['stakeholder_name'] ?? 'Plan unavailable') ?> · <?= $h($status) ?></p><?php $planState = vayuma_subscription_state($plan); if ($date && $planState['date_label']): ?><p><?= $h($planState['date_label']) ?>: <?= $h($date) ?></p><?php endif; ?><a href="subscription.php">Manage subscription <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></section>
-<section class="vy-profile__card"><a href="<?= $h((vayuma_role_route((string)($_SESSION['role'] ?? ''), 'profile') ?? 'role.php') . '?from=' . rawurlencode($returnTo)) ?>">Edit stakeholder profile <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="role.php">Change account category <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="farm_setup.php">Farms &amp; farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="pwa_welcome.php?replay=1">Replay app introduction <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="auth/logout.php">Sign out</a></section></main><?php if ($isFarmer): $activePage = 'profile.php'; require __DIR__ . '/includes/mobile_bottom_nav.php'; endif; ?><script src="frontend/js/profile-photo.js" defer></script><?php if ($isFarmer): ?><script src="frontend/js/mobile-ui.js?v=2" defer></script><?php endif; ?>
+<section class="vy-profile__card"><a href="<?= $h((vayuma_role_route((string)($_SESSION['role'] ?? ''), 'profile') ?? 'role.php') . '?from=' . rawurlencode($returnTo)) ?>">Edit stakeholder profile <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="role.php">Change account category <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="farm_setup.php">Farms &amp; farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="pwa_welcome.php?replay=1">Replay app introduction <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="auth/logout.php">Sign out</a></section></main><?php if ($isFarmer): $activePage = 'profile.php'; require __DIR__ . '/includes/mobile_bottom_nav.php'; endif; ?><script src="frontend/js/profile-photo.js" defer></script><script src="assets/js/avatar-uploader.js?v=1" defer></script><?php if ($isFarmer): ?><script src="frontend/js/mobile-ui.js?v=2" defer></script><?php endif; ?>
 <?php if ($isFarmer && $syncReady): ?>
 <script id="suStageMap" type="application/json"><?= $suStageJson ?></script>
 <script>

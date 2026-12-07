@@ -82,7 +82,7 @@ test('glassmorphic day widget: frosted cards, pills and day preview', () => {
   assert.match(js, /selectPreview\(a\.getAttribute\('data-td-date'\)\)/, 'strip days preview instead of opening the drawer');
   assert.match(js, /openCalendar\(b\.getAttribute\('data-td-open-cal'\)\)/, 'Calendar button still opens the drawer');
   const dash = read('farmer_dashboard.php');
-  assert.match(dash, /'today_open' => \$intelPlanOpen \+ \$intelOpenCount/, 'dashboard feeds open checklist counts');
+  assert.match(dash, /'today_open' => \$fdActionOpen/, 'dashboard feeds merged Action Hub open count');
 });
 
 test('day preview dictionary has full EN/SW parity and honest spray copy', () => {

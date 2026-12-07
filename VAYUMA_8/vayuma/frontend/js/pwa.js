@@ -121,5 +121,29 @@
     window.addEventListener('load', () => {
       navigator.serviceWorker.register(worker.href, {scope: new URL('./', worker).pathname}).catch(() => {});
     });
+    /* Update toast: when a new service worker takes control mid-session,
+       offer a one-tap refresh instead of silently serving the old shell. */
+    let updateToast = null;
+    let hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) { hadController = true; return; }
+      if (updateToast || !document.body) return;
+      updateToast = document.createElement('section');
+      updateToast.className = 'va-update-toast';
+      updateToast.setAttribute('role', 'status');
+      const label = document.createElement('button');
+      label.type = 'button';
+      label.className = 'va-update-toast__btn';
+      label.textContent = text('New update ready — tap to refresh', 'Sasisho jipya liko tayari — gusa kusasisha');
+      label.addEventListener('click', () => window.location.reload());
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'va-update-toast__close';
+      close.setAttribute('aria-label', text('Dismiss update notice', 'Ficha arifa ya sasisho'));
+      close.textContent = '×';
+      close.addEventListener('click', () => { updateToast.remove(); updateToast = null; });
+      updateToast.append(label, close);
+      document.body.append(updateToast);
+    });
   }
 })();

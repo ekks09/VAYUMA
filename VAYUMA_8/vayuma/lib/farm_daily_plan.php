@@ -875,8 +875,14 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
             $html .= '<li class="vy-plan__item' . ($isDone ? ' is-done' : '') . '" data-item="' . $id . '">';
             $html .= '<button type="button" class="vy-plan__check" data-plan-toggle aria-pressed="' . ($isDone ? 'true' : 'false') . '" aria-label="' . $h($title) . '">' . $check . '</button>';
             $html .= '<div class="vy-plan__rowmain">';
+            // AI-suggested tasks carry no badge: the gold "AI suggested"
+            // banner pill was removed — AI items sit in the checklist like
+            // any other task (title + detail stay fully visible on expand).
+            $badgeHtml = (string)$item['source'] === 'ai'
+                ? ''
+                : '<span class="vy-plan__badge ' . $badgeClass . '">' . $h(vayuma_dp_tr($badgeKey)) . '</span>';
             $html .= '<button type="button" class="vy-plan__rowhead" data-plan-row aria-expanded="false" aria-controls="' . $boxId . '">'
-                . '<span class="vy-plan__badge ' . $badgeClass . '">' . $h(vayuma_dp_tr($badgeKey)) . '</span>'
+                . $badgeHtml
                 . '<strong class="vy-plan__title">' . $h($title) . '</strong>'
                 . '<span class="vy-plan__chev" aria-hidden="true">' . $chevron . '</span></button>';
             $html .= '<div class="vy-plan__detailbox" id="' . $boxId . '" data-plan-rowbody hidden>';

@@ -132,7 +132,7 @@
   background: var(--accent-emerald-soft); color: #6EE7B7;
 }
 #vy-plan .vy-plan__badge.is-wx { background: var(--accent-info-soft); color: var(--accent-info); }
-#vy-plan .vy-plan__badge.is-ai { background: var(--accent-gold-soft); color: var(--accent-gold); }
+/* AI-suggested items render badge-free (see lib/farm_daily_plan.php). */
 #vy-plan .vy-plan__badge.is-own { background: rgba(255, 255, 255, 0.08); color: var(--text-primary); }
 #vy-plan .vy-plan__badge.is-habit { background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
 

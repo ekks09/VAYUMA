@@ -15,7 +15,26 @@ if (($_SESSION['vayuma_language'] ?? null) === 'sheng') {
     $_SESSION['vayuma_language'] = 'sw';
 }
 if (!isset($_SESSION['vayuma_language']) || !in_array($_SESSION['vayuma_language'], $supported_languages, true)) {
-    $_SESSION['vayuma_language'] = 'en';
+    // Fallback chain: session -> cookie (set on explicit choice) -> DB
+    // preference when a connection is already available -> 'en'.
+    $cookieLang = isset($_COOKIE['vayuma_lang']) && is_string($_COOKIE['vayuma_lang']) ? strtolower(trim($_COOKIE['vayuma_lang'])) : '';
+    if ($cookieLang === 'sheng') $cookieLang = 'sw';
+    if (in_array($cookieLang, $supported_languages, true)) {
+        $_SESSION['vayuma_language'] = $cookieLang;
+    } else {
+        $_SESSION['vayuma_language'] = 'en';
+        if (isset($conn) && $conn instanceof mysqli && !empty($_SESSION['user_id'])) {
+            try {
+                $uid = (int)$_SESSION['user_id'];
+                $chk = $conn->query("SELECT preferred_lang FROM users WHERE id = " . $uid . " LIMIT 1");
+                if ($chk && ($row = $chk->fetch_assoc()) && in_array((string)($row['preferred_lang'] ?? ''), $supported_languages, true)) {
+                    $_SESSION['vayuma_language'] = (string)$row['preferred_lang'];
+                }
+            } catch (Throwable $e) {
+                // Column may not exist yet (migration pending) — stay on 'en'.
+            }
+        }
+    }
 }
 
 // Render the selected language on this request too. A redirect here can lose
@@ -27,6 +46,16 @@ if (isset($_GET['lang']) && is_string($_GET['lang'])) {
     if ($requested === 'sheng') $requested = 'sw';
     if (in_array($requested, $supported_languages, true)) {
         $_SESSION['vayuma_language'] = $requested;
+        // Remember across sessions/devices: 30-day cookie here, DB write via
+        // api/preference.php (fired by vayuma-language.js), localStorage there too.
+        if (!headers_sent()) {
+            setcookie('vayuma_lang', $requested, [
+                'expires' => time() + 2592000,
+                'path' => '/',
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
     }
 }
 
@@ -94,6 +123,12 @@ $translations = [
   'language'=>'Lugha', 'english'=>'Kiingereza', 'swahili'=>'Kiswahili',
   'welcome'=>'Karibu', 'welcome_back'=>'Karibu Tena', 'dashboard'=>'Dashibodi',
   'home'=>'Nyumbani', 'profile'=>'Wasifu', 'settings'=>'Mipangilio', 'logout'=>'Ondoka',
+  'nav:Overview'=>'Muhtasari', 'nav:Dashboard'=>'Muhtasari', 'nav:Enterprises'=>'Mazao na Mifugo',
+  'nav:Market'=>'Soko', 'nav:Marketplace'=>'Soko', 'nav:Tasks'=>'Kazi na Dawa', 'nav:Ledger'=>'Leja ya Fedha',
+  'nav:Community'=>'Taarifa za Karibu', 'nav:Gov Schemes'=>'Miradi ya Serikali', 'nav:My Farms'=>'Mashamba Yangu',
+  'nav:Tasks & Spray'=>'Kazi na Dawa', 'nav:Cashbook'=>'Leja ya Fedha', 'nav:Local Pulse'=>'Taarifa za Karibu', 'nav:+ Log'=>'+ Rekodi', 'nav:Log'=>'+ Rekodi', 'nav:Inbox'=>'Kikasha',
+  'nav:Crops & Livestock'=>'Mazao na Mifugo', 'nav:Farm'=>'Shamba', 'nav:Market & Finance'=>'Soko na Fedha',
+  'nav:Community & Advisory'=>'Jamii na Ushauri', 'nav:Account & Tools'=>'Akaunti na Zana', 'nav:List Produce'=>'Tangaza Mazao Sokoni',
   'login'=>'Ingia', 'register'=>'Jisajili', 'create_account'=>'Fungua Akaunti',
   'save'=>'Hifadhi', 'cancel'=>'Ghairi', 'submit'=>'Wasilisha', 'search'=>'Tafuta',
   'marketplace'=>'Soko', 'orders'=>'Maagizo', 'payments'=>'Malipo',
