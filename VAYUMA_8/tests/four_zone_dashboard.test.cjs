@@ -25,7 +25,7 @@ test('order: header -> weather bar -> cash grid -> focus -> crop progress', () =
 
 test('Zone 1: two-line greeting, farm badge, single emerald weather bar', () => {
   const php = dash();
-  const css = read('assets/css/farmer-dashboard.css');
+  const css = read('assets/css/four-zone-overview.css');
   assert.ok(php.includes('fd-greet-2line'), 'two-line greeting');
   assert.ok(php.includes('fd-farm-badge'), 'farm badge');
   assert.ok(php.includes('fd_zone_verified'), 'verified badge key');
@@ -38,7 +38,7 @@ test('Zone 1: two-line greeting, farm badge, single emerald weather bar', () => 
 test('Zone 2: 2x2 KES grid with green List pill', () => {
   const php = dash();
   const lib = read('lib/farmer_dashboard.php');
-  const css = read('assets/css/farmer-dashboard.css');
+  const css = read('assets/css/four-zone-overview.css');
   for (const key of ['fd_zone_expenses', 'fd_zone_sales', 'fd_zone_net', 'fd_zone_listings', 'fd_zone_list']) {
     assert.ok(php.includes(key), key);
   }
@@ -49,7 +49,7 @@ test('Zone 2: 2x2 KES grid with green List pill', () => {
 
 test("Zone 3: Today's Focus with week strip, task row and Ask AI", () => {
   const php = dash();
-  const css = read('assets/css/farmer-dashboard.css');
+  const css = read('assets/css/four-zone-overview.css');
   const js = read('frontend/js/ai-chat.js');
   assert.ok(php.includes('fd-zone-today_focus') || php.includes('fd_zone_today_focus'), 'focus title key');
   assert.ok(php.includes('fd-zone-week'), 'week strip');
@@ -64,7 +64,7 @@ test("Zone 3: Today's Focus with week strip, task row and Ask AI", () => {
 
 test('Zone 4: Active Crop Progress with steps and mark-next-stage CTA', () => {
   const php = dash();
-  const css = read('assets/css/farmer-dashboard.css');
+  const css = read('assets/css/four-zone-overview.css');
   assert.ok(php.includes('fd_zone_crop_progress'), 'card title key');
   for (const step of ['Land prep', 'Planting', 'Weeding', 'Harvest']) {
     assert.ok(php.includes(`'${step}'`), `step ${step}`);

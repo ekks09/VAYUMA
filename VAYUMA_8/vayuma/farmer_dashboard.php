@@ -537,6 +537,38 @@ if ($verificationStatus !== null) {
     $trustBadgeHtml = (string)ob_get_clean();
 }
 
+          /* Strict live farm weather: registered-farm coords (stored GPS, else a
+             one-time geocode of the saved town that persists to farm_locations,
+             else the saved county centroid), then ONE exact-spec Open-Meteo
+             fetch. Failures degrade to the explicit unavailable card — the
+             dashboard never shows seasonal normals or dummy figures. */
+          $syncOpenCount = 0;
+          $liveWxPayload = null;
+          try {
+              require_once __DIR__ . '/lib/farm_weather_live.php';
+              $fdSelLoc = null;
+              try {
+                  $fdLocStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
+                  if ($fdLocStmt) {
+                      $fdLocStmt->bind_param('i', $farmId);
+                      $fdLocStmt->execute();
+                      $fdSelLoc = $fdLocStmt->get_result()->fetch_assoc() ?: null;
+                      $fdLocStmt->close();
+                  }
+              } catch (Throwable $fdLocError) {
+                  $fdSelLoc = null;
+              }
+              $liveCoords = vayuma_livewx_ensure_farm_coords($conn, $farmId, is_array($selectedFarm) ? $selectedFarm : [], $fdSelLoc);
+              $liveWx = null;
+              if ($liveCoords['lat'] !== null && $liveCoords['lon'] !== null) {
+                  $liveWx = vayuma_livewx_fetch((float)$liveCoords['lat'], (float)$liveCoords['lon']);
+              }
+              $liveWxPayload = ['wx' => $liveWx, 'coords' => $liveCoords, 'farm_id' => $farmId];
+          } catch (Throwable $liveWxError) {
+              error_log('VAYUMA live weather unavailable: ' . get_class($liveWxError));
+              $liveWxPayload = null;
+          }
+
 /* Greeting string */
 $hourEastAfrica = (int)(new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('G');
 $greetKey = $hourEastAfrica < 12 ? 'fd_greet_morning' : ($hourEastAfrica < 17 ? 'fd_greet_afternoon' : 'fd_greet_evening');
@@ -561,7 +593,8 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=5">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=6">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=16">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
+      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=1">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
@@ -830,38 +863,6 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
               . '<div class="vy-card-actions"><a class="va-btn va-btn--outline va-btn--sm" href="calendar.php#fc-add-h">+ ' . $h(vayuma_fd_tr('fd_actions_add', $fdLang)) . '</a></div></div>';
           $scheduleTasksHtml = $fdActionSummaryHtml . vayuma_fd_render_timeline($fdTl, $fdActionStackHtml, $fdLang, $fdCategoryLabel, ['bare' => true, 'farm_id' => $farmId]);
 
-
-          /* Strict live farm weather: registered-farm coords (stored GPS, else a
-             one-time geocode of the saved town that persists to farm_locations,
-             else the saved county centroid), then ONE exact-spec Open-Meteo
-             fetch. Failures degrade to the explicit unavailable card — the
-             dashboard never shows seasonal normals or dummy figures. */
-          $syncOpenCount = 0;
-          $liveWxPayload = null;
-          try {
-              require_once __DIR__ . '/lib/farm_weather_live.php';
-              $fdSelLoc = null;
-              try {
-                  $fdLocStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
-                  if ($fdLocStmt) {
-                      $fdLocStmt->bind_param('i', $farmId);
-                      $fdLocStmt->execute();
-                      $fdSelLoc = $fdLocStmt->get_result()->fetch_assoc() ?: null;
-                      $fdLocStmt->close();
-                  }
-              } catch (Throwable $fdLocError) {
-                  $fdSelLoc = null;
-              }
-              $liveCoords = vayuma_livewx_ensure_farm_coords($conn, $farmId, is_array($selectedFarm) ? $selectedFarm : [], $fdSelLoc);
-              $liveWx = null;
-              if ($liveCoords['lat'] !== null && $liveCoords['lon'] !== null) {
-                  $liveWx = vayuma_livewx_fetch((float)$liveCoords['lat'], (float)$liveCoords['lon']);
-              }
-              $liveWxPayload = ['wx' => $liveWx, 'coords' => $liveCoords, 'farm_id' => $farmId];
-          } catch (Throwable $liveWxError) {
-              error_log('VAYUMA live weather unavailable: ' . get_class($liveWxError));
-              $liveWxPayload = null;
-          }
 
           /* Manual lifecycle stages (migration may not have run yet). */
           if ($farmId > 0) {

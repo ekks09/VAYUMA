@@ -404,7 +404,7 @@ $fdLang = vayuma_fd_lang($current_language ?? null);
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=16">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
 <link rel="stylesheet" href="assets/css/community-media.css?v=2">
 <style>
   .comm-grid { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
