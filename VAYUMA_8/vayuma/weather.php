@@ -167,7 +167,7 @@ $csrfToken = (string)($_SESSION['vayuma_csrf_token'] ?? '');
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-2">
+<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-3">
 <script src="assets/vendor/lucide.min.js?v=0.469" defer></script>
 <script src="assets/vendor/chart.umd.min.js?v=4.4.8" defer></script>
 <script src="assets/js/vayuma-offline-store.js?v=1" defer></script>

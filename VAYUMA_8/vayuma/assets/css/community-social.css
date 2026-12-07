@@ -1,5 +1,7 @@
 .vc-social-hero {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   isolation: isolate;
   display: flex;
   align-items: flex-end;
@@ -8,13 +10,13 @@
   overflow: hidden;
   margin: 0 0 18px;
   padding: clamp(22px, 3vw, 36px);
-  border: 1px solid rgba(185, 213, 160, .18);
-  border-radius: 26px;
+  border: 1px solid var(--edge, rgba(167, 243, 208, .14));
+  border-radius: var(--radius-outer, 22px);
   background:
-    radial-gradient(ellipse at 82% 18%, rgba(181, 205, 97, .17), transparent 34%),
-    radial-gradient(ellipse at 8% 100%, rgba(22, 126, 78, .3), transparent 45%),
-    linear-gradient(118deg, #10221a 0%, #14291e 52%, #19291d 100%);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .06);
+    radial-gradient(ellipse at 82% 18%, rgba(16, 185, 129, .16), transparent 34%),
+    radial-gradient(ellipse at 8% 100%, rgba(16, 185, 129, .12), transparent 45%),
+    linear-gradient(118deg, var(--bg-surface-elevated, #18221d) 0%, var(--bg-surface, #111814) 100%);
+  box-shadow: none;
 }
 .vc-social-hero::after {
   position: absolute;
@@ -29,7 +31,7 @@
 .vc-social-hero__eyebrow,
 .vc-side-card__eyebrow {
   margin: 0 0 9px;
-  color: #b7cf76;
+  color: #6EE7B7;
   font-size: .68rem;
   font-weight: 800;
   letter-spacing: .16em;
@@ -39,11 +41,11 @@
 .vc-social-hero h2 {
   max-width: 650px;
   margin: 0;
-  color: #f3f4e9;
-  font-family: Georgia, "Times New Roman", serif;
+  color: var(--text-primary, #f3f6f4);
+  font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);
   font-size: clamp(2rem, 4.3vw, 3.65rem);
-  font-weight: 500;
-  letter-spacing: -.055em;
+  font-weight: 800;
+  letter-spacing: -.045em;
   line-height: .98;
 }
 .vc-social-hero__copy > p:last-child {
@@ -88,6 +90,8 @@
 
 .comm-grid.vc-social-grid {
   display: grid;
+  min-width: 0;
+  max-width: 100%;
   grid-template-columns: minmax(210px, 248px) minmax(420px, 1fr) minmax(230px, 276px);
   gap: 14px;
   align-items: start;
@@ -148,6 +152,7 @@
   box-shadow: 0 13px 30px rgba(0, 0, 0, .12);
 }
 .vc-social-grid .vy-card-title { letter-spacing: -.025em; }
+.vc-social-grid .comm-card > summary.vy-card-title { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
 .vc-social-grid .comm-circle {
   padding: 9px;
   border-color: rgba(165, 190, 163, .12);
@@ -204,8 +209,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: 1px solid rgba(165, 190, 163, .15);
   border-radius: 999px;
   background: rgba(255, 255, 255, .025);
@@ -226,8 +231,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 38px;
-  color: #c7db8f;
+  min-height: 44px;
+  color: #A7F3D0;
   cursor: pointer;
   font-size: .78rem;
   font-weight: 800;
@@ -261,7 +266,7 @@
 .vc-online-total i,
 .vc-presence-person__state i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #68cf82; box-shadow: 0 0 0 3px rgba(104, 207, 130, .12); }
 .vc-presence-setting { display: grid; gap: 8px; padding: 10px; border: 1px solid rgba(165, 190, 163, .11); border-radius: 12px; background: rgba(255, 255, 255, .018); }
-.vc-presence-setting label { display: flex; align-items: center; gap: 8px; color: var(--text-secondary, #a5b4a9); font-size: .72rem; font-weight: 700; }
+.vc-presence-setting label { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--text-secondary, #a5b4a9); font-size: .72rem; font-weight: 700; cursor: pointer; }
 .vc-presence-setting input[type="checkbox"] { width: 16px; height: 16px; accent-color: #9ab75b; }
 .vc-presence-setting p,
 .vc-side-card__note { margin: 0; color: var(--text-muted, #788b7f); font-size: .7rem; line-height: 1.55; }
@@ -288,8 +293,8 @@
 .vc-discussion-list__meta { color: var(--text-muted, #788b7f); font-size: .64rem; }
 .vc-current-circle { align-content: start; }
 .vc-current-circle > p:not(.vc-side-card__eyebrow) { margin: 0; color: var(--text-secondary, #a5b4a9); font-size: .72rem; }
-.vc-side-link { color: #bfd587; font-size: .72rem; font-weight: 800; text-decoration: none; }
-.vc-side-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vc-side-link { display: inline-flex; align-items: center; min-height: 44px; color: #6EE7B7; font-size: .72rem; font-weight: 800; text-decoration: none; }
+.vc-side-link:hover { color: #A7F3D0; text-decoration: underline; text-underline-offset: 3px; }
 .vc-profile-dialog {
   width: min(440px, calc(100vw - 28px));
   max-height: min(680px, calc(100dvh - 32px));
@@ -303,10 +308,10 @@
 }
 .vc-profile-dialog::backdrop { background: rgba(2, 8, 5, .76); backdrop-filter: blur(7px); }
 .vc-profile-dialog__head { display: flex; align-items: flex-start; justify-content: space-between; min-height: 145px; padding: 22px; background: radial-gradient(ellipse at 25% 0, rgba(166, 196, 105, .27), transparent 58%), linear-gradient(135deg, #172c1f, #1d3122); }
-.vc-profile-dialog__avatar { display: grid; width: 76px; height: 76px; place-items: center; border: 2px solid rgba(220, 235, 193, .56); border-radius: 24px; background: #263d2a; color: #d7e6ac; font-family: Georgia, serif; font-size: 1.8rem; }
-.vc-profile-dialog__close { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; background: rgba(5, 12, 8, .25); color: #f4f4eb; cursor: pointer; font-size: 1.4rem; }
+.vc-profile-dialog__avatar { display: grid; width: 76px; height: 76px; place-items: center; border: 2px solid rgba(220, 235, 193, .56); border-radius: 24px; background: #263d2a; color: #d7e6ac; font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif); font-size: 1.8rem; }
+.vc-profile-dialog__close { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; background: rgba(5, 12, 8, .25); color: #f4f4eb; cursor: pointer; font-size: 1.4rem; }
 .vc-profile-dialog__body { display: grid; gap: 8px; padding: 20px 22px 24px; }
-.vc-profile-dialog__body h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 1.8rem; font-weight: 500; letter-spacing: -.04em; }
+.vc-profile-dialog__body h2 { margin: 0; font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif); font-size: 1.8rem; font-weight: 700; letter-spacing: -.04em; }
 .vc-profile-dialog__role,
 .vc-profile-dialog__location,
 .vc-profile-dialog__bio,
@@ -366,7 +371,7 @@
   .vc-social-grid .vc-filters label { flex: 1 1 100%; }
   .vc-social-grid .vc-filters .va-btn { width: 100%; }
   .vc-post-reactions { gap: 5px; }
-  .vc-reaction { min-height: 36px; padding: 5px 8px; font-size: .67rem; }
+  .vc-reaction { min-height: 44px; padding: 8px 10px; font-size: .67rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .vc-social-grid .comm-circle,

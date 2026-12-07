@@ -57,6 +57,21 @@ if (!function_exists('vayuma_floating_nav')) {
         };
         $current = (string)strtok($current, '?');
         $hasMore = !empty($nav['more']) || !empty($nav['groups']);
+        $destinationCurrent = static function ($item) use ($current): bool {
+            return is_array($item) && isset($item[0]) && $current !== ''
+                && $current === (string)strtok((string)$item[0], '?');
+        };
+        $moreCurrent = false;
+        foreach ((array)($nav['more'] ?? []) as $moreItem) {
+            if ($destinationCurrent($moreItem)) { $moreCurrent = true; break; }
+        }
+        if (!$moreCurrent) {
+            foreach ((array)($nav['groups'] ?? []) as $moreGroup) {
+                foreach ((array)$moreGroup as $moreItem) {
+                    if ($destinationCurrent($moreItem)) { $moreCurrent = true; break 2; }
+                }
+            }
+        }
 
         $out = '<nav class="m-nav vy-dock' . ($hasMore ? ' m-nav--six' : '') . '" aria-label="' . $h($tr('dock_primary', 'Primary')) . '">';
         $dockIndex = 0;
@@ -79,10 +94,10 @@ if (!function_exists('vayuma_floating_nav')) {
                 // everywhere else they deep-link to the full pages. No-JS
                 // still lands on the Log href, so the control never dies.
                 $logActions = [
-                    ['Log Activity', 'calendar.php#fc-add-h', $cDrawer !== '' ? $cDrawer : ''],
-                    ['Record Expense', 'expenses.php', 'money'],
-                    ['List Produce', 'add_produce.php', 'produce'],
-                    ['Crop Scouting', 'crop_health.php#ch-scout', 'scout'],
+                    ['Log Activity', 'calendar.php#fc-add-h', $cDrawer !== '' ? $cDrawer : '', 'calendar-days'],
+                    ['Record Expense', 'expenses.php', 'money', 'orders'],
+                    ['List Produce', 'add_produce.php', 'produce', 'marketplace'],
+                    ['Crop Scouting', 'crop_health.php#ch-scout', 'scout', 'diseases'],
                 ];
                 $out .= '<details class="m-sheet vy-dock__logsheet">';
                 $out .= '<summary class="vy-dock__center" aria-label="' . $cA11y . '" title="' . $cA11y . '">'
@@ -92,18 +107,18 @@ if (!function_exists('vayuma_floating_nav')) {
                     . '<div class="m-sheet--grab" aria-hidden="true"></div>'
                     . '<div class="m-sheet--head"><h3>' . $cA11y . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'
                     . '<ul class="m-more-list">';
-                foreach ($logActions as [$actLabel, $actHref, $actDrawer]) {
+                foreach ($logActions as [$actLabel, $actHref, $actDrawer, $actIcon]) {
                     $actA11y = $h($label($actLabel));
                     $out .= '<li><a href="' . $h($actHref) . '"'
                         . ($actDrawer !== '' ? ' data-drawer="' . $h($actDrawer) . '"' : '')
-                        . ' aria-label="' . $actA11y . '" title="' . $actA11y . '"><span>' . $actA11y . '</span></a></li>';
+                        . ' aria-label="' . $actA11y . '" title="' . $actA11y . '">' . $icon((string)$actIcon) . '<span>' . $actA11y . '</span></a></li>';
                 }
                 $out .= '</ul></div></details>';
             }
         }
         if ($hasMore) {
-            $out .= '<details class="m-sheet m-nav--more">'
-                . '<summary aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '" title="' . $h($tr('dock_more', 'More')) . '">' . $icon('more') . '<span class="m-nav__label">' . $h($tr('dock_more', 'More')) . '</span></summary>'
+            $out .= '<details class="m-sheet m-nav--more' . ($moreCurrent ? ' is-active' : '') . '">'
+                . '<summary aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '" title="' . $h($tr('dock_more', 'More')) . '"' . ($moreCurrent ? ' data-current="true"' : '') . '>' . $icon('more') . '<span class="m-nav__label">' . $h($tr('dock_more', 'More')) . '</span></summary>'
                 . '<div class="m-sheet--panel" role="region" aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">'
                 . '<div class="m-sheet--grab" aria-hidden="true"></div>'
                 . '<div class="m-sheet--head"><h3>' . $h($tr('dock_more_title', 'All services & tools')) . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'

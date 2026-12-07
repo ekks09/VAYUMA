@@ -478,7 +478,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
 <link rel="stylesheet" href="assets/css/community-media.css?v=3">
-<link rel="stylesheet" href="assets/css/community-social.css?v=1">
+<link rel="stylesheet" href="assets/css/community-social.css?v=2">
 
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid" data-va-drawer-until="1023">

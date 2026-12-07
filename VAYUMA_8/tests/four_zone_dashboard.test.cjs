@@ -35,15 +35,16 @@ test('Zone 1: two-line greeting, farm badge, single emerald weather bar', () => 
   assert.doesNotMatch(php, /No forecast/i, 'no contradictory forecast box');
 });
 
-test('Zone 2: 2x2 KES grid with green List pill', () => {
+test('Zone 2: three honest KES cards with real expense detail', () => {
   const php = dash();
   const lib = read('lib/farmer_dashboard.php');
-  const css = read('assets/css/four-zone-overview.css');
-  for (const key of ['fd_zone_expenses', 'fd_zone_sales', 'fd_zone_net', 'fd_zone_listings', 'fd_zone_list']) {
+  const css = read('assets/css/farmer-dashboard-redesign.css');
+  for (const key of ['fd_zone_expenses', 'fd_zone_sales', 'fd_zone_net']) {
     assert.ok(php.includes(key), key);
   }
-  assert.ok(css.includes('.fd-zone-cash__list'), 'list pill styles');
-  assert.ok(css.includes('#22C55E'), 'bright green accents');
+  assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), 'three-card desktop ledger');
+  assert.ok(css.includes('.fd-zone-cash__breakdown'), 'expense detail styles');
+  assert.doesNotMatch(php, /fd_zone_listings|fd_zone_list|\$totalListings/, 'overview no longer carries listing metrics');
   assert.doesNotMatch(lib, /'KSh '/, 'no KSh mixing in dashboard lib');
 });
 

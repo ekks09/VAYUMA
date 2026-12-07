@@ -71,6 +71,10 @@ test('3. Weather UI (`weather.php`): Pixel/Apple atmospheric hero, 24h strip, ra
   assert.match(wx, /CC BY 4\.0/);
   assert.match(wxCss, /font-variant-numeric:\s*tabular-nums/);
   assert.match(wxJs, /new window\.Chart\(/);
+  assert.match(wx, /components-weather\.css\?v=weather-3/);
+  assert.match(read('includes/pwa.php'), /components-weather\.css\?v=weather-3/);
+  assert.match(wxCss, /\.wx-refresh-btn\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(wxCss, /\.wx-farm-pill\s*\{[^}]*min-height:\s*44px/s);
 });
 
 test('4. Smart Calendar (`calendar.php`, repository & JSON APIs): FullCalendar v6, custom modal, zero window.prompt, recurrence & offline sync', () => {
@@ -179,7 +183,7 @@ test('7. Offline IndexedDB store & Service Worker privacy boundaries', () => {
   assert.match(storeSrc, /flushQueue/);
 
   // Service worker must keep v35 cache name, zero .php files in PUBLIC_FILES, and local UMD vendors cached
-  assert.match(swSrc, /const CACHE = 'vayuma-public-v47'/);
+  assert.match(swSrc, /const CACHE = 'vayuma-public-v48'/);
   assert.doesNotMatch(swSrc, /\.php',/);
   assert.match(swSrc, /assets\/vendor\/fullcalendar\.global\.min\.js/);
   assert.match(swSrc, /assets\/vendor\/chart\.umd\.min\.js/);

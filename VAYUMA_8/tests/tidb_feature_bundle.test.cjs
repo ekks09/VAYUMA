@@ -30,6 +30,17 @@ test('TiDB feature bundle orders prerequisites before weather, intelligence, and
   }
 });
 
+test('community social migration has a real standalone recovery path', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const social = fs.readFileSync(path.join(__dirname, '../vayuma/database/migrations/2026_12_community_social.sql'), 'utf8');
+  const runner = fs.readFileSync(path.join(__dirname, '../vayuma/run_migration.php'), 'utf8');
+  assert.match(social, /php run_migration\.php database\/migrations\/2026_12_community_social\.sql/);
+  assert.match(bundle, /BEGIN SOURCE: 2026_12_community_social\.sql/);
+  assert.match(runner, /\$result === false/);
+  assert.match(runner, /throw new RuntimeException/);
+});
+
 test('TiDB bundle includes the dashboard weather, task, intelligence, and community schema', () => {
   for (const table of [
     'farm_weather_cache',
