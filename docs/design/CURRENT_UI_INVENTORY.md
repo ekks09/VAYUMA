@@ -78,7 +78,7 @@
 
 **Save/resume:** `auth/save_farmer.php`, `auth/save_buyer.php`, `auth/save_consumer.php`, `auth/save_transport.php`, `auth/save_researcher.php`, `auth/save_cooperative.php`, `auth/save_finance.php`, `auth/save_extension.php`, `auth/save_veterinary_profile.php`, `auth/save_stakeholder_profile.php`, `auth/save_profile.php`.
 
-**Staff onboarding:** `onboarding.php` is a separate privileged workspace. It uses an allowlist of phone numbers (`VAYUMA_ONBOARDING_ALLOWED_PHONES`) plus a staff passphrase (`VAYUMA_STAFF_ONBOARD_KEY`), a per-account unlock, and CSRF. It creates `onboarding_records`, not accounts, and does not grant admin rights.
+**Staff onboarding:** `onboarding.php` is a separate privileged workspace. It uses an allowlist of phone numbers (`VAYUMA_ONBOARDING_PHONES`; legacy aliases remain supported) plus a staff passphrase (`VAYUMA_STAFF_ONBOARD_KEY`), a per-account unlock, and CSRF. It creates `onboarding_records`, not accounts, and does not grant admin rights.
 
 ---
 

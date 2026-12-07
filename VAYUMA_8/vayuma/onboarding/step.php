@@ -370,6 +370,11 @@ $countiesStatic = vayuma_kenya_counties_static();
             <a class="onb-exit" href="farmer_dashboard.php">Exit setup</a>
         </header>
 
+        <?php if (!empty($_SESSION['onb_flash'])): ?>
+            <p class="onb-error" role="alert"><?= $h($_SESSION['onb_flash']) ?></p>
+            <?php unset($_SESSION['onb_flash']); ?>
+        <?php endif; ?>
+
         <!-- Stepper -->
         <div class="vy-stepper">
             <div class="vy-step <?= $stepIndex >= 1 ? 'vy-step--done' : 'vy-step--active' ?>">
@@ -428,7 +433,7 @@ $countiesStatic = vayuma_kenya_counties_static();
             </div>
         </section>
 
-        <?php if ($progress['review_done'] || $farms): ?>
+        <?php if ($progress['review_done'] || $farm): ?>
         <section class="onb-card">
             <h2><?= $h(t('onboarding_already_heading', 'You already have farms')) ?></h2>
             <p class="onb-lead"><?= $h(t('onboarding_already_lead', 'Your farm records are saved. You can manage them anytime from your dashboard.')) ?></p>
@@ -618,7 +623,11 @@ $countiesStatic = vayuma_kenya_counties_static();
     <?php endif; ?>
     <?php endif; ?>
 
-    <?php if ($step === 'value'): ?>
+    <?php if ($step === 'value'):
+        $canComplete = $farm && (int)($progress['identity_done'] ?? 0) === 1
+            && (int)($progress['baseline_done'] ?? 0) === 1
+            && (int)($progress['location_done'] ?? 0) === 1 && count($crops) > 0;
+        ?>
         <section class="onb-card">
             <h1><?= $h(t('onboarding_value_heading', 'Your farm is ready')) ?></h1>
             <p class="onb-lead"><?= $h(t('onboarding_value_lead', 'Here’s what VAYUMA knows about your farm so far.')) ?></p>
@@ -648,7 +657,16 @@ $countiesStatic = vayuma_kenya_counties_static();
 
             <div class="onb-actions">
                 <a class="onb-btn-back" href="step.php?step=location"><?= $h(t('onboarding_back', 'Back')) ?></a>
-                <a class="onb-btn-next" href="farmer_dashboard.php?farm_id=<?= (int)$farmId ?>&setup=done"><?= $h(t('onboarding_go_dashboard', 'Go to dashboard')) ?> <?= $arrowSvg ?></a>
+                <?php if ($canComplete): ?>
+                    <form method="POST" action="save_step.php" style="margin:0;">
+                        <?= vayuma_csrf_field() ?>
+                        <input type="hidden" name="step" value="complete">
+                        <input type="hidden" name="farm_id" value="<?= (int)$farmId ?>">
+                        <button type="submit" class="onb-btn-next"><?= $h(t('onboarding_go_dashboard', 'Go to dashboard')) ?> <?= $arrowSvg ?></button>
+                    </form>
+                <?php else: ?>
+                    <a class="onb-btn-next" href="step.php?step=<?= $farm ? 'crops' : 'identity' ?>">Finish setup</a>
+                <?php endif; ?>
             </div>
         </section>
         <?php endif; ?>

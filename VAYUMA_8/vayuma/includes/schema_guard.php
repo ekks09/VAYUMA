@@ -114,6 +114,17 @@ if (!function_exists('vayuma_schema_columns')) {
                     'user_subscriptions' => ['billing_interval', 'negotiated_approved', 'grace_period_ends_at', 'next_billing_date', 'payment_provider'],
                 ],
             ],
+            'identity_and_onboarding.sql' => [
+                'tables' => ['onboarding_records', 'onboarding_phone_locks', 'onboarding_unlock_limits'],
+                'columns' => [
+                    'users' => ['phone_identity', 'email_identity'],
+                    'farmer_profiles' => ['farmer_id_ciphertext'],
+                    'onboarding_records' => ['farmer_id_ciphertext', 'claim_attempts', 'claimed_by_user_id'],
+                ],
+            ],
+            'phase1_location_foundation.sql' => [
+                'tables' => ['administrative_units', 'administrative_unit_aliases'],
+            ],
             'farms_core.sql' => [
                 'tables' => ['farms', 'farm_locations', 'farm_crops', 'farm_activities', 'farmer_onboarding_progress'],
             ],
@@ -122,6 +133,13 @@ if (!function_exists('vayuma_schema_columns')) {
             ],
             'ai_intelligence_core.sql' => [
                 'tables' => ['ai_platform_events', 'ai_notification_prefs'],
+            ],
+            '2026_12_setup_wizard_sync.sql' => [
+                'tables' => ['farmer_daily_tasks'],
+                'columns' => [
+                    'farmer_intelligence_profiles' => ['primary_farm_id', 'setup_current_step', 'setup_completed_at', 'last_synced_at'],
+                    'enterprise_stage_states' => ['user_id', 'enterprise_category', 'anchor_type', 'next_recommended_action'],
+                ],
             ],
             'farm_objectives.sql' => ['tables' => ['farm_objectives']],
             'marketplace_bulletins.sql' => ['tables' => ['marketplace_bulletins']],

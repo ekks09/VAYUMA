@@ -66,7 +66,9 @@ function vayuma_sync_anchor_date_valid($raw): ?string
     if ($raw === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $raw)) return null;
     try {
         $tz = new DateTimeZone('Africa/Nairobi');
-        $day = new DateTimeImmutable($raw . ' 12:00:00', $tz);
+        // Compare whole calendar days: a +120-day booking must not fail
+        // merely because the parsed day is noon and the bound is midnight.
+        $day = new DateTimeImmutable($raw . ' 00:00:00', $tz);
         if ($day->format('Y-m-d') !== $raw) return null;
         $today = new DateTimeImmutable('today', $tz);
         if ($day < $today->modify('-5 years') || $day > $today->modify('+120 days')) return null;

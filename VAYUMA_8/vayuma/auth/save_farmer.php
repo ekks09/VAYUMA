@@ -12,6 +12,7 @@ if (($_SESSION['role'] ?? '') !== 'farmer') { http_response_code(403); exit('Acc
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../profile_setup.php'); exit; }
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/farmer_identity.php';
+require_once __DIR__ . '/../includes/onboarding_config.php';
 
 /*
 | Onboarding stays low-friction: only the essentials are required.
@@ -52,7 +53,9 @@ try {
     $lock->bind_param('i', $userId); $lock->execute();
     $user = $lock->get_result()->fetch_assoc(); $lock->close();
     if (!$user) throw new RuntimeException('User unavailable');
-    $lookup = $conn->prepare('SELECT id, farm_name, county, sub_county, farm_location, farm_size, farm_size_unit, farming_experience, main_crops, soil_type, irrigation, secondary_crop, farmer_id_ciphertext FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
+    $idColumnReady = vayuma_schema_has_column($conn, 'farmer_profiles', 'farmer_id_ciphertext');
+    $idSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id_ciphertext', 'NULL', 'farmer_id_ciphertext');
+    $lookup = $conn->prepare('SELECT id, farm_name, county, sub_county, farm_location, farm_size, farm_size_unit, farming_experience, main_crops, soil_type, irrigation, secondary_crop, ' . $idSelect . ' FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
     $lookup->bind_param('i', $userId); $lookup->execute();
     $result = $lookup->get_result(); $existing = $result->fetch_assoc(); $duplicate = $result->fetch_assoc(); $lookup->close();
     if ($duplicate) {
@@ -74,8 +77,11 @@ try {
     if ($data['farm_location'] === '') $data['farm_location'] = $data['sub_county'];
     $cipher = null;
     if ($farmerId !== '') {
+        if (!$idColumnReady) {
+            $_SESSION['onboarding_notice_key'] = 'onboard_id_unconfigured';
+        }
         try {
-            $cipher = vayuma_farmer_id_encrypt($farmerId);
+            $cipher = $idColumnReady ? vayuma_farmer_id_encrypt($farmerId) : null;
         } catch (RuntimeException $e) {
             /* Step: onboarding must never dead-end on a server configuration
                gap. Fail closed on confidentiality (the ID is NEVER stored in
@@ -92,7 +98,7 @@ try {
         }
     } else {
         $cipher = $existing['farmer_id_ciphertext'] ?? null;
-        if (!$cipher) {
+        if (!$cipher && $idColumnReady) {
             // A staff-entered ID may be carried forward only after the record was claimed.
             // Optional: deployments without the staff-intake table (or with an
             // older schema) simply have no record to carry forward — never a
@@ -122,7 +128,7 @@ try {
     // Fail closed if a saved ID is unreadable with the configured key.
     // A saved ID that cannot be read with the configured key is kept as-is
     // (never overwritten or exposed); the profile save itself continues.
-    if ($cipher !== null && $farmerId === '') {
+    if ($idColumnReady && $cipher !== null && $farmerId === '') {
         try {
             vayuma_farmer_id_decrypt($cipher);
         } catch (Throwable $decryptError) {
@@ -140,11 +146,13 @@ try {
     }
     if (!$stmt->execute()) throw new RuntimeException('Profile save failed');
     $stmt->close();
-    $saveId = $conn->prepare('UPDATE farmer_profiles SET farmer_id_ciphertext=? WHERE user_id=?');
-    if (!$saveId) throw new RuntimeException('Profile save failed');
-    $saveId->bind_param('si', $cipher, $userId);
-    if (!$saveId->execute()) throw new RuntimeException('Profile save failed');
-    $saveId->close();
+    if ($idColumnReady) {
+        $saveId = $conn->prepare('UPDATE farmer_profiles SET farmer_id_ciphertext=? WHERE user_id=?');
+        if (!$saveId) throw new RuntimeException('Profile save failed');
+        $saveId->bind_param('si', $cipher, $userId);
+        if (!$saveId->execute()) throw new RuntimeException('Profile save failed');
+        $saveId->close();
+    }
     if ($cipher === null) {
         $_SESSION['onboarding_notice_key'] = $_SESSION['onboarding_notice_key'] ?? 'onboard_id_skipped_key';
     }
@@ -157,7 +165,7 @@ try {
     /* Onboarding funnel: personal details are saved, so the next step is the
        Billing/Subscription page where the member claims their one-time free
        access (registered against this account, once) before the dashboard. */
-    $_SESSION['onboarding_notice_key'] = 'onboard_saved_claim';
+    $_SESSION['onboarding_notice_key'] = $_SESSION['onboarding_notice_key'] ?? 'onboard_saved_claim';
     header('Location: ../subscription.php'); exit;
 } catch (Throwable $e) {
     try { $conn->rollback(); } catch (Throwable $ignored) {}

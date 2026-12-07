@@ -47,6 +47,8 @@ Run these in phpMyAdmin against `vayuma_db` as needed:
 27. `database/migrations/2026_12_staff_account_admin.sql` (Staff Access → Accounts: test-account flags, admin notes, the account admin audit log and the admin-passphrase attempt limit; idempotent. Required for the admin actions. Without it the Accounts list stays read-only)
 28. `database/migrations/2026_12_password_reset_tokens.sql` (email password reset: single-use hashed tokens with `used_at`, `email_snapshot` and `request_ip`, plus the request-limit table; idempotent. It replaces the old one-row-per-user `password_reset_tokens` table if found. Required before turning on password reset. See "Email password reset (Brevo)")
 29. `database/migrations/2026_12_weather_locations_and_events.sql` (dashboard Today hub: `user_weather_locations` for extra saved weather places and `user_calendar_events` for events added from the date strip and calendar drawer; idempotent. Required for adding weather locations and calendar events. Before it runs, the hub still shows farm weather, the forecast and the date strip)
+30. `database/migrations/2026_12_setup_wizard_sync.sql` (persisted setup lifecycle and immediate dashboard checklist sync; idempotent. Required for the setup-complete gate, setup wizard and sync-dependent profile sections. The consolidated `tidb_farmer_dashboard_weather_community.sql` bundle includes both this migration and `identity_and_onboarding.sql`)
+31. **Onboarding repair shortcut:** `database/migrations/2026_12_onboarding_repair.sql` is a standalone, copy-paste-ready TiDB script combining the required identity/claim, farm-setup, intelligence-base and setup-sync schema. Use it instead of steps 7, 8, 30 and the intelligence-base portion of the dashboard bundle when repairing an existing VAYUMA database. It finishes with verification queries and does not delete data.
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 
@@ -61,6 +63,24 @@ The M-Pesa migration is designed to add the missing callback fields to an existi
 
 ## Admin verification
 Set `VAYUMA_ADMIN_USER_IDS` in the PHP/Apache environment to the numeric user IDs that should access `admin.php`, for example `1,7`.
+
+## Onboarding and Staff Access
+Staff onboarding and account claiming are separate features. Apply migrations 7, 8, 26 and 30, then configure the Render environment (the checked-in `render.yaml` declares these settings):
+
+```
+VAYUMA_STAFF_ONBOARD_KEY=<a long staff passphrase>
+VAYUMA_ONBOARDING_PHONES=0712345678,0723456789   # optional additional staff allowlist
+VAYUMA_FARMER_ID_KEY=<stable base64-encoded 32-byte key>
+VAYUMA_ONBOARDING_ENABLED=1                       # enable only with claiming enabled
+VAYUMA_CLAIM_ENABLED=1
+```
+
+- Staff Access requires a signed-in account **and** the staff passphrase. When `VAYUMA_ONBOARDING_PHONES` is set, the signed-in account's current phone must also be allowed; explicit site admins in `VAYUMA_ADMIN_USER_IDS` are trusted. The older `VAYUMA_ONBOARDING_ALLOWED_PHONES` and `VAYUMA_STAFF_ONBOARD_PHONES` names remain aliases, but new deployments should use `VAYUMA_ONBOARDING_PHONES` everywhere.
+- Claiming requires **both** flags. With either flag off, claim CTAs and claim actions stay disabled; staff intake itself is not disabled by these claiming flags.
+- Without a valid `VAYUMA_FARMER_ID_KEY` (or before the ID-storage column migration is applied), IDs are never stored in plaintext. Staff and farmers can still save the rest of onboarding; claiming and ID correction stay unavailable until the key/schema is configured. The profile page explains this instead of failing the whole setup.
+- If the location seed has not run, staff county entry uses the validated 47-county catalogue. Detailed sub-county/ward choices still require the official location migration/seed.
+- The conversational onboarding flow completes its saved progress with a CSRF-protected POST. When migration 30 is present, that same transaction also stamps the persisted setup lifecycle and synchronizes the dashboard. Without it, the conversational flow still finishes and the legacy dashboard remains available.
+- `health.php` stays database-independent for liveness. `health.php?check=db` checks connectivity only. `health.php?check=onboarding` returns generic staff/claim readiness without exposing credentials or schema details; use it after changing environment variables or applying migrations.
 
 ## Staff Access account admin
 Staff Access → **Accounts** (`staff_accounts.php`) lists every registered account and marks each one as self-registered, staff-enrolled (claimed a staff record), staff, test, deactivated or setup-unfinished. Unlocked staff can view it read-only.

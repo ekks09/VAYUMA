@@ -20,6 +20,7 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/includes/dashboard_sync.php';
+require_once __DIR__ . '/includes/setup_lifecycle.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: login.php'); exit; }
 if (($_SESSION['role'] ?? '') !== 'farmer') { header('Location: dashboard.php'); exit; }
@@ -295,15 +296,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!vayuma_sync_adopt_enterprise($conn, $userId, $farmId, $primaryCrop, $stage, $setLater ? null : $anchorDate, $nowStr, $setLater && $anchorRaw === '')) {
                 throw new RuntimeException('save');
             }
-            $doneStmt = $conn->prepare('UPDATE farmer_intelligence_profiles SET primary_farm_id=?, setup_current_step=3, setup_completed_at=? WHERE user_id=?');
-            if (!$doneStmt) throw new RuntimeException('save');
-            $doneStmt->bind_param('isi', $farmId, $nowStr, $userId);
-            if (!$doneStmt->execute()) { $doneStmt->close(); throw new RuntimeException('save'); }
-            $doneStmt->close();
-            // The checklist materializes in the SAME transaction: completing
-            // setup and seeing today's tasks is one atomic step.
-            $syncResult = syncFarmerDashboardState($conn, $userId, $farmId, true);
-            if (($syncResult['status'] ?? '') !== 'synced') throw new RuntimeException('sync');
+            // The shared lifecycle writer materializes the checklist in the
+            // SAME transaction: completion and today's tasks are atomic.
+            $completion = vayuma_complete_farmer_setup($conn, $userId, $farmId);
+            if (($completion['status'] ?? '') !== 'synced') throw new RuntimeException('completion');
             if (!$conn->commit()) throw new RuntimeException('save');
             $_SESSION['fw_farm_id'] = $farmId;
             unset($_SESSION['setup_bypass']);

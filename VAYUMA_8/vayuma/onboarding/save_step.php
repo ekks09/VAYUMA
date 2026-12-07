@@ -17,6 +17,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/language.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
+require_once __DIR__ . '/../includes/setup_lifecycle.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Location: step.php');
@@ -38,7 +39,7 @@ if (!vayuma_csrf_valid()) {
 
 $userId = (int)$_SESSION['user_id'];
 $step = (string)($_POST['step'] ?? '');
-$validSteps = ['welcome', 'identity', 'crops', 'location'];
+$validSteps = ['welcome', 'identity', 'crops', 'location', 'complete'];
 if (!in_array($step, $validSteps, true)) {
     header('Location: step.php');
     exit;
@@ -49,6 +50,7 @@ $nextStep = [
     'identity' => 'crops',
     'crops'    => 'location',
     'location' => 'value',
+    'complete' => 'value',
 ][$step];
 
 function onb_fail(string $step, array $errors, array $old): void {
@@ -65,7 +67,8 @@ function onb_progress_upsert(mysqli $conn, int $userId, array $fields): void {
          ON DUPLICATE KEY UPDATE updated_at = CURRENT_TIMESTAMP'
     );
     if (!$stmt) throw new RuntimeException('Progress unavailable');
-    $stmt->bind_param('is', $userId, 'welcome');
+    $initialStep = 'welcome';
+    $stmt->bind_param('is', $userId, $initialStep);
     $stmt->execute();
     $stmt->close();
 
@@ -383,6 +386,37 @@ try {
         $conn->commit();
         unset($_SESSION['onb_errors'], $_SESSION['onb_old']);
         header('Location: step.php?step=' . $nextStep . '&farm_id=' . $farmId);
+        exit;
+    }
+
+    /* ================= STEP: COMPLETE CONVERSATIONAL SETUP ================= */
+    if ($step === 'complete') {
+        // Completion is not based on the submitted farm id alone: the saved
+        // progress must show crops and location are done, and the farm must
+        // still belong to this farmer.
+        $prog = $conn->prepare('SELECT active_farm_id, identity_done, baseline_done, location_done FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1 FOR UPDATE');
+        if (!$prog) throw new RuntimeException('Progress unavailable');
+        $prog->bind_param('i', $userId);
+        if (!$prog->execute()) { $prog->close(); throw new RuntimeException('Progress unavailable'); }
+        $progress = $prog->get_result()->fetch_assoc();
+        $prog->close();
+        $savedFarmId = (int)($progress['active_farm_id'] ?? 0);
+        $farm = $savedFarmId > 0 ? onb_owned_farm($conn, $savedFarmId, $userId) : null;
+        if (!$farm || (int)($progress['identity_done'] ?? 0) !== 1 || (int)($progress['baseline_done'] ?? 0) !== 1 || (int)($progress['location_done'] ?? 0) !== 1) {
+            $conn->rollback();
+            onb_fail('location', ['farm' => 'Finish your farm name, crops and location before completing setup.'], [], $savedFarmId);
+        }
+        $farmId = $savedFarmId;
+        onb_progress_upsert($conn, $userId, ['current_step' => 'value', 'review_done' => 1, 'active_farm_id' => $farmId]);
+        // Optional lifecycle schema: when present, finish the persisted gate
+        // atomically. When absent, conversational progress still completes
+        // and the legacy dashboard remains available (gate is off).
+        $completion = vayuma_complete_farmer_setup($conn, $userId, $farmId);
+        if (!in_array($completion['status'] ?? '', ['synced', 'unavailable'], true)) throw new RuntimeException('Setup completion unavailable');
+        if (!$conn->commit()) throw new RuntimeException('Commit failed');
+        $_SESSION['fw_farm_id'] = $farmId;
+        unset($_SESSION['setup_bypass'], $_SESSION['onb_errors'], $_SESSION['onb_old']);
+        header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . '&setup=done');
         exit;
     }
 

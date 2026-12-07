@@ -11,6 +11,7 @@ require_once __DIR__ . '/includes/avatar_storage.php';
 require_once __DIR__ . '/lib/media_storage.php';
 require_once __DIR__ . '/includes/identity_errors.php';
 require_once __DIR__ . '/includes/onboarding_policy.php';
+require_once __DIR__ . '/includes/onboarding_config.php';
 require_once __DIR__ . '/includes/login_identity.php';
 require_once __DIR__ . '/includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/includes/dashboard_sync.php';
@@ -292,7 +293,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$userExists) throw new VayumaProfileError('Your account could not be found. Please sign in again.');
         // A user-editable phone must not be used to acquire or transfer staff access.
         $oldPhone = vayuma_onboarding_phone((string)($userExists['phone'] ?? ''));
-        $staffPhones = (string)(getenv('VAYUMA_ONBOARDING_PHONES') ?: '');
+        $staffPhones = vayuma_onboarding_staff_phones();
         if ($phone !== $oldPhone && (vayuma_onboarding_phone_allowed($phone, $staffPhones) || vayuma_onboarding_phone_allowed((string)($userExists['phone'] ?? ''), $staffPhones))) {
             throw new VayumaProfileError('Staff phone changes require support.');
         }
