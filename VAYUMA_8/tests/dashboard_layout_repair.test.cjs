@@ -186,8 +186,10 @@ test('standalone PWA meta, hidden FABs and safe footer hold', () => {
 test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes('assets/css/farmer-dashboard.css?v=17'));
-  assert.ok(php.includes('assets/css/daily-plan.css?v=5'));
-  assert.ok(php.includes('assets/css/today-hub.css?v=6'));
+  assert.ok(php.includes('assets/css/four-zone-overview.css?v=4'));
+  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=5'));
+  assert.ok(php.includes('assets/js/farmer-focus.js?v=3'));
+  assert.doesNotMatch(php, /assets\/css\/(daily-plan|today-hub)\.css|assets\/js\/(today-hub|daily-plan|farm-intelligence)\.js/);
   assert.ok(php.includes('frontend/css/farm-workspace.css?v=4'));
   assert.ok(php.includes('frontend/css/elevate.css?v=3'));
   assert.ok(!php.includes('farmer-dashboard.css?v=4'));

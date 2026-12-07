@@ -7,30 +7,17 @@ const root = path.join(__dirname, '../vayuma');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g, '')) { if (c === '{') d++; if (c === '}') d--; if (d < 0) return false; } return d === 0; };
 
-test('addendum priority stack: setup, hub, quick bar, crops, pulse, location+log, community', () => {
+test('farmer dashboard follows the four-zone Kenyan farmer workflow', () => {
   const php = read('farmer_dashboard.php');
-  // 4-zone spec: the Quick Field Actions bar left Overview (its four
-  // actions now live in the dock Log sheet); Zone 2 cash grid sits in its
-  // place in the stack. The remaining sections fold into <details> below.
-  const needles = ['vayuma_fd_render_setup($fdSetup', 'id="dash-action-hub"', 'fd_zone_expenses',
-    'vayuma_fd_render_enterprises_bento(', 'id="dash-objectives"', 'vayuma_fd_render_pulse(',
-    'vayuma_fd_render_farm($selectedFarm', 'id="dash-activity"', 'vayuma_fh_render_community_preview('];
-  const pos = needles.map(n => php.indexOf(n));
-  for (const [i, n] of needles.entries()) assert.ok(pos[i] !== -1, `missing ${n}`);
-  // 4-zone order: header -> Zone 1 weather -> Zone 2 cash -> setup pin ->
-  // Zone 3 focus -> Zone 4 crop progress -> fold-away hub/enterprises/
-  // pulse/farm/community. (Zone 2 now precedes the setup pin by spec.)
-  assert.ok(php.indexOf('vy-workspace-bar') < php.indexOf('fd-zone-wx'), 'weather bar after header');
-  assert.ok(php.indexOf('fd-zone-wx') < php.indexOf('fd_zone_expenses'), 'cash grid after weather bar');
-  assert.ok(php.indexOf('fd_zone_expenses') < php.indexOf('id="dash-action-hub"'), 'cash grid before hub');
-  assert.ok(php.indexOf('id="dash-action-hub"') < php.indexOf('vayuma_fd_render_enterprises_bento('), 'hub before enterprises');
-  assert.ok(php.indexOf('vayuma_fd_render_enterprises_bento(') < php.indexOf('id="dash-objectives"'), 'enterprises before objectives');
-  assert.ok(php.indexOf('id="dash-objectives"') < php.indexOf('vayuma_fd_render_pulse('), 'objectives before pulse');
-  assert.ok(php.indexOf('vayuma_fd_render_pulse(') < php.indexOf('vayuma_fd_render_farm($selectedFarm'), 'pulse before farm card');
-  assert.ok(php.indexOf('vayuma_fd_render_farm($selectedFarm') < php.indexOf('id="dash-activity"'), 'farm before activity');
-  assert.ok(php.indexOf('id="dash-activity"') < php.indexOf('vayuma_fh_render_community_preview('), 'activity before community');
-  assert.ok(php.indexOf('vy-workspace-bar__title') < php.indexOf('vayuma_fd_render_setup($fdSetup'), 'setup sits below the greeting header');
-  assert.doesNotMatch(php, /id="dash-actions"/, 'redundant Row 2 Action Center merged into the hub');
+  const positions = ['vy-workspace-bar', 'fd-setup-pin', 'fd-zone-wx', 'fd-zone-cash',
+    'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
+  assert.ok(positions.every(position => position >= 0), 'all four zones and setup strip exist');
+  assert.ok(positions.every((position, index) => index === 0 || position > positions[index - 1]),
+    'header, setup and four zones render in order');
+  assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-objectives"|fd-zone-more/,
+    'overview has no dropdown or accordion workflow');
+  assert.match(php, /'Marketplace' => 'market_connect\.php'/, 'marketplace remains in the sidebar');
+  assert.match(php, /'Local Pulse' => 'farmer_community\.php'/, 'community remains in the sidebar');
 });
 
 test('secondary tools left the dashboard body for the sidebar', () => {
@@ -54,18 +41,16 @@ test('quick bar carries the four daily field tasks only', () => {
   assert.ok(body.includes(`data-fd-quick="' . count($actions)`));
 });
 
-test('Action Hub merges timeline, todos and checklist with one status line', () => {
+test("Today's Focus chooses a real task and saves completion server-side", () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes(`vayuma_fd_render_timeline($fdTl, $fdActionStackHtml, $fdLang, $fdCategoryLabel, ['bare' => true, 'farm_id' => $farmId])`));
-  assert.ok(php.includes(`'today_open' => $fdActionOpen`));
-  assert.ok(php.includes('vayuma_fh_render_action_summary('));
-  const hubAt = php.indexOf('$fdActionStackHtml =');
-  assert.ok(hubAt !== -1);
-  const stack = php.slice(hubAt, hubAt + 700);
-  assert.ok(stack.includes('$intelTodosHtml') && stack.includes('$dailyPlanHtml'));
-  assert.ok(stack.includes(`href="calendar.php#fc-add-h"`));
-  assert.doesNotMatch(php, /id="dash-actions"/);
-  for (const script of ['assets/js/today-hub.js?v=5', 'assets/js/daily-plan.js?v=4', 'assets/js/farm-intelligence.js?v=1']) assert.ok(php.includes(script), script);
+  const js = read('assets/js/farmer-focus.js');
+  assert.ok(php.includes("$fdTl['overdue']"), 'overdue activity gets priority');
+  assert.ok(php.includes("$dpState['items']"), 'daily-plan tasks are a fallback');
+  assert.ok(php.includes('$intelTodos'), 'intelligence tasks are a fallback');
+  assert.ok(php.includes('data-fd-task-complete'));
+  assert.ok(js.includes("fetch('api/calendar_task.php'"), 'completion persists through the secured endpoint');
+  assert.ok(js.includes("credentials: 'same-origin'"));
+  assert.doesNotMatch(php, /id="dash-action-hub"|vayuma_fd_render_timeline\(/, 'old Action Hub removed');
 });
 
 test('crops show stage plus days-since with an honest harvest line', () => {
@@ -81,29 +66,24 @@ test('crops show stage plus days-since with an honest harvest line', () => {
   assert.ok(lang.includes(`'fd_bento_harvest_unset' => 'Tarehe ya mavuno haijawekwa'`));
 });
 
-test('pulse pairs expenses with recorded sales, listings, List Produce + Record actions', () => {
-  const lib = read('lib/farmer_dashboard.php');
-  assert.ok(lib.includes('function vayuma_fd_render_pulse('));
-  const end = lib.indexOf('function vayuma_fd_render_cashflow(');
-  const body = lib.slice(lib.indexOf('function vayuma_fd_render_pulse('), end === -1 ? undefined : end);
-  for (const key of ['fd_pulse_expenses', 'fd_pulse_sales', 'fd_pulse_listings', 'fd_pulse_empty', 'fd_pulse_list', 'fd_pulse_record']) assert.ok(body.includes(key), key);
-  assert.ok(body.includes(`href="expenses.php"`));
-  assert.ok(body.includes(`href="add_produce.php"`));
+test('Zone 2 shows concise finance totals and links to the full ledgers', () => {
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes(`require_once __DIR__ . '/lib/farm_expenses.php';`));
   assert.ok(php.includes('vayuma_expense_season_summary($conn, $userId, $farmId)'));
-  assert.ok(php.includes('vayuma_fd_render_pulse(is_array($cashSummary) ? $cashSummary : null, $fdPulseListings, $fdLang, $fdMarketExtraHtml)'));
+  for (const key of ['fd_zone_expenses', 'fd_zone_sales', 'fd_zone_net', 'fd_zone_expense_records',
+    'fd_zone_sale_records', 'fd_zone_cashflow_formula']) assert.ok(php.includes(key), key);
+  assert.ok(php.includes('expenses.php?farm='), 'details stay on the farm-scoped ledger page');
+  assert.doesNotMatch(php, /vayuma_fd_render_pulse\(/, 'large duplicate pulse card removed');
 });
 
-test('setup hides at 100% and is pinned under the greeting, community at row 6', () => {
+test('setup pin remains localized and community stays in the navigation', () => {
   const lib = read('lib/farmer_dashboard.php');
   assert.ok(lib.includes(`if (empty($state['open']) || empty($state['steps'])) return '';`));
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes('<?php if ($fdSetupShown): ?>') && php.includes('<?= vayuma_fd_render_setup($fdSetup, $fdLang) ?>'));
-  assert.ok(php.indexOf('fd-setup-pin') < php.indexOf('id="dash-action-hub"'), 'setup renders before the Action Hub');
-  assert.ok(php.includes('vayuma_fh_render_community_preview('));
-  assert.ok(php.includes('array_slice($activities, 0, 5)'));
-  assert.ok(php.includes(`href="notifications.php"`));
+  assert.ok(php.indexOf('fd-setup-pin') < php.indexOf('fd-zone-wx'), 'setup renders before the four zones');
+  assert.ok(php.includes("'Local Pulse' => 'farmer_community.php'"));
+  assert.doesNotMatch(php, /vayuma_fh_render_community_preview\(/, 'community feed is not duplicated on the overview');
 });
 
 test('crop health embeds the scouting log with all required fields', () => {

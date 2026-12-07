@@ -124,7 +124,8 @@ test('livestock daily logs: migration, drawer, handler, metrics', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.includes("fd_action'] ?? '') === 'log_livestock'"), 'handler present');
   assert.ok(dash.includes('hash_equals'), 'handler CSRF-checked');
-  assert.ok(dash.includes('vayuma_fh_livestock_metrics'), 'dashboard loads metrics');
+  assert.doesNotMatch(dash, /vayuma_fh_livestock_metrics/, 'separate livestock metrics do not add a fifth dashboard zone');
+  assert.ok(dash.includes('vayuma_fh_lifecycle($fdZoneCropRow, $fdTodayIso)'), 'Zone 4 still covers registered enterprises');
   const fh = read('lib/farmer_hub_intelligence.php');
   assert.ok(fh.includes('function vayuma_fh_livestock_metrics('));
   assert.ok(fh.includes("Africa/Nairobi"), 'EAT day boundary');
@@ -149,10 +150,13 @@ test('flagship strings EN/SW parity for new keys', () => {
   assert.ok(lang.includes('Mauzo Yaliyorekodiwa'), 'SW Recorded Sales');
 });
 
-test('dashboard rows: 65/35 + 50/50 flagship structure with livestock metrics', () => {
+test('dashboard has four direct zones and responsive farm progress', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('vy-bento-row--65-35'), 'Row 3 enterprises|objectives');
-  assert.ok(php.includes('vy-bento-row--50-50'), 'Row 5 location|log');
-  assert.ok(php.includes('fd-col-main') && php.includes('fd-col-side'), 'column wrappers');
-  assert.ok(php.includes('farmer-dashboard.css?v=17'), 'css v12');
+  assert.ok(php.includes('fd-zone-wx'));
+  assert.ok(php.includes('fd-zone-cash'));
+  assert.ok(php.includes('fd-zone-focus'));
+  assert.ok(php.includes('fd-zone-crop'));
+  assert.ok(php.includes('farmer-dashboard.css?v=17'));
+  assert.ok(php.includes('four-zone-overview.css?v=4'));
+  assert.ok(php.includes('farmer-dashboard-redesign.css?v=5'));
 });

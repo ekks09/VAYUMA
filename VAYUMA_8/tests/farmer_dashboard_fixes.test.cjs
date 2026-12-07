@@ -86,13 +86,18 @@ test('dashboard geocode retry is hourly, not once-per-session', () => {
   assert.doesNotMatch(live, /\$tried\[\$farmId\] = 1;/);
 });
 
-test('weather unavailable card offers the farm-location fix when coords are missing', () => {
+test('weather bar uses cached WeatherService data and gives a location fallback', () => {
   const lang = read('includes/lang_today.php');
   assert.equal((lang.match(/'td_live_add_location'/g) || []).length, 2, 'en + sw labels');
   const live = read('lib/farm_weather_live.php');
-  assert.match(live, /\$options\['location_href'\]/);
+  assert.match(live, /function vayuma_livewx_from_service_bundle\(/);
+  assert.match(live, /is_stale/);
   const dash = read('farmer_dashboard.php');
-  assert.match(dash, /'farm_id' => \$farmId\];/);
+  assert.match(dash, /new \\Vayuma\\Services\\WeatherService\(\$conn\)\)->getWeatherForFarm\(\$farmId, \$userId\)/);
+  assert.match(dash, /vayuma_livewx_from_service_bundle\(\$weatherBundle\)/);
+  assert.match(dash, /vayuma_livewx_ensure_farm_coords\(/);
+  assert.match(dash, /fd-zone-wx__action/);
+  assert.match(dash, /farm_setup\.php\?step=location/);
 });
 
 test('checklist renders AI tasks without the AI suggested badge', () => {
@@ -101,15 +106,11 @@ test('checklist renders AI tasks without the AI suggested badge', () => {
   assert.doesNotMatch(read('assets/css/daily-plan.css'), /\.vy-plan__badge\.is-ai\s*\{/);
 });
 
-test('farm to-dos card always renders on the dashboard with an empty state', () => {
-  const intel = read('lib/farm_intelligence.php');
-  assert.match(intel, /\$force = !empty\(\$options\['force'\]\);/);
-  assert.match(intel, /if \(!\$todos && !\$explore && !\$force\) return '';/);
-  const lang = read('includes/lang_intel.php');
-  for (const key of ['intel_todos_empty_crops', 'intel_todos_empty_day', 'intel_todos_empty_cta_crops', 'intel_todos_empty_cta_calendar']) {
-    assert.equal((lang.match(new RegExp("'" + key + "'", 'g')) || []).length, 2, key + ' has en + sw');
-  }
+test("Today's Focus falls back to daily-plan and intelligence tasks with an empty state", () => {
   const dash = read('farmer_dashboard.php');
-  assert.match(dash, /'force' => true,/);
-  assert.match(dash, /'has_enterprises' => !empty\(\$crops\),/);
+  assert.match(dash, /\$dpState\['items'\]/, 'daily-plan fallback remains');
+  assert.match(dash, /\$intelTodos/, 'intelligence fallback remains');
+  assert.match(dash, /fd_zone_focus_empty/, 'empty state has translated copy');
+  assert.match(dash, /data-fd-task-complete/, 'real scheduled activities can be completed');
+  assert.doesNotMatch(dash, /vayuma_intel_render_todos/, 'no second checklist on the overview');
 });

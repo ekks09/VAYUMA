@@ -62,6 +62,7 @@ test('Standard 1: new styles live in the dedicated stylesheet, loaded after base
 
 test('Standard 2: tap targets >= 44px on every new control', () => {
   const css = read('assets/css/four-zone-overview.css');
+  const redesign = read('assets/css/farmer-dashboard-redesign.css');
   const block = (sel) => {
     const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}'));
     assert.ok(m, `${sel} rule missing`);
@@ -69,9 +70,14 @@ test('Standard 2: tap targets >= 44px on every new control', () => {
   };
   for (const sel of ['.fd-zone-cash__list', '.fd-zone-cash__action', '.fd-zone-cash__icon-action',
     '.fd-farm-progress__icon', '.fd-farm-progress__actions a',
-    '.fd-zone-task__ai', '.fd-zone-more__title', '.fd-zone-task__title']) {
+    '.fd-farm-progress__actions button', '.fd-zone-task__ai', '.fd-zone-task__title']) {
     assert.match(block(sel), /min-height:\s*(44|48)px/, `${sel} must be >= 44px`);
   }
+  assert.match(redesign, /\.fd-bento-page \.fd-zone-wx__action\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(redesign, /\.fd-bento-page \.fd-zone-cash__list\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(redesign, /\.fd-zone-focus__calendar,[\s\S]*?\{[^}]*min-height:\s*44px/s);
+  const taskCheckRule = redesign.slice(redesign.lastIndexOf('.fd-bento-page .fd-zone-task__check {'));
+  assert.match(taskCheckRule, /min-height:\s*44px/, 'task toggle final tap target must be >= 44px');
   assert.match(css, /\.fd-bento-page \.va-btn--sm \{[^}]*min-height:\s*44px/, 'dashboard small buttons raised to 44px');
   assert.match(css, /\.m-nav > a[^}]*min-height:\s*44px/, 'dock links >= 44px');
   assert.match(css, /\.vy-drawer__close \{[^}]*min-height:\s*44px/, 'drawer close >= 44px');
@@ -109,11 +115,11 @@ test('Standard 3: feature preservation manifest — AI, auth, forms intact', () 
   assert.ok(dash.includes("hash_equals") && dash.includes("'advance_stage'"), 'advance_stage handler + CSRF check preserved');
   assert.ok(dash.includes('id="fwFarmSelect"'), 'farm switch form preserved');
   assert.ok(dash.includes('vayuma_quick_drawers_render('), 'quick drawer forms still rendered');
-  assert.ok(dash.includes('vayuma_td_render_hub('), 'today hub still rendered (folded, not deleted)');
-  assert.ok(dash.includes('vayuma_fd_render_pulse('), 'pulse still rendered (folded)');
-  assert.ok(dash.includes('vayuma_fd_render_enterprises_bento('), 'enterprises still rendered (folded)');
-  assert.ok(dash.includes('id="dash-objectives"'), 'objectives still rendered (folded)');
-  assert.ok(dash.includes('vayuma_fh_render_community_preview('), 'community preview still rendered (folded)');
+  assert.ok(dash.includes('fd-zone-focus') && dash.includes('fd-zone-crop'), 'Focus and farm progress remain on the overview');
+  assert.doesNotMatch(dash, /vayuma_td_render_hub\(|vayuma_fd_render_pulse\(|vayuma_fd_render_enterprises_bento\(|vayuma_fh_render_community_preview\(/,
+    'secondary workflows are not folded into the overview');
+  assert.match(dash, /api\/calendar_task\.php|data-fd-task-complete/,
+    'Focus completion uses the server-backed task action');
   const drawers = read('includes/quick_drawers.php');
   for (const id of ["'activity'", "'money'", "'produce'", "'scout'"]) {
     assert.ok(drawers.includes(`$shell(${id}`), `drawer ${id} exists`);

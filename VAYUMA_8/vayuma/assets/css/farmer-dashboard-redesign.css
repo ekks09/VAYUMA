@@ -91,7 +91,7 @@
 .fd-bento-page .fd-zone-wx__action {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 44px;
   margin-top: 5px;
   color: #052e1b;
   font-weight: 800;
@@ -225,27 +225,6 @@
   padding: 14px 12px 12px;
 }
 
-.fd-bento-page .fd-zone-more {
-  margin-top: 8px;
-}
-
-.fd-bento-page .fd-zone-more__title {
-  min-height: 48px;
-  background: #0d1712;
-  border-radius: 12px;
-  border-color: rgba(255, 255, 255, .06);
-}
-
-.fd-bento-page .fd-zone-more[open] {
-  padding-bottom: 8px;
-  border-radius: 14px;
-  background: rgba(16, 26, 20, .72);
-}
-
-.fd-bento-page .fd-zone-more[open] > :not(summary) {
-  margin-inline: 8px;
-}
-
 /* Compact top app bar on touch devices */
 .fd-shell .va-topbar {
   height: 64px;
@@ -285,10 +264,6 @@
 @media (max-width: 1023px) {
   .fd-bento-page .va-simple-dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fd-bento-page .va-sidebar {
-    display: none;
   }
 
   .fd-shell .va-topbar--brand small {
@@ -360,5 +335,403 @@
   .fd-bento-page .fd-zone-focus,
   .fd-bento-page .fd-zone-crop {
     box-shadow: none;
+  }
+}
+
+/* Kenyan farm journal palette: warm paper, deep field green, maize-gold detail. */
+.fd-bento-page {
+  --bg-canvas: #f4f2e8;
+  --bg-sidebar: #f8f6ee;
+  --bg-surface: #fffdf7;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-sunken: #eeece1;
+  --bg-surface-glass: rgba(250, 248, 240, .94);
+  --border-subtle: rgba(35, 67, 45, .13);
+  --border-strong: rgba(35, 67, 45, .2);
+  --border-accent: rgba(34, 112, 67, .3);
+  --text-primary: #183a28;
+  --text-secondary: #526b57;
+  --text-muted: #748474;
+  --accent-primary: #24784a;
+  --accent-hover: #195e39;
+  --semantic-success: #24784a;
+  --semantic-warning: #9c6a10;
+  --semantic-danger: #a63e32;
+  --edge: rgba(35, 67, 45, .13);
+  --edge-top: rgba(35, 67, 45, .2);
+  --shadow-card: 0 16px 38px -25px rgba(37, 61, 41, .32);
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(196, 159, 73, .13), transparent 34rem),
+    linear-gradient(180deg, #f8f6ee 0%, #f0efe4 100%);
+  color: var(--text-primary);
+}
+
+.fd-bento-page .va-main--content {
+  max-width: 1160px;
+  padding: 22px 28px calc(124px + env(safe-area-inset-bottom, 0px));
+}
+
+.fd-shell .va-topbar {
+  background: rgba(250, 248, 240, .96);
+  border-bottom-color: rgba(35, 67, 45, .14);
+  box-shadow: 0 6px 24px rgba(37, 61, 41, .05);
+}
+
+.fd-shell .va-topbar--brand strong,
+.fd-shell .va-topbar--brand span {
+  color: #183a28;
+}
+
+.fd-bento-page .va-sidebar {
+  background: #f8f6ee;
+  border-right-color: rgba(35, 67, 45, .14);
+}
+
+.fd-bento-page .va-sidebar--logo strong,
+.fd-bento-page .va-sidebar--logo small,
+.fd-bento-page .va-sidebar--logo a,
+.fd-bento-page .va-sidebar--nav a.va-nav-item,
+.fd-bento-page .va-sidebar--bottom .va-logout-item {
+  color: #526b57;
+}
+
+.fd-bento-page .va-sidebar--nav a.va-nav-item:hover,
+.fd-bento-page .va-sidebar--bottom .va-logout-item:hover {
+  background: rgba(36, 120, 74, .08);
+  color: #183a28;
+}
+
+.fd-bento-page .vy-workspace-bar__title {
+  color: #173c29;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+
+.fd-bento-page .fd-farm-badge__name,
+.fd-bento-page .fd-eat-date {
+  color: #58705c;
+}
+
+.fd-bento-page .vy-bento-card,
+.fd-bento-page .fd-zone-focus,
+.fd-bento-page .fd-zone-crop {
+  background: rgba(255, 253, 247, .94);
+  border: 1px solid rgba(35, 67, 45, .13);
+  border-top-color: rgba(35, 67, 45, .2);
+  border-radius: 20px;
+  box-shadow: 0 16px 38px -25px rgba(37, 61, 41, .32);
+  color: #183a28;
+}
+
+.fd-bento-page .vy-card-title {
+  color: #183a28;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.fd-bento-page .vy-card-sub {
+  color: #6a7c69;
+}
+
+.fd-bento-page .fd-zone-wx {
+  background: linear-gradient(115deg, #dcebd4 0%, #cfe4c6 56%, #f0e2b9 100%);
+  border: 1px solid rgba(55, 102, 58, .2);
+  border-radius: 16px;
+  color: #173c29;
+  box-shadow: 0 10px 24px rgba(47, 86, 46, .1);
+}
+
+.fd-bento-page .fd-zone-wx__meta {
+  color: #536e54;
+}
+
+.fd-bento-page .fd-zone-wx.is-unavailable {
+  background: #fffaf0;
+  border-color: rgba(156, 106, 16, .22);
+  color: #654d1f;
+}
+
+.fd-bento-page .fd-zone-wx.is-unavailable .fd-zone-wx__meta,
+.fd-bento-page .fd-zone-wx.is-unavailable .fd-zone-wx__action {
+  color: #795b1d;
+}
+
+.fd-bento-page .fd-zone-wx.is-stale {
+  border-color: rgba(156, 106, 16, .38);
+}
+
+.fd-bento-page .fd-zone-wx__action {
+  color: #1d5d39;
+}
+
+.fd-bento-page .fd-zone-cash {
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.fd-bento-page .fd-zone-cash__cell {
+  min-height: 0;
+  padding: 13px 15px 11px;
+  border-radius: 16px;
+  background: #fffdf7;
+  border-color: rgba(35, 67, 45, .13);
+  box-shadow: 0 8px 20px rgba(37, 61, 41, .045);
+}
+
+.fd-bento-page .fd-zone-cash__label {
+  min-height: 0;
+  color: #667b67;
+  font-size: .75rem;
+  font-weight: 750;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.fd-bento-page .fd-zone-cash__value {
+  margin-top: 5px;
+  color: #183a28;
+  font-size: clamp(1.05rem, 3vw, 1.3rem);
+}
+
+.fd-bento-page .fd-zone-cash__meta {
+  color: #778675;
+}
+
+.fd-bento-page .fd-zone-cash__action {
+  min-height: 38px;
+  margin-top: 3px;
+  padding-inline: 5px;
+  color: #24784a;
+}
+
+.fd-bento-page .fd-zone-cash__action:hover {
+  background: rgba(36, 120, 74, .08);
+  color: #195e39;
+}
+
+.fd-bento-page .fd-zone-cash__list {
+  min-height: 44px;
+  background: #d7e8c9;
+  color: #1b5634;
+}
+
+.fd-bento-page .fd-zone-focus,
+.fd-bento-page .fd-zone-crop {
+  margin-top: 14px;
+  padding: 18px;
+}
+
+.fd-bento-page .fd-zone-focus__calendar,
+.fd-bento-page .fd-zone-task__calendar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: #24784a;
+  font-size: .8rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.fd-bento-page .fd-zone-focus__calendar:hover,
+.fd-bento-page .fd-zone-task__calendar:hover {
+  color: #195e39;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fd-bento-page .fd-zone-week {
+  background: #f0efe4;
+  border: 1px solid rgba(35, 67, 45, .08);
+}
+
+.fd-bento-page .fd-zone-week__day {
+  color: #607560;
+}
+
+.fd-bento-page .fd-zone-week__day.is-today {
+  background: #24784a;
+  color: #fffdf7;
+  box-shadow: 0 6px 16px rgba(36, 120, 74, .18);
+}
+
+.fd-bento-page .fd-zone-task {
+  min-height: 0;
+  margin-top: 10px;
+  padding: 9px;
+  border-color: rgba(35, 67, 45, .1);
+  background: #f8f6ee;
+}
+
+.fd-bento-page .fd-zone-task__check {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid rgba(36, 120, 74, .22);
+  border-radius: 11px;
+  background: #e4efdc;
+  color: #1d5d39;
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fd-bento-page .fd-zone-task__check[aria-pressed="true"] {
+  border-color: #24784a;
+  background: #24784a;
+  color: #fff;
+  box-shadow: none;
+}
+
+.fd-bento-page .fd-zone-task__check:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.fd-bento-page .fd-zone-task__title {
+  color: #183a28;
+  font-size: .9rem;
+}
+
+.fd-bento-page .fd-zone-task__ai {
+  border-color: rgba(36, 120, 74, .2);
+  background: #fffdf7;
+  color: #24784a;
+}
+
+.fd-bento-page .fd-zone-task__status {
+  min-height: 1.2em;
+  margin: 4px 2px 0;
+  color: #24784a;
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.fd-bento-page .fd-zone-task--empty {
+  justify-content: space-between;
+}
+
+.fd-bento-page .fd-zone-task--empty p {
+  margin: 0;
+  color: #607560;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.fd-bento-page .fd-farm-progress__item {
+  border-color: rgba(35, 67, 45, .12);
+  background: #f8f6ee;
+}
+
+.fd-bento-page .fd-farm-progress__identity h3 a {
+  color: #183a28;
+}
+
+.fd-bento-page .fd-farm-progress__identity p,
+.fd-bento-page .fd-farm-progress__empty p {
+  color: #6a7c69;
+}
+
+.fd-bento-page .fd-farm-progress__pct {
+  color: #24784a;
+}
+
+.fd-bento-page .fd-farm-progress__item .fd-lc {
+  border-top-color: rgba(35, 67, 45, .12);
+}
+
+.fd-bento-page .fd-farm-progress__actions {
+  border-top-color: rgba(35, 67, 45, .12);
+}
+
+.fd-bento-page .fd-farm-progress__actions a,
+.fd-bento-page .fd-farm-progress__actions button {
+  color: #24784a;
+}
+
+.fd-bento-page .fd-farm-progress__actions a:hover,
+.fd-bento-page .fd-farm-progress__actions button:hover {
+  border-color: rgba(36, 120, 74, .18);
+  background: rgba(36, 120, 74, .07);
+  color: #195e39;
+}
+
+.fd-bento-page .fd-farm-progress__icon {
+  border-color: rgba(36, 120, 74, .2);
+  background: rgba(36, 120, 74, .07);
+  color: #24784a;
+}
+
+.fd-bento-page .fd-zone-wx,
+.fd-bento-page .fd-zone-cash__cell,
+.fd-bento-page .fd-zone-focus,
+.fd-bento-page .fd-zone-crop {
+  animation: fd-zone-enter .38s ease both;
+}
+
+.fd-bento-page .fd-zone-cash__cell:nth-child(2) { animation-delay: 35ms; }
+.fd-bento-page .fd-zone-cash__cell:nth-child(3) { animation-delay: 70ms; }
+.fd-bento-page .fd-zone-cash__cell:nth-child(4) { animation-delay: 105ms; }
+
+@keyframes fd-zone-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+  .fd-bento-page .va-main--content {
+    padding: 14px 12px calc(120px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .fd-bento-page .fd-zone-focus,
+  .fd-bento-page .fd-zone-crop {
+    padding: 14px 12px;
+  }
+
+  .fd-bento-page .fd-zone-task {
+    flex-wrap: wrap;
+  }
+
+  .fd-bento-page .fd-zone-task__title {
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .fd-bento-page .fd-zone-task__ai {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .fd-bento-page .va-main--content {
+    max-width: 1160px;
+  }
+
+  .fd-bento-page .fd-zone-cash__cell {
+    min-height: 0;
+  }
+}
+
+body.va-sidebar-open .m-nav {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-bento-page .fd-zone-wx,
+  .fd-bento-page .fd-zone-cash__cell,
+  .fd-bento-page .fd-zone-focus,
+  .fd-bento-page .fd-zone-crop {
+    animation: none;
   }
 }

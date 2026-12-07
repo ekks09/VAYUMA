@@ -23,14 +23,16 @@ const path = require('node:path');
 const root = path.join(__dirname, '..', 'vayuma');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('dashboard parse-error regressions locked out', () => {
+test('dashboard source is balanced and four zones render in the intended order', () => {
   const dash = read('farmer_dashboard.php');
   assert.doesNotMatch(dash, /<\?php\s*<\?php/, 'no duplicated <?php open tag');
-  const hubLog = dash.indexOf("error_log('VAYUMA today hub unavailable");
-  const zone3 = dash.indexOf('<section class="vy-bento-card fd-zone-focus"');
-  assert.ok(hubLog !== -1 && zone3 > hubLog, 'zone 3 section present after hub try/catch');
-  assert.ok(dash.slice(hubLog, zone3).includes('?>'), 'PHP block closed with ?> before Zone 3 HTML');
-  assert.ok(dash.includes("'wx_verdict' => $fdVerdictHtml"), 'weather verdict wiring preserved');
+  const zones = ['class="fd-zone-wx', 'class="fd-zone-cash', 'class="vy-bento-card fd-zone-focus',
+    'class="vy-bento-card fd-zone-crop'].map(token => dash.indexOf(token));
+  assert.ok(zones.every(position => position >= 0), 'all four zone sections are present');
+  assert.ok(zones.every((position, index) => index === 0 || position > zones[index - 1]),
+    'weather, cash, Focus, and crop progress are ordered');
+  assert.ok(dash.includes('WeatherService.php'), 'weather service is wired before the weather bar');
+  assert.doesNotMatch(dash, /wx_verdict|fdVerdictHtml/, 'legacy duplicate weather verdict removed');
 });
 
 test('dead dashboard recommendations query removed', () => {
@@ -39,14 +41,17 @@ test('dead dashboard recommendations query removed', () => {
   assert.ok(!dash.includes('dashboard recommendations card skipped'), 'dead query block gone');
 });
 
-test('guidance stack renders once each, calmly gated', () => {
+test('guidance stays concise and the dashboard Focus uses real task sources', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.includes("render_subscription_banner($conn, $userId, false, ['hide_active_trial' => true])"), 'banner hides active trial');
   assert.ok(dash.includes("!$vayumaActivation['all_done']"), 'checklist only while incomplete');
   assert.ok(dash.includes('vayuma_ns_render(vayuma_ns_steps('), 'next-steps engine rendered');
   assert.ok(dash.includes('VAYUMA_NS_CHECKLIST_KEYS'), 'next-steps skips checklist keys (no double guidance)');
-  assert.ok(dash.includes('vayuma_td_render_hub('), 'today-hub intelligence rendered in Zone 3');
-  assert.ok(dash.includes("$todayHubHtml === '' && ($intelTodosHtml !== '' || $dailyPlanHtml !== '')"), 'intel fallback only when hub empty');
+  assert.ok(dash.includes('vayuma_intel_ensure_todos('), 'intelligence supplies Focus tasks');
+  assert.ok(dash.includes('$dpState') && dash.includes('$intelTodos'), 'daily plan and intelligence are fallbacks');
+  assert.ok(dash.includes('fd-zone-focus') && dash.includes('data-ai-open'), 'Focus includes the contextual AI action');
+  assert.doesNotMatch(dash, /vayuma_td_render_hub\(|vayuma_intel_render_strip\(|vayuma_intel_render_todos\(/,
+    'removed dashboard panels do not return');
   const ns = read('lib/next_steps.php');
   assert.ok(ns.includes('VAYUMA_NS_MAX'), 'next-steps capped by design');
   assert.ok(ns.includes('never writes notifications'), 'engine is pull-only (no notification spam)');
@@ -63,8 +68,10 @@ test('notification bell mounted in shared sidebar, render-once guarded', () => {
 
 test('flagship header carries unread badge from the computed count', () => {
   const dash = read('farmer_dashboard.php');
-  assert.ok(dash.includes('vayuma_notifications_unread_count($conn, $userId)'), 'unread count computed server-side');
-  assert.ok(dash.includes('href="notifications.php"'), 'header badge links to notification centre');
+  assert.ok(dash.includes('dashboard_sidebar.php'), 'shared sidebar is mounted');
+  assert.ok(read('includes/dashboard_sidebar.php').includes("require __DIR__ . '/notification_bell.php'"),
+    'sidebar bell provides the notification entry point');
+  assert.ok(read('includes/notification_bell.php').includes('notifications.php'), 'bell links to notification centre');
   assert.ok(read('includes/notification_bell.php').includes('vy-bell__badge'), 'shared header badge rendered when unread');
   assert.ok(read('includes/notification_bell.php').includes('vayuma_nc_bell_label'), 'accessible label from nc lib');
   assert.ok(read('assets/css/premium-craft.css').includes('.fd-nc-badge'), 'badge styled in craft layer');

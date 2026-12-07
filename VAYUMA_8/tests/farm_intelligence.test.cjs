@@ -28,14 +28,15 @@ test('intelligence endpoint is allowlisted, guarded and called by the dashboard 
   assert.match(js, /data-nudge-dismiss/, 'dismiss handler');
 });
 
-test('farmer dashboard renders the strip, To-Dos and hidden-until-invoked drawers', () => {
+test('farmer dashboard keeps one actionable Focus task without intelligence accordions', () => {
   const dashboard = read('farmer_dashboard.php');
   assert.match(dashboard, /vayuma_intel_ensure_todos/, 'todos ensured with plan dedup');
-  assert.match(dashboard, /vayuma_intel_ensure_nudges/, 'nudges ensured');
-  assert.match(dashboard, /vayuma_intel_render_strip/, 'check-out strip rendered');
-  assert.match(dashboard, /vayuma_intel_render_todos/, 'to-dos rendered with plan_open rest-day rule');
-  assert.match(dashboard, /assets\/js\/farm-intelligence\.js/, 'script enqueued');
-  assert.match(dashboard, /sibling_open/, 'plan widget gets the sibling count');
+  assert.match(dashboard, /'plan_keys' => \$intelPlanKeys/, 'daily-plan tasks are deduplicated');
+  assert.match(dashboard, /fd-zone-focus/, 'one concise Focus card is rendered');
+  assert.match(dashboard, /data-ai-open/, 'Focus task can open contextual AI');
+  assert.doesNotMatch(dashboard, /vayuma_intel_ensure_nudges|vayuma_intel_render_strip|vayuma_intel_render_todos/,
+    'removed dashboard panels do not create hidden nudge or checklist work');
+  assert.doesNotMatch(dashboard, /assets\/js\/farm-intelligence\.js/, 'unused accordion controls are not loaded');
   const css = read('assets/css/farmer-dashboard.css');
   assert.match(css, /#vy-intel\.vy-intel/, 'to-do card styles');
   assert.match(css, /#vy-intel-strip\.vy-intel-strip/, 'strip styles');
