@@ -367,4 +367,5 @@ $navLinks = [
 })();
 </script>
 
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

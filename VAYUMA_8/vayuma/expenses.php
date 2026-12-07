@@ -522,5 +522,6 @@ $seasonUnits = vayuma_season_units();
         </section>
         <?php endif; ?>
     </div>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

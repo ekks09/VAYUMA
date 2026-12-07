@@ -91,7 +91,7 @@ $statusLabel = static function ($row) use ($fdLang): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= $h(vayuma_fd_tr('fd_vc_inbox', $fdLang)) ?> | VAYUMA TRIX</title>
 <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=15">
-<link rel="stylesheet" href="assets/css/community-media.css?v=1">
+<link rel="stylesheet" href="assets/css/community-media.css?v=2">
 </head>
 <body>
 <main class="vc-public-profile">

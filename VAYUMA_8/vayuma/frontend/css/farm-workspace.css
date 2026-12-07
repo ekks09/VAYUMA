@@ -230,3 +230,16 @@
 @media (prefers-reduced-motion: reduce) {
     .fw-bar > span { transition: none; }
 }
+
+/* Enterprise cards: ••• overflow menu, stage pill, harvest progress */
+.fw-ent { position: relative; }
+.fw-ent-menu { position: relative; }
+.fw-ent-menu__btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--va-border); background: var(--va-surface); color: var(--va-text-secondary); font-weight: 800; letter-spacing: .08em; cursor: pointer; list-style: none; }
+.fw-ent-menu__btn::-webkit-details-marker { display: none; }
+.fw-ent-menu__panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: min(320px, 86vw); display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--va-border); background: var(--va-surface); box-shadow: var(--va-shadow-lg, 0 16px 40px rgba(0,0,0,.35)); }
+.fw-ent-menu__panel details > summary { min-height: 44px; display: flex; align-items: center; }
+.fw-ent-stage { margin-top: 6px; }
+.fw-tag--stage { background: var(--va-primary-light, #E5F5E9); }
+.fw-ent-progress { display: block; height: 8px; margin-top: 8px; border-radius: 999px; background: var(--va-border, #dce8dd); overflow: hidden; }
+.fw-ent-progress__bar { display: block; height: 100%; background: var(--va-primary, #087D42); border-radius: 999px; }
+.fw-unlocks { margin: 0 auto 16px; padding-left: 20px; text-align: left; max-width: 52ch; color: var(--va-text-secondary); line-height: 1.7; font-size: 13.5px; }

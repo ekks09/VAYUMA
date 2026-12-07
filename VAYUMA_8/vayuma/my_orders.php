@@ -474,6 +474,7 @@ KSh
 
 
 <script src="assets/js/vayuma-language.js" defer></script>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 
 </html>

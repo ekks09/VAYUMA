@@ -680,17 +680,17 @@ $translations['sw'] += [
 
  	/* Offline-first data entry (Phase 5). */
  	'offline_status_checking' => 'Inaangalia mtandao…',
- 	'offline_status_offline' => 'Segumu — mabadiliko yamehifadhiwa place',
- 	'offline_status_all_synced' => 'Kila kime sync ikisema',
- 	'offline_status_last_synced' => 'Ilisync',
- 	'offline_sync_queue' => 'Dirisha la Kusync',
- 	'offline_sync_now' => 'Sasa',
- 	'offline_clear_all' => 'Futa zote',
- 	'offline_nothing_waiting' => 'Hakuna kitu inayokubaliwa',
- 	'offline_all_synced' => 'Kila kime sync ikisema.',
- 	'offline_saved_locally' => 'Imehifadhiwa place. Itasync unapoka ukiwa na mtandao.',
- 	'offline_synced_success' => '%d item(s) yamesync ikisema.',
- 	'offline_sync_failed' => 'Kichwa chache kisindikana kusync. Itajaribu tena unapoka ukiwa na mtandao.',
+ 	'offline_status_offline' => 'Hauna mtandao — mabadiliko yamehifadhiwa kwenye kifaa hiki',
+ 	'offline_status_all_synced' => 'Mabadiliko yote yamesawazishwa',
+ 	'offline_status_last_synced' => 'Imesawazishwa mwisho',
+ 	'offline_sync_queue' => 'Foleni ya kusawazisha',
+ 	'offline_sync_now' => 'Sawazisha sasa',
+ 	'offline_clear_all' => 'Futa yote',
+ 	'offline_nothing_waiting' => 'Hakuna kinachosubiri kusawazishwa',
+ 	'offline_all_synced' => 'Kila kitu kimesawazishwa.',
+ 	'offline_saved_locally' => 'Imehifadhiwa kwenye kifaa hiki. Itasawazishwa ukiwa na mtandao.',
+ 	'offline_synced_success' => '%d itemi zimesawazishwa.',
+ 	'offline_sync_failed' => 'Baadhi ya vitu havikusawazishwa. Tutajaribu tena ukiwa na mtandao.',
 
  	/* Expense tracker (Phase 8). */
  	'expense_title' => 'Expense Tracker',
@@ -832,6 +832,69 @@ $translations['sw'] += [
  'input_seasonal_stock' => 'Hifadhi vipande vya msimu',
  'input_seasonal_stock_detail' => 'Mvuke ni ya karibu. Nenepa mbegu na mbolea kwa wakulima.',
  ];
+
+$translations['en'] += [
+	/* Offline-first status (Phase 5) — EN source strings (missing EN keys
+	   previously surfaced raw identifiers like offline_status_all_synced). */
+	'offline_status_checking' => 'Checking connection…',
+	'offline_status_offline' => 'You are offline — changes are saved on this device',
+	'offline_status_all_synced' => 'All changes synced',
+	'offline_status_last_synced' => 'Last synced',
+	'offline_sync_queue' => 'Sync queue',
+	'offline_sync_now' => 'Sync now',
+	'offline_clear_all' => 'Clear all',
+	'offline_nothing_waiting' => 'Nothing waiting to sync',
+	'offline_all_synced' => 'Everything is synced.',
+	'offline_saved_locally' => 'Saved on this device. It will sync when you are back online.',
+	'offline_synced_success' => '%d item(s) synced successfully.',
+	'offline_sync_failed' => 'Some items could not sync. We will retry when you are back online.',
+	/* Add Produce quick-select chips + photo card */
+	'produce_chips_crops' => 'Quick select crop',
+	'produce_chips_units' => 'Quick select unit',
+	'produce_chip_maize' => 'Maize',
+	'produce_chip_beans' => 'Beans',
+	'produce_chip_potatoes' => 'Potatoes',
+	'produce_chip_tomatoes' => 'Tomatoes',
+	'produce_chip_kale' => 'Kale / Sukuma Wiki',
+	'produce_chip_cabbage' => 'Cabbage',
+	'produce_chip_avocado' => 'Avocado',
+	'produce_chip_milk' => 'Milk',
+	'produce_chip_eggs' => 'Eggs',
+	'produce_unit_bag90' => '90kg Bag',
+	'produce_unit_bag50' => '50kg Bag',
+	'produce_unit_crate' => 'Crate',
+	'produce_unit_kg' => 'Kg',
+	'produce_unit_litres' => 'Litres',
+	'produce_unit_trays' => 'Trays',
+	'produce_photo_title' => 'Camera / Upload Photo',
+	'produce_photo_hint' => 'Tap to take or choose a clear photo of your produce. JPG, PNG or WEBP, up to 5MB.',
+	'produce_photo_remove' => 'Remove photo',
+	'produce_photo_invalid' => 'Please choose a JPG, PNG or WEBP photo up to 5MB.',
+	];
+
+$translations['sw'] += [
+	'produce_chips_crops' => 'Chagua mazao haraka',
+	'produce_chips_units' => 'Chagua kipimo haraka',
+	'produce_chip_maize' => 'Mahindi',
+	'produce_chip_beans' => 'Maharagwe',
+	'produce_chip_potatoes' => 'Viazi',
+	'produce_chip_tomatoes' => 'Nyanya',
+	'produce_chip_kale' => 'Sukuma Wiki',
+	'produce_chip_cabbage' => 'Kabichi',
+	'produce_chip_avocado' => 'Parachichi',
+	'produce_chip_milk' => 'Maziwa',
+	'produce_chip_eggs' => 'Mayai',
+	'produce_unit_bag90' => 'Begi ya 90kg',
+	'produce_unit_bag50' => 'Begi ya 50kg',
+	'produce_unit_crate' => 'Kreti',
+	'produce_unit_kg' => 'Kg',
+	'produce_unit_litres' => 'Lita',
+	'produce_unit_trays' => 'Trela',
+	'produce_photo_title' => 'Kamera / Pakia Picha',
+	'produce_photo_hint' => 'Gusa kuchukua au kuchagua picha wazi ya mazao yako. JPG, PNG au WEBP, isiyozidi 5MB.',
+	'produce_photo_remove' => 'Ondoa picha',
+	'produce_photo_invalid' => 'Tafadhali chagua picha ya JPG, PNG au WEBP isiyozidi 5MB.',
+	];
 
 require __DIR__ . '/lang_ui.php';
 require __DIR__ . '/lang_farm.php';

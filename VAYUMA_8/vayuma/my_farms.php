@@ -83,7 +83,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <?php endif; ?>
 
     <div class="va-main--content" style="min-width:0;">
-      <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=2">
+      <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
 
       <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 

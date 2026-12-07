@@ -68,11 +68,11 @@ test('floating shield FAB parks clear of the dock top edge (no collision)', () =
 });
 
 test('asset versions and SW cache bumped so phones fetch the fix', () => {
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v41'"), 'sw v41');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v42'"), 'sw v41');
   const pwa = read('includes/pwa.php');
-  assert.ok(pwa.includes('brand-system.css?v=9'), 'brand v9');
+  assert.ok(pwa.includes('brand-system.css?v=10'), 'brand v9');
   assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');
-  assert.ok(pwa.includes('ai-chat.css?v=15'), 'ai-chat v15');
+  assert.ok(pwa.includes('ai-chat.css?v=16'), 'ai-chat v15');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=15'), 'farmer css v15');
   assert.ok(read('farmer_dashboard.php').includes('today-hub.css?v=6'), 'today-hub v6');
   assert.ok(read('includes/components/floating_nav.php').includes('icons.svg?v=20261203'), 'sprite v20261203');

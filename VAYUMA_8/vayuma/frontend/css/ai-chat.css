@@ -84,7 +84,7 @@ body.vy-chat-viewport {
   border: 1px solid rgba(16, 185, 129, .45); border-radius: 16px;
   background: var(--chat-composer, #18221D);
   box-shadow: 0 12px 28px -8px rgba(0, 0, 0, .6), 0 0 0 4px rgba(16, 185, 129, .08);
-  cursor: pointer; transition: transform 120ms var(--chat-ease), border-color 160ms, box-shadow 160ms;
+  cursor: pointer; transition: transform 120ms var(--chat-ease), border-color 160ms, box-shadow 160ms, opacity 180ms ease, visibility 180ms ease;
 }
 .vayuma-ai-fab:hover { border-color: rgba(16, 185, 129, .75); box-shadow: 0 12px 28px -8px rgba(0, 0, 0, .6), 0 0 0 5px rgba(16, 185, 129, .14); }
 .vayuma-ai-fab:active { transform: scale(0.94); }
@@ -117,6 +117,17 @@ body.va-sidebar-open .vayuma-ai-fab { z-index: 999; }
      owns the bottom edge, so the launcher parks clear above its top edge
      (dock-height + 2*gap + 12px breathing room) and never touches it. */
   .vayuma-ai-fab { right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); }
+  /* Never block form fields, tips or the dock edge on small screens: while
+     any text field/select/contenteditable has focus — or a modal drawer is
+     open — the shield collapses away entirely (JS class is the fallback
+     for engines without :has support). */
+  body.vy-ai-input-open .vayuma-ai-fab,
+  body:has(input:focus) .vayuma-ai-fab,
+  body:has(textarea:focus) .vayuma-ai-fab,
+  body:has(select:focus) .vayuma-ai-fab,
+  body:has([contenteditable]:focus) .vayuma-ai-fab,
+  body:has(.vy-drawer:not([hidden])) .vayuma-ai-fab,
+  body:has(dialog[open]) .vayuma-ai-fab { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(10px) scale(.92); }
 }
 body:has(.va-install-backdrop) .va-install-backdrop { z-index: 10001; }
 body.vy-chat-open { overflow: hidden; }

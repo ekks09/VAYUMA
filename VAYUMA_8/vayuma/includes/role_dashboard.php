@@ -434,7 +434,7 @@ function vayuma_rd_assets(): string
     static $done = false;
     if ($done) return '';
     $done = true;
-    return '<link rel="stylesheet" href="frontend/css/farm-workspace.css?v=2">'
+    return '<link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">'
         . '<link rel="stylesheet" href="frontend/css/elevate.css?v=3">'
         . '<link rel="stylesheet" href="assets/css/daily-plan.css?v=1">'
         . '<link rel="stylesheet" href="assets/css/role-dashboard.css?v=1">';

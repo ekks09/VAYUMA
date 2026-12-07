@@ -20,6 +20,7 @@ require_once __DIR__ . '/includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
 require_once __DIR__ . '/lib/farm_season.php';
+require_once __DIR__ . '/lib/farmer_hub_intelligence.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: login.php'); exit; }
 if (($_SESSION['role'] ?? '') !== 'farmer') { header('Location: dashboard.php'); exit; }
@@ -62,6 +63,23 @@ foreach ($farms as $f) if ((int)$f['id'] === $farmId) $selectedFarm = $f;
 vayuma_season_ensure_crop_columns($conn);
 $crops = $farmId > 0 ? vayuma_farm_crops($conn, $farmId) : [];
 $harvestTotals = $farmId > 0 ? vayuma_harvest_totals($conn, $userId, $farmId) : [];
+/* Stage overlay: current_stage arrives with the stage migration — merged
+   best-effort so cards simply omit the pill when the column is absent. */
+try {
+    $stageStmt = $conn->prepare('SELECT id, current_stage FROM farm_crops WHERE farm_id = ?');
+    if ($stageStmt) {
+        $stageStmt->bind_param('i', $farmId);
+        if ($stageStmt->execute()) {
+            $stageRes = $stageStmt->get_result();
+            $stageMap = [];
+            while ($stageRow = $stageRes->fetch_assoc()) $stageMap[(int)$stageRow['id']] = $stageRow['current_stage'];
+            foreach ($crops as $ci => $cv) {
+                if (isset($stageMap[(int)$cv['id']])) $crops[$ci]['current_stage'] = $stageMap[(int)$cv['id']];
+            }
+        }
+        $stageStmt->close();
+    }
+} catch (Throwable $e) { /* stage column not migrated yet */ }
 $flash = (string)($_SESSION['crops_flash'] ?? ''); unset($_SESSION['crops_flash']);
 $cropErrors = $_SESSION['crops_errors'] ?? []; unset($_SESSION['crops_errors']);
 $cropOld = $_SESSION['crops_old'] ?? []; unset($_SESSION['crops_old']);
@@ -99,7 +117,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <?php endif; ?>
 
     <div class="va-main--content" style="min-width:0;">
-      <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=2">
+      <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
 
       <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
@@ -120,6 +138,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="fw-empty">
           <h3>No farms yet</h3>
           <p>Enterprises are recorded per farm. Register a farm first, then add what you grow or keep on it.</p>
+          <ul class="fw-unlocks">
+            <li>Stage-based tasks and spray windows timed to each crop's growth</li>
+            <li>Harvest readiness and yield tracking against your target</li>
+            <li>Better buyer matching when you list produce from a tracked enterprise</li>
+          </ul>
           <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Register your first farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
       <?php else: ?>
@@ -144,6 +167,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <div class="fw-empty va-mb-4">
             <h3>No enterprises recorded on <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? 'this farm'), ENT_QUOTES, 'UTF-8') ?></h3>
             <p>Add your main crop or livestock below — it takes under a minute and improves the guidance you receive.</p>
+            <ul class="fw-unlocks">
+              <li>Stage-based tasks and spray windows timed to each crop's growth</li>
+              <li>Harvest readiness and yield tracking against your target</li>
+              <li>Better buyer matching when you list produce from a tracked enterprise</li>
+            </ul>
           </div>
         <?php else: ?>
         <section class="fw-section">
@@ -157,25 +185,68 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= htmlspecialchars(vayuma_enterprise_icon((string)$c['crop_name'], (string)$c['crop_category']), ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
               <div class="fw-ent--body">
                 <strong><?= htmlspecialchars((string)$c['crop_name'], ENT_QUOTES, 'UTF-8') ?></strong>
+                <?php if ((int)$c['is_primary'] === 1): ?><span class="fw-tag">Main</span><?php endif; ?>
                 <span>
                   <?= $c['crop_category'] === 'livestock' ? 'Livestock' : ($c['production_type'] === 'perennial' ? 'Perennial crop' : 'Seasonal crop') ?>
                   <?= $c['plantation_type'] ? ' · ' . htmlspecialchars((string)$c['plantation_type'], ENT_QUOTES, 'UTF-8') : '' ?>
                   <?= !empty($c['planting_date']) ? ' · planted ' . htmlspecialchars((string)$c['planting_date'], ENT_QUOTES, 'UTF-8') : '' ?>
                   <?= !empty($c['establishment_date']) ? ' · established ' . htmlspecialchars((string)$c['establishment_date'], ENT_QUOTES, 'UTF-8') : '' ?>
+                  <?= !empty($c['variety']) ? ' · ' . htmlspecialchars((string)$c['variety'], ENT_QUOTES, 'UTF-8') : '' ?>
+                  <?= !empty($c['acreage']) ? ' · ' . rtrim(rtrim((string)(float)$c['acreage'], '0'), '.') . ' acres' : '' ?>
                 </span>
                 <?php
                 $seasonBits = [];
-                if (!empty($c['variety'])) $seasonBits[] = (string)$c['variety'];
-                if (!empty($c['acreage'])) $seasonBits[] = rtrim(rtrim((string)(float)$c['acreage'], '0'), '.') . ' acres';
                 if (!empty($c['harvest_start'])) $seasonBits[] = 'harvest ' . (string)$c['harvest_start'] . (!empty($c['harvest_end']) ? ' to ' . (string)$c['harvest_end'] : '');
                 if (!empty($c['target_yield'])) $seasonBits[] = 'target ' . rtrim(rtrim((string)(float)$c['target_yield'], '0'), '.') . ' ' . (string)($c['target_yield_unit'] ?? '');
-                foreach (($harvestTotals[(int)$c['id']] ?? []) as $hu => $hq) $seasonBits[] = 'harvested ' . rtrim(rtrim((string)(float)$hq, '0'), '.') . ' ' . (string)$hu;
+                $targetQty = !empty($c['target_yield']) ? (float)$c['target_yield'] : 0.0;
+                $targetUnit = (string)($c['target_yield_unit'] ?? '');
+                $harvestedQty = ($targetQty > 0 && $targetUnit !== '') ? (float)($harvestTotals[(int)$c['id']][$targetUnit] ?? 0) : 0.0;
                 ?>
                 <?php if ($seasonBits): ?>
                 <span class="fw-season"><?= htmlspecialchars(implode(' · ', $seasonBits), ENT_QUOTES, 'UTF-8') ?></span>
                 <?php endif; ?>
+                <?php if (!empty($c['current_stage'])): ?>
+                <span class="fw-ent-stage"><span class="fw-tag fw-tag--stage"><?= htmlspecialchars(ucwords(str_replace('_', ' ', (string)$c['current_stage'])), ENT_QUOTES, 'UTF-8') ?></span></span>
+                <?php endif; ?>
+                <?php if ($targetQty > 0 && $harvestedQty > 0): $entPct = min(100, (int)round($harvestedQty / $targetQty * 100)); ?>
+                <span class="fw-ent-progress" role="img" aria-label="Harvested <?= $entPct ?> percent of target"><span class="fw-ent-progress__bar" style="width: <?= $entPct ?>%"></span></span>
+                <span class="fw-season">Harvested <?= htmlspecialchars(rtrim(rtrim((string)$harvestedQty, '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($targetUnit, ENT_QUOTES, 'UTF-8') ?> of <?= htmlspecialchars(rtrim(rtrim((string)$targetQty, '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($targetUnit, ENT_QUOTES, 'UTF-8') ?> (<?= $entPct ?>%)</span>
+                <?php endif; ?>
               </div>
               <div class="fw-ent--side">
+                <?php $entLife = vayuma_fh_lifecycle($c, date('Y-m-d')); if (!empty($entLife['next_key'])): ?>
+                <form method="POST" action="auth/update_farm_crops.php" style="display:inline;">
+                  <?= vayuma_csrf_field() ?>
+                  <input type="hidden" name="action" value="advance_stage">
+                  <input type="hidden" name="farm_id" value="<?= $farmId ?>">
+                  <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
+                  <button type="submit" class="va-btn va-btn--outline va-btn--sm" aria-label="Advance <?= htmlspecialchars((string)$c['crop_name'], ENT_QUOTES, 'UTF-8') ?> to the next stage">Advance to <?= htmlspecialchars(ucwords(str_replace('_', ' ', (string)$entLife['next_key'])), ENT_QUOTES, 'UTF-8') ?></button>
+                </form>
+                <?php endif; ?>
+                <details class="fw-anchor-edit">
+                  <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Log harvest</summary>
+                  <form method="POST" action="auth/log_harvest.php" style="display:grid;gap:6px;margin-top:6px;">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="farm_id" value="<?= $farmId ?>">
+                    <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
+                    <label style="font-size:12px;">Quantity <span style="color:#c0392b;">*</span></label>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                      <input type="number" name="quantity" step="0.01" min="0" required placeholder="e.g. 12" style="padding:6px;border:1px solid var(--va-border);border-radius:8px;" aria-label="Harvest quantity">
+                      <select name="quantity_unit" required style="padding:6px;border:1px solid var(--va-border);border-radius:8px;" aria-label="Harvest quantity unit">
+                        <option value="">Unit…</option>
+                        <?php foreach (vayuma_season_units() as $u): ?>
+                        <option value="<?= $u ?>"><?= $u ?></option>
+                        <?php endforeach; ?>
+                      </select>
+                    </div>
+                    <label style="font-size:12px;">Harvest date <span style="color:#c0392b;">*</span></label>
+                    <input type="date" name="harvest_date" value="<?= date('Y-m-d') ?>" required style="padding:6px;border:1px solid var(--va-border);border-radius:8px;">
+                    <button type="submit" class="va-btn va-btn--primary va-btn--sm">Save harvest</button>
+                  </form>
+                </details>
+                <details class="fw-ent-menu">
+                  <summary class="fw-ent-menu__btn" aria-label="More actions for <?= htmlspecialchars((string)$c['crop_name'], ENT_QUOTES, 'UTF-8') ?>">•••</summary>
+                  <div class="fw-ent-menu__panel">
                 <?php if ($c['crop_category'] !== 'livestock'): ?>
                 <details class="fw-anchor-edit">
                   <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Change date</summary>
@@ -219,30 +290,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     <button type="submit" class="va-btn va-btn--primary va-btn--sm">Save season details</button>
                   </form>
                 </details>
-                <details class="fw-anchor-edit">
-                  <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Log harvest</summary>
-                  <form method="POST" action="auth/log_harvest.php" style="display:grid;gap:6px;margin-top:6px;">
-                    <?= vayuma_csrf_field() ?>
-                    <input type="hidden" name="farm_id" value="<?= $farmId ?>">
-                    <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
-                    <label style="font-size:12px;">Quantity <span style="color:#c0392b;">*</span></label>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-                      <input type="number" name="quantity" step="0.01" min="0" required placeholder="e.g. 12" style="padding:6px;border:1px solid var(--va-border);border-radius:8px;" aria-label="Harvest quantity">
-                      <select name="quantity_unit" required style="padding:6px;border:1px solid var(--va-border);border-radius:8px;" aria-label="Harvest quantity unit">
-                        <option value="">Unit…</option>
-                        <?php foreach (vayuma_season_units() as $u): ?>
-                        <option value="<?= $u ?>"><?= $u ?></option>
-                        <?php endforeach; ?>
-                      </select>
-                    </div>
-                    <label style="font-size:12px;">Harvest date <span style="color:#c0392b;">*</span></label>
-                    <input type="date" name="harvest_date" value="<?= date('Y-m-d') ?>" required style="padding:6px;border:1px solid var(--va-border);border-radius:8px;">
-                    <button type="submit" class="va-btn va-btn--primary va-btn--sm">Save harvest</button>
-                  </form>
-                </details>
-                <?php if ((int)$c['is_primary'] === 1): ?>
-                  <span class="fw-tag">Main</span>
-                <?php else: ?>
+                <?php if ((int)$c['is_primary'] !== 1): ?>
                   <form method="POST" action="auth/update_farm_crops.php" style="display:inline;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="set_primary">
@@ -258,6 +306,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
                   <button type="submit" class="va-btn va-btn--outline va-btn--sm" data-confirm="Remove <?= htmlspecialchars((string)$c['crop_name'], ENT_QUOTES, 'UTF-8') ?> from this farm? Only this record is removed.">Remove</button>
                 </form>
+                  </div>
+                </details>
               </div>
             </div>
             <?php endforeach; ?>

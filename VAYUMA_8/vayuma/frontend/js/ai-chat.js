@@ -1047,6 +1047,17 @@
     overlay = document.createElement('div'); overlay.className = 'vy-chat-overlay'; overlay.hidden = true; overlay.innerHTML = '<div class="vy-chat-backdrop"></div>';
     shell.setAttribute('role','dialog'); shell.setAttribute('aria-modal', 'true'); shell.setAttribute('tabindex', '-1');
     overlay.appendChild(shell); document.body.append(launcher, overlay);
+    // Mobile: the shield must never sit over a focused text field, select or
+    // helper tip — collapse it while any field has focus (<768px only).
+    const FIELD_SEL = 'input, textarea, select, [contenteditable]';
+    const syncShieldForFocus = () => {
+      const a = document.activeElement;
+      const inField = !!a && typeof a.closest === 'function' && !!a.closest(FIELD_SEL);
+      document.body.classList.toggle('vy-ai-input-open', window.innerWidth < 768 && inField);
+    };
+    document.addEventListener('focusin', syncShieldForFocus);
+    document.addEventListener('focusout', () => setTimeout(syncShieldForFocus, 0));
+    window.addEventListener('resize', syncShieldForFocus);
     let previous = viewport ? viewport.height : 0;
     const sync = (kb = false) => { if (!overlay.hidden) previous = syncViewport(overlay, kb, previous); };
     if (viewport) { viewport.addEventListener('resize', () => sync(true)); viewport.addEventListener('scroll', () => sync()); }

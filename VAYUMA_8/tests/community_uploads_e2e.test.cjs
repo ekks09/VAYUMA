@@ -154,7 +154,7 @@ test('JS: avatar upload progress + live swap; post media thumbs + lightbox', () 
   assert.ok(css.includes('.comm-comment.is-highlight'), 'highlight styles');
   assert.ok(css.includes('max-width: 100%'), 'no overflow guard');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v41'"), 'cache v39');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v42'"), 'cache v39');
   assert.ok(sw.includes('avatar-uploader.js') && sw.includes('post-media.js'), 'new js precached');
 });
 

@@ -57,3 +57,9 @@ img.vc-member__avatar { width: 44px; height: 44px; border-radius: 50%; object-fi
   .vc-media-row { gap: 6px; }
   .va-avatar-uploader__preview, .va-avatar-uploader__preview .vc-avatar { width: 80px; height: 80px; }
 }
+
+/* Community hub actions + circle directory (remediation) */
+.comm-hub-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.comm-hub-actions .va-btn { min-height: 48px; display: inline-flex; align-items: center; }
+.comm-circle-meta { display: block; font-size: .78rem; color: var(--text-secondary, #9db3a6); margin-top: 2px; overflow-wrap: anywhere; }
+#vc-composer, #vc-circles, #vc-create-circle { scroll-margin-top: 96px; }

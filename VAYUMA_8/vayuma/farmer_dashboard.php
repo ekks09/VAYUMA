@@ -555,7 +555,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
     <?php endif; ?>
 
     <div class="va-main--content fd-dash" style="min-width:0;">
-      <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=3">
+      <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=5">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=6">
