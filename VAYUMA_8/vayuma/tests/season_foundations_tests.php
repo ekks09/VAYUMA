@@ -89,7 +89,7 @@ check('season badges render recorded data + harvest totals', str_contains($ce, '
 echo "== Harvest logger guards ==\n";
 $lh = $src('auth/log_harvest.php');
 check('logger is POST-only, farmer-only, CSRF-checked', str_contains($lh, "REQUEST_METHOD'] ?? '') !== 'POST'")
-    && str_contains($lh, "($_SESSION['role'] ?? '') !== 'farmer'") && str_contains($lh, 'vayuma_csrf_valid()'));
+    && str_contains($lh, "(\$_SESSION['role'] ?? '') !== 'farmer'") && str_contains($lh, 'vayuma_csrf_valid()'));
 check('logger saves via the lib and returns to the crops page', str_contains($lh, 'vayuma_harvest_save($conn, $userId')
     && substr_count($lh, 'crops_enterprises.php') >= 2);
 

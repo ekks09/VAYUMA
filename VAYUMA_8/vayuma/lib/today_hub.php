@@ -553,24 +553,14 @@ function vayuma_td_geocode_pick(array $results, string $county): ?array
 /** One Open-Meteo geocoding lookup (no key, 3 s budget). Null on any failure. */
 function vayuma_td_geocode(string $name, string $county): ?array
 {
-    if (!function_exists('curl_init') || trim($name) === '') return null;
-    $url = VAYUMA_TD_GEOCODE_URL . '?' . http_build_query(['name' => $name, 'count' => 10, 'language' => 'en', 'format' => 'json', 'countryCode' => 'KE']);
-    try {
-        $ch = curl_init($url);
-        if ($ch === false) return null;
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 3,
-            CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'], CURLOPT_USERAGENT => 'VAYUMA-TRIX/1.0 (+weather places)',
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-    } catch (Throwable $e) {
-        return null;
+    if (trim($name) === '') return null;
+    if (!function_exists('vayuma_http_get')) {
+        require_once __DIR__ . '/../includes/http_client.php';
     }
-    if (!is_string($body) || $status !== 200 || strlen($body) > 200000) return null;
-    $data = json_decode($body, true);
+    $url = VAYUMA_TD_GEOCODE_URL . '?' . http_build_query(['name' => $name, 'count' => 10, 'language' => 'en', 'format' => 'json', 'countryCode' => 'KE']);
+    $res = vayuma_http_get($url, 3, 4, 200000, [], 'VAYUMA-TRIX/1.0 (+weather places)');
+    if ($res['errno'] !== 0 || $res['status'] !== 200 || $res['body'] === '') return null;
+    $data = json_decode($res['body'], true);
     return is_array($data['results'] ?? null) ? vayuma_td_geocode_pick($data['results'], $county) : null;
 }
 
@@ -1463,8 +1453,12 @@ function vayuma_td_render_hub(array $s, array $options = []): string
             if (is_file($liveLib)) require_once $liveLib;
         }
         $wxVerdict = (string)($options['wx_verdict'] ?? '');
+        $liveFarmId = (int)($live['farm_id'] ?? 0);
         $liveCard = function_exists('vayuma_livewx_render_card')
-            ? vayuma_livewx_render_card(is_array($live['wx'] ?? null) ? $live['wx'] : null, $live['coords'], $lang, ['spray' => $wxVerdict === ''])
+            ? vayuma_livewx_render_card(is_array($live['wx'] ?? null) ? $live['wx'] : null, $live['coords'], $lang, [
+                'spray' => $wxVerdict === '',
+                'location_href' => $liveFarmId > 0 ? 'farm_edit.php?id=' . $liveFarmId . '#location' : '',
+            ])
             : '';
         $html .= '<div class="td-wx td-glass td-wx--live"><div class="td-wx__head"><h2 class="td-wx__title">' . vayuma_td_icon('partly_cloudy', 18) . '<span>' . $tr('td_wx_title') . '</span></h2></div>'
             . '<div class="td-wx__body" data-td-wx-body aria-live="polite" aria-busy="false">' . $liveCard . $wxVerdict . '</div></div>';

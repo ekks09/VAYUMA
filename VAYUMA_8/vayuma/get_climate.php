@@ -11,12 +11,11 @@ $_SESSION['climate_requests'] = array_values(array_filter($_SESSION['climate_req
 if (count($_SESSION['climate_requests']) >= 30) climate_reply(429, ['success'=>false,'message'=>'Too many weather requests. Please wait a minute.']);
 $_SESSION['climate_requests'][]=$now;
 session_write_close();
+require_once __DIR__ . '/includes/http_client.php';
 function climate_fetch(string $url): ?array {
-    $ch=curl_init($url);
-    curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>12,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS]);
-    $body=curl_exec($ch); $status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE); curl_close($ch);
-    if (!is_string($body) || $status!==200 || strlen($body)>1000000) return null;
-    $data=json_decode($body,true); return is_array($data)?$data:null;
+    $res=vayuma_http_get($url,5,12,1000000);
+    if ($res['errno']!==0 || $res['status']!==200 || $res['body']==='') return null;
+    $data=json_decode($res['body'],true); return is_array($data)?$data:null;
 }
 function kenya_coordinates($lat,$lon): bool { return is_numeric($lat) && is_numeric($lon) && (float)$lat >= -5 && (float)$lat <= 5.6 && (float)$lon >= 33.5 && (float)$lon <= 42; }
 $mode=(string)($_GET['mode'] ?? 'search');

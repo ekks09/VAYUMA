@@ -22,7 +22,7 @@ function vayuma_quick_drawers_render(array $ctx): string
     $sw = !empty($ctx['sw']);
     $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     $csrf = function_exists('vayuma_csrf_field') ? vayuma_csrf_field() : '';
-    $t = static fn(string $en, string $swText) use ($sw): string => $sw ? $swText : $en;
+    $t = static fn(string $en, string $swText): string => $sw ? $swText : $en;
 
     $shell = static function (string $id, string $title, string $body, string $closeLabel) use ($h): string {
         return '<div class="vy-drawer" id="vy-drawer-' . $id . '" role="dialog" aria-modal="true" aria-labelledby="vy-drawer-' . $id . '-t" hidden>'

@@ -380,33 +380,31 @@ final class OpenMeteoProvider implements WeatherProviderInterface
         if ($this->httpTransport !== null) {
             return ($this->httpTransport)($url);
         }
-        if (!function_exists('curl_init')) {
-            return ['status' => 0, 'body' => '', 'errno' => -1];
+        // Shared transport: CA-bundle aware curl, streams fallback when the
+        // curl extension is absent (previously a silent permanent failure).
+        if (!function_exists('vayuma_http_get')) {
+            require_once dirname(__DIR__, 2) . '/includes/http_client.php';
         }
-        $ch = curl_init($url);
-        if ($ch === false) {
-            return ['status' => 0, 'body' => '', 'errno' => -1];
+        $res = vayuma_http_get(
+            $url,
+            $this->connectTimeout,
+            $this->timeout,
+            2000000,
+            ['Accept: application/json'],
+            'VAYUMA-Agritech/2.0 (+https://vayuma.com)'
+        );
+        if ($res['errno'] !== 0) {
+            error_log(sprintf(
+                'VAYUMA Open-Meteo fetch failed: status %d errno %d %s',
+                $res['status'],
+                $res['errno'],
+                $res['error']
+            ));
         }
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
-            CURLOPT_TIMEOUT => $this->timeout,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
-            CURLOPT_HTTPHEADER => [
-                'Accept: application/json',
-                'User-Agent: VAYUMA-Agritech/2.0 (+https://vayuma.com)',
-            ],
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $errno = (int)curl_errno($ch);
-        curl_close($ch);
-
         return [
-            'status' => $status,
-            'body' => is_string($body) ? $body : '',
-            'errno' => $errno,
+            'status' => $res['status'],
+            'body' => $res['body'],
+            'errno' => $res['errno'],
         ];
     }
 }

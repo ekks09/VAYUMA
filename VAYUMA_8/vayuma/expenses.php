@@ -10,7 +10,7 @@ session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/config/db.php';
-require_once __DIR__ . '/lib/farm_workspace.php';
+require_once __DIR__ . '/includes/farm_workspace.php';
 require_once __DIR__ . '/lib/farm_expenses.php';
 require_once __DIR__ . '/lib/farm_sales.php';
 require_once __DIR__ . '/lib/farm_season.php';

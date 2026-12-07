@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ch_action']) && $_POS
         header('Location: crop_health.php');
         exit;
     }
-    require_once __DIR__ . '/lib/farm_workspace.php';
+    require_once __DIR__ . '/includes/farm_workspace.php';
     if (!vayuma_owned_farm($conn, $farmId, $userId)) {
         $_SESSION['ch_error'] = $sw ? 'Shamba hili halipo.' : 'Farm not found.';
         header('Location: crop_health.php');
@@ -152,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ch_action']) && $_POS
         exit;
     };
     if ($farmId < 1) $scoutFail('Choose a farm.', 'Chagua shamba.');
-    require_once __DIR__ . '/lib/farm_workspace.php';
+    require_once __DIR__ . '/includes/farm_workspace.php';
     if (!vayuma_owned_farm($conn, $farmId, $userId)) $scoutFail('Farm not found.', 'Shamba hili halipo.');
     $stages = ['emergence', 'vegetative', 'flowering', 'fruiting', 'maturity', 'harvest', 'na'];
     $pressures = ['none', 'low', 'moderate', 'severe'];

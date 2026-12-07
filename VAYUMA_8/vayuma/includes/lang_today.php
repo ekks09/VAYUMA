@@ -212,6 +212,7 @@ $vayumaTodayStrings = [
   'td_live_unavailable_t' => 'Weather unavailable',
   'td_live_unavailable_b' => 'The live feed did not answer. Your farm location is saved — check your connection and retry.',
   'td_live_retry' => 'Retry',
+  'td_live_add_location' => 'Add farm location',
  ],
 
  'sw' => [
@@ -412,6 +413,7 @@ $vayumaTodayStrings = [
   'td_live_unavailable_t' => 'Hali ya hewa haipatikani',
   'td_live_unavailable_b' => 'Mtiririko wa moja kwa moja haukujibu. Mahali pa shamba lako pamehifadhiwa — angalia muunganisho wako na ujaribu tena.',
   'td_live_retry' => 'Jaribu tena',
+  'td_live_add_location' => 'Ongeza mahali pa shamba',
  ],
 ];
 

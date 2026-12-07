@@ -23,10 +23,11 @@
  */
 
 require_once __DIR__ . '/today_hub.php';
+require_once __DIR__ . '/../includes/http_client.php';
 
 const VAYUMA_LIVEWX_URL = 'https://api.open-meteo.com/v1/forecast';
-const VAYUMA_LIVEWX_CONNECT_TIMEOUT = 2;
-const VAYUMA_LIVEWX_TIMEOUT = 4;
+const VAYUMA_LIVEWX_CONNECT_TIMEOUT = 3;
+const VAYUMA_LIVEWX_TIMEOUT = 6;
 const VAYUMA_LIVEWX_WIND_LIMIT = 15;
 const VAYUMA_LIVEWX_RAIN_LIMIT = 60;
 
@@ -97,27 +98,14 @@ function vayuma_livewx_geocode(string $town, string $county): ?array
     if (function_exists('vayuma_td_geocode')) {
         return vayuma_td_geocode($town, $county);
     }
-    if (!function_exists('curl_init') || trim($town) === '') return null;
+    if (trim($town) === '') return null;
     $url = 'https://geocoding-api.open-meteo.com/v1/search?' . http_build_query([
         'name' => trim($town), 'count' => 5, 'language' => 'en',
         'format' => 'json', 'countryCode' => 'KE',
     ]);
-    try {
-        $ch = curl_init($url);
-        if ($ch === false) return null;
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 3,
-            CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'],
-            CURLOPT_USERAGENT => 'VAYUMA-TRIX/1.0 (+farm weather)',
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-    } catch (Throwable $e) {
-        return null;
-    }
-    if (!is_string($body) || $status !== 200 || strlen($body) > 200000) return null;
+    $res = vayuma_http_get($url, 3, 4, 200000);
+    if ($res['errno'] !== 0 || $res['status'] !== 200 || $res['body'] === '') return null;
+    $body = $res['body'];
     $data = json_decode($body, true);
     $results = is_array($data) ? ($data['results'] ?? null) : null;
     if (!is_array($results) || !$results) return null;
@@ -187,12 +175,15 @@ function vayuma_livewx_ensure_farm_coords(mysqli $conn, int $farmId, array $farm
     }
     $county = trim((string)($loc['county_name'] ?? ($farm['county_name'] ?? '')));
 
-    // Geocode at most once per farm per session: a miss stays a miss until
-    // the member saves a better place name or reloads tomorrow.
+    // Geocode at most once per farm per hour: a transient network failure
+    // must not poison the whole session (the old once-per-session flag made
+    // "Weather unavailable" permanent until re-login). Legacy flag value 1
+    // reads as a long-ago attempt, so existing sessions retry immediately.
     $tried = isset($_SESSION['vy_livewx_geo_tried']) && is_array($_SESSION['vy_livewx_geo_tried'])
         ? $_SESSION['vy_livewx_geo_tried'] : [];
-    if ($towns !== [] && empty($tried[$farmId])) {
-        $tried[$farmId] = 1;
+    $lastTry = (int)($tried[$farmId] ?? 0);
+    if ($towns !== [] && (time() - $lastTry) >= 3600) {
+        $tried[$farmId] = time();
         $_SESSION['vy_livewx_geo_tried'] = $tried;
         foreach ($towns as $town) {
             $hit = vayuma_livewx_geocode($town, $county);
@@ -229,26 +220,27 @@ function vayuma_livewx_ensure_farm_coords(mysqli $conn, int $farmId, array $farm
  */
 function vayuma_livewx_fetch(float $lat, float $lon): ?array
 {
-    if (!vayuma_livewx_valid_coords($lat, $lon) || !function_exists('curl_init')) return null;
-    try {
-        $ch = curl_init(VAYUMA_LIVEWX_URL . '?' . vayuma_livewx_query($lat, $lon));
-        if ($ch === false) return null;
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => VAYUMA_LIVEWX_CONNECT_TIMEOUT,
-            CURLOPT_TIMEOUT => VAYUMA_LIVEWX_TIMEOUT,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'],
-            CURLOPT_USERAGENT => 'VAYUMA-TRIX/1.0 (+farm weather)',
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-    } catch (Throwable $e) {
+    if (!vayuma_livewx_valid_coords($lat, $lon)) return null;
+    $res = vayuma_http_get(
+        VAYUMA_LIVEWX_URL . '?' . vayuma_livewx_query($lat, $lon),
+        VAYUMA_LIVEWX_CONNECT_TIMEOUT,
+        VAYUMA_LIVEWX_TIMEOUT,
+        200000
+    );
+    if ($res['errno'] !== 0 || $res['status'] !== 200 || $res['body'] === '') {
+        // Diagnosable trace (once per request): errno 60 = CA bundle missing,
+        // 28 = timeout, 6 = DNS — previously this failed silently forever.
+        static $logged = false;
+        if (!$logged) {
+            $logged = true;
+            error_log(sprintf(
+                'VAYUMA live weather fetch failed (lat %.4f lon %.4f): status %d errno %d %s',
+                $lat, $lon, $res['status'], $res['errno'], $res['error']
+            ));
+        }
         return null;
     }
-    if (!is_string($body) || $status !== 200 || strlen($body) > 200000) return null;
+    $body = $res['body'];
     $data = json_decode($body, true);
     if (!is_array($data)) return null;
 
@@ -384,8 +376,14 @@ function vayuma_livewx_render_card(?array $wx, array $coords, ?string $lang = nu
             . '<p class="vy-livewx__unavailable-title">' . $h($tr('td_live_unavailable_t')) . '</p>'
             . '<p class="vy-livewx__unavailable-body">' . $h($tr('td_live_unavailable_b')) . '</p>'
             . '<button type="button" class="td-btn td-btn--ghost td-btn--sm" data-livewx-retry>'
-            . $icon('refresh', 14) . '<span>' . $h($tr('td_live_retry')) . '</span></button>'
-            . '</div>';
+            . $icon('refresh', 14) . '<span>' . $h($tr('td_live_retry')) . '</span></button>';
+        // No resolved coordinates: retrying can never succeed — offer the fix.
+        $locationHref = (string)($options['location_href'] ?? '');
+        if (($coords['mode'] ?? '') === 'none' && $locationHref !== '') {
+            $html .= '<a class="td-btn td-btn--ghost td-btn--sm" href="' . $h($locationHref) . '">'
+                . '<span>' . $h($tr('td_live_add_location')) . '</span></a>';
+        }
+        $html .= '</div>';
         return $html . '</div>';
     }
 

@@ -404,9 +404,9 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
     <div class="va-main--content fd-dash" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=3">
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
-      <link rel="stylesheet" href="assets/css/daily-plan.css?v=4">
+      <link rel="stylesheet" href="assets/css/daily-plan.css?v=5">
       <link rel="stylesheet" href="assets/css/today-hub.css?v=5">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=9">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=10">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
@@ -531,18 +531,21 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
           /* Farm To-Dos render in the Row 2 Action Center beside the checklist.
              The rest-day line only renders when plan + scheduled rows are free. */
           $intelTodosHtml = '';
-          if ($intelTodos || $intelExplore) {
-              try {
-                  $intelTodosHtml = vayuma_intel_render_todos($intelTodos, [
-                      'csrf' => (string)$_SESSION['vayuma_csrf_token'], 'farm_id' => $farmId,
-                      'lang' => $current_language ?? null, 'experience' => $intelExperience,
-                      'persisted' => $intelPersisted, 'explore' => $intelExplore,
-                      'plan_open' => $intelPlanOpen + (int)($fdTl['count'] ?? 0),
-                  ]);
-              } catch (Throwable $e) {
-                  error_log('VAYUMA intelligence todos skipped: ' . get_class($e));
-                  $intelTodosHtml = '';
-              }
+          try {
+              $intelTodosHtml = vayuma_intel_render_todos($intelTodos, [
+                  'csrf' => (string)$_SESSION['vayuma_csrf_token'], 'farm_id' => $farmId,
+                  'lang' => $current_language ?? null, 'experience' => $intelExperience,
+                  'persisted' => $intelPersisted, 'explore' => $intelExplore,
+                  'plan_open' => $intelPlanOpen + (int)($fdTl['count'] ?? 0),
+                  // Always show the card for a registered farm: an empty
+                  // list renders its honest empty state (add a crop / rest
+                  // day) instead of a silently missing section.
+                  'force' => true,
+                  'has_enterprises' => !empty($crops),
+              ]);
+          } catch (Throwable $e) {
+              error_log('VAYUMA intelligence todos skipped: ' . get_class($e));
+              $intelTodosHtml = '';
           }
 
           /* Strict live farm weather: registered-farm coords (stored GPS, else a
@@ -571,7 +574,7 @@ $heroGreeting = vayuma_fd_tr($greetKey, $fdLang, $firstName);
               if ($liveCoords['lat'] !== null && $liveCoords['lon'] !== null) {
                   $liveWx = vayuma_livewx_fetch((float)$liveCoords['lat'], (float)$liveCoords['lon']);
               }
-              $liveWxPayload = ['wx' => $liveWx, 'coords' => $liveCoords];
+              $liveWxPayload = ['wx' => $liveWx, 'coords' => $liveCoords, 'farm_id' => $farmId];
           } catch (Throwable $liveWxError) {
               error_log('VAYUMA live weather unavailable: ' . get_class($liveWxError));
               $liveWxPayload = null;
