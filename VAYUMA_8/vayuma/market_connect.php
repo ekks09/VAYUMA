@@ -154,7 +154,6 @@ $navLinks = [
 ?>
 
 <link rel="stylesheet" href="assets/css/storefront.css?v=1">
-<link rel="stylesheet" href="assets/css/premium-craft.css?v=1">
 <main class="va-page-main" id="va-main-content">
   <div class="va-container<?= $dashboardShell ? ' va-simple-dashboard-grid' : '' ?>">
     <?php if ($dashboardShell): ?>

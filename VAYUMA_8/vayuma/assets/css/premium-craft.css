@@ -98,3 +98,23 @@ html body .va-btn[aria-busy="true"] {
   opacity: .7;
   cursor: wait;
 }
+
+/* --- 9. Staff Access portal contrast (onboarding.php, staff_accounts.php,
+        claim_account.php): these pages run the LIGHT onboarding theme,
+        but brand-system.css paints `html body` with the dark canvas
+        (--bg-base #090D0B + light text) at higher specificity than
+        onboarding.css's plain `body` rule — so dark-green text landed
+        on near-black and was effectively invisible outside the white
+        cards. Scope a light-surface reset to pages carrying .onboard:
+        higher specificity than brand-system, and color-scheme: light
+        keeps native controls/scrollbars readable too. --- */
+html:has(.onboard) {
+  color-scheme: light;
+}
+html body:has(.onboard) {
+  background-color: #f5f9f5;
+  color: #20372a;
+}
+html body:has(.onboard) :is(.va-text-muted, .muted, .va-section--sub, .hint, .va-profile-hint, .description, .meta, .note, small) {
+  color: #596c60;
+}

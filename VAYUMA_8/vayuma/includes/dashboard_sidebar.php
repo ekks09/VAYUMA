@@ -40,6 +40,22 @@
         </a>
       <?php endforeach; ?>
     <?php endif; ?>
+    <?php
+    // Staff Access + Admin portal group (session-gated; empty for farmers).
+    require_once __DIR__ . '/staff_admin_nav.php';
+    foreach (vayuma_staff_admin_groups() as $saGroupHeading => $saGroupLinks):
+    ?>
+      <div class="va-sidebar--group">
+        <p class="va-sidebar--group-title"><?= htmlspecialchars((string)$saGroupHeading, ENT_QUOTES, 'UTF-8') ?></p>
+        <?php foreach ($saGroupLinks as $saLabel => $saDest): ?>
+          <?php $saHref = $saDest[0]; $saActive = ($activePage === $saHref || $activePage === parse_url($saHref, PHP_URL_PATH)); ?>
+          <a href="<?= htmlspecialchars($saHref, ENT_QUOTES, 'UTF-8') ?>" class="va-nav-item<?= $saActive ? ' va-nav-item--active' : '' ?>"<?= $saActive ? ' aria-current="page"' : '' ?>>
+            <svg class="va-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= htmlspecialchars($saDest[1], ENT_QUOTES, 'UTF-8') ?>"/></svg>
+            <span><?= htmlspecialchars($saLabel, ENT_QUOTES, 'UTF-8') ?></span>
+          </a>
+        <?php endforeach; ?>
+      </div>
+    <?php endforeach; ?>
   </nav>
   <?php if (empty($topbarLanguage)): vayuma_language_selector(); endif; ?>
   <div class="va-sidebar--bottom">

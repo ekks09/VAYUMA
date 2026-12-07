@@ -180,9 +180,14 @@ try {
 
 $navLinks = [
     'Admin Dashboard' => 'admin_dashboard.php',
-    'AI Dashboard' => 'admin_ai_dashboard.php',
-    'Knowledge' => 'admin_agro_knowledge.php',
-    'Subscriptions' => 'admin_subscriptions.php',
+    'Verification centre' => 'admin.php',
+    'Verification queue' => 'admin_verification.php',
+    'Subscriptions & pricing' => 'admin_subscriptions.php',
+    'Marketplace console' => 'admin_marketplace.php',
+    'Categories' => 'admin_categories.php',
+    'AI dashboard' => 'admin_ai_dashboard.php',
+    'Knowledge base' => 'admin_agro_knowledge.php',
+    'Scheduling rules' => 'admin_agro_rules.php',
 ];
 $showNav = false;
 $hideWorkspaceBack = false;
@@ -190,6 +195,9 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <main class="va-page-main">
   <div class="va-container">
+    <nav class="fw-subnav" aria-label="Admin sections">
+      <?php foreach ($navLinks as $label => $href): ?><a href="<?= h($href) ?>"<?= basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === $href ? ' class="is-active" aria-current="page"' : '' ?>><?= h($label) ?></a><?php endforeach; ?>
+    </nav>
     <h1 class="va-section--title" style="margin:0 0 4px;">Marketplace console</h1>
     <p class="va-text-sm va-text-muted" style="margin:0 0 18px;">Curate market availability bulletins and keep an eye on live listings. Publishing alerts farmers in-app only — no SMS is ever claimed.</p>
 

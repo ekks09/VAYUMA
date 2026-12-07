@@ -70,6 +70,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <script src="frontend/js/dashboard-sidebar-icons.js?v=3" defer></script>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=10">
+<link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
 <link rel="stylesheet" href="assets/css/components-steps.css?v=phase-1">
 <link rel="stylesheet" href="assets/css/components-crops.css?v=phase-1">
 <link rel="stylesheet" href="assets/css/components-empty.css?v=phase-1">

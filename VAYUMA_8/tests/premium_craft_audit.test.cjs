@@ -45,14 +45,24 @@ test('premium-craft.css: complete states + 44px + tabular + hairlines', () => {
   assert.ok(css.includes('.m-sheet--panel::before'), 'sheet drag handle');
   assert.ok(css.includes('.va-btn:disabled'), 'disabled button state');
   assert.ok(css.includes('[aria-busy="true"]'), 'loading button state');
+  assert.ok(css.includes('body:has(.onboard)'), 'staff portal light-surface reset beats dark brand canvas');
+  assert.ok(css.includes('color-scheme: light'), 'staff portal native controls readable');
 });
 
-test('craft sheet loaded after base CSS on farmer pages', () => {
+test('craft sheet: single source in pwa.php, direct links only where pwa is absent', () => {
+  const pwa = read('includes/pwa.php');
+  assert.strictEqual(pwa.match(/premium-craft\.css/g)?.length, 1, 'pwa.php loads craft exactly once');
+  assert.ok(pwa.indexOf('premium-craft.css') > pwa.indexOf('brand-system.css'), 'craft loads after brand-system');
+  assert.ok(read('includes/ui_simple.php').includes("require __DIR__ . '/pwa.php'"), 'ui_simple consumers covered via pwa.php');
+  // Pages reached through pwa.php/ui_simple.php must NOT double-link it.
   for (const p of ['farmer_dashboard.php', 'farmer_community.php', 'market_connect.php',
                    'produce_details.php', 'add_produce.php', 'my_produce.php',
-                   'community_inbox.php', 'profile.php', 'my_orders.php',
-                   'deliveries.php', 'seller_orders.php']) {
-    assert.ok(read(p).includes('assets/css/premium-craft.css?v=1'), p + ' loads premium-craft.css');
+                   'my_orders.php', 'deliveries.php', 'seller_orders.php']) {
+    assert.ok(!read(p).includes('premium-craft.css'), p + ' relies on pwa.php (no duplicate link)');
+  }
+  // Pages with neither pwa.php nor ui_simple.php link it directly, once.
+  for (const p of ['profile.php', 'reset_password.php', 'verify_otp.php', 'farmer_export.php', 'community_inbox.php']) {
+    assert.strictEqual(read(p).match(/premium-craft\.css/g)?.length, 1, p + ' links craft exactly once');
   }
 });
 
@@ -114,9 +124,9 @@ test('follow buttons render initial aria-pressed; JS flips it with the label', (
   assert.ok(js.includes("setAttribute('aria-pressed'"), 'flipFollow toggles aria-pressed');
 });
 
-test('SW v46 precaches premium-craft.css', () => {
+test('SW v47 precaches premium-craft.css', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v46'"), 'cache rotated');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v47'"), 'cache rotated');
   assert.ok(sw.includes("['assets/css/premium-craft.css', 'text/css']"), 'craft sheet precached');
 });
 

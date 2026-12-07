@@ -23,6 +23,7 @@ header('Cache-Control: private, no-store, max-age=0');
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>VAYUMA TRIX</title>
     <meta name="theme-color" content="#090D0B">
+    <link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
     <noscript><meta http-equiv="refresh" content="0; url=welcome.php"></noscript>
     <style>
         /* Branded launch splash: replaces the white flash while routing. */

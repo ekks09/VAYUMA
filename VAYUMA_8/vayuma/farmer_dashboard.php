@@ -595,7 +595,7 @@ $heroGreetingL1 = vayuma_fd_tr($greetL1Key, $fdLang);
       <link rel="stylesheet" href="assets/css/today-hub.css?v=6">
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=1">
-      <link rel="stylesheet" href="assets/css/premium-craft.css?v=1">
+
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
       <div class="vy-toast-banner va-mb-4" role="status" aria-label="Welcome">
