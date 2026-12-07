@@ -493,5 +493,6 @@ unset($_SESSION['ch_error']);
             </form>
         </section>
     </div>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

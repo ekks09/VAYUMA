@@ -81,7 +81,7 @@ test('community page: all roles may read; writes gated; filters, follow, comment
   assert.ok(page.includes('name="scope"'), 'scope toggle');
   assert.ok(page.includes('name="mrole"'), 'role filter for members');
   assert.ok(page.includes('vayuma_csrf_valid()'), 'CSRF on writes');
-  assert.ok(page.includes('farmer-dashboard.css?v=14'), 'css v12');
+  assert.ok(page.includes('farmer-dashboard.css?v=17'), 'css v12');
 });
 
 test('dashboard priority stack: pulse (4) before location (5) before community (6)', () => {

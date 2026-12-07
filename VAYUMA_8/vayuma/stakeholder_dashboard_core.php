@@ -53,7 +53,7 @@ $verification = in_array($profile['verification_status'] ?? '', ['verified','rej
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="frontend/css/dashboard-shell.css">
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"></head><body class="m-has-nav">
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=4"></head><body class="m-has-nav">
 <div class="va-dash-layout"><?php
 $dashboardLinks = ['Dashboard' => $coreDashboard, 'Marketplace' => 'market_connect.php', 'Exchange' => 'stakeholder_offers.php', 'Requests' => 'stakeholder_requests.php', 'Stakeholder directory' => 'stakeholder_directory.php', 'Edit profile' => $coreProfileHref];
 if (in_array($expected_role, ['veterinary_officer', 'extension_officer'], true)) $dashboardLinks['Support requests'] = 'agricultural_support_requests.php?view=received';

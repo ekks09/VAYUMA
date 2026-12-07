@@ -21,6 +21,7 @@
     if (!alt) return;
     btn.setAttribute('data-follow-alt', btn.textContent);
     btn.textContent = alt;
+    btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
   }
 
   document.addEventListener('submit', function (e) {

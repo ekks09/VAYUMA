@@ -6,6 +6,10 @@
   function open(id) {
     var d = doc.getElementById('vy-drawer-' + id);
     if (!d) return;
+    /* The trigger may live inside the dock Log sheet — close any open
+       bottom sheet so it never stays layered over the drawer. */
+    var sheets = doc.querySelectorAll('.m-sheet[open]');
+    for (var i = 0; i < sheets.length; i++) sheets[i].removeAttribute('open');
     d.removeAttribute('hidden');
     if (doc.body) doc.body.classList.add('vy-drawer-open');
     var panel = d.querySelector('.vy-drawer__panel');

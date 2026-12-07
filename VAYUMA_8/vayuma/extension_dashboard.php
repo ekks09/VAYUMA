@@ -53,7 +53,7 @@ $rdKpi = [
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="frontend/css/dashboard-shell.css">
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-7">
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"></head>
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=4"></head>
 <body class="m-has-nav va-extension-dashboard">
 <div class="va-dash-layout">
 <div class="va-sidebar-overlay" id="vaSidebarOverlay"></div>

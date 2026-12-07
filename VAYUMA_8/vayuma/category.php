@@ -148,7 +148,7 @@ function cat_h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
             <div class="va-listing-content">
                 <div class="va-listing-category"><?= cat_h($listing['category'] ?? 'Uncategorised') ?></div>
                 <h2 class="va-listing-name"><?= cat_h($listing['produce_name']) ?></h2>
-                <div class="va-listing-price">KSh <?= number_format((float)$listing['price_per_unit'], 2) ?> / <?= cat_h($listing['unit']) ?></div>
+                <div class="va-listing-price">KES <?= number_format((float)$listing['price_per_unit'], 2) ?> / <?= cat_h($listing['unit']) ?></div>
                 <div class="va-listing-meta">
                     <?= (float)$listing['quantity'] ?> <?= cat_h($listing['unit']) ?> available
                     <?php if (!empty($listing['location'])): ?> · <?= cat_h($listing['location']) ?><?php endif; ?>

@@ -1,0 +1,123 @@
+// Staff Access portal + Admin reintegration audit:
+//  - One session-gated helper (includes/staff_admin_nav.php) feeds the
+//    mobile dock, both desktop sidebars and the account menu, so portal
+//    entry points survive shell redesigns.
+//  - Staff group requires the passphrase unlock; Admin group requires the
+//    site-admin allow-list. Every destination re-checks server-side.
+//  - Every admin/staff page is linked from the canonical set, every href
+//    resolves to a real file, and dock icons exist in icons.svg.
+//  - Standalone admin pages that lost their document head/nav in earlier
+//    redesigns are whole documents again with section nav.
+//  - Dark-on-dark text fixes: staff portal light-surface reset lives in
+//    premium-craft.css; admin pages no longer paint #087d42 on the dark
+//    canvas (the one remaining use sits on a white button).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..', 'vayuma');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+const exists = (rel) => fs.existsSync(path.join(root, rel));
+
+const ADMIN_PAGES = ['admin_dashboard.php', 'admin.php', 'admin_verification.php',
+  'admin_subscriptions.php', 'admin_marketplace.php', 'admin_categories.php',
+  'admin_ai_dashboard.php', 'admin_agro_knowledge.php', 'admin_agro_rules.php'];
+const STAFF_PAGES = ['onboarding.php', 'staff_accounts.php'];
+
+test('helper gates on staff unlock + site-admin allow-list, fail-closed', () => {
+  const helper = read('includes/staff_admin_nav.php');
+  assert.ok(helper.includes('vayuma_staff_unlocked'), 'staff gate uses passphrase unlock state');
+  assert.ok(helper.includes('vayuma_account_is_site_admin'), 'admin gate uses allow-list');
+  assert.ok(helper.includes("($_SESSION['logged_in'] ?? false) !== true"), 'logged-out users get no portal links');
+  assert.ok(helper.includes("'staff' => false, 'admin' => false"), 'defaults are closed');
+});
+
+test('canonical set links every staff/admin page and every href resolves', () => {
+  const helper = read('includes/staff_admin_nav.php');
+  for (const page of [...STAFF_PAGES, ...ADMIN_PAGES]) {
+    assert.ok(helper.includes(`'${page}'`), page + ' in canonical set');
+    assert.ok(exists(page), page + ' exists on disk');
+  }
+  // The tick endpoint is a POST processor, never a nav destination.
+  assert.ok(!helper.includes('admin_subscription_tick.php'), 'tick endpoint not linked');
+});
+
+test('dock icons referenced by the helper exist in icons.svg', () => {
+  const helper = read('includes/staff_admin_nav.php');
+  const svg = read('frontend/images/icons.svg');
+  const icons = [...helper.matchAll(/=> \['[a-z_]+\.php', '([a-z0-9-]+)'\]/g)].map((m) => m[1]);
+  assert.ok(icons.length >= 11, 'icon per destination');
+  for (const icon of icons) {
+    assert.ok(svg.includes(`id="va-icon-${icon}"`), 'icon exists: ' + icon);
+  }
+});
+
+test('mobile dock merges staff/admin groups for every role', () => {
+  const nav = read('includes/workspace_nav.php');
+  assert.ok(nav.includes("require_once __DIR__ . '/staff_admin_nav.php'"), 'helper required');
+  assert.ok(nav.includes('vayuma_staff_admin_groups()'), 'groups computed');
+  assert.ok(nav.includes('] + $saGroups,'), 'farmer grouped sheet gets portal group');
+  assert.strictEqual(nav.match(/\+ \$saFlat/g)?.length, 3, 'buyer/extension/default overflow gets flat portal links');
+});
+
+test('desktop sidebars render the portal group', () => {
+  const side = read('includes/dashboard_sidebar.php');
+  assert.ok(side.includes('staff_admin_nav.php'), 'dashboard_sidebar loads helper');
+  assert.ok(side.includes('vayuma_staff_admin_groups()'), 'dashboard_sidebar renders groups');
+  assert.ok(side.includes('va-sidebar--group'), 'grouped markup matches shell');
+  const generic = read('includes/dashboard_generic_sidebar.php');
+  assert.ok(generic.includes('vayuma_staff_admin_links()'), 'generic sidebar renders flat links');
+});
+
+test('account menu carries Admin pill + gated popover portal links', () => {
+  const menu = read('includes/header_user_menu.php');
+  assert.ok(menu.includes('$vyIsAdmin'), 'admin state computed');
+  assert.ok(menu.includes('href="admin_dashboard.php">Admin</a>'), 'topbar Admin pill');
+  assert.ok(menu.includes('href="staff_accounts.php">Staff accounts</a>'), 'popover staff accounts');
+  assert.ok(menu.includes('href="admin_dashboard.php">Admin dashboard</a>'), 'popover admin dashboard');
+  assert.ok(menu.includes('href="onboarding.php">Staff Access</a>'), 'existing staff entry preserved');
+});
+
+test('onboarding workspace menu links admins onward to the admin console', () => {
+  const onb = read('onboarding.php');
+  assert.ok(onb.includes('vayuma_account_is_site_admin'), 'menu checks site-admin');
+  assert.ok(onb.includes('href="admin_dashboard.php"'), 'admin dashboard linked');
+  assert.ok(onb.includes('href="staff_accounts.php"'), 'staff accounts link preserved');
+});
+
+test('standalone admin pages are whole documents with section nav', () => {
+  const ai = read('admin_ai_dashboard.php');
+  assert.ok(ai.includes('<!doctype html>'), 'ai dashboard has a document head');
+  assert.ok(ai.includes("require __DIR__ . '/includes/pwa.php'"), 'ai dashboard loads the app shell CSS');
+  assert.ok(ai.trimEnd().endsWith('</html>'), 'ai dashboard closes the document');
+  for (const page of ADMIN_PAGES) {
+    assert.ok(ai.includes(`'${page}'`), 'ai dashboard navLinks include ' + page);
+  }
+  const mkt = read('admin_marketplace.php');
+  assert.ok(mkt.includes('fw-subnav'), 'marketplace renders its section nav (was a dead $navLinks)');
+  for (const page of ADMIN_PAGES) {
+    assert.ok(mkt.includes(`'${page}'`), 'marketplace navLinks include ' + page);
+  }
+  assert.ok(read('admin_categories.php').includes('admin_crumb.php'), 'categories includes crumb nav');
+  assert.ok(read('admin_verification.php').includes('admin_crumb.php'), 'verification includes crumb nav');
+  const adminPhp = read('admin.php');
+  for (const page of ['admin_ai_dashboard.php', 'admin_categories.php', 'admin_marketplace.php', 'onboarding.php']) {
+    assert.ok(adminPhp.includes(`href="${page}"`), 'admin.php header links ' + page);
+  }
+});
+
+test('no dark-green text on the dark canvas in admin headers', () => {
+  assert.ok(!read('admin_verification.php').includes('#087d42'), 'verification: no #087d42 left');
+  const adminPhp = read('admin.php');
+  assert.ok(!adminPhp.includes('style="color:#087d42;font-size:24px"'), 'admin.php title fixed');
+  assert.ok(!adminPhp.includes('style="color:#087d42;font-weight:700"'), 'admin.php review link fixed');
+  assert.ok(adminPhp.includes('background:#fff;color:#087d42'), 'white-button label keeps readable green');
+});
+
+test('staff portal contrast reset ships in premium-craft.css', () => {
+  const css = read('assets/css/premium-craft.css');
+  assert.ok(css.includes('html body:has(.onboard)'), 'light surface scoped to .onboard pages');
+  assert.ok(css.includes('background-color: #f5f9f5'), 'staff light canvas restored');
+  assert.ok(css.includes('color-scheme: light'), 'native controls follow the light theme');
+});

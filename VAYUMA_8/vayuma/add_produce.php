@@ -98,6 +98,16 @@ if ($prefillCropId > 0) {
 .va-profile-btn:hover { background: var(--va-primary-hover); }
 .va-profile-back { display: inline-block; margin-top: var(--va-space-4); color: var(--va-primary); text-decoration: none; font-weight: var(--va-font-weight-bold); }
 .va-profile-error { background: #fde7e7; color: #a32121; padding: var(--va-space-3); border-radius: var(--va-radius-md); margin-bottom: var(--va-space-4); }
+.produce-photo-card { border: 2px dashed var(--va-border); border-radius: var(--va-radius-lg); padding: var(--va-space-5); text-align: center; background: var(--va-surface); }
+.produce-photo-card__tap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; min-height: 120px; color: var(--va-primary); font-weight: var(--va-font-weight-bold); font-size: var(--va-font-size-base); }
+.produce-photo-card__icon { color: var(--va-primary); }
+.produce-photo-card__hint { color: var(--va-text-muted); font-weight: 400; font-size: var(--va-font-size-sm); line-height: var(--va-line-height-relaxed); }
+.produce-photo-card__preview { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: var(--va-radius-md); }
+.produce-photo-card__remove { margin-top: 10px; min-height: 44px; padding: 8px 16px; border-radius: var(--va-radius); border: 1px solid var(--va-border); background: var(--va-surface); color: #b3261e; font-weight: 700; cursor: pointer; font-family: inherit; }
+.produce-photo-card__error { margin-top: 10px; color: #a32121; font-weight: 700; }
+.produce-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.produce-chip { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--va-border); background: var(--va-primary-light); color: var(--va-primary); font-weight: 700; cursor: pointer; font-family: inherit; font-size: var(--va-font-size-sm); }
+.produce-chip:active { transform: scale(.97); }
 @media (max-width: 700px) {
   .va-profile-page { padding: var(--va-space-4); }
   .va-profile-card { padding: var(--va-space-4); }
@@ -171,6 +181,11 @@ if ($prefillCropId > 0) {
                     list="enterprise-options"
                     aria-describedby="enterprise-options-hint"
                 >
+                <div class="produce-chips" data-chip-group="crop" role="group" aria-label="<?= htmlspecialchars(t('produce_chips_crops'), ENT_QUOTES, 'UTF-8') ?>">
+                    <?php foreach (['maize', 'beans', 'potatoes', 'tomatoes', 'kale', 'cabbage', 'avocado', 'milk', 'eggs'] as $chipKey): ?>
+                    <button type="button" class="produce-chip" data-chip-value="<?= htmlspecialchars(t('produce_chip_' . $chipKey), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(t('produce_chip_' . $chipKey), ENT_QUOTES, 'UTF-8') ?></button>
+                    <?php endforeach; ?>
+                </div>
                 <?php /* Step 5C: suggestions come from THIS farmer's real crop records only —
                          a listing stays a commercial record; no crop state is changed by it. */
                 $enterpriseOptions = [];
@@ -203,19 +218,18 @@ if ($prefillCropId > 0) {
             </div>
 
             <div class="va-profile-form-group">
-                <label for="image">Product Image</label>
-
-                <input
-                    type="file"
-                    id="image"
-                    name="image"
-                    accept="image/jpeg,image/png,image/webp"
-                >
-
-                <small>
-                    Upload a clear photo of your produce.
-                    JPG, PNG or WEBP. Maximum 5MB.
-                </small>
+                <span class="va-profile-label-field" id="producePhotoLabel"><?= htmlspecialchars(t('produce_photo_title'), ENT_QUOTES, 'UTF-8') ?></span>
+                <div class="produce-photo-card" data-photo-card data-invalid-message="<?= htmlspecialchars(t('produce_photo_invalid'), ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" hidden>
+                    <label for="image" class="produce-photo-card__tap" data-photo-trigger>
+                        <svg class="produce-photo-card__icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        <span><?= htmlspecialchars(t('produce_photo_title'), ENT_QUOTES, 'UTF-8') ?></span>
+                        <small class="produce-photo-card__hint"><?= htmlspecialchars(t('produce_photo_hint'), ENT_QUOTES, 'UTF-8') ?></small>
+                    </label>
+                    <img class="produce-photo-card__preview" data-photo-preview alt="" hidden>
+                    <button type="button" class="produce-photo-card__remove" data-photo-remove hidden><?= htmlspecialchars(t('produce_photo_remove'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <p class="produce-photo-card__error" data-photo-error role="alert" hidden></p>
+                </div>
             </div>
 
 
@@ -259,6 +273,30 @@ if ($prefillCropId > 0) {
 
                 </div>
 
+                <?php
+                /* Availability (migration 2026_12_listing_availability.sql):
+                   the select only renders once the column exists. */
+                $apHasAvail = false;
+                try {
+                    $apRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
+                    if ($apRes) { $apHasAvail = $apRes->num_rows > 0; $apRes->close(); }
+                } catch (Throwable $e) { $apHasAvail = false; }
+                if ($apHasAvail):
+                ?>
+                <div class="va-profile-form-group">
+
+                    <label for="availability">
+                        <?= htmlspecialchars(t('produce_availability'), ENT_QUOTES, 'UTF-8') ?>
+                    </label>
+
+                    <select id="availability" name="availability" class="va-input">
+                        <option value="ready"><?= htmlspecialchars(t('mkt_avail_ready'), ENT_QUOTES, 'UTF-8') ?></option>
+                        <option value="preharvest"><?= htmlspecialchars(t('mkt_avail_preharvest'), ENT_QUOTES, 'UTF-8') ?></option>
+                        <option value="bulk"><?= htmlspecialchars(t('mkt_avail_bulk'), ENT_QUOTES, 'UTF-8') ?></option>
+                    </select>
+
+                </div>
+                <?php endif; ?>
 
                 <div class="va-profile-form-group">
 
@@ -296,7 +334,21 @@ if ($prefillCropId > 0) {
                             Animals
                         </option>
 
+                        <option value="trays">
+                            Trays
+                        </option>
+
                     </select>
+
+                <div class="produce-chips" data-chip-group="unit" role="group" aria-label="<?= htmlspecialchars(t('produce_chips_units'), ENT_QUOTES, 'UTF-8') ?>">
+                    <button type="button" class="produce-chip" data-chip-unit="bags" data-chip-qty="90"><?= htmlspecialchars(t('produce_unit_bag90'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <button type="button" class="produce-chip" data-chip-unit="bags" data-chip-qty="50"><?= htmlspecialchars(t('produce_unit_bag50'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <button type="button" class="produce-chip" data-chip-unit="crates"><?= htmlspecialchars(t('produce_unit_crate'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <button type="button" class="produce-chip" data-chip-unit="kg"><?= htmlspecialchars(t('produce_unit_kg'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <button type="button" class="produce-chip" data-chip-unit="litres"><?= htmlspecialchars(t('produce_unit_litres'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <button type="button" class="produce-chip" data-chip-unit="trays"><?= htmlspecialchars(t('produce_unit_trays'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <button type="button" class="produce-chip" data-chip-unit="bunch"><?= htmlspecialchars(t('produce_unit_bunch'), ENT_QUOTES, 'UTF-8') ?></button>
+                </div>
 
                 </div>
 
@@ -306,7 +358,7 @@ if ($prefillCropId > 0) {
             <div class="va-profile-form-group">
 
                 <label for="price_per_unit">
-                    Expected Price per Unit (KSh)
+                    Expected Price per Unit (KES)
                 </label>
 
                 <input
@@ -405,7 +457,9 @@ if ($prefillCropId > 0) {
 
 </main>
 
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/produce-form.js?v=2" defer></script>
 <?php vayuma_offline_script('add_produce'); ?>
 </body>
 

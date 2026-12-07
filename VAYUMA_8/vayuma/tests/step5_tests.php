@@ -88,7 +88,7 @@ foreach ($stubRoles as $stub) {
 }
 check('10 stakeholder dashboards render through the shared core (one nav integration)', $stubsOk);
 check('shared core carries the role-aware bottom nav', strpos($coreSrc, 'mobile_bottom_nav.php') !== false);
-check('shared core loads the mobile shell stylesheet', strpos($coreSrc, 'frontend/css/mobile-app.css?v=3') !== false);
+check('shared core loads the mobile shell stylesheet', strpos($coreSrc, 'frontend/css/mobile-app.css?v=4') !== false);
 foreach (['transport_dashboard.php', 'finance_dashboard.php', 'stakeholder_dashboard.php'] as $page) {
     $src = file_get_contents($appRoot . '/' . $page);
     check("$page carries the shared nav + mobile shell", strpos($src, 'mobile_bottom_nav.php') !== false && strpos($src, 'm-has-nav') !== false);
@@ -214,7 +214,7 @@ check('buyer summary replaces static stat text with real counts', strpos(file_ge
 foreach (['stakeholder_dashboard_core.php', 'stakeholder_dashboard.php', 'cooperative_dashboard.php', 'extension_dashboard.php', 'researcher_dashboard.php', 'finance_dashboard.php', 'consumer_dashboard.php', 'transport_dashboard.php'] as $page) {
     check("$page carries shared quick actions", strpos(file_get_contents($appRoot . '/' . $page), 'vayuma_workspace_quick_actions') !== false);
 }
-check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=3') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
+check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=4') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
 check('farmer dashboard has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmerSrc) === 0);
 $swSrc2 = file_get_contents($appRoot . '/sw.js');
 check('cache version bumped for shared styles (v35)', strpos($swSrc2, 'vayuma-public-v35') !== false);

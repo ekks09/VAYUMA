@@ -95,7 +95,7 @@ test('feed: following scope, media attach, trade card, comment avatars + highlig
   assert.ok(page.includes('community-media.css'), 'media css loaded');
 });
 
-test('inbox: statuses New/Replied/Closed with reply + close writes', () => {
+test('inbox: statuses New/Replied/Resolved with reply + close writes', () => {
   const inbox = read('community_inbox.php');
   assert.ok(inbox.includes('vayuma_vc_inquiries_for('), 'inbox reads');
   assert.ok(inbox.includes('vayuma_vc_set_inquiry_status('), 'status writes');
@@ -107,7 +107,7 @@ test('inbox: statuses New/Replied/Closed with reply + close writes', () => {
   for (const [en, sw] of [
     ["'fd_vc_inbox_new' => 'New'", "'fd_vc_inbox_new' => 'Mpya'"],
     ["'fd_vc_inbox_replied' => 'Replied'", "'fd_vc_inbox_replied' => 'Imelijibiwa'"],
-    ["'fd_vc_inbox_closed' => 'Closed'", "'fd_vc_inbox_closed' => 'Imefungwa'"],
+    ["'fd_vc_inbox_closed' => 'Resolved'", "'fd_vc_inbox_closed' => 'Imetatuliwa'"],
     ["'fd_vc_gps_verified' => 'GPS Verified'", "'fd_vc_gps_verified' => 'GPS Imethibitishwa'"],
     ["'fd_vc_scope_following' => 'Following'", "'fd_vc_scope_following' => 'Ninaowafuata'"],
   ]) {
@@ -154,7 +154,7 @@ test('JS: avatar upload progress + live swap; post media thumbs + lightbox', () 
   assert.ok(css.includes('.comm-comment.is-highlight'), 'highlight styles');
   assert.ok(css.includes('max-width: 100%'), 'no overflow guard');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v40'"), 'cache v39');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v47'"), 'cache v39');
   assert.ok(sw.includes('avatar-uploader.js') && sw.includes('post-media.js'), 'new js precached');
 });
 

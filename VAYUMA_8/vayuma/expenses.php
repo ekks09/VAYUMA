@@ -262,16 +262,16 @@ $seasonUnits = vayuma_season_units();
                 <div class="vy-expense-summary__card">
                     <div>
                         <div class="vy-expense-summary__label"><?= $h(t('expense_total_expenses', 'Total expenses')) ?></div>
-                        <div class="vy-expense-summary__value"><?= $h(t('expense_currency', 'KSh')) ?> <?= number_format($summary['total_expenses'], 2) ?></div>
+                        <div class="vy-expense-summary__value tnum"><?= $h(t('expense_currency', 'KES')) ?> <?= number_format($summary['total_expenses'], 2) ?></div>
                     </div>
                     <div class="vy-expense-summary__value vy-expense-summary__value--<?= $summary['profit'] >= 0 ? 'profit' : 'loss' ?>">
-                        <?= $h(t('expense_profit', 'Profit')) ?>: <?= $h(t('expense_currency', 'KSh')) ?> <?= number_format(abs($summary['profit']), 2) ?>
+                        <?= $h(t('expense_profit', 'Profit')) ?>: <?= $h(t('expense_currency', 'KES')) ?> <?= number_format(abs($summary['profit']), 2) ?>
                     </div>
                 </div>
                 <div class="vy-expense-summary__card">
                     <div>
                         <div class="vy-expense-summary__label"><?= $h(t('expense_revenue', 'Recorded sales')) ?></div>
-                        <div class="vy-expense-summary__value"><?= $h(t('expense_currency', 'KSh')) ?> <?= number_format($summary['total_revenue'], 2) ?></div>
+                        <div class="vy-expense-summary__value tnum"><?= $h(t('expense_currency', 'KES')) ?> <?= number_format($summary['total_revenue'], 2) ?></div>
                     </div>
                     <div>
                         <div class="vy-expense-summary__label"><?= $h(t('expense_count', 'Items logged')) ?></div>
@@ -356,7 +356,7 @@ $seasonUnits = vayuma_season_units();
                             · <?= $h(date('d M Y', strtotime((string)$exp['expense_date']))) ?>
                         </div>
                     </div>
-                    <div class="vy-expense-item__amount"><?= $h(t('expense_currency', 'KSh')) ?> <?= number_format((float)$exp['amount'], 2) ?></div>
+                    <div class="vy-expense-item__amount tnum"><?= $h(t('expense_currency', 'KES')) ?> <?= number_format((float)$exp['amount'], 2) ?></div>
                     <div class="vy-expense-item__actions">
                         <form method="POST" action="expenses.php" style="margin:0;" onsubmit="return confirm('<?= $h(t('expense_delete_confirm', 'Delete this expense?')) ?>');">
                             <?= vayuma_csrf_field() ?>
@@ -522,5 +522,6 @@ $seasonUnits = vayuma_season_units();
         </section>
         <?php endif; ?>
     </div>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

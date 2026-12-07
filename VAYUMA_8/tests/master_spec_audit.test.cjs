@@ -77,7 +77,7 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   assert.ok(pwa.includes('Sasisho jipya liko tayari'), 'SW toast');
   assert.ok(pwa.includes('beforeinstallprompt'), 'install prompt kept');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v40'"), 'cache v38');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v47'"), 'cache v38');
   assert.ok(sw.includes('fd-setup-strip.js'), 'strip script precached');
   assert.ok(sw.includes('field-actions.js'), 'field actions precached');
   const php = read('includes/pwa.php');
@@ -95,7 +95,9 @@ test('dock: Overview / Enterprises / +Log FAB / Market / Community / More', () =
   assert.ok(dock.includes("data-drawer="), 'drawer hook');
   const css = read('frontend/css/mobile-app.css');
   assert.ok(css.includes('.vy-dock__center-fab'), 'FAB styles');
-  assert.ok(css.includes('vy-dock__center-fab::before'), 'CSS plus');
+  assert.ok(dock.includes("$icon('plus-circle')"), 'plus-circle SVG in centre slot');
+  assert.ok(read('frontend/images/icons.svg').includes('id="va-icon-plus-circle"'), 'plus-circle symbol');
+  assert.ok(css.includes('.vy-dock__center-fab .va-icon'), 'centre svg sizing');
   const qd = read('assets/js/quick-drawers.js');
   assert.ok(qd.includes("getElementById('vy-drawer-'"), 'drawer-missing guard');
 });
@@ -186,6 +188,6 @@ test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout
   assert.ok(nc.includes('overscroll-behavior: contain'), 'notification list containment');
   const sub = read('assets/css/components-subscribe.css');
   assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v40'"), 'sw v40 for precached css');
-  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=14'), 'dashboard css v14');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v47'"), 'sw v40 for precached css');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=17'), 'dashboard css v14');
 });

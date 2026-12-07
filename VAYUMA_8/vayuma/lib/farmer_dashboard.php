@@ -861,7 +861,7 @@ function vayuma_fd_render_pulse(?array $summary, $listings, ?string $lang = null
     $known = is_array($summary);
     $exp = $known ? (float)($summary['total_expenses'] ?? 0) : null;
     $rev = $known ? (float)($summary['total_revenue'] ?? 0) : null;
-    $fmt = static fn($v): string => $v === null ? '—' : 'KSh ' . number_format((float)$v, 0);
+    $fmt = static fn($v): string => $v === null ? '—' : 'KES ' . number_format((float)$v, 0);
     $html = '<section class="vy-bento-card fd-pulse" id="fd-pulse" aria-labelledby="fd-pulse-title">'
         . '<header class="vy-card-header"><div><h2 class="vy-card-title" id="fd-pulse-title">' . $h(vayuma_fd_tr('fd_pulse_title', $lang)) . '</h2>'
         . '<p class="vy-card-sub">' . $h(vayuma_fd_tr('fd_pulse_sub', $lang)) . '</p></div></header>';
@@ -897,7 +897,7 @@ function vayuma_fd_render_pulse(?array $summary, $listings, ?string $lang = null
 function vayuma_fd_render_cashflow(array $summary, ?string $lang = null): string
 {
     $h = 'vayuma_fd_h';
-    $fmt = static fn($v): string => 'KSh ' . number_format((float)$v, 0);
+    $fmt = static fn($v): string => 'KES ' . number_format((float)$v, 0);
     $exp = (float)($summary['total_expenses'] ?? 0);
     $rev = (float)($summary['total_revenue'] ?? 0);
     $bal = (float)($summary['profit'] ?? ($rev - $exp));

@@ -254,7 +254,7 @@ $starSvg = '<svg class="vy-rating__star vy-rating__star--filled" viewBox="0 0 24
                         </div>
                         <div>
                             <div style="font-size:0.75rem;color:var(--fd-text-2);text-transform:uppercase;letter-spacing:0.05em;">Price</div>
-                            <div style="font-size:0.9375rem;font-weight:700;color:var(--fd-emerald);">KSh <?= number_format((float)$p['price_per_unit'], 2) ?></div>
+                            <div style="font-size:0.9375rem;font-weight:700;color:var(--fd-emerald);">KES <?= number_format((float)$p['price_per_unit'], 2) ?></div>
                         </div>
                         <div>
                             <div style="font-size:0.75rem;color:var(--fd-text-2);text-transform:uppercase;letter-spacing:0.05em;">Farmer</div>

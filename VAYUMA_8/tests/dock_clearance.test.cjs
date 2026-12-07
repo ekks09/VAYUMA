@@ -1,0 +1,79 @@
+// Bottom-nav bug fix audit: icon-only dock (no mid-word wraps at 360px),
+// full dock-footprint clearance on page containers/drawers/sheets so
+// Save/Submit is never hidden, shield FAB parked clear of the dock top.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const root = path.join(__dirname, '../vayuma');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+
+test('dock is icon-only: labels hidden, every slot has aria-label + title', () => {
+  const dock = read('includes/components/floating_nav.php');
+  // Primary links, centre action and More summary all carry translated
+  // aria-label AND title; visible text spans carry the hide-me class.
+  assert.ok(dock.includes('aria-label="\' . $a11y . \'" title="\' . $a11y . \'"'), 'primary aria+title');
+  assert.ok(dock.includes('aria-label="\' . $cA11y . \'" title="\' . $cA11y . \'"'), 'centre aria+title');
+  assert.ok(dock.includes('\'" title="\' . $h($tr(\'dock_more\', \'More\'))'), 'more title');
+  assert.strictEqual((dock.match(/class="m-nav__label"/g) || []).length, 3, 'label spans: primary, centre, more');
+  const brand = read('frontend/css/brand-system.css');
+  assert.ok(brand.includes('html body .m-nav .m-nav__label { display: none; }'), 'brand hides labels');
+  const mob = read('frontend/css/mobile-app.css');
+  assert.ok(mob.includes('.m-nav .m-nav__label { display: none; }'), 'mobile-app fallback hides labels');
+  // Dock tap targets stay >= 44px and the active pill survives icon-only.
+  assert.ok(brand.includes('html body .m-nav > a.is-active'), 'active pill kept');
+  assert.ok(read('assets/css/farmer-dashboard.css').includes('.m-nav > a, html body .m-nav > .m-sheet > summary { min-height: 48px; }'), '48px targets');
+  // More-sheet list labels stay visible (only direct dock slots hide text).
+  assert.ok(dock.includes("'<li><a href="), 'more list still renders text links');
+});
+
+test('centre + Log slot uses the plus-circle SVG, not CSS-drawn bars', () => {
+  const dock = read('includes/components/floating_nav.php');
+  assert.ok(dock.includes("$icon('plus-circle')"), 'plus-circle icon rendered');
+  assert.ok(read('frontend/images/icons.svg').includes('id="va-icon-plus-circle"'), 'symbol exists');
+  const mob = read('frontend/css/mobile-app.css');
+  assert.ok(!mob.includes('.vy-dock__center-fab::before'), 'CSS plus bars removed');
+  assert.ok(mob.includes('.vy-dock__center-fab .va-icon { width: 26px; height: 26px; color: #fff; }'), 'centre icon sized');
+});
+
+test('page containers reserve the full dock footprint (>=88px + safe area)', () => {
+  const tokens = read('assets/css/vayuma-tokens.css');
+  for (const sel of ['html body .ch-page', 'html body main.container', 'html body main.va-form-page', 'html body main.va-generic-main']) {
+    assert.ok(tokens.includes(sel), 'clearance covers ' + sel);
+  }
+  assert.ok(tokens.includes('padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom));'), '118px+safe clearance');
+  // Generic fallback for any other <main> on a dock page.
+  const brand = read('frontend/css/brand-system.css');
+  assert.ok(brand.includes('html body:has(.m-nav) main { padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom)); }'), 'generic main fallback');
+  // Expenses page (the reported Log/Expense form) rides on .ch-page.
+  assert.ok(read('expenses.php').includes('<div class="ch-page">'), 'expenses uses ch-page');
+});
+
+test('drawers and sheets clear the dock so submit buttons stay reachable', () => {
+  const fd = read('assets/css/farmer-dashboard.css');
+  assert.ok(fd.includes('body:has(.m-nav) .vy-drawer__body { padding-bottom: calc(var(--dock-height, 66px)'), 'drawer body dock clearance');
+  assert.ok(fd.includes('scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 24px'), 'drawer scroll padding');
+  const th = read('assets/css/today-hub.css');
+  assert.ok(th.includes('body:has(.m-nav) .td-sheet__body { padding-bottom: calc(var(--dock-height, 66px)'), 'sheet body dock clearance');
+  assert.ok(th.includes('.td-sheet__body { overflow-y: auto; overscroll-behavior: contain;'), 'sheet containment');
+});
+
+test('floating shield FAB parks clear of the dock top edge (no collision)', () => {
+  const brand = read('frontend/css/brand-system.css');
+  assert.ok(brand.includes('html body:has(.m-nav) .vayuma-ai-fab { bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 12px + var(--safe-bottom));'), 'brand FAB offset');
+  const chat = read('frontend/css/ai-chat.css');
+  assert.ok(chat.includes('.vayuma-ai-fab { right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); }'), 'ai-chat FAB offset');
+  assert.ok(!chat.includes('bottom: calc(env(safe-area-inset-bottom, 0px) + 84px)'), 'old 84px near-touch removed');
+  const mob = read('frontend/css/mobile-app.css');
+  assert.ok(mob.includes('.m-fab-slot { position: fixed; right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px));'), 'fab-slot offset');
+});
+
+test('asset versions and SW cache bumped so phones fetch the fix', () => {
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v47'"), 'sw v41');
+  const pwa = read('includes/pwa.php');
+  assert.ok(pwa.includes('brand-system.css?v=10'), 'brand v9');
+  assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');
+  assert.ok(pwa.includes('ai-chat.css?v=16'), 'ai-chat v15');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=17'), 'farmer css v15');
+  assert.ok(read('farmer_dashboard.php').includes('today-hub.css?v=6'), 'today-hub v6');
+  assert.ok(read('includes/components/floating_nav.php').includes('icons.svg?v=20261203'), 'sprite v20261203');
+});

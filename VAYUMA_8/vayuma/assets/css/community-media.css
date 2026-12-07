@@ -57,3 +57,30 @@ img.vc-member__avatar { width: 44px; height: 44px; border-radius: 50%; object-fi
   .vc-media-row { gap: 6px; }
   .va-avatar-uploader__preview, .va-avatar-uploader__preview .vc-avatar { width: 80px; height: 80px; }
 }
+
+/* Community hub actions + circle directory (remediation) */
+.comm-hub-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.comm-hub-actions .va-btn { min-height: 48px; display: inline-flex; align-items: center; }
+.comm-circle-meta { display: block; font-size: .78rem; color: var(--text-secondary, #9db3a6); margin-top: 2px; overflow-wrap: anywhere; }
+#vc-composer, #vc-circles, #vc-create-circle { scroll-margin-top: 96px; }
+
+/* Community vs profile identity (premium spec §1.2): circles use squircle
+   emblems (radius 14px) — never circular avatars, which stay reserved for
+   individual user profiles. Pills carry focus/mode/host/activity facts. */
+.comm-circle__emblem {
+  flex: none; width: 44px; height: 44px; border-radius: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--va-primary, #087D42); color: #fff;
+  font-size: .875rem; font-weight: 800; letter-spacing: .02em;
+}
+.comm-circle__main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.comm-circle__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.comm-pill {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px;
+  border-radius: 999px; border: 1px solid var(--border-subtle, rgba(255, 255, 255, .14));
+  font-size: .72rem; font-weight: 700; color: var(--text-secondary, #9db3a6);
+  overflow-wrap: anywhere;
+}
+.comm-pill.is-joined { background: rgba(16, 185, 129, .16); border-color: rgba(16, 185, 129, .5); color: var(--text-primary, #f3f6f4); }
+.vc-post-follow { display: inline-flex; flex: none; margin: 0; }
+.vc-post-follow .va-btn { min-height: 44px; }

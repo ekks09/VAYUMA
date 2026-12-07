@@ -53,10 +53,14 @@ function vayuma_ai_metric_rows(mysqli $conn, string $sql)
 
 $navLinks = [
     'Admin Dashboard' => 'admin_dashboard.php',
-    'Verification' => 'admin_verification.php',
-    'Subscriptions' => 'admin_subscriptions.php',
-    'Agro Knowledge' => 'admin_agro_knowledge.php',
-    'Marketplace' => 'admin_marketplace.php',
+    'Verification centre' => 'admin.php',
+    'Verification queue' => 'admin_verification.php',
+    'Subscriptions & pricing' => 'admin_subscriptions.php',
+    'Marketplace console' => 'admin_marketplace.php',
+    'Categories' => 'admin_categories.php',
+    'AI dashboard' => 'admin_ai_dashboard.php',
+    'Knowledge base' => 'admin_agro_knowledge.php',
+    'Scheduling rules' => 'admin_agro_rules.php',
 ];
 $showNav = false;
 $hideWorkspaceBack = false;
@@ -131,6 +135,16 @@ function vayuma_ai_render_metric(string $label, ?array $row, string $key = 'n'):
     echo '</div>';
 }
 ?>
+<!doctype html><html lang="en"><head>
+<?php require __DIR__ . '/includes/pwa.php'; ?>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>AI Intelligence Dashboard | VAYUMA TRIX</title>
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
+<link rel="stylesheet" href="frontend/css/components.css">
+<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
+<link rel="stylesheet" href="frontend/css/layout.css">
+<link rel="stylesheet" href="frontend/css/pages.css">
+</head><body>
 <style>
 .va-admin-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; margin: 14px 0 22px; }
 .va-admin-metric { background: #fff; border: 1px solid #DCE8DD; border-radius: 12px; padding: 14px; display: grid; gap: 4px; }
@@ -273,3 +287,4 @@ function vayuma_ai_render_metric(string $label, ?array $row, string $key = 'n'):
     <?php else: ?><p class="va-text-muted va-text-sm">Notification counts: unavailable.</p><?php endif; ?>
   </div>
 </main>
+</body></html>

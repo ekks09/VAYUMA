@@ -62,8 +62,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (in
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= $vcH($vcPub['display_name']) ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=14">
-<link rel="stylesheet" href="assets/css/community-media.css?v=1">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
+<link rel="stylesheet" href="assets/css/community-media.css?v=3">
+<link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
 </head>
 <body>
 <main class="vc-public-profile">
@@ -93,7 +94,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (in
       <?= vayuma_csrf_field() ?>
       <input type="hidden" name="comm_action" value="follow_toggle">
       <input type="hidden" name="target_user_id" value="<?= $vcPubId ?>">
-      <button type="submit" class="va-btn <?= $vcFollowing ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm" data-vc-follow-toggle data-follow-alt="<?= $vcH($vcFollowing ? vayuma_vc_tr('fd_vc_follow', $vcLang) : vayuma_vc_tr('fd_vc_unfollow', $vcLang)) ?>"><?= $vcH($vcFollowing ? vayuma_vc_tr('fd_vc_unfollow', $vcLang) : vayuma_vc_tr('fd_vc_follow', $vcLang)) ?></button>
+      <button type="submit" class="va-btn <?= $vcFollowing ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm" data-vc-follow-toggle aria-pressed="<?= $vcFollowing ? 'true' : 'false' ?>" data-follow-alt="<?= $vcH($vcFollowing ? vayuma_vc_tr('fd_vc_follow', $vcLang) : vayuma_vc_tr('fd_vc_unfollow', $vcLang)) ?>"><?= $vcH($vcFollowing ? vayuma_vc_tr('fd_vc_unfollow', $vcLang) : vayuma_vc_tr('fd_vc_follow', $vcLang)) ?></button>
     </form>
     <details class="vc-inquiry"><summary class="va-btn va-btn--outline va-btn--sm"><?= $vcH(vayuma_role_inquiry_cta($vcPub['role'], $vcLang)) ?></summary>
       <form method="post" action="farmer_community.php" class="comm-form" data-field-action="community_inquiry">
@@ -108,7 +109,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (in
   </div>
 </main>
 <script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
-<script src="assets/js/field-actions.js?v=1" defer></script>
+<script src="assets/js/field-actions.js?v=2" defer></script>
 </body>
 </html>
         <?php
@@ -465,7 +466,7 @@ if ($suLocation && trim((string)($suLocation['county_name'] ?? '')) !== '') {
 $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family land' => 'Family / Communal', 'Communal land' => 'Communal land', 'Other' => 'Other'];
 ?>
 <!doctype html><html lang="<?= $h(vayuma_html_lang()) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><link rel="stylesheet" href="assets/css/community-media.css?v=1"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=3"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=1"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><link rel="stylesheet" href="assets/css/community-media.css?v=3"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=4"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
 <header class="vy-profile__header"><a href="<?= $h($returnTo) ?>"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><?= $returnTo === 'role.php' ? 'Back to category selection' : ($returnTo === 'subscription.php' ? 'Back to subscription' : 'Back to dashboard') ?></a><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
 <main class="vy-profile">
 <h1><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?></h1>

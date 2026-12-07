@@ -11,6 +11,7 @@ require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
 require_once __DIR__ . '/../lib/farm_season.php';
+require_once __DIR__ . '/../lib/farmer_hub_intelligence.php';
 require_once __DIR__ . '/../includes/dashboard_sync.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../crops_enterprises.php'); exit; }
@@ -292,6 +293,35 @@ try {
             error_log('VAYUMA dashboard sync skipped.');
         }
         $_SESSION['crops_flash'] = $crop['crop_name'] . ' is now the main enterprise.';
+        $back($farmId);
+    }
+
+    if ($action === 'advance_stage') {
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        if ($cropId < 1) $back($farmId);
+        $get = $conn->prepare('SELECT * FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
+        if (!$get) throw new RuntimeException('Save unavailable');
+        $get->bind_param('ii', $cropId, $farmId);
+        $get->execute();
+        $crop = $get->get_result()->fetch_assoc();
+        $get->close();
+        if (!$crop) {
+            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        $life = vayuma_fh_lifecycle($crop, date('Y-m-d'));
+        $next = (string)($life['next_key'] ?? '');
+        if ($next === '' || vayuma_fh_stage_index($next) === null) {
+            $_SESSION['crops_flash'] = $crop['crop_name'] . ' is already at its final stage.';
+            $back($farmId);
+        }
+        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
+        if (!$upd) throw new RuntimeException('Stage tracking is not available yet.');
+        $upd->bind_param('si', $next, $cropId);
+        if (!$upd->execute()) throw new RuntimeException('Save failed');
+        $upd->close();
+        vayuma_farm_activity_log($conn, $farmId, $userId, 'crop_stage_advanced', 'Crop stage advanced to ' . $next . ' for ' . (string)$crop['crop_name']);
+        $_SESSION['crops_flash'] = $crop['crop_name'] . ' moved to ' . ucwords(str_replace('_', ' ', $next)) . '.';
         $back($farmId);
     }
 

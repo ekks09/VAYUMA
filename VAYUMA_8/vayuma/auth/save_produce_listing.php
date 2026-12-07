@@ -43,6 +43,14 @@ $priceInput = $postString('price_per_unit');
 $location = $postString('location');
 $harvestDate = $postString('harvest_date');
 $description = $postString('description');
+$availability = $postString('availability');
+if (!in_array($availability, ['ready', 'preharvest', 'bulk'], true)) $availability = 'ready';
+/* Availability column is optional until its migration runs (spec §4.1). */
+$spHasAvail = false;
+try {
+    $spRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
+    if ($spRes) { $spHasAvail = $spRes->num_rows > 0; $spRes->close(); }
+} catch (Throwable $e) { $spHasAvail = false; }
 
 if ($produceName === '' || $categoryId === false || $categoryId === null || $quantityInput === '' || $unit === '' || $priceInput === '' || $location === '') {
     vayuma_fail_produce_listing('Complete all required fields before publishing your listing.');
@@ -129,8 +137,8 @@ try {
     $stmt = $conn->prepare(
         "INSERT INTO produce_listings
             (farmer_id, produce_name, category, category_id, quantity, unit, price_per_unit,
-             location, harvest_date, description, image, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available')"
+             location, harvest_date, description, image, status" . ($spHasAvail ? ', availability' : '') . ")
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available'" . ($spHasAvail ? ', ?' : '') . ")"
     );
     if (!$stmt) {
         throw new mysqli_sql_exception('Unable to prepare produce listing insert.');
@@ -138,20 +146,38 @@ try {
 
     $quantity = (float)$quantityInput;
     $pricePerUnit = (float)$priceInput;
-    $stmt->bind_param(
-        'issidsdssss',
-        $farmerId,
-        $produceName,
-        $categoryName,
-        $categoryId,
-        $quantity,
-        $unit,
-        $pricePerUnit,
-        $location,
-        $harvestDate,
-        $description,
-        $imagePath
-    );
+    if ($spHasAvail) {
+        $stmt->bind_param(
+            'issidsdsssss',
+            $farmerId,
+            $produceName,
+            $categoryName,
+            $categoryId,
+            $quantity,
+            $unit,
+            $pricePerUnit,
+            $location,
+            $harvestDate,
+            $description,
+            $imagePath,
+            $availability
+        );
+    } else {
+        $stmt->bind_param(
+            'issidsdssss',
+            $farmerId,
+            $produceName,
+            $categoryName,
+            $categoryId,
+            $quantity,
+            $unit,
+            $pricePerUnit,
+            $location,
+            $harvestDate,
+            $description,
+            $imagePath
+        );
+    }
     $stmt->execute();
     $newListingId = (int)$stmt->insert_id;
     $stmt->close();

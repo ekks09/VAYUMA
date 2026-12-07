@@ -584,7 +584,7 @@ if (!function_exists('vayuma_vc_render_member_card')) {
                 . '<form method="post" action="farmer_community.php" data-field-action="community_follow">' . $csrfField
                 . '<input type="hidden" name="comm_action" value="follow_toggle">'
                 . '<input type="hidden" name="target_user_id" value="' . $uid . '">'
-                . '<button type="submit" data-vc-follow-toggle data-follow-alt="' . $h($isFollowing ? vayuma_vc_tr('fd_vc_follow', $lang) : vayuma_vc_tr('fd_vc_unfollow', $lang)) . '" class="va-btn ' . ($isFollowing ? 'va-btn--outline' : 'va-btn--primary') . ' va-btn--sm">'
+                . '<button type="submit" data-vc-follow-toggle aria-pressed="' . ($isFollowing ? 'true' : 'false') . '" data-follow-alt="' . $h($isFollowing ? vayuma_vc_tr('fd_vc_follow', $lang) : vayuma_vc_tr('fd_vc_unfollow', $lang)) . '" class="va-btn ' . ($isFollowing ? 'va-btn--outline' : 'va-btn--primary') . ' va-btn--sm">'
                 . $h($isFollowing ? vayuma_vc_tr('fd_vc_unfollow', $lang) : vayuma_vc_tr('fd_vc_follow', $lang)) . '</button></form>';
             if ($setupComplete) {
                 $html .= '<details class="vc-inquiry"><summary class="va-btn va-btn--outline va-btn--sm">' . $h(vayuma_role_inquiry_cta($roleKey, $lang)) . '</summary>'
@@ -830,6 +830,120 @@ if (!function_exists('vayuma_vc_set_inquiry_status')) {
             return $ok;
         } catch (Throwable $e) {
             return false;
+        }
+    }
+
+    /** Whether farmer_circles.description exists (2026_12_circle_descriptions.sql). */
+    function vayuma_vc_circle_has_description(mysqli $conn): bool
+    {
+        try {
+            $stmt = $conn->prepare("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE table_schema = DATABASE() AND table_name = 'farmer_circles' AND column_name = 'description' LIMIT 1");
+            if (!$stmt) return false;
+            $stmt->execute();
+            $found = $stmt->get_result()->fetch_assoc() !== null;
+            $stmt->close();
+            return $found;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Circle directory for Browse / Join: every circle with member/post
+     * counts, latest activity and the viewer's joined state. [] when the
+     * community tables are unavailable (page degrades to an honest notice).
+     */
+    function vayuma_vc_circle_membership_columns(mysqli $conn): array
+    {
+        static $cache = null;
+        if (is_array($cache)) return $cache;
+        $cache = ['mode' => false, 'creator' => false];
+        try {
+            $res = $conn->query("SHOW COLUMNS FROM farmer_circles LIKE 'membership_mode'");
+            if ($res) { $cache['mode'] = $res->num_rows > 0; $res->close(); }
+            $res = $conn->query("SHOW COLUMNS FROM farmer_circles LIKE 'created_by'");
+            if ($res) { $cache['creator'] = $res->num_rows > 0; $res->close(); }
+        } catch (Throwable $e) {
+            $cache = ['mode' => false, 'creator' => false];
+        }
+        return $cache;
+    }
+
+    function vayuma_vc_all_circles(mysqli $conn, int $userId): array
+    {
+        try {
+            $descCol = vayuma_vc_circle_has_description($conn) ? ', c.description AS description' : ', NULL AS description';
+            // Membership mode + creator (2026_12_circle_membership.sql): only
+            // selected when the migration has run, so cards degrade honestly.
+            $memCols = vayuma_vc_circle_membership_columns($conn);
+            $modeCol = $memCols['mode'] ? ', c.membership_mode AS membership_mode' : ", 'open' AS membership_mode";
+            $creatorCol = $memCols['creator'] ? ', c.created_by AS created_by, cu.full_name AS creator_name' : ', NULL AS created_by, NULL AS creator_name';
+            $creatorJoin = $memCols['creator'] ? ' LEFT JOIN users cu ON cu.id = c.created_by' : '';
+            $sql = "SELECT c.id, c.county_name, c.enterprise_key, c.enterprise_label, c.name" . $descCol . $modeCol . $creatorCol . ",
+                    (SELECT COUNT(*) FROM farmer_circle_members m WHERE m.circle_id = c.id) AS member_count,
+                    (SELECT COUNT(*) FROM farmer_circle_posts p WHERE p.circle_id = c.id) AS post_count,
+                    (SELECT MAX(p.created_at) FROM farmer_circle_posts p WHERE p.circle_id = c.id) AS last_activity,
+                    EXISTS(SELECT 1 FROM farmer_circle_members jm WHERE jm.circle_id = c.id AND jm.user_id = ?) AS joined
+                    FROM farmer_circles c" . $creatorJoin . " ORDER BY c.county_name ASC, c.name ASC LIMIT 100";
+            $stmt = $conn->prepare($sql);
+            if (!$stmt) return [];
+            $stmt->bind_param('i', $userId);
+            if (!$stmt->execute()) { $stmt->close(); return []; }
+            $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC) ?: [];
+            $stmt->close();
+            return $rows;
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Create a circle (county + focus is unique in the schema): on a
+     * duplicate county/focus pair the existing circle is returned with
+     * created=false so the caller can join it instead of erroring. The
+     * creator is added as a member immediately. Null on failure.
+     */
+    function vayuma_vc_create_circle(mysqli $conn, int $userId, string $name, string $county, string $focusKey, string $focusLabel, string $description, string $membershipMode = 'open'): ?array
+    {
+        if ($userId < 1 || $name === '' || $county === '') return null;
+        if (!in_array($membershipMode, ['open', 'role', 'approval'], true)) $membershipMode = 'open';
+        try {
+            $id = 0;
+            $created = true;
+            try {
+                // Optional columns are only written when the migration has
+                // run (feature-detected), so create works on any schema state.
+                $memCols = vayuma_vc_circle_membership_columns($conn);
+                $cols = 'county_name, enterprise_key, enterprise_label, name';
+                $marks = '?,?,?,?';
+                $types = 'ssss';
+                $vals = [$county, $focusKey, $focusLabel, $name];
+                if ($description !== '' && vayuma_vc_circle_has_description($conn)) {
+                    $cols .= ', description'; $marks .= ',?'; $types .= 's'; $vals[] = $description;
+                }
+                if ($memCols['mode']) { $cols .= ', membership_mode'; $marks .= ',?'; $types .= 's'; $vals[] = $membershipMode; }
+                if ($memCols['creator']) { $cols .= ', created_by'; $marks .= ',?'; $types .= 'i'; $vals[] = $userId; }
+                $stmt = $conn->prepare('INSERT INTO farmer_circles (' . $cols . ') VALUES (' . $marks . ')');
+                if ($stmt) { $stmt->bind_param($types, ...$vals); $stmt->execute(); $id = (int)$conn->insert_id; $stmt->close(); }
+            } catch (Throwable $e) {
+                $created = false; // most likely: duplicate county + focus pair
+            }
+            if ($id < 1) {
+                $created = false;
+                $sel = $conn->prepare('SELECT id FROM farmer_circles WHERE county_name = ? AND enterprise_key = ? LIMIT 1');
+                if (!$sel) return null;
+                $sel->bind_param('ss', $county, $focusKey);
+                if (!$sel->execute()) { $sel->close(); return null; }
+                $id = (int)($sel->get_result()->fetch_assoc()['id'] ?? 0);
+                $sel->close();
+            }
+            if ($id < 1) return null;
+            $join = $conn->prepare('INSERT IGNORE INTO farmer_circle_members (circle_id, user_id) VALUES (?,?)');
+            if ($join) { $join->bind_param('ii', $id, $userId); $join->execute(); $join->close(); }
+            return ['id' => $id, 'created' => $created];
+        } catch (Throwable $e) {
+            error_log('VAYUMA circle create unavailable: ' . $e->getMessage());
+            return null;
         }
     }
 }

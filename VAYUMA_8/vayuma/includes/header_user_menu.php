@@ -30,6 +30,8 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
         || vayuma_staff_unlocked($vyUserIdInt)
         || vayuma_staff_admin_active($vyUserIdInt)
         || ($vyStaffPhones !== '' && ($conn ?? null) instanceof mysqli && vayuma_onboarding_authorized($conn, $vyUserIdInt, $vyStaffPhones));
+    $vyIsAdmin = function_exists('vayuma_account_is_site_admin') && vayuma_account_is_site_admin($vyUserIdInt);
+    $vyIsStaffUnlocked = function_exists('vayuma_staff_unlocked') && vayuma_staff_unlocked($vyUserIdInt);
     $vyShowStaffTopbar = empty($hideNonStaffTopbarEntry) || $vyIsStaff;
     $vyProfilePill = !empty($showTopbarProfilePill);
     $vyShortName = trim((string)(explode(' ', $vyName)[0] ?? $vyName));
@@ -43,6 +45,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
 </a>
 <?php endif; ?>
 <?php if ($vyShowStaffTopbar): ?><a class="vy-staff-entry" href="onboarding.php">Staff Access</a><?php endif; ?>
+<?php if (!empty($vyIsAdmin)): ?><a class="vy-staff-entry" href="admin_dashboard.php">Admin</a><?php endif; ?>
 <?php require __DIR__ . '/notification_bell.php'; ?>
 <details class="vy-user-menu<?= $vyProfilePill ? ' vy-user-menu--pill' : '' ?>">
   <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">
@@ -65,6 +68,8 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     <a class="vy-user-menu__link" href="feature_access.php?feature=ai">VAYUMA TRIX AI</a>
     <a class="vy-user-menu__link" href="role.php">Change account category</a>
     <a class="vy-user-menu__link" href="onboarding.php">Staff Access</a>
+    <?php if (!empty($vyIsStaffUnlocked)): ?><a class="vy-user-menu__link" href="staff_accounts.php">Staff accounts</a><?php endif; ?>
+    <?php if (!empty($vyIsAdmin)): ?><a class="vy-user-menu__link" href="admin_dashboard.php">Admin dashboard</a><?php endif; ?>
     <a class="vy-user-menu__link" href="auth/logout.php">Sign out</a>
   </div>
 </details>

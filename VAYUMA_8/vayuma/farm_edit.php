@@ -49,7 +49,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <link rel="stylesheet" href="frontend/css/components.css">
     <link rel="stylesheet" href="frontend/css/farm-setup.css?v=2">
-    <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=2">
+    <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body class="fs-body">

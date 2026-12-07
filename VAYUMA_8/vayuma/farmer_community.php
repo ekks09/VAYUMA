@@ -91,6 +91,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $stmt->close();
             $commFlash('left');
             $circleId = 0;
+        } elseif ($action === 'create_circle') {
+            if (!$vcSetupComplete) { $commFlash('setup'); }
+            else {
+                $cName = mb_substr(trim((string)($_POST['circle_name'] ?? '')), 0, 160);
+                $cScope = trim((string)($_POST['circle_scope'] ?? 'county'));
+                if (!in_array($cScope, ['county', 'nationwide'], true)) $cScope = 'county';
+                $cCounty = $cScope === 'nationwide' ? 'Nationwide' : mb_substr(trim((string)($_POST['circle_county'] ?? '')), 0, 120);
+                $cMode = trim((string)($_POST['circle_mode'] ?? 'open'));
+                if (!in_array($cMode, ['open', 'role', 'approval'], true)) $cMode = 'open';
+                $cDesc = mb_substr(trim((string)($_POST['circle_description'] ?? '')), 0, 500);
+                $focusMap = [
+                    'general' => 'General farming', 'maize' => 'Maize', 'dairy' => 'Dairy',
+                    'livestock' => 'Livestock', 'vegetables' => 'Vegetables', 'fruits' => 'Fruits',
+                    'poultry' => 'Poultry', 'groupbuy' => 'Group buying',
+                ];
+                $cFocusKey = trim((string)($_POST['circle_focus'] ?? 'general'));
+                if (!isset($focusMap[$cFocusKey])) $cFocusKey = 'general';
+                if ($cName === '' || $cCounty === '') throw new RuntimeException('circle name and county required');
+                $createdCircle = vayuma_vc_create_circle($conn, $userId, $cName, $cCounty, $cFocusKey, $focusMap[$cFocusKey], $cDesc, $cMode);
+                if (!is_array($createdCircle) || (int)$createdCircle['id'] < 1) throw new RuntimeException('circle create unavailable');
+                $circleId = (int)$createdCircle['id'];
+                $commFlash(!empty($createdCircle['created']) ? 'circle_created' : 'circle_exists');
+            }
         } elseif ($action === 'post' && $circleId > 0 && ($canPin || $isMember($circleId) || $vcSetupComplete)) {
             if (!$vcSetupComplete) { $commFlash('setup'); }
             else {
@@ -385,8 +408,8 @@ $fdLang = vayuma_fd_lang($current_language ?? null);
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=14">
-<link rel="stylesheet" href="assets/css/community-media.css?v=1">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
+<link rel="stylesheet" href="assets/css/community-media.css?v=3">
 <style>
   .comm-grid { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 900px) { .comm-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -448,6 +471,21 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php if ($flash === 'followed'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_followed', $fdLang)) ?></div></div><?php endif; ?>
       <?php if ($flash === 'commented'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_comment_saved', $fdLang)) ?></div></div><?php endif; ?>
       <?php if ($flash === 'inquiry'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_inquiry_sent', $fdLang)) ?></div></div><?php endif; ?>
+      <?php
+      /* "Tailored for your farm" cards (mechanization, bulk inputs, buyer
+         leads) moved off Overview per the 4-zone spec — they live on the
+         Community tab now, where group buying and leads belong. */
+      try {
+          $fdFocusState = vayuma_fh_classify(is_array($selectedFarm) ? $selectedFarm : [], is_array($crops ?? null) ? $crops : []);
+          $fdFocusState['farm_id'] = $farmId;
+          $fdFocusHtml = vayuma_fh_render_focus($fdFocusState, $fdLang);
+          if ($fdFocusHtml !== ''): ?><?= $fdFocusHtml ?><?php endif;
+      } catch (Throwable $e) {
+          error_log('VAYUMA tailored focus skipped: ' . get_class($e));
+      }
+      ?>
+      <?php if ($flash === 'circle_created'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_circle_created', $fdLang)) ?></div></div><?php endif; ?>
+      <?php if ($flash === 'circle_exists'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_circle_exists', $fdLang)) ?></div></div><?php endif; ?>
 
       <?php if (!$vcSetupComplete): ?>
       <section class="vy-bento-card comm-card" aria-labelledby="vc-gate-title" style="margin-bottom:16px;">
@@ -459,14 +497,24 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
       <div class="comm-grid">
         <div style="display:grid;gap:16px;min-width:0;">
-          <section class="vy-bento-card comm-card" aria-label="Your circles">
-            <h2 class="vy-card-title">My circles</h2>
-            <?php if ($myCircles): foreach ($myCircles as $circle): ?>
+          <section class="vy-bento-card comm-card" aria-label="<?= $h(vayuma_fd_tr('fd_vc_my_circles', $fdLang)) ?>">
+            <h2 class="vy-card-title"><?= $h(vayuma_fd_tr('fd_vc_my_circles', $fdLang)) ?></h2>
+            <?php if ($myCircles): foreach ($myCircles as $circle):
+              $embInit = '';
+              foreach (array_slice(preg_split('/\s+/', trim((string)($circle['name'] ?? ''))) ?: [], 0, 2) as $embPart) $embInit .= mb_strtoupper(mb_substr($embPart, 0, 1));
+              $embMode = (string)($circle['membership_mode'] ?? 'open');
+              $embModeLabel = $embMode === 'role' ? vayuma_fd_tr('fd_vc_mode_role', $fdLang) : ($embMode === 'approval' ? vayuma_fd_tr('fd_vc_mode_approval', $fdLang) : vayuma_fd_tr('fd_vc_mode_open', $fdLang));
+            ?>
             <a class="comm-circle<?= (int)$circle['id'] === $activeCircleId ? ' is-active' : '' ?>" href="farmer_community.php?circle=<?= (int)$circle['id'] ?>">
-              <strong><?= $h($circle['name']) ?></strong><span class="tnum"><?= (int)($circle['member_count'] ?? 0) ?></span>
+              <span class="comm-circle__emblem" aria-hidden="true"><?= $h($embInit) ?></span>
+              <span class="comm-circle__main">
+                <strong><?= $h($circle['name']) ?></strong>
+                <span class="comm-circle-meta"><?= $h((string)($circle['county_name'] ?? '')) ?> · <span class="tnum"><?= (int)($circle['member_count'] ?? 0) ?></span> <?= $h(vayuma_fd_tr('fd_vc_members_label', $fdLang)) ?></span>
+                <span class="comm-circle__tags"><span class="comm-pill"><?= $h($embModeLabel) ?></span></span>
+              </span>
             </a>
             <?php endforeach; else: ?>
-            <p class="vy-card-copy">You have not joined a circle yet. County circles appear below.</p>
+            <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_vc_no_joined', $fdLang)) ?></p>
             <?php endif; ?>
           </section>
 
@@ -476,16 +524,101 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <?php foreach ($countyCircles as $circle):
               $joined = in_array((int)$circle['id'], $myIds, true); ?>
             <div class="comm-circle<?= (int)$circle['id'] === $activeCircleId ? ' is-active' : '' ?>">
-              <a href="farmer_community.php?circle=<?= (int)$circle['id'] ?>" style="color:inherit;text-decoration:none;min-width:0;"><strong><?= $h($circle['name']) ?></strong></a>
+              <?php $embInitC = '';
+              foreach (array_slice(preg_split('/\s+/', trim((string)($circle['name'] ?? ''))) ?: [], 0, 2) as $embPartC) $embInitC .= mb_strtoupper(mb_substr($embPartC, 0, 1)); ?>
+              <span class="comm-circle__emblem" aria-hidden="true"><?= $h($embInitC) ?></span>
+              <a class="comm-circle__main" href="farmer_community.php?circle=<?= (int)$circle['id'] ?>" style="color:inherit;text-decoration:none;min-width:0;">
+                <strong><?= $h($circle['name']) ?></strong>
+                <span class="comm-circle-meta"><span class="tnum"><?= (int)($circle['member_count'] ?? 0) ?></span> <?= $h(vayuma_fd_tr('fd_vc_members_label', $fdLang)) ?></span>
+              </a>
               <?php if ($joined): ?>
-              <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="leave"><input type="hidden" name="circle_id" value="<?= (int)$circle['id'] ?>"><button type="submit" class="va-btn va-btn--outline va-btn--sm">Leave</button></form>
+              <span class="comm-pill is-joined">✓ <?= $h(vayuma_fd_tr('fd_vc_joined', $fdLang)) ?></span>
+              <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="leave"><input type="hidden" name="circle_id" value="<?= (int)$circle['id'] ?>"><button type="submit" class="va-btn va-btn--outline va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_leave', $fdLang)) ?></button></form>
               <?php else: ?>
-              <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="join"><input type="hidden" name="circle_id" value="<?= (int)$circle['id'] ?>"><button type="submit" class="va-btn va-btn--primary va-btn--sm">Join</button></form>
+              <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="join"><input type="hidden" name="circle_id" value="<?= (int)$circle['id'] ?>"><button type="submit" class="va-btn va-btn--primary va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_join', $fdLang)) ?></button></form>
               <?php endif; ?>
             </div>
             <?php endforeach; ?>
           </section>
           <?php endif; ?>
+
+          <section class="vy-bento-card comm-card" id="vc-circles" aria-label="Browse or join circles">
+            <h2 class="vy-card-title"><?= $h(vayuma_fd_tr('fd_vc_browse_circles', $fdLang)) ?></h2>
+            <?php $vcAllCircles = vayuma_vc_all_circles($conn, $userId); ?>
+            <?php if ($vcAllCircles): foreach ($vcAllCircles as $circleDir):
+              $joinedDir = !empty($circleDir['joined']); ?>
+            <div class="comm-circle<?= (int)$circleDir['id'] === $activeCircleId ? ' is-active' : '' ?>">
+              <?php
+              $embInitD = '';
+              foreach (array_slice(preg_split('/\s+/', trim((string)($circleDir['name'] ?? ''))) ?: [], 0, 2) as $embPartD) $embInitD .= mb_strtoupper(mb_substr($embPartD, 0, 1));
+              $dirMode = (string)($circleDir['membership_mode'] ?? 'open');
+              $dirModeLabel = $dirMode === 'role' ? vayuma_fd_tr('fd_vc_mode_role', $fdLang) : ($dirMode === 'approval' ? vayuma_fd_tr('fd_vc_mode_approval', $fdLang) : vayuma_fd_tr('fd_vc_mode_open', $fdLang));
+              ?>
+              <span class="comm-circle__emblem" aria-hidden="true"><?= $h($embInitD) ?></span>
+              <a class="comm-circle__main" href="farmer_community.php?circle=<?= (int)$circleDir['id'] ?>" style="color:inherit;text-decoration:none;min-width:0;">
+                <strong><?= $h($circleDir['name']) ?></strong>
+                <span class="comm-circle-meta"><?= $h($circleDir['county_name']) ?> · <span class="tnum"><?= (int)$circleDir['member_count'] ?></span> <?= $h(vayuma_fd_tr('fd_vc_members_label', $fdLang)) ?> · <span class="tnum"><?= (int)$circleDir['post_count'] ?></span> <?= $h(vayuma_fd_tr('fd_vc_posts_label', $fdLang)) ?></span>
+                <?php if (!empty($circleDir['description'])): ?><span class="comm-circle-meta"><?= $h($circleDir['description']) ?></span><?php endif; ?>
+                <span class="comm-circle__tags">
+                  <span class="comm-pill"><?= $h($circleDir['enterprise_label']) ?></span>
+                  <span class="comm-pill"><?= $h($dirModeLabel) ?></span>
+                  <?php if (!empty($circleDir['creator_name'])): ?><span class="comm-pill"><?= $h(vayuma_fd_tr('fd_vc_host', $fdLang)) ?>: <?= $h((string)$circleDir['creator_name']) ?></span><?php endif; ?>
+                  <?php if (!empty($circleDir['last_activity'])): ?><span class="comm-pill"><?= $h(sprintf(vayuma_fd_tr('fd_vc_last_activity', $fdLang), substr((string)$circleDir['last_activity'], 0, 10))) ?></span><?php endif; ?>
+                </span>
+              </a>
+              <?php if ($joinedDir): ?>
+              <span class="comm-pill is-joined">✓ <?= $h(vayuma_fd_tr('fd_vc_joined', $fdLang)) ?></span>
+              <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="leave"><input type="hidden" name="circle_id" value="<?= (int)$circleDir['id'] ?>"><button type="submit" class="va-btn va-btn--outline va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_leave', $fdLang)) ?></button></form>
+              <?php else: ?>
+              <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="join"><input type="hidden" name="circle_id" value="<?= (int)$circleDir['id'] ?>"><button type="submit" class="va-btn va-btn--primary va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_join', $fdLang)) ?></button></form>
+              <?php endif; ?>
+            </div>
+            <?php endforeach; else: ?>
+            <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_vc_no_circles', $fdLang)) ?></p>
+            <?php endif; ?>
+          </section>
+
+          <details class="vy-bento-card comm-card" id="vc-create-circle" aria-label="Create a new circle">
+            <summary class="vy-card-title" style="cursor:pointer;"><?= $h(vayuma_fd_tr('fd_vc_create_circle', $fdLang)) ?></summary>
+            <?php if ($vcSetupComplete): ?>
+            <form method="post" action="farmer_community.php" class="comm-form">
+              <?= vayuma_csrf_field() ?>
+              <input type="hidden" name="comm_action" value="create_circle">
+              <label><?= $h(vayuma_fd_tr('fd_vc_circle_name', $fdLang)) ?><input type="text" name="circle_name" maxlength="160" required class="vy-input" placeholder="e.g. Ruiru Maize Growers"></label>
+              <label><?= $h(vayuma_fd_tr('fd_vc_circle_county', $fdLang)) ?><input type="text" name="circle_county" maxlength="120" class="vy-input" value="<?= $h($county ?? '') ?>" placeholder="e.g. Kiambu"></label>
+              <label><?= $h(vayuma_fd_tr('fd_vc_scope_label', $fdLang)) ?>
+                <select name="circle_scope" class="vy-input vy-input--select">
+                  <option value="county"><?= $h(vayuma_fd_tr('fd_vc_scope_county', $fdLang)) ?></option>
+                  <option value="nationwide"><?= $h(vayuma_fd_tr('fd_vc_scope_nationwide', $fdLang)) ?></option>
+                </select>
+              </label>
+              <label><?= $h(vayuma_fd_tr('fd_vc_circle_mode', $fdLang)) ?>
+                <select name="circle_mode" class="vy-input vy-input--select">
+                  <option value="open"><?= $h(vayuma_fd_tr('fd_vc_mode_open', $fdLang)) ?></option>
+                  <option value="role"><?= $h(vayuma_fd_tr('fd_vc_mode_role', $fdLang)) ?></option>
+                  <option value="approval"><?= $h(vayuma_fd_tr('fd_vc_mode_approval', $fdLang)) ?></option>
+                </select>
+              </label>
+              <label><?= $h(vayuma_fd_tr('fd_vc_circle_focus', $fdLang)) ?>
+                <select name="circle_focus" class="vy-input vy-input--select">
+                  <option value="general">General farming</option>
+                  <option value="maize">Maize</option>
+                  <option value="dairy">Dairy</option>
+                  <option value="livestock">Livestock</option>
+                  <option value="vegetables">Vegetables</option>
+                  <option value="fruits">Fruits</option>
+                  <option value="poultry">Poultry</option>
+                  <option value="groupbuy">Group buying</option>
+                </select>
+              </label>
+              <label><?= $h(vayuma_fd_tr('fd_vc_circle_desc', $fdLang)) ?><textarea name="circle_description" maxlength="500" rows="3" class="vy-input" placeholder="What is this circle for? Who should join?"></textarea></label>
+              <div><button type="submit" class="va-btn va-btn--primary va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_create_circle', $fdLang)) ?></button></div>
+            </form>
+            <?php else: ?>
+            <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_b', $fdLang)) ?></p>
+            <div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="<?= $h(vayuma_role_route($role, 'profile') ?? 'profile.php') ?>"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_cta', $fdLang)) ?> →</a></div>
+            <?php endif; ?>
+          </details>
 
           <?php if ($canPin && $allCircles): ?>
           <section class="vy-bento-card comm-card" aria-label="All circles">
@@ -498,6 +631,21 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </div>
 
         <div style="display:grid;gap:16px;min-width:0;">
+          <?php $composerCircleId = $activeCircleId > 0 ? $activeCircleId : (int)($myCircles[0]['id'] ?? ($countyCircles[0]['id'] ?? 0)); ?>
+          <section class="vy-bento-card comm-card" aria-label="Community actions">
+            <div class="comm-hub-actions">
+              <?php if ($vcSetupComplete && $composerCircleId > 0): ?>
+              <a class="va-btn va-btn--primary" href="#vc-composer"><?= $h(vayuma_fd_tr('fd_vc_create_post', $fdLang)) ?></a>
+              <?php elseif (!$vcSetupComplete): ?>
+              <a class="va-btn va-btn--primary" href="<?= $h(vayuma_role_route($role, 'profile') ?? 'profile.php') ?>"><?= $h(vayuma_fd_tr('fd_vc_create_post', $fdLang)) ?></a>
+              <?php else: ?>
+              <a class="va-btn va-btn--primary" href="#vc-create-circle" data-open-circle-form><?= $h(vayuma_fd_tr('fd_vc_create_post', $fdLang)) ?></a>
+              <?php endif; ?>
+              <a class="va-btn va-btn--outline" href="#vc-circles"><?= $h(vayuma_fd_tr('fd_vc_browse_circles', $fdLang)) ?></a>
+              <a class="va-btn va-btn--outline" href="#vc-create-circle" data-open-circle-form><?= $h(vayuma_fd_tr('fd_vc_create_circle', $fdLang)) ?></a>
+            </div>
+          </section>
+
           <section class="vy-bento-card comm-card" aria-labelledby="vc-feed-title">
             <h2 class="vy-card-title" id="vc-feed-title"><?= $h(vayuma_fd_tr('fd_vc_feed_title', $fdLang)) ?><?= $activeCircle ? ' · ' . $h($activeCircle['name']) : '' ?></h2>
             <p class="vc-inbox-link"><a href="community_inbox.php"><?= $h(vayuma_fd_tr('fd_vc_inbox', $fdLang)) ?><?php if ($vcInboxNew > 0): ?> (<span class="tnum"><?= $vcInboxNew ?></span>)<?php endif; ?> →</a></p>
@@ -547,6 +695,10 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?= vayuma_media_avatar_html((int)($post['user_id'] ?? 0), $post['author_avatar'] ?? null, $authorDisplay, $userId, 'vc-avatar vc-avatar--sm') ?>
                 <?= vayuma_vc_render_role_pill((string)($post['author_role'] ?? ''), $fdLang) ?>
                 <span><a href="profile.php?id=<?= (int)($post['user_id'] ?? 0) ?>"><?= $h($authorDisplay) ?></a></span>
+                <?php if ($vcSetupComplete && $userId > 0 && (int)($post['user_id'] ?? 0) !== $userId):
+                  $postIsFollowing = in_array((int)$post['user_id'], $followingIds, true); ?>
+                <form method="post" action="farmer_community.php" data-field-action="community_follow" class="vc-post-follow"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="follow_toggle"><input type="hidden" name="target_user_id" value="<?= (int)$post['user_id'] ?>"><button type="submit" data-vc-follow-toggle aria-pressed="<?= $postIsFollowing ? 'true' : 'false' ?>" data-follow-alt="<?= $h($postIsFollowing ? vayuma_fd_tr('fd_vc_follow', $fdLang) : vayuma_fd_tr('fd_vc_unfollow', $fdLang)) ?>" class="va-btn <?= $postIsFollowing ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm"><?= $h($postIsFollowing ? vayuma_fd_tr('fd_vc_unfollow', $fdLang) : vayuma_fd_tr('fd_vc_follow', $fdLang)) ?></button></form>
+                <?php endif; ?>
                 <span><?= $h((string)($post['circle_name'] ?? '')) ?><?= !empty($post['circle_county']) ? ' · ' . $h((string)$post['circle_county']) : '' ?></span>
                 <?php if (($post['visibility'] ?? 'circle') === 'nationwide'): ?><span class="comm-tag"><?= $h(vayuma_fd_tr('fd_vc_vis_nationwide', $fdLang)) ?></span><?php endif; ?>
                 <time><?= $h((string)($post['created_at'] ?? '')) ?></time>
@@ -629,7 +781,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <p><?php
                 $bits = [];
                 if (isset($buy['quantity']) && $buy['quantity'] !== null && $buy['quantity'] !== '') $bits[] = rtrim(rtrim((string)(float)$buy['quantity'], '0'), '.') . ' ' . (string)($buy['unit'] ?? '');
-                if (isset($buy['target_price']) && $buy['target_price'] !== null && $buy['target_price'] !== '') $bits[] = 'Target KSh ' . number_format((float)$buy['target_price'], 0);
+                if (isset($buy['target_price']) && $buy['target_price'] !== null && $buy['target_price'] !== '') $bits[] = 'Target KES ' . number_format((float)$buy['target_price'], 0);
                 echo $h(implode(' · ', $bits));
               ?></p>
               <?php if ($canPin || (int)($buy['organizer_id'] ?? 0) === $userId): ?>
@@ -670,13 +822,13 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <?php endif; ?>
           </section>
 
-          <?php if ($vcSetupComplete && $activeCircle): ?>
-          <section class="vy-bento-card comm-card" aria-label="Share with this circle">
-            <h2 class="vy-card-title">Share with this circle</h2>
+          <?php if ($vcSetupComplete && $composerCircleId > 0): ?>
+          <section class="vy-bento-card comm-card" id="vc-composer" aria-label="Create a post">
+            <h2 class="vy-card-title"><?= $h(vayuma_fd_tr('fd_vc_create_post', $fdLang)) ?></h2>
             <form method="post" action="farmer_community.php" class="comm-form">
               <?= vayuma_csrf_field() ?>
               <input type="hidden" name="comm_action" value="post">
-              <input type="hidden" name="circle_id" value="<?= $activeCircleId ?>">
+              <input type="hidden" name="circle_id" value="<?= $composerCircleId ?>">
               <div class="comm-row">
                 <label><?= $h(vayuma_fd_tr('fd_vc_category', $fdLang)) ?>
                   <select name="category" class="vy-input vy-input--select">
@@ -711,7 +863,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <div><button type="submit" class="va-btn va-btn--primary va-btn--sm">Post to circle</button></div>
             </form>
           </section>
-
+          <?php endif; ?>
+          <?php if ($vcSetupComplete && $activeCircle): ?>
           <section class="vy-bento-card comm-card" aria-label="Start a group order">
             <h2 class="vy-card-title">Start a group order</h2>
             <form method="post" action="farmer_community.php" class="comm-form">
@@ -722,7 +875,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <div class="comm-row">
                 <label>Quantity<input type="text" name="quantity" inputmode="decimal" class="vy-input" placeholder="20"></label>
                 <label>Unit<input type="text" name="unit" maxlength="40" class="vy-input" placeholder="bags / acres / hours"></label>
-                <label>Target price (KSh, optional)<input type="text" name="target_price" inputmode="decimal" class="vy-input" placeholder="3200"></label>
+                <label>Target price (KES, optional)<input type="text" name="target_price" inputmode="decimal" class="vy-input" placeholder="3200"></label>
                 <label>Closes on<input type="date" name="closes_at" class="vy-input"></label>
               </div>
               <div><button type="submit" class="va-btn va-btn--outline va-btn--sm">Open group order</button></div>
@@ -744,7 +897,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
 </main>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
-<script src="assets/js/field-actions.js?v=1" defer></script>
+<script src="assets/js/field-actions.js?v=2" defer></script>
 <script src="assets/js/post-media.js?v=1" defer></script>
+<script>(function(){var d=document.getElementById('vc-create-circle');if(d&&location.hash==='#vc-create-circle')d.open=true;document.querySelectorAll('[data-open-circle-form]').forEach(function(a){a.addEventListener('click',function(){if(d)d.open=true;});});})();</script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

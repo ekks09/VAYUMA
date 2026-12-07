@@ -12,6 +12,7 @@
  * Every href must be a real page in the repository (regression-tested).
  */
 require_once __DIR__ . '/../includes/role_routes.php';
+require_once __DIR__ . '/staff_admin_nav.php';
 
 function vayuma_workspace_nav(string $role): array
 {
@@ -20,6 +21,16 @@ function vayuma_workspace_nav(string $role): array
         'VAYUMA TRIX AI' => ['feature_access.php?feature=ai', 'ai'],
         'Subscription' => ['subscription.php', 'subscription'],
     ];
+    /* Staff Access + Admin portal groups (session-gated, see
+       staff_admin_nav.php): appended to every role's overflow so the
+       portal survives shell redesigns; empty for ordinary accounts. */
+    $saGroups = vayuma_staff_admin_groups();
+    $saFlat = [];
+    foreach ($saGroups as $saGroup) {
+        foreach ($saGroup as $saLabel => $saDest) {
+            $saFlat[$saLabel] = $saDest;
+        }
+    }
 
     switch ($role) {
         case 'farmer':
@@ -52,7 +63,7 @@ function vayuma_workspace_nav(string $role): array
                         'Inbox' => ['community_inbox.php', 'bell'],
                         'Gov Schemes' => ['schemes.php', 'target'],
                     ],
-                ],
+                ] + $saGroups,
                 'more' => [
                     'Farm Profile' => ['farm.php', 'soil'],
                     'Agricultural Services' => ['services.php', 'agricultural-services'],
@@ -80,7 +91,7 @@ function vayuma_workspace_nav(string $role): array
                 'more' => [
                     'Recommended' => ['recommended.php', 'target'],
                     'My Buyer Profile' => ['buyer_profile.php', 'profile'],
-                ] + $commonTail,
+                ] + $commonTail + $saFlat,
             ];
 
         case 'extension_officer':
@@ -96,7 +107,7 @@ function vayuma_workspace_nav(string $role): array
                     'Extension Resources' => ['extension_resources.php', 'education'],
                     'Support Requests' => ['agricultural_support_requests.php', 'help'],
                     'Exchange' => ['stakeholder_offers.php', 'tag'],
-                ] + $commonTail,
+                ] + $commonTail + $saFlat,
             ];
 
         default:
@@ -114,7 +125,7 @@ function vayuma_workspace_nav(string $role): array
                 ],
                 'more' => [
                     'Exchange' => ['stakeholder_offers.php', 'tag'],
-                ] + $commonTail,
+                ] + $commonTail + $saFlat,
             ];
     }
 }

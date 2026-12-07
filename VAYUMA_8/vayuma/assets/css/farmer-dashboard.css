@@ -842,6 +842,10 @@ nav.fd-tools .vy-card-header { margin-bottom: 2px; }
 }
 .vy-drawer__close:hover { border-color: var(--border-accent); }
 .vy-drawer__body { overflow-y: auto; padding: 18px 20px calc(24px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); overscroll-behavior: contain; scroll-padding-bottom: calc(24px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+/* The dock (z-1200) floats above this drawer (z-120): when present, the
+   drawer's scroll body reserves the full dock footprint so its submit
+   button always scrolls fully above the dock and the system bar. */
+body:has(.m-nav) .vy-drawer__body { padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 24px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 24px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
 .vy-drawer__form { display: grid; gap: 14px; }
 .vy-drawer__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .vy-drawer__field { display: grid; gap: 6px; min-width: 0; }

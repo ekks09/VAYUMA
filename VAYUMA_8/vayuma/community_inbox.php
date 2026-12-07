@@ -90,8 +90,9 @@ $statusLabel = static function ($row) use ($fdLang): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= $h(vayuma_fd_tr('fd_vc_inbox', $fdLang)) ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=14">
-<link rel="stylesheet" href="assets/css/community-media.css?v=1">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
+<link rel="stylesheet" href="assets/css/community-media.css?v=3">
+<link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
 </head>
 <body>
 <main class="vc-public-profile">
@@ -145,5 +146,6 @@ $statusLabel = static function ($row) use ($fdLang): string {
   </article>
   <?php endforeach; ?>
 </main>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

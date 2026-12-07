@@ -341,7 +341,7 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title><?= $h(t('su_wizard_title')) ?> | VAYUMA TRIX</title>
-    <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=1">
+    <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
     <link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1">
 </head>
 <body class="sw-body">
