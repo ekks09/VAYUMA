@@ -113,6 +113,8 @@
   left: 0;
   top: 0;
   bottom: 0;
+  height: 100vh;
+  height: 100dvh;
   width: var(--va-sidebar-width);
   background: var(--va-surface);
   border-right: 1px solid var(--va-border);
@@ -155,6 +157,8 @@
   flex: 1;
   padding: var(--va-space-4);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 .va-nav-section {
@@ -210,12 +214,14 @@
 
 .va-sidebar--bottom {
   padding: var(--va-space-3);
+  padding-bottom: calc(var(--va-space-3) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   border-top: 1px solid var(--va-border);
 }
 
 .va-logout-item {
   display: flex;
   align-items: center;
+  min-height: 44px;
   gap: var(--va-space-2);
   padding: var(--va-space-3) var(--va-space-4);
   border-radius: var(--va-radius);
@@ -384,6 +390,12 @@
 
   .va-sidebar--open {
     transform: translateX(0);
+  }
+
+  /* Dock-visible widths: the pinned bottom block (Logout) must clear the
+     floating dock + system bar with breathing room to spare. */
+  .va-sidebar--bottom {
+    padding-bottom: calc(var(--va-space-3) + calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + var(--safe-bottom, env(safe-area-inset-bottom, 0px))));
   }
 
   .va-mobile-menu-btn,

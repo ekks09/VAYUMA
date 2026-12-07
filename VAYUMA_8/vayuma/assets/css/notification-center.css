@@ -398,7 +398,10 @@
 .vy-nc-panel__list {
   margin: 0;
   padding: 8px;
+  padding-bottom: calc(8px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: calc(16px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   list-style: none;
   display: flex;
   flex-direction: column;

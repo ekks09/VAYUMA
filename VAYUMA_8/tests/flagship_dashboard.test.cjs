@@ -152,5 +152,5 @@ test('dashboard rows: 65/35 + 50/50 flagship structure with livestock metrics', 
   assert.ok(php.includes('vy-bento-row--65-35'), 'Row 3 enterprises|objectives');
   assert.ok(php.includes('vy-bento-row--50-50'), 'Row 5 location|log');
   assert.ok(php.includes('fd-col-main') && php.includes('fd-col-side'), 'column wrappers');
-  assert.ok(php.includes('farmer-dashboard.css?v=13'), 'css v12');
+  assert.ok(php.includes('farmer-dashboard.css?v=14'), 'css v12');
 });

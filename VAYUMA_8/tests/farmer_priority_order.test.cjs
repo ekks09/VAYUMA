@@ -124,5 +124,5 @@ test('reorder styles stack safely and stay brace-balanced', () => {
   assert.ok(css.includes('.fd-cash__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;'));
   assert.ok(css.includes('.vy-ent-card__since { margin: 6px 0 0;'));
   assert.ok(balanced(css));
-  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=13'));
+  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=14'));
 });

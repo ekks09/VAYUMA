@@ -452,3 +452,8 @@ a:hover > .vy-arrow, button:hover > .vy-arrow, a:focus-visible > .vy-arrow { tra
 .vy-arrow--back { margin-inline-start: 0; margin-inline-end: 6px; }
 a:hover > .vy-arrow--back, a:focus-visible > .vy-arrow--back { transform: translateX(-2px); }
 @media (prefers-reduced-motion: reduce) { a:hover > .vy-arrow--back { transform: none; } }
+
+/* Anchor/programmatic scrolls must land clear of the floating dock. */
+@media (max-width: 1024px) {
+  html { scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+}

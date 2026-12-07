@@ -77,7 +77,7 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   assert.ok(pwa.includes('Sasisho jipya liko tayari'), 'SW toast');
   assert.ok(pwa.includes('beforeinstallprompt'), 'install prompt kept');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v39'"), 'cache v38');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v40'"), 'cache v38');
   assert.ok(sw.includes('fd-setup-strip.js'), 'strip script precached');
   assert.ok(sw.includes('field-actions.js'), 'field actions precached');
   const php = read('includes/pwa.php');
@@ -161,4 +161,31 @@ test('community role chips: scroll-snap bar driving the feed role filter', () =>
   const css = read('assets/css/farmer-dashboard.css');
   assert.ok(css.includes('scroll-snap-type: x mandatory'), 'snap scroll');
   assert.ok(css.includes('.vc-chip.is-active'), 'active chip');
+});
+
+test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout', () => {
+  const layout = read('frontend/css/layout.css');
+  assert.ok(layout.includes('height: 100vh;\n  height: 100dvh;'), 'sidebar dvh with vh fallback');
+  assert.ok(layout.includes('overscroll-behavior: contain'), 'nav containment');
+  assert.ok(layout.includes('scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + var(--safe-bottom'), 'nav scroll padding clears dock');
+  assert.ok(layout.includes('padding-bottom: calc(var(--va-space-3) + var(--safe-bottom'), 'sidebar bottom safe-area');
+  assert.ok(layout.includes('min-height: 44px'), 'logout 44px in layout');
+  const fd = read('assets/css/farmer-dashboard.css');
+  assert.ok(fd.includes('.va-sidebar--bottom .va-logout-item { min-height: 44px'), 'farmer logout 44px (was 36px)');
+  assert.ok(fd.includes('.vy-drawer { position: fixed; inset: 0; z-index: 120; height: 100vh; height: 100dvh; }'), 'drawer dvh');
+  assert.ok(fd.includes('scroll-padding-bottom: calc(24px + var(--safe-bottom'), 'drawer body scroll padding');
+  assert.ok(fd.includes('.vy-drawer__body { overflow-y: auto; padding: 18px 20px calc(24px + var(--safe-bottom'), 'drawer body safe padding');
+  const sheet = read('frontend/css/mobile-app.css');
+  assert.ok(sheet.includes('overscroll-behavior: contain; scroll-padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px))'), 'bottom sheet containment');
+  const menu = read('frontend/css/user-menu.css');
+  assert.ok(menu.includes('max-height:calc(100dvh - 72px)'), 'popover dvh');
+  assert.ok(menu.includes('overscroll-behavior:contain'), 'popover containment');
+  const tokens = read('assets/css/vayuma-tokens.css');
+  assert.ok(tokens.includes('@media (max-width: 1024px) {\n  html { scroll-padding-bottom:'), 'page scroll padding above dock');
+  const nc = read('assets/css/notification-center.css');
+  assert.ok(nc.includes('overscroll-behavior: contain'), 'notification list containment');
+  const sub = read('assets/css/components-subscribe.css');
+  assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v40'"), 'sw v40 for precached css');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=14'), 'dashboard css v14');
 });

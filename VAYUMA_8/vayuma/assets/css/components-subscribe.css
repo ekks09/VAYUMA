@@ -21,6 +21,7 @@
 .vs-shell {
   background: var(--sub-canvas);
   min-height: calc(100vh - 64px);
+  min-height: calc(100dvh - 64px);
   padding: 24px 16px 56px;
   color: var(--sub-text);
   font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);

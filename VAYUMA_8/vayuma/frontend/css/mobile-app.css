@@ -50,7 +50,7 @@ details.m-sheet { position: static; }
 details.m-sheet > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--m-glass-border); background: var(--va-surface, #fff); color: var(--va-text-primary, #173D2A); font-size: 14px; font-weight: 600; }
 details.m-sheet > summary::-webkit-details-marker { display: none; }
 details.m-sheet[open] > summary::before { content: ""; position: fixed; inset: 0; z-index: 78; background: rgba(23, 61, 42, 0.35); cursor: default; }
-.m-sheet--panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; max-height: 78dvh; overflow: auto; background: var(--va-surface, #fff); border-radius: var(--m-sheet-radius) var(--m-sheet-radius) 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgba(23, 61, 42, 0.25); animation: m-sheet-up .18s ease; }
+.m-sheet--panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; max-height: 78dvh; overflow: auto; overscroll-behavior: contain; scroll-padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--va-surface, #fff); border-radius: var(--m-sheet-radius) var(--m-sheet-radius) 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgba(23, 61, 42, 0.25); animation: m-sheet-up .18s ease; }
 @keyframes m-sheet-up { from { transform: translateY(24px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
 .m-sheet--grab { width: 44px; height: 4px; border-radius: 999px; background: var(--va-border, #dce8dd); margin: 6px auto 10px; }
 .m-sheet--head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
