@@ -1,0 +1,11 @@
+# Only explicitly allowlisted profile endpoints are exposed in api/profile/.
+# Without this file the parent api/.htaccess deny-all answers 403 before PHP runs.
+<FilesMatch "^(avatar)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

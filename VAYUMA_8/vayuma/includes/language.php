@@ -126,7 +126,7 @@ $translations = [
   'nav:Overview'=>'Muhtasari', 'nav:Dashboard'=>'Muhtasari', 'nav:Enterprises'=>'Mazao na Mifugo',
   'nav:Market'=>'Soko', 'nav:Marketplace'=>'Soko', 'nav:Tasks'=>'Kazi na Dawa', 'nav:Ledger'=>'Leja ya Fedha',
   'nav:Community'=>'Taarifa za Karibu', 'nav:Gov Schemes'=>'Miradi ya Serikali', 'nav:My Farms'=>'Mashamba Yangu',
-  'nav:Tasks & Spray'=>'Kazi na Dawa', 'nav:Cashbook'=>'Leja ya Fedha', 'nav:Local Pulse'=>'Taarifa za Karibu', 'nav:+ Log'=>'+ Rekodi', 'nav:Log'=>'+ Rekodi',
+  'nav:Tasks & Spray'=>'Kazi na Dawa', 'nav:Cashbook'=>'Leja ya Fedha', 'nav:Local Pulse'=>'Taarifa za Karibu', 'nav:+ Log'=>'+ Rekodi', 'nav:Log'=>'+ Rekodi', 'nav:Inbox'=>'Kikasha',
   'nav:Crops & Livestock'=>'Mazao na Mifugo', 'nav:Farm'=>'Shamba', 'nav:Market & Finance'=>'Soko na Fedha',
   'nav:Community & Advisory'=>'Jamii na Ushauri', 'nav:Account & Tools'=>'Akaunti na Zana', 'nav:List Produce'=>'Tangaza Mazao Sokoni',
   'login'=>'Ingia', 'register'=>'Jisajili', 'create_account'=>'Fungua Akaunti',

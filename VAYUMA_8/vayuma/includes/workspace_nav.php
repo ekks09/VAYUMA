@@ -49,6 +49,7 @@ function vayuma_workspace_nav(string $role): array
                     ],
                     'Community & Advisory' => [
                         'Local Pulse' => ['farmer_community.php', 'globe'],
+                        'Inbox' => ['community_inbox.php', 'bell'],
                         'Gov Schemes' => ['schemes.php', 'target'],
                     ],
                 ],

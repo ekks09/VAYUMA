@@ -1,0 +1,169 @@
+// Production acceptance: avatar/post-media pipeline, rich profiles,
+// inbox, following feed, trade cards. Static proof + wiring assertions
+// (behavioural GD/storage proof lives in the php-wasm harness check14:
+// finfo spoof rejection, 400x400/1280 resizes, local store roundtrip,
+// driver misconfiguration, avatar null-vs-url rendering, gate predicate).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const root = path.join(__dirname, '../vayuma');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+
+test('media library: finfo validation, 5MB cap, GD resize, 3 storage drivers', () => {
+  const lib = read('lib/media_storage.php');
+  for (const fn of ['vayuma_media_validate_file', 'vayuma_media_resize_avatar', 'vayuma_media_resize_feed',
+    'vayuma_media_store', 'vayuma_media_delete', 'vayuma_media_driver', 'vayuma_media_avatar_src',
+    'vayuma_media_avatar_html', 'vayuma_media_initials']) {
+    assert.ok(lib.includes('function ' + fn + '('), fn);
+  }
+  assert.ok(lib.includes('new finfo(FILEINFO_MIME_TYPE)'), 'true MIME via finfo');
+  assert.ok(lib.includes("in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)"), 'mime allowlist');
+  assert.ok(lib.includes('5242880'), '5MB cap');
+  assert.ok(lib.includes('VAYUMA_MEDIA_AVATAR_SIZE\')) define(\'VAYUMA_MEDIA_AVATAR_SIZE\', 400'), 'avatar 400');
+  assert.ok(lib.includes('VAYUMA_MEDIA_FEED_MAX_WIDTH\')) define(\'VAYUMA_MEDIA_FEED_MAX_WIDTH\', 1280'), 'feed 1280');
+  assert.ok(lib.includes("getenv('STORAGE_DRIVER')"), 'env driver');
+  for (const d of ["'local_disk'", "'s3'", "'supabase'"]) assert.ok(lib.includes(d), d);
+  assert.ok(lib.includes('AWS4-HMAC-SHA256'), 's3 SigV4 signing');
+  assert.ok(lib.includes('/storage/v1/object/'), 'supabase storage API');
+  assert.ok(lib.includes('imagecopyresampled'), 'GD resample');
+  assert.ok(lib.includes("strpos($url, 'uploads/') === 0"), 'local url form');
+});
+
+test('endpoints: avatar + community media with CSRF, session, setup gate', () => {
+  const av = read('api/profile/avatar.php');
+  assert.ok(av.includes('vayuma_media_validate_file('), 'avatar validate');
+  assert.ok(av.includes('vayuma_media_resize_avatar('), 'avatar resize');
+  assert.ok(av.includes('UPDATE users SET avatar_url = ?'), 'avatar persisted');
+  assert.ok(av.includes('vayuma_csrf_valid()'), 'avatar CSRF');
+  const up = read('api/community/upload_media.php');
+  assert.ok(up.includes('vayuma_media_resize_feed('), 'feed resize');
+  assert.ok(up.includes('INSERT INTO community_post_media'), 'media row');
+  assert.ok(up.includes('vayuma_vc_setup_complete('), 'setup gate');
+  assert.ok(up.includes('vayuma_csrf_valid()'), 'upload CSRF');
+  assert.ok(read('api/profile/.htaccess').includes('^(avatar)\\.php$'), 'avatar allowlisted');
+  assert.ok(read('api/community/.htaccess').includes('^(upload_media)\\.php$'), 'media allowlisted');
+});
+
+test('migration DDL: post media, trade columns, tags/ward, avatar_url, notif widen', () => {
+  const sql = read('database/migrations/2026_12_community_media_profiles.sql');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS community_post_media'), 'media table');
+  assert.ok(sql.includes('storage_key'), 'storage key col');
+  assert.ok(sql.includes('trade_commodity'), 'trade cols');
+  assert.ok(sql.includes('trade_price_kes DECIMAL(12,2)'), 'KES price');
+  assert.ok(sql.includes("COLUMN_NAME = 'tags'"), 'tags guard');
+  assert.ok(sql.includes("COLUMN_NAME = 'sub_county'"), 'sub_county guard');
+  assert.ok(sql.includes("COLUMN_NAME = 'ward'"), 'ward guard');
+  assert.ok(sql.includes("COLUMN_NAME = 'avatar_url'"), 'avatar guard');
+  assert.ok(sql.includes("MODIFY type VARCHAR(40)"), 'notif type widen');
+  const vc = read('database/migrations/2026_12_value_chain_community.sql');
+  for (const t of ['community_connections', 'farmer_circle_comments', 'community_inquiries']) {
+    assert.ok(vc.includes('CREATE TABLE IF NOT EXISTS ' + t), t + ' DDL present');
+  }
+});
+
+test('profile completeness gate is server-side on predicate + setup gate', () => {
+  const vc = read('lib/value_chain_community.php');
+  assert.ok(vc.includes('function vayuma_vc_profile_row_complete('), 'pure predicate');
+  assert.ok(vc.includes('vayuma_vc_profile_row_complete($row)'), 'gate uses predicate');
+  assert.ok(vc.includes("'profile_completed'"), 'flag read');
+  const api = read('api/field_action.php');
+  assert.ok(api.includes('vayuma_vc_setup_complete('), 'API gate');
+  const up = read('api/community/upload_media.php');
+  assert.ok(up.includes('setup_incomplete'), 'upload gate code');
+});
+
+test('feed: following scope, media attach, trade card, comment avatars + highlight', () => {
+  const vc = read('lib/value_chain_community.php');
+  for (const fn of ['vayuma_vc_media_for_posts', 'vayuma_vc_attach_media', 'vayuma_vc_is_highlight_role',
+    'vayuma_vc_verification_tiers', 'vayuma_vc_public_profile', 'vayuma_vc_inquiries_for', 'vayuma_vc_set_inquiry_status']) {
+    assert.ok(vc.includes('function ' + fn + '('), fn);
+  }
+  assert.ok(vc.includes("'following'"), 'following scope');
+  assert.ok(vc.includes('SELECT following_id FROM community_connections WHERE follower_id = ?'), 'following subquery');
+  assert.ok(vc.includes('author_avatar'), 'author avatar selected');
+  assert.ok(vc.includes('trade_price_kes'), 'trade selected');
+  assert.ok(vc.includes('community_inquiry'), 'inquiry notification type');
+  const page = read('farmer_community.php');
+  assert.ok(page.includes('data-post-media-input'), 'composer photo input');
+  assert.ok(page.includes('name="trade_commodity"'), 'trade form field');
+  assert.ok(page.includes('vc-media-thumb'), 'feed thumbnails');
+  assert.ok(page.includes('data-lightbox-src'), 'lightbox hook');
+  assert.ok(page.includes('is-highlight'), 'comment highlight');
+  assert.ok(page.includes('profile.php?id='), 'author profile links');
+  assert.ok(page.includes('community_inbox.php'), 'inbox link');
+  assert.ok(page.includes('post-media.js'), 'media js loaded');
+  assert.ok(page.includes('community-media.css'), 'media css loaded');
+});
+
+test('inbox: statuses New/Replied/Closed with reply + close writes', () => {
+  const inbox = read('community_inbox.php');
+  assert.ok(inbox.includes('vayuma_vc_inquiries_for('), 'inbox reads');
+  assert.ok(inbox.includes('vayuma_vc_set_inquiry_status('), 'status writes');
+  assert.ok(inbox.includes('vayuma_vc_send_inquiry('), 'reply sends');
+  assert.ok(inbox.includes('vayuma_csrf_valid()'), 'CSRF');
+  assert.ok(inbox.includes("'replied'"), 'replied status');
+  assert.ok(inbox.includes("'closed'"), 'closed status');
+  const lang = read('includes/lang_dashboard.php');
+  for (const [en, sw] of [
+    ["'fd_vc_inbox_new' => 'New'", "'fd_vc_inbox_new' => 'Mpya'"],
+    ["'fd_vc_inbox_replied' => 'Replied'", "'fd_vc_inbox_replied' => 'Imelijibiwa'"],
+    ["'fd_vc_inbox_closed' => 'Closed'", "'fd_vc_inbox_closed' => 'Imefungwa'"],
+    ["'fd_vc_gps_verified' => 'GPS Verified'", "'fd_vc_gps_verified' => 'GPS Imethibitishwa'"],
+    ["'fd_vc_scope_following' => 'Following'", "'fd_vc_scope_following' => 'Ninaowafuata'"],
+  ]) {
+    assert.ok(lang.includes(en), en);
+    assert.ok(lang.includes(sw), sw);
+  }
+  assert.ok(read('lib/farm_notifications.php').includes("'community_inquiry'"), 'notif type allowed');
+  assert.ok(read('includes/workspace_nav.php').includes("'Inbox' => ['community_inbox.php'"), 'nav inbox');
+});
+
+test('public profile + bio editor: 500 counter, tags, sub-county/ward', () => {
+  const profile = read('profile.php');
+  assert.ok(profile.includes('vayuma_vc_public_profile('), 'public profile data');
+  assert.ok(profile.includes("isset($_GET['id'])"), '?id= branch');
+  assert.ok(profile.includes('data-avatar-uploader'), 'uploader UI');
+  assert.ok(profile.includes('vayuma_media_avatar_html('), 'avatar render');
+  assert.ok(profile.includes('avatar-uploader.js'), 'uploader js');
+  const form = read('stakeholder_profile_form.php');
+  assert.ok(form.includes('maxlength="500"'), 'bio maxlength');
+  assert.ok(form.includes('data-bio-counter'), 'bio counter');
+  assert.ok(form.includes('name="tags"'), 'tags field');
+  assert.ok(form.includes('name="sub_county"'), 'sub-county field');
+  assert.ok(form.includes('name="ward"'), 'ward field');
+  const save = read('auth/save_stakeholder_profile.php');
+  assert.ok(save.includes('mb_substr($v(\'description\'),0,500)'), 'bio truncated server-side');
+  assert.ok(save.includes('tags=VALUES(tags)'), 'tags persisted');
+  assert.ok(save.includes('ward=VALUES(ward)'), 'ward persisted');
+});
+
+test('JS: avatar upload progress + live swap; post media thumbs + lightbox', () => {
+  const av = read('assets/js/avatar-uploader.js');
+  assert.ok(av.includes('api/profile/avatar.php'), 'avatar endpoint');
+  assert.ok(av.includes('xhr.upload.onprogress'), 'progress');
+  assert.ok(av.includes('data-avatar-for'), 'live swap targets');
+  assert.ok(av.includes('createObjectURL'), 'instant preview');
+  const pm = read('assets/js/post-media.js');
+  assert.ok(pm.includes('api/community/upload_media.php'), 'media endpoint');
+  assert.ok(pm.includes('media_ids[]'), 'hidden link fields');
+  assert.ok(pm.includes('vc-lightbox'), 'lightbox');
+  assert.ok(pm.includes('Escape'), 'esc closes');
+  const css = read('assets/css/community-media.css');
+  assert.ok(css.includes('.vc-avatar--initials'), 'initials fallback styles');
+  assert.ok(css.includes('.vc-media-thumb img'), 'thumb styles');
+  assert.ok(css.includes('.comm-comment.is-highlight'), 'highlight styles');
+  assert.ok(css.includes('max-width: 100%'), 'no overflow guard');
+  const sw = read('sw.js');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v39'"), 'cache v39');
+  assert.ok(sw.includes('avatar-uploader.js') && sw.includes('post-media.js'), 'new js precached');
+});
+
+test('header/sidebar/member surfaces honour adapter avatar URLs', () => {
+  const menu = read('includes/header_user_menu.php');
+  assert.ok(menu.includes('vayuma_media_avatar_src('), 'menu resolves adapter url');
+  assert.ok(menu.includes('data-avatar-for='), 'menu live-swap hook');
+  const vc = read('lib/value_chain_community.php');
+  assert.ok(vc.includes('vayuma_media_avatar_html($uid, $m[\'avatar_url\']'), 'member card avatar');
+  assert.ok(vc.includes("href=\"profile.php?id=' . $uid"), 'member card profile link');
+  assert.ok(vc.includes('fd_vc_gps_verified'), 'gps pill');
+});

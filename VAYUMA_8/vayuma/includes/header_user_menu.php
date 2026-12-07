@@ -16,6 +16,12 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     $vyHasAvatar = ($vyUser['avatar_url'] ?? '') === $vyAvatarKey && (vayuma_avatar_uses_tidb()
         ? vayuma_avatar_tidb_exists($conn ?? null, (int)$_SESSION['user_id'])
         : $vyAvatarDir !== null && is_file($vyAvatarDir . '/' . $vyAvatarKey) && !is_link($vyAvatarDir . '/' . $vyAvatarKey));
+    // Adapter uploads (api/profile/avatar.php) store a direct URL instead.
+    $vyAvatarSrc = null;
+    if (!$vyHasAvatar) {
+        require_once __DIR__ . '/../lib/media_storage.php';
+        $vyAvatarSrc = vayuma_media_avatar_src($vyUser['avatar_url'] ?? null, (int)$_SESSION['user_id'], (int)$_SESSION['user_id']);
+    }
     require_once __DIR__ . '/account_admin.php';
     require_once __DIR__ . '/onboarding_policy.php';
     $vyUserIdInt = (int)$_SESSION['user_id'];
@@ -41,7 +47,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
 <details class="vy-user-menu<?= $vyProfilePill ? ' vy-user-menu--pill' : '' ?>">
   <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">
     <span class="vy-user-menu__avatar-wrap">
-      <?php if ($vyHasAvatar): ?><img class="vy-user-menu__avatar" src="avatar.php" alt=""><?php else: ?><span class="vy-user-menu__avatar vy-user-menu__initials"><?= $vyH(vayuma_user_initials($vyName)) ?></span><?php endif; ?>
+      <?php if ($vyHasAvatar): ?><img class="vy-user-menu__avatar" src="avatar.php" alt="" data-avatar-for="<?= (int)$_SESSION['user_id'] ?>"><?php elseif (!empty($vyAvatarSrc)): ?><img class="vy-user-menu__avatar" src="<?= $vyH($vyAvatarSrc) ?>" alt="" data-avatar-for="<?= (int)$_SESSION['user_id'] ?>"><?php else: ?><span class="vy-user-menu__avatar vy-user-menu__initials" data-avatar-for="<?= (int)$_SESSION['user_id'] ?>"><?= $vyH(vayuma_user_initials($vyName)) ?></span><?php endif; ?>
       <span class="vy-user-menu__dot vy-user-menu__dot--<?= $vyH($vyStatusClass) ?>" aria-hidden="true"></span>
     </span>
     <?php if ($vyProfilePill): ?>
