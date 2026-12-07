@@ -404,7 +404,7 @@ $fdLang = vayuma_fd_lang($current_language ?? null);
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=15">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=16">
 <link rel="stylesheet" href="assets/css/community-media.css?v=2">
 <style>
   .comm-grid { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -467,6 +467,19 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php if ($flash === 'followed'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_followed', $fdLang)) ?></div></div><?php endif; ?>
       <?php if ($flash === 'commented'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_comment_saved', $fdLang)) ?></div></div><?php endif; ?>
       <?php if ($flash === 'inquiry'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_inquiry_sent', $fdLang)) ?></div></div><?php endif; ?>
+      <?php
+      /* "Tailored for your farm" cards (mechanization, bulk inputs, buyer
+         leads) moved off Overview per the 4-zone spec — they live on the
+         Community tab now, where group buying and leads belong. */
+      try {
+          $fdFocusState = vayuma_fh_classify(is_array($selectedFarm) ? $selectedFarm : [], is_array($crops ?? null) ? $crops : []);
+          $fdFocusState['farm_id'] = $farmId;
+          $fdFocusHtml = vayuma_fh_render_focus($fdFocusState, $fdLang);
+          if ($fdFocusHtml !== ''): ?><?= $fdFocusHtml ?><?php endif;
+      } catch (Throwable $e) {
+          error_log('VAYUMA tailored focus skipped: ' . get_class($e));
+      }
+      ?>
       <?php if ($flash === 'circle_created'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_circle_created', $fdLang)) ?></div></div><?php endif; ?>
       <?php if ($flash === 'circle_exists'): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= $h(vayuma_fd_tr('fd_vc_circle_exists', $fdLang)) ?></div></div><?php endif; ?>
 

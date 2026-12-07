@@ -140,8 +140,12 @@ test('card headers and farm spec rows wrap instead of colliding', () => {
 
 test('no rigid fixed-count tracks remain in dashboard grids; CSS balances', () => {
   const dash = read('assets/css/farmer-dashboard.css');
-  assert.doesNotMatch(dash, /grid-template-columns:\s*repeat\((2|3|4),\s*1fr\)/);
-  assert.doesNotMatch(dash, /grid-template-columns:\s*1fr (auto|1fr)/);
+  // 4-zone spec: the 2x2 cash grid (repeat(2, 1fr)) and the 7-day strip
+  // (repeat(7, 1fr)) are intentional fixed tracks; the old blanket ban now
+  // covers 3/4-column repeats only, and the cash value/list row uses a
+  // shrinkable text cell beside a fixed pill.
+  assert.doesNotMatch(dash, /grid-template-columns:\s*repeat\((3|4),\s*1fr\)/);
+  assert.doesNotMatch(dash, /grid-template-columns:\s*1fr auto/);
   assert.ok(balanced(dash));
   assert.ok((dash.match(/Layout repair/g) || []).length >= 7);
 });
@@ -181,7 +185,7 @@ test('standalone PWA meta, hidden FABs and safe footer hold', () => {
 // ---------- versions + wiring ----------
 test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=15'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=16'));
   assert.ok(php.includes('assets/css/daily-plan.css?v=5'));
   assert.ok(php.includes('assets/css/today-hub.css?v=6'));
   assert.ok(php.includes('frontend/css/farm-workspace.css?v=4'));

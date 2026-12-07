@@ -43,11 +43,32 @@ if (!function_exists('vayuma_floating_nav')) {
             if ($dockIndex === 2 && !empty($nav['center']) && is_array($nav['center'])) {
                 [$cLabel, $cHref, $cDrawer] = array_pad(array_values($nav['center']), 3, '');
                 $cA11y = $h($label((string)$cLabel));
-                $out .= '<a class="vy-dock__center" href="' . $h($cHref) . '"'
-                    . ($cDrawer !== '' ? ' data-drawer="' . $h($cDrawer) . '"' : '')
-                    . ' aria-label="' . $cA11y . '" title="' . $cA11y . '">'
+                // 4-zone spec: the elevated centre + opens a 4-action Log
+                // sheet (Log Activity, Record Expense, List Produce, Crop
+                // Scouting). On Overview the actions open the quick drawers;
+                // everywhere else they deep-link to the full pages. No-JS
+                // still lands on the Log href, so the control never dies.
+                $logActions = [
+                    ['Log Activity', 'calendar.php#fc-add-h', $cDrawer !== '' ? $cDrawer : ''],
+                    ['Record Expense', 'expenses.php', 'money'],
+                    ['List Produce', 'add_produce.php', 'produce'],
+                    ['Crop Scouting', 'crop_health.php#ch-scout', 'scout'],
+                ];
+                $out .= '<details class="m-sheet vy-dock__logsheet">';
+                $out .= '<summary class="vy-dock__center" aria-label="' . $cA11y . '" title="' . $cA11y . '">'
                     . '<span class="vy-dock__center-fab" aria-hidden="true">' . $icon('plus-circle') . '</span>'
-                    . '<span class="m-nav__label">' . $cA11y . '</span></a>';
+                    . '<span class="m-nav__label">' . $cA11y . '</span></summary>';
+                $out .= '<div class="m-sheet--panel" role="region" aria-label="' . $cA11y . '">'
+                    . '<div class="m-sheet--grab" aria-hidden="true"></div>'
+                    . '<div class="m-sheet--head"><h3>' . $cA11y . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close>' . $h($tr('dock_done', 'Done')) . '</button></div>'
+                    . '<ul class="m-more-list">';
+                foreach ($logActions as [$actLabel, $actHref, $actDrawer]) {
+                    $actA11y = $h($label($actLabel));
+                    $out .= '<li><a href="' . $h($actHref) . '"'
+                        . ($actDrawer !== '' ? ' data-drawer="' . $h($actDrawer) . '"' : '')
+                        . ' aria-label="' . $actA11y . '" title="' . $actA11y . '"><span>' . $actA11y . '</span></a></li>';
+                }
+                $out .= '</ul></div></details>';
             }
         }
         if ($hasMore) {

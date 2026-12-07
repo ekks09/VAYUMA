@@ -62,7 +62,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (in
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= $vcH($vcPub['display_name']) ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=15">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=16">
 <link rel="stylesheet" href="assets/css/community-media.css?v=2">
 </head>
 <body>

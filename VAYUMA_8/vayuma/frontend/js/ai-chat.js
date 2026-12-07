@@ -1067,6 +1067,21 @@
       overlay.hidden = true; document.body.classList.remove('vy-chat-open'); launcher.setAttribute('aria-expanded', 'false');
       if (lastFocus) lastFocus.focus({ preventScroll: true });
     };
+    // Zone 3 "Ask AI" (4-zone spec): any [data-ai-open] control opens the
+    // drawer and prefills the composer with its data-ai-prompt, so AI help
+    // lives in the task row instead of a giant floating shield.
+    document.addEventListener('click', e => {
+      const trigger = e.target && e.target.closest ? e.target.closest('[data-ai-open]') : null;
+      if (!trigger) return;
+      e.preventDefault();
+      lastFocus = document.activeElement;
+      overlay.hidden = false; document.body.classList.add('vy-chat-open'); launcher.setAttribute('aria-expanded', 'true');
+      if (viewport) previous = viewport.height;
+      sync();
+      const prompt = trigger.getAttribute('data-ai-prompt');
+      if (prompt) { input.value = prompt.slice(0, 8000); resizeTextarea(); updateComposerState(); }
+      if (!isTouch()) input.focus({ preventScroll: true }); else shell.focus({ preventScroll: true });
+    });
     launcher.addEventListener('click', () => {
       lastFocus = document.activeElement; overlay.hidden = false; document.body.classList.add('vy-chat-open'); launcher.setAttribute('aria-expanded', 'true');
       if (viewport) previous = viewport.height;

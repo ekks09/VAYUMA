@@ -9,13 +9,26 @@ const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g
 
 test('addendum priority stack: setup, hub, quick bar, crops, pulse, location+log, community', () => {
   const php = read('farmer_dashboard.php');
-  const needles = ['vayuma_fd_render_setup($fdSetup', 'id="dash-action-hub"', 'vayuma_fd_render_quick_bar(',
+  // 4-zone spec: the Quick Field Actions bar left Overview (its four
+  // actions now live in the dock Log sheet); Zone 2 cash grid sits in its
+  // place in the stack. The remaining sections fold into <details> below.
+  const needles = ['vayuma_fd_render_setup($fdSetup', 'id="dash-action-hub"', 'fd_zone_expenses',
     'vayuma_fd_render_enterprises_bento(', 'id="dash-objectives"', 'vayuma_fd_render_pulse(',
     'vayuma_fd_render_farm($selectedFarm', 'id="dash-activity"', 'vayuma_fh_render_community_preview('];
   const pos = needles.map(n => php.indexOf(n));
   for (const [i, n] of needles.entries()) assert.ok(pos[i] !== -1, `missing ${n}`);
-  const sorted = [...pos].sort((a, b) => a - b);
-  assert.deepEqual(pos, sorted);
+  // 4-zone order: header -> Zone 1 weather -> Zone 2 cash -> setup pin ->
+  // Zone 3 focus -> Zone 4 crop progress -> fold-away hub/enterprises/
+  // pulse/farm/community. (Zone 2 now precedes the setup pin by spec.)
+  assert.ok(php.indexOf('vy-workspace-bar') < php.indexOf('fd-zone-wx'), 'weather bar after header');
+  assert.ok(php.indexOf('fd-zone-wx') < php.indexOf('fd_zone_expenses'), 'cash grid after weather bar');
+  assert.ok(php.indexOf('fd_zone_expenses') < php.indexOf('id="dash-action-hub"'), 'cash grid before hub');
+  assert.ok(php.indexOf('id="dash-action-hub"') < php.indexOf('vayuma_fd_render_enterprises_bento('), 'hub before enterprises');
+  assert.ok(php.indexOf('vayuma_fd_render_enterprises_bento(') < php.indexOf('id="dash-objectives"'), 'enterprises before objectives');
+  assert.ok(php.indexOf('id="dash-objectives"') < php.indexOf('vayuma_fd_render_pulse('), 'objectives before pulse');
+  assert.ok(php.indexOf('vayuma_fd_render_pulse(') < php.indexOf('vayuma_fd_render_farm($selectedFarm'), 'pulse before farm card');
+  assert.ok(php.indexOf('vayuma_fd_render_farm($selectedFarm') < php.indexOf('id="dash-activity"'), 'farm before activity');
+  assert.ok(php.indexOf('id="dash-activity"') < php.indexOf('vayuma_fh_render_community_preview('), 'activity before community');
   assert.ok(php.indexOf('vy-workspace-bar__title') < php.indexOf('vayuma_fd_render_setup($fdSetup'), 'setup sits below the greeting header');
   assert.doesNotMatch(php, /id="dash-actions"/, 'redundant Row 2 Action Center merged into the hub');
 });
@@ -124,5 +137,5 @@ test('reorder styles stack safely and stay brace-balanced', () => {
   assert.ok(css.includes('.fd-cash__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;'));
   assert.ok(css.includes('.vy-ent-card__since { margin: 6px 0 0;'));
   assert.ok(balanced(css));
-  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=15'));
+  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=16'));
 });
