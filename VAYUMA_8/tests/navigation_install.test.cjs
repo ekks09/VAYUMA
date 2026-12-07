@@ -7,18 +7,19 @@ const {spawnSync} = require('node:child_process');
 const root = path.resolve(__dirname, '../vayuma');
 const file = name => fs.readFileSync(path.join(root,name),'utf8');
 
-test('install entries persist after notice dismissal and hide on installation', async () => {
+test('install CTA stays visible in the topbar after reminder dismissal', async () => {
  const listeners = {};
- function element() { return {children:[],hidden:false, className:'', append(...nodes){this.children.push(...nodes)}, prepend(node){this.children.unshift(node)}, querySelector(){return null},setAttribute(){},addEventListener(name,cb){this[name]=cb},remove(){this.removed=true},focus(){}}; }
- const sidebar=element(), bottom=element(), account=element(), body=element(); sidebar.querySelector=()=>bottom;
- const doc={currentScript:{src:'https://example.test/frontend/js/pwa.js'},readyState:'complete',body,documentElement:{lang:'en'},querySelector(s){return s.startsWith('aside.')?sidebar:s==='.vy-user-menu__popover'?account:null},createElement:element,addEventListener(){}};
+ function element() { return {children:[],hidden:false, className:'', append(...nodes){this.children.push(...nodes)}, appendChild(node){this.children.push(node);node.isConnected=true}, prepend(node){this.children.unshift(node);node.isConnected=true}, querySelector(){return null},setAttribute(){},addEventListener(name,cb){this[name]=cb},remove(){this.removed=true},focus(){}}; }
+ const sidebar=element(), bottom=element(), account=element(), topbar=element(), body=element(); sidebar.querySelector=()=>bottom;
+ const doc={currentScript:{src:'https://example.test/frontend/js/pwa.js'},readyState:'complete',body,documentElement:{lang:'en'},querySelector(s){return s.startsWith('aside.')?sidebar:s==='.vy-user-menu__popover'?account:s==='.va-topbar--user'?topbar:null},createElement:element,addEventListener(){}};
  const storage={getItem(){return null},setItem(){}};
  const win={addEventListener(n,fn){listeners[n]=fn},matchMedia(){return {matches:false}}};
  vm.runInNewContext(file('frontend/js/pwa.js'),{window:win,document:doc,navigator:{userAgent:'Android'},localStorage:storage,URL,Date,setTimeout});
- assert.equal(bottom.children.length,1); assert.equal(account.children.length,1);
+ assert.equal(bottom.children.length,1); assert.equal(account.children.length,1); assert.equal(topbar.children.length,1);
+ assert.equal(topbar.children[0].children[1].textContent,'Install');
  const notice=body.children[0], actions=notice.children[2]; actions.children[1].click();
- assert.equal(notice.removed,true); assert.equal(bottom.children[0].hidden,false); assert.equal(account.children[0].hidden,false);
- listeners.appinstalled(); assert.equal(bottom.children[0].hidden,true); assert.equal(account.children[0].hidden,true);
+ assert.equal(notice.removed,true); assert.equal(bottom.children[0].hidden,false); assert.equal(account.children[0].hidden,false); assert.equal(topbar.children[0].hidden,false);
+ listeners.appinstalled(); assert.equal(bottom.children[0].hidden,true); assert.equal(account.children[0].hidden,true); assert.equal(topbar.children[0].hidden,true);
 });
 
 test('navigation is generated from trusted session and rendered without model HTML', () => {

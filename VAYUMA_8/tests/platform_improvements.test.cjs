@@ -10,7 +10,7 @@ test('farmer header keeps Staff Access visible without changing portal authoriza
   const dashboard = read('farmer_dashboard.php');
   const menu = read('includes/header_user_menu.php');
   const staffGate = read('includes/staff_admin_nav.php');
-  assert.doesNotMatch(dashboard, /\$hideNonStaffTopbarEntry\s*=\s*true/);
+  assert.match(dashboard, /\$hideNonStaffTopbarEntry\s*=\s*false;/, 'farmer dashboard explicitly keeps the topbar portal visible');
   assert.match(menu, /class="vy-staff-entry" href="onboarding\.php"/);
   assert.match(staffGate, /vayuma_staff_unlocked|staff.*passphrase|staff.*session/i);
 });

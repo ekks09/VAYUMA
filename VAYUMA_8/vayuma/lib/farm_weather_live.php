@@ -8,9 +8,9 @@
  *      (persisted to farm_locations so reloads and deploys never re-ask),
  *      else the saved county centroid (honestly labelled approximate).
  *   2. Fetch ONE strict live forecast with the compact dashboard query —
- *      current temperature/humidity/precipitation/code/wind, daily highs,
- *      lows and rain probability, plus hourly temperature/rain/wind/humidity
- *      for the spray window; timezone=auto&forecast_days=3.
+ *      current temperature, apparent temperature, humidity, dew point,
+ *      precipitation/code/wind direction, daily highs/lows/rain probability,
+ *      and hourly conditions; timezone=auto&forecast_days=5.
  *   3. Render one compact card: temperature + icon + condition label, Rain /
  *      Humidity / Wind in tabular numerals, and a one-line spray note ONLY
  *      when conditions are relevant (hold or window). No seasonal fallback,
@@ -31,17 +31,17 @@ const VAYUMA_LIVEWX_TIMEOUT = 6;
 const VAYUMA_LIVEWX_WIND_LIMIT = 15;
 const VAYUMA_LIVEWX_RAIN_LIMIT = 60;
 
-/** Compact dashboard query — current + daily + hourly spray-window fields, 3 days. */
+/** Compact dashboard query — live field metrics and a five-day outlook. */
 function vayuma_livewx_query(float $lat, float $lon): string
 {
     return http_build_query([
         'latitude' => round($lat, 4),
         'longitude' => round($lon, 4),
-        'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
-        'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_probability_max',
-        'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m',
+        'current' => 'temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m',
+        'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m,soil_moisture_0_to_1cm',
         'timezone' => 'auto',
-        'forecast_days' => 3,
+        'forecast_days' => 5,
     ]);
 }
 
@@ -78,7 +78,7 @@ function vayuma_livewx_from_service_bundle(array $bundle): ?array
     $dailyRows = is_array($bundle['daily_7d'] ?? null) ? $bundle['daily_7d'] : [];
     $hourlyRows = is_array($bundle['hourly_24h'] ?? null) ? $bundle['hourly_24h'] : [];
     $daily = [];
-    foreach (array_slice($dailyRows, 0, 3) as $row) {
+    foreach (array_slice($dailyRows, 0, 5) as $row) {
         if (!is_array($row)) continue;
         $date = (string)($row['date'] ?? '');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) continue;
@@ -87,6 +87,7 @@ function vayuma_livewx_from_service_bundle(array $bundle): ?array
             'tmax' => vayuma_livewx_num($row['temp_max_c'] ?? null),
             'tmin' => vayuma_livewx_num($row['temp_min_c'] ?? null),
             'rain_prob' => vayuma_livewx_num($row['rain_prob_pct'] ?? null),
+            'code' => is_numeric($row['weather_code'] ?? null) ? (int)$row['weather_code'] : null,
         ];
     }
 
@@ -110,10 +111,14 @@ function vayuma_livewx_from_service_bundle(array $bundle): ?array
 
     return [
         'temp' => $temp,
+        'feels_like' => vayuma_livewx_num($current['feels_like_c'] ?? null),
+        'dew_point' => vayuma_livewx_num($current['dew_point_c'] ?? null),
         'humidity' => vayuma_livewx_num($current['humidity_pct'] ?? null),
         'precip' => vayuma_livewx_num($current['precipitation_mm'] ?? null),
         'code' => $code,
         'wind' => vayuma_livewx_num($current['wind_kmh'] ?? null),
+        'wind_compass' => is_string($current['wind_compass'] ?? null) ? $current['wind_compass'] : null,
+        'soil_moisture' => vayuma_livewx_num($current['soil_moisture_m3'] ?? null),
         'observed_at' => is_string($current['observed_at'] ?? null) ? $current['observed_at'] : null,
         'timezone' => is_string($bundle['timezone'] ?? null) && $bundle['timezone'] !== ''
             ? $bundle['timezone'] : 'Africa/Nairobi',
@@ -312,14 +317,16 @@ function vayuma_livewx_fetch(float $lat, float $lon): ?array
     $tmax = is_array($daily['temperature_2m_max'] ?? null) ? array_values($daily['temperature_2m_max']) : [];
     $tmin = is_array($daily['temperature_2m_min'] ?? null) ? array_values($daily['temperature_2m_min']) : [];
     $prob = is_array($daily['precipitation_probability_max'] ?? null) ? array_values($daily['precipitation_probability_max']) : [];
+    $dayCodes = is_array($daily['weather_code'] ?? null) ? array_values($daily['weather_code']) : [];
     $days = [];
-    foreach (array_slice($dates, 0, 3) as $i => $date) {
+    foreach (array_slice($dates, 0, 5) as $i => $date) {
         if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) continue;
         $days[] = [
             'date' => $date,
             'tmax' => vayuma_livewx_num($tmax[$i] ?? null),
             'tmin' => vayuma_livewx_num($tmin[$i] ?? null),
             'rain_prob' => vayuma_livewx_num($prob[$i] ?? null),
+            'code' => is_numeric($dayCodes[$i] ?? null) ? (int)$dayCodes[$i] : null,
         ];
     }
     if ($days === []) return null;
@@ -331,7 +338,20 @@ function vayuma_livewx_fetch(float $lat, float $lon): ?array
     $hRain = is_array($hourlyRaw['precipitation_probability'] ?? null) ? array_values($hourlyRaw['precipitation_probability']) : [];
     $hWind = is_array($hourlyRaw['wind_speed_10m'] ?? null) ? array_values($hourlyRaw['wind_speed_10m']) : [];
     $hHum = is_array($hourlyRaw['relative_humidity_2m'] ?? null) ? array_values($hourlyRaw['relative_humidity_2m']) : [];
-    foreach (array_slice($hTimes, 0, 72) as $i => $timeStr) {
+    $hSoil = is_array($hourlyRaw['soil_moisture_0_to_1cm'] ?? null) ? array_values($hourlyRaw['soil_moisture_0_to_1cm']) : [];
+    $currentTime = is_string($current['time'] ?? null) ? (string)$current['time'] : '';
+    $currentHour = substr($currentTime, 0, 13);
+    $soilMoisture = null;
+    $hourStartIndex = 0;
+    foreach ($hTimes as $i => $hourTime) {
+        if (is_string($hourTime) && substr($hourTime, 0, 13) === $currentHour) {
+            $hourStartIndex = $i;
+            $soilMoisture = vayuma_livewx_num($hSoil[$i] ?? null);
+            break;
+        }
+    }
+    foreach (array_slice($hTimes, $hourStartIndex, 24) as $offset => $timeStr) {
+        $i = $hourStartIndex + $offset;
         if (!is_string($timeStr) || $timeStr === '') continue;
         $hourlyRows[] = [
             'time' => $timeStr,
@@ -344,15 +364,25 @@ function vayuma_livewx_fetch(float $lat, float $lon): ?array
 
     $code = isset($current['weather_code']) && is_numeric($current['weather_code']) ? (int)$current['weather_code'] : null;
     $temp = vayuma_livewx_num($current['temperature_2m'] ?? null);
+    $windDegrees = vayuma_livewx_num($current['wind_direction_10m'] ?? null);
+    $windCompass = null;
+    if ($windDegrees !== null) {
+        $compassPoints = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+        $windCompass = $compassPoints[(int)round($windDegrees / 22.5) % 16];
+    }
     // A live card without a temperature is not a live card: fail honestly.
     if ($temp === null && $code === null) return null;
     return [
         'temp' => $temp,
+        'feels_like' => vayuma_livewx_num($current['apparent_temperature'] ?? null),
+        'dew_point' => vayuma_livewx_num($current['dew_point_2m'] ?? null),
         'humidity' => vayuma_livewx_num($current['relative_humidity_2m'] ?? null),
         'precip' => vayuma_livewx_num($current['precipitation'] ?? null),
         'code' => $code,
         'wind' => vayuma_livewx_num($current['wind_speed_10m'] ?? null),
-        'observed_at' => is_string($current['time'] ?? null) ? (string)$current['time'] : null,
+        'wind_compass' => $windCompass,
+        'soil_moisture' => $soilMoisture,
+        'observed_at' => $currentTime !== '' ? $currentTime : null,
         'timezone' => is_string($data['timezone'] ?? null) && $data['timezone'] !== '' ? (string)$data['timezone'] : 'Africa/Nairobi',
         'daily' => $days,
         'hourly' => $hourlyRows,

@@ -1,7 +1,6 @@
-// 4-Zone Farmer Dashboard (spec): Overview order is Top bar -> Zone 1
-// greeting/weather -> Zone 2 cash grid -> Zone 3 Today's Focus -> Zone 4
-// Active Farm Progress -> dock. No duplicate checklists, no contradictory
-// forecast boxes, KES only, centre + opens the 4-action Log sheet.
+// Farmer dashboard spec: responsive 12-column layout, Kenyan farm setup,
+// live weather, cashbook, daily plan, active farm progress, monthly calendar,
+// contextual intelligence and icon-complete mobile dock.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,15 +22,19 @@ test('order: header -> weather bar -> cash grid -> focus -> crop progress', () =
     `zone order header=${header} wx=${wx} cash=${cash} focus=${focus} crop=${crop}`);
 });
 
-test('Zone 1: two-line greeting, farm badge, single emerald weather bar', () => {
+test('Weather and farm location use the scoped VAYUMA forest-glass skin', () => {
   const php = dash();
-  const css = read('assets/css/four-zone-overview.css');
+  const css = read('assets/css/farmer-dashboard-redesign.css');
   assert.ok(php.includes('fd-greet-2line'), 'two-line greeting');
   assert.ok(php.includes('fd-farm-badge'), 'farm badge');
   assert.ok(php.includes('fd_zone_verified'), 'verified badge key');
   assert.ok(php.includes('fd_zone_wx_hold') && php.includes('fd_zone_wx_go'), 'spray verdict keys');
   assert.ok(css.includes('.fd-zone-wx'), 'weather bar styles');
-  assert.ok(css.includes('linear-gradient(135deg, #10B981, #16A34A)'), 'solid emerald bar');
+  assert.ok(css.includes('--fd-bg-deep: #09150E'), 'spec forest canvas');
+  assert.ok(css.includes('--fd-emerald: #10B981'), 'spec emerald accent');
+  assert.ok(css.includes('blur(18px) saturate(140%)'), 'glass surfaces');
+  assert.ok(php.includes('fdZoneFeelsLikeText') && php.includes('fdZoneDewPointText'), 'feels-like and dew point');
+  assert.ok(php.includes('fd_weather_soil_note'), 'soil estimate is qualified');
   assert.doesNotMatch(php, /No forecast/i, 'no contradictory forecast box');
 });
 
@@ -48,18 +51,22 @@ test('Zone 2: three honest KES cards with real expense detail', () => {
   assert.doesNotMatch(lib, /'KSh '/, 'no KSh mixing in dashboard lib');
 });
 
-test("Zone 3: Today's Focus with week strip, task row and Ask AI", () => {
+test("Today's Focus includes an interactive daily plan and the new month calendar", () => {
   const php = dash();
-  const css = read('assets/css/four-zone-overview.css');
+  const css = read('assets/css/farmer-dashboard-redesign.css');
   const js = read('frontend/js/ai-chat.js');
   assert.ok(php.includes('fd-zone-today_focus') || php.includes('fd_zone_today_focus'), 'focus title key');
-  assert.ok(php.includes('fd-zone-week'), 'week strip');
-  assert.ok(php.includes('is-today'), 'active day highlight');
+  assert.ok(!php.includes('fd-zone-week'), 'monthly calendar replaces the week strip');
+  assert.ok(php.includes('fdCalendarCells') && php.includes('fd-calendar__grid'), 'real month grid');
+  assert.ok(php.includes('data-fd-calendar-data'), 'calendar maps actual scheduled activities');
+  assert.ok(php.includes('vayuma_daily_plan_render($dpState'), 'daily plan is rendered');
+  assert.ok(php.includes('dashboard_expanded') && php.includes('fdFarmConfigured'), 'plan appears after setup is complete');
   assert.ok(php.includes('fd-zone-task'), 'task row');
   assert.ok(php.includes('data-ai-open'), 'Ask AI trigger');
   assert.ok(php.includes('data-ai-prompt'), 'Ask AI prompt prefill');
-  assert.ok(css.includes('.fd-zone-task__box'), 'task checkbox styles');
-  assert.ok(css.includes('width: 20px; height: 20px'), '18-20px checkbox');
+  assert.ok(css.includes('.fd-calendar__day'), 'calendar cells are styled and keyboard focusable');
+  assert.ok(read('assets/js/farmer-focus.js').includes('ArrowDown'), 'calendar supports arrow-key navigation');
+  assert.ok(read('assets/js/daily-plan.js').includes('data-plan-default-expanded'), 'daily checklist expands on first dashboard visit');
   assert.ok(js.includes('[data-ai-open]'), 'ai-chat opens on data-ai-open');
 });
 

@@ -187,9 +187,11 @@ test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes('assets/css/farmer-dashboard.css?v=17'));
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=4'));
-  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=7'));
-  assert.ok(php.includes('assets/js/farmer-focus.js?v=3'));
-  assert.doesNotMatch(php, /assets\/css\/(daily-plan|today-hub)\.css|assets\/js\/(today-hub|daily-plan|farm-intelligence)\.js/);
+  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=8'));
+  assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));
+  assert.ok(php.includes('assets/css/daily-plan.css?v=2'));
+  assert.ok(php.includes('assets/js/daily-plan.js?v=2'));
+  assert.doesNotMatch(php, /assets\/css\/today-hub\.css|assets\/js\/(today-hub|farm-intelligence)\.js/);
   assert.ok(php.includes('frontend/css/farm-workspace.css?v=5'));
   assert.ok(!php.includes('frontend/css/elevate.css'), 'legacy elevate layer stays off the rebuilt overview');
   assert.ok(!php.includes('farmer-dashboard.css?v=4'));
