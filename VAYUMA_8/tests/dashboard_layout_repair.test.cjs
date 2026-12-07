@@ -71,8 +71,8 @@ test('main content pane keeps padded, shrink-safe gutters', () => {
   assert.match(shell, /\.va-dash-layout > \.va-dash-main, \.va-simple-dashboard-grid > \.va-main--content \{\s*min-width:0; width:auto; margin:0; padding:var\(--va-space-6\);/s);
   assert.match(shell, /padding:16px max\(16px,env\(safe-area-inset-right\)\) max\(16px,env\(safe-area-inset-bottom\)\) max\(16px,env\(safe-area-inset-left\)\)/);
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('<main class="va-page-main fd-bento-page" id="va-main-content">'));
-  assert.ok(php.includes('<div class="va-main--content fd-dash"'));
+  assert.match(php, /<main class="va-page-main fd-bento-page(?: fd-overview-page)?" id="va-main-content">/);
+  assert.match(php, /<div class="va-main--content fd-dash(?: fd-overview)?"/);
 });
 
 // ---------- §2: responsive grids ----------
@@ -187,11 +187,11 @@ test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes('assets/css/farmer-dashboard.css?v=17'));
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=4'));
-  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=5'));
+  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=6'));
   assert.ok(php.includes('assets/js/farmer-focus.js?v=3'));
   assert.doesNotMatch(php, /assets\/css\/(daily-plan|today-hub)\.css|assets\/js\/(today-hub|daily-plan|farm-intelligence)\.js/);
-  assert.ok(php.includes('frontend/css/farm-workspace.css?v=4'));
-  assert.ok(php.includes('frontend/css/elevate.css?v=3'));
+  assert.ok(php.includes('frontend/css/farm-workspace.css?v=5'));
+  assert.ok(!php.includes('frontend/css/elevate.css'), 'legacy elevate layer stays off the rebuilt overview');
   assert.ok(!php.includes('farmer-dashboard.css?v=4'));
   const shell = read('includes/ui_simple.php');
   assert.ok(shell.includes('frontend/css/mobile-app.css?v=4'));

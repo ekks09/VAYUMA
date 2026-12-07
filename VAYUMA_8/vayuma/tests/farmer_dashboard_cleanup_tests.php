@@ -102,22 +102,22 @@ check('real variance in fallback days is shown as separate rows', str_contains($
 echo "Farm Setup Progress\n";
 $maize = ['id' => 11, 'crop_name' => 'Maize', 'crop_category' => 'crop', 'is_primary' => 1, 'planting_date' => null];
 $cows = ['id' => 12, 'crop_name' => 'Dairy cows', 'crop_category' => 'livestock', 'is_primary' => 0, 'planting_date' => null];
-$setup = vayuma_fd_setup_state(['location' => true, 'crops' => [$maize, $cows], 'farm_id' => 3], 'en');
-check('setup card counts 2/4 for a missing planting date and season target', $setup['done'] === 2 && $setup['total'] === 4 && $setup['open']);
-check('planting + target scope to the main enterprise', $setup['active']['key'] === 'planting' && vayuma_fd_setup_skip_keys($setup) === ['planting', 'target']);
+$setup = vayuma_fd_setup_state(['location' => true, 'crops' => [$maize, $cows], 'farm_id' => 3, 'payout' => false], 'en');
+check('setup card counts 2/4 for a missing planting date and payout details', $setup['done'] === 2 && $setup['total'] === 4 && $setup['open']);
+check('setup activates planting before payout', $setup['active']['key'] === 'planting' && vayuma_fd_setup_skip_keys($setup) === ['planting', 'payout']);
 check('livestock never needs a planting date', count($setup['missing_planting']) === 1 && $setup['missing_planting'][0]['id'] === 11);
 check('primary CTA is "Manage crops & enterprises"', $setup['primary']['label'] === 'Manage crops & enterprises' && $setup['primary']['href'] === 'crops_enterprises.php?farm_id=3');
 check('crop-family steps carry no secondary CTA', $setup['secondary'] === null);
 $setupHtml = vayuma_fd_render_setup($setup, 'en');
-check('setup card renders once with its count', substr_count($setupHtml, 'data-fd-setup') === 1 && str_contains($setupHtml, '2/4') && str_contains($setupHtml, 'Farm Setup Progress'));
+check('setup strip renders once with its count', substr_count($setupHtml, 'id="fd-setup"') === 1 && str_contains($setupHtml, '2/4') && str_contains($setupHtml, '50%') && str_contains($setupHtml, 'Farm Setup Progress'));
 check('setup card links are real routes', fd_links_real($setupHtml, $appRoot));
 check('setup card in Kiswahili', str_contains(vayuma_fd_render_setup($setup, 'sw'), vayuma_fd_h(vayuma_fd_tr('fd_setup_title', 'sw'))) && vayuma_fd_tr('fd_setup_title', 'sw') !== 'Farm Setup Progress');
-check('open setup steps are skipped by the next-step engine', vayuma_fd_setup_skip_keys($setup) === ['planting', 'target']);
-$doneFix = vayuma_fd_setup_state(['location' => true, 'crops' => [array_merge($maize, ['planting_date' => '2026-10-01', 'target_yield' => '25', 'target_yield_unit' => 'bags'])], 'farm_id' => 3], 'en');
+check('open setup steps are skipped by the next-step engine', vayuma_fd_setup_skip_keys($setup) === ['planting', 'payout']);
+$doneFix = vayuma_fd_setup_state(['location' => true, 'crops' => [array_merge($maize, ['planting_date' => '2026-10-01', 'target_yield' => '25', 'target_yield_unit' => 'bags'])], 'farm_id' => 3, 'payout' => true], 'en');
 check('a finished setup renders nothing', !$doneFix['open'] && vayuma_fd_render_setup($doneFix, 'en') === '' && vayuma_fd_setup_skip_keys($doneFix) === []);
 $unknown = vayuma_fd_setup_state(['location' => null, 'crops' => [$maize], 'farm_id' => 3], 'en');
-check('unknown states are left out instead of guessed', $unknown['total'] === 3);
-$loc = vayuma_fd_setup_state(['location' => false, 'crops' => [$maize], 'farm_id' => 3], 'en');
+check('unknown states are left out instead of guessed', $unknown['total'] === 2 && array_column($unknown['steps'], 'key') === ['crop', 'planting']);
+$loc = vayuma_fd_setup_state(['location' => false, 'crops' => [$maize], 'farm_id' => 3, 'payout' => false], 'en');
 check('the active step drives the primary CTA when it is not a crop step', $loc['active']['key'] === 'location' && $loc['primary']['href'] === 'farm_edit.php?id=3#location'
     && $loc['secondary']['href'] === 'crops_enterprises.php?farm_id=3');
 check('dashboard shows the setup card instead of the old repeated nudges',
@@ -210,7 +210,7 @@ check('farm card renders once with the four spec cells', substr_count($farmHtml,
     && str_contains($farmHtml, '>Location<') && str_contains($farmHtml, '>Size<') && str_contains($farmHtml, '>Tenure<') && str_contains($farmHtml, '>Enterprises<'));
 check('farm card escapes the farm name and lets it wrap', str_contains($farmHtml, '&lt;b&gt;') && !str_contains($farmHtml, '<b>') && str_contains($farmHtml, 'class="fd-wrap"'));
 check('farm card title/action row: shrinking text, fixed action', str_contains($farmHtml, 'class="fd-row fd-farm__head"') && str_contains($farmHtml, 'class="fd-row__text"')
-    && str_contains($farmHtml, 'class="fd-row__action fd-card__more" href="farm.php?id=3"'));
+    && str_contains($farmHtml, 'class="fd-row__action fd-card__more va-btn va-btn--primary va-btn--sm" href="farm.php?id=3"'));
 check('farm card values are real: size, manual location, tenure, enterprises', str_contains($farmHtml, '2.5 acres') && str_contains($farmHtml, 'manual entry')
     && str_contains($farmHtml, 'Family land') && str_contains($farmHtml, '4 recorded') && str_contains($farmHtml, 'Main: Maize'));
 check('farm card links are real routes', fd_links_real($farmHtml, $appRoot));
@@ -225,12 +225,12 @@ check('NULL and zero dates render as an em dash', vayuma_fd_date_display(null) =
 $tlZero = vayuma_fd_timeline(['activities' => [['id' => 70, 'title' => 'Zero', 'scheduled_date' => '0000-00-00', 'effective_status' => 'overdue'],
     ['id' => 71, 'title' => 'Null', 'scheduled_date' => null, 'effective_status' => 'due_today']], 'today' => '2026-11-30'], 'en');
 check('zero / NULL scheduled dates never reach the timeline', $tlZero['count'] === 0 && $tlZero['overdue'] === []);
-$three = vayuma_fd_setup_state(['location' => true, 'crops' => [array_merge($maize, ['planting_date' => '2026-10-01'])], 'farm_id' => 3], 'en');
+$three = vayuma_fd_setup_state(['location' => true, 'crops' => [array_merge($maize, ['planting_date' => '2026-10-01'])], 'farm_id' => 3, 'payout' => false], 'en');
 $threeHtml = vayuma_fd_render_setup($three, 'en');
-check('progress header shows "3 of 4 steps complete" and 75%', str_contains($threeHtml, '3 of 4 steps complete') && str_contains($threeHtml, '>75%<') && str_contains($threeHtml, '3/4'));
-check('progress header uses the wrapping meta row', str_contains($threeHtml, 'class="fd-progress__meta"') && str_contains($threeHtml, 'class="fd-progress__pct tnum"')
-    && str_contains($threeHtml, 'class="fd-row fd-card__head"') && str_contains($threeHtml, 'fd-setup__label fd-wrap'));
-check('progress header in Kiswahili', str_contains(vayuma_fd_render_setup($three, 'sw'), '3 kati ya 4 zimekamilika'));
+check('setup strip shows "3 of 4 steps complete" and 75%', str_contains($threeHtml, '3 of 4 steps complete') && str_contains($threeHtml, '3/4 · 75%') && str_contains($threeHtml, 'aria-valuenow="3"'));
+check('setup strip exposes four segments and one next action', substr_count($threeHtml, '<span class="fd-setup__seg') === 4 && substr_count($threeHtml, ' is-done"') === 3
+    && str_contains($threeHtml, 'class="fd-setup__segs" role="progressbar"') && str_contains($threeHtml, 'data-fd-primary') && str_contains($threeHtml, 'Next step:'));
+check('setup strip in Kiswahili', str_contains(vayuma_fd_render_setup($three, 'sw'), '3 kati ya 4 zimekamilika'));
 
 $dash = $src('farmer_dashboard.php');
 $fwCss = $src('frontend/css/farm-workspace.css');
@@ -255,21 +255,19 @@ check('two-column workspace only when the content pane is wide', str_contains($f
     && str_contains($fdCss, 'grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr)'));
 
 $pos = static fn(string $needle): int => ($p = strpos($dash, $needle)) === false ? -1 : $p;
-$order = [$pos('</header>'), $pos('render_subscription_banner('), $pos('echo vayuma_ns_render('), $pos('id="dash-farms"'),
-    $pos('vayuma_fd_timeline(['), $pos('vayuma_td_render_hub('), $pos('id="dash-calendar"'),
-    $pos('id="dash-actions"'), $pos('vayuma_fd_render_quick_bar('), $pos('vayuma_fd_render_enterprises_bento('),
-    $pos('id="dash-objectives"'), $pos('vayuma_fd_render_farm($selectedFarm'), $pos('Marketplace (real produce_listings'),
-    $pos('vayuma_fd_render_market_empty('), $pos('vayuma_fd_render_cashflow('), $pos('id="dash-activity"'),
-    $pos('vayuma_fd_render_setup($fdSetup')];
+$order = [$pos('</header>'), $pos('vayuma_fd_render_setup($fdSetup'), $pos('render_subscription_banner('), $pos('id="dash-farms"'),
+    $pos('<section class="fd-zone-wx'), $pos('<section class="fd-zone-cash"'), $pos('class="vy-bento-card fd-zone-focus"'),
+    $pos('id="dash-enterprises"'), $pos('vayuma_quick_drawers_render(')];
 $sorted = $order; sort($sorted);
-check('section order: header, plan, guidance, row 1 (timeline, hub), row 2 (actions), row 3 (quick bar), row 4 (crops, objectives, snapshot), row 5 (market, cashflow), row 6 (log, setup)', !in_array(-1, $order, true) && $order === $sorted);
-check('farm snapshot and setup progress render once each, never paired', substr_count($dash, 'vayuma_fd_render_farm($selectedFarm') === 1 && substr_count($dash, 'vayuma_fd_render_setup(') === 1 && !str_contains($dash, 'fd-farmpair'));
+check('section order: header, setup, subscription, weather, cash, focus, crop progress, drawers', !in_array(-1, $order, true) && $order === $sorted);
+check('setup strip renders once and the legacy farm snapshot is gone', substr_count($dash, 'vayuma_fd_render_setup(') === 1 && substr_count($dash, 'id="dash-farms"') === 1
+    && !str_contains($dash, 'vayuma_fd_render_farm($selectedFarm') && !str_contains($dash, 'fd-farmpair'));
 $aiFirst = strpos($dash, '<?= $fdAiHtml ?>');
 $aiLast = strrpos($dash, '<?= $fdAiHtml ?>');
 check('AI status cards cover the pre-workspace states; the workspace uses the single floating launcher', substr_count($dash, 'vayuma_fd_render_ai(') === 1 && substr_count($dash, '<?= $fdAiHtml ?>') === 2
     && $aiFirst !== false && $aiLast < $pos('id="dash-farms"')
     && str_contains($dash, '$hideRecsFab = true;') && str_contains($dash, "require __DIR__ . '/includes/recommendations_drawer.php';"));
-check('dashboard dates go through the zero-date guard', str_contains($dash, "vayuma_fd_date_display(\$a['created_at'] ?? null") && str_contains($dash, "vayuma_fd_valid_date(\$c['planting_date'] ?? null)")
+check('dashboard crop dates go through the zero-date guard', str_contains($dash, "vayuma_fd_valid_date(\$c['planting_date'] ?? null)")
     && !str_contains($dash, "date('j M Y', strtotime("));
 
 // 2.3 #1 — no setup_reminder written by loading the dashboard (header bell or its poll)
@@ -316,7 +314,8 @@ $dash = $src('farmer_dashboard.php');
 check('removed duplicates stay removed',
     !str_contains($dash, 'Weather for planning') && !str_contains($dash, 'm-weather--v2') && !str_contains($dash, 'vayuma_aic_render(')
     && !str_contains($dash, 'id="dash-weather"') && !str_contains($dash, 'navigator.geolocation') && !str_contains($dash, 'Support when enabled'));
-check('one Weather & Spray Advisory block', substr_count($dash, 'vayuma_td_render_hub(') === 1 && vayuma_td_tr('td_wx_title', 'en') === 'Weather & Spray Advisory');
+check('one farm-weather block with one spray advisory', substr_count($dash, '<section class="fd-zone-wx') === 1 && substr_count($dash, 'fd-zone-wx__advice-label') === 1
+    && !str_contains($dash, 'vayuma_td_render_hub(') && vayuma_fd_tr('fd_weather_spray', 'en') === 'Spray advisory');
 check('no "live + 7 days" claim left in the app strings',
     stripos($src('includes/lang_ai_prefs.php') . $src('includes/lang_today.php') . $src('includes/lang_dashboard.php'), 'live + 7') === false);
 check('every dashboard card fails safely', substr_count($dash, 'catch (Throwable $e)') >= 8);
