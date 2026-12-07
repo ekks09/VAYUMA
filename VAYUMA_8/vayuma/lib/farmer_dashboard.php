@@ -208,8 +208,8 @@ function vayuma_fd_sell_crop_id(array $crops): int
  *   crops (array of farm_crops rows for the selected farm),
  *   farm_id (int).
  * The pipeline's four prerequisites — farm location, main enterprise,
- * planting date, season target — scoped to the main enterprise. At 4/4 the
- * card closes completely. Returns ['steps', 'done', 'total', 'open',
+ * planting/herd date, and M-Pesa payout details. At 4/4 the card closes
+ * completely. Returns ['steps', 'done', 'total', 'open',
  * 'active', 'primary', 'secondary', 'missing_planting' (crop rows)]. A step
  * whose state is unknown is left out, so the card never claims progress it
  * cannot verify.
