@@ -51,7 +51,12 @@ function vayuma_plan_html(mysqli $conn, int $userId, int $farmId): string
     $state = vayuma_daily_plan_ensure($conn, $userId, $farmId);
     if (!$state['ok']) return '';
     $ai = vayuma_dp_ai_available() && vayuma_dp_has_consent($conn, $userId);
-    return vayuma_daily_plan_render($state, ['csrf' => (string)($_SESSION['vayuma_csrf_token'] ?? ''), 'ai' => $ai, 'fragment' => true]);
+    return vayuma_daily_plan_render($state, [
+        'csrf' => (string)($_SESSION['vayuma_csrf_token'] ?? ''),
+        'ai' => $ai,
+        'fragment' => true,
+        'crops' => vayuma_farm_crops($conn, $farmId),
+    ]);
 }
 
 try {

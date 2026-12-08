@@ -378,7 +378,7 @@ function vayuma_daily_plan_ensure(mysqli $conn, int $userId, int $farmId, array 
 function vayuma_daily_plan_items(mysqli $conn, int $userId, int $planId): array
 {
     try {
-        $stmt = $conn->prepare('SELECT i.id, i.item_key, i.source, i.msg_key, i.msg_args, i.title, i.detail, i.activity_id, i.sort_order, i.done_at, a.status AS activity_status, a.scheduled_date AS activity_date
+        $stmt = $conn->prepare('SELECT i.id, i.item_key, i.source, i.msg_key, i.msg_args, i.title, i.detail, i.activity_id, i.sort_order, i.done_at, a.status AS activity_status, a.scheduled_date AS activity_date, a.crop_id AS activity_crop_id
             FROM farm_daily_plan_items i LEFT JOIN farm_calendar_activities a ON a.id=i.activity_id AND a.user_id=i.user_id
             WHERE i.plan_id=? AND i.user_id=? AND i.removed_at IS NULL ORDER BY i.sort_order ASC, i.id ASC LIMIT 40');
         if (!$stmt) return [];
@@ -813,6 +813,21 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     // Legacy "set planting date" rows saved before the dashboard took over
     // that prompt are hidden, so it is never shown twice.
     $items = array_values(array_filter((array)$state['items'], static fn($item) => (string)($item['msg_key'] ?? '') !== 'dp_crop_nodate'));
+    $resolveCropId = static function (array $item) use ($options): int {
+        $cropId = (int)($item['activity_crop_id'] ?? 0);
+        if ($cropId < 1 && preg_match('/^(?:crop|ls):(\d+)/', (string)($item['item_key'] ?? ''), $match)) {
+            $cropId = (int)$match[1];
+        }
+        if ($cropId > 0 || (string)($item['source'] ?? '') !== 'ai') return $cropId;
+        $search = trim((string)($item['title'] ?? '') . ' ' . (string)($item['detail'] ?? ''));
+        foreach ((array)($options['crops'] ?? []) as $crop) {
+            if (!is_array($crop)) continue;
+            $name = trim((string)($crop['crop_name'] ?? ''));
+            $id = (int)($crop['id'] ?? 0);
+            if ($id > 0 && $name !== '' && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($name, '/') . '(?![\p{L}\p{N}])/iu', $search)) return $id;
+        }
+        return 0;
+    };
     $total = count($items);
     $done = $total - vayuma_dp_open_count($items);
     $pct = $total > 0 ? (int)round($done / $total * 100) : 0;
@@ -827,6 +842,7 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
         . ' data-ai-auto="' . ($autoAi && empty($options['fragment']) ? '1' : '0') . '"'
         . ' data-msg-fail="' . $h(vayuma_dp_tr('plan_saved_offline')) . '"'
         . ' data-msg-refreshing="' . $h(vayuma_dp_tr('plan_refreshing')) . '"'
+        . ' data-msg-filter-empty="' . $h(vayuma_dp_tr('plan_filter_empty')) . '"'
         . ' data-msg-done-all="' . $h(vayuma_dp_tr('plan_done_all')) . '"'
         . ' data-msg-progress="' . $h(vayuma_dp_tr('plan_progress')) . '"'
         . ' data-plan-default-expanded="' . ($dashboardExpanded ? '1' : '0') . '"';
@@ -853,6 +869,29 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
         . '<span class="vy-plan__toggle-badge tnum" data-plan-open-count>' . $h($planOpen) . '</span>'
         . '<span class="vy-plan__toggle-title">' . $h($firstOpenTitle) . '</span>' . $chevron . '</button>';
     $html .= '<div class="vy-plan__body-wrap" id="vy-plan-body" data-plan-body' . ($dashboardExpanded ? '' : ' hidden') . '>';
+    $cropFilterCounts = [];
+    foreach ($items as $filterItem) {
+        $filterCropId = $resolveCropId($filterItem);
+        if ($filterCropId > 0) $cropFilterCounts[$filterCropId] = ($cropFilterCounts[$filterCropId] ?? 0) + 1;
+    }
+    $filterCrops = [];
+    foreach ((array)($options['crops'] ?? []) as $filterCrop) {
+        if (!is_array($filterCrop)) continue;
+        $filterCropId = (int)($filterCrop['id'] ?? 0);
+        $filterCropName = trim((string)($filterCrop['crop_name'] ?? ''));
+        if ($filterCropId > 0 && $filterCropName !== '') {
+            $filterCrops[$filterCropId] = $filterCropName;
+        }
+    }
+    if ($filterCrops) {
+        $html .= '<div class="vy-plan__filters" role="group" aria-label="' . $h(vayuma_dp_tr('plan_filter_label')) . '">'
+            . '<button type="button" class="vy-plan__filter is-active" data-plan-filter="all" aria-pressed="true">' . $h(vayuma_dp_tr('plan_filter_all')) . '<span>' . $total . '</span></button>';
+        foreach ($filterCrops as $filterCropId => $filterCropName) {
+            $html .= '<button type="button" class="vy-plan__filter" data-plan-filter="' . (int)$filterCropId . '" data-label="' . $h($filterCropName) . '" aria-pressed="false">'
+                . $h($filterCropName) . '<span>' . (int)($cropFilterCounts[$filterCropId] ?? 0) . '</span></button>';
+        }
+        $html .= '</div><p class="vy-plan__filter-note" data-plan-filter-note hidden></p>';
+    }
     $siblingOpen = max(0, (int)($options['sibling_open'] ?? 0));
     if ($siblingOpen > 0 && ($total - $done) === 0) {
         $html .= '<p class="vy-plan__sibling"><a href="#vy-intel">' . $h(vayuma_dp_tr('plan_sibling_open', null, $siblingOpen)) . '</a></p>';
@@ -874,7 +913,8 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
             // Per-row disclosure: badge + 1-line title + chevron; the
             // instruction, link and Mark Done reveal on expand.
             $boxId = 'vy-plan-detail-' . $id . '-' . $rowIdx;
-            $html .= '<li class="vy-plan__item' . ($isDone ? ' is-done' : '') . '" data-item="' . $id . '">';
+            $cropId = $resolveCropId($item);
+            $html .= '<li class="vy-plan__item' . ($isDone ? ' is-done' : '') . '" data-item="' . $id . '" data-crop-id="' . $cropId . '">';
             $html .= '<button type="button" class="vy-plan__check" data-plan-toggle aria-pressed="' . ($isDone ? 'true' : 'false') . '" aria-label="' . $h($title) . '">' . $check . '</button>';
             $html .= '<div class="vy-plan__rowmain">';
             // AI-suggested tasks carry no badge: the gold "AI suggested"

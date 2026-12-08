@@ -1130,8 +1130,20 @@ html body .fd-overview #vy-plan.vy-plan {
   border-radius: 16px;
   box-shadow: none;
 }
+html body .fd-overview #vy-plan .vy-plan__head h3 { font-size: 1rem; letter-spacing: -.025em; }
+html body .fd-overview #vy-plan .vy-plan__progress { gap: 11px; }
+html body .fd-overview #vy-plan .vy-plan__bar { height: 8px; background: rgba(255, 255, 255, .08); }
+html body .fd-overview #vy-plan .vy-plan__bar span { background: linear-gradient(90deg, #059669, #6EE7B7); box-shadow: 0 0 14px rgba(16, 185, 129, .32); }
+html body .fd-overview #vy-plan .vy-plan__count { color: #A7F3D0; font-size: .75rem; font-weight: 800; }
+html body .fd-overview #vy-plan .vy-plan__filter { border-color: rgba(255, 255, 255, .12); background: rgba(16, 36, 24, .76); }
+html body .fd-overview #vy-plan .vy-plan__filter.is-active { border-color: rgba(16, 185, 129, .5); background: rgba(16, 185, 129, .18); color: #A7F3D0; }
+html body .fd-overview #vy-plan .vy-plan__item { gap: 10px; padding: 9px 9px 9px 10px; background: linear-gradient(110deg, rgba(16, 36, 24, .78), rgba(7, 20, 13, .7)); border-color: rgba(255, 255, 255, .1); }
+html body .fd-overview #vy-plan .vy-plan__item:focus-within { border-color: rgba(110, 231, 183, .42); }
+html body .fd-overview #vy-plan .vy-plan__badge { border: 1px solid rgba(110, 231, 183, .14); }
+html body .fd-overview #vy-plan .vy-plan__badge.is-wx { border-color: rgba(96, 165, 250, .2); }
+html body .fd-overview #vy-plan .vy-plan__add { padding-top: 2px; }
+html body .fd-overview #vy-plan .vy-plan__add button[type="submit"] { box-shadow: 0 7px 20px rgba(16, 185, 129, .2); }
 html body .fd-overview #vy-plan .vy-plan__toggle,
-html body .fd-overview #vy-plan .vy-plan__item,
 html body .fd-overview #vy-plan .vy-plan__add input { background: rgba(16, 36, 24, .7); border-color: rgba(255, 255, 255, .11); }
 html body .fd-overview #vy-plan .vy-plan__count { color: var(--fd-text-secondary); }
 html body .fd-overview #vy-plan .vy-plan__detail { margin: 3px 0; color: var(--fd-text-secondary); }

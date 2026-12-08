@@ -47,6 +47,32 @@
 #vy-plan .vy-plan__status { margin: 0; min-height: 0; font-size: 0.8125rem; color: var(--accent-gold); }
 #vy-plan .vy-plan__status:empty { display: none; }
 
+#vy-plan .vy-plan__filters {
+  display: flex; align-items: center; gap: 7px; min-width: 0; margin: 1px 0 2px;
+  overflow-x: auto; padding: 2px 1px 6px; scrollbar-width: thin;
+  scrollbar-color: rgba(110, 231, 183, .35) transparent;
+  overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+}
+#vy-plan .vy-plan__filter {
+  display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto;
+  min-height: 38px; max-width: 220px; padding: 0 12px;
+  border: 1px solid var(--edge); border-radius: var(--radius-pill);
+  background: var(--bg-surface-elevated); color: var(--text-secondary);
+  font: inherit; font-size: .75rem; font-weight: 750; cursor: pointer;
+  transition: border-color var(--dur-tap) ease, background var(--dur-tap) ease, color var(--dur-tap) ease;
+}
+#vy-plan .vy-plan__filter > span {
+  display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: var(--radius-pill); background: rgba(255, 255, 255, .08);
+  color: inherit; font-size: .625rem; font-weight: 850; font-variant-numeric: tabular-nums;
+}
+#vy-plan .vy-plan__filter:hover { border-color: rgba(110, 231, 183, .45); color: var(--text-primary); }
+#vy-plan .vy-plan__filter.is-active { border-color: rgba(16, 185, 129, .54); background: rgba(16, 185, 129, .16); color: #A7F3D0; }
+#vy-plan .vy-plan__filter.is-active > span { background: rgba(16, 185, 129, .24); }
+#vy-plan .vy-plan__filter:focus-visible { outline: 2px solid var(--accent-emerald); outline-offset: 2px; }
+#vy-plan .vy-plan__filter-note { margin: 0; padding: 10px 12px; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--bg-surface-sunken); color: var(--text-secondary); font-size: .75rem; line-height: 1.45; }
+#vy-plan .vy-plan__filter-note[hidden] { display: none; }
+
 /* Collapsed summary: open-count badge + first-open title (1 line) + expand.
    The list hides until the member expands it (aria-expanded on the button,
    hidden on the body); the choice persists per farm for the session. */
@@ -93,6 +119,7 @@
   border: 1px solid var(--edge);
   transition: opacity var(--dur-reveal) ease, transform var(--dur-reveal) var(--ease-spring);
 }
+#vy-plan .vy-plan__item[hidden] { display: none !important; }
 #vy-plan .vy-plan__item.is-leaving { opacity: 0; transform: translateX(16px); }
 #vy-plan .vy-plan__item.is-saving .vy-plan__check { opacity: 0.6; }
 

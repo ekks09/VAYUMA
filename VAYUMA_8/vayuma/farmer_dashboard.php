@@ -881,10 +881,10 @@ unset($_SESSION['livestock_flash']);
 
     <div class="va-main--content fd-dash fd-overview">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=5">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=18">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=4">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=11">
-      <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=13">
+      <link rel="stylesheet" href="assets/css/daily-plan.css?v=4">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
         <div class="vy-toast-banner fd-overview-notice va-mb-4" role="status" aria-label="Welcome">
@@ -1165,6 +1165,7 @@ unset($_SESSION['livestock_flash']);
                       'csrf' => (string)($_SESSION['vayuma_csrf_token'] ?? ''),
                       'ai' => $fdAiOn,
                       'dashboard_expanded' => true,
+                      'crops' => $crops,
                       'sibling_open' => count(array_filter($intelTodos, static fn(array $todo): bool => ($todo['status'] ?? 'pending') !== 'completed')),
                   ]) ?>
                 </div>
@@ -1408,7 +1409,7 @@ unset($_SESSION['livestock_flash']);
           }
           ?>
           <script src="assets/js/quick-drawers.js?v=3" defer></script>
-          <script src="assets/js/daily-plan.js?v=2" defer></script>
+          <script src="assets/js/daily-plan.js?v=4" defer></script>
         </div>
       <?php endif; ?>
 

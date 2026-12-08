@@ -48,7 +48,44 @@
       if (saved !== null) open = saved === '1';
     } catch (e) { /* private mode */ }
     setExpanded(mod, open);
+    applyCropFilter(mod);
     return mod;
+  }
+
+  function filterKey(mod) { return 'vy-plan-crop-' + (mod.getAttribute('data-farm') || '0'); }
+  function applyCropFilter(mod, selected) {
+    var buttons = mod.querySelectorAll('[data-plan-filter]');
+    if (!buttons.length) return;
+    if (selected === undefined) {
+      try { selected = sessionStorage.getItem(filterKey(mod)) || 'all'; } catch (e) { selected = 'all'; }
+    }
+    var valid = false;
+    buttons.forEach(function (button) { if (button.getAttribute('data-plan-filter') === selected) valid = true; });
+    if (!valid) selected = 'all';
+    buttons.forEach(function (button) {
+      var active = button.getAttribute('data-plan-filter') === selected;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    var matchedCropTasks = 0;
+    mod.querySelectorAll('.vy-plan__item').forEach(function (item) {
+      var crop = item.getAttribute('data-crop-id') || '0';
+      var show = selected === 'all' || crop === '0' || crop === selected;
+      if (selected !== 'all' && crop === selected) matchedCropTasks++;
+      if (show) item.removeAttribute('hidden'); else item.setAttribute('hidden', '');
+    });
+    var note = mod.querySelector('[data-plan-filter-note]');
+    if (note) {
+      var activeButton = Array.prototype.find.call(buttons, function (button) { return button.getAttribute('data-plan-filter') === selected; });
+      if (selected !== 'all' && matchedCropTasks === 0 && activeButton) {
+        note.textContent = (mod.getAttribute('data-msg-filter-empty') || '').replace('%s', activeButton.getAttribute('data-label') || '');
+        note.removeAttribute('hidden');
+      } else {
+        note.setAttribute('hidden', '');
+        note.textContent = '';
+      }
+    }
+    try { sessionStorage.setItem(filterKey(mod), selected); } catch (e) { /* private mode */ }
   }
 
   function swap(mod, html, message) {
@@ -155,6 +192,11 @@
     if (e.target.closest('[data-plan-expand]')) {
       var exp = mod.querySelector('[data-plan-expand]');
       setExpanded(mod, exp ? exp.getAttribute('aria-expanded') !== 'true' : true);
+      return;
+    }
+    var cropFilter = e.target.closest('[data-plan-filter]');
+    if (cropFilter) {
+      applyCropFilter(mod, cropFilter.getAttribute('data-plan-filter') || 'all');
       return;
     }
     var li = e.target.closest('.vy-plan__item');
