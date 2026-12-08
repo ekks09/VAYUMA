@@ -188,7 +188,7 @@ try {
             }
         }
     }
-    if ($hasGps) $source = 'gps';
+    if ($hasGps && !$manualMode) $source = 'gps';
 
     $countyNameSave = $names['county'] !== '' ? $names['county'] : null;
     $subNameSave = $names['sub_county'] !== '' ? $names['sub_county'] : null;
@@ -214,6 +214,12 @@ try {
         syncFarmerDashboardState($conn, $userId, $farmId);
     } catch (Throwable $syncError) {
         error_log('VAYUMA dashboard sync skipped.');
+    }
+    try {
+        require_once __DIR__ . '/../app/Repositories/WeatherRepository.php';
+        (new \Vayuma\Repositories\WeatherRepository($conn))->expireCacheForRefresh($farmId, $userId);
+    } catch (Throwable $weatherCacheError) {
+        error_log('VAYUMA farm weather refresh queued for next dashboard visit.');
     }
     unset($_SESSION['farm_edit_errors'], $_SESSION['farm_edit_old']);
     header('Location: ../farm_edit.php?id=' . $farmId . '&saved=1#gpsCardSection');

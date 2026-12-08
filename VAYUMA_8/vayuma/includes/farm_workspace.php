@@ -154,9 +154,18 @@ function vayuma_farm_completeness(?array $farm, ?array $location, array $crops, 
     foreach ($crops as $c) { if ((int)($c['is_primary'] ?? 0) === 1) { $primary = $c; break; } }
     $identityDone = $farm !== null && trim((string)($farm['farm_name'] ?? '')) !== '';
     $sizeDone = $farm !== null && isset($farm['farm_size']) && $farm['farm_size'] !== null && (float)$farm['farm_size'] > 0;
-    $locationDone = $location !== null && (
-        (int)($location['county_id'] ?? 0) > 0 || trim((string)($location['county_name'] ?? '')) !== ''
-    );
+    $hasCounty = (int)($location['county_id'] ?? 0) > 0 || trim((string)($location['county_name'] ?? '')) !== '';
+    $lat = $location['latitude'] ?? null;
+    $lon = $location['longitude'] ?? null;
+    $hasGps = is_numeric($lat) && is_numeric($lon)
+        && (float)$lat >= -5.1 && (float)$lat <= 5.7
+        && (float)$lon >= 33.4 && (float)$lon <= 42.1;
+    if ($hasGps && function_exists('vayuma_kenya_coordinates_valid')) {
+        $hasGps = vayuma_kenya_coordinates_valid($lat, $lon);
+    }
+    // A valid farm pin is a recorded location even when the farmer has not
+    // finished selecting the county hierarchy; this also unlocks farm weather.
+    $locationDone = $location !== null && ($hasCounty || $hasGps);
     $primaryDone = $primary !== null && trim((string)($primary['crop_name'] ?? '')) !== '';
     $dateDone = $primaryDone && (
         !empty($primary['planting_date']) || !empty($primary['establishment_date'])

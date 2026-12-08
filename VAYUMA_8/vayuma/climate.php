@@ -3,6 +3,7 @@
 session_start();
 require_once __DIR__ . '/includes/role_routes.php';
 require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/csrf.php';
 
 if (
     !isset($_SESSION['user_id']) ||
@@ -40,6 +41,11 @@ $full_name = $_SESSION['full_name'] ?? 'Farmer';
 <link rel="stylesheet" href="frontend/css/pages.css">
 <style>
 .container { max-width:1100px; margin:auto; padding:16px; } .hero,.card,.advice,.forecast { background:#fff; border:1px solid #dfe9e1; border-radius:12px; padding:18px; margin:12px 0; } .climate-form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; } .climate-form input, #matches { padding:10px; min-height:44px; max-width:100%; } .climate-form button, #showForecast { min-height:44px; padding:10px 16px; cursor:pointer; } .climate-form p { width:100%; } .weather-grid,.lower-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:12px; } .forecast-day { padding:10px 0; border-bottom:1px solid #e5ebe6; } .status { padding:12px; overflow-wrap:anywhere; }
+.climate-save-place { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.climate-save-place[hidden] { display:none; }
+.climate-save-place button { min-height:44px; padding:10px 16px; border:0; border-radius:10px; background:#087D42; color:#fff; font:inherit; font-weight:750; cursor:pointer; }
+.climate-save-place button:disabled { opacity:.65; cursor:wait; }
+.climate-save-place span { color:#17663a; font-size:.9rem; }
 
 .va-dash-sidebar { width: 260px; background: var(--va-surface); border-right: 1px solid var(--va-border); position: fixed; left: 0; top: 0; bottom: 0; padding: var(--va-space-5); overflow-y: auto; z-index: 100; }
 .va-dash-sidebar--logo { padding: 0 var(--va-space-4) var(--va-space-6); }
@@ -134,11 +140,16 @@ $full_name = $_SESSION['full_name'] ?? 'Farmer';
         <form id="climateForm" class="climate-form">
             <label for="county">County (optional)</label><input id="county" list="kenya-counties" maxlength="80" placeholder="e.g. Nakuru"><datalist id="kenya-counties"><option value="Baringo"><option value="Bomet"><option value="Bungoma"><option value="Busia"><option value="Elgeyo-Marakwet"><option value="Embu"><option value="Garissa"><option value="Homa Bay"><option value="Isiolo"><option value="Kajiado"><option value="Kakamega"><option value="Kericho"><option value="Kiambu"><option value="Kilifi"><option value="Kirinyaga"><option value="Kisii"><option value="Kisumu"><option value="Kitui"><option value="Kwale"><option value="Laikipia"><option value="Lamu"><option value="Machakos"><option value="Makueni"><option value="Mandera"><option value="Meru"><option value="Migori"><option value="Mombasa"><option value="Muranga"><option value="Nairobi"><option value="Nakuru"><option value="Nandi"><option value="Narok"><option value="Nyamira"><option value="Nyandarua"><option value="Nyeri"><option value="Samburu"><option value="Siaya"><option value="Taita-Taveta"><option value="Tana River"><option value="Tharaka-Nithi"><option value="Trans Nzoia"><option value="Turkana"><option value="Uasin Gishu"><option value="Vihiga"><option value="Wajir"><option value="West Pokot"><option value="Marsabit"></datalist>
             <label for="location">Town or local area</label><input type="text" id="location" maxlength="80" placeholder="e.g. Naivasha" required>
+            <?= vayuma_csrf_field() ?>
             <button type="submit">Find location</button>
             <button type="button" id="useGps">Use phone GPS (optional)</button><label><input type="checkbox" id="keepForecast"> Keep this forecast in my session for optional assistant use</label>
             <p>GPS is requested only when you choose it; coordinates are sent to the weather service to obtain a forecast.</p>
         </form>
         <div id="matchArea" hidden><label for="matches">Confirm the matched place</label><select id="matches"></select><button type="button" id="showForecast">Get forecast</button></div>
+        <div class="climate-save-place" id="saveWeatherPlace" hidden>
+            <button type="button" id="saveWeatherPlaceButton">Save this location to My Weather</button>
+            <span id="saveWeatherPlaceStatus" role="status" aria-live="polite"></span>
+        </div>
 
     </div>
 
@@ -378,7 +389,7 @@ Choose a location to see general, unreviewed decision-support guidance.
      JAVASCRIPT
      ===================================================== -->
 
-<script src="frontend/js/climate-guidance.js?v=1" defer></script>
+<script src="frontend/js/climate-guidance.js?v=2" defer></script>
 
 
 <script src="assets/js/vayuma-language.js" defer></script>

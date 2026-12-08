@@ -300,7 +300,7 @@ $completeness = $selectedFarm ? vayuma_farm_completeness($selectedFarm, null, []
 if ($selectedFarm) {
     try {
         $verificationColumn = vayuma_schema_select($conn, 'farm_locations', '', 'verification_status', "''", 'verification_status');
-        $locStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, location_source, latitude, longitude, ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
+        $locStmt = $conn->prepare('SELECT farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, location_source, latitude, longitude, ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
         if ($locStmt) {
             $locStmt->bind_param('i', $farmId);
             $locStmt->execute();
@@ -515,7 +515,7 @@ if ($verificationStatus !== null) {
                   $fdSelLoc = null;
                   try {
                       $verificationColumn = vayuma_schema_select($conn, 'farm_locations', '', 'verification_status', "''", 'verification_status');
-                      $fdLocStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source, ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
+                      $fdLocStmt = $conn->prepare('SELECT farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source, ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
                       if ($fdLocStmt) {
                           $fdLocStmt->bind_param('i', $farmId);
                           $fdLocStmt->execute();

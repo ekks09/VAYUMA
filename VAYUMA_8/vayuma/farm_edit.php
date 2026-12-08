@@ -49,7 +49,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     <title>Edit Farm | VAYUMA TRIX</title>
     <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
     <link rel="stylesheet" href="frontend/css/components.css">
-    <link rel="stylesheet" href="frontend/css/farm-setup.css?v=2">
+    <link rel="stylesheet" href="frontend/css/farm-setup.css?v=3">
     <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
@@ -64,7 +64,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     </header>
 
     <?php if ($flash !== ''): ?><div class="fs-flash" role="alert"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
-    <?php if ($saved): ?><div class="fs-saved" role="status">Farm details and location saved successfully.</div><?php endif; ?>
+    <?php if ($saved): ?><div class="fs-saved" role="status">Farm details and location saved successfully. <a href="weather.php?farm=<?= (int)$farm['id'] ?>&amp;refresh=1">Check fresh farm weather</a></div><?php endif; ?>
 
     <section class="fs-card">
         <h1 class="fs-title">Edit “<?= htmlspecialchars((string)$farm['farm_name'], ENT_QUOTES, 'UTF-8') ?>”</h1>
@@ -112,7 +112,7 @@ $countiesStatic = vayuma_kenya_counties_static();
             </div>
 
             <h2 id="location" class="fs-section-title" style="margin-top:22px;">Location</h2>
-            <p class="fs-note">Verified farms get exact micro-climate weather and appear in county buyer matching. Verification unlocks when you pin the farm GPS and choose county, sub-county and ward from the official list — or when a ward extension officer verifies your title, lease or co-operative ID.</p>
+            <p class="fs-note">Farm setup is complete when you pin the farm GPS and choose county, sub-county and ward from the official list, or when a ward extension officer confirms your farm details. A saved GPS pin can provide local weather while setup is pending.</p>
             <input type="hidden" name="location_mode" id="location_mode" value="<?= htmlspecialchars($val('location_mode', ($loc['location_source'] ?? 'catalogue') === 'manual' ? 'manual' : 'catalogue'), ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="location_method" id="location_method" value="<?= htmlspecialchars($val('location_method', 'gps'), ENT_QUOTES, 'UTF-8') ?>">
             <script id="locPrefill" type="application/json"><?= json_encode(['c' => (int)($loc['county_id'] ?? 0), 's' => (int)($loc['sub_county_id'] ?? 0), 'w' => (int)($loc['ward_id'] ?? 0)], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
