@@ -184,7 +184,7 @@ $todayIso = date('Y-m-d');
     <link rel="stylesheet" href="frontend/css/components.css">
     <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
     <link rel="stylesheet" href="frontend/css/layout.css">
-    <link rel="stylesheet" href="frontend/css/farm-setup.css?v=2">
+    <link rel="stylesheet" href="frontend/css/farm-setup.css?v=3">
     <?php if ($step === 'location'): ?><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><?php endif; ?>
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
     <style>
@@ -204,7 +204,7 @@ $todayIso = date('Y-m-d');
 
     <?php if ($flash !== ''): ?><div class="fs-flash" role="alert"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
     <?php if ($step !== 'review' && ($farmErr = $err('farm'))): ?><div class="fs-flash" role="alert"><?= $h($farmErr) ?></div><?php endif; ?>
-    <?php if ($saved): ?><div class="fs-saved" role="status">Saved <svg class="va-icon" width="12" height="12" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></div><?php endif; ?>
+    <?php if ($saved): ?><div class="fs-saved" role="status">Farm location saved. <a href="weather.php?farm=<?= (int)$farmId ?>&amp;refresh=1">Check fresh farm weather</a> <a href="farm_setup.php?step=baseline&amp;farm_id=<?= (int)$farmId ?>#add-crop">Continue to crop setup</a></div><?php endif; ?>
 
     <?php
     /* One-line next step. Inside the wizard only urgent work (waiting buyers,
@@ -404,8 +404,7 @@ $todayIso = date('Y-m-d');
                 <input type="hidden" name="longitude" id="longitude" value="<?= $h($hasSavedGps ? $gpsLon : '') ?>">
                 <?php if ($e = $err('gps')): ?><p class="fs-error"><?= $h($e) ?></p><?php endif; ?>
                 <div id="farmMapPin" class="fs-gps__map" style="height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--va-border-light);margin-top:10px;" aria-label="Farm map: tap or drag the pin to set the farm GPS"></div>
-                <p class="fs-gps__privacy">Tap the map or drag the pin to place your farm location. Save it here, or continue to the next setup step.</p>
-                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" name="save_location_only" value="1">Save precise location</button>
+                <p class="fs-gps__privacy">Tap the map or drag the pin to place your farm location, then save it below.</p>
                 <p class="fs-gps__privacy"><?= $h(t('fs_gps_privacy')) ?></p>
             </div>
 
@@ -472,7 +471,7 @@ $todayIso = date('Y-m-d');
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=identity&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_back')) ?></a>
-                <button type="submit" class="fs-btn fs-btn--primary"><?= $h(t('fs_save_continue')) ?> <?= $arrowSvg ?></button>
+                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" name="save_location_only" value="1">Save location</button>
             </div>
         </form>
     </section>

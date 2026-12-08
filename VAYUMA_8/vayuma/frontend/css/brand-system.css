@@ -350,7 +350,8 @@ html body .vayuma-ai-fab { background: var(--bg-surface-elevated); border: 1px s
   /* Any <main> on a dock page clears the full dock footprint + breathing
      room, so final form actions (Save/Submit) scroll fully into view. */
   html body:has(.m-nav) main:not(:has(.va-main--content)),
-  html body:has(.m-nav) .va-main--content { padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 64px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important; scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 64px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+  html body:has(.m-nav) .va-main--content,
+  html body:has(.m-nav) .ch-page { padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important; scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
   html body:has(.m-nav) .vayuma-ai-fab img { width: 36px; height: 36px; }
 }
 
@@ -643,6 +644,17 @@ html body .vy-staff-entry:hover, html body .vy-staff-entry:focus-visible { backg
    row with content), so the desktop-era right "rail" is released ≤1024px:
    content uses the full width with symmetric gutters. */
 @media (max-width: 1024px) {
+  /* Dock pages use normal document scrolling. Short viewport or keyboard
+     resizing must not turn the content wrapper into a clipped inner window. */
+  html:has(.m-nav),
+  html:has(.m-nav) body { min-height: 100%; height: auto !important; overflow-y: auto !important; }
+  html body:has(.m-nav) :is(main, .va-page-main, .va-main--content, .ch-page, main.container) {
+    height: auto !important; min-height: 0; max-height: none !important; overflow: visible !important;
+    scroll-margin-block-end: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+  html body:has(.m-nav) :is(button[type="submit"], input[type="submit"], .ch-actions, .fs-actions) {
+    scroll-margin-block-end: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  }
   html body:has(.vayuma-ai-fab) .va-simple-dashboard-grid > .va-main--content,
   html body:not(.va-extension-dashboard):has(.vayuma-ai-fab) .va-dash-layout > main,
   html body:has(.vayuma-ai-fab) main.container,

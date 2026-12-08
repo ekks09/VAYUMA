@@ -426,9 +426,9 @@ html body main.container,
 html body main.va-form-page,
 html body main.va-generic-main,
 html body main[id="va-main-content"] {
-  /* Full dock footprint (66 + 2*14) + 64px breathing room + safe area:
+  /* Full dock footprint (66 + 2*14) + 80px breathing room + safe area:
      form actions remain scrollable and clear of the dock on short screens. */
-  padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 64px + var(--safe-bottom));
+  padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 80px + var(--safe-bottom));
 }
 @media (min-width: 1025px) {
   html body .va-page-main,
@@ -465,5 +465,5 @@ a:hover > .vy-arrow--back, a:focus-visible > .vy-arrow--back { transform: transl
 
 /* Anchor/programmatic scrolls must land clear of the floating dock. */
 @media (max-width: 1024px) {
-  html { scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+  html { scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
 }

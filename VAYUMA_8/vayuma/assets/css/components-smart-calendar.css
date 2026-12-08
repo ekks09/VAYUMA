@@ -298,11 +298,15 @@
   width: 100%;
   max-width: 620px;
   max-height: 92vh;
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 12px));
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-block-end: calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 24px);
   background: #122019;
   border: 1px solid rgba(167, 243, 208, 0.18);
   border-radius: 26px 26px 0 0;
-  padding: 20px 22px 28px;
+  padding: 20px 22px calc(28px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.75);
   color: var(--cal-text);
 }

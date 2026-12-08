@@ -160,7 +160,7 @@ try {
         $village = trim((string)($_POST['village'] ?? ''));
         $manualMode = ($_POST['location_mode'] ?? '') === 'manual';
         $locationMethod = ($_POST['location_method'] ?? 'gps') === 'area' ? 'area' : 'gps';
-        $saveLocationOnly = isset($_POST['save_location_only']) && $locationMethod === 'gps';
+        $saveLocationOnly = isset($_POST['save_location_only']);
         $countyId = (int)($_POST['county_id'] ?? 0);
         $subCountyId = (int)($_POST['sub_county_id'] ?? 0);
         $wardId = (int)($_POST['ward_id'] ?? 0);
@@ -190,7 +190,7 @@ try {
             }
         }
         $hasGps = $lat !== null;
-        if (isset($_POST['save_location_only']) && !$hasGps) {
+        if ($saveLocationOnly && $locationMethod === 'gps' && !$hasGps) {
             $errors['gps'] = 'Pin your precise farm location before saving it.';
         }
 
@@ -270,7 +270,7 @@ try {
                 }
             }
         }
-        if ($hasGps) $source = 'gps';
+        if ($hasGps && !$manualMode) $source = 'gps';
 
         $stmt = $conn->prepare(
             'INSERT INTO farm_locations (farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source)
@@ -295,6 +295,12 @@ try {
             syncFarmerDashboardState($conn, $userId, $farmId);
         } catch (Throwable $syncError) {
             error_log('VAYUMA dashboard sync skipped.');
+        }
+        try {
+            require_once __DIR__ . '/../app/Repositories/WeatherRepository.php';
+            (new \Vayuma\Repositories\WeatherRepository($conn))->expireCacheForRefresh($farmId, $userId);
+        } catch (Throwable $weatherCacheError) {
+            error_log('VAYUMA farm weather refresh queued for next dashboard visit.');
         }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
         if ($saveLocationOnly) {

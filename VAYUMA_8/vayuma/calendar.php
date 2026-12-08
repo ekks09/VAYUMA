@@ -405,7 +405,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=1">
 <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
-<link rel="stylesheet" href="assets/css/components-smart-calendar.css?v=1">
+<link rel="stylesheet" href="assets/css/components-smart-calendar.css?v=2">
 <style>.fc-panel.is-focus,.sc-panel.is-focus,.sc-calendar-card.is-focus{outline:2px solid var(--cal-lime);outline-offset:2px}</style>
 <script src="assets/vendor/lucide.min.js?v=0.469" defer></script>
 <script src="assets/vendor/fullcalendar.global.min.js?v=6.1.15" defer></script>
