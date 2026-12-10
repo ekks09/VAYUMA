@@ -37,3 +37,13 @@ Retrieval orders by this rank (`vayuma_knowledge_for_crop` / `vayuma_knowledge_s
 - No bulk import of copyrighted publications without item-level permission.
 - No automated refresh/sync from external publishers (even "open" ones) without a new reviewed decision recorded here.
 - No fabricated metadata: an unknown publication date or geographic scope is left empty, not invented.
+
+## Seed migrations
+
+Curated seed migrations (for example `database/migrations/2026_12_kalro_soil_practices.sql`)
+follow the same discipline as manual entry: each row is a summary written for
+VAYUMA — never copied source text — with source institution, document pointer,
+URL, and an explicit `verification_status`. Unknown publication dates are left
+empty. Seeds use `INSERT IGNORE`, so admin edits made through
+`admin_agro_knowledge.php` are never overwritten, and each seed migration ships
+a rollback that removes only rows still in their original seeded state.

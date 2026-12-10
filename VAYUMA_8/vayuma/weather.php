@@ -304,7 +304,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     </span>
                   </div>
 
-                  <div class="wx-hero__temp-row">
+                  <div class="wx-hero__temp-row" data-wx-open-week role="button" tabindex="0" aria-expanded="false" aria-controls="wxWeekPanel" title="Open the full week forecast">
                     <div class="wx-hero__temp"><?= $tempNow !== null ? $tempNow : '—' ?><span class="wx-hero__temp-unit">°C</span></div>
                     <div class="wx-hero__glyph">
                       <?= vayuma_wx_dimensional_glyph($wmoNow, false, ($solarProgress <= 0.03 || $solarProgress >= 0.97), $windNow !== null ? (float)$windNow : null) ?>
@@ -326,6 +326,32 @@ require_once __DIR__ . '/includes/ui_simple.php';
                       <i data-lucide="plus" width="13" height="13" aria-hidden="true"></i>
                       <span>Add today to calendar</span>
                     </a>
+                  </div>
+
+                  <div class="wx-hero-hours" aria-label="Today hour by hour">
+                    <div class="wx-hero-hours__head">
+                      <span class="wx-hero-hours__title">Today, hour by hour</span>
+                      <div class="wx-hero-seg" role="group" aria-label="Forecast view">
+                        <button type="button" class="wx-hero-seg__btn is-active" data-wx-view="hourly">Hourly</button>
+                        <button type="button" class="wx-hero-seg__btn" data-wx-open-week aria-expanded="false" aria-controls="wxWeekPanel">Full week</button>
+                      </div>
+                    </div>
+                    <div class="wx-hero-hours__track" role="list">
+                      <?php foreach (array_slice($hourly24, 0, 10) as $hSlot): ?>
+                        <?php
+                          $hLabel = !empty($hSlot['is_now']) ? 'Now' : date('g A', strtotime((string)$hSlot['time']));
+                          $hTemp = isset($hSlot['temp_c']) && is_numeric($hSlot['temp_c']) ? (int)round((float)$hSlot['temp_c']) : null;
+                          $hPop = isset($hSlot['rain_prob_pct']) && is_numeric($hSlot['rain_prob_pct']) ? (int)round((float)$hSlot['rain_prob_pct']) : null;
+                        ?>
+                        <div class="wx-hero-hour<?= !empty($hSlot['is_now']) ? ' is-now' : '' ?>" role="listitem">
+                          <span class="wx-hero-hour__t"><?= h($hLabel) ?></span>
+                          <?= vayuma_wx_dimensional_glyph((int)($hSlot['weather_code'] ?? 0), true) ?>
+                          <span class="wx-hero-hour__temp"><?= $hTemp !== null ? $hTemp . '°C' : '—' ?></span>
+                          <span class="wx-hero-hour__pop"><?= $hPop !== null ? $hPop . '%' : '' ?></span>
+                        </div>
+                      <?php endforeach; ?>
+                    </div>
+                    <p class="wx-hero-hours__hint">Tap the temperature or “Full week” to open the 7-day forecast below.</p>
                   </div>
                 </div>
 
@@ -414,6 +440,76 @@ require_once __DIR__ . '/includes/ui_simple.php';
               </div>
             </section>
 
+            <!-- ==================== MODULE B2: SOIL INTELLIGENCE + PRACTICE OF THE DAY ==================== -->
+            <?php
+              require_once __DIR__ . '/lib/farm_soil_intelligence.php';
+              $soilInsights = vayuma_soil_intel(
+                  isset($cur['soil_temp_0cm_c']) && is_numeric($cur['soil_temp_0cm_c']) ? (float)$cur['soil_temp_0cm_c'] : null,
+                  isset($cur['soil_moisture_m3']) && is_numeric($cur['soil_moisture_m3']) ? (float)$cur['soil_moisture_m3'] : null,
+                  $daily7
+              );
+              $soilLabRows = [];
+              try {
+                  $labStmt = $conn->prepare('SELECT sample_date, location, depth_cm, laboratory, method, results_json FROM soil_test_records WHERE user_id = ? ORDER BY sample_date DESC, id DESC LIMIT 1');
+                  if ($labStmt) {
+                      $labUid = (int)($_SESSION['user_id'] ?? 0);
+                      $labStmt->bind_param('i', $labUid);
+                      $labStmt->execute();
+                      $labRow = $labStmt->get_result()->fetch_assoc();
+                      $labStmt->close();
+                      if ($labRow) {
+                          $labRow['results'] = json_decode((string)$labRow['results_json'], true);
+                          unset($labRow['results_json']);
+                          $soilLabRows = vayuma_soil_lab_intel($labRow);
+                      }
+                  }
+              } catch (Throwable $soilLabError) { $soilLabRows = []; }
+              $practiceRow = vayuma_practice_of_day($conn, [
+                  'crop' => trim((string)($bundle['crops'][0]['name'] ?? '')),
+              ]);
+            ?>
+            <section class="wx-card wx-soil-intel" aria-labelledby="wxSoilIntelTitle">
+              <div class="wx-card__head">
+                <div class="wx-card__label" id="wxSoilIntelTitle">
+                  <i data-lucide="sprout" width="15" height="15" aria-hidden="true"></i>
+                  <span>Soil intelligence &amp; practice of the day</span>
+                </div>
+                <a class="wx-day-add" href="intelligence.php">
+                  <span>Open Intelligence</span>
+                  <i data-lucide="arrow-right" width="12" height="12" aria-hidden="true"></i>
+                </a>
+              </div>
+              <?php foreach (array_merge($soilInsights, $soilLabRows) as $soilItem): ?>
+                <div class="wx-soil-row wx-soil-row--<?= h($soilItem['level']) ?>">
+                  <span class="wx-soil-dot" aria-hidden="true"></span>
+                  <div>
+                    <strong><?= h($soilItem['title']) ?></strong>
+                    <p><?= h($soilItem['detail']) ?></p>
+                    <?php if (!empty($soilItem['kb'])): ?>
+                      <a class="wx-day-add" href="intelligence.php?kq=<?= h($soilItem['kb']) ?>"><span>Guidance</span></a>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+              <?php if ($practiceRow): ?>
+                <div class="wx-practice">
+                  <div class="wx-practice__eyebrow">Practice of the day</div>
+                  <strong><?= h((string)$practiceRow['title']) ?></strong>
+                  <p><?= h(mb_substr((string)$practiceRow['content'], 0, 260)) ?>…</p>
+                  <?php if (!empty($practiceRow['recommendation'])): ?>
+                    <p class="wx-practice__rec"><?= h(mb_substr((string)$practiceRow['recommendation'], 0, 200)) ?></p>
+                  <?php endif; ?>
+                  <div class="wx-practice__src">
+                    <?= h((string)$practiceRow['source_institution']) ?> · <?= h(vayuma_knowledge_status_label((string)$practiceRow['verification_status'])) ?>
+                    <?php if (!empty($practiceRow['source_url'])): ?>
+                      · <a href="<?= h((string)$practiceRow['source_url']) ?>" rel="noopener" target="_blank">source</a>
+                    <?php endif; ?>
+                    · <a href="intelligence.php?kq=<?= h((string)$practiceRow['slug']) ?>">read in Intelligence</a>
+                  </div>
+                </div>
+              <?php endif; ?>
+            </section>
+
             <!-- ==================== MODULES C & D: 24H STRIP + 7-DAY FORECAST ==================== -->
             <div class="wx-forecast-split">
               <!-- Module C: 24-Hour Scrollable Strip + Interactive Precipitation Timeline -->
@@ -482,8 +578,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php endif; ?>
               </section>
 
-              <!-- Module D: 7-Day Forecast Card -->
-              <section class="wx-card" aria-labelledby="wxDailyTitle">
+              <!-- Module D: 7-Day Forecast Card (revealed in place by the widget Full week control) -->
+              <section class="wx-card wx-week-panel" id="wxWeekPanel" aria-labelledby="wxDailyTitle">
                 <div class="wx-card__head">
                   <div class="wx-card__label" id="wxDailyTitle">
                     <i data-lucide="calendar-range" width="15" height="15" aria-hidden="true"></i>
@@ -768,6 +864,31 @@ require_once __DIR__ . '/includes/ui_simple.php';
       </div>
     </div>
   </div>
+<script>
+(function () {
+  var panel = document.getElementById('wxWeekPanel');
+  if (!panel) return;
+  var triggers = document.querySelectorAll('[data-wx-open-week]');
+  var segHourly = document.querySelector('[data-wx-view="hourly"]');
+  function setOpen(open) {
+    panel.hidden = !open;
+    triggers.forEach(function (el) {
+      el.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (el.classList.contains('wx-hero-seg__btn')) el.classList.toggle('is-active', open);
+    });
+    if (segHourly) segHourly.classList.toggle('is-active', !open);
+    if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  triggers.forEach(function (el) {
+    el.addEventListener('click', function () { setOpen(panel.hidden); });
+    el.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setOpen(panel.hidden); }
+    });
+  });
+  if (window.location.hash !== '#week') setOpen(false);
+  if (window.location.hash === '#week') setOpen(true);
+})();
+</script>
 </main>
 
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>

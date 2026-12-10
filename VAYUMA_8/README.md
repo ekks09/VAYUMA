@@ -47,6 +47,32 @@ The application ships as two builds of the same PHP codebase, classified at runt
 
 `start.php` routes each launch to its build's screens: first launch of the app shows the tiles; later launches open the choice screen. Build-aware links use `data-build-web-href` / `data-build-pwa-href` so shared screens (like `join.php`) return to the correct welcome screen for the build the visitor is in.
 
+## Soil intelligence, hourly-first weather & KALRO knowledge (VAYUMA TRIX)
+
+The weather widget is now **hourly-first**: from the main temperature and
+condition you immediately get "Today, hour by hour" — an animated hourly strip
+(temperature in °C, condition scene, rain chance) — and clicking the
+temperature or the **Full week** control reveals the complete 7-day forecast
+right inside the widget (progressive enhancement: without JavaScript the whole
+page simply shows everything).
+
+**Soil intelligence** interprets live soil temperature/moisture and the
+farmer's own `soil_test_records` lab reports into plain actions (dry-soil
+planting hold, cold-soil delay, waterlogged no-tillage, acidic-pH lime advice),
+and a **Practice of the day** card rotates through curated, KALRO-aligned
+day-to-day guidance — scouting routines, weed timing, spray discipline,
+irrigation scheduling, postharvest hygiene, dairy/poultry routine and
+climate-smart sets that apply to all Kenyan cultivations.
+
+The knowledge arrives as a reviewed seed migration
+(`database/migrations/2026_12_kalro_soil_practices.sql`) into
+`agro_knowledge_records` with full provenance (source institution, document,
+URL, verification status) per `docs/ai_knowledge_ingestion_governance.md` —
+KALRO = Kenya Agricultural and Livestock Research Organization. Retrieval is
+shared: the Intelligence screen (new Soil / Daily practice / Livestock topic
+filters), the daily plan, and now **VAYUMA TRIX AI chat itself**, which
+grounds every answer in these curated extracts and cites them as [K1], [K2]…
+
 ## Animated weather widgets + Weather↔Calendar linkage
 
 Weather is presented as animated graphical scenes — sun with rotating rays and

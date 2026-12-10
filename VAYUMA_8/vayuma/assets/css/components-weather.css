@@ -1051,3 +1051,49 @@
 
 .wx-hero__temp-unit { font-size: 0.42em; font-weight: 700; color: var(--wx-text-sub, #5b705f); margin-left: 2px; vertical-align: 0.55em; }
 .wx-hero__cal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+
+/* ==========================================================================
+   Hourly-first hero ribbon + click-revealed week panel + soil intelligence.
+   ========================================================================== */
+.wx-hero-hours { margin-top: 18px; }
+.wx-hero-hours__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.wx-hero-hours__title { font-size: 0.82rem; font-weight: 700; color: var(--wx-text-sub, #5b705f); letter-spacing: 0.02em; }
+.wx-hero-hours__hint { margin: 8px 0 0; font-size: 0.72rem; color: var(--wx-text-muted, #7c8b80); }
+.wx-hero-seg { display: inline-flex; background: rgba(12, 92, 44, 0.08); border-radius: 999px; padding: 3px; }
+.wx-hero-seg__btn {
+  min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer;
+  background: transparent; color: var(--wx-text-sub, #5b705f); font-weight: 600; font-size: 0.78rem;
+}
+.wx-hero-seg__btn.is-active { background: #0c5c2c; color: #fff; }
+.wx-hero-hours__track {
+  display: flex; gap: 8px; overflow-x: auto; padding: 10px 4px 6px;
+  scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
+.wx-hero-hour {
+  flex: 0 0 auto; width: 74px; display: grid; justify-items: center; gap: 4px;
+  padding: 10px 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(12, 92, 44, 0.10); font-variant-numeric: tabular-nums;
+}
+.wx-hero-hour.is-now { border-color: #0c5c2c; background: rgba(12, 92, 44, 0.07); }
+.wx-hero-hour__t { font-size: 0.68rem; font-weight: 700; color: var(--wx-text-sub, #5b705f); }
+.wx-hero-hour__temp { font-size: 0.86rem; font-weight: 800; color: var(--wx-text, #0c2810); }
+.wx-hero-hour__pop { font-size: 0.66rem; color: #2563eb; font-weight: 700; }
+
+/* Soil intelligence + practice of the day */
+.wx-soil-intel { margin-top: 16px; }
+.wx-soil-row { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(12, 92, 44, 0.08); }
+.wx-soil-row:last-of-type { border-bottom: 0; }
+.wx-soil-row p { margin: 3px 0 6px; font-size: 0.82rem; color: var(--wx-text-sub, #5b705f); }
+.wx-soil-row strong { font-size: 0.88rem; color: var(--wx-text, #0c2810); }
+.wx-soil-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: #22c55e; }
+.wx-soil-row--watch .wx-soil-dot { background: #f59e0b; }
+.wx-soil-row--action .wx-soil-dot { background: #ef4444; }
+.wx-practice { margin-top: 12px; padding: 14px; border-radius: 16px; background: rgba(12, 92, 44, 0.06); }
+.wx-practice__eyebrow { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #0c5c2c; margin-bottom: 4px; }
+.wx-practice p { margin: 5px 0; font-size: 0.82rem; color: var(--wx-text-sub, #5b705f); }
+.wx-practice__rec { font-weight: 600; color: var(--wx-text, #0c2810) !important; }
+.wx-practice__src { margin-top: 8px; font-size: 0.72rem; color: var(--wx-text-muted, #7c8b80); }
+
+/* Click-revealed weekly panel */
+.wx-week-panel[hidden] { display: none; }
+.wx-week-panel { scroll-margin-top: 72px; }
