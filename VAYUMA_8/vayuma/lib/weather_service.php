@@ -64,6 +64,44 @@ function vayuma_weather_location($conn, array $farm): array
             $countyName = '';
         }
     }
+    // Ward-level fallback: staff onboarding records carry the ward (and often
+    // captured GPS) for claimed farmers; ward/sub-county centroids beat the
+    // county centre for Open-Meteo forecasts and alerts.
+    $subName = ''; $wardName = ''; $recordPoint = null;
+    if (!empty($farm['user_id'])) {
+        try {
+            $rl = $conn->prepare('SELECT county, sub_county, ward, latitude, longitude, location_source FROM onboarding_records WHERE claimed_by_user_id=? ORDER BY id DESC LIMIT 1');
+            if ($rl) {
+                $rlUid = (int)$farm['user_id'];
+                $rl->bind_param('i', $rlUid);
+                $rl->execute();
+                $recordRow = $rl->get_result()->fetch_assoc() ?: null;
+                $rl->close();
+                if ($recordRow) {
+                    if ($countyName === '') $countyName = trim((string)($recordRow['county'] ?? ''));
+                    $subName = trim((string)($recordRow['sub_county'] ?? ''));
+                    $wardName = trim((string)($recordRow['ward'] ?? ''));
+                    if (($recordRow['latitude'] ?? null) !== null && ($recordRow['longitude'] ?? null) !== null) {
+                        $recordPoint = ['lat' => (float)$recordRow['latitude'], 'lon' => (float)$recordRow['longitude'], 'gps' => (string)($recordRow['location_source'] ?? '') === 'gps'];
+                    }
+                }
+            }
+        } catch (Throwable $e) { $recordPoint = null; }
+    }
+    if ($recordPoint && $recordPoint['gps']) {
+        return ['mode' => 'gps', 'lat' => $recordPoint['lat'], 'lon' => $recordPoint['lon'], 'label' => trim(implode(', ', array_filter([$wardName, $countyName]))) ?: 'Recorded farm coordinates', 'approximate' => false];
+    }
+    if (!function_exists('vayuma_admin_centroid')) { require_once __DIR__ . '/../includes/admin_centroids.php'; }
+    if (function_exists('vayuma_admin_centroid')) {
+        $pt = vayuma_admin_centroid($countyName, $subName, $wardName);
+        if ($pt !== null && $pt['level'] !== 'county') {
+            return ['mode' => $pt['level'], 'lat' => $pt['lat'], 'lon' => $pt['lon'],
+                    'label' => trim(implode(', ', array_filter([$wardName !== '' ? $wardName : $subName, $countyName]))) ?: 'Ward centre', 'approximate' => true];
+        }
+        if ($pt !== null && $countyName === '') {
+            return ['mode' => 'county', 'lat' => $pt['lat'], 'lon' => $pt['lon'], 'label' => 'County centre', 'approximate' => true];
+        }
+    }
     if ($countyName !== '') {
         require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
         $centroid = vayuma_county_centroid($countyName);
@@ -306,8 +344,8 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
         } else {
             $query = http_build_query([
                 'latitude' => $gridLat, 'longitude' => $gridLon,
-                'daily' => 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration',
-                'current' => 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m',
+                'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration',
+                'current' => 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
                 'timezone' => 'auto', 'forecast_days' => $config['forecast_days'],
             ]);
             $ch = curl_init($config['forecast_url'] . '?' . $query);
@@ -390,6 +428,7 @@ function vayuma_weather_result(string $status, array $payload, ?string $fetchedA
             't_min' => isset($daily['temperature_2m_min'][$i]) && is_numeric($daily['temperature_2m_min'][$i]) ? (float)$daily['temperature_2m_min'][$i] : null,
             'rain_mm' => isset($daily['precipitation_sum'][$i]) && is_numeric($daily['precipitation_sum'][$i]) ? (float)$daily['precipitation_sum'][$i] : null,
             'rain_probability' => isset($daily['precipitation_probability_max'][$i]) && is_numeric($daily['precipitation_probability_max'][$i]) ? (float)$daily['precipitation_probability_max'][$i] : null,
+            'weather_code' => isset($daily['weather_code'][$i]) && is_numeric($daily['weather_code'][$i]) ? (int)$daily['weather_code'][$i] : null,
             'wind_max' => isset($daily['wind_speed_10m_max'][$i]) && is_numeric($daily['wind_speed_10m_max'][$i]) ? (float)$daily['wind_speed_10m_max'][$i] : null,
             'et0' => isset($daily['et0_fao_evapotranspiration'][$i]) && is_numeric($daily['et0_fao_evapotranspiration'][$i]) ? (float)$daily['et0_fao_evapotranspiration'][$i] : null,
         ];
@@ -400,6 +439,7 @@ function vayuma_weather_result(string $status, array $payload, ?string $fetchedA
             'temperature' => is_numeric($current['temperature_2m'] ?? null) ? (float)$current['temperature_2m'] : null,
             'humidity' => is_numeric($current['relative_humidity_2m'] ?? null) ? (float)$current['relative_humidity_2m'] : null,
             'wind' => is_numeric($current['wind_speed_10m'] ?? null) ? (float)$current['wind_speed_10m'] : null,
+            'weather_code' => isset($current['weather_code']) && is_numeric($current['weather_code']) ? (int)$current['weather_code'] : null,
         ] : null,
         'days' => $days, 'fetched_at' => $fetchedAt, 'timezone' => (string)($payload['timezone'] ?? ''),
         'attribution' => $config['attribution'], 'licence_note' => $config['licence_note'],

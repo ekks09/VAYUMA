@@ -153,9 +153,19 @@ function vayuma_agro_normals(string $region, string $today): ?array
         $date = vayuma_date_add($today, $i);
         $m = (int)date('n', strtotime($date)) - 1;
         $rain = (float)$n['rain'][$m];
+        // Spread the monthly norm over realistic rain days (about 8 mm per wet
+        // day in Kenya) and vary which days are wet deterministically, so the
+        // seasonal fallback never shows "rain" as identical cards every day.
+        $rainDays = max(2, min(20, (int)round($rain / 8)));
+        $wetShare = $rainDays / 30;
+        $roll = crc32($region . '|' . $date) % 100;
+        $isWet = $roll < (int)round($wetShare * 100);
+        $dayMm = $isWet ? round($rain / $rainDays, 1) : 0.0;
+        $prob = $isWet ? min(75, 45 + (int)round($wetShare * 45)) : max(5, (int)round($wetShare * 25));
         $days[$date] = [
             'date' => $date, 't_max' => (float)$n['tmax'][$m], 't_min' => (float)$n['tmin'][$m],
-            'rain_mm' => round($rain / 30, 1), 'rain_probability' => (float)min(85, round($rain / ($rain + 60) * 100)),
+            'rain_mm' => $dayMm, 'rain_probability' => (float)$prob,
+            'weather_code' => null,
             'wind_max' => (float)$n['wind'][$m], 'et0' => null, 'humidity' => (float)$n['humidity'][$m],
         ];
     }
@@ -187,6 +197,31 @@ function vayuma_agro_weather(mysqli $conn, array $farm, array $options = []): ar
     } catch (Throwable $e) {
         $loc = null;
     }
+    // Staff onboarding records carry the ward-level location for claimed
+    // farmers whose farm setup is not finished yet.
+    $recordLoc = null;
+    if (($loc === null || ($loc['latitude'] ?? null) === null) && !empty($farm['user_id'])) {
+        try {
+            require_once __DIR__ . '/../includes/onboarding_location.php';
+            $stmt = $conn->prepare('SELECT county,sub_county,ward,latitude,longitude,location_source,farmer_location FROM onboarding_records WHERE claimed_by_user_id=? AND county IS NOT NULL ORDER BY id DESC LIMIT 1');
+            if ($stmt) {
+                $uid = (int)$farm['user_id'];
+                $stmt->bind_param('i', $uid);
+                $stmt->execute();
+                $recordLoc = $stmt->get_result()->fetch_assoc() ?: null;
+                $stmt->close();
+            }
+        } catch (Throwable $e) { $recordLoc = null; }
+    }
+    if ($loc === null && $recordLoc) $loc = [];
+    if ($recordLoc) {
+        $loc['county_name'] = $loc['county_name'] ?? ($recordLoc['county'] ?? '');
+        $loc['village'] = $loc['village'] ?? ($recordLoc['farmer_location'] ?? '');
+        if (($loc['latitude'] ?? null) === null && ($recordLoc['latitude'] ?? null) !== null) {
+            $loc['latitude'] = $recordLoc['latitude'];
+            $loc['longitude'] = $recordLoc['longitude'];
+        }
+    }
     $county = vayuma_agro_county(isset($loc['county_id']) ? (int)$loc['county_id'] : null, (string)($loc['county_name'] ?? ''), $conn);
     $countyName = trim((string)($loc['county_name'] ?? '')) ?: ($county['name'] ?? '');
     $place = trim(implode(', ', array_filter([trim((string)($loc['village'] ?? '')), $countyName])));
@@ -198,6 +233,13 @@ function vayuma_agro_weather(mysqli $conn, array $farm, array $options = []): ar
     $candidates = [];
     if ($loc && $loc['latitude'] !== null && $loc['longitude'] !== null) {
         $candidates[] = ['lat' => (float)$loc['latitude'], 'lon' => (float)$loc['longitude'], 'approximate' => false, 'label' => $place ?: vayuma_agro_tr('agro_title', 'Farm weather')];
+    }
+    if (!function_exists('vayuma_admin_centroid')) { require_once __DIR__ . '/../includes/admin_centroids.php'; }
+    if (function_exists('vayuma_admin_centroid')) {
+        $wardPoint = vayuma_admin_centroid($countyName, (string)($recordLoc['sub_county'] ?? ''), (string)($recordLoc['ward'] ?? ''));
+        if ($wardPoint !== null && ($wardPoint['level'] === 'ward' || $wardPoint['level'] === 'sub_county')) {
+            $candidates[] = ['lat' => (float)$wardPoint['lat'], 'lon' => (float)$wardPoint['lon'], 'approximate' => true, 'label' => trim(implode(', ', array_filter([trim((string)($recordLoc['ward'] ?? '')), $countyName]))) ?: $place];
+        }
     }
     if ($county && $county['lat'] !== null) {
         $candidates[] = ['lat' => $county['lat'], 'lon' => $county['lon'], 'approximate' => true, 'label' => ($place ?: $county['name'])];
@@ -239,18 +281,37 @@ function vayuma_agro_weather(mysqli $conn, array $farm, array $options = []): ar
     return $base;
 }
 
+/** WMO weather code -> condition key. The provider's code is the truth; rain
+ *  probability alone is unreliable in the tropics (it often reads 60-80% on
+ *  days that stay dry), which made older builds say "Rain" almost always. */
+function vayuma_agro_wmo_condition(int $code): string
+{
+    if ($code === 0) return 'clear';
+    if ($code <= 2) return 'partly';
+    if ($code === 3) return 'cloudy';
+    if ($code === 45 || $code === 48) return 'fog';
+    if ($code >= 51 && $code <= 57) return 'showers';
+    if ($code === 65 || $code === 67 || $code === 82) return 'heavy_rain';
+    if (($code >= 61 && $code <= 67) || ($code >= 80 && $code <= 82)) return 'rain';
+    if ($code >= 95) return 'heavy_rain';
+    return 'cloudy';
+}
+
 /** Condition key (wx_*) derived from the provider's daily values. */
 function vayuma_agro_condition(?array $day, ?float $humidity = null): string
 {
     if (!$day) return 'partly';
+    if (isset($day['weather_code']) && $day['weather_code'] !== null && is_numeric($day['weather_code'])) {
+        return vayuma_agro_wmo_condition((int)$day['weather_code']);
+    }
     $mm = (float)($day['rain_mm'] ?? 0);
     $p = (float)($day['rain_probability'] ?? 0);
     $h = $humidity ?? ($day['humidity'] ?? null);
     if ($mm >= 12) return 'heavy_rain';
-    if ($p >= 70 || $mm >= 4) return 'rain';
-    if ($p >= 40 || $mm >= 1) return 'showers';
-    if ($p >= 25 || ($h !== null && $h >= 85)) return 'cloudy';
-    if ($p >= 12 || ($h !== null && $h >= 70)) return 'partly';
+    if ($mm >= 4 || ($p >= 80 && $mm >= 1)) return 'rain';
+    if ($mm >= 1 || $p >= 55) return 'showers';
+    if ($p >= 35 || ($h !== null && $h >= 85)) return 'cloudy';
+    if ($p >= 15 || ($h !== null && $h >= 70)) return 'partly';
     return 'clear';
 }
 

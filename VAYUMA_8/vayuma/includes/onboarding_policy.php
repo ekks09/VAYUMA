@@ -85,7 +85,14 @@ function vayuma_onboarding_validate(array $input, array $counties, bool $farmerI
     if ($role === 'farmer' && ($size === '' || $unit === '')) return [null, 'Enter farm size and unit.'];
     if (($size === '') !== ($unit === '')) return [null, 'Provide both farm size and unit.'];
     if ($size !== '' && (!preg_match('/^(?:0|[1-9][0-9]{0,6})(?:\.[0-9]{1,2})?$/D', $size) || (float)$size <= 0 || (float)$size > 1000000 || !in_array($unit, ['acres', 'hectares'], true))) return [null, 'Enter a valid farm size and unit.'];
+    // Structured Kenyan location: county (above) plus optional sub-county and
+    // ward, and optional GPS. Ward pinpoints Open-Meteo weather; without it
+    // weather falls back to the sub-county/county centroid.
+    require_once __DIR__ . '/onboarding_location.php';
+    [$locationData, $locationError] = vayuma_onboarding_location_input($input, $counties);
+    if ($locationError !== null) return [null, $locationError];
     return [['full_name'=>$name, 'phone'=>$phone, 'county'=>$county, 'role'=>$role, 'activity'=>$activity,
         'farm_size'=>$size !== '' ? $size : null, 'farm_size_unit'=>$unit !== '' ? $unit : null,
-        'preferred_language'=>$language, 'farmer_id'=>$role === 'farmer' ? $farmerId : '', 'farmer_location'=>$role === 'farmer' ? $location : null], null];
+        'preferred_language'=>$language, 'farmer_id'=>$role === 'farmer' ? $farmerId : '', 'farmer_location'=>$role === 'farmer' ? $location : null,
+        'location' => $locationData], null];
 }

@@ -15,11 +15,14 @@ if (!in_array($type, ['county', 'sub_county', 'ward'], true)) {
     exit;
 }
 
-// Fill in any missing sub-counties/wards from the bundled IEBC list (one-time).
+// Fill in any missing sub-counties/wards from the bundled IEBC list (one-time),
+// then backfill ward centroids for weather.
 vayuma_admin_units_ensure($conn);
+$coordsReady = vayuma_admin_units_backfill_coords($conn);
+$coordCols = $coordsReady ? ', latitude, longitude' : '';
 
 if ($type === 'county') {
-    $stmt = $conn->prepare("SELECT id, name FROM administrative_units WHERE unit_type='county' AND parent_id IS NULL AND is_active=1 ORDER BY name");
+    $stmt = $conn->prepare("SELECT id, name$coordCols FROM administrative_units WHERE unit_type='county' AND parent_id IS NULL AND is_active=1 ORDER BY name");
 } else {
     if ($parentId < 1) {
         echo json_encode(['success' => true, 'items' => []]);
@@ -34,7 +37,7 @@ if ($type === 'county') {
         echo json_encode(['success' => false, 'message' => 'Invalid parent location.']);
         exit;
     }
-    $stmt = $conn->prepare("SELECT id, name FROM administrative_units WHERE unit_type=? AND parent_id=? AND is_active=1 ORDER BY name");
+    $stmt = $conn->prepare("SELECT id, name$coordCols FROM administrative_units WHERE unit_type=? AND parent_id=? AND is_active=1 ORDER BY name");
     $stmt->bind_param('si', $type, $parentId);
 }
 if (!$stmt || !$stmt->execute()) {
@@ -45,6 +48,11 @@ if (!$stmt || !$stmt->execute()) {
 $result = $stmt->get_result();
 $items = [];
 while ($row = $result->fetch_assoc()) {
-    $items[] = ['id' => (int)$row['id'], 'name' => $row['name']];
+    $item = ['id' => (int)$row['id'], 'name' => $row['name']];
+    if (isset($row['latitude'], $row['longitude']) && is_numeric($row['latitude']) && is_numeric($row['longitude'])) {
+        $item['lat'] = (float)$row['latitude'];
+        $item['lon'] = (float)$row['longitude'];
+    }
+    $items[] = $item;
 }
 echo json_encode(['success' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);

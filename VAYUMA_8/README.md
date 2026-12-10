@@ -47,6 +47,12 @@ The application ships as two builds of the same PHP codebase, classified at runt
 
 `start.php` routes each launch to its build's screens: first launch of the app shows the tiles; later launches open the choice screen. Build-aware links use `data-build-web-href` / `data-build-pwa-href` so shared screens (like `join.php`) return to the correct welcome screen for the build the visitor is in.
 
+## Staff Access onboarding
+
+`onboarding.php` is the staff workspace (behind the staff passphrase): add people, then manage **every** saved record — the list shows totals ("Showing X–Y of Z"), tab counts, and filters by staff member, county and claim state, so a record is never hidden by an unexplained filter. Each record carries a stable **colour marker for the staff member who captured it**, a full **Preview & edit** screen (`onboarding/record_edit.php`) where every captured detail can be corrected, and an **accountability trail** (`onboarding_record_events`) of who changed what.
+
+Onboarding captures the structured Kenyan location — **county → sub-county → ward** (all 47 counties, 290 constituencies and 1,450 IEBC wards) — plus optional GPS. Ward centroids power **ward-accurate Open-Meteo weather** on farmer dashboards: conditions come from the WMO weather codes Open-Meteo returns (not from tropical rain probabilities, which used to make almost every day read "Rain"), and seasonal-norms fallback days vary realistically instead of repeating one rainy card. Apply `database/migrations/2026_12_staff_locations_weather.sql` (migration step 39) to enable the ward columns and the audit trail.
+
 ## Install as a Progressive Web App
 
 VAYUMA remains a PHP/MySQL website. When served over HTTPS (or localhost for development), open `welcome.php` in a supported browser and use **Install app** / **Add to Home screen** from the browser menu. On iPhone or iPad, use Safari’s Share menu and choose **Add to Home Screen**. Browser install prompts and availability vary by device. The manifest uses relative paths, so the app can also be hosted in a subdirectory; ensure Apache serves `.webmanifest` as `application/manifest+json` and serves `sw.js` without long-lived caching.

@@ -1,0 +1,103 @@
+/* VAYUMA staff workspace: colour markers per staff member, list filters,
+ * showing-counts, claim chips, edit links and the location chain. Companion
+ * to frontend/css/onboarding.css. */
+
+.vy-staff-mark { display: inline-flex; align-items: center; gap: 6px; }
+.vy-staff-dot {
+  width: 10px; height: 10px; border-radius: 999px; display: inline-block;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22); flex: none;
+}
+.onboard-person-summary .vy-staff-dot { margin-right: 2px; }
+
+.vy-tab-count {
+  display: inline-block; min-width: 1.6em; padding: 1px 7px; margin-left: 6px;
+  border-radius: 999px; background: rgba(46, 125, 83, 0.14); color: #0F5132;
+  font-size: 0.78em; font-weight: 600; text-align: center;
+}
+
+.vy-filter-bar {
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end;
+  margin: 12px 0 6px; padding: 12px 14px; border: 1px solid #dce7df;
+  border-radius: 12px; background: #f7fbf8;
+}
+.vy-filter-bar label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: #33503f; }
+.vy-filter-bar select {
+  min-width: 150px; padding: 8px 10px; border: 1px solid #c9d9cf; border-radius: 9px;
+  background: #fff; font-size: 0.92rem; color: #173D2A;
+}
+.vy-filter-bar .vy-staff-mark { pointer-events: none; }
+.vy-filter-bar button {
+  padding: 9px 16px; border: 0; border-radius: 9px; background: #087D42;
+  color: #F4F8F5; font-weight: 600; cursor: pointer;
+}
+.vy-filter-bar button:hover { background: #0F5132; }
+.vy-filter-clear { font-size: 0.85rem; color: #0F5132; padding: 9px 6px; }
+
+.vy-showing { margin: 4px 0 10px; color: #51685a; font-size: 0.88rem; }
+
+.vy-claim-chip {
+  display: inline-block; padding: 2px 10px; border-radius: 999px;
+  background: #f3efe2; color: #8a6d1f; font-size: 0.76rem; font-weight: 600;
+}
+.vy-claim-chip.is-claimed { background: #e2f1e7; color: #0F5132; }
+
+.vy-edit-link {
+  display: inline-block; margin: 8px 2px 2px; padding: 7px 13px;
+  border: 1px solid #087D42; border-radius: 9px; color: #087D42;
+  font-size: 0.86rem; font-weight: 600; text-decoration: none;
+}
+.vy-edit-link:hover { background: #eaf5ee; }
+
+.vy-staff-chip {
+  display: flex; align-items: center; gap: 10px; margin: 6px 0;
+  padding: 8px 12px; border: 1px solid #e2ebe5; border-radius: 10px; background: #fbfdfb;
+}
+.vy-staff-chip strong { margin-left: auto; color: #173D2A; }
+
+/* Location chain (county -> sub-county -> ward) inside intake + record edit */
+.onboard-loc-chain {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 14px; padding: 12px 14px; margin: 10px 0;
+  border: 1px dashed #c9d9cf; border-radius: 12px; background: #fbfdfb;
+}
+.onboard-loc-chain > label { display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; color: #33503f; }
+.onboard-loc-chain input[list] {
+  padding: 9px 11px; border: 1px solid #c9d9cf; border-radius: 9px;
+  background: #fff; font-size: 0.95rem; color: #173D2A;
+}
+.onboard-gps-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.onboard-gps {
+  padding: 9px 15px; border: 1px solid #087D42; border-radius: 9px;
+  background: #fff; color: #087D42; font-weight: 600; cursor: pointer;
+}
+.onboard-gps:hover { background: #eaf5ee; }
+.onboard-loc-preview {
+  grid-column: 1 / -1; margin: 2px 0 0; padding: 9px 12px;
+  border-radius: 9px; background: #eef6f0; color: #173D2A; font-size: 0.88rem;
+}
+
+/* Record preview + edit page */
+.vy-rec-hero {
+  display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+  padding: 16px 18px; border-radius: 14px; background: #10241a; color: #F4F8F5;
+}
+.vy-rec-hero .vy-staff-dot { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3); width: 12px; height: 12px; }
+.vy-rec-hero h1 { margin: 0; font-size: 1.35rem; }
+.vy-rec-hero .vy-claim-chip { background: rgba(226, 185, 59, 0.18); color: #E2B93B; }
+.vy-rec-hero .vy-claim-chip.is-claimed { background: rgba(46, 125, 83, 0.35); color: #cdebd7; }
+.vy-rec-meta { color: #bcd9c6; font-size: 0.86rem; }
+
+.vy-rec-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px 16px; margin: 14px 0;
+}
+.vy-rec-grid > div { padding: 11px 13px; border: 1px solid #e2ebe5; border-radius: 11px; background: #fbfdfb; }
+.vy-rec-grid strong { display: block; color: #51685a; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.vy-rec-grid span { color: #173D2A; font-size: 1rem; }
+
+.vy-events { margin: 10px 0; padding: 0; list-style: none; }
+.vy-events li {
+  padding: 9px 12px; border-left: 3px solid #2E7D53; margin: 6px 0;
+  background: #f7fbf8; border-radius: 0 9px 9px 0; font-size: 0.88rem; color: #33503f;
+}
+.vy-events time { display: block; color: #69786E; font-size: 0.78rem; }
