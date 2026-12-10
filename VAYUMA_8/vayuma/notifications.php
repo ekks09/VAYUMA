@@ -37,6 +37,8 @@ if (!function_exists('h')) {
 }
 
 $userId = (int)$_SESSION['user_id'];
+// Deliver any due Smart Calendar event reminders before rendering the screen.
+vayuma_calendar_reminders_sweep($conn, $userId);
 $role = strtolower(trim((string)($_SESSION['role'] ?? '')));
 $isFarmer = $role === 'farmer';
 $activePage = basename($_SERVER['PHP_SELF']);

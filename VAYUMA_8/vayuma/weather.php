@@ -53,41 +53,7 @@ if (!function_exists('h')) {
     }
 }
 
-/**
- * Dimensional dual-tone SVG weather glyph (crisp geometric vectors, zero emojis).
- */
-function vayuma_wx_dimensional_glyph(int $wmoCode, bool $compact = false): string
-{
-    $size = $compact ? 28 : 78;
-    if ($wmoCode === 0) {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<circle cx="32" cy="32" r="15" fill="#FBBF24"/>'
-            . '<circle cx="32" cy="32" r="21" stroke="#FBBF24" stroke-opacity="0.32" stroke-width="3" stroke-dasharray="4 6"/>'
-            . '</svg>';
-    }
-    if ($wmoCode === 1 || $wmoCode === 2) {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<circle cx="24" cy="24" r="11" fill="#FBBF24"/>'
-            . '<path d="M22 46h23a9 9 0 0 0 .8-17.96A13 13 0 0 0 20.6 25 10 10 0 0 0 22 46Z" fill="#E2E8F0" fill-opacity="0.92"/>'
-            . '</svg>';
-    }
-    if ($wmoCode === 3 || $wmoCode === 45 || $wmoCode === 48) {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<path d="M18 44h28a10 10 0 0 0 .9-19.95A14 14 0 0 0 19.5 21 11 11 0 0 0 18 44Z" fill="#CBD5E1"/>'
-            . '<path d="M14 51h36" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>'
-            . '</svg>';
-    }
-    if ($wmoCode >= 95) {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<path d="M17 39h29a9.5 9.5 0 0 0 .8-18.96A13.5 13.5 0 0 0 19.2 17 10.5 10.5 0 0 0 17 39Z" fill="#94A3B8"/>'
-            . '<path d="M33 34l-7 12h7l-3 11 12-15h-7l4-8h-6Z" fill="#FBBF24"/>'
-            . '</svg>';
-    }
-    return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-        . '<path d="M17 39h29a9.5 9.5 0 0 0 .8-18.96A13.5 13.5 0 0 0 19.2 17 10.5 10.5 0 0 0 17 39Z" fill="#CBD5E1"/>'
-        . '<path d="M23 45l-2 7M32 45l-2 9M41 45l-2 7" stroke="#60A5FA" stroke-width="3.2" stroke-linecap="round"/>'
-        . '</svg>';
-}
+require_once __DIR__ . '/includes/weather_anim.php';
 
 /**
  * Compute solar progress ratio (0..1) along the horizon arc in the farm's timezone.
@@ -339,16 +305,27 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   </div>
 
                   <div class="wx-hero__temp-row">
-                    <div class="wx-hero__temp"><?= $tempNow !== null ? $tempNow . '°' : '—' ?></div>
+                    <div class="wx-hero__temp"><?= $tempNow !== null ? $tempNow : '—' ?><span class="wx-hero__temp-unit">°C</span></div>
                     <div class="wx-hero__glyph">
-                      <?= vayuma_wx_dimensional_glyph($wmoNow, false) ?>
+                      <?= vayuma_wx_dimensional_glyph($wmoNow, false, ($solarProgress <= 0.03 || $solarProgress >= 0.97), $windNow !== null ? (float)$windNow : null) ?>
                     </div>
                   </div>
 
                   <div class="wx-hero__sub">
-                    Feels like <?= $feelsLike !== null ? $feelsLike . '°' : '—' ?>
-                    &nbsp;·&nbsp; High <?= $highToday !== null ? $highToday . '°' : '—' ?>
-                    &nbsp;·&nbsp; Low <?= $lowToday !== null ? $lowToday . '°' : '—' ?>
+                    Feels like <?= $feelsLike !== null ? $feelsLike . '°C' : '—' ?>
+                    &nbsp;·&nbsp; High <?= $highToday !== null ? $highToday . '°C' : '—' ?>
+                    &nbsp;·&nbsp; Low <?= $lowToday !== null ? $lowToday . '°C' : '—' ?>
+                  </div>
+
+                  <div class="wx-hero__cal-row">
+                    <a class="wx-cal-cta" href="calendar.php?focus=weather">
+                      <i data-lucide="calendar-plus" width="16" height="16" aria-hidden="true"></i>
+                      <span>Plan with Smart Calendar</span>
+                    </a>
+                    <a class="wx-day-add" href="calendar.php?wx_date=<?= h(date('Y-m-d')) ?>&wx_title=<?= h('Farm plan — ' . $condNow) ?>&wx_cat=scouting&wx_reminder=60">
+                      <i data-lucide="plus" width="13" height="13" aria-hidden="true"></i>
+                      <span>Add today to calendar</span>
+                    </a>
                   </div>
                 </div>
 
@@ -533,6 +510,17 @@ require_once __DIR__ . '/includes/ui_simple.php';
                         <div class="wx-thermal-fill" style="left: <?= $leftPct ?>%; width: <?= $widthPct ?>%;"></div>
                       </div>
                       <span class="wx-day-row__max"><?= $dMax !== null ? (int)round($dMax) . '°' : '—' ?></span>
+                      <?php
+                        // Smart prefill: suggest the task type the forecast calls for.
+                        $dCondLabel = (string)($dRow['condition'] ?? 'Farm task');
+                        if (($dPop ?? 0) >= 60) { $dSugCat = 'irrigation'; $dSugTitle = 'Water management — rain expected (' . $dCondLabel . ')'; }
+                        elseif (($dMax ?? 0) >= 28) { $dSugCat = 'irrigation'; $dSugTitle = 'Irrigation — hot day forecast (' . $dCondLabel . ')'; }
+                        else { $dSugCat = 'scouting'; $dSugTitle = 'Scout fields — ' . $dCondLabel; }
+                      ?>
+                      <a class="wx-day-add" role="listitem" href="calendar.php?wx_date=<?= h((string)$dRow['date']) ?>&wx_title=<?= h($dSugTitle) ?>&wx_cat=<?= h($dSugCat) ?>&wx_reminder=60" aria-label="Add <?= h($dLabel) ?> to calendar">
+                        <i data-lucide="calendar-plus" width="12" height="12" aria-hidden="true"></i>
+                        <span>Add</span>
+                      </a>
                     </div>
                   <?php endforeach; ?>
                 </div>

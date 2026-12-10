@@ -32,6 +32,7 @@ foreach ($argv as $arg) {
 
 $today = date('Y-m-d');
 $summary = ['statuses' => 0, 'notifications' => 0, 'weather_alerts' => 0, 'expired_recommendations' => 0];
+$summary['event_reminders'] = vayuma_calendar_reminders_sweep($conn, null, 200);
 
 try {
     /* 1. Persist derived statuses for all pending activities. */

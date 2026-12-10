@@ -47,6 +47,44 @@ The application ships as two builds of the same PHP codebase, classified at runt
 
 `start.php` routes each launch to its build's screens: first launch of the app shows the tiles; later launches open the choice screen. Build-aware links use `data-build-web-href` / `data-build-pwa-href` so shared screens (like `join.php`) return to the correct welcome screen for the build the visitor is in.
 
+## Animated weather widgets + Weather↔Calendar linkage
+
+Weather is presented as animated graphical scenes — sun with rotating rays and
+pulsing glow, drifting clouds for overcast skies, falling rain, lightning
+flashes for thunderstorms, drifting mist for fog, wind streaks on windy days,
+and moon-and-star night variants — with the temperature always shown in
+degrees Celsius (the metric farmers plan around). The scenes are pure SVG +
+CSS keyframes (`includes/weather_anim.php`, `assets/css/components-weather.css`),
+respect `prefers-reduced-motion`, and render in the weather hero, the hourly
+strip, the 7-day rows, and the Smart Calendar weather panel.
+
+Weather and the Smart Calendar are fully linked:
+
+* every 7-day forecast row has **Add to calendar** — it opens the Smart
+  Calendar's task modal with the date, a forecast-aware task suggestion
+  (water management when rain is likely, irrigation on hot days, scouting
+  otherwise) and a default reminder already filled in;
+* the weather hero links **Plan with Smart Calendar** and quick-adds today;
+* the calendar's weather panel shows the animated current conditions plus a
+  7-day chip strip, each chip one click from adding a task on that day;
+* one-click task templates (Spray / Irrigate / Fertilize / Scout / Harvest)
+  speed up adding events, with or without JavaScript.
+
+Reminders are delivered in-platform and on the Notifications screen:
+`vayuma_calendar_reminders_sweep()` processes due `farm_event_reminders`
+rows into `farm_notifications` (`agenda_reminder`, deep-linked to the
+calendar) from the AI notifications feed, the Notifications screen itself,
+and the `farm_calendar_tick` cron — so delivery never depends on the CLI
+reminder script alone (`scripts/process_reminders.php` remains the
+multi-channel processor).
+
+The intelligence engine connection: `vayuma_weather_event_conflicts_push()`
+compares upcoming calendar events against the forecast and raises
+`weather_warning` alerts — spray wind conflicts (≥ 20 km/h), spray wash-off
+risk, fertiliser leaching risk, harvest rain risk, and skip-irrigation
+advice — deduplicated per event and day, flowing through the same
+notification centre and AI feed.
+
 ## Staff Access onboarding
 
 `onboarding.php` is the staff workspace (behind the staff passphrase): add people, then manage **every** saved record — the list shows totals ("Showing X–Y of Z"), tab counts, and filters by staff member, county and claim state, so a record is never hidden by an unexplained filter. Each record carries a stable **colour marker for the staff member who captured it**, a full **Preview & edit** screen (`onboarding/record_edit.php`) where every captured detail can be corrected, and an **accountability trail** (`onboarding_record_events`) of who changed what.

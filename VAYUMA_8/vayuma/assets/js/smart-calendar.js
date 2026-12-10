@@ -449,6 +449,42 @@
       openModal();
     }
 
+    /* Weather -> Calendar prefill: calendar.php?wx_date=&wx_title=&wx_cat=&wx_reminder=
+       Opens the custom task modal with the forecast day already filled in. */
+    function applyWeatherPrefill() {
+      var raw = null;
+      var tag = document.getElementById('wxCalPrefill');
+      if (tag && tag.textContent) {
+        try { raw = JSON.parse(tag.textContent); } catch (e) { raw = null; }
+      }
+      if (!raw || !raw.date) {
+        try {
+          var qs = new URLSearchParams(window.location.search || '');
+          if (qs.get('wx_date')) {
+            raw = {
+              date: qs.get('wx_date'),
+              title: qs.get('wx_title') || '',
+              cat: qs.get('wx_cat') || '',
+              reminder: qs.get('wx_reminder') || '60'
+            };
+          }
+        } catch (e) { raw = null; }
+      }
+      if (!raw || !raw.date) return;
+      openTaskModalForCreate(String(raw.date).slice(0, 10), true);
+      if (raw.title && fTitle) fTitle.value = String(raw.title).slice(0, 180);
+      if (raw.cat) setCategoryRadio(String(raw.cat));
+      if (raw.reminder && fReminder) fReminder.value = String(raw.reminder);
+    }
+    window.vayumaCalApplyWeatherPrefill = applyWeatherPrefill;
+    if (document.getElementById('wxCalPrefill') || /wx_date=/.test(window.location.search || '')) {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyWeatherPrefill);
+      } else {
+        applyWeatherPrefill();
+      }
+    }
+
     if (newTaskBtn) {
       newTaskBtn.addEventListener('click', function () {
         openTaskModalForCreate(nairobiToday(), true);
