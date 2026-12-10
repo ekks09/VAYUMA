@@ -192,7 +192,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 }
                 $commFlash('saved');
             }
-        } elseif ($action === 'comment') {
+        } elseif ($action === 'vote') {
+    $postId = (int)($_POST['post_id'] ?? 0);
+    $voteValue = (int)($_POST['value'] ?? 0);
+    if (!in_array($voteValue, [-1, 0, 1], true)) $voteValue = 0;
+    try {
+        $current = vayuma_vc_votes_for_posts($conn, [$postId], $userId)[$postId] ?? ['score' => 0, 'mine' => 0];
+        $currentMine = (int)($current['mine'] ?? 0);
+        if ($voteValue !== 0 && $currentMine === $voteValue) $voteValue = 0;
+        vayuma_vc_set_vote($conn, $postId, $userId, $voteValue);
+        $commFlash('success', 'Vote saved.');
+    } catch (Throwable $e) {
+        $commFlash('error', 'That vote could not be saved.');
+    }
+    $redirectUrl = 'farmer_community.php?feed=1&post=' . $postId . '#vc-post-' . $postId;
+    header('Location: ' . $redirectUrl, true, 303);
+    exit;
+} elseif ($action === 'comment') {
             if (!$vcSetupComplete) { $commFlash('setup'); }
             else {
                 $postId = (int)($_POST['post_id'] ?? 0);
@@ -420,6 +436,20 @@ $posts = vayuma_vc_feed($conn, [
 $commentsByPost = vayuma_vc_comments_for_posts($conn, array_map(static fn($post) => (int)$post['id'], $posts));
 $mediaByPost = vayuma_vc_media_for_posts($conn, array_map(static fn($post) => (int)$post['id'], $posts));
 $reactionsByPost = vayuma_vc_reactions_for_posts($conn, array_map(static fn($post) => (int)$post['id'], $posts), $userId);
+$votesByPost = vayuma_vc_votes_for_posts($conn, array_map(static fn($post) => (int)$post['id'], $posts), $userId);
+$feedSort = in_array($_GET['sort'] ?? '', ['hot', 'new', 'top'], true) ? (string)$_GET['sort'] : 'hot';
+if ($feedSort !== 'new') {
+    $scoreMap = [];
+    foreach ($votesByPost as $vpId => $vp) $scoreMap[(int)$vpId] = (int)($vp['score'] ?? 0);
+    usort($posts, static function ($a, $b) use ($scoreMap, $feedSort) {
+        $aScore = $scoreMap[(int)($a['id'] ?? 0)] ?? 0;
+        $bScore = $scoreMap[(int)($b['id'] ?? 0)] ?? 0;
+        if ($feedSort === 'top') return $bScore <=> $aScore;
+        $aHot = $aScore * 1000 + (int) strtotime((string)($a['created_at'] ?? ''));
+        $bHot = $bScore * 1000 + (int) strtotime((string)($b['created_at'] ?? ''));
+        return $bHot <=> $aHot;
+    });
+}
 $vcInboxNew = 0;
 try {
     $inboxStmt = $conn->prepare('SELECT COUNT(*) AS n FROM community_inquiries WHERE to_user_id = ? AND status = "sent"');
@@ -478,6 +508,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
 <link rel="stylesheet" href="assets/css/community-media.css?v=3">
+<link rel="stylesheet" href="assets/css/community-feed.css?v=1">
 <link rel="stylesheet" href="assets/css/community-social.css?v=3">
 
 <main class="va-page-main" id="va-main-content">
@@ -547,12 +578,35 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php endif; ?>
 
       <p class="vc-social-live-status" data-vc-social-status role="status" aria-live="polite" hidden></p>
-      <div class="comm-grid vc-social-grid" id="vc-social-app" data-vc-current-user="<?= $userId ?>"
+      <?php $composerCircleId = $activeCircleId > 0 ? $activeCircleId : (int)($myCircles[0]['id'] ?? ($countyCircles[0]['id'] ?? 0)); ?>
+          <?php if ($vcSetupComplete && $composerCircleId > 0): ?>
+          <section class="vy-bento-card comm-card" id="vc-composer" aria-label="Create a post">
+            <div class="vc-composer-head">
+              <?= vayuma_media_avatar_html($userId, $currentUserAvatar ?? null, (string)($currentUserName ?? 'Farmer'), $userId, 'vc-avatar vc-avatar--sm') ?>
+              <div><h2 class="vy-card-title"><?= $h(vayuma_fd_tr('fd_vc_create_post', $fdLang)) ?></h2><p>What is happening on your farm? Share an update with photos — farmers nearby see it in their feed.</p></div>
+            </div>
+            <form method="post" action="farmer_community.php" class="comm-form vc-photo-composer">
+              <?= vayuma_csrf_field() ?>
+              <input type="hidden" name="comm_action" value="post">
+              <input type="hidden" name="circle_id" value="<?= $composerCircleId ?>">
+              <label class="vc-caption-label"><span class="sr-only">Caption (optional)</span><textarea name="body" rows="2" maxlength="2000" class="vy-input" placeholder="Write a caption… (optional)"></textarea></label>
+              <label class="vc-photo-picker"><span aria-hidden="true">＋</span><strong>Add photos</strong><small>Choose up to 3 images</small><input type="file" name="media_files[]" accept="image/jpeg,image/png,image/webp" multiple data-post-media-input></label>
+              <div class="vc-media-previews" data-post-media-previews></div>
+              <p class="vc-photo-error" data-photo-error role="status" aria-live="polite"></p>
+              <div class="vc-composer-foot"><span>Images only · text + photos, shared with your community</span><button type="submit" class="va-btn va-btn--primary va-btn--sm" data-photo-submit>Post update</button></div>
+            </form>
+          </section>
+          <?php endif; ?>
+
+      <div class="comm-grid vc-social-grid vc-feed-grid" id="vc-social-app" data-vc-feed-scope="<?= $h($feedScope) ?>" data-vc-current-user="<?= $userId ?>"
         data-vc-presence-url="api/community/presence.php" data-vc-reaction-url="api/community/reaction.php"
         data-vc-presence-saved="<?= $h(vayuma_fd_tr('fd_vc_presence_saved', $fdLang)) ?>"
         data-vc-presence-error="<?= $h(vayuma_fd_tr('fd_vc_presence_error', $fdLang)) ?>"
         data-vc-reaction-error="<?= $h(vayuma_fd_tr('fd_vc_reaction_error', $fdLang)) ?>">
         <div class="vc-social-left">
+          <details class="vy-bento-card vc-groups">
+            <summary><?= $h(vayuma_fd_tr('fd_vc_browse_circles', $fdLang)) ?> — groups & circles (optional)</summary>
+            <div class="vc-groups__inner">
           <section class="vy-bento-card comm-card" aria-label="<?= $h(vayuma_fd_tr('fd_vc_my_circles', $fdLang)) ?>">
             <h2 class="vy-card-title"><?= $h(vayuma_fd_tr('fd_vc_my_circles', $fdLang)) ?></h2>
             <?php if ($myCircles): foreach ($myCircles as $circle):
@@ -684,10 +738,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <?php endforeach; ?>
           </section>
           <?php endif; ?>
+            </div>
+          </details>
         </div>
 
         <div class="vc-social-column">
-          <?php $composerCircleId = $activeCircleId > 0 ? $activeCircleId : (int)($myCircles[0]['id'] ?? ($countyCircles[0]['id'] ?? 0)); ?>
           <section class="vy-bento-card comm-card vc-social-actions" id="vc-community-actions" aria-label="Community actions">
             <div class="comm-hub-actions">
               <?php if ($vcSetupComplete && $composerCircleId > 0): ?>
@@ -704,6 +759,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
           <section class="vy-bento-card comm-card vc-social-feed" id="vc-feed" aria-labelledby="vc-feed-title">
             <h2 class="vy-card-title" id="vc-feed-title"><?= $h(vayuma_fd_tr('fd_vc_feed_title', $fdLang)) ?><?= $requestedCircleId > 0 && $activeCircle ? ' · ' . $h($activeCircle['name']) : '' ?></h2>
+            <nav class="vc-sort-tabs" aria-label="Feed sort">
+              <a class="vc-sort-tab<?= $feedSort === 'hot' ? ' is-active' : '' ?>" href="?sort=hot&amp;scope=<?= $h($feedScope) ?>">🔥 Hot</a>
+              <a class="vc-sort-tab<?= $feedSort === 'new' ? ' is-active' : '' ?>" href="?sort=new&amp;scope=<?= $h($feedScope) ?>">🆕 New</a>
+              <a class="vc-sort-tab<?= $feedSort === 'top' ? ' is-active' : '' ?>" href="?sort=top&amp;scope=<?= $h($feedScope) ?>">🏆 Top</a>
+            </nav>
             <div class="vc-role-chips" role="group" aria-label="<?= $h(vayuma_fd_tr('fd_vc_filter_role', $fdLang)) ?>">
               <?php $vcChipBase = ['scope' => $feedScope]; if ($feedCategory !== '') $vcChipBase['cat'] = $feedCategory; if ($feedSearch !== '') $vcChipBase['q'] = $feedSearch; if ($selectedCircleId > 0) $vcChipBase['circle'] = $selectedCircleId; ?>
               <a class="vc-chip<?= $feedRole === '' ? ' is-active' : '' ?>" href="farmer_community.php?<?= $h(http_build_query($vcChipBase)) ?>"><?= $h(vayuma_fd_tr('fd_vc_all_roles', $fdLang)) ?></a>
@@ -750,6 +810,14 @@ require_once __DIR__ . '/includes/ui_simple.php';
               $authorDisplay = trim((string)($post['author_org'] ?? '')) !== '' ? (string)$post['author_org'] : (string)($post['author_name'] ?? 'Member');
             ?>
             <article class="comm-post<?= !empty($post['is_pinned']) ? ' is-pinned' : '' ?>" id="vc-post-<?= $postId ?>">
+            <div class="vc-post">
+              <?php $voteRow = $votesByPost[$postId] ?? null; $voteScore = (int)($voteRow['score'] ?? 0); $voteMine = (int)($voteRow['mine'] ?? 0); ?>
+              <div class="vc-vote<?= $voteMine === 1 ? ' is-upvoted' : ($voteMine === -1 ? ' is-downvoted' : '') ?>" data-post="<?= $postId ?>" data-mine="<?= $voteMine ?>">
+                <form method="post" action="farmer_community.php" data-vc-vote data-post-id="<?= $postId ?>" data-vote-value="1"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="vote"><input type="hidden" name="post_id" value="<?= $postId ?>"><input type="hidden" name="value" value="1"><button type="submit" class="vc-vote__btn vc-vote__up" aria-label="Upvote" aria-pressed="<?= $voteMine === 1 ? 'true' : 'false' ?>">▲</button></form>
+                <span class="vc-vote__score" data-vc-score="<?= $voteScore ?>"><?= $voteScore ?></span>
+                <form method="post" action="farmer_community.php" data-vc-vote data-post-id="<?= $postId ?>" data-vote-value="-1"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="vote"><input type="hidden" name="post_id" value="<?= $postId ?>"><input type="hidden" name="value" value="-1"><button type="submit" class="vc-vote__btn vc-vote__down" aria-label="Downvote" aria-pressed="<?= $voteMine === -1 ? 'true' : 'false' ?>">▼</button></form>
+              </div>
+              <div class="vc-post__body">
               <div class="comm-meta">
                 <?php if (!empty($post['is_pinned'])): ?><span class="comm-tag"><?= $h(vayuma_fd_tr('fd_comm_pinned', $fdLang)) ?></span><?php endif; ?>
                 <span class="comm-tag"><?= $h(vayuma_vc_category_label($post['category'] ?? null, $fdLang)) ?></span>
@@ -861,6 +929,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
               </details>
               <?php endif; ?>
               <?php endif; ?>
+              </div>
+            </div>
             </article>
             <?php endforeach; else: ?>
             <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_vc_no_posts', $fdLang)) ?></p>
@@ -918,24 +988,6 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <?php endif; ?>
           </section>
 
-          <?php if ($vcSetupComplete && $composerCircleId > 0): ?>
-          <section class="vy-bento-card comm-card" id="vc-composer" aria-label="Create a post">
-            <div class="vc-composer-head">
-              <?= vayuma_media_avatar_html($userId, $currentUserAvatar ?? null, (string)($currentUserName ?? 'Farmer'), $userId, 'vc-avatar vc-avatar--sm') ?>
-              <div><h2 class="vy-card-title"><?= $h(vayuma_fd_tr('fd_vc_create_post', $fdLang)) ?></h2><p>Share a photo with your farming community.</p></div>
-            </div>
-            <form method="post" action="farmer_community.php" class="comm-form vc-photo-composer">
-              <?= vayuma_csrf_field() ?>
-              <input type="hidden" name="comm_action" value="post">
-              <input type="hidden" name="circle_id" value="<?= $composerCircleId ?>">
-              <label class="vc-caption-label"><span class="sr-only">Caption (optional)</span><textarea name="body" rows="2" maxlength="2000" class="vy-input" placeholder="Write a caption… (optional)"></textarea></label>
-              <label class="vc-photo-picker"><span aria-hidden="true">＋</span><strong>Add photos</strong><small>Choose up to 3 images</small><input type="file" name="media_files[]" accept="image/jpeg,image/png,image/webp" multiple data-post-media-input></label>
-              <div class="vc-media-previews" data-post-media-previews></div>
-              <p class="vc-photo-error" data-photo-error role="status" aria-live="polite"></p>
-              <div class="vc-composer-foot"><span>Images only · shared with this circle</span><button type="submit" class="va-btn va-btn--primary va-btn--sm" data-photo-submit>Share photo</button></div>
-            </form>
-          </section>
-          <?php endif; ?>
           <?php if ($vcSetupComplete && $activeCircle): ?>
           <section class="vy-bento-card comm-card" id="vc-start-group-order" aria-label="Start a group order">
             <h2 class="vy-card-title">Start a group order</h2>
@@ -1083,6 +1135,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 <script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
 <script src="assets/js/field-actions.js?v=2" defer></script>
 <script src="assets/js/post-media.js?v=1" defer></script>
+<script src="assets/js/community-votes.js" defer></script>
 <script src="assets/js/social-community.js?v=1" defer></script>
 <script>(function(){var d=document.getElementById('vc-create-circle');if(d&&location.hash==='#vc-create-circle')d.open=true;document.querySelectorAll('[data-open-circle-form]').forEach(function(a){a.addEventListener('click',function(){if(d)d.open=true;});});})();</script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>

@@ -98,6 +98,18 @@ shared: the Intelligence screen (new Soil / Daily practice / Livestock topic
 filters), the daily plan, and now **VAYUMA TRIX AI chat itself**, which
 grounds every answer in these curated extracts and cites them as [K1], [K2]…
 
+## Community social feed (Reddit-style)
+
+The Community page is a feed-first social surface: the post composer (text + up to
+3 images, no video) sits at the top, followed by the feed with Reddit-style
+up/down vote rails, Hot/New/Top sorting, and role flairs for all 19 member
+categories. Circles/groups are optional and live in a collapsed Groups section
+and the sidebar — nothing about circles blocks the first entry. Voting works
+without JavaScript (plain POST forms) and upgrades to optimistic fetch via
+`assets/js/community-votes.js` against `api/community/vote.php` (CSRF-gated).
+Votes persist in `community_post_votes` — copy the DDL from the chat session or
+the appended section of `database/TIDB_SYNC_2026-12-10.sql` before voting.
+
 ## Animated weather widgets + Weather↔Calendar linkage
 
 Weather is presented as animated graphical scenes — sun with rotating rays and

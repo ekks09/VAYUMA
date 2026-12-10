@@ -723,7 +723,7 @@ if (!function_exists('vayuma_vc_render_role_pill')) {
     {
         $label = vayuma_role_label($role, $lang);
         if ($label === '') return '';
-        return '<span class="vc-role-pill">' . vayuma_vc_h($label) . '</span>';
+        return '<span class="vc-role-pill vc-flair vc-flair--' . vayuma_vc_h((string)($role ?? '')) . '">' . vayuma_vc_h($label) . '</span>';
     }
 }
 
@@ -1150,5 +1150,79 @@ if (!function_exists('vayuma_vc_set_inquiry_status')) {
             error_log('VAYUMA circle create unavailable: ' . $e->getMessage());
             return null;
         }
+    }
+}
+
+
+/**
+ * Reddit-style post votes (+1 / -1). Aggregated scores per post plus the
+ * viewer's own vote. Returns [postId => ['score'=>int,'mine'=>?int]] — empty
+ * array when the community_post_votes migration has not been applied yet.
+ */
+function vayuma_vc_votes_for_posts(mysqli $conn, array $postIds, int $viewerId = 0): array
+{
+    $ids = array_values(array_filter(array_map('intval', $postIds), static fn($id) => $id > 0));
+    if (!$ids) return [];
+    try {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $conn->prepare("SELECT post_id, SUM(value) AS score FROM community_post_votes WHERE post_id IN ($in) GROUP BY post_id");
+        if (!$stmt) return [];
+        $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
+        $stmt->execute();
+        $out = [];
+        foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $out[(int)$row['post_id']] = ['score' => (int)$row['score'], 'mine' => null];
+        }
+        $stmt->close();
+        if ($viewerId > 0) {
+            $stmt = $conn->prepare("SELECT post_id, value FROM community_post_votes WHERE user_id = ? AND post_id IN ($in)");
+            if ($stmt) {
+                $all = array_merge([$viewerId], $ids);
+                $stmt->bind_param('i' . str_repeat('i', count($ids)), ...$all);
+                $stmt->execute();
+                foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+                    $pid = (int)$row['post_id'];
+                    if (!isset($out[$pid])) $out[$pid] = ['score' => 0, 'mine' => null];
+                    $out[$pid]['mine'] = (int)$row['value'];
+                }
+                $stmt->close();
+            }
+        }
+        return $out;
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+/**
+ * Cast, change or retract a vote. $value: 1 upvote, -1 downvote, 0 retract.
+ * Returns the new score for the post, or null when unavailable.
+ */
+function vayuma_vc_set_vote(mysqli $conn, int $userId, int $postId, int $value): ?int
+{
+    if ($userId < 1 || $postId < 1 || !in_array($value, [-1, 0, 1], true)) return null;
+    try {
+        if ($value === 0) {
+            $stmt = $conn->prepare('DELETE FROM community_post_votes WHERE post_id = ? AND user_id = ?');
+        } else {
+            $stmt = $conn->prepare('INSERT INTO community_post_votes (post_id, user_id, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
+        }
+        if (!$stmt) return null;
+        if ($value === 0) {
+            $stmt->bind_param('ii', $postId, $userId);
+        } else {
+            $stmt->bind_param('iii', $postId, $userId, $value);
+        }
+        $stmt->execute();
+        $stmt->close();
+        $stmt = $conn->prepare('SELECT COALESCE(SUM(value), 0) AS score FROM community_post_votes WHERE post_id = ?');
+        if (!$stmt) return null;
+        $stmt->bind_param('i', $postId);
+        $stmt->execute();
+        $score = (int)($stmt->get_result()->fetch_assoc()['score'] ?? 0);
+        $stmt->close();
+        return $score;
+    } catch (Throwable $e) {
+        return null;
     }
 }
