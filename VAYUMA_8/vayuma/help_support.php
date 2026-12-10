@@ -42,6 +42,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
+      <link rel="stylesheet" href="assets/css/flow.css?v=1">
 
       <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
@@ -52,6 +53,24 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
       <div class="fw-help">
         <h2>Getting started</h2>
+        <figure class="vy-tour vy-tour--help">
+          <video class="vy-tour__video" controls playsinline preload="metadata" poster="assets/media/welcome/welcome_trailer_poster.jpg" aria-label="VAYUMA TRIX welcome tour, about two minutes">
+            <source src="assets/media/welcome/welcome_trailer.mp4" type="video/mp4">
+            Your browser cannot play this video — the steps are listed below.
+          </video>
+          <figcaption class="vy-tour__caption">New to VAYUMA? Watch the 2-minute tour: what each part does and where to find it — records, weather, markets, community and advice.</figcaption>
+        </figure>
+        <div class="vy-help-links">
+          <h2>Explore VAYUMA</h2>
+          <ul>
+            <li><a href="climate.php">Weather &amp; climate</a> — hourly and 7-day forecasts for your farm, plus climate guidance.</li>
+            <li><a href="calendar.php">Smart calendar</a> — planting, spraying and harvest activities with reminders.</li>
+            <li><a href="farmer_community.php">Community</a> — farm updates, photos and upvotes from farmers near you.</li>
+            <li><a href="category.php">Marketplace</a> — list produce, find buyers and compare prices.</li>
+            <li><a href="ai_advisor.php">VAYUMA TRIX AI</a> — ask anything about farming or your business, in English or Kiswahili.</li>
+            <li><a href="budget_planner.php">Budget planner</a> — plan input costs against expected returns.</li>
+          </ul>
+        </div>
         <ul>
           <li><a href="farm_setup.php">Farm setup</a> — register a farm step by step. Your answers are saved at every step, so you can leave and continue later.</li>
           <li><a href="my_farms.php">My Farms</a> — every farm on your account. You can manage more than one farm; each keeps its own location and enterprises.</li>

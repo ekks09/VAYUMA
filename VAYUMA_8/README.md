@@ -98,6 +98,27 @@ shared: the Intelligence screen (new Soil / Daily practice / Livestock topic
 filters), the daily plan, and now **VAYUMA TRIX AI chat itself**, which
 grounds every answer in these curated extracts and cites them as [K1], [K2]…
 
+## Welcome tour trailer + sign-in modernization
+
+- `vayuma/assets/media/welcome/welcome_trailer.mp4` (≈1:52, ~2 MB) — the narrated
+  onboarding trailer assembled from the `docs/welcome_video_tutorial.md` storyboard:
+  brand open, install options, the four welcome tiles, getting started, 61 free days,
+  the connected dashboard, end card. English narration (`narration_s1..s7.mp3`).
+- **welcome.php** gets a `#tour` section ("Watch the 2-minute tour") for first-time
+  visitors; **help_support.php** keeps the same video in "Getting started" plus an
+  "Explore VAYUMA" quick-link list (weather, calendar, community, marketplace,
+  AI advisor, budget planner). Streamed, never precached; web + PWA identical.
+- **login.php** opens scroll-focused on the sign-in card (`autofocus` + `scrollIntoView`)
+  so the inputs and the "Claim your account" card are what a first-time visitor sees.
+  The claim block is now a proper gold-accented destination card with a full-size CTA
+  button (`assets/css/signin.css`), replacing the bare-link look. The pinned claim
+  anchor attributes are unchanged.
+- `tests/platform_routes.test.cjs` verifies every literal `.php` route in the app
+  resolves to a real file (root-absolute `/…` URLs resolve at `vayuma/`); journey
+  endpoints are spot-checked.
+- `tests/welcome_tour_signin.test.cjs` pins the artifacts, both embeds, the help
+  links, and the sign-in focus + claim CTA contract (5 tests).
+
 ## Signup journey & PWA refinement
 
 The claim-to-dashboard journey (claim_account → register → verify_otp →

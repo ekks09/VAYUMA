@@ -79,3 +79,39 @@
     transition: none;
   }
 }
+
+
+/* Welcome tour video (welcome.php + help_support.php). Works identically in
+   the browser and the installed app; streamed, never precached. */
+.vy-tour {
+  margin: 18px 0 8px;
+}
+
+.vy-tour__video {
+  display: block;
+  width: 100%;
+  max-width: 860px;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  border-radius: 18px;
+  background: #090D0B;
+  border: 1px solid rgba(12, 92, 44, 0.25);
+  box-shadow: 0 18px 44px rgba(9, 13, 11, 0.35);
+}
+
+.vy-tour__caption {
+  max-width: 860px;
+  margin: 12px auto 0;
+  text-align: center;
+  opacity: 0.8;
+  font-size: 0.92rem;
+}
+
+.vy-tour--help .vy-tour__video {
+  max-width: 640px;
+}
+
+.vy-help-links ul {
+  margin: 8px 0 18px;
+  padding-left: 20px;
+}

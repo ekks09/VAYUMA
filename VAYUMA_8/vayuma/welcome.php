@@ -25,6 +25,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
     <meta property="og:type" content="website">
     <title>VAYUMA — Agriculture works better when everything connects</title>
     <link rel="stylesheet" href="assets/css/landing.css?v=3">
+<link rel="stylesheet" href="assets/css/flow.css?v=1">
 </head>
 
 <body class="ld-body">
@@ -230,6 +231,23 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                     <div class="ld-step"><h3>Open your workspace</h3><p>Jump straight into the dashboard made for your role.</p></div>
                     <div class="ld-step"><h3>Start using VAYUMA TRIX</h3><p>Manage records, plan seasons, and connect across the market.</p></div>
                 </div>
+            </div>
+        </section>
+
+        <!-- 2-MINUTE TOUR (first-time visitors) -->
+        <section class="ld-section ld-section--alt" id="tour" aria-labelledby="vy-tour-title">
+            <div class="ld-wrap">
+                <div class="ld-head">
+                    <span class="ld-kicker">FIRST TIME HERE?</span>
+                    <h2 id="vy-tour-title">Watch the 2-minute tour</h2>
+                </div>
+                <figure class="vy-tour">
+                    <video class="vy-tour__video" controls playsinline preload="metadata" poster="assets/media/welcome/welcome_trailer_poster.jpg" aria-label="VAYUMA TRIX welcome tour, about two minutes">
+                        <source src="assets/media/welcome/welcome_trailer.mp4" type="video/mp4">
+                        Your browser cannot play this video — the steps are written out just below.
+                    </video>
+                    <figcaption class="vy-tour__caption">See how to claim your account, activate 61 free days, and use VAYUMA TRIX for farm records, weather, markets and advice.</figcaption>
+                </figure>
             </div>
         </section>
 

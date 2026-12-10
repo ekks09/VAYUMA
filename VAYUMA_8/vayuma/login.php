@@ -43,6 +43,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="assets/css/style.css?v=login-2">
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
+    <link rel="stylesheet" href="assets/css/signin.css?v=1">
     <link rel="stylesheet" href="assets/css/auth-premium.css?v=1">
 
 </head>
@@ -123,6 +124,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                             type="text"
                             id="loginIdentifier"
                             name="identifier"
+                            autofocus
                             placeholder="<?= htmlspecialchars(t('enter_email_phone'), ENT_QUOTES, 'UTF-8') ?>"
                             autocomplete="username"
                             required
@@ -202,6 +204,22 @@ function togglePassword() {
 
 }
 
+</script>
+
+<script>
+// Open the page scrolled onto the sign-in card so the inputs (and the
+// Claim VAYUMA account card directly below them) are what a first-time
+// visitor sees immediately.
+document.addEventListener('DOMContentLoaded', function () {
+    var card = document.querySelector('.login-card');
+    var id = document.getElementById('loginIdentifier');
+    if (card && card.scrollIntoView) {
+        card.scrollIntoView({ block: 'center', behavior: 'auto' });
+    }
+    if (id && !id.value) {
+        try { id.focus({ preventScroll: true }); } catch (e) { id.focus(); }
+    }
+});
 </script>
 
 <script src="assets/js/claim-phone.js?v=1" defer></script>
