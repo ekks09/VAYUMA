@@ -1,13 +1,18 @@
 <?php
 /**
- * VAYUMA — PWA start URL router (manifest start_url).
- * Signed-in users go straight to their workspace. New/signed-out users get a
- * tiny decision page: installed standalone apps with no onboarding flag see the
- * first-launch introduction; normal browsers go to the public website.
+ * VAYUMA — PWA start URL router (manifest start_url), per build.
+ *
+ * The two builds are classified before routing (includes/build_context.php):
+ *   - PWA build (installed app, standalone display mode): first launch opens
+ *     the sliding-tiles welcome workflow (pwa_welcome.php); returning
+ *     launches open the app choice screen (join.php) — never the web landing.
+ *   - Web build (browser): the public website welcome (welcome.php).
+ * Signed-in users always go straight to their workspace.
  * No private data is cached or stored here.
  */
 session_start();
 require_once __DIR__ . '/includes/role_routes.php';
+require_once __DIR__ . '/includes/build_context.php';
 
 if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true) {
     $target = vayuma_role_route((string)($_SESSION['role'] ?? ''), 'dashboard') ?? 'role.php';
@@ -48,11 +53,18 @@ header('Cache-Control: private, no-store, max-age=0');
 </div>
 <script>
 (function () {
+  // Build classification: the same detection as assets/js/vayuma-build.js.
   var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   var onboarded = false;
   try { onboarded = localStorage.getItem('vayuma_pwa_onboarded') === '1'; } catch (e) { onboarded = true; }
-  if (standalone && !onboarded) location.replace('pwa_welcome.php');
-  else location.replace('welcome.php');
+  if (standalone) {
+    // PWA build: sliding-tiles welcome workflow on first launch, then the
+    // app choice screen (claim your account or sign in) on later launches.
+    location.replace(onboarded ? 'join.php' : 'pwa_welcome.php');
+  } else {
+    // Web build: the public website is the welcome screen.
+    location.replace('welcome.php');
+  }
 })();
 </script>
 </body>

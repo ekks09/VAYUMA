@@ -7,11 +7,13 @@
  */
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/role_routes.php';
+require_once __DIR__ . '/includes/build_context.php';
+vayuma_build_force('web'); // this screen is the web build's welcome (PWA build: pwa_welcome.php)
 $platformHomeUrl = vayuma_platform_home_route();
 $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y');
 ?>
 <!DOCTYPE html>
-<html lang="<?= vayuma_html_lang() ?>">
+<html lang="<?= vayuma_html_lang() ?>" <?= vayuma_build_html_attr() ?>>
 
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
@@ -246,6 +248,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                     <div class="ld-hero-ctas">
                         <a class="ld-btn ld-btn--primary ld-btn--lg" href="login.php">Get Started</a>
                         <a class="ld-btn ld-btn--outline ld-btn--lg" href="login.php">Login</a>
+                        <a class="ld-btn ld-btn--outline ld-btn--lg" href="join.php">Claim or sign in</a>
                     </div>
                 </div>
             </div>

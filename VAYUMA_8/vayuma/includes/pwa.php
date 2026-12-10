@@ -3,6 +3,7 @@
 require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="manifest" href="manifest.json?v=brand-3">
 <link rel="icon" href="assets/images/brand/favicon.ico?v=brand-2" sizes="any">
+<script src="assets/js/vayuma-build.js?v=1" defer></script>
 <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/brand.css?v=1">

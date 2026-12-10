@@ -143,10 +143,10 @@ $jnArrow = '<svg class="vy-arrow" viewBox="0 0 24 24" width="16" height="16" fil
 ?>
 <div class="jn-shell">
     <header class="jn-topbar">
-        <a class="jn-brand" href="welcome.php">
+        <a class="jn-brand" href="welcome.php" data-build-web-href="welcome.php" data-build-pwa-href="pwa_welcome.php?replay=1">
             <img src="assets/images/brand/shield-source.png" alt="" width="466" height="492" loading="eager" decoding="async">VAYUMA TRIX
         </a>
-        <a class="jn-link" href="welcome.php"><?= $jnH('intro_back') ?></a>
+        <a class="jn-link" href="welcome.php" data-build-web-href="welcome.php" data-build-pwa-href="pwa_welcome.php?replay=1"><?= $jnH('intro_back') ?></a>
     </header>
 
     <section class="jn-hero" aria-labelledby="jn-title">

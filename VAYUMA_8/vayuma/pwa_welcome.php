@@ -1,14 +1,21 @@
 <?php
 /**
- * VAYUMA — PWA first-launch welcome (app-mode introductory slides).
- * Shown from start.php the first time the app opens in standalone display mode.
- * Completion/skip is remembered in localStorage; the introduction is never
- * marked complete before the user finishes or skips it.
+ * VAYUMA — PWA build welcome screen: the sliding-tiles welcome workflow.
+ *
+ * This screen belongs to the PWA build only (the installed app, standalone
+ * display mode) — see includes/build_context.php for the build classification.
+ * Shown from start.php the first time the app opens; each tile is one step of
+ * the real workflow: welcome → claim your account → register your sign-in →
+ * activate the 61-day free plan. Completion/skip is remembered in
+ * localStorage; the workflow is never marked complete before the user
+ * finishes or skips it.
  */
 require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/build_context.php';
+vayuma_build_force('pwa');
 ?>
 <!DOCTYPE html>
-<html lang="<?= vayuma_html_lang() ?>">
+<html lang="<?= vayuma_html_lang() ?>" <?= vayuma_build_html_attr() ?>>
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <meta charset="UTF-8">
@@ -105,6 +112,7 @@ require_once __DIR__ . '/includes/language.php';
             box-shadow: 0 -8px 24px rgba(23, 61, 42, .08);
         }
         .pw-copy h2 { margin: 0 0 8px; font-size: clamp(21px, 5.4vw, 28px); line-height: 1.22; color: var(--pw-text); }
+        .pw-step { display: inline-block; background: var(--pw-light); color: var(--pw-dark); padding: 5px 11px; border-radius: 999px; font-weight: 800; font-size: 11px; letter-spacing: .06em; margin: 0 0 10px; }
         .pw-pill { display: inline-block; background: var(--pw-accent); color: var(--pw-text); padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 12px; letter-spacing: .05em; margin: 0 0 10px; }
         .pw-copy p { margin: 0 0 16px; color: var(--pw-muted); font-size: 15px; line-height: 1.6; }
 
@@ -149,8 +157,8 @@ require_once __DIR__ . '/includes/language.php';
         <button type="button" class="pw-skip" id="pwSkip"><?= htmlspecialchars(t('intro_skip'), ENT_QUOTES, 'UTF-8') ?></button>
     </header>
 
-    <div class="pw-track" id="pwTrack" tabindex="0" aria-label="Introduction slides — use the Next button or swipe">
-        <section class="pw-slide" role="group" aria-label="Slide 1 of 4">
+    <div class="pw-track" id="pwTrack" tabindex="0" aria-label="Welcome workflow tiles — use the Next button or swipe">
+        <section class="pw-slide" role="group" aria-label="Tile 1 of 4 — Welcome">
             <div class="pw-media">
                 <picture>
                     <source srcset="assets/images/pwa/slide-1-welcome-landscape.webp" type="image/webp">
@@ -158,11 +166,12 @@ require_once __DIR__ . '/includes/language.php';
                 </picture>
             </div>
             <div class="pw-copy">
+                <span class="pw-step"><?= htmlspecialchars(sprintf(t('intro_step'), 1, 4), ENT_QUOTES, 'UTF-8') ?></span>
                 <h2><?= htmlspecialchars(t('intro_s1_title'), ENT_QUOTES, 'UTF-8') ?></h2>
                 <p><?= htmlspecialchars(t('intro_s1_copy'), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
         </section>
-        <section class="pw-slide" role="group" aria-label="Slide 2 of 4">
+        <section class="pw-slide" role="group" aria-label="Tile 2 of 4 — Claim your account">
             <div class="pw-media">
                 <picture>
                     <source srcset="assets/images/pwa/slide-2-aerial-crop-rows.webp" type="image/webp">
@@ -170,11 +179,12 @@ require_once __DIR__ . '/includes/language.php';
                 </picture>
             </div>
             <div class="pw-copy">
+                <span class="pw-step"><?= htmlspecialchars(sprintf(t('intro_step'), 2, 4), ENT_QUOTES, 'UTF-8') ?></span>
                 <h2><?= htmlspecialchars(t('intro_s2_title'), ENT_QUOTES, 'UTF-8') ?></h2>
                 <p><?= htmlspecialchars(t('intro_s2_copy'), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
         </section>
-        <section class="pw-slide" role="group" aria-label="Slide 3 of 4">
+        <section class="pw-slide" role="group" aria-label="Tile 3 of 4 — Register your sign-in">
             <div class="pw-media">
                 <picture>
                     <source srcset="assets/images/pwa/slide-3-produce-storage.webp" type="image/webp">
@@ -182,11 +192,12 @@ require_once __DIR__ . '/includes/language.php';
                 </picture>
             </div>
             <div class="pw-copy">
+                <span class="pw-step"><?= htmlspecialchars(sprintf(t('intro_step'), 3, 4), ENT_QUOTES, 'UTF-8') ?></span>
                 <h2><?= htmlspecialchars(t('intro_s3_title'), ENT_QUOTES, 'UTF-8') ?></h2>
                 <p><?= htmlspecialchars(t('intro_s3_copy'), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
         </section>
-        <section class="pw-slide" role="group" aria-label="Slide 4 of 4">
+        <section class="pw-slide" role="group" aria-label="Tile 4 of 4 — Activate your free plan">
             <div class="pw-media">
                 <picture>
                     <source srcset="assets/images/pwa/slide-4-irrigation-crops.webp" type="image/webp">
@@ -194,6 +205,7 @@ require_once __DIR__ . '/includes/language.php';
                 </picture>
             </div>
             <div class="pw-copy">
+                <span class="pw-step"><?= htmlspecialchars(sprintf(t('intro_step'), 4, 4), ENT_QUOTES, 'UTF-8') ?></span>
                 <span class="pw-pill"><?= htmlspecialchars(t('intro_pill'), ENT_QUOTES, 'UTF-8') ?></span>
                 <h2><?= htmlspecialchars(t('intro_s4_title'), ENT_QUOTES, 'UTF-8') ?></h2>
                 <p><?= htmlspecialchars(t('intro_s4_copy'), ENT_QUOTES, 'UTF-8') ?></p>

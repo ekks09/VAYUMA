@@ -36,6 +36,17 @@ Historical integration guides are listed below. Payment processing is currently 
 - [Paystack setup](./vayuma/PAYSTACK_SETUP.md)
 - [SMS and USSD setup](./vayuma/SMS_USSD_SETUP.md)
 
+## Builds and welcome screens
+
+The application ships as two builds of the same PHP codebase, classified at runtime by `vayuma/includes/build_context.php` (server) and `vayuma/assets/js/vayuma-build.js` (client, sets `data-vayuma-build` on `<html>`):
+
+| Build | Entry | Welcome screen workflow | Then |
+| --- | --- | --- | --- |
+| **Web** (browser) | `welcome.php` | Public landing page (`welcome.php`) with the install-app entry | `join.php` → claim your account or sign in |
+| **PWA** (installed app, standalone display mode) | `start.php` | Sliding-tiles welcome workflow (`pwa_welcome.php`): welcome → claim your account (National ID + phone) → register your sign-in (email + password, email OTP) → activate the 61-day free plan | `join.php` → claim or sign in → Subscriptions & Billing |
+
+`start.php` routes each launch to its build's screens: first launch of the app shows the tiles; later launches open the choice screen. Build-aware links use `data-build-web-href` / `data-build-pwa-href` so shared screens (like `join.php`) return to the correct welcome screen for the build the visitor is in.
+
 ## Install as a Progressive Web App
 
 VAYUMA remains a PHP/MySQL website. When served over HTTPS (or localhost for development), open `welcome.php` in a supported browser and use **Install app** / **Add to Home screen** from the browser menu. On iPhone or iPad, use Safari’s Share menu and choose **Add to Home Screen**. Browser install prompts and availability vary by device. The manifest uses relative paths, so the app can also be hosted in a subdirectory; ensure Apache serves `.webmanifest` as `application/manifest+json` and serves `sw.js` without long-lived caching.
