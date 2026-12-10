@@ -57,3 +57,23 @@ test('snow covers highland frost codes; rain keeps its drop rhythm', () => {
   assert.match(anim, /\$wmoCode === 85 \|\| \$wmoCode === 86/, 'snow showers mapped');
   assert.match(anim, /stroke="#60A5FA" stroke-width="2\.8"/, 'raindrops visible');
 });
+
+test('today-hub condition graphics use the live scenes with an alias bridge', () => {
+  const hub = read('lib/today_hub.php');
+  // Producers emit 'partly'/'showers'; the old icon map keyed 'partly_cloudy'/'drizzle'
+  // so real conditions fell through to a blank "unknown" cloud. The bridge maps every
+  // spelling to a WMO code and the shared renderer draws the scene.
+  assert.ok(hub.includes('function vayuma_td_condition_to_wmo'), 'condition -> WMO bridge');
+  assert.ok(hub.includes("'partly' => 2"), 'partly alias');
+  assert.ok(hub.includes("'showers' => 63"), 'showers alias');
+  assert.ok(hub.includes("'thunder' => 95"), 'thunder alias');
+  assert.ok(hub.includes('function vayuma_td_wx_scene'), 'hub scene renderer');
+  assert.ok(hub.includes('vayuma_td_wx_scene($cond, 40)'), 'hero current-condition scene');
+  assert.ok(hub.includes("vayuma_td_wx_scene((string)$day['condition'], 22)"), '7-day row scene');
+  assert.ok(hub.includes("vayuma_td_wx_scene((string)$h['condition'], 20)"), 'hourly scene');
+  assert.ok(hub.includes("'wxScenes'"), 'boot ships pre-rendered scenes for the JS preview');
+  assert.ok(hub.includes('vayuma_td_icon($key === \'seasonal\' ? \'seasonal\' : \'unknown\', $size)'), 'unknown/seasonal keep static icons');
+  const js = read('assets/js/today-hub.js');
+  assert.ok(js.includes('boot.wxScenes'), 'day preview injects the scene');
+  assert.ok(js.includes('td-preview__cond'), 'preview scene slot');
+});

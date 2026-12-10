@@ -1155,3 +1155,14 @@ html body .fd-zone-wx__icon .wx-scene {
   }
   .wx-a-splash { opacity: 0; }
 }
+
+
+/* ------------------------------------------------- today-hub live scenes */
+/* Hub condition graphics share the animated renderer (weather_anim.php). */
+.td-now__icon .wx-scene,
+.td-fc__cond .wx-scene,
+.td-hr__cond .wx-scene,
+.td-preview__cond .wx-scene { display: block; }
+.td-fc__cond .wx-scene,
+.td-hr__cond .wx-scene { flex: none; }
+.td-preview__cond { display: flex; align-items: center; gap: 10px; padding: 2px 2px 6px; }

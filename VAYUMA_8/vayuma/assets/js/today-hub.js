@@ -220,6 +220,9 @@
 
     var day = forecast[date] || null;
     if (day) {
+      var condBox = el('div', 'td-preview__cond');
+      condBox.innerHTML = (boot.wxScenes || {})[String(day.condition || 'unknown')] || '';
+      if (condBox.innerHTML) previewEl.appendChild(condBox);
       var stats = el('div', 'td-preview__stats tnum');
       stats.appendChild(previewStat('thermo', t('td_pv_range'), fmtNum(day.t_max) + '° / ' + fmtNum(day.t_min) + '°'));
       stats.appendChild(previewStat('drop', t('td_wx_rain'), fmtNum(day.rain_prob) + '% · ' + fmtNum(day.rain_mm, 1) + ' mm'));
