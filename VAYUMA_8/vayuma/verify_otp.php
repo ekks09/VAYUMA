@@ -1,13 +1,18 @@
 <?php
-/** VAYUMA — Verify OTP code and reset password (email OTP flow).
+/** VAYUMA — Verify an email OTP code (Brevo), for two purposes:
  *
- * Called after forgot_password.php sends a 6-digit code by email.
- * Verifies the code, then sets a new password in the same transaction.
- * Fails closed: invalid/expired codes are refused, deactivated accounts
- * cannot reset, and the code is consumed on success.
+ *  - 'registration': completes claiming a staff-onboarded account. The email +
+ *    password registered on register.php are saved and the account is created
+ *    and linked to the staff record once the code matches
+ *    (includes/claim_registration.php).
+ *  - 'password_reset' (default): sets a new password, as before.
  *
- * Session: otp_pending_email must be set by forgot_password.php after a
- * successful OTP send. It is cleared after verification (success or failure).
+ * Fails closed: invalid/expired codes are refused, deactivated accounts cannot
+ * reset, and the code is consumed on success.
+ *
+ * Sessions: otp_pending_email + otp_purpose set by auth/register_process.php or
+ * forgot_password.php after a successful OTP send; claim_register holds the
+ * pending registration for the 'registration' purpose.
  */
 
 session_start();
@@ -18,27 +23,60 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/password_recovery.php';
 require_once __DIR__ . '/includes/otp.php';
+require_once __DIR__ . '/includes/claim_registration.php';
 $config = vayuma_recovery_config();
 $otpConfig = vayuma_otp_config();
 $sw = vayuma_lang_is_sw();
+$tr = static fn($en, $kiswahili) => $sw ? $kiswahili : $en;
 $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+
+$purpose = (string)($_SESSION['otp_purpose'] ?? 'password_reset');
+$isRegistration = $purpose === 'registration';
 $email = (string)($_SESSION['otp_pending_email'] ?? '');
 $code = ''; $password = ''; $confirm = ''; $error = '';
-$otpUnavailable = $otpConfig === null || $email === '';
+
+$pendingRegistration = $isRegistration ? ($_SESSION['claim_register'] ?? null) : null;
+if ($isRegistration && is_array($pendingRegistration)) {
+    $email = (string)($pendingRegistration['email'] ?? $email);
+}
+$otpUnavailable = $otpConfig === null || $email === '' || ($isRegistration && !is_array($pendingRegistration));
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$otpUnavailable) {
     $code = is_string($_POST['code'] ?? null) ? trim($_POST['code']) : '';
-    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
-    $confirm = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
+    if (!$isRegistration) {
+        $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+        $confirm = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
+    }
     if (!vayuma_csrf_valid()) $error = 'Your session expired. Refresh the page and retry.';
     elseif (!preg_match('/^\d{6}$/D', $code)) $error = 'Enter the 6-digit code from your email.';
-    elseif (strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0")) $error = 'Choose a password between 8 and 72 bytes.';
-    elseif ($password !== $confirm) $error = 'Passwords do not match.';
+    elseif (!$isRegistration && (strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0"))) $error = 'Choose a password between 8 and 72 bytes.';
+    elseif (!$isRegistration && $password !== $confirm) $error = 'Passwords do not match.';
     else {
         $inTransaction = false;
         try {
             $vayumaDbReadinessProbe = true; require __DIR__ . '/config/db.php';
             if (!isset($conn) || !$conn) throw new RuntimeException('Database unavailable');
             if (!vayuma_recovery_limit($conn, 'reset_ip', vayuma_recovery_client_ip(), $otpConfig['key'], 60)) throw new DomainException('Too many attempts. Please try again later.');
+
+            if ($isRegistration) {
+                /* ---- Registration: verify the code, then create the account. ---- */
+                if (!vayuma_otp_verify($conn, $email, $code, 'registration', $otpConfig)) throw new DomainException('Invalid or expired code.');
+                $userId = vayuma_claim_registration_complete($conn, $pendingRegistration);
+                try {
+                    require_once __DIR__ . '/includes/welcome_email.php';
+                    $welcomeConfig = vayuma_welcome_config();
+                    if ($welcomeConfig !== null) vayuma_welcome_send($welcomeConfig, $email, (string)($pendingRegistration['record_name'] ?? ''));
+                } catch (Throwable $welcomeError) {
+                    error_log('VAYUMA claim welcome email unavailable.');
+                }
+                unset($_SESSION['claim_pending'], $_SESSION['claim_register'], $_SESSION['otp_pending_email'], $_SESSION['otp_purpose']);
+                session_regenerate_id(true);
+                $_SESSION['claim_success'] = true;
+                header('Location: login.php');
+                exit;
+            }
+
+            /* ---- Password reset: verify the code, then set a new password. ---- */
             $newHash = password_hash($password, PASSWORD_DEFAULT);
             if (!is_string($newHash) || !$conn->begin_transaction()) throw new RuntimeException('Reset unavailable');
             $inTransaction = true;
@@ -81,25 +119,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$otpUnavailable) {
             $error = $e->getMessage();
         } catch (Throwable $ignored) {
             if ($inTransaction) { try { $conn->rollback(); } catch (Throwable $ignoredAgain) {} }
-            error_log('VAYUMA OTP reset unavailable.');
+            error_log('VAYUMA OTP ' . ($isRegistration ? 'registration' : 'reset') . ' unavailable.');
             http_response_code(503);
-            $error = 'Password reset is temporarily unavailable. Please try again later.';
+            $error = $isRegistration
+                ? 'Account setup is temporarily unavailable. Please try again later.'
+                : 'Password reset is temporarily unavailable. Please try again later.';
         }
     }
     unset($password, $confirm);
 }
+
+$headline = $isRegistration ? 'Verify your email address' : 'Enter your verification code';
+$backLabel = $isRegistration ? 'Register again' : 'Request another code';
+$backHref = $isRegistration ? 'register.php' : 'forgot_password.php';
 ?><!doctype html><html lang="<?= $h($current_language) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><title>Verify code | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="assets/css/vayuma-ui.css?v=2"><link rel="stylesheet" href="assets/css/style.css?v=login-2">
-<link rel="stylesheet" href="assets/css/premium-craft.css?v=2"></head><body class="login-body"><main class="login-page"><div class="login-card"><section class="login-brand"><a href="welcome.php" class="auth-brand-link"><img src="assets/images/brand/shield-source.png" alt="VAYUMA TRIX" class="login-brand-logo"></a><p class="login-brand-kicker">VAYUMA TRIX AGRITECH INNOVATIONS KENYA</p><h2>Verify your code</h2></section><section class="login-content"><div class="login-header"><div class="login-badge">ACCOUNT HELP</div><h1>Enter your verification code</h1><p>We sent a 6-digit code to <?= $h($email) ?>. Enter it below to choose a new password.</p></div>
-<?php if ($otpUnavailable): ?><div class="login-error" role="status">Code verification is not available yet. <a href="forgot_password.php">Request a reset link</a> instead.</div>
+<link rel="stylesheet" href="assets/css/premium-craft.css?v=2"></head><body class="login-body"><main class="login-page"><div class="login-card"><section class="login-brand"><a href="welcome.php" class="auth-brand-link"><img src="assets/images/brand/shield-source.png" alt="VAYUMA TRIX" class="login-brand-logo"></a><p class="login-brand-kicker">VAYUMA TRIX AGRITECH INNOVATIONS KENYA</p><h2>Verify your code</h2></section><section class="login-content"><div class="login-header"><div class="login-badge"><?= $h($isRegistration ? 'ACCOUNT SETUP' : 'ACCOUNT HELP') ?></div><h1><?= $h($tr($headline, $isRegistration ? 'Thibitisha anwani yako ya barua pepe' : 'Weka nambari yako ya uthibitisho')) ?></h1><p><?php if ($isRegistration): ?><?= $h($tr('We sent a 6-digit code to your email. Enter it to create your account.', 'Tumetuma nambari ya tarakimu 6 kwa barua pepe yako. Weka ili kuunda akaunti yako.')) ?><?php else: ?><?= $h($tr('We sent a 6-digit code to ', 'Tumetuma nambari ya tarakimu 6 kwa ') . $email . $tr('. Enter it below to choose a new password.', '. Weka chini ili kuchagua nenosiri jipya.')) ?><?php endif; ?></p></div>
+<?php if ($otpUnavailable): ?><div class="login-error" role="status"><?= $h($tr('Code verification is not available yet.', 'Uthibitisho wa nambari haupatikani bado.')) ?> <a href="<?= $h($backHref) ?>"><?= $h($backLabel) ?></a></div>
 <?php else: ?>
 <?php if ($error !== ''): ?><div class="login-error" role="alert"><?= $h($error) ?></div><?php endif; ?>
 <form method="post" action="verify_otp.php"><?= vayuma_csrf_field() ?>
     <input type="hidden" name="email" value="<?= $h($email) ?>">
-    <div class="login-field"><label for="otpCode">6-digit code</label><input id="otpCode" name="code" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" minlength="6" autocomplete="off" required value="<?= $h($code) ?>"></div>
-    <div class="login-field"><label for="newPassword">New password</label><input id="newPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></div>
-    <div class="login-field"><label for="confirmPassword">Confirm password</label><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></div>
-    <button type="submit" class="login-button">Reset password</button>
+    <div class="login-field"><label for="otpCode"><?= $h($tr('6-digit code', 'Nambari ya tarakimu 6')) ?></label><input id="otpCode" name="code" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" minlength="6" autocomplete="off" required value="<?= $h($code) ?>"></div>
+    <?php if (!$isRegistration): ?>
+    <div class="login-field"><label for="newPassword"><?= $h($tr('New password', 'Nenosiri jipya')) ?></label><input id="newPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></div>
+    <div class="login-field"><label for="confirmPassword"><?= $h($tr('Confirm password', 'Thibitisha nenosiri')) ?></label><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></div>
+    <?php endif; ?>
+    <button type="submit" class="login-button"><?= $h($isRegistration ? $tr('Create my account', 'Fungua akaunti yangu') : $tr('Reset password', 'Weka nenosiri jipya')) ?></button>
 </form>
 <?php endif; ?>
-<p class="register-prompt"><a href="forgot_password.php">Request another code</a> · <a href="login.php">Back to sign in</a></p>
+<p class="register-prompt"><a href="<?= $h($backHref) ?>"><?= $h($backLabel) ?></a> · <a href="login.php"><?= $h($tr('Back to sign in', 'Rudi kuingia')) ?></a></p>
 </section></div></main></body></html>

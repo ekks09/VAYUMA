@@ -331,7 +331,7 @@ check('returning visitors skip to the choice screen, not straight to registratio
 check('intro carries no emoji', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $introSrc) === 0);
 
 $joinSrc = file_get_contents($appRoot . '/join.php');
-check('join page offers Start for free (register) and Log in (login), translated', strpos($joinSrc, 'href="register.php"') !== false && strpos($joinSrc, "t('join_new_cta')") !== false && strpos($joinSrc, 'href="login.php"') !== false);
+check('join page offers Claim your account and Log in, translated', strpos($joinSrc, 'href="claim_account.php"') !== false && strpos($joinSrc, "t('join_new_cta')") !== false && strpos($joinSrc, 'href="login.php"') !== false);
 check('join page explains the one-time account-registered offer honestly (translated)', strpos($joinSrc, "t('join_fineprint')") !== false && strpos($joinSrc, 'href="subscription.php"') !== false);
 check('join page uses the premium gradient and gold tag', strpos($joinSrc, '#063B24 0%, #066A36 52%, #087D42 100%') !== false && strpos($joinSrc, '--jn-gold') !== false);
 check('join page carries no emoji', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $joinSrc) === 0);
@@ -343,9 +343,9 @@ check('PWA start routes signed-in users to their dashboard', strpos($startSrc, '
 $welcomeSrc = file_get_contents($appRoot . '/welcome.php');
 check('web landing Get Started opens the choice screen', strpos($welcomeSrc, 'href="join.php"') !== false);
 $registerSrc = file_get_contents($appRoot . '/register.php');
-check('signup CTA reads Start for free (translated)', strpos($registerSrc, "t('start_free')") !== false);
+check('sign-in setup registers email + password for a verified staff claim', strpos($registerSrc, 'name="email"') !== false && strpos($registerSrc, 'name="password"') !== false && strpos($registerSrc, 'vayuma_claim_pending_record') !== false);
 $processSrc = file_get_contents($appRoot . '/auth/register_process.php');
-check('signup hands off to login with a friendly notice (no auto-auth bypass)', strpos($processSrc, 'registration_notice_key') !== false && strpos($processSrc, 'login.php?created=1') !== false);
+check('claim registration verifies the email by OTP and hands off to login (no auto-auth bypass)', strpos($processSrc, 'vayuma_otp_create') !== false && strpos($processSrc, "'registration'") !== false && strpos($processSrc, 'login.php') !== false);
 $loginSrc = file_get_contents($appRoot . '/login.php');
 check('login shows the post-registration notice (translated key)', strpos($loginSrc, 'registration_notice_key') !== false);
 
@@ -450,7 +450,7 @@ check('funnel steps are allow-listed and counters are atomic', strpos($funnelSrc
 check('no user identifiers are ever recorded (aggregate only)', strpos($funnelSrc, 'user_id') === false && strpos($migrationSrc, 'user_id') === false);
 check('missing migration or DB fault never breaks a member flow', strpos($funnelSrc, 'Funnel measurement unavailable') !== false);
 $measureMap = [
-    'auth/register_process.php' => 'signup_complete',
+    'includes/claim_registration.php' => 'signup_complete',
     'auth/save_role.php' => 'role_chosen',
     'auth/save_farm_step.php' => 'farm_setup_complete',
     'auth/save_farmer.php' => 'profile_saved',
@@ -512,7 +512,7 @@ check('new intelligence notification types are allow-listed', strpos($notifSrc, 
 
 echo "\n== Part S: Phase 7 Stage C — operational intelligence and conversational generalisation ==\n";
 $publisherMap = [
-    'auth/register_process.php' => "'account_registered'",
+    'includes/claim_registration.php' => "'account_registered'",
     'auth/save_role.php' => "'role_chosen'",
     'auth/save_farm_step.php' => "'farm_registered'",
     'auth/save_farmer.php' => "'profile_saved'",
@@ -574,7 +574,7 @@ $adminSrcS = file_get_contents($appRoot . '/admin_ai_dashboard.php');
 check('admin dashboard shows persisted answer feedback aggregates', strpos($adminSrcS, 'ai_answer_feedback') !== false && strpos($adminSrcS, 'Marked helpful') !== false);
 $providerSrcS = file_get_contents($appRoot . '/lib/ai/provider.php');
 check('AI config accessor serves the plain-array config (no fatal on first AI call)', strpos($providerSrcS, 'function vayuma_ai_config(): array') !== false && strpos($providerSrcS, '/../../config/ai.php') !== false && strpos($providerSrcS, "function_exists(") !== false && strpos($providerSrcS, "'vayuma_ai_config'") !== false);
-check('register publisher casts the session id safely', strpos(file_get_contents($appRoot . '/auth/register_process.php'), "user_id'] ?? 0") !== false);
+check('register publisher casts the created user id safely', strpos(file_get_contents($appRoot . '/includes/claim_registration.php'), '$publishedUserId = (int)$userId;') !== false);
 
 $installSrcS = file_get_contents($appRoot . '/VAYUMA_MASTER_INSTALL.md');
 check('install doc lists the AI migrations (19 and 20)', strpos($installSrcS, 'ai_intelligence_core.sql') !== false && strpos($installSrcS, 'ai_answer_feedback.sql') !== false);

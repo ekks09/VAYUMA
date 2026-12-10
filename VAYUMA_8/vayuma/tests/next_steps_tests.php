@@ -190,11 +190,11 @@ foreach (['includes/language.php', 'includes/lang_ai_prefs.php', 'includes/lang_
 }
 check('no Sheng dictionaries or options left' . ($sheng ? ' (' . implode(', ', $sheng) . ')' : ''), $sheng === []);
 check('a stored Sheng choice reads as Kiswahili', str_contains($src('lib/ai_preferences.php'), "'sheng'") && str_contains($lang, "'sheng'"));
-check('registration accepts en/sw only', str_contains($src('auth/register_process.php'), "'en', 'sw'") || str_contains($src('auth/register_process.php'), "['en','sw']"));
+check('onboarding records accept en/sw only', str_contains($src('includes/onboarding_policy.php'), "'en', 'sw'") || str_contains($src('includes/onboarding_policy.php'), "['en', 'sw']"));
 
 echo "\n== Part L: join screen ==\n";
 $join = $src('join.php');
-check('create-account card links to registration', str_contains($join, 'href="register.php"') && str_contains($join, "t('join_new_cta')"));
+check('claim-account card links to account claiming', str_contains($join, 'href="claim_account.php"') && str_contains($join, "t('join_new_cta')"));
 check('sign-in card: "Already have an account?" → "Proceed to Login"', str_contains($join, 'href="login.php"') && str_contains($join, "\$jnH('join_have_account')") && str_contains($join, "\$jnH('join_proceed_login')"));
 check('copy exists in both languages', substr_count($lang, "'join_have_account' =>") === 2 && substr_count($lang, "'join_proceed_login' =>") === 2
     && str_contains($lang, "'join_have_account' => 'Already have an account?'") && str_contains($lang, "'join_proceed_login' => 'Proceed to Login'"));

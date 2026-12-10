@@ -273,7 +273,7 @@ require_once __DIR__ . '/includes/language.php';
   document.getElementById('pwSkip').addEventListener('click', function () {
     localStorage.setItem(DONE_FLAG, '1');
     localStorage.removeItem(SLIDE_FLAG);
-    location.href = 'register.php';
+    location.href = 'join.php';
   });
 
   startBtn.addEventListener('click', function () {

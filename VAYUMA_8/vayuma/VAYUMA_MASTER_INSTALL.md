@@ -54,6 +54,8 @@ Run the numbered migrations in order in the TiDB Cloud SQL Editor (or phpMyAdmin
 34. `database/migrations/2026_12_value_chain_community.sql` (community categories/visibility, follows, comments and direct inquiries)
 35. `database/migrations/2026_12_community_media_profiles.sql` (community post media and richer member profiles)
 36. `database/migrations/2026_12_community_social.sql` (opt-in member presence and post reactions)
+37. `database/migrations/2026_12_otp_codes.sql` (email one-time codes for account registration and password recovery: hashed, single-use, time-limited codes plus the per-hour request limit; idempotent. Required for the email OTP screens — see \"Email OTP (Brevo)\")
+38. `database/migrations/2026_12_trial_61_days.sql` (the free plan becomes 61 free days for every new paid-category account, and raises already-claimed free plans to 61 days from their claim date for accounts that can still sign in; idempotent and forward-only. Strongly recommended — the billing engine also reconciles lazily if it has not run)
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 

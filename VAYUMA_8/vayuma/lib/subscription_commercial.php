@@ -58,7 +58,7 @@ function vayuma_price_history_record($conn, int $planId, $oldAmount, $newAmount,
  * Trial eligibility — PAID category accounts only (approved business rule).
  * Pure function: usable without a database connection in tests.
  *   - The account's plan must be type 'paid'.
- *   - Every paid plan receives one fixed 30-day trial.
+ *   - Every paid plan receives one fixed 61-day trial.
  *   - The account must not have used a trial before (flag survives role changes).
  *   - The account must not hold an active paid period right now.
  */
@@ -71,10 +71,109 @@ function vayuma_trial_claimable(?array $subscription): bool {
     return true;
 }
 
+/** The fixed free-plan length every paid account receives once: 61 free days
+ *  (about two months) of VAYUMA. Free and negotiated plans never offer it. */
+const VAYUMA_TRIAL_DAYS = 61;
+
 /** Trial length for a plan row (paid plans only; others never offer trials). */
 function vayuma_trial_days_for_plan(?array $plan): int {
     if (!$plan || ($plan['plan_type'] ?? '') !== 'paid') return 0;
-    return 30;
+    return VAYUMA_TRIAL_DAYS;
+}
+
+/**
+ * Billing-engine reconciliation for the free-plan length: every account that
+ * already claimed its free plan counts against the current standard (61 days)
+ * from the moment it was claimed. Already-claimed accounts that can still sign
+ * in get their counting days increased — trial_ends_at only ever moves forward,
+ * never shrinks. When the extended period is still running, a membership that
+ * expired only because the old, shorter trial ended is returned to 'trialing'.
+ * Deactivated accounts (no sign-in) are never revived.
+ *
+ * Returns how many rows were extended. Idempotent and safe to run repeatedly
+ * (cron tick, admin tick, or lazily for one signed-in member).
+ */
+function vayuma_trial_length_reconcile(mysqli $conn, ?int $userId = null, int $limit = 500): int {
+    $limit = max(1, min(5000, $limit));
+    $extended = 0;
+    $types = ''; $params = [];
+    $where = 's.has_used_trial=1 AND s.trial_started_at IS NOT NULL
+              AND (s.trial_ends_at IS NULL OR s.trial_ends_at < DATE_ADD(s.trial_started_at, INTERVAL ' . VAYUMA_TRIAL_DAYS . ' DAY))
+              AND u.password NOT LIKE \'!vayuma-disabled:%\'';
+    if ($userId !== null) { $where .= ' AND s.user_id=?'; $types = 'i'; $params[] = $userId; }
+    $sql = 'SELECT s.id, s.status, s.expires_at FROM user_subscriptions s
+            INNER JOIN users u ON u.id=s.user_id
+            WHERE ' . $where . ' LIMIT ' . $limit;
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) throw new RuntimeException('Trial reconciliation unavailable');
+    if ($types !== '') $stmt->bind_param($types, ...$params);
+    if (!$stmt->execute()) throw new RuntimeException('Trial reconciliation unavailable');
+    $res = $stmt->get_result();
+    $rows = [];
+    while ($row = $res->fetch_assoc()) $rows[] = $row;
+    $stmt->close();
+    foreach ($rows as $row) {
+        $id = (int)$row['id'];
+        if (!$conn->begin_transaction()) throw new RuntimeException('Trial reconciliation transaction failed');
+        try {
+            $stmt = $conn->prepare('SELECT id, status, expires_at, has_used_trial, trial_started_at FROM user_subscriptions WHERE id=? LIMIT 1 FOR UPDATE');
+            if (!$stmt) throw new RuntimeException('Trial reconciliation lock unavailable');
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
+            $current = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if (!$current || (int)$current['has_used_trial'] !== 1 || $current['trial_started_at'] === null) {
+                $conn->commit();
+                continue;
+            }
+            // The trial deadline only moves forward to the current standard.
+            $stmt = $conn->prepare("UPDATE user_subscriptions SET trial_ends_at=DATE_ADD(trial_started_at, INTERVAL " . VAYUMA_TRIAL_DAYS . " DAY), updated_at=NOW()
+                                    WHERE id=? AND has_used_trial=1 AND trial_started_at IS NOT NULL
+                                      AND (trial_ends_at IS NULL OR trial_ends_at < DATE_ADD(trial_started_at, INTERVAL " . VAYUMA_TRIAL_DAYS . " DAY))");
+            if (!$stmt) throw new RuntimeException('Trial reconciliation update unavailable');
+            $stmt->bind_param('i', $id);
+            if (!$stmt->execute() || $stmt->affected_rows !== 1) {
+                $stmt->close();
+                $conn->commit();
+                continue;
+            }
+            $stmt->close();
+            $extended++;
+            // A membership that expired only because the old trial ended comes
+            // back to 'trialing' while the extended period is still running.
+            if ($current['status'] === 'expired' && ($current['expires_at'] === null || $current['expires_at'] === '')) {
+                $stmt = $conn->prepare("UPDATE user_subscriptions SET status='trialing', updated_at=NOW()
+                                        WHERE id=? AND status='expired' AND (expires_at IS NULL OR expires_at='')
+                                          AND trial_ends_at > UTC_TIMESTAMP()");
+                if ($stmt) {
+                    $stmt->bind_param('i', $id);
+                    $stmt->execute();
+                    if ($stmt->affected_rows === 1) {
+                        // History is an audit trail; record it best-effort when
+                        // the table exists so a partial schema never rolls back
+                        // the extension itself.
+                        try {
+                            $history = $conn->prepare("INSERT INTO subscription_status_history (user_membership_id, old_status, new_status, reason, source) VALUES (?, 'expired', 'trialing', ?, 'trial_length_reconcile')");
+                            if ($history) {
+                                $reason = 'Free plan extended to ' . VAYUMA_TRIAL_DAYS . ' free days.';
+                                $history->bind_param('is', $id, $reason);
+                                $history->execute();
+                                $history->close();
+                            }
+                        } catch (Throwable $historyError) {
+                            error_log('VAYUMA trial reconciliation history skipped.');
+                        }
+                    }
+                    $stmt->close();
+                }
+            }
+            if (!$conn->commit()) throw new RuntimeException('Trial reconciliation commit failed');
+        } catch (Throwable $e) {
+            try { $conn->rollback(); } catch (Throwable $ignored) {}
+            error_log('VAYUMA trial reconciliation row skipped.');
+        }
+    }
+    return $extended;
 }
 
 /**
@@ -87,6 +186,13 @@ function vayuma_trial_days_for_plan(?array $plan): int {
 function vayuma_subscription_tick($conn, int $limit = 200): array {
     $limit = max(1, min(1000, $limit));
     $expired = 0; $checked = 0;
+    // First raise every already-claimed free plan to the current 61-day
+    // standard (best-effort), so the expiry pass below judges the new deadlines.
+    try {
+        vayuma_trial_length_reconcile($conn, null, $limit);
+    } catch (Throwable $trialReconcileError) {
+        error_log('VAYUMA trial length reconciliation skipped.');
+    }
     // Candidates: live states whose deadline has passed. One bulk read, then
     // per-row guarded transitions (cheap: only due rows are touched).
     $stmt = $conn->prepare(

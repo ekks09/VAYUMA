@@ -12,17 +12,37 @@ test('trial claim is authenticated, CSRF protected and one-time', () => {
   assert.doesNotMatch(s, /p\.trial_days>0/);
   assert.match(s, /p\.plan_type='paid'/);
 });
-test('every paid role receives a fixed 30-day trial; free and negotiated roles do not', () => {
+test('every paid role receives a fixed 61-day free plan; free and negotiated roles do not', () => {
   const commercial = read('lib/subscription_commercial.php');
-  assert.match(commercial, /function vayuma_trial_days_for_plan[\s\S]*?return 30;/);
+  assert.match(commercial, /const VAYUMA_TRIAL_DAYS = 61;/);
+  assert.match(commercial, /function vayuma_trial_days_for_plan[\s\S]*?return VAYUMA_TRIAL_DAYS;/);
   assert.match(commercial, /if \(\(\$subscription\['plan_type'\] \?\? ''\) !== 'paid'\) return false;/);
   assert.doesNotMatch(commercial, /trial_days > 0 \(admin-configurable/);
   const library = read('lib/subscription_lib.php');
-  assert.match(library, /\$row\['trial_days'\] = \(\$row\['plan_type'\] \?\? ''\) === 'paid' \? 30 : 0;/);
+  assert.match(library, /\$row\['trial_days'\] = \(\$row\['plan_type'\] \?\? ''\) === 'paid' \? 61 : 0;/);
+  assert.match(library, /'trial_days', "CASE WHEN p\.plan_type='paid' THEN 61 ELSE 0 END"/);
   const admin = read('admin_subscriptions.php');
-  assert.match(admin, /\$trialDays = 30;/);
-  assert.match(admin, /30 days · once per account/);
+  assert.match(admin, /\$trialDays = VAYUMA_TRIAL_DAYS;/);
+  assert.match(admin, /days · once per account/);
   assert.doesNotMatch(admin, /name="trial_days"/);
+});
+test('already-claimed free plans get their counting days raised to 61 in the billing engine', () => {
+  const commercial = read('lib/subscription_commercial.php');
+  assert.match(commercial, /function vayuma_trial_length_reconcile/);
+  assert.match(commercial, /trial_ends_at=DATE_ADD\(trial_started_at, INTERVAL/);
+  assert.match(commercial, /status='trialing'/);
+  assert.match(commercial, /!vayuma-disabled:/);
+  assert.match(commercial, /vayuma_trial_length_reconcile\(\$conn, null, \$limit\)/);
+  const library = read('lib/subscription_lib.php');
+  assert.match(library, /vayuma_trial_length_reconcile\(\$conn, \$userId, 1\)/);
+  const migration = fs.readFileSync(path.join(root, 'database/migrations/2026_12_trial_61_days.sql'), 'utf8');
+  assert.match(migration, /SET trial_days = 61/);
+  assert.match(migration, /INTERVAL 61 DAY/);
+  assert.match(migration, /NOT LIKE '!vayuma-disabled:%'/);
+  assert.match(migration, /SET s\.status = 'trialing'/);
+  const subscription = read('subscription.php');
+  assert.match(subscription, /61 free days/);
+  assert.doesNotMatch(subscription, /30-day trial active/);
 });
 test('payment stays disabled and members are not asked to send money', () => {
   assert.match(read('includes/payment_gate.php'), /return false/);
