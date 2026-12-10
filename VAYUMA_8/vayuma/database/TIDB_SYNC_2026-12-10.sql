@@ -1184,11 +1184,30 @@ VALUES
 
 
 -- ============================================================================
+-- 9B. COMMUNITY POST VOTES — Reddit-style up/down votes (community feed fix)
+-- Requires: users and farmer_circle_posts (see database/migrations/
+-- tidb_farmer_dashboard_weather_community.sql if the community stack is
+-- missing). Idempotent: safe to run multiple times.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS community_post_votes (
+  post_id BIGINT NOT NULL,
+  user_id INT NOT NULL,
+  value TINYINT NOT NULL DEFAULT 0 COMMENT '-1 down, 0 cleared, 1 up',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (post_id, user_id),
+  KEY idx_community_post_votes_user (user_id),
+  CONSTRAINT fk_cpvotes_post FOREIGN KEY (post_id) REFERENCES farmer_circle_posts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cpvotes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
 -- 10. VERIFICATION — each SELECT should return rows:
 -- ============================================================================
 SELECT TABLE_NAME FROM information_schema.TABLES
  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN
    ('otp_codes','administrative_units','agro_knowledge_records','agro_weather_rules',
+    'community_post_votes',
     'farm_notifications','farm_calendar_events','farm_event_reminders','soil_test_records',
     'onboarding_record_events') ORDER BY TABLE_NAME;
 SELECT COLUMN_NAME FROM information_schema.COLUMNS
