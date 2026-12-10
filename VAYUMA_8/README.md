@@ -47,6 +47,31 @@ The application ships as two builds of the same PHP codebase, classified at runt
 
 `start.php` routes each launch to its build's screens: first launch of the app shows the tiles; later launches open the choice screen. Build-aware links use `data-build-web-href` / `data-build-pwa-href` so shared screens (like `join.php`) return to the correct welcome screen for the build the visitor is in.
 
+## Logging overhaul + TRIX for everyone + TiDB sync
+
+The dock's **+Log** sheet and its six drawers (activity, expense/sale, produce,
+scouting, livestock, objectives) are rebuilt for farmers: each drawer has a
+colour-coded icon badge, **tap-to-fill suggestion chips and datalists** (one
+tap instead of typing — common Kenyan farm tasks, inputs and actions),
+quick numeric chips for milk/egg records, and an **accountability receipt**
+confirming every entry is saved with the farmer's name and chosen date. Save
+buttons are sticky inside the drawer and the drawer layers above the bottom
+navigation — nothing is hidden behind the dock anymore (full log pages also
+keep content clear of the dock).
+
+VAYUMA TRIX AI explicitly welcomes **general questions** (farming, business,
+school, health basics, anything) in both English and Kiswahili, with an
+"Ask me anything" quick chip — the system prompt already supported this and
+now the interface says so too.
+
+**TiDB sync**: `database/TIDB_SYNC_2026-12-10.sql` is a single copy-paste
+script (run once, safe to re-run) covering every schema change since the
+claim-accounts rework — OTP, 61-day trial, staff ward locations + audit
+events, smart calendar + reminders, notification columns, soil test records
+and the KALRO knowledge seeds — with verification queries at the end.
+`database/TIDB_SYNC_2026-12-10_admin_units_seed.sql` is the companion
+county/sub-county/ward catalogue for empty installations.
+
 ## Soil intelligence, hourly-first weather & KALRO knowledge (VAYUMA TRIX)
 
 The weather widget is now **hourly-first**: from the main temperature and

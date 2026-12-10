@@ -1,0 +1,70 @@
+/* ==========================================================================
+   VAYUMA log sheets & quick drawers — colours, icons, scrolling, and always-
+   reachable save buttons. Loaded from includes/quick_drawers.php.
+   ========================================================================== */
+
+/* The drawer must sit ABOVE the fixed bottom dock: the pinned base rule keeps
+   z-index 120; this override lifts any open drawer over the navigation. */
+.vy-drawer:not([hidden]) { z-index: 20050; }
+.vy-drawer:not([hidden]) .vy-drawer__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Per-type colour accents (activity=green, money=amber, produce=orange,
+   scout=blue, livestock=purple, objective=teal). */
+.vy-drawer__badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 12px; flex: 0 0 auto;
+  background: rgba(12, 92, 44, 0.12); color: #0c5c2c;
+}
+.vy-drawer__head { display: flex; align-items: center; gap: 10px; }
+.vy-drawer__head h2 { flex: 1 1 auto; margin: 0; }
+.vy-drawer--amber .vy-drawer__badge { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.vy-drawer--orange .vy-drawer__badge { background: rgba(249, 115, 22, 0.15); color: #c2410c; }
+.vy-drawer--blue .vy-drawer__badge { background: rgba(37, 99, 235, 0.13); color: #1d4ed8; }
+.vy-drawer--purple .vy-drawer__badge { background: rgba(124, 58, 237, 0.13); color: #6d28d9; }
+.vy-drawer--teal .vy-drawer__badge { background: rgba(13, 148, 136, 0.15); color: #0f766e; }
+
+/* Tap-to-fill suggestion chips — logging without typing. */
+.vy-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.vy-chip {
+  min-height: 36px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(12, 92, 44, 0.25); background: rgba(12, 92, 44, 0.06);
+  color: #0c5c2c; font-size: 0.8rem; font-weight: 600;
+  transition: background 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.vy-chip:hover, .vy-chip:focus-visible { background: rgba(12, 92, 44, 0.14); border-color: #0c5c2c; }
+.vy-chip:active { transform: translateY(1px); }
+
+/* Accountability receipt */
+.vy-receipt {
+  display: flex; align-items: flex-start; gap: 7px; margin: 10px 0;
+  padding: 10px 12px; border-radius: 12px; font-size: 0.78rem; line-height: 1.45;
+  background: rgba(12, 92, 44, 0.07); color: #23543a;
+}
+.vy-receipt svg { flex: 0 0 auto; margin-top: 2px; }
+
+/* Save buttons always reachable: sticky above the fold of the drawer body. */
+.vy-drawer__save {
+  position: sticky; bottom: 0; z-index: 2;
+  width: 100%; min-height: 48px; margin-top: 12px;
+  box-shadow: 0 -10px 18px rgba(255, 255, 255, 0.85);
+}
+.vy-drawer__form > .vy-drawer__field input,
+.vy-drawer__form > .vy-drawer__row input,
+.vy-drawer__form select { min-height: 44px; }
+
+/* The Log options sheet: scrollable, comfortable tap targets, colour icons. */
+.m-sheet--panel { max-height: min(78dvh, 620px); overflow-y: auto; overscroll-behavior: contain; }
+.m-sheet--panel .m-more-list li a { min-height: 52px; display: flex; align-items: center; gap: 12px; }
+.vy-logact--money .va-icon, .vy-logact--money svg { color: #b45309; }
+.vy-logact--produce .va-icon, .vy-logact--produce svg { color: #c2410c; }
+.vy-logact--scout .va-icon, .vy-logact--scout svg { color: #1d4ed8; }
+.vy-logact--activity .va-icon, .vy-logact--activity svg { color: #0c5c2c; }
+.vy-logact .va-icon, .vy-logact svg { width: 22px; height: 22px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vy-chip { transition: none; }
+}

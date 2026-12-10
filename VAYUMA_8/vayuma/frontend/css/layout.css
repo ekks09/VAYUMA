@@ -502,3 +502,9 @@
   .va-topbar--nav { order: 3; flex: 1 0 100%; justify-content: flex-start; }
   .va-topbar--nav a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* Log screens & forms: keep submit actions clear of the fixed bottom dock. */
+body:has(.m-nav) main,
+body:has(.m-nav) .va-page-main {
+  padding-bottom: calc(var(--dock-height, 66px) + 32px + env(safe-area-inset-bottom, 0px));
+}

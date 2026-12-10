@@ -42,8 +42,9 @@
       saveError: 'This chat could not be saved in this session.', deleteChat: 'Delete saved chat', historyError: 'Saved chats could not be loaded.',
       newChat: 'New chat', back: 'Back to dashboard', backPrev: 'Go back', close: 'Close chat', open: 'Open VAYUMA TRIX AI',
       welcomeTitle: 'How can I help today?',
-      welcome: 'Ask about crops, livestock, markets or your VAYUMA account. Attach a photo of a leaf, pest or animal for a closer look.',
+      welcome: 'Ask me anything — crops, livestock, markets, business, school, health basics, or your VAYUMA account. Attach a photo of a leaf, pest or animal for a closer look.',
       chips: [
+        { icon: 'sparkles', title: 'Ask me anything', sub: 'General knowledge, simply explained', prompt: 'Explain something to me in simple, practical terms. My question is: ' },
         { icon: 'sprout', title: 'Plan my planting', sub: 'For the coming rains', prompt: 'Help me plan what to plant and when for the coming rains in my area, with a simple step-by-step schedule.' },
         { icon: 'camera', title: 'Check a crop photo', sub: 'Pests, disease, deficiency', action: 'photo' },
         { icon: 'layers', title: 'Improve my soil', sub: 'Low-cost steps', prompt: 'How can I improve my soil fertility at low cost? Give practical steps I can start this week.' },
@@ -76,8 +77,9 @@
       saveError: 'Mazungumzo haya hayakuhifadhiwa katika kipindi hiki.', deleteChat: 'Futa mazungumzo yaliyohifadhiwa', historyError: 'Mazungumzo yaliyohifadhiwa hayakupakiwa.',
       newChat: 'Mazungumzo mapya', back: 'Rudi kwenye dashibodi', backPrev: 'Rudi ulipotoka', close: 'Funga mazungumzo', open: 'Fungua VAYUMA TRIX AI',
       welcomeTitle: 'Nikusaidie nini leo?',
-      welcome: 'Habari! Uliza kuhusu mazao, mifugo, masoko au akaunti yako ya VAYUMA. Ambatisha picha ya jani, mdudu au mnyama kwa uchunguzi wa karibu.',
+      welcome: 'Habari! Uliza chochote — mazao, mifugo, masoko, biashara, shule, afya ya jumla, au akaunti yako ya VAYUMA. Ambatisha picha ya jani, mdudu au mnyama kwa uchunguzi wa karibu.',
       chips: [
+        { icon: 'sparkles', title: 'Uliza chochote', sub: 'Maarifu ya jumla, kwa lugha rahisi', prompt: 'Nieleze kwa maneno rahisi na ya vitendo. Swali langu ni: ' },
         { icon: 'sprout', title: 'Panga upanzi wangu', sub: 'Kwa mvua zijazo', prompt: 'Nisaidie kupanga nipande nini na lini kwa mvua zijazo katika eneo langu, kwa ratiba rahisi ya hatua kwa hatua.' },
         { icon: 'camera', title: 'Kagua picha ya zao', sub: 'Wadudu, magonjwa, upungufu', action: 'photo' },
         { icon: 'layers', title: 'Boresha udongo wangu', sub: 'Hatua za gharama nafuu', prompt: 'Ninawezaje kuboresha rutuba ya udongo wangu kwa gharama nafuu? Nipe hatua ninazoweza kuanza wiki hii.' },
