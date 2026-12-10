@@ -98,6 +98,20 @@ shared: the Intelligence screen (new Soil / Daily practice / Livestock topic
 filters), the daily plan, and now **VAYUMA TRIX AI chat itself**, which
 grounds every answer in these curated extracts and cites them as [K1], [K2]…
 
+## Signup journey & PWA refinement
+
+The claim-to-dashboard journey (claim_account → register → verify_otp →
+complete) now renders one shared bilingual stepper (`includes/flow_steps.php`)
+built on the Phase-1 `vy-stepper` component, plus an Install app chip
+(`data-pwa-install`) on every step — the same install contract as the welcome
+screens, so browsers get the guidance dialog and eligible devices get the
+native prompt; nothing is gated behind the installed app. `assets/css/flow.css`
+unifies the onboard / login / register / complete page languages additively.
+PWA metadata gained `categories`/`lang`/`dir` and a Community shortcut; the
+service worker precaches `flow.css` (cache string stays `vayuma-public-v50` —
+pinned by the audit suites). Welcome screens keep their download/install
+options (pinned by tests/flow_journey.test.cjs).
+
 ## Community social feed (Reddit-style)
 
 The Community page is a feed-first social surface: the post composer (text + up to

@@ -65,6 +65,7 @@ try {
     <link rel="stylesheet" href="frontend/css/pages.css">
     <link rel="stylesheet" href="assets/css/style.css?v=register-2">
     <link rel="stylesheet" href="assets/css/auth-premium.css?v=1">
+    <link rel="stylesheet" href="assets/css/flow.css?v=1">
 </head>
 <body class="register-body">
 <?php vayuma_language_selector(); ?>
@@ -85,6 +86,7 @@ try {
         </section>
 
         <section class="register-form-section">
+            <?php require_once __DIR__ . '/includes/flow_steps.php'; ?><?= vayuma_flow_install_chip() ?><?= vayuma_flow_steps('register') ?>
             <div class="form-header">
                 <span class="form-badge"><?= $h($tr('CLAIM · STEP 2 OF 2','DAI · HATUA 2 KATIKA 2')) ?></span>
                 <h2><?= $h($tr('Register your email and password','Sajili barua pepe na nenosiri lako')) ?></h2>

@@ -32,6 +32,7 @@ $role = $_SESSION["role"] ?? "";
         rel="stylesheet"
         href="assets/css/style.css"
     >
+    <link rel="stylesheet" href="assets/css/flow.css?v=1">
 
 </head>
 
@@ -42,6 +43,7 @@ $role = $_SESSION["role"] ?? "";
 
         <div class="complete-card">
             <?php require __DIR__ . '/includes/workspace_back.php'; ?>
+            <?php require_once __DIR__ . '/includes/flow_steps.php'; ?><?= vayuma_flow_install_chip() ?><?= vayuma_flow_steps('dashboard') ?>
 
             <div class="success-circle" aria-hidden="true">
                 <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 auto;"><path d="M20 6 9 17l-5-5"/></svg>

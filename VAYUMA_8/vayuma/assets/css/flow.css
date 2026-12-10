@@ -1,0 +1,81 @@
+/* ==========================================================================
+   VAYUMA — journey polish for the claim → dashboard flow (additive).
+   Unifies the three legacy page languages (onboard-*, login-*/register-*,
+   complete-*) behind one look: shared stepper placement, an always-available
+   install chip, comfortable tap targets. Works in the browser and in the
+   installed PWA exactly the same. Load after each page's own stylesheets.
+   ========================================================================== */
+
+.vy-flow-steps {
+  margin: 2px 0 18px;
+}
+
+.vy-flow-steps .vy-step {
+  min-height: 52px;
+}
+
+.vy-flow-step-link {
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.vy-flow-step-link:hover {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.vy-flow-step-link:focus-visible {
+  outline: 2px solid #6ee7b7;
+  outline-offset: 2px;
+}
+
+/* Install chip — same contract as the welcome screens' Install app buttons:
+   data-pwa-install is wired by frontend/js/pwa.js (native prompt or the
+   browser-menu guidance dialog). */
+.vy-flow-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  margin: 0 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.vy-flow-install:hover {
+  background: rgba(16, 185, 129, 0.2);
+}
+
+.vy-flow-install:focus-visible {
+  outline: 2px solid #6ee7b7;
+  outline-offset: 2px;
+}
+
+/* Journey consistency: comfortable fields and card rhythm across the
+   onboard / login / register / complete page languages. */
+.onboard-card .vy-flow-steps,
+.login-content .vy-flow-steps,
+.register-form-section .vy-flow-steps,
+.complete-card .vy-flow-steps {
+  margin-top: 4px;
+}
+
+.onboard-card input,
+.login-content input,
+.register-form-section input {
+  font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vy-flow-install,
+  .vy-flow-step-link {
+    transition: none;
+  }
+}

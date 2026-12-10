@@ -117,6 +117,7 @@ $tr = static fn($en,$kiswahili) => $sw ? $kiswahili : $en;
 <link rel="stylesheet" href="assets/css/style.css?v=login-2">
 <link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
 <link rel="stylesheet" href="frontend/css/onboarding.css?v=6">
+<link rel="stylesheet" href="assets/css/flow.css?v=1">
 <?php require __DIR__ . '/includes/pwa.php'; ?>
 </head>
 <body>
@@ -124,6 +125,7 @@ $tr = static fn($en,$kiswahili) => $sw ? $kiswahili : $en;
 <main class="onboard">
   <header class="onboard-header"><div><a href="login.php"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><?= $h($tr('Sign in','Ingia')) ?></a><h1><?= $h($tr('Claim your VAYUMA account','Unganisha akaunti yako ya VAYUMA')) ?></h1></div></header>
   <section class="onboard-card">
+    <?php require_once __DIR__ . '/includes/flow_steps.php'; ?><?= vayuma_flow_install_chip() ?><?= vayuma_flow_steps('claim') ?>
     <p><?= $h($tr('Accounts are created through VAYUMA staff onboarding. Enter the National ID and phone number recorded by staff to verify it is you. No SMS code is sent.','Akaunti hufunguliwa kupitia usajili wa wafanyakazi wa VAYUMA. Weka nambari ya kitambulisho na simu iliyorekodiwa na mfanyakazi kuthibitisha ni wewe. Hakuna msimbo wa SMS unaotumwa.')) ?></p>
     <p class="onboard-note"><?= $h($tr('After your details match, you will register the email address and password for signing in. A verification code is sent to that email. A claim does not activate a subscription — you do that after signing in.','Baada ya taarifa zako kulingana, utasajili anwani ya barua pepe na nenosiri la kuingia. Msimbo wa uthibitisho hutumwa kwa barua pepe hiyo. Kuunganisha hakuwashi usajili — hufanya hivyo baada ya kuingia.')) ?></p>
     <?php if (!$enabled): ?><p class="onboard-error" role="status"><?= $h($tr('Account claiming is not available yet.','Kuunganisha akaunti bado hakupatikani.')) ?></p>
