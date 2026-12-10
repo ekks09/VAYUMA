@@ -24,11 +24,24 @@ function vayuma_quick_drawers_render(array $ctx): string
     $csrf = function_exists('vayuma_csrf_field') ? vayuma_csrf_field() : '';
     $t = static fn(string $en, string $swText): string => $sw ? $swText : $en;
 
-    $shell = static function (string $id, string $title, string $body, string $closeLabel, string $icon = 'clipboard-list', string $accent = 'green') use ($h): string {
+    /* Inline SVG fallbacks so badges never render empty when the lucide
+       runtime is absent; the data-lucide attrs stay for lucide to take over. */
+    $iconSvg = [
+        'calendar-days' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01"/></svg>',
+        'wallet' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4m12-4v4"/></svg>',
+        'package' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>',
+        'search' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
+        'egg' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3.5 0 6.5 5.4 6.5 9.5A6.5 6.5 0 0 1 5.5 12.5C5.5 8.4 8.5 3 12 3z"/></svg>',
+        'target' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m14.8 9.2 5-5"/></svg>',
+        'clipboard-list' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6M9 15h6"/></svg>',
+        'shield-check' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.7-3 8-7 10-4-2-7-5.3-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+    ];
+
+    $shell = static function (string $id, string $title, string $body, string $closeLabel, string $icon = 'clipboard-list', string $accent = 'green') use ($h, $iconSvg): string {
         return '<div class="vy-drawer vy-drawer--' . $h($accent) . '" id="vy-drawer-' . $id . '" role="dialog" aria-modal="true" aria-labelledby="vy-drawer-' . $id . '-t" hidden>'
             . '<div class="vy-drawer__backdrop" data-drawer-close></div>'
             . '<div class="vy-drawer__panel"><div class="vy-drawer__head vy-drawer__head--' . $h($accent) . '">'
-            . '<span class="vy-drawer__badge" aria-hidden="true"><i data-lucide="' . $h($icon) . '" width="18" height="18"></i></span>'
+            . '<span class="vy-drawer__badge" aria-hidden="true"><i data-lucide="' . $h($icon) . '" width="18" height="18">' . ($iconSvg[$icon] ?? '') . '</i></span>'
             . '<h2 id="vy-drawer-' . $id . '-t">' . $h($title) . '</h2>'
             . '<button type="button" class="vy-drawer__close" data-drawer-close aria-label="' . $h($closeLabel) . '">×</button>'
             . '</div><div class="vy-drawer__body">' . $body . '</div></div></div>';
@@ -36,10 +49,10 @@ function vayuma_quick_drawers_render(array $ctx): string
 
     /* Tap-to-fill suggestion chips and native datalists: farmers log with one
        tap instead of typing. Values are what appears in the field. */
-    $chips = static function (string $target, array $labels) use ($h): string {
-        $out = '<div class="vy-chips" role="group">';
+    $chips = static function (string $target, array $labels, string $label = '') use ($h): string {
+        $out = ($label !== '' ? '<p class="vy-chips__label">' . $h($label) . '</p>' : '') . '<div class="vy-chips" role="group">';
         foreach ($labels as $lbl) {
-            $out .= '<button type="button" class="vy-chip" data-vy-fill="' . $h($target) . '" data-vy-value="' . $h($lbl) . '">' . $h($lbl) . '</button>';
+            $out .= '<button type="button" class="vy-chip" aria-pressed="false" data-vy-fill="' . $h($target) . '" data-vy-value="' . $h($lbl) . '">' . $h($lbl) . '</button>';
         }
         return $out . '</div>';
     };
@@ -49,7 +62,7 @@ function vayuma_quick_drawers_render(array $ctx): string
         return $out . '</datalist>';
     };
     /* Accountability receipt: every entry is attributed and timestamped. */
-    $receipt = static fn(string $extra = ''): string => '<p class="vy-receipt"><i data-lucide="shield-check" width="13" height="13" aria-hidden="true"></i> '
+    $receipt = static fn(string $extra = ''): string => '<p class="vy-receipt"><i data-lucide="shield-check" width="13" height="13" aria-hidden="true">' . ($iconSvg['shield-check'] ?? '') . '</i> '
         . 'Saved to your farm records with your name and the date you choose — auditable later in your ledgers.' . ($extra !== '' ? ' ' . $extra : '') . '</p>';
     $closeLabel = $t('Close', 'Funga');
     $fallback = static function (string $href, string $label) use ($h): string {
@@ -85,6 +98,7 @@ function vayuma_quick_drawers_render(array $ctx): string
         . '<input type="hidden" name="action" value="activity_add">'
         . '<input type="hidden" name="farm_id" value="' . $farmId . '">'
         . '<input type="hidden" name="return_to" value="farmer_dashboard.php">'
+        . $chips('#vyActTitle', [$t('Weeding', 'Kupalilia'), $t('Spraying', 'Kunyunyiza'), $t('Planting', 'Kupanda'), $t('Top-dressing', 'Kupalilia mbolea'), $t('Irrigation', 'Kumwagilia'), $t('Harvesting', 'Kuvuna')], $t('Activity type *', 'Aina ya shughuli *'))
         . '<div class="vy-drawer__field"><label for="vyActTitle">' . $h($t('Task', 'Kazi')) . ' *</label>'
         . '<input id="vyActTitle" name="title" type="text" maxlength="180" list="vySugAct" required placeholder="' . $h($t('e.g. Top-dress Maize Block A', 'mf. Kupalilia Mahindi B15')) . '"></div>'
         . '<div class="vy-drawer__row"><div class="vy-drawer__field"><label for="vyActCat">' . $h($t('Type', 'Aina')) . '</label>'
@@ -96,7 +110,6 @@ function vayuma_quick_drawers_render(array $ctx): string
         . '<div class="vy-drawer__field"><label for="vyActNote">' . $h($t('Short note (optional)', 'Maelezo mafupi (hiari)')) . '</label>'
         . '<input id="vyActNote" name="description" type="text" maxlength="255" placeholder="' . $h($t('Plot, rate, helper…', 'Kitalu, kipimo, mfanyakazi…')) . '"></div>'
         . $dl('vySugAct', [$t('Planting', 'Kupanda'), $t('Weeding', 'Kupalilia'), $t('Spraying', 'Kunyunyiza'), $t('Top-dressing', 'Kupalilia mbolea'), $t('Irrigation', 'Kumwagilia'), $t('Harvesting', 'Kuvuna'), $t('Mulching', 'Kufukia'), $t('Ridging', 'Kufanyia mifereji')])
-        . $chips('#vyActTitle', [$t('Weeding', 'Kupalilia'), $t('Spraying', 'Kunyunyiza'), $t('Planting', 'Kupanda'), $t('Top-dressing', 'Kupalilia mbolea'), $t('Irrigation', 'Kumwagilia'), $t('Harvesting', 'Kuvuna')])
         . $receipt()
         . '<button type="submit" class="va-btn va-btn--primary vy-drawer__save">' . $h($t('Save task', 'Hifadhi kazi')) . '</button></form>'
         . $fallback('calendar.php', $t('Open full calendar', 'Fungua kalenda kamili'));
@@ -126,6 +139,7 @@ function vayuma_quick_drawers_render(array $ctx): string
         . '<label><input type="radio" name="entry_type" value="sale"> ' . $h($t('Sale', 'Mauzo')) . '</label></div></div>'
         . ($cropOptions !== '' ? '<div class="vy-drawer__field"><label for="vyMoneyCrop">' . $h($t('Crop or enterprise (optional)', 'Zao au mradi (hiari)')) . '</label>'
             . '<select id="vyMoneyCrop" name="crop_id"><option value="">' . $h($t('Whole farm', 'Shamba zima')) . '</option>' . $cropOptions . '</select></div>' : '')
+        . $chips('#vyMoneyName', ['DAP fertiliser', 'CAN fertiliser', $t('Seed maize', 'Mbego ya mahindi'), $t('Labour', 'Mishahara'), $t('Pesticide', 'Dawa za wadudu'), $t('Transport', 'Usafiri')], $t('Common items *', 'Vitu vya kawaida *'))
         . '<div class="vy-drawer__field"><label for="vyMoneyName">' . $h($t('Name', 'Jina')) . ' *</label>'
         . '<input id="vyMoneyName" name="expense_name" type="text" maxlength="120" list="vySugMoney" required placeholder="' . $h($t('e.g. DAP fertiliser', 'mf. Mbolea ya DAP')) . '"></div>'
         . '<div class="vy-drawer__row"><div class="vy-drawer__field"><label for="vyMoneyCat">' . $h($t('Category', 'Kundi')) . ' *</label>'
@@ -144,7 +158,6 @@ function vayuma_quick_drawers_render(array $ctx): string
         . '<div class="vy-drawer__field"><label for="vyMoneyNotes">' . $h($t('Notes (optional)', 'Maelezo (hiari)')) . '</label>'
         . '<input id="vyMoneyNotes" name="notes" type="text" maxlength="500"></div>'
         . $dl('vySugMoney', ['DAP fertiliser', 'CAN fertiliser', $t('Seed maize', 'Mbego ya mahindi'), $t('Seed beans', 'Mbego ya maharagwe'), $t('Pesticide', 'Dawa za wadudu'), $t('Herbicide', 'Dawa za magugu'), $t('Labour', 'Mishahara'), $t('Transport', 'Usafiri'), $t('Fuel', 'Mafuta'), $t('Animal feed', 'Malisho ya mifugo'), $t('Farm tools', 'Vifaa vya shamba')])
-        . $chips('#vyMoneyName', ['DAP fertiliser', 'CAN fertiliser', $t('Seed maize', 'Mbego ya mahindi'), $t('Labour', 'Mishahara'), $t('Pesticide', 'Dawa za wadudu'), $t('Transport', 'Usafiri')])
         . $receipt($t('Mark it as a Sale when you earn from produce.', 'Weka kama Mauzo unapopata fedha kutoka kwenye mazao.'))
         . '<button type="submit" class="va-btn va-btn--primary vy-drawer__save">' . $h($t('Save', 'Hifadhi')) . '</button></form>'
         . $fallback('expenses.php', $t('Open full ledger', 'Fungua leja kamili'));
@@ -205,12 +218,12 @@ function vayuma_quick_drawers_render(array $ctx): string
         . '<select id="vyScoutStage" name="crop_stage" required>' . $stageOpts . '</select></div>'
         . '<div class="vy-drawer__field"><label for="vyScoutPress">' . $h($t('Pest pressure', 'Wadudu')) . ' *</label>'
         . '<select id="vyScoutPress" name="pressure" required>' . $pressOpts . '</select></div></div>'
+        . $chips('#vyScoutAct', [$t('Sprayed', 'Nimenyunyiza'), $t('Hand-picked pests', 'Nimekusanya wadudu kwa mkono'), $t('Weeded', 'Nimepalilia'), $t('Nothing yet', 'Bado sijafanya lolote')], $t('Quick actions *', 'Harakati za haraka *'))
         . '<div class="vy-drawer__field"><label for="vyScoutAct">' . $h($t('Action taken (optional)', 'Hatua (hiari)')) . '</label>'
         . '<input id="vyScoutAct" name="action_taken" type="text" maxlength="200" list="vySugScout"></div>'
         . '<div class="vy-drawer__field"><label for="vyScoutNotes">' . $h($t('Notes (optional)', 'Maelezo (hiari)')) . '</label>'
         . '<input id="vyScoutNotes" name="notes" type="text" maxlength="200"></div>'
         . $dl('vySugScout', [$t('Sprayed', 'Nimenyunyiza'), $t('Hand-picked pests', 'Nimekusanya wadudu kwa mkono'), $t('Weeded', 'Nimepalilia'), $t('Removed diseased plants', 'Nimeondoa mimea iliyoathirika'), $t('Applied mulch', 'Nimefukia'), $t('Nothing yet', 'Bado sijafanya lolote')])
-        . $chips('#vyScoutAct', [$t('Sprayed', 'Nimenyunyiza'), $t('Hand-picked pests', 'Nimekusanya wadudu kwa mkono'), $t('Weeded', 'Nimepalilia'), $t('Nothing yet', 'Bado sijafanya lolote')])
         . $receipt()
         . '<button type="submit" class="va-btn va-btn--primary vy-drawer__save">' . $h($t('Save scouting log', 'Hifadhi ukaguzi')) . '</button></form>'
         . $fallback('crop_health.php#ch-scout', $t('Full scouting form (plots, photos)', 'Fomu kamili (vitalu, picha)'));

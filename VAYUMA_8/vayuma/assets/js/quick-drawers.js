@@ -137,7 +137,11 @@
     var row = chip.parentElement;
     if (row) {
       var chips = row.querySelectorAll('.vy-chip');
-      for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('is-picked', chips[i] === chip);
+      for (var i = 0; i < chips.length; i++) {
+        var on = chips[i] === chip;
+        chips[i].classList.toggle('is-picked', on);
+        chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
     }
   });
 })();

@@ -156,6 +156,7 @@
     image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
     camera: '<path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/>',
     sprout: '<path d="M12 20v-8"/><path d="M12 12C12 8 9 5 4 5c0 4 3 7 8 7z"/><path d="M12 14c0-3 2.5-6 8-6 0 3.5-3 6-8 6z"/>',
+    sparkles: '<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>',
     layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
     tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
     send: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
@@ -481,7 +482,15 @@
   function pinTurn(turnEl) {
     isUserScrolledUp = false;
     jumpBtn.hidden = true;
-    const run = () => { sizeLatestTurn(); turnEl.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }); };
+    const run = () => {
+      sizeLatestTurn();
+      /* Scroll the message stream only — scrollIntoView() here also drags the
+         host page behind the drawer and corrupts page scrolling. */
+      const top = Math.max(0, turnEl.getBoundingClientRect().top - stream.getBoundingClientRect().top + stream.scrollTop - 12);
+      if (top > stream.scrollTop || turnEl.getBoundingClientRect().top < stream.getBoundingClientRect().top) {
+        stream.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' });
+      }
+    };
     if (window.requestAnimationFrame) requestAnimationFrame(run); else run();
   }
   /* Follow growing content only while the member has not scrolled away, and

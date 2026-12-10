@@ -213,8 +213,13 @@ function togglePassword() {
 document.addEventListener('DOMContentLoaded', function () {
     var card = document.querySelector('.login-card');
     var id = document.getElementById('loginIdentifier');
-    if (card && card.scrollIntoView) {
-        card.scrollIntoView({ block: 'center', behavior: 'auto' });
+    if (card) {
+        // Never centre-scroll: it clips the welcome header on short screens.
+        // Only scroll when the card starts below the fold.
+        var top = card.getBoundingClientRect().top;
+        if (top > window.innerHeight * 0.85) {
+            window.scrollTo({ top: Math.max(0, window.scrollY + top - 12), behavior: 'auto' });
+        }
     }
     if (id && !id.value) {
         try { id.focus({ preventScroll: true }); } catch (e) { id.focus(); }
