@@ -6,14 +6,15 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../vayuma');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('welcome Get Started opens a login screen with distinct sign-in and create-account actions', () => {
+test('welcome Get Started opens a login screen with distinct sign-in and claim-account actions', () => {
   const welcome = read('welcome.php');
   const login = read('login.php');
   const styles = read('assets/css/auth-premium.css');
 
   assert.equal((welcome.match(/class="ld-btn ld-btn--primary ld-btn--lg" href="login\.php">Get Started<\/a>/g) || []).length, 2);
   assert.match(login, /action="auth\/login\.php" method="POST"/);
-  assert.match(login, /class="login-create-account__link" href="register\.php"/);
+  assert.match(login, /class="login-create-account__link"[^>]*href="claim_account\.php"/);
+  assert.doesNotMatch(login, /href="register\.php"/);
   assert.match(styles, /grid-template-columns: minmax\(0, 0\.92fr\) minmax\(420px, 1\.08fr\)/);
   assert.match(styles, /prefers-reduced-motion: reduce/);
 });

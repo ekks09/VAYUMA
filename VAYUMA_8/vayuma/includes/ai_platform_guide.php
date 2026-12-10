@@ -4,8 +4,8 @@ function vayuma_ai_platform_facts(): array
 {
     return [
         'account'=>['keywords'=>['login','log in','sign in','register','account','profile','role','category','akaunti','ingia','jisajili','wasifu','jukumu'],
-            'en'=>'Account: Create an account or sign in, choose a stakeholder category, and complete the applicable profile. Your dashboard depends on your category. Account access and subscription rules still apply.',
-            'sw'=>'Akaunti: Fungua akaunti au ingia, chagua aina ya mdau, na ukamilishe wasifu unaohitajika. Dashibodi hutegemea aina yako. Masharti ya akaunti na usajili bado yanatumika.'],
+            'en'=>'Account: Claim your staff-onboarded account or sign in, choose a stakeholder category, and complete the applicable profile. Your dashboard depends on your category. Account access and subscription rules still apply.',
+            'sw'=>'Akaunti: Dai akaunti yako iliyosajiliwa na wafanyakazi au ingia, chagua aina ya mdau, na ukamilishe wasifu unaohitajika. Dashibodi hutegemea aina yako. Masharti ya akaunti na usajili bado yanatumika.'],
         'climate'=>['keywords'=>['weather','climate','rain','forecast','gps','location','hali ya hewa','mvua','utabiri','eneo'],
             'en'=>'Climate Guidance: Search a Kenyan town and confirm the match, or explicitly allow phone location. The forecast shows Open-Meteo model estimates, timestamps, temperature, rainfall and indicators; check official alerts and local conditions. You can choose to retain a forecast for this session.',
             'sw'=>'Mwongozo wa Hali ya Hewa: Tafuta mji wa Kenya na thibitisha eneo, au ruhusu eneo la simu. Utabiri wa Open-Meteo huonyesha makadirio, muda, halijoto, mvua na viashiria; angalia tahadhari rasmi na hali ya eneo. Unaweza kuchagua kuhifadhi utabiri kwa kipindi hiki.'],

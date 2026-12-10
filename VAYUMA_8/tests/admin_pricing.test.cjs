@@ -29,7 +29,7 @@ test('admin pricing fields align and subscription checkout states stay explicit'
  const admin=fs.readFileSync(path.join(root,'admin_subscriptions.php'),'utf8');
  assert.match(admin,/<th>Trial days<\/th>\s*<th>Paystack plan code \(auto-created\)<\/th>/);
  assert.match(admin,/bind_param\('sssssiii',\s*\$stakeholderName,\s*\$planType,\s*\$priceInput,\s*\$billingInterval,\s*\$paystackPlanCode,\s*\$trialDays,\s*\$activePlan,\s*\$planId\)/);
- assert.match(admin,/\$trialDays = 30;/);
+ assert.match(admin,/\$trialDays = VAYUMA_TRIAL_DAYS;/);
  assert.doesNotMatch(admin,/name="trial_days"/);
  const subscription=fs.readFileSync(path.join(root,'subscription.php'),'utf8');
  assert.ok(subscription.includes('M-Pesa payment is temporarily unavailable'));

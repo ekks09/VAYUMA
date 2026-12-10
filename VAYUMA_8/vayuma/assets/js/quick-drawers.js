@@ -119,3 +119,25 @@
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', openFromHash);
   else openFromHash();
 })();
+
+/* Suggestion chips: tap to fill the paired field (progressive enhancement —
+   without JS the native datalists on the inputs still suggest values). */
+(function () {
+  var doc = document;
+  doc.addEventListener('click', function (ev) {
+    var chip = ev.target && ev.target.closest ? ev.target.closest('[data-vy-fill]') : null;
+    if (!chip) return;
+    var sel = chip.getAttribute('data-vy-fill');
+    var field = sel ? doc.querySelector(sel) : null;
+    if (!field) return;
+    field.value = chip.getAttribute('data-vy-value') || chip.textContent.trim();
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    if (field.focus) field.focus({ preventScroll: true });
+    var row = chip.parentElement;
+    if (row) {
+      var chips = row.querySelectorAll('.vy-chip');
+      for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('is-picked', chips[i] === chip);
+    }
+  });
+})();

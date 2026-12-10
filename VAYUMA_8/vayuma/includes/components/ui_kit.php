@@ -246,7 +246,7 @@ if (!function_exists('vayuma_trial_banner')) {
             if (!empty($options['hide_active_trial']) && ($state['days_left'] ?? null) !== null) return '';
             // e.g. "Free Trial (29d left)" — the same words as the account menu.
             $pill = $state['label'];
-            $title = vayuma_ui_t('trial_title_trial', 'Your free month is running');
+            $title = vayuma_ui_t('trial_title_trial', 'Your 61 free days are running');
             $ends = !empty($subscription['trial_ends_at']) ? strtotime((string)$subscription['trial_ends_at']) : false;
             $totalDays = max(1, (int)($subscription['trial_days'] ?? 30));
             $left = $ends ? max(0, (int)ceil(($ends - $now) / 86400)) : 0;
@@ -276,11 +276,11 @@ if (!function_exists('vayuma_trial_banner')) {
                 $legacy = 'va-sub-banner--payment-due';
                 $tone = 'gold';
                 $pill = vayuma_ui_t('trial_pill_trial', 'FREE MONTH');
-                $title = vayuma_ui_t('trial_title_claim', 'A free month is waiting for you');
+                $title = vayuma_ui_t('trial_title_claim', '61 free days are waiting for you');
                 $sub = vayuma_ui_t('trial_sub_claim', 'Claim once — no card, no M-Pesa, no automatic charges.');
                 $actions = $csrf !== ''
-                    ? '<form method="post" action="claim_trial.php"><input type="hidden" name="csrf_token" value="' . vayuma_ui_h($csrf) . '"><button type="submit" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_claim', 'Claim free month')) . '</button></form>'
-                    : '<a href="subscription.php" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_claim', 'Claim free month')) . '</a>';
+                    ? '<form method="post" action="claim_trial.php"><input type="hidden" name="csrf_token" value="' . vayuma_ui_h($csrf) . '"><button type="submit" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_claim', 'Claim free plan')) . '</button></form>'
+                    : '<a href="subscription.php" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_claim', 'Claim free plan')) . '</a>';
             } else {
                 $expired = $state['key'] === 'expired';
                 $legacy = $expired ? 'va-sub-banner--expired' : 'va-sub-banner--payment-due';

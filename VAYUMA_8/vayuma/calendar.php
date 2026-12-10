@@ -29,6 +29,7 @@ require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/agronomy_scheduler.php';
 require_once __DIR__ . '/lib/agronomy_knowledge.php';
 require_once __DIR__ . '/lib/weather_service.php';
+require_once __DIR__ . '/includes/weather_anim.php';
 require_once __DIR__ . '/lib/farm_notifications.php';
 require_once __DIR__ . '/app/Repositories/CalendarEventRepository.php';
 
@@ -367,6 +368,16 @@ if ($selectedFarmId !== null) {
 $overdue = $dbFailed ? [] : (vayuma_calendar_activities($conn, $userId, $farmFilter, $cropFilter, '', 'overdue', '', date('Y-m-d', strtotime($today . ' -60 days')), $today) ?? []);
 
 /* Weather & Recommendations (mirroring drawer priority & expiry filters) */
+// Weather → Calendar prefill (links from weather.php quick-add rows).
+$wxPrefill = [
+    'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['wx_date'] ?? '')) ? (string)$_GET['wx_date'] : (string)$today,
+    'title' => trim((string)($_GET['wx_title'] ?? '')),
+    'cat' => trim((string)($_GET['wx_cat'] ?? '')),
+    'reminder' => in_array((string)($_GET['wx_reminder'] ?? ''), ['none', '15', '60', '120', '1440'], true) ? (string)$_GET['wx_reminder'] : '60',
+];
+$wxPrefillActive = trim((string)($_GET['wx_date'] ?? '')) !== '' || trim((string)($_GET['wx_title'] ?? '')) !== '';
+$wxPrefillJson = json_encode($wxPrefill, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+
 $weather = null;
 $weatherRules = [];
 if ($selectedFarm && !$dbFailed) {
@@ -375,6 +386,18 @@ if ($selectedFarm && !$dbFailed) {
     $weatherRules = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
 }
 $weatherAlerts = ($weather && $weatherRules) ? vayuma_weather_evaluate_rules($weatherRules, $weather, $today) : [];
+
+// Intelligence bridge: deliver due event reminders and forecast-vs-event
+// conflict alerts (spray wind/rain, fertiliser leaching, harvest rain) into
+// the in-platform notification centre while the farmer plans.
+try {
+    vayuma_calendar_reminders_sweep($conn, (int)$userId);
+    if ($weather && !empty($weather['days']) && is_array($weather['days'])) {
+        vayuma_weather_event_conflicts_push($conn, (int)$userId, $weather['days'], (int)($selectedFarm['id'] ?? 0), (string)$today);
+    }
+} catch (Throwable $notifySweepError) {
+    // never block the calendar page on notification delivery
+}
 
 $recommendations = [];
 if (!$dbFailed) {
@@ -594,6 +617,53 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 </h2>
                 <a href="weather.php?farm=<?= (int)$selectedFarm['id'] ?>" class="sc-tab" style="text-decoration:none;">Open Full Weather Dashboard</a>
               </div>
+              <?php if ($weather && ($weather['status'] ?? '') !== 'unavailable'): ?>
+                <?php
+                  $wxCur = is_array($weather['current'] ?? null) ? $weather['current'] : [];
+                  $wxNight = false;
+                  if (!empty($wxCur['sunrise']) && !empty($wxCur['sunset'])) {
+                      $wxNight = date('H:i') < substr((string)$wxCur['sunrise'], 0, 5) || date('H:i') > substr((string)$wxCur['sunset'], 0, 5);
+                  }
+                  $wxTempC = isset($wxCur['temperature_2m']) && is_numeric($wxCur['temperature_2m']) ? (float)$wxCur['temperature_2m'] : null;
+                  $wxWind = isset($wxCur['wind_speed_10m']) && is_numeric($wxCur['wind_speed_10m']) ? (float)$wxCur['wind_speed_10m'] : null;
+                  $wxWmo = (int)($wxCur['weather_code'] ?? 3);
+                  $wxCond = (string)($wxCur['condition'] ?? 'Current conditions');
+                ?>
+                <div class="wx-anim-widget" style="margin:6px 0 12px;">
+                  <div class="wx-anim-widget__scene">
+                    <?= vayuma_wx_dimensional_glyph($wxWmo, false, $wxNight, $wxWind) ?>
+                  </div>
+                  <div>
+                    <div class="wx-anim-widget__temp"><?= $wxTempC !== null ? (int)round($wxTempC) : '—' ?><span class="wx-anim-widget__unit">°C</span></div>
+                    <div class="wx-anim-widget__meta"><strong><?= h($wxCond) ?></strong>
+                      <span><?= $wxWind !== null ? h((string)(int)round($wxWind)) . ' km/h wind' : '' ?></span>
+                    </div>
+                  </div>
+                  <a class="wx-day-add" href="weather.php?farm=<?= (int)$selectedFarm['id'] ?>" style="margin-left:auto;">
+                    <i data-lucide="cloud-sun" width="13" height="13" aria-hidden="true"></i>
+                    <span>Full forecast</span>
+                  </a>
+                </div>
+                <?php if (!empty($weather['days']) && is_array($weather['days'])): ?>
+                  <div class="wx-quick-chips" aria-label="Forecast days — add a task">
+                    <?php foreach (array_slice($weather['days'], 0, 7) as $wxD): ?>
+                      <?php
+                        $wxDate = (string)($wxD['date'] ?? $wxD['time'] ?? '');
+                        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $wxDate)) continue;
+                        $wxHi = $wxD['temp_max_c'] ?? ($wxD['high'] ?? null);
+                        $wxPop = $wxD['rain_prob_pct'] ?? ($wxD['precipitation_probability_max'] ?? null);
+                        $wxDWmo = (int)($wxD['weather_code'] ?? 3);
+                        $wxSugCat = (is_numeric($wxPop) && (float)$wxPop >= 60) ? 'irrigation' : ((is_numeric($wxHi) && (float)$wxHi >= 28) ? 'irrigation' : 'scouting');
+                      ?>
+                      <a class="wx-quick-chip" href="calendar.php?wx_date=<?= h($wxDate) ?>&wx_title=<?= h('Farm task — ' . date('D j', strtotime($wxDate))) ?>&wx_cat=<?= h($wxSugCat) ?>&wx_reminder=60" title="Add task on <?= h($wxDate) ?>">
+                        <?= vayuma_wx_dimensional_glyph($wxDWmo, true) ?>
+                        <span><?= h(date('D j', strtotime($wxDate))) ?> · <?= $wxHi !== null ? (int)round((float)$wxHi) . '°C' : '' ?></span>
+                        <i data-lucide="plus" width="12" height="12" aria-hidden="true"></i>
+                      </a>
+                    <?php endforeach; ?>
+                  </div>
+                <?php endif; ?>
+              <?php endif; ?>
               <?php if ($weatherAlerts): ?>
                 <ul class="fc-list" style="margin-top:10px;">
                   <?php foreach ($weatherAlerts as $alert): ?>
@@ -673,9 +743,19 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <summary id="fc-add-h" style="cursor:pointer;font-weight:600;font-size:0.9rem;color:var(--cal-sub);">
               Quick Add Form (No-JS / Keyboard Shortcut)
             </summary>
+            <div class="wx-quick-chips" aria-label="One-click task templates">
+              <a class="wx-quick-chip" href="calendar.php?wx_date=<?= h((string)$today) ?>&wx_title=<?= h('Spray window') ?>&wx_cat=spraying&wx_reminder=120"><i data-lucide="shield-check" width="12" height="12"></i> Spray</a>
+              <a class="wx-quick-chip" href="calendar.php?wx_date=<?= h((string)$today) ?>&wx_title=<?= h('Irrigate') ?>&wx_cat=irrigation&wx_reminder=60"><i data-lucide="droplets" width="12" height="12"></i> Irrigate</a>
+              <a class="wx-quick-chip" href="calendar.php?wx_date=<?= h((string)$today) ?>&wx_title=<?= h('Apply fertilizer') ?>&wx_cat=fertilizing&wx_reminder=60"><i data-lucide="flask-conical" width="12" height="12"></i> Fertilize</a>
+              <a class="wx-quick-chip" href="calendar.php?wx_date=<?= h((string)$today) ?>&wx_title=<?= h('Scout fields') ?>&wx_cat=scouting&wx_reminder=60"><i data-lucide="search" width="12" height="12"></i> Scout</a>
+              <a class="wx-quick-chip" href="calendar.php?wx_date=<?= h((string)$today) ?>&wx_title=<?= h('Harvest') ?>&wx_cat=harvesting&wx_reminder=120"><i data-lucide="wheat" width="12" height="12"></i> Harvest</a>
+            </div>
             <form method="post" style="margin-top:14px;display:grid;gap:12px;">
               <?= vayuma_csrf_field() ?>
               <input type="hidden" name="action" value="activity_add">
+              <?php if ($wxPrefillActive): ?>
+                <script type="application/json" id="wxCalPrefill"><?= $wxPrefillJson ?></script>
+              <?php endif; ?>
               <div class="sc-form-grid sc-form-grid--two">
                 <div class="sc-field">
                   <label>Farm</label>
@@ -687,19 +767,19 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 </div>
                 <div class="sc-field">
                   <label>Title</label>
-                  <input type="text" name="title" maxlength="180" required placeholder="e.g. Top-dress Maize Block A">
+                  <input type="text" name="title" maxlength="180" required placeholder="e.g. Top-dress Maize Block A" value="<?= h($wxPrefill['title']) ?>">
                 </div>
                 <div class="sc-field">
                   <label>Category</label>
                   <select name="category">
                     <?php foreach ($categoriesMeta as $cSlug => $cMeta): ?>
-                      <option value="<?= h($cSlug) ?>"><?= h($cMeta['label']) ?></option>
+                      <option value="<?= h($cSlug) ?>" <?= $wxPrefill['cat'] === $cSlug ? 'selected' : '' ?>><?= h($cMeta['label']) ?></option>
                     <?php endforeach; ?>
                   </select>
                 </div>
                 <div class="sc-field">
                   <label>Date</label>
-                  <input type="date" name="date" value="<?= h($today) ?>" required>
+                  <input type="date" name="date" value="<?= h($wxPrefill['date'] ?: $today) ?>" required>
                 </div>
               </div>
               <div>

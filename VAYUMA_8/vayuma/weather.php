@@ -53,41 +53,7 @@ if (!function_exists('h')) {
     }
 }
 
-/**
- * Dimensional dual-tone SVG weather glyph (crisp geometric vectors, zero emojis).
- */
-function vayuma_wx_dimensional_glyph(int $wmoCode, bool $compact = false): string
-{
-    $size = $compact ? 28 : 78;
-    if ($wmoCode === 0) {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<circle cx="32" cy="32" r="15" fill="#FBBF24"/>'
-            . '<circle cx="32" cy="32" r="21" stroke="#FBBF24" stroke-opacity="0.32" stroke-width="3" stroke-dasharray="4 6"/>'
-            . '</svg>';
-    }
-    if ($wmoCode === 1 || $wmoCode === 2) {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<circle cx="24" cy="24" r="11" fill="#FBBF24"/>'
-            . '<path d="M22 46h23a9 9 0 0 0 .8-17.96A13 13 0 0 0 20.6 25 10 10 0 0 0 22 46Z" fill="#E2E8F0" fill-opacity="0.92"/>'
-            . '</svg>';
-    }
-    if ($wmoCode === 3 || $wmoCode === 45 || $wmoCode === 48) {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<path d="M18 44h28a10 10 0 0 0 .9-19.95A14 14 0 0 0 19.5 21 11 11 0 0 0 18 44Z" fill="#CBD5E1"/>'
-            . '<path d="M14 51h36" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>'
-            . '</svg>';
-    }
-    if ($wmoCode >= 95) {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<path d="M17 39h29a9.5 9.5 0 0 0 .8-18.96A13.5 13.5 0 0 0 19.2 17 10.5 10.5 0 0 0 17 39Z" fill="#94A3B8"/>'
-            . '<path d="M33 34l-7 12h7l-3 11 12-15h-7l4-8h-6Z" fill="#FBBF24"/>'
-            . '</svg>';
-    }
-    return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-        . '<path d="M17 39h29a9.5 9.5 0 0 0 .8-18.96A13.5 13.5 0 0 0 19.2 17 10.5 10.5 0 0 0 17 39Z" fill="#CBD5E1"/>'
-        . '<path d="M23 45l-2 7M32 45l-2 9M41 45l-2 7" stroke="#60A5FA" stroke-width="3.2" stroke-linecap="round"/>'
-        . '</svg>';
-}
+require_once __DIR__ . '/includes/weather_anim.php';
 
 /**
  * Compute solar progress ratio (0..1) along the horizon arc in the farm's timezone.
@@ -338,17 +304,54 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     </span>
                   </div>
 
-                  <div class="wx-hero__temp-row">
-                    <div class="wx-hero__temp"><?= $tempNow !== null ? $tempNow . '°' : '—' ?></div>
+                  <div class="wx-hero__temp-row" data-wx-open-week role="button" tabindex="0" aria-expanded="false" aria-controls="wxWeekPanel" title="Open the full week forecast">
+                    <div class="wx-hero__temp"><?= $tempNow !== null ? $tempNow : '—' ?><span class="wx-hero__temp-unit">°C</span></div>
                     <div class="wx-hero__glyph">
-                      <?= vayuma_wx_dimensional_glyph($wmoNow, false) ?>
+                      <?= vayuma_wx_dimensional_glyph($wmoNow, false, ($solarProgress <= 0.03 || $solarProgress >= 0.97), $windNow !== null ? (float)$windNow : null) ?>
                     </div>
                   </div>
 
                   <div class="wx-hero__sub">
-                    Feels like <?= $feelsLike !== null ? $feelsLike . '°' : '—' ?>
-                    &nbsp;·&nbsp; High <?= $highToday !== null ? $highToday . '°' : '—' ?>
-                    &nbsp;·&nbsp; Low <?= $lowToday !== null ? $lowToday . '°' : '—' ?>
+                    Feels like <?= $feelsLike !== null ? $feelsLike . '°C' : '—' ?>
+                    &nbsp;·&nbsp; High <?= $highToday !== null ? $highToday . '°C' : '—' ?>
+                    &nbsp;·&nbsp; Low <?= $lowToday !== null ? $lowToday . '°C' : '—' ?>
+                  </div>
+
+                  <div class="wx-hero__cal-row">
+                    <a class="wx-cal-cta" href="calendar.php?focus=weather">
+                      <i data-lucide="calendar-plus" width="16" height="16" aria-hidden="true"></i>
+                      <span>Plan with Smart Calendar</span>
+                    </a>
+                    <a class="wx-day-add" href="calendar.php?wx_date=<?= h(date('Y-m-d')) ?>&wx_title=<?= h('Farm plan — ' . $condNow) ?>&wx_cat=scouting&wx_reminder=60">
+                      <i data-lucide="plus" width="13" height="13" aria-hidden="true"></i>
+                      <span>Add today to calendar</span>
+                    </a>
+                  </div>
+
+                  <div class="wx-hero-hours" aria-label="Today hour by hour">
+                    <div class="wx-hero-hours__head">
+                      <span class="wx-hero-hours__title">Today, hour by hour</span>
+                      <div class="wx-hero-seg" role="group" aria-label="Forecast view">
+                        <button type="button" class="wx-hero-seg__btn is-active" data-wx-view="hourly">Hourly</button>
+                        <button type="button" class="wx-hero-seg__btn" data-wx-open-week aria-expanded="false" aria-controls="wxWeekPanel">Full week</button>
+                      </div>
+                    </div>
+                    <div class="wx-hero-hours__track" role="list">
+                      <?php foreach (array_slice($hourly24, 0, 10) as $hSlot): ?>
+                        <?php
+                          $hLabel = !empty($hSlot['is_now']) ? 'Now' : date('g A', strtotime((string)$hSlot['time']));
+                          $hTemp = isset($hSlot['temp_c']) && is_numeric($hSlot['temp_c']) ? (int)round((float)$hSlot['temp_c']) : null;
+                          $hPop = isset($hSlot['rain_prob_pct']) && is_numeric($hSlot['rain_prob_pct']) ? (int)round((float)$hSlot['rain_prob_pct']) : null;
+                        ?>
+                        <div class="wx-hero-hour<?= !empty($hSlot['is_now']) ? ' is-now' : '' ?>" role="listitem">
+                          <span class="wx-hero-hour__t"><?= h($hLabel) ?></span>
+                          <?= vayuma_wx_dimensional_glyph((int)($hSlot['weather_code'] ?? 0), true) ?>
+                          <span class="wx-hero-hour__temp"><?= $hTemp !== null ? $hTemp . '°C' : '—' ?></span>
+                          <span class="wx-hero-hour__pop"><?= $hPop !== null ? $hPop . '%' : '' ?></span>
+                        </div>
+                      <?php endforeach; ?>
+                    </div>
+                    <p class="wx-hero-hours__hint">Tap the temperature or “Full week” to open the 7-day forecast below.</p>
                   </div>
                 </div>
 
@@ -437,6 +440,76 @@ require_once __DIR__ . '/includes/ui_simple.php';
               </div>
             </section>
 
+            <!-- ==================== MODULE B2: SOIL INTELLIGENCE + PRACTICE OF THE DAY ==================== -->
+            <?php
+              require_once __DIR__ . '/lib/farm_soil_intelligence.php';
+              $soilInsights = vayuma_soil_intel(
+                  isset($cur['soil_temp_0cm_c']) && is_numeric($cur['soil_temp_0cm_c']) ? (float)$cur['soil_temp_0cm_c'] : null,
+                  isset($cur['soil_moisture_m3']) && is_numeric($cur['soil_moisture_m3']) ? (float)$cur['soil_moisture_m3'] : null,
+                  $daily7
+              );
+              $soilLabRows = [];
+              try {
+                  $labStmt = $conn->prepare('SELECT sample_date, location, depth_cm, laboratory, method, results_json FROM soil_test_records WHERE user_id = ? ORDER BY sample_date DESC, id DESC LIMIT 1');
+                  if ($labStmt) {
+                      $labUid = (int)($_SESSION['user_id'] ?? 0);
+                      $labStmt->bind_param('i', $labUid);
+                      $labStmt->execute();
+                      $labRow = $labStmt->get_result()->fetch_assoc();
+                      $labStmt->close();
+                      if ($labRow) {
+                          $labRow['results'] = json_decode((string)$labRow['results_json'], true);
+                          unset($labRow['results_json']);
+                          $soilLabRows = vayuma_soil_lab_intel($labRow);
+                      }
+                  }
+              } catch (Throwable $soilLabError) { $soilLabRows = []; }
+              $practiceRow = vayuma_practice_of_day($conn, [
+                  'crop' => trim((string)($bundle['crops'][0]['name'] ?? '')),
+              ]);
+            ?>
+            <section class="wx-card wx-soil-intel" aria-labelledby="wxSoilIntelTitle">
+              <div class="wx-card__head">
+                <div class="wx-card__label" id="wxSoilIntelTitle">
+                  <i data-lucide="sprout" width="15" height="15" aria-hidden="true"></i>
+                  <span>Soil intelligence &amp; practice of the day</span>
+                </div>
+                <a class="wx-day-add" href="intelligence.php">
+                  <span>Open Intelligence</span>
+                  <i data-lucide="arrow-right" width="12" height="12" aria-hidden="true"></i>
+                </a>
+              </div>
+              <?php foreach (array_merge($soilInsights, $soilLabRows) as $soilItem): ?>
+                <div class="wx-soil-row wx-soil-row--<?= h($soilItem['level']) ?>">
+                  <span class="wx-soil-dot" aria-hidden="true"></span>
+                  <div>
+                    <strong><?= h($soilItem['title']) ?></strong>
+                    <p><?= h($soilItem['detail']) ?></p>
+                    <?php if (!empty($soilItem['kb'])): ?>
+                      <a class="wx-day-add" href="intelligence.php?kq=<?= h($soilItem['kb']) ?>"><span>Guidance</span></a>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+              <?php if ($practiceRow): ?>
+                <div class="wx-practice">
+                  <div class="wx-practice__eyebrow">Practice of the day</div>
+                  <strong><?= h((string)$practiceRow['title']) ?></strong>
+                  <p><?= h(mb_substr((string)$practiceRow['content'], 0, 260)) ?>…</p>
+                  <?php if (!empty($practiceRow['recommendation'])): ?>
+                    <p class="wx-practice__rec"><?= h(mb_substr((string)$practiceRow['recommendation'], 0, 200)) ?></p>
+                  <?php endif; ?>
+                  <div class="wx-practice__src">
+                    <?= h((string)$practiceRow['source_institution']) ?> · <?= h(vayuma_knowledge_status_label((string)$practiceRow['verification_status'])) ?>
+                    <?php if (!empty($practiceRow['source_url'])): ?>
+                      · <a href="<?= h((string)$practiceRow['source_url']) ?>" rel="noopener" target="_blank">source</a>
+                    <?php endif; ?>
+                    · <a href="intelligence.php?kq=<?= h((string)$practiceRow['slug']) ?>">read in Intelligence</a>
+                  </div>
+                </div>
+              <?php endif; ?>
+            </section>
+
             <!-- ==================== MODULES C & D: 24H STRIP + 7-DAY FORECAST ==================== -->
             <div class="wx-forecast-split">
               <!-- Module C: 24-Hour Scrollable Strip + Interactive Precipitation Timeline -->
@@ -505,8 +578,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php endif; ?>
               </section>
 
-              <!-- Module D: 7-Day Forecast Card -->
-              <section class="wx-card" aria-labelledby="wxDailyTitle">
+              <!-- Module D: 7-Day Forecast Card (revealed in place by the widget Full week control) -->
+              <section class="wx-card wx-week-panel" id="wxWeekPanel" aria-labelledby="wxDailyTitle">
                 <div class="wx-card__head">
                   <div class="wx-card__label" id="wxDailyTitle">
                     <i data-lucide="calendar-range" width="15" height="15" aria-hidden="true"></i>
@@ -533,6 +606,17 @@ require_once __DIR__ . '/includes/ui_simple.php';
                         <div class="wx-thermal-fill" style="left: <?= $leftPct ?>%; width: <?= $widthPct ?>%;"></div>
                       </div>
                       <span class="wx-day-row__max"><?= $dMax !== null ? (int)round($dMax) . '°' : '—' ?></span>
+                      <?php
+                        // Smart prefill: suggest the task type the forecast calls for.
+                        $dCondLabel = (string)($dRow['condition'] ?? 'Farm task');
+                        if (($dPop ?? 0) >= 60) { $dSugCat = 'irrigation'; $dSugTitle = 'Water management — rain expected (' . $dCondLabel . ')'; }
+                        elseif (($dMax ?? 0) >= 28) { $dSugCat = 'irrigation'; $dSugTitle = 'Irrigation — hot day forecast (' . $dCondLabel . ')'; }
+                        else { $dSugCat = 'scouting'; $dSugTitle = 'Scout fields — ' . $dCondLabel; }
+                      ?>
+                      <a class="wx-day-add" role="listitem" href="calendar.php?wx_date=<?= h((string)$dRow['date']) ?>&wx_title=<?= h($dSugTitle) ?>&wx_cat=<?= h($dSugCat) ?>&wx_reminder=60" aria-label="Add <?= h($dLabel) ?> to calendar">
+                        <i data-lucide="calendar-plus" width="12" height="12" aria-hidden="true"></i>
+                        <span>Add</span>
+                      </a>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -780,6 +864,31 @@ require_once __DIR__ . '/includes/ui_simple.php';
       </div>
     </div>
   </div>
+<script>
+(function () {
+  var panel = document.getElementById('wxWeekPanel');
+  if (!panel) return;
+  var triggers = document.querySelectorAll('[data-wx-open-week]');
+  var segHourly = document.querySelector('[data-wx-view="hourly"]');
+  function setOpen(open) {
+    panel.hidden = !open;
+    triggers.forEach(function (el) {
+      el.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (el.classList.contains('wx-hero-seg__btn')) el.classList.toggle('is-active', open);
+    });
+    if (segHourly) segHourly.classList.toggle('is-active', !open);
+    if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  triggers.forEach(function (el) {
+    el.addEventListener('click', function () { setOpen(panel.hidden); });
+    el.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setOpen(panel.hidden); }
+    });
+  });
+  if (window.location.hash !== '#week') setOpen(false);
+  if (window.location.hash === '#week') setOpen(true);
+})();
+</script>
 </main>
 
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>

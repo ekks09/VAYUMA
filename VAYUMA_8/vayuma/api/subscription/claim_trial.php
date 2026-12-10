@@ -4,8 +4,8 @@ declare(strict_types=1);
 /**
  * POST /api/subscription/claim_trial.php
  *
- * Authenticated, CSRF-protected JSON endpoint to claim the one-time 30-day free
- * trial via `vayuma_claim_free_trial()`, enforcing `has_used_trial = 1` and
+ * Authenticated, CSRF-protected JSON endpoint to claim the one-time 61-day free
+ * plan via `vayuma_claim_free_trial()`, enforcing `has_used_trial = 1` and
  * `trial_started_at` / `trial_ends_at` in an atomic transaction.
  */
 
@@ -24,7 +24,7 @@ try {
     }
     $sub = $result['subscription'] ?? [];
     vayuma_api_ok([
-        'message' => (string)($result['message'] ?? '30-day free trial activated.'),
+        'message' => (string)($result['message'] ?? '61-day free plan activated.'),
         'status' => (string)($sub['status'] ?? 'trialing'),
         'has_used_trial' => (int)($sub['has_used_trial'] ?? 1),
         'trial_started_at' => $sub['trial_started_at'] ?? null,

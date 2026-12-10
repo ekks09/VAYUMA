@@ -105,7 +105,7 @@ if (!function_exists('vayuma_floating_nav')) {
                     ['Log Activity', 'calendar.php#fc-add-h', $cDrawer !== '' ? $cDrawer : '', 'calendar-days'],
                     ['Record Expense', 'expenses.php', 'money', 'money'],
                     ['List Produce', 'add_produce.php', 'produce', 'produce'],
-                    ['Crop Scouting', 'crop_health.php#ch-scout', 'scout', 'diseases'],
+                    ['Crop Scouting', 'crop_health.php#ch-scout', 'scout', 'search'],
                 ];
                 $out .= '<details class="m-sheet vy-dock__logsheet">';
                 $out .= '<summary class="vy-dock__center" aria-label="' . $cA11y . '" title="' . $cA11y . '">'
@@ -117,7 +117,7 @@ if (!function_exists('vayuma_floating_nav')) {
                     . '<ul class="m-more-list">';
                 foreach ($logActions as [$actLabel, $actHref, $actDrawer, $actIcon]) {
                     $actA11y = $h($label($actLabel));
-                    $out .= '<li><a href="' . $h($actHref) . '"'
+                    $out .= '<li><a class="vy-logact vy-logact--' . ($actDrawer !== '' ? $h($actDrawer) : 'page') . '" href="' . $h($actHref) . '"'
                         . ($actDrawer !== '' ? ' data-drawer="' . $h($actDrawer) . '"' : '')
                         . ' aria-label="' . $actA11y . '" title="' . $actA11y . '">' . $icon((string)$actIcon) . '<span>' . $actA11y . '</span></a></li>';
                 }

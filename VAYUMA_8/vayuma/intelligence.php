@@ -296,7 +296,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           </form>
           <div class="m-context-chips" style="margin-top:10px;">
             <a class="m-chip <?= $knowledgeCategory === '' ? 'is-active' : '' ?>" href="<?= h('intelligence.php?farm=' . $selectedFarmId . ($selectedCropId ? '&crop=' . $selectedCropId : '')) ?>">All topics</a>
-            <?php foreach (['crop_profile' => 'Crop profiles', 'fertilisation' => 'Fertiliser', 'pest_management' => 'Pests', 'disease_management' => 'Diseases', 'harvest' => 'Harvest', 'general' => 'General'] as $kcatKey => $kcatLabel): ?>
+            <?php foreach (['crop_profile' => 'Crop profiles', 'soil' => 'Soil', 'practice' => 'Daily practice', 'fertilisation' => 'Fertiliser', 'pest_management' => 'Pests', 'disease_management' => 'Diseases', 'harvest' => 'Harvest', 'livestock' => 'Livestock', 'general' => 'General'] as $kcatKey => $kcatLabel): ?>
               <a class="m-chip <?= $knowledgeCategory === $kcatKey ? 'is-active' : '' ?>" href="<?= h('intelligence.php?farm=' . $selectedFarmId . '&kcat=' . $kcatKey) ?>"><?= h($kcatLabel) ?></a>
             <?php endforeach; ?>
           </div>

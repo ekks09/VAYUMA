@@ -17,7 +17,7 @@ require_once __DIR__ . '/../config/db.php';
 
 if (!isset($_SESSION["user_id"]) || ($_SESSION['logged_in'] ?? false) !== true) {
 
-    header("Location: ../register.php");
+    header("Location: ../login.php");
     exit;
 
 }

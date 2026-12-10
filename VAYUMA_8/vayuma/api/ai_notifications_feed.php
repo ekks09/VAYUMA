@@ -54,6 +54,9 @@ try {
     } else {
         $state = vayuma_aic_state($conn, $userId, ['on_prefs_page' => $onPrefs]);
     }
+    // Deliver any due calendar event reminders before reporting unread counts,
+    // so the Notifications screen and dashboard bell are always up to date.
+    vayuma_calendar_reminders_sweep($conn, $userId);
     vayuma_aip_json(200, [
         'ok' => true,
         'unread' => vayuma_notifications_unread_count($conn, $userId),

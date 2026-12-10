@@ -80,6 +80,22 @@ $_SESSION["role"] = $role;
 $_SESSION["logged_in"] = true;
 $_SESSION["vayuma_auth_fingerprint"] = hash('sha256', 'vayuma-session-password-v1:' . $user['password']);
 
+/* Activation first: a newly signed-in (or newly claimed) account goes to
+   Subscriptions & Billing to claim the 61-day free plan before opening the
+   workspace. Accounts that already have working access continue normally. */
+try {
+    require_once __DIR__ . '/../lib/subscription_lib.php';
+    $activationSub = ensure_user_subscription($conn, (int)$user['id'], $role);
+    if ($activationSub !== null && !subscription_is_accessible($activationSub) && ($activationSub['plan_type'] ?? '') === 'paid') {
+        header('Location: ../subscription.php');
+        exit;
+    }
+} catch (Throwable $activationError) {
+    // Subscription routing must never block a valid sign-in; the subscription
+    // guard performs the authoritative check on the next page.
+    error_log('VAYUMA subscription activation routing unavailable.');
+}
+
 // Claimed farmers complete their own profile before subscription/dashboard routing.
 if ($role === 'farmer' && getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1') {
     try {

@@ -179,8 +179,8 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
   <?php if ($heroState === 'gift'): ?>
     <div class="vy-gift" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13"/><path d="M12 8c-2-3-6-4-6-1.5S10 8 12 8Zm0 0c2-3 6-4 6-1.5S14 8 12 8Z"/></svg></div>
     <span class="vy-trial-tag"><?= h(t('join_tag')) ?></span>
-    <h2 id="trial-hero-title"><?= h($L('Your free month is ready to claim', 'Mwezi wako wa bure uko tayari')) ?></h2>
-    <p><?= h($L('A full month of your ' . $categoryName . ' workspace, on us. No card, no M-Pesa, no automatic charges — claim it and your dashboard opens instantly.', 'Mwezi mzima wa eneo lako la kazi la ' . $categoryName . ' bila malipo. Hakuna kadi, hakuna M-Pesa, hakuna makato ya moja kwa moja — dai na dashibodi yako itafunguka mara moja.')) ?></p>
+    <h2 id="trial-hero-title"><?= h($L('Your 61 free days are ready to claim', 'Siku zako 61 za bure ziko tayari kudaiwa')) ?></h2>
+    <p><?= h($L('A full 61 days of your ' . $categoryName . ' workspace — about two months — on us. No card, no M-Pesa, no automatic charges — claim it and your dashboard opens instantly.', 'Siku 61 kamili za eneo lako la kazi la ' . $categoryName . ' — karibu miezi miwili — bila malipo. Hakuna kadi, hakuna M-Pesa, hakuna makato ya moja kwa moja — dai na dashibodi yako itafunguka mara moja.')) ?></p>
     <ul class="vy-perks">
       <li><?= $checkIcon ?><?= h($L('Full category dashboard', 'Dashibodi kamili ya aina yako')) ?></li>
       <li><?= $checkIcon ?><?= h($L('No payment details needed', 'Hakuna maelezo ya malipo')) ?></li>
@@ -189,11 +189,11 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <form method="post" action="claim_trial.php" class="vy-claim-form"><?= vayuma_csrf_field() ?><button class="va-btn va-btn--accent va-btn--lg vy-claim-btn" type="submit"><?= h(sprintf(t('claim_cta'), $trialDays)) ?></button></form>
     <p class="vy-trial-fine"><?= h($L('One claim per account — it is yours whenever you are ready.', 'Dai moja kwa kila akaunti — ni yako wakati wowote ukiwa tayari.')) ?></p>
   <?php elseif ($heroState === 'trialing'): ?>
-    <span class="vy-trial-tag vy-trial-tag--live"><span class="vy-live-dot" aria-hidden="true"></span><?= h($L('FREE MONTH ACTIVE', 'MWEZI WA BURE UNAENDELEA')) ?></span>
-    <h2 id="trial-hero-title"><?= h($L('Your free month is on — enjoy it', 'Mwezi wako wa bure umeanza — furahia')) ?></h2>
+    <span class="vy-trial-tag vy-trial-tag--live"><span class="vy-live-dot" aria-hidden="true"></span><?= h($L('61 FREE DAYS ACTIVE', 'SIKU 61 ZA BURE ZINAENDELEA')) ?></span>
+    <h2 id="trial-hero-title"><?= h($L('Your free plan is on — enjoy it', 'Mpango wako wa bure umeanza — furahia')) ?></h2>
     <div class="vy-countdown">
       <div class="vy-countdown__num"><strong><?= (int)$trialDaysLeft ?></strong><span><?= h($trialDaysLeft === 1 ? $L('day left', 'siku imebaki') : $L('days left', 'siku zimebaki')) ?></span></div>
-      <div class="vy-countdown__bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $trialDays ?>" aria-valuenow="<?= (int)$trialDaysLeft ?>" aria-label="<?= h($L('Free month remaining', 'Muda uliobaki')) ?>"><span style="width:<?= $trialPct ?>%"></span></div>
+      <div class="vy-countdown__bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $trialDays ?>" aria-valuenow="<?= (int)$trialDaysLeft ?>" aria-label="<?= h($L('Free plan remaining', 'Muda uliobaki wa mpango wa bure')) ?>"><span style="width:<?= $trialPct ?>%"></span></div>
       <p><?= $trialEndsTs ? h(sprintf($L('Ends %s. Nothing is charged automatically.', 'Inaisha %s. Hakuna makato ya moja kwa moja.'), date('j F Y', $trialEndsTs))) : '' ?></p>
     </div>
     <?php if ($dashboardUrl !== null): ?><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--accent va-btn--lg"><?= h($L('Go to my dashboard', 'Nenda kwenye dashibodi yangu')) ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><?php endif; ?>
@@ -235,7 +235,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <p><?= h($categoryDescription) ?></p>
     <?php if ($subscription && $paid): ?>
       <?php if ($monthlyPriceFormatted !== null): ?><p><strong>KSh <?= h($monthlyPriceFormatted) ?></strong> / <?= h(str_replace('_', ' ', $billingInterval)) ?></p><?php else: ?><p><strong>Price unavailable</strong></p><?php endif; ?>
-      <p>One 30-day trial per account, when eligible. Payment after the trial is not automatic.</p>
+      <p>One 61-day free plan per account, when eligible. Payment after the free plan is not automatic.</p>
     <?php elseif ($subscription && $subscription['plan_type'] === 'free'): ?><p><strong>Free plan · KSh 0</strong></p><p>No subscription payment required for this category.</p>
     <?php elseif ($subscription): ?><p><strong>Negotiated plan · custom price</strong></p><p>Access and any fees follow approved terms.</p>
     <?php else: ?><p>Plan details are unavailable.</p><?php endif; ?>
@@ -287,7 +287,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <h2>Free dashboard access active</h2><p>Your 24-hour dashboard window ends <?= h((new DateTimeImmutable($subscription['dashboard_free_until_utc'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Africa/Nairobi'))->format('d M Y H:i')) ?> Nairobi time. Other subscription features remain restricted.</p>
     <?php if ($dashboardUrl !== null): ?><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary">Open dashboard</a><?php endif; ?>
   <?php elseif ($paid && $status === 'trialing' && $dashboardAccessible): ?>
-    <h2>30-day trial active</h2>
+    <h2>61-day free plan active</h2>
     <p><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?> remaining. Your trial ends <?= h(date('d M Y', strtotime((string)$subscription['trial_ends_at']))) ?>.</p>
     <?php if ($monthlyPriceFormatted !== null): ?><p>Your category price is KSh <?= h($monthlyPriceFormatted) ?> / <?= h(str_replace('_', ' ', $billingInterval)) ?> after the trial. Nothing is charged automatically; payment must be started and confirmed.</p><?php endif; ?>
     <?php if ($dashboardUrl !== null): ?><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary">Continue to dashboard</a><?php endif; ?>

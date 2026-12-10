@@ -239,6 +239,8 @@ final class WeatherService
         $countyName = trim((string)($farm['county_name'] ?? ''));
         $village = trim((string)($farm['village'] ?? ''));
         $ward = trim((string)($farm['ward_name'] ?? ''));
+        $subCounty = trim((string)($farm['sub_county_name'] ?? $farm['sub_county'] ?? ''));
+        $recordPoint = null;
 
         // Compatibility bridge: older farmer profile screens stored place
         // names in farmer_profiles while dashboard weather reads the
@@ -256,6 +258,36 @@ final class WeatherService
                     if ($countyName === '') $countyName = trim((string)($profilePlace['county'] ?? ''));
                     if ($village === '') $village = trim((string)($profilePlace['farm_location'] ?? ''));
                     if ($ward === '') $ward = trim((string)($profilePlace['sub_county'] ?? ''));
+                }
+            } catch (Throwable $e) {
+                // Keep canonical farm data as the primary source of truth.
+            }
+        }
+
+        // Staff onboarding records carry the ward (and often captured GPS) for
+        // claimed farmers, so dashboards get ward-accurate weather even before
+        // farm setup is finished.
+        if ((int)($farm['user_id'] ?? 0) > 0 && ($countyName === '' || ($village === '' && $ward === '') || !isset($farm['latitude']))) {
+            try {
+                $recStmt = $this->conn->prepare('SELECT county, sub_county, ward, latitude, longitude, location_source, farmer_location FROM onboarding_records WHERE claimed_by_user_id=? ORDER BY id DESC LIMIT 1');
+                if ($recStmt) {
+                    $recUserId = (int)$farm['user_id'];
+                    $recStmt->bind_param('i', $recUserId);
+                    $recStmt->execute();
+                    $recRow = $recStmt->get_result()->fetch_assoc() ?: null;
+                    $recStmt->close();
+                    if ($recRow) {
+                        if ($countyName === '') $countyName = trim((string)($recRow['county'] ?? ''));
+                        if ($subCounty === '') $subCounty = trim((string)($recRow['sub_county'] ?? ''));
+                        if ($ward === '') $ward = trim((string)($recRow['ward'] ?? ''));
+                        if ($village === '') $village = trim((string)($recRow['farmer_location'] ?? ''));
+                        if (($recRow['latitude'] ?? null) !== null && ($recRow['longitude'] ?? null) !== null) {
+                            $recordPoint = [
+                                'lat' => (float)$recRow['latitude'], 'lon' => (float)$recRow['longitude'],
+                                'gps' => (string)($recRow['location_source'] ?? '') === 'gps',
+                            ];
+                        }
+                    }
                 }
             } catch (Throwable $e) {
                 // Keep canonical farm data as the primary source of truth.
@@ -293,6 +325,37 @@ final class WeatherService
                     'approximate' => false,
                     'mode' => 'gps',
                 ];
+            }
+        }
+
+        if ($recordPoint !== null && $recordPoint['gps']) {
+            return [
+                'lat' => $recordPoint['lat'],
+                'lon' => $recordPoint['lon'],
+                'label' => trim(implode(' · ', array_filter([$village ?: $ward, $countyName]))) ?: 'Recorded farm location',
+                'county' => $countyName,
+                'approximate' => false,
+                'mode' => 'gps',
+            ];
+        }
+
+        // Ward/sub-county centroids: much closer to the farm than a county
+        // centre, so Open-Meteo resolves the right local forecast.
+        $centroidPath = dirname(__DIR__, 2) . '/includes/admin_centroids.php';
+        if (is_file($centroidPath)) {
+            require_once $centroidPath;
+            if (function_exists('vayuma_admin_centroid')) {
+                $adminPt = vayuma_admin_centroid($countyName, $subCounty, $ward);
+                if ($adminPt !== null && $adminPt['level'] !== 'county') {
+                    return [
+                        'lat' => (float)$adminPt['lat'],
+                        'lon' => (float)$adminPt['lon'],
+                        'label' => trim(implode(' · ', array_filter([$village ?: ($ward ?: $subCounty), $countyName]))) ?: 'Ward centre',
+                        'county' => $countyName,
+                        'approximate' => true,
+                        'mode' => $adminPt['level'],
+                    ];
+                }
             }
         }
 

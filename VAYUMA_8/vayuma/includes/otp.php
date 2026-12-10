@@ -151,12 +151,17 @@ function vayuma_otp_verify(mysqli $conn, string $email, string $code, string $pu
 }
 
 /** Send an OTP by email via Brevo template. */
-function vayuma_otp_send(array $config, string $email, string $code, string $purpose): bool
+function vayuma_otp_send(array $config, string $email, string $code, string $purpose, string $name = ''): bool
 {
     $ttl = (int)($config['ttl'] ?? VAYUMA_OTP_TTL_MINUTES_DEFAULT);
-    $purposeLabel = $purpose === 'password_reset' ? 'password reset' : ucfirst($purpose);
+    $purposeLabels = [
+        'password_reset' => 'password reset',
+        'registration' => 'account registration',
+    ];
+    $purposeLabel = $purposeLabels[$purpose] ?? ucfirst(str_replace('_', ' ', $purpose));
     $verifyUrl = $config['url'] . '/verify_otp.php';
     $subject = 'Your VAYUMA TRIX ' . $purposeLabel . ' code';
+    $safeName = mb_substr(trim($name), 0, 100);
 
     // Brevo template (your Security OTP template): params name, action, otp, expiry_minutes, verify_url
     if ($config['template_id'] !== null) {
@@ -165,7 +170,7 @@ function vayuma_otp_send(array $config, string $email, string $code, string $pur
             'to' => [['email' => $email]],
             'templateId' => (int)$config['template_id'],
             'params' => [
-                'name' => '',
+                'name' => $safeName,
                 'action' => $purposeLabel,
                 'otp' => $code,
                 'expiry_minutes' => (string)$ttl,

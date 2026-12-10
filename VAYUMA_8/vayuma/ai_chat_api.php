@@ -159,6 +159,40 @@ if (($data['share_soil'] ?? false) === true) {
         else $contextUsed[]='No saved soil report available';
     } catch (Throwable $ignored) { $contextUsed[]='Soil history unavailable'; }
 }
+/* Curated agronomy knowledge (KALRO/FAO/VAYUMA-reviewed records): always-on
+   grounding for VAYUMA TRIX AI. Public agronomy facts only — no user data.
+   Extracts are cited as [K1], [K2] … so the answer can reference its sources. */
+try {
+    $vayumaDbReadinessProbe = true;
+    require_once __DIR__ . '/config/db.php';
+    if (!isset($conn) || !$conn) throw new RuntimeException();
+    require_once __DIR__ . '/lib/agronomy_knowledge.php';
+    $kbRecords = [];
+    $kbCrop = trim((string)($data['crop'] ?? ''));
+    if ($kbCrop !== '') $kbRecords = vayuma_knowledge_for_crop($conn, $kbCrop, 3);
+    $kbSeen = [];
+    foreach ($kbRecords as $kbHave) $kbSeen[(int)$kbHave['id']] = true;
+    foreach (vayuma_knowledge_search($conn, $question, 5) as $kbRow) {
+        if (count($kbRecords) >= 6) break;
+        if (!isset($kbSeen[(int)$kbRow['id']])) {
+            $kbRecords[] = $kbRow;
+            $kbSeen[(int)$kbRow['id']] = true;
+        }
+    }
+    if ($kbRecords) {
+        $kbBlocks = [];
+        foreach ($kbRecords as $kbIdx => $kbRow) {
+            $kbBlocks[] = '[K' . ($kbIdx + 1) . '] ' . $kbRow['title'] . ' — ' . $kbRow['source_institution']
+                . ' (' . str_replace('_', ' ', (string)$kbRow['verification_status']) . ")\n"
+                . mb_substr((string)$kbRow['content'], 0, 700)
+                . (!empty($kbRow['recommendation']) ? "\nRecommendation: " . mb_substr((string)$kbRow['recommendation'], 0, 300) : '');
+        }
+        $context['Verified agronomy knowledge extracts (cite as [K1], [K2]…)'] = implode("\n\n", $kbBlocks);
+        $contextUsed[] = 'Curated agronomy knowledge base (' . count($kbRecords) . ' extracts; KALRO/FAO/VAYUMA reviewed): included';
+    } else {
+        $contextUsed[] = 'Curated agronomy knowledge base: no matching records';
+    }
+} catch (Throwable $ignored) { $contextUsed[] = 'Curated agronomy knowledge base: unavailable'; }
 $config = require __DIR__ . '/config/ai.php';
 $apiKey = trim((string)($config['api_key'] ?? ''));
 $model = trim((string)($config['model'] ?? ''));

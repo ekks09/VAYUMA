@@ -170,3 +170,149 @@ function vayuma_notifications_mark_read($conn, int $userId, ?int $notificationId
         return false;
     }
 }
+
+
+/**
+ * Deliver due calendar event reminders into the in-platform notification
+ * centre (Notifications screen + dashboard bell). Runs idempotently in-request
+ * so reminders are "well notified" even when the CLI reminder cron is not
+ * configured: rows move pending -> sent and the push is deduplicated.
+ */
+function vayuma_calendar_reminders_sweep($conn, ?int $userId = null, int $limit = 10): int
+{
+    try {
+        $limit = max(1, min(50, $limit));
+        $sql = "SELECT r.id AS rem_id, r.event_id, r.user_id, r.remind_at, r.offset_minutes,
+                       e.farm_id, e.title, e.category, e.start_at, e.status AS event_status
+                FROM farm_event_reminders r
+                INNER JOIN farm_calendar_events e ON e.id = r.event_id
+                WHERE r.status = 'pending' AND r.remind_at <= NOW()"
+            . ($userId !== null ? " AND r.user_id = ?" : "")
+            . " ORDER BY r.remind_at ASC LIMIT " . $limit;
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) return 0;
+        if ($userId !== null) {
+            $stmt->bind_param('i', $userId);
+        }
+        $stmt->execute();
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        $sent = 0;
+        foreach ($rows as $row) {
+            $remId = (int)$row['rem_id'];
+            $eventId = (int)$row['event_id'];
+            $uid = (int)$row['user_id'];
+            $evStatus = (string)$row['event_status'];
+            $update = null;
+            if (in_array($evStatus, ['completed', 'skipped', 'cancelled'], true)) {
+                $update = $conn->prepare("UPDATE farm_event_reminders SET status='cancelled', error_note='Task closed before reminder' WHERE id=?");
+                if ($update) {
+                    $update->bind_param('i', $remId);
+                    $update->execute();
+                    $update->close();
+                }
+                continue;
+            }
+            $whenLabel = date('D j M, H:i', strtotime((string)$row['start_at']));
+            $title = 'Reminder: ' . (string)$row['title'];
+            $body = 'Scheduled for ' . $whenLabel . ' (' . str_replace('_', ' ', (string)$row['category']) . '). Open your Smart Farm Calendar to review, reschedule, or mark complete.';
+            vayuma_notification_push(
+                $conn,
+                $uid,
+                'agenda_reminder',
+                $title,
+                $body,
+                'smart_cal_rem_' . $remId . '_' . $eventId,
+                isset($row['farm_id']) ? (int)$row['farm_id'] : null,
+                null,
+                null,
+                ['action_url' => 'calendar.php', 'priority' => 'high']
+            );
+            $update = $conn->prepare("UPDATE farm_event_reminders SET status='sent', sent_at=NOW() WHERE id=? AND status='pending'");
+            if ($update) {
+                $update->bind_param('i', $remId);
+                $update->execute();
+                $update->close();
+            }
+            $sent++;
+        }
+        return $sent;
+    } catch (Throwable $e) {
+        error_log('VAYUMA reminder sweep skipped: ' . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
+ * Intelligence bridge: compare upcoming calendar events with the forecast and
+ * push actionable weather-conflict alerts (spray wind/rain, fertiliser
+ * leaching, harvest rain, irrigation-vs-rain) into the notification centre.
+ *
+ * @param array $days normalised forecast day rows (date, temp_max_c, rain_prob_pct, rain_mm, wind_max_kmh)
+ */
+function vayuma_weather_event_conflicts_push($conn, int $userId, array $days, int $farmId = 0, string $today = ''): int
+{
+    try {
+        if ($userId < 1 || !is_array($days) || $days === []) return 0;
+        $today = $today !== '' ? $today : date('Y-m-d');
+        $to = date('Y-m-d', strtotime($today . ' +7 days'));
+        $sql = "SELECT id, farm_id, title, category, DATE(start_at) AS event_date
+                FROM farm_calendar_events
+                WHERE user_id = ? AND status IN ('planned','in_progress')
+                  AND DATE(start_at) BETWEEN ? AND ?
+                  AND category IN ('spraying','fertilizing','harvesting','irrigation')
+                LIMIT 40";
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) return 0;
+        $stmt->bind_param('iss', $userId, $today, $to);
+        $stmt->execute();
+        $events = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        if (!$events) return 0;
+        $byDate = [];
+        foreach ($days as $d) {
+            $dDate = (string)($d['date'] ?? '');
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dDate)) $byDate[$dDate] = $d;
+        }
+        $pushed = 0;
+        foreach ($events as $ev) {
+            $dDate = (string)$ev['event_date'];
+            if (!isset($byDate[$dDate])) continue;
+            $d = $byDate[$dDate];
+            $pop = isset($d['rain_prob_pct']) && is_numeric($d['rain_prob_pct']) ? (float)$d['rain_prob_pct'] : 0.0;
+            $rainMm = isset($d['rain_mm']) && is_numeric($d['rain_mm']) ? (float)$d['rain_mm'] : 0.0;
+            $wind = isset($d['wind_max_kmh']) && is_numeric($d['wind_max_kmh']) ? (float)$d['wind_max_kmh'] : (isset($d['wind_kmh']) && is_numeric($d['wind_kmh']) ? (float)$d['wind_kmh'] : 0.0);
+            $cat = (string)$ev['category'];
+            $alert = null;
+            if ($cat === 'spraying' && $wind >= 20.0) {
+                $alert = ['Spray wind conflict: ' . (string)$ev['title'], 'Wind up to ' . (int)round($wind) . ' km/h expected on ' . $dDate . '. Drift risk — reschedule spraying or use a shield.'];
+            } elseif ($cat === 'spraying' && ($pop >= 60.0 || $rainMm >= 2.0)) {
+                $alert = ['Spray wash-off risk: ' . (string)$ev['title'], 'Rain expected right after your spray window on ' . $dDate . '. Consider moving the spray a day earlier or later.'];
+            } elseif ($cat === 'fertilizing' && ($rainMm >= 2.0 || $pop >= 70.0)) {
+                $alert = ['Fertiliser leaching risk: ' . (string)$ev['title'], 'Heavy rain is forecast on ' . $dDate . '. Split the dose or apply after the rain to avoid leaching.'];
+            } elseif ($cat === 'harvesting' && $pop >= 60.0) {
+                $alert = ['Harvest weather risk: ' . (string)$ev['title'], 'Rain is likely on ' . $dDate . '. Plan to harvest before the rain or prepare drying space.'];
+            } elseif ($cat === 'irrigation' && $pop >= 70.0) {
+                $alert = ['Skip irrigation: ' . (string)$ev['title'], 'Rain is expected on ' . $dDate . '. Save water and skip that irrigation round.'];
+            }
+            if ($alert === null) continue;
+            vayuma_notification_push(
+                $conn,
+                $userId,
+                'weather_warning',
+                $alert[0],
+                $alert[1],
+                'wx_event_' . (int)$ev['id'] . '_' . $dDate,
+                (int)($ev['farm_id'] ?? ($farmId ?: 0)) ?: null,
+                null,
+                null,
+                ['action_url' => 'calendar.php', 'priority' => 'high']
+            );
+            $pushed++;
+        }
+        return $pushed;
+    } catch (Throwable $e) {
+        error_log('VAYUMA weather-event scan skipped: ' . $e->getMessage());
+        return 0;
+    }
+}

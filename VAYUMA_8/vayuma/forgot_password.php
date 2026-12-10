@@ -11,7 +11,10 @@ $config = vayuma_recovery_config();
 $otpConfig = vayuma_otp_config();
 $sent = !empty($_SESSION['recovery_request_sent']); unset($_SESSION['recovery_request_sent']);
 $otpSent = !empty($_SESSION['otp_request_sent']); unset($_SESSION['otp_request_sent']);
-$otpEmail = (string)($_SESSION['otp_pending_email'] ?? ''); unset($_SESSION['otp_pending_email']);
+// otp_pending_email stays in the session: verify_otp.php consumes it after the
+// member enters the code (clearing it here broke the OTP verification screen).
+$otpEmail = (string)($_SESSION['otp_pending_email'] ?? '');
+if ($otpEmail === '') unset($_SESSION['otp_purpose']);
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $otpConfig !== null)) {
     $started = microtime(true);
     if (!vayuma_csrf_valid()) { http_response_code(403); $formError = $sw ? 'Muda wa kikao umekwisha. Pakia upya na ujaribu tena.' : 'Your session expired. Refresh and try again.'; }
@@ -45,6 +48,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
                             } else {
                                 $_SESSION['otp_request_sent'] = true;
                                 $_SESSION['otp_pending_email'] = $email;
+                                $_SESSION['otp_purpose'] = 'password_reset';
                             }
                         }
                     } elseif ($config !== null) {

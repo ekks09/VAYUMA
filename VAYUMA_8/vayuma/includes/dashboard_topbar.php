@@ -31,7 +31,7 @@
       <?php require __DIR__ . '/header_user_menu.php'; ?>
     <?php else: ?>
       <a href="login.php" class="va-btn va-btn--outline va-btn--sm">Log in</a>
-      <a href="register.php" class="va-btn va-btn--primary va-btn--sm">Sign up</a>
+      <a href="claim_account.php" class="va-btn va-btn--primary va-btn--sm">Claim your account</a>
     <?php endif; ?>
   </div>
 </header>

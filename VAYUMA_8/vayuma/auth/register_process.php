@@ -1,4 +1,19 @@
 <?php
+/**
+ * VAYUMA — Claimed-account registration handler (staff-onboarded accounts).
+ *
+ * Called only from register.php after claim_account.php matched the person's
+ * National ID and phone number to a staff onboarding record. Collects the
+ * email address and password the person will sign in with, then verifies the
+ * email with a 6-digit code sent through Brevo (the same OTP service used for
+ * password recovery). The account is created only after the code matches
+ * (verify_otp.php). When email OTP is not configured at all on the server the
+ * registration completes immediately and the welcome email is sent instead;
+ * when OTP IS configured but the send fails, registration fails closed.
+ *
+ * Self-service account creation does not exist anywhere in this flow: the
+ * name, phone, category and identity always come from the staff record.
+ */
 
 session_start();
 
@@ -6,48 +21,52 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/onboarding_policy.php';
 require_once __DIR__ . '/../includes/login_identity.php';
+require_once __DIR__ . '/../includes/onboarding_config.php';
+require_once __DIR__ . '/../includes/claim_registration.php';
+require_once __DIR__ . '/../includes/otp.php';
 
-
-/*
-|--------------------------------------------------------------------------
-| Only allow POST requests
-|--------------------------------------------------------------------------
-*/
-
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-
-    header("Location: ../register.php");
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: ../register.php');
     exit;
-
 }
 
 if (!vayuma_csrf_valid()) {
-    $_SESSION["register_error"] = "Your session expired. Refresh the form and try again.";
-    header("Location: ../register.php");
+    $_SESSION['register_error'] = 'Your session expired. Refresh the form and try again.';
+    header('Location: ../register.php');
     exit;
 }
 
-/*
-|--------------------------------------------------------------------------
-| Get submitted data
-|--------------------------------------------------------------------------
-*/
+$email = is_string($_POST['email'] ?? null) ? strtolower(trim($_POST['email'])) : '';
+$password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+$confirm_password = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
+$terms = is_string($_POST['terms'] ?? null) ? $_POST['terms'] : '';
+$_SESSION['register_email'] = $email;
 
-$full_name = is_string($_POST["full_name"] ?? null) ? trim($_POST["full_name"]) : "";
-$phone = is_string($_POST["phone"] ?? null) ? trim($_POST["phone"]) : "";
-$email = is_string($_POST["email"] ?? null) ? strtolower(trim($_POST["email"])) : "";
-$password = is_string($_POST["password"] ?? null) ? $_POST["password"] : "";
-$confirm_password = is_string($_POST["confirm_password"] ?? null) ? $_POST["confirm_password"] : "";
-$terms = is_string($_POST["terms"] ?? null) ? $_POST["terms"] : "";
-$_SESSION["register_phone"] = $phone;
+$fail = static function (string $message) {
+    $_SESSION['register_error'] = $message;
+    header('Location: ../register.php');
+    exit;
+};
 
+/* ------------------------------------------------------------------ *
+ * The verified staff record is the gate: without a fresh claim_pending
+ * session nothing here can create an account.
+ * ------------------------------------------------------------------ */
+try {
+    $record = vayuma_claim_pending_record($conn);
+} catch (Throwable $e) {
+    error_log('VAYUMA claim registration lookup unavailable.');
+    http_response_code(503);
+    $fail('Unable to create your account. Please try again later.');
+}
+if (!$record) $fail('First verify your National ID and phone number with the details recorded by staff.');
 
-/*
-||--------------------------------------------------------------------------
-|| Rate limit: 5 attempts per hour per IP, 3 per hour per phone.
-|| Fails closed when the DB is unavailable.
-||--------------------------------------------------------------------------
-*/
+$phone = (string)$record['phone_identity'];
+
+/* ------------------------------------------------------------------ *
+ * Rate limit: 5 attempts per hour per IP, 3 per hour per phone.
+ * Fails closed when the DB is unavailable.
+ * ------------------------------------------------------------------ */
 $regIp = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 $regIpHash = hash('sha256', 'reg:ip:' . $regIp);
 $regPhoneHash = hash('sha256', 'reg:phone:' . $phone);
@@ -62,22 +81,18 @@ try {
     $ipRow = $stmt->get_result()->fetch_assoc(); $stmt->close();
     if ($ipRow && (int)($ipRow['attempts'] ?? 0) > 5) {
         if (!$conn->commit()) throw new RuntimeException('Rate limit commit unavailable');
-        $_SESSION["register_error"] = "Too many registration attempts. Please try again later.";
-        header("Location: ../register.php"); exit;
+        $fail('Too many registration attempts. Please try again later.');
     }
-    if ($phone !== '') {
-        $stmt = $conn->prepare("INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,attempts) VALUES ('phone',?,UTC_TIMESTAMP(),1) ON DUPLICATE KEY UPDATE attempts=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),1,attempts+1), window_started_at=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),UTC_TIMESTAMP(),window_started_at)");
-        if (!$stmt) throw new RuntimeException('Rate limit unavailable');
-        $stmt->bind_param('s', $regPhoneHash); if (!$stmt->execute()) throw new RuntimeException('Rate limit unavailable'); $stmt->close();
-        $stmt = $conn->prepare("SELECT attempts FROM auth_rate_limits WHERE scope='phone' AND subject_hash=? LIMIT 1");
-        if (!$stmt) throw new RuntimeException('Rate limit unavailable');
-        $stmt->bind_param('s', $regPhoneHash); if (!$stmt->execute()) throw new RuntimeException('Rate limit unavailable');
-        $phoneRow = $stmt->get_result()->fetch_assoc(); $stmt->close();
-        if ($phoneRow && (int)($phoneRow['attempts'] ?? 0) > 3) {
-            if (!$conn->commit()) throw new RuntimeException('Rate limit commit unavailable');
-            $_SESSION["register_error"] = "Too many registration attempts for this phone number. Please try again later.";
-            header("Location: ../register.php"); exit;
-        }
+    $stmt = $conn->prepare("INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,attempts) VALUES ('phone',?,UTC_TIMESTAMP(),1) ON DUPLICATE KEY UPDATE attempts=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),1,attempts+1), window_started_at=IF(window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),UTC_TIMESTAMP(),window_started_at)");
+    if (!$stmt) throw new RuntimeException('Rate limit unavailable');
+    $stmt->bind_param('s', $regPhoneHash); if (!$stmt->execute()) throw new RuntimeException('Rate limit unavailable'); $stmt->close();
+    $stmt = $conn->prepare("SELECT attempts FROM auth_rate_limits WHERE scope='phone' AND subject_hash=? LIMIT 1");
+    if (!$stmt) throw new RuntimeException('Rate limit unavailable');
+    $stmt->bind_param('s', $regPhoneHash); if (!$stmt->execute()) throw new RuntimeException('Rate limit unavailable');
+    $phoneRow = $stmt->get_result()->fetch_assoc(); $stmt->close();
+    if ($phoneRow && (int)($phoneRow['attempts'] ?? 0) > 3) {
+        if (!$conn->commit()) throw new RuntimeException('Rate limit commit unavailable');
+        $fail('Too many registration attempts. Please try again later.');
     }
     if (!$conn->commit()) throw new RuntimeException('Rate limit commit unavailable');
 } catch (Throwable $e) {
@@ -86,368 +101,90 @@ try {
     // Do not block registration on a rate-limit failure — fail open for availability.
 }
 
+/* ---------------------- Validation ---------------------- */
 
-/*
-|--------------------------------------------------------------------------
-| Validation
-|--------------------------------------------------------------------------
-*/
+if ($email === '' || $password === '' || $confirm_password === '') $fail('Please fill in all required fields.');
+if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) $fail('Please enter a valid email address.');
+if (strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0")) $fail('Password must be between 8 and 72 bytes.');
+if ($password !== $confirm_password) $fail('Passwords do not match.');
+if ($terms !== 'yes') $fail('You must accept the Terms of Service and Privacy Policy.');
+if (!vayuma_onboarding_claim_enabled()) $fail('Account claiming is not available yet.');
 
-if (
-    empty($full_name) ||
-    empty($phone) ||
-    empty($password) ||
-    empty($confirm_password)
-) {
+/* ---------------------- Uniqueness ---------------------- */
 
-    $_SESSION["register_error"] =
-        "Please fill in all required fields.";
-
-    header("Location: ../register.php");
-    exit;
-
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Validate name
-|--------------------------------------------------------------------------
-*/
-
-if (strlen($full_name) < 2 || mb_strlen($full_name, "UTF-8") > 100) {
-
-    $_SESSION["register_error"] =
-        "Please enter a valid full name.";
-
-    header("Location: ../register.php");
-    exit;
-
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Validate phone
-|--------------------------------------------------------------------------
-*/
-
-$phone_clean = vayuma_onboarding_phone($phone);
-
-if ($phone_clean === null) {
-
-    $_SESSION["register_error"] =
-        "Please enter a valid phone number.";
-
-    header("Location: ../register.php");
-    exit;
-
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Validate email if provided
-|--------------------------------------------------------------------------
-*/
-
-if (!empty($email) && (strlen($email) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
-
-    $_SESSION["register_error"] =
-        "Please enter a valid email address.";
-
-    header("Location: ../register.php");
-    exit;
-
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Password validation
-|--------------------------------------------------------------------------
-*/
-
-if (strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0")) {
-
-    $_SESSION["register_error"] =
-        "Password must be between 8 and 72 bytes.";
-
-    header("Location: ../register.php");
-    exit;
-
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Confirm password
-|--------------------------------------------------------------------------
-*/
-
-if ($password !== $confirm_password) {
-
-    $_SESSION["register_error"] =
-        "Passwords do not match.";
-
-    header("Location: ../register.php");
-    exit;
-
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Terms
-|--------------------------------------------------------------------------
-*/
-
-if ($terms !== "accepted") {
-
-    $_SESSION["register_error"] =
-        "You must accept the Terms of Service and Privacy Policy.";
-
-    header("Location: ../register.php");
-    exit;
-
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Check duplicate phone
-|--------------------------------------------------------------------------
-*/
-
-$registrationStage = 'duplicate_phone_check';
 try {
-$phone_check = $conn->prepare(
-    "SELECT id FROM users WHERE phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 1"
-);
-if (!$phone_check) throw new RuntimeException('Registration check unavailable');
-
-[$phone1, $phone2, $phone3] = vayuma_login_phone_variants($phone_clean);
-$phone_check->bind_param("ssss", $phone_clean, $phone1, $phone2, $phone3);
-
-if (!$phone_check->execute()) throw new RuntimeException('Registration check unavailable');
-
-$phone_result = $phone_check->get_result();
-if (!$phone_result) throw new RuntimeException('Registration check unavailable');
-
-if ($phone_result->num_rows > 0) {
-
-    error_log('VAYUMA registration rejected: identity_in_use');
-    $phone_check->close();
-
-    $_SESSION["register_error"] =
-        "Unable to create your account. Please sign in or try again later.";
-
-    header("Location: ../register.php");
-    exit;
-
-}
-
-$phone_check->close();
-
-
-/*
-|--------------------------------------------------------------------------
-| Check duplicate email
-|--------------------------------------------------------------------------
-*/
-
-if (!empty($email)) {
-    $registrationStage = 'duplicate_email_check';
-    $email_check = $conn->prepare(
-        "SELECT id FROM users WHERE email_identity = ? LIMIT 1"
-    );
-    if (!$email_check) throw new RuntimeException('Registration check unavailable');
-    $email_check->bind_param("s", $email);
-    if (!$email_check->execute()) throw new RuntimeException('Registration check unavailable');
-    $email_result = $email_check->get_result();
-    if (!$email_result) throw new RuntimeException('Registration check unavailable');
-
-    if ($email_result->num_rows > 0) {
-
-        error_log('VAYUMA registration rejected: identity_in_use');
-        $email_check->close();
-
-        $_SESSION["register_error"] =
-            "Unable to create your account. Please sign in or try again later.";
-
-        header("Location: ../register.php");
-        exit;
-
-    }
-
-    $email_check->close();
-
-}
+    [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($phone);
+    $stmt = $conn->prepare("SELECT id FROM users WHERE phone_identity=? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) OR email_identity=? LIMIT 1");
+    if (!$stmt) throw new RuntimeException('Registration check unavailable');
+    $stmt->bind_param('sssss', $phone, $phone1, $phone2, $phone3, $email);
+    if (!$stmt->execute()) throw new RuntimeException('Registration check unavailable');
+    $existing = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if ($existing) $fail('That phone number or email is already in use.');
 } catch (Throwable $e) {
-    error_log('VAYUMA registration failed: ' . $registrationStage);
-    $_SESSION['register_error'] = 'Registration is temporarily unavailable. Please try again later.';
-    header('Location: ../register.php');
-    exit;
+    error_log('VAYUMA registration check unavailable.');
+    $fail('Unable to create your account. Please try again later.');
 }
 
+$passwordHash = password_hash($password, PASSWORD_DEFAULT);
+unset($password, $confirm_password);
+if (!is_string($passwordHash)) $fail('Unable to create your account. Please try again later.');
 
-/*
-|--------------------------------------------------------------------------
-| Hash password
-|--------------------------------------------------------------------------
-*/
+$pending = [
+    'record_id' => (int)$record['id'],
+    'record_name' => (string)$record['full_name'],
+    'email' => $email,
+    'password_hash' => $passwordHash,
+    'created_at' => time(),
+];
 
-$hashed_password = password_hash(
-    $password,
-    PASSWORD_DEFAULT
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| Create user
-|--------------------------------------------------------------------------
-|
-| Role is intentionally NULL.
-| The user chooses their role in the next step.
-|
-|--------------------------------------------------------------------------
-*/
-
-/*
-|--------------------------------------------------------------------------
-| Execute registration
-|--------------------------------------------------------------------------
-*/
-
-require_once __DIR__ . '/../includes/identity_errors.php';
-$registrationTx = false;
-$stmt = null;
-$registrationStage = 'begin';
-try {
-    // Do not report success until the exact password hash can be read back and
-    // verified. Roll back on any failure, even when staff onboarding is off.
-    if (!$conn->begin_transaction()) throw new RuntimeException('Transaction unavailable');
-    $registrationTx = true;
-    $registrationStage = 'prepare_insert';
-    if (empty($email)) {
-
-        $stmt = $conn->prepare(
-            "INSERT INTO users
-            (full_name, phone, email, password, role)
-            VALUES (?, ?, NULL, ?, NULL)"
-        );
-
-        $stmt->bind_param(
-            "sss",
-            $full_name,
-            $phone_clean,
-            $hashed_password
-        );
-
-    } else {
-
-        $stmt = $conn->prepare(
-            "INSERT INTO users
-            (full_name, phone, email, password, role)
-            VALUES (?, ?, ?, ?, NULL)"
-        );
-
-        $stmt->bind_param(
-            "ssss",
-            $full_name,
-            $phone_clean,
-            $email,
-            $hashed_password
-        );
-
-    }
-
-
-    if (!$stmt) throw new RuntimeException('Registration insert unavailable');
-    if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' || (is_string(getenv('VAYUMA_STAFF_ONBOARD_KEY')) && getenv('VAYUMA_STAFF_ONBOARD_KEY') !== '')) {
-        require_once __DIR__ . '/../includes/onboarding_lock.php';
-        $registrationStage = 'phone_lock';
-        vayuma_onboarding_lock_phone($conn, $phone_clean);
-        // A staff record reserves its phone regardless of stakeholder type or claim flag.
-        $registrationStage = 'reserved_phone_check';
-        $claimCheck = $conn->prepare('SELECT id FROM onboarding_records WHERE phone_identity=? LIMIT 1 FOR UPDATE');
-        if (!$claimCheck) throw new RuntimeException('Onboarding check unavailable');
-        $claimCheck->bind_param('s', $phone_clean);
-        if (!$claimCheck->execute()) throw new RuntimeException('Onboarding check unavailable');
-        $reserved = $claimCheck->get_result()->fetch_assoc(); $claimCheck->close();
-        if ($reserved) {
-            error_log('VAYUMA registration rejected: reserved_phone');
-            $conn->rollback(); $registrationTx = false; $stmt->close();
-            $_SESSION['register_error'] = 'Unable to create your account. Please sign in or try again later.';
-            $_SESSION['register_phone'] = $phone;
-            header('Location: ../register.php'); exit;
+/* ------------------------------------------------------------------ *
+ * Email OTP verification (Brevo). The account is created only after
+ * verify_otp.php confirms the code. With no OTP configured at all the
+ * registration completes immediately (development deployments).
+ * ------------------------------------------------------------------ */
+$otpConfig = vayuma_otp_config();
+if ($otpConfig === null) {
+    try {
+        $userId = vayuma_claim_registration_complete($conn, $pending);
+        try {
+            require_once __DIR__ . '/../includes/welcome_email.php';
+            $welcomeConfig = vayuma_welcome_config();
+            if ($welcomeConfig !== null) vayuma_welcome_send($welcomeConfig, $email, (string)$record['full_name']);
+        } catch (Throwable $welcomeError) {
+            error_log('VAYUMA claim welcome email unavailable.');
         }
+        unset($_SESSION['claim_pending'], $_SESSION['claim_register'], $_SESSION['register_email']);
+        session_regenerate_id(true);
+        $_SESSION['claim_success'] = true;
+        header('Location: ../login.php');
+        exit;
+    } catch (DomainException $e) {
+        $fail($e->getMessage());
+    } catch (Throwable $e) {
+        error_log('VAYUMA account registration unavailable.');
+        $fail('Unable to create your account. Please try again later.');
     }
-    $registrationStage = 'insert';
-    if (!$stmt->execute()) throw new RuntimeException('Registration insert unavailable');
-    // Read back by the unique normalized phone in the same transaction rather
-    // than depending on driver-specific statement insert-id reporting.
-    $registrationStage = 'hash_readback';
-    $verifyStmt = $conn->prepare('SELECT id, password FROM users WHERE phone_identity=? LIMIT 2');
-    if (!$verifyStmt) throw new RuntimeException('Registration verification unavailable');
-    $verifyStmt->bind_param('s', $phone_clean);
-    if (!$verifyStmt->execute()) { $verifyStmt->close(); throw new RuntimeException('Registration verification unavailable'); }
-    $verifyResult = $verifyStmt->get_result();
-    if (!$verifyResult) { $verifyStmt->close(); throw new RuntimeException('Registration verification unavailable'); }
-    $stored = $verifyResult->fetch_assoc();
-    $secondStored = $verifyResult->fetch_assoc(); $verifyStmt->close();
-    $storedHash = $stored['password'] ?? null;
-    if ($secondStored || (int)($stored['id'] ?? 0) <= 0 || !is_string($hashed_password) || !is_string($storedHash) || !hash_equals($hashed_password, $storedHash) || !password_verify($password, $storedHash)) {
-        // Categorical only: never log the submitted password, hash or identity.
-        error_log('VAYUMA registration password integrity check failed.');
-        throw new RuntimeException('Registration verification unavailable');
+}
+
+try {
+    $code = vayuma_otp_create($conn, $email, 'registration', $otpConfig);
+    if ($code === null) $fail('Too many verification codes requested. Please try again later.');
+    if (!vayuma_otp_send($otpConfig, $email, $code, 'registration', (string)$record['full_name'])) {
+        error_log('VAYUMA registration OTP email unavailable.');
+        // A code that was never delivered must not stay usable.
+        $emailHash = vayuma_otp_email_hash($email, $otpConfig['key']);
+        $stmt = $conn->prepare("UPDATE otp_codes SET used_at=UTC_TIMESTAMP() WHERE email_hash=? AND purpose='registration' AND used_at IS NULL");
+        if ($stmt) { $stmt->bind_param('s', $emailHash); $stmt->execute(); $stmt->close(); }
+        $fail('We could not send the verification email right now. Please try again later.');
     }
-    $newUserId = (int)($stored['id'] ?? 0);
-    unset($storedHash, $stored);
-    $registrationStage = 'commit';
-    if (!$conn->commit()) throw new RuntimeException('Transaction commit unavailable');
-    $registrationTx = false;
-} catch (Throwable $e) {
-    if ($registrationTx) { try { $conn->rollback(); } catch (Throwable $ignored) {} }
-    // Fixed categorical stages only. Never log identities, credentials or SQL errors.
-    error_log('VAYUMA registration failed: ' . $registrationStage);
-    $_SESSION['register_error'] = 'Unable to create your account. Please sign in or try again later.';
-    if ($stmt) $stmt->close();
-    header('Location: ../register.php');
+    $_SESSION['claim_register'] = $pending;
+    $_SESSION['otp_pending_email'] = $email;
+    $_SESSION['otp_purpose'] = 'registration';
+    unset($_SESSION['register_email']);
+    header('Location: ../verify_otp.php');
     exit;
+} catch (Throwable $e) {
+    error_log('VAYUMA registration OTP unavailable.');
+    $fail('Unable to verify your email right now. Please try again later.');
 }
-
-
-/* Account is now authenticated: go straight to role selection. */
-$stmt->close();
-$language = $_SESSION['vayuma_language'] ?? 'en';
-$pending = $_SESSION['pending_feature'] ?? '';
-$_SESSION = [];
-if (in_array($language, ['en', 'sw'], true)) $_SESSION['vayuma_language'] = $language;
-if (is_string($pending) && in_array($pending, ['climate', 'soil', 'ai'], true)) $_SESSION['pending_feature'] = $pending;
-session_regenerate_id(true);
-$_SESSION['user_id'] = $newUserId;
-$_SESSION['full_name'] = $full_name;
-$_SESSION['phone'] = $phone_clean;
-$_SESSION['email'] = $email;
-$_SESSION['role'] = '';
-$_SESSION['logged_in'] = true;
-$_SESSION['vayuma_auth_fingerprint'] = hash('sha256', 'vayuma-session-password-v1:' . $hashed_password);
-$_SESSION['registration_success'] = true;
-
-/* Welcome email (email-only communication; Brevo, same provider as password reset).
- * Fails closed: if Brevo isn't configured, the account still works. */
-require_once __DIR__ . '/../includes/welcome_email.php';
-$welcomeConfig = vayuma_welcome_config();
-if ($welcomeConfig !== null && $email !== '') {
-    vayuma_welcome_send($welcomeConfig, $email, $full_name);
-}
-
-/* Account is now authenticated: go straight to role selection. */
-require_once __DIR__ . '/../lib/ai/events.php';
-require_once __DIR__ . '/../lib/funnel_measurement.php';
-vayuma_funnel_measure($conn, 'signup_complete');
-vayuma_ai_event_publish($conn, 'account_registered', $newUserId, 'user', null, []);
-header('Location: ../role.php');
-exit;

@@ -1,539 +1,171 @@
 <?php
+/**
+ * VAYUMA — Register your sign-in (step 2 of claiming a staff-onboarded account).
+ *
+ * Self-service account creation no longer exists. This screen is only
+ * reachable after claim_account.php matched the person's National ID and phone
+ * number to a staff onboarding record. Here the person registers the email
+ * address and password they will use when signing in; the email is verified
+ * with a one-time code sent by Brevo (verify_otp.php) before the account is
+ * created and linked to the staff record.
+ */
 session_start();
-
+header('Cache-Control: no-store');
+header('Referrer-Policy: no-referrer');
+header('X-Robots-Tag: noindex, nofollow');
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
-require_once __DIR__ . '/includes/role_routes.php';
-$platformHomeUrl = vayuma_platform_home_route();
+require_once __DIR__ . '/includes/onboarding_config.php';
+require_once __DIR__ . '/includes/claim_registration.php';
 
-$error = $_SESSION['register_error'] ?? '';
-unset($_SESSION['register_error']);
-$registerPhone = is_string($_SESSION['register_phone'] ?? null) ? $_SESSION['register_phone'] : ''; unset($_SESSION['register_phone']);
-if (vayuma_lang_is_sw()) {
+if (($_SESSION['logged_in'] ?? false) === true) { header('Location: dashboard.php'); exit; }
+
+$h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$sw = vayuma_lang_is_sw();
+$tr = static fn($en, $kiswahili) => $sw ? $kiswahili : $en;
+
+$error = (string)($_SESSION['register_error'] ?? ''); unset($_SESSION['register_error']);
+$emailValue = (string)($_SESSION['register_email'] ?? ''); unset($_SESSION['register_email']);
+if ($sw) {
     $registerErrorTranslations = [
         'Your session expired. Refresh the form and try again.' => 'Muda wa kikao chako umekwisha. Pakia upya fomu na ujaribu tena.',
         'Please fill in all required fields.' => 'Tafadhali jaza sehemu zote zinazohitajika.',
-        'Please enter a valid full name.' => 'Tafadhali weka jina kamili sahihi.',
-        'Please enter a valid phone number.' => 'Tafadhali weka nambari sahihi ya simu.',
         'Please enter a valid email address.' => 'Tafadhali weka anwani sahihi ya barua pepe.',
         'Password must be between 8 and 72 bytes.' => 'Nenosiri lazima liwe kati ya baiti 8 na 72.',
         'Passwords do not match.' => 'Manenosiri hayalingani.',
         'You must accept the Terms of Service and Privacy Policy.' => 'Lazima ukubali Masharti ya Huduma na Sera ya Faragha.',
-        'Unable to create your account. Please sign in or try again later.' => 'Imeshindikana kufungua akaunti. Ingia au ujaribu tena baadaye.',
         'That phone number or email is already in use.' => 'Nambari hiyo ya simu au barua pepe tayari inatumika.',
+        'Unable to create your account. Please sign in or try again later.' => 'Imeshindikana kufungua akaunti. Ingia au ujaribu tena baadaye.',
         'Unable to create your account. Please try again.' => 'Imeshindikana kufungua akaunti yako. Tafadhali jaribu tena.',
     ];
     $error = $registerErrorTranslations[$error] ?? $error;
 }
 
-?>
-
-<!DOCTYPE html>
+$record = null; $recordError = false;
+try {
+    $vayumaDbReadinessProbe = true;
+    require_once __DIR__ . '/config/db.php';
+    $record = vayuma_claim_pending_record($conn);
+} catch (Throwable $e) {
+    $recordError = true;
+    error_log('VAYUMA claim registration lookup unavailable.');
+}
+?><!DOCTYPE html>
 <html lang="<?= vayuma_html_lang() ?>">
-
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
-    >
-
-    <meta
-        name="description"
-        content="Create your VAYUMA TRIX AGRITECH INNOVATIONS KENYA account."
-    >
-
-    <title>Create Account | VAYUMA TRIX</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="description" content="Register your VAYUMA TRIX sign-in for your staff-onboarded account.">
+    <title>Set up sign-in | VAYUMA TRIX</title>
     <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
-<link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
-<link rel="stylesheet" href="frontend/css/layout.css">
-<link rel="stylesheet" href="frontend/css/pages.css">
-<link rel="stylesheet" href="assets/css/style.css?v=register-2">
+    <link rel="stylesheet" href="frontend/css/components.css">
+    <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
+    <link rel="stylesheet" href="frontend/css/layout.css">
+    <link rel="stylesheet" href="frontend/css/pages.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=register-2">
     <link rel="stylesheet" href="assets/css/auth-premium.css?v=1">
-
+    <link rel="stylesheet" href="assets/css/flow.css?v=1">
 </head>
-
 <body class="register-body">
 <?php vayuma_language_selector(); ?>
+<main class="register-page">
+    <div class="register-card">
+        <section class="register-brand">
+            <a class="auth-brand-link" href="welcome.php" aria-label="VAYUMA TRIX home">
+                <img src="assets/images/brand/shield-source.png" alt="VAYUMA TRIX" class="register-logo">
+            </a>
+            <h1>VAYUMA TRIX</h1>
+            <h2>AGRITECH INNOVATIONS KENYA</h2>
+            <p><?= $h($tr('Your account starts with staff onboarding. Register your sign-in to continue.','Akaunti yako huanza na usajili wa wafanyakazi. Sajili kuingia kwako ili kuendelea.')) ?></p>
+            <div class="brand-line"></div>
+            <div class="brand-message">
+                <span><svg class="va-icon" width="24" height="24"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></span>
+                <p><?= $h($tr('One account for your farm workspace, markets and agricultural services.','Akaunti moja kwa eneo lako la kazi, masoko na huduma za kilimo.')) ?></p>
+            </div>
+        </section>
 
-    <main class="register-page">
+        <section class="register-form-section">
+            <?php require_once __DIR__ . '/includes/flow_steps.php'; ?><?= vayuma_flow_install_chip() ?><?= vayuma_flow_steps('register') ?>
+            <div class="form-header">
+                <span class="form-badge"><?= $h($tr('CLAIM · STEP 2 OF 2','DAI · HATUA 2 KATIKA 2')) ?></span>
+                <h2><?= $h($tr('Register your email and password','Sajili barua pepe na nenosiri lako')) ?></h2>
+                <p><?= $h($tr('These are the details you will use when signing in. A 6-digit verification code is sent to your email before the account is created.','Haya ndiyo maelezo utakayotumia ukiingia. Msimbo wa tarakimu 6 wa uthibitisho hutumwa kwa barua pepe yako kabla ya akaunti kuundwa.')) ?></p>
+            </div>
 
-        <div class="register-card">
-
-            <!-- LEFT BRAND PANEL -->
-
-            <section class="register-brand">
-
-                <a class="auth-brand-link" href="<?= htmlspecialchars($platformHomeUrl, ENT_QUOTES, 'UTF-8') ?>" aria-label="VAYUMA TRIX home">
-                    <img
-                        src="assets/images/brand/shield-source.png"
-                        alt="VAYUMA TRIX AGRITECH INNOVATIONS KENYA"
-                        class="register-logo"
-                    >
-                </a>
-
-                <h1>VAYUMA TRIX</h1>
-
-                <h2>AGRITECH INNOVATIONS KENYA</h2>
-
-                <p>
-                    <?= htmlspecialchars(t('auth_tagline'), ENT_QUOTES, 'UTF-8') ?>
-                </p>
-
-                <div class="brand-line"></div>
-
-                <div class="brand-message">
-
-                    <span><svg class="va-icon" width="24" height="24"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></span>
-
-                    <p>
-                        <?= htmlspecialchars(t('register_brand_message'), ENT_QUOTES, 'UTF-8') ?>
-                    </p>
-
+            <?php if ($recordError): ?>
+                <div class="form-alert" role="alert"><?= $h($tr('Your sign-in setup is temporarily unavailable. Please try again shortly.','Usanidi wa kuingia wako haupatikani kwa sasa. Tafadhali jaribu tena baadaye.')) ?></div>
+            <?php elseif (!$record): ?>
+                <div class="form-alert" role="alert"><?= $h($tr('First verify your National ID and phone number with the details recorded by staff.','Kwanza thibitisha nambari ya kitambulisho na simu yako kulingana na taarifa zilizorekodiwa na wafanyakazi.')) ?></div>
+                <p><a class="login-button" href="claim_account.php"><?= $h($tr('Go to account claiming','Nenda kudai akaunti')) ?></a></p>
+            <?php else: ?>
+                <div class="login-success" role="status">
+                    <?= $h($tr('Verified: ', 'Imethibitishwa: ')) ?><strong><?= $h($record['full_name']) ?></strong>
+                    · <?= $h($tr('Phone', 'Simu')) ?> <?= $h($record['phone_identity']) ?>
                 </div>
-
-            </section>
-
-
-            <!-- REGISTRATION FORM -->
-
-            <section class="register-form-section">
-
-                <div class="form-header">
-
-                    <span class="form-badge">
-                        <?= htmlspecialchars(t('register_step'), ENT_QUOTES, 'UTF-8') ?>
-                    </span>
-
-                    <h2>
-                        <?= htmlspecialchars(t('register_title'), ENT_QUOTES, 'UTF-8') ?>
-                    </h2>
-
-                    <p>
-                        <?= htmlspecialchars(t('register_intro'), ENT_QUOTES, 'UTF-8') ?>
-                    </p>
-
-                </div>
-
-
-                <?php if (!empty($error)): ?>
-
-                    <div class="form-alert" role="alert">
-                        <?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?>
-                    </div>
-
+                <?php if ($error !== ''): ?>
+                    <div class="form-alert" role="alert"><?= $h($error) ?></div>
                 <?php endif; ?>
 
-
-                <?php if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1'): ?><p><a class="auth-claim-link" data-claim-source="phone" href="claim_account.php"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Umesajiliwa na mfanyakazi? Unganisha akaunti yako ya mkulima' : 'Onboarded by staff? Claim your farmer account', ENT_QUOTES, 'UTF-8') ?></a></p><?php endif; ?>
-                <form
-                    action="auth/register_process.php"
-                    method="POST"
-                    id="registrationForm"
-                    novalidate
-                >
+                <form action="auth/register_process.php" method="POST" id="registrationForm" novalidate>
                     <?= vayuma_csrf_field() ?>
 
-                    <!-- FULL NAME -->
-
                     <div class="input-group">
-
-                        <label for="full_name">
-                            <?= htmlspecialchars(t('full_name'), ENT_QUOTES, 'UTF-8') ?>
-                        </label>
-
+                        <label for="email"><?= $h($tr('Email address','Barua pepe')) ?></label>
                         <div class="input-wrapper">
-
-                            <span class="input-icon">
-                                <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=auth-icons-1#va-icon-profile"/></svg>
-                            </span>
-
-                            <input
-                                type="text"
-                                id="full_name"
-                                name="full_name"
-                                placeholder="<?= htmlspecialchars(t('enter_full_name'), ENT_QUOTES, 'UTF-8') ?>"
-                                autocomplete="name"
-                                required
-                            >
-
+                            <span class="input-icon"><svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=auth-icons-1#va-icon-email"/></svg></span>
+                            <input type="email" id="email" name="email" placeholder="you@example.com" autocomplete="email" maxlength="190" required value="<?= $h($emailValue) ?>">
                         </div>
-
+                        <small><?= $h($tr('Your verification code and account messages are sent here.','Msimbo wako wa uthibitisho na ujumbe wa akaunti hutumwa hapa.')) ?></small>
                     </div>
 
-
-                    <!-- PHONE -->
-
                     <div class="input-group">
-
-                        <label for="phone">
-                            <?= htmlspecialchars(t('phone_number'), ENT_QUOTES, 'UTF-8') ?>
-                        </label>
-
+                        <label for="password"><?= $h($tr('Choose password','Chagua nenosiri')) ?></label>
                         <div class="input-wrapper">
-
-                            <span class="input-icon">
-                                <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=auth-icons-1#va-icon-phone"/></svg>
-                            </span>
-
-                            <input
-                                type="tel"
-                                id="phone"
-                                name="phone"
-                                value="<?= htmlspecialchars($registerPhone, ENT_QUOTES, 'UTF-8') ?>"
-                                placeholder="<?= htmlspecialchars(t('phone_example'), ENT_QUOTES, 'UTF-8') ?>"
-                                autocomplete="tel"
-                                required
-                            >
-
-                        </div>
-
-                        <small>
-                            <?= htmlspecialchars(t('phone_hint'), ENT_QUOTES, 'UTF-8') ?>
-                        </small>
-
-                    </div>
-
-
-                    <!-- EMAIL -->
-
-                    <div class="input-group">
-
-                        <label for="email">
-                            <?= htmlspecialchars(t('email_address'), ENT_QUOTES, 'UTF-8') ?>
-                            <span class="optional">
-                                <?= htmlspecialchars(t('optional'), ENT_QUOTES, 'UTF-8') ?>
-                            </span>
-                        </label>
-
-                        <div class="input-wrapper">
-
-                            <span class="input-icon">
-                                <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=auth-icons-1#va-icon-email"/></svg>
-                            </span>
-
-                            <input
-                                type="email"
-                                id="email"
-                                name="email"
-                                placeholder="you@example.com"
-                                autocomplete="email"
-                            >
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- PASSWORD -->
-
-                    <div class="input-group">
-
-                        <label for="password">
-                            <?= htmlspecialchars(t('password'), ENT_QUOTES, 'UTF-8') ?>
-                        </label>
-
-                        <div class="input-wrapper">
-
-                            <span class="input-icon">
-                                <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=auth-icons-1#va-icon-lock"/></svg>
-                            </span>
-
-                            <input
-                                type="password"
-                                id="password"
-                                name="password"
-                                placeholder="<?= htmlspecialchars(t('create_password'), ENT_QUOTES, 'UTF-8') ?>"
-                                autocomplete="new-password"
-                                required
-                            >
-
-                            <button
-                                type="button"
-                                class="password-toggle"
-                                onclick="togglePassword('password', this)"
-                                aria-label="<?= htmlspecialchars(t('show_password'), ENT_QUOTES, 'UTF-8') ?>"
-                                aria-pressed="false"
-                            >
+                            <span class="input-icon"><svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=auth-icons-1#va-icon-lock"/></svg></span>
+                            <input type="password" id="password" name="password" placeholder="<?= $h($tr('Create a password','Tengeneza nenosiri')) ?>" autocomplete="new-password" minlength="8" maxlength="72" required>
+                            <button type="button" class="password-toggle" onclick="togglePassword('password', this)" aria-label="<?= $h($tr('Show password','Onyesha nenosiri')) ?>" aria-pressed="false">
                                 <svg class="password-eye-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-                                <svg class="password-eye-hide" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="m3 3 18 18"/><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.4 3.8-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                                <svg class="password-eye-hide" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="m3 3 18 18"/><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.9M6.2 6.2C3.5 8 2 10 2 12s3.6 7 10 7c1.4 0 2.7-.4 3.8-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
                             </button>
-
                         </div>
-
-                        <div class="password-strength">
-
-                            <div
-                                id="strengthBar"
-                                class="strength-bar"
-                            ></div>
-
-                        </div>
-
-                        <small id="passwordMessage">
-                            <?= htmlspecialchars(t('password_hint'), ENT_QUOTES, 'UTF-8') ?>
-                        </small>
-
+                        <small><?= $h($tr('At least 8 characters.','Angalau herufi 8.')) ?></small>
                     </div>
-
-
-                    <!-- CONFIRM PASSWORD -->
 
                     <div class="input-group">
-
-                        <label for="confirm_password">
-                            <?= htmlspecialchars(t('confirm_password'), ENT_QUOTES, 'UTF-8') ?>
-                        </label>
-
+                        <label for="confirm_password"><?= $h($tr('Confirm password','Thibitisha nenosiri')) ?></label>
                         <div class="input-wrapper">
-
-                            <span class="input-icon">
-                                <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=auth-icons-1#va-icon-lock"/></svg>
-                            </span>
-
-                            <input
-                                type="password"
-                                id="confirm_password"
-                                name="confirm_password"
-                                placeholder="<?= htmlspecialchars(t('confirm_password_placeholder'), ENT_QUOTES, 'UTF-8') ?>"
-                                autocomplete="new-password"
-                                required
-                            >
-
-                            <button
-                                type="button"
-                                class="password-toggle"
-                                onclick="togglePassword('confirm_password', this)"
-                                aria-label="<?= htmlspecialchars(t('show_password'), ENT_QUOTES, 'UTF-8') ?>"
-                                aria-pressed="false"
-                            >
-                                <svg class="password-eye-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-                                <svg class="password-eye-hide" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="m3 3 18 18"/><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.4 3.8-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
-                            </button>
-
+                            <span class="input-icon"><svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=auth-icons-1#va-icon-lock"/></svg></span>
+                            <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="72" required>
                         </div>
-
-                        <small id="matchMessage"></small>
-
                     </div>
 
-
-                    <!-- TERMS -->
-
-                    <div class="terms-row">
-
-                        <input
-                            type="checkbox"
-                            id="terms"
-                            name="terms"
-                            value="accepted"
-                            required
-                        >
-
-                        <label for="terms">
-
-                            <?= htmlspecialchars(t('agree_terms'), ENT_QUOTES, 'UTF-8') ?>
-                            <a href="#" onclick="return false;">
-                                <?= htmlspecialchars(t('terms_of_service'), ENT_QUOTES, 'UTF-8') ?>
-                            </a>
-                            <?= htmlspecialchars(t('and'), ENT_QUOTES, 'UTF-8') ?>
-                            <a href="#" onclick="return false;">
-                                <?= htmlspecialchars(t('privacy_policy'), ENT_QUOTES, 'UTF-8') ?>
-                            </a>.
-
+                    <div class="input-group">
+                        <label class="checkbox-label" for="terms" style="display:flex;gap:8px;align-items:flex-start;">
+                            <input type="checkbox" id="terms" name="terms" value="yes" required>
+                            <span><?= $h($tr('I accept the Terms of Service and Privacy Policy.','Ninakubali Masharti ya Huduma na Sera ya Faragha.')) ?></span>
                         </label>
-
                     </div>
 
-
-                    <!-- SUBMIT -->
-
-                    <button
-                        type="submit"
-                        class="register-button"
-                        data-busy-label="Creating account…"
-                    >
-
-                        <?= htmlspecialchars(t('start_free'), ENT_QUOTES, 'UTF-8') ?>
-
-                        <span>
- <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                        </span>
-
+                    <button type="submit" class="login-button" data-busy-label="Creating account…">
+                        <?= $h($tr('Create my sign-in','Tengeneza kuingia kwangu')) ?>
+                        <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                     </button>
-
                 </form>
-
-
-                <div class="login-link">
-
-                    <?= htmlspecialchars(t('already_account'), ENT_QUOTES, 'UTF-8') ?>
-
-                    <a href="login.php">
-                        <?= htmlspecialchars(t('login'), ENT_QUOTES, 'UTF-8') ?>
-                    </a>
-
-                </div>
-
-            </section>
-
-        </div>
-
-    </main>
-
-
+                <p class="register-prompt"><a href="claim_account.php"><?= $h($tr('Use different details','Tumia taarifa tofauti')) ?></a> · <a href="login.php"><?= $h($tr('Back to sign in','Rudi kuingia')) ?></a></p>
+            <?php endif; ?>
+        </section>
+    </div>
+</main>
 <script>
-const authText = <?= json_encode(array_map('t', ['show_password','hide_password','password_hint','weak_password','moderate_password','strong_password','very_strong_password','passwords_match','passwords_differ','password_minimum']), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-
 function togglePassword(fieldId, button) {
-
-    const field = document.getElementById(fieldId);
-    const isVisible = field.type === "password";
-
-    field.type = isVisible ? "text" : "password";
-    button.setAttribute("aria-label", isVisible ? authText[1] : authText[0]);
-    button.setAttribute("aria-pressed", isVisible ? "true" : "false");
-    button.querySelector(".password-eye-show").hidden = isVisible;
-    button.querySelector(".password-eye-hide").hidden = !isVisible;
-
+    const input = document.getElementById(fieldId);
+    const isVisible = input.type === 'password';
+    input.type = isVisible ? 'text' : 'password';
+    button.setAttribute('aria-pressed', isVisible ? 'true' : 'false');
+    button.querySelector('.password-eye-show').hidden = isVisible;
+    button.querySelector('.password-eye-hide').hidden = !isVisible;
 }
-
-
-const password = document.getElementById("password");
-const confirmPassword = document.getElementById("confirm_password");
-
-const strengthBar = document.getElementById("strengthBar");
-const passwordMessage = document.getElementById("passwordMessage");
-const matchMessage = document.getElementById("matchMessage");
-
-
-password.addEventListener("input", function () {
-
-    const value = password.value;
-
-    let strength = 0;
-
-    if (value.length >= 8) {
-        strength++;
-    }
-
-    if (/[A-Z]/.test(value)) {
-        strength++;
-    }
-
-    if (/[0-9]/.test(value)) {
-        strength++;
-    }
-
-    if (/[^A-Za-z0-9]/.test(value)) {
-        strength++;
-    }
-
-
-    if (value.length === 0) {
-
-        strengthBar.style.width = "0%";
-
-        passwordMessage.textContent =
-            authText[2];
-
-    } else if (strength <= 1) {
-
-        strengthBar.style.width = "25%";
-
-        passwordMessage.textContent =
-            authText[3];
-
-    } else if (strength === 2) {
-
-        strengthBar.style.width = "50%";
-
-        passwordMessage.textContent =
-            authText[4];
-
-    } else if (strength === 3) {
-
-        strengthBar.style.width = "75%";
-
-        passwordMessage.textContent =
-            authText[5];
-
-    } else {
-
-        strengthBar.style.width = "100%";
-
-        passwordMessage.textContent =
-            authText[6];
-
-    }
-
-});
-
-
-confirmPassword.addEventListener("input", function () {
-
-    if (confirmPassword.value === "") {
-
-        matchMessage.textContent = "";
-
-    } else if (password.value === confirmPassword.value) {
-
-        matchMessage.textContent =
-            authText[7];
-
-        matchMessage.className =
-            "success-message";
-
-    } else {
-
-        matchMessage.textContent =
-            authText[8];
-
-        matchMessage.className =
-            "error-message";
-
-    }
-
-});
-
-
-document.getElementById("registrationForm")
-    .addEventListener("submit", function (event) {
-
-        const passwordValue = password.value;
-        const confirmValue = confirmPassword.value;
-
-        if (passwordValue.length < 8) {
-
-            event.preventDefault();
-
-            alert(authText[9]);
-
-            password.focus();
-
-            return;
-        }
-
-        if (passwordValue !== confirmValue) {
-
-            event.preventDefault();
-
-            alert(authText[8]);
-
-            confirmPassword.focus();
-
-            return;
-        }
-
-    });
-
 </script>
-
-<script src="assets/js/claim-phone.js?v=1" defer></script>
 </body>
 </html>

@@ -245,7 +245,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$planExists) {
                     $error = 'That subscription plan no longer exists. Reload the page and try again.';
                 } elseif ($planType === 'paid') {
-                    $trialDays = 30;
+                    // Fixed standard: every paid plan carries the 61-day free
+                    // plan (two months), once per account. Not admin-editable.
+                    $trialDays = VAYUMA_TRIAL_DAYS;
                     $update = $conn->prepare(
                         'UPDATE subscription_plans
                          SET stakeholder_name=?, plan_type=?, monthly_price=?, billing_interval=?,
@@ -279,7 +281,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($error === '') {
                     vayuma_reconcile_plan_memberships($conn, (int)$planId, (string)$oldPlan['plan_type'], $planType, $billingInterval, $userId);
-                    vayuma_audit($conn, $userId, 'plan_updated', 'subscription_plan', (int)$planId, 'Plan saved: type=' . $planType . ', interval=' . $billingInterval . ', trial_days=' . ($planType === 'paid' ? 30 : 0) . '.', 'admin');
+                    vayuma_audit($conn, $userId, 'plan_updated', 'subscription_plan', (int)$planId, 'Plan saved: type=' . $planType . ', interval=' . $billingInterval . ', trial_days=' . ($planType === 'paid' ? VAYUMA_TRIAL_DAYS : 0) . '.', 'admin');
                     if (!$conn->commit()) throw new RuntimeException('Plan transaction commit failed');
                     $_SESSION['subscription_plan_message'] = 'Subscription plan saved.';
                     header('Location: admin_subscriptions.php');
@@ -446,7 +448,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 </select>
               </td>
               <td>
-                <span class="va-text-sm"><?= $p['plan_type'] === 'paid' ? '30 days · once per account' : 'Not applicable' ?></span>
+                <span class="va-text-sm"><?= $p['plan_type'] === 'paid' ? VAYUMA_TRIAL_DAYS . ' days · once per account' : 'Not applicable' ?></span>
               </td>
               <td>
                 <label class="sr-only" for="<?= h($planFormId) ?>-paystack-code">Paystack plan code</label>

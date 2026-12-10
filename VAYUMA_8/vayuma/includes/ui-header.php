@@ -65,7 +65,7 @@ $platformHomeUrl = vayuma_platform_home_route();
   <?php else: ?>
     <div class="va-topbar--actions">
       <a href="login.php" class="va-btn va-btn--outline va-btn--sm">Log in</a>
-      <a href="register.php" class="va-btn va-btn--primary va-btn--sm">Sign up</a>
+      <a href="claim_account.php" class="va-btn va-btn--primary va-btn--sm">Claim your account</a>
     </div>
   <?php endif; ?>
 </header>

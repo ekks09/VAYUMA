@@ -143,10 +143,10 @@ $jnArrow = '<svg class="vy-arrow" viewBox="0 0 24 24" width="16" height="16" fil
 ?>
 <div class="jn-shell">
     <header class="jn-topbar">
-        <a class="jn-brand" href="welcome.php">
+        <a class="jn-brand" href="welcome.php" data-build-web-href="welcome.php" data-build-pwa-href="pwa_welcome.php?replay=1">
             <img src="assets/images/brand/shield-source.png" alt="" width="466" height="492" loading="eager" decoding="async">VAYUMA TRIX
         </a>
-        <a class="jn-link" href="welcome.php"><?= $jnH('intro_back') ?></a>
+        <a class="jn-link" href="welcome.php" data-build-web-href="welcome.php" data-build-pwa-href="pwa_welcome.php?replay=1"><?= $jnH('intro_back') ?></a>
     </header>
 
     <section class="jn-hero" aria-labelledby="jn-title">
@@ -156,7 +156,7 @@ $jnArrow = '<svg class="vy-arrow" viewBox="0 0 24 24" width="16" height="16" fil
     </section>
 
     <main class="jn-choices">
-        <a class="jn-card jn-card--new" href="register.php">
+        <a class="jn-card jn-card--new" href="claim_account.php">
             <span class="jn-new__head">
                 <span class="jn-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></span>
                 <span>

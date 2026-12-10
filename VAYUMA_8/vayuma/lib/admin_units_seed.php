@@ -100,6 +100,52 @@ function vayuma_admin_units_index(mysqli $conn, string $type): array {
 }
 
 /**
+ * Backfill centroid coordinates (migration 2026_12_staff_locations_weather)
+ * from config/kenya_admin_centroids.php so ward-level selections resolve to
+ * real points for Open-Meteo. Never throws; returns true when the latitude
+ * column exists (data may still be partial).
+ */
+function vayuma_admin_units_backfill_coords(mysqli $conn): bool {
+    static $ran = false;
+    try {
+        if ($ran) return true;
+        $probe = $conn->query('SELECT latitude FROM administrative_units LIMIT 1');
+        if (!$probe) return false;
+        $probe->free();
+        $ran = true;
+        $pending = $conn->query('SELECT id, parent_id, unit_type, name FROM administrative_units WHERE is_active=1 AND latitude IS NULL');
+        if (!$pending) return true;
+        $rows = [];
+        while ($row = $pending->fetch_assoc()) $rows[] = $row;
+        if ($rows === []) return true;
+        require_once __DIR__ . '/../includes/admin_centroids.php';
+        $names = [];
+        $all = $conn->query('SELECT id, parent_id, unit_type, name FROM administrative_units WHERE is_active=1');
+        if ($all) while ($row = $all->fetch_assoc()) $names[(int)$row['id']] = $row;
+        $upd = $conn->prepare('UPDATE administrative_units SET latitude=?, longitude=? WHERE id=? AND latitude IS NULL');
+        if (!$upd) return true;
+        foreach ($rows as $row) {
+            $type = (string)$row['unit_type'];
+            $name = (string)$row['name'];
+            $parent = $names[(int)$row['parent_id']] ?? null;
+            $countyName = $type === 'county' ? $name : (($names[(int)($parent['parent_id'] ?? 0)]['name'] ?? '') ?: ($parent['name'] ?? ''));
+            $subName = $type === 'ward' ? (string)($parent['name'] ?? '') : ($type === 'sub_county' ? $name : '');
+            $wardName = $type === 'ward' ? $name : '';
+            $pt = vayuma_admin_centroid($countyName, $subName, $wardName);
+            if ($pt === null) continue;
+            $lat = round($pt['lat'], 7); $lon = round($pt['lon'], 7); $id = (int)$row['id'];
+            $upd->bind_param('ddi', $lat, $lon, $id);
+            $upd->execute();
+        }
+        $upd->close();
+        return true;
+    } catch (Throwable $e) {
+        error_log('VAYUMA admin units coordinate backfill skipped.');
+        return false;
+    }
+}
+
+/**
  * Make sure the catalogue holds the full official list.
  * Returns true when the catalogue is complete after the call.
  */

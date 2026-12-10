@@ -43,6 +43,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 <link rel="stylesheet" href="frontend/css/pages.css">
 <link rel="stylesheet" href="assets/css/style.css?v=login-2">
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
+    <link rel="stylesheet" href="assets/css/signin.css?v=1">
     <link rel="stylesheet" href="assets/css/auth-premium.css?v=1">
 
 </head>
@@ -83,13 +84,12 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 
                 <?php if (($_GET['reset'] ?? '') === '1'): ?><div class="login-success" role="status"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Nenosiri limebadilishwa. Tafadhali ingia.' : 'Your password was changed. Please sign in.', ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
                 <?php if (!empty($_SESSION['registration_success'])): unset($_SESSION['registration_success']); ?>
-                    <div class="login-success" role="status"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Akaunti imefunguliwa. Ingia ili kuchagua aina yako na kukamilisha wasifu.' : 'Account created. Sign in to choose your category and complete your profile.', ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="login-success" role="status"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Akaunti yako iko tayari. Ingia ili kuendelea.' : 'Your account is ready. Sign in to continue.', ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endif; ?>
 
                 <?php if (!empty($_SESSION['claim_success'])): unset($_SESSION['claim_success']); ?>
-                    <div class="login-success" role="status"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Akaunti imeunganishwa. Ingia ili kukamilisha wasifu wako.' : 'Account claimed. Sign in to complete your profile.', ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="login-success" role="status"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Akaunti yako imeunganishwa. Ingia ili kuwasha mpango wako.' : 'Your account is ready. Sign in to activate your plan.', ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endif; ?>
-                <?php if (getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1'): ?><p><a class="auth-claim-link" data-claim-source="loginIdentifier" href="claim_account.php"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Umesajiliwa na mfanyakazi? Unganisha akaunti yako ya mkulima' : 'Onboarded by staff? Claim your farmer account', ENT_QUOTES, 'UTF-8') ?></a></p><?php endif; ?>
                 <?php $registrationNoticeKey = (string)($_SESSION['registration_notice_key'] ?? ''); unset($_SESSION['registration_notice'], $_SESSION['registration_notice_key']); ?>
                 <?php if ($registrationNoticeKey !== ''): ?>
                 <div class="login-error" role="status" style="background:#E5F5E9;color:#176B3A;">
@@ -124,6 +124,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                             type="text"
                             id="loginIdentifier"
                             name="identifier"
+                            autofocus
                             placeholder="<?= htmlspecialchars(t('enter_email_phone'), ENT_QUOTES, 'UTF-8') ?>"
                             autocomplete="username"
                             required
@@ -166,11 +167,11 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 
                 <div class="login-create-account">
                     <div class="login-create-account__copy">
-                        <strong><?= htmlspecialchars(t('no_account'), ENT_QUOTES, 'UTF-8') ?></strong>
-                        <span><?= htmlspecialchars(t('register_intro'), ENT_QUOTES, 'UTF-8') ?></span>
+                        <strong><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Huna akaunti bado?' : 'No account yet?', ENT_QUOTES, 'UTF-8') ?></strong>
+                        <span><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Akaunti hufunguliwa kupitia usajili wa wafanyakazi wa VAYUMA. Dai yako kwa nambari ya kitambulisho na simu yako.' : 'Accounts are created through VAYUMA staff onboarding. Claim yours with your National ID and phone number.', ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
-                    <a class="login-create-account__link" href="register.php">
-                        <?= htmlspecialchars(t('create_account'), ENT_QUOTES, 'UTF-8') ?>
+                    <a class="login-create-account__link" data-claim-source="loginIdentifier" href="claim_account.php">
+                        <?= htmlspecialchars(vayuma_lang_is_sw() ? 'Dai akaunti yako' : 'Claim your account', ENT_QUOTES, 'UTF-8') ?>
                         <svg class="vy-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                     </a>
                 </div>
@@ -203,6 +204,22 @@ function togglePassword() {
 
 }
 
+</script>
+
+<script>
+// Open the page scrolled onto the sign-in card so the inputs (and the
+// Claim VAYUMA account card directly below them) are what a first-time
+// visitor sees immediately.
+document.addEventListener('DOMContentLoaded', function () {
+    var card = document.querySelector('.login-card');
+    var id = document.getElementById('loginIdentifier');
+    if (card && card.scrollIntoView) {
+        card.scrollIntoView({ block: 'center', behavior: 'auto' });
+    }
+    if (id && !id.value) {
+        try { id.focus({ preventScroll: true }); } catch (e) { id.focus(); }
+    }
+});
 </script>
 
 <script src="assets/js/claim-phone.js?v=1" defer></script>

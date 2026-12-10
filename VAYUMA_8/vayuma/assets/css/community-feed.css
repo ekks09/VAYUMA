@@ -1,0 +1,98 @@
+/* ==========================================================================
+   VAYUMA Community — social feed (Reddit-inspired): vote rails, role flairs,
+   image-first post cards, feed-first ordering. Additive: the circle machinery
+   keeps its community-media.css look in the demoted Groups section.
+   ========================================================================== */
+
+.vc-feed-wrap { max-width: 720px; margin: 0 auto; width: 100%; }
+
+/* Composer: one friendly box — text + photos + Post. Nothing else. */
+.vc-composer-card { margin: 0 0 14px; }
+.vc-composer-card textarea {
+  width: 100%; min-height: 72px; resize: vertical;
+  border: 1px solid rgba(12, 92, 44, 0.18); border-radius: 14px; padding: 12px 14px;
+  font: inherit; background: rgba(12, 92, 44, 0.04);
+}
+.vc-composer-card textarea:focus-visible { outline: 2px solid #0c5c2c; outline-offset: 1px; }
+.vc-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+
+/* Sort tabs: Hot / New / Top */
+.vc-sort-tabs { display: flex; gap: 8px; margin: 2px 0 12px; }
+.vc-sort-tab {
+  min-height: 36px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center;
+  border: 1px solid rgba(12, 92, 44, 0.2); color: #23543a; font-weight: 700; font-size: 0.82rem; text-decoration: none;
+}
+.vc-sort-tab.is-active { background: #0c5c2c; border-color: #0c5c2c; color: #fff; }
+
+/* Post card: vote rail left, content right. */
+.vc-post { display: flex; gap: 12px; align-items: flex-start; }
+.vc-vote {
+  flex: 0 0 auto; display: grid; justify-items: center; gap: 2px; width: 46px;
+  padding: 8px 0; border-radius: 14px; background: rgba(12, 92, 44, 0.05);
+}
+.vc-vote form { margin: 0; }
+.vc-vote__btn {
+  width: 38px; height: 38px; border: 0; border-radius: 11px; cursor: pointer;
+  background: transparent; color: #5b705f; font-size: 15px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.vc-vote__btn:hover { background: rgba(12, 92, 44, 0.10); }
+.vc-vote.is-upvoted .vc-vote__up, .vc-vote__up[aria-pressed="true"] { color: #ea580c; background: rgba(234, 88, 12, 0.12); }
+.vc-vote.is-downvoted .vc-vote__down, .vc-vote__down[aria-pressed="true"] { color: #2563eb; background: rgba(37, 99, 235, 0.12); }
+.vc-vote__score {
+  font-variant-numeric: tabular-nums; font-weight: 800; font-size: 0.92rem; color: #0c2810;
+  min-width: 32px; text-align: center;
+}
+.vc-vote.is-upvoted .vc-vote__score { color: #ea580c; }
+.vc-vote.is-downvoted .vc-vote__score { color: #2563eb; }
+
+.vc-post__body { flex: 1 1 auto; min-width: 0; }
+.vc-post__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+.vc-post__time { color: #7c8b80; font-size: 0.75rem; }
+
+/* Role flairs (Reddit-style badges for every member category). */
+.vc-flair {
+  display: inline-flex; align-items: center; min-height: 22px; padding: 0 9px;
+  border-radius: 999px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.01em;
+  background: rgba(12, 92, 44, 0.12); color: #0c5c2c;
+}
+.vc-flair--farmer { background: rgba(12, 92, 44, 0.14); color: #0c5c2c; }
+.vc-flair--buyer { background: rgba(37, 99, 235, 0.13); color: #1d4ed8; }
+.vc-flair--transporter { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+.vc-flair--agribusiness, .vc-flair--input_supplier, .vc-flair--retailer { background: rgba(124, 58, 237, 0.13); color: #6d28d9; }
+.vc-flair--extension_officer, .vc-flair--veterinary_officer, .vc-flair--government_officer { background: rgba(13, 148, 136, 0.15); color: #0f766e; }
+.vc-flair--cooperative, .vc-flair--ngo_partner, .vc-flair--strategic_partner { background: rgba(236, 72, 153, 0.13); color: #be185d; }
+.vc-flair--consumer, .vc-flair--financial_institution, .vc-flair--insurer, .vc-flair--researcher, .vc-flair--manufacturer, .vc-flair--warehouse_provider, .vc-flair--service_provider { background: rgba(100, 116, 139, 0.14); color: #334155; }
+
+/* Images: rounded, tap-to-expand (existing lightbox). */
+.vc-media-row img { border-radius: 14px; }
+.vc-post__foot { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: #5b705f; font-size: 0.8rem; font-weight: 600; }
+
+/* Demoted Groups section */
+.vc-groups { margin: 18px 0 8px; }
+.vc-groups > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;
+  min-height: 46px; padding: 0 16px; border-radius: 14px;
+  background: rgba(12, 92, 44, 0.07); color: #23543a; font-weight: 700;
+}
+.vc-groups > summary::-webkit-details-marker { display: none; }
+.vc-groups__inner { margin-top: 12px; }
+
+/* Feed grid: feed column first, groups beside on wide screens. */
+.vc-social-grid.vc-feed-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1100px) {
+  .vc-social-grid.vc-feed-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-vote__btn { transition: none; }
+}
+
+/* Feed-first ordering: the social column (feed) leads; circles live in the
+   right rail and inside the collapsed Groups details. */
+.vc-social-column { display: flex; flex-direction: column; }
+.vc-social-column > #vc-feed { order: -2; }
+.vc-social-column > #vc-group-orders { order: -1; }
+.vc-feed-grid > .vc-social-left { grid-column: 2; grid-row: 1; }
+.vc-feed-grid > .vc-social-column { grid-column: 1; grid-row: 1 / span 2; }
+.vc-feed-grid > .vc-social-right { grid-column: 2; grid-row: 2; }

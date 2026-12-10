@@ -14,8 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !vayuma_csrf_valid()) {
 try {
     $userId = (int)$_SESSION['user_id'];
     $role = (string)($_SESSION['role'] ?? '');
-    // Every paid-category account receives one fixed 30-day trial. Free and
-    // negotiated plans never receive one.
+    // Every paid-category account receives one fixed 61-day free plan (two
+    // months of VAYUMA). Free and negotiated plans never receive one.
     $plan = subscription_plan_for_role($conn, $role, true);
     if (!$plan || ($plan['plan_type'] ?? '') !== 'paid') throw new RuntimeException('Trial not available');
     $days = vayuma_trial_days_for_plan($plan);

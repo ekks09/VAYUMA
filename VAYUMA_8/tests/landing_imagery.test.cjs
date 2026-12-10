@@ -105,7 +105,7 @@ test('refined welcome copy is exact', () => {
     'brings farmers, buyers, service providers, and institutions together under one roof',
     'Role-based workspaces', 'Works like an app', 'Everyday farm tools', 'Quick start, built to grow',
     'English &amp; Kiswahili friendly', '<h2>Tools on VAYUMA TRIX</h2>', 'Start with the tools ready for you today.',
-    'Set up a farm', 'Browse market', 'Join as a provider', 'Budget planner', 'Ask VAYUMA TRIX AI after sign-in',
+    'Claim your account', 'Browse market', 'Budget planner', 'Ask VAYUMA TRIX AI after sign-in',
     '<h2>Everyone in the value chain</h2>', 'Four groups connected on one platform',
     'Growers and cooperatives', 'Buyers, retailers, traders, and consumers',
     'Suppliers of inputs, transport, storage, processing, and field services',
@@ -130,6 +130,6 @@ test('landing stays honest, branded and Nairobi-anchored', () => {
   assert.doesNotMatch(alts, /farmer|person|people|face|hand|worker|child|man |woman/i);
   assert.ok(welcome.includes("new DateTimeZone('Africa/Nairobi')"));
   assert.ok(welcome.includes('landing.css?v=2'));
-  assert.ok(welcome.includes('register.php') && welcome.includes('login.php'));
+  assert.ok(welcome.includes('claim_account.php') && welcome.includes('login.php'));
   assert.equal((welcome.match(/class="ld-btn ld-btn--primary ld-btn--lg" href="login\.php">Get Started<\/a>/g) || []).length, 2);
 });

@@ -80,7 +80,7 @@ try {
 
         $updStmt = $conn->prepare(
             "UPDATE farm_event_reminders
-             SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN NOW() ELSE sent_at END, error_message = ?
+             SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN NOW() ELSE sent_at END, error_note = ?
              WHERE id = ?"
         );
         $smsService = new VayumaSms($conn);

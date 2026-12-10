@@ -54,18 +54,18 @@ function vayuma_welcome_config(): ?array
 
 function vayuma_welcome_send(array $config, string $email, string $name): bool
 {
-    $link = $config['url'] . '/role.php';
+    $link = $config['url'] . '/login.php';
     $safeName = htmlspecialchars((string)$name, ENT_QUOTES, 'UTF-8');
     $safeLink = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
 
     $body = [
         'sender' => ['name' => $config['sender_name'], 'email' => $config['sender']],
         'to' => [['email' => $email]],
-        'subject' => 'Welcome to VAYUMA TRIX — your farm workspace is ready',
-        'textContent' => "Welcome to VAYUMA TRIX, $safeName. Your account is ready. Sign in and choose your category to start: $safeLink",
+        'subject' => 'Welcome to VAYUMA TRIX — your account is ready',
+        'textContent' => "Welcome to VAYUMA TRIX, $safeName. Your account is ready. Sign in with your email and password to activate your plan and start: $safeLink",
         'htmlContent' => '<p>Welcome to VAYUMA TRIX, ' . $safeName . '.</p>'
-            . '<p>Your account is ready. Sign in and choose your category to start farming.</p>'
-            . '<p><a href="' . $safeLink . '">Go to VAYUMA TRIX</a></p>',
+            . '<p>Your account is ready. Sign in with your email and password to activate your plan and start farming.</p>'
+            . '<p><a href="' . $safeLink . '">Sign in to VAYUMA TRIX</a></p>',
     ];
 
     return vayuma_welcome_brevo_send($config, $body);

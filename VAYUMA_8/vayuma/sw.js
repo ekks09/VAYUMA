@@ -11,6 +11,7 @@ const PUBLIC_FILES = new Map([
   ['frontend/css/extension-workspace.css', 'text/css'],
   ['frontend/css/profile_forms.css', 'text/css'],
   ['frontend/css/pwa-install.css', 'text/css'],
+  ['assets/css/flow.css', 'text/css'],
   ['frontend/css/pwa-splash.css', 'text/css'],
   ['frontend/css/dashboard-shell.css', 'text/css'],
   ['frontend/css/dashboard-sidebar-icons.css', 'text/css'],

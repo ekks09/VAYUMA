@@ -21,7 +21,7 @@ function subscription_for_user(mysqli $conn, int $userId): ?array
         vayuma_schema_select($conn, 'subscription_plans', 'p', 'paystack_plan_code', 'NULL'),
         vayuma_schema_select($conn, 'subscription_plans', 'p', 'billing_interval', "'monthly'", 'plan_billing_interval'),
         vayuma_schema_select($conn, 'subscription_plans', 'p', 'currency', "'KES'"),
-        vayuma_schema_select($conn, 'subscription_plans', 'p', 'trial_days', "CASE WHEN p.plan_type='paid' THEN 30 ELSE 0 END"),
+        vayuma_schema_select($conn, 'subscription_plans', 'p', 'trial_days', "CASE WHEN p.plan_type='paid' THEN 61 ELSE 0 END"),
     ]);
     $stmt = $conn->prepare(
         'SELECT s.*, p.role_key, p.stakeholder_name, p.monthly_price, p.plan_type, ' . $planColumns . '
@@ -89,13 +89,22 @@ function subscription_for_user(mysqli $conn, int $userId): ?array
         $row['billing_interval'] = $row['plan_billing_interval'] ?: 'monthly';
     }
     if ($row) {
-        $row['trial_days'] = ($row['plan_type'] ?? '') === 'paid' ? 30 : 0;
+        $row['trial_days'] = ($row['plan_type'] ?? '') === 'paid' ? 61 : 0;
     }
     return $row ?: null;
 }
 
 function ensure_user_subscription(mysqli $conn, int $userId, string $role): ?array
 {
+    // Billing-engine free-plan length: already-claimed free plans count 61
+    // days from claim. Lazy per-member reconciliation keeps counting days
+    // correct even before the batch migration/cron runs (best-effort).
+    try {
+        require_once __DIR__ . '/subscription_commercial.php';
+        vayuma_trial_length_reconcile($conn, $userId, 1);
+    } catch (Throwable $trialReconcileError) {
+        error_log('VAYUMA trial length reconciliation skipped.');
+    }
     if (!$conn->begin_transaction()) throw new RuntimeException('Subscription transaction unavailable');
     try {
         // Lock the plan first, in the same order as admin reconciliation.
