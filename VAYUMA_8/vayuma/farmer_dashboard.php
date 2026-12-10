@@ -20,6 +20,7 @@ require_once __DIR__ . '/lib/ai/evaluators.php';
 require_once __DIR__ . '/lib/ai/marketplace_signals.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
 require_once __DIR__ . '/includes/workspace_components.php';
+require_once __DIR__ . '/includes/weather_anim.php';
 require_once __DIR__ . '/lib/farmer_dashboard.php';
 require_once __DIR__ . '/lib/farmer_hub_intelligence.php';
 require_once __DIR__ . '/lib/notification_center.php';
@@ -884,6 +885,7 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=4">
       <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=11">
+      <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-3">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
 
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
@@ -1022,7 +1024,9 @@ unset($_SESSION['livestock_flash']);
         <div class="fd-overview-stream" id="dash-farms">
           <section class="fd-zone-wx <?= $fdZoneWeatherMood ?><?= $fdZoneStale ? ' is-stale' : '' ?>" aria-labelledby="fd-weather-title">
             <div class="fd-zone-wx__lead">
-              <span class="fd-zone-wx__icon" aria-hidden="true"><?= $fdZoneMoneyIcon('weather') ?></span>
+              <span class="fd-zone-wx__icon" aria-hidden="true"><?= ($fdZoneWx !== null && isset($fdZoneWx['code']) && is_numeric($fdZoneWx['code']))
+                ? vayuma_wx_dimensional_glyph((int)$fdZoneWx['code'], true, null, $fdZoneWind)
+                : $fdZoneMoneyIcon('weather') ?></span>
               <div>
                 <p class="fd-zone-wx__kicker" id="fd-weather-title"><?= $h(vayuma_fd_tr('fd_weather_title', $fdLang)) ?></p>
                 <p class="fd-zone-wx__place"><?= $h($fdZonePlace) ?><?= $fdZoneApprox ? ' · ' . $h(vayuma_fd_tr('fd_zone_wx_approximate', $fdLang)) : '' ?></p>
