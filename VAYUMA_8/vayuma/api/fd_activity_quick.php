@@ -3,13 +3,20 @@
 session_start();
 header('Content-Type: application/json');
 require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/api_response.php';
 
-function fdj(string $key, string $msg = 'forbidden'): void { echo json_encode(['ok' => false, 'error' => $msg]); exit; }
+function fdj(string $key, string $msg = 'forbidden'): void { echo json_encode(['ok' => false, 'status' => 'error', 'message' => $msg, 'retryable' => true, 'error' => $msg]); exit; }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fdj('method', 'method');
 if ((int)($_SESSION['user_id'] ?? 0) < 1 || ($_SESSION['logged_in'] ?? false) !== true) fdj('auth');
 if (!vayuma_csrf_valid()) fdj('csrf');
 $userId = (int)$_SESSION['user_id'];
+$clientUuid = trim((string)($_POST['client_request_uuid'] ?? ''));
+$idem = vayuma_idempotency_begin($conn, $clientUuid, 'fd_activity_quick', $userId);
+if ($idem === 'duplicate') {
+    echo json_encode(['ok' => true, 'status' => 'success', 'message' => 'Already saved earlier.', 'retryable' => false, 'duplicate' => true]);
+    exit;
+}
 $farmId = (int)($_POST['farm_id'] ?? 0);
 $cropId = (int)($_POST['crop_id'] ?? 0);
 $type = mb_substr(trim((string)($_POST['activity_type'] ?? '')), 0, 60);
@@ -65,12 +72,12 @@ if ($cropId > 0) {
     $st->close();
 }
 
-$st = $conn->prepare('INSERT INTO farm_activities (farm_id, user_id, activity_type, description, activity_date, gps_lat, gps_lng, photo_path, crop_id, priority, completed_at) VALUES (?,?,?,?,CURDATE(),?,?,?,?,?,NOW())');
+$st = $conn->prepare('INSERT INTO farm_activities (farm_id, user_id, activity_type, description, activity_date, gps_lat, gps_lng, photo_path, crop_id, priority, completed_at, client_request_uuid) VALUES (?,?,?,?,CURDATE(),?,?,?,?,?,NOW(),?)');
 if (!$st) fdj('db', 'activity log unavailable');
 $desc = $note !== '' ? $note : null;
-$st->bind_param('iissddsis', $farmId, $userId, $type, $desc, $lat, $lng, $photoPath, $cropId, $priority);
+$st->bind_param('iissddsiss', $farmId, $userId, $type, $desc, $lat, $lng, $photoPath, $cropId, $priority, $clientUuid);
 $ok = false;
 try { $ok = $st->execute(); } catch (Throwable $e) { $ok = false; }
 $st->close();
 if (!$ok) fdj('db', 'could not save activity');
-echo json_encode(['ok' => true, 'gps' => $lat !== null && $lng !== null, 'photo' => $photoPath !== null]);
+echo json_encode(['ok' => true, 'status' => 'success', 'message' => 'Activity logged.', 'retryable' => false, 'gps' => $lat !== null && $lng !== null, 'photo' => $photoPath !== null, 'client_request_uuid' => $clientUuid]);

@@ -14,6 +14,7 @@ $dashboardShell = true;
 $showNav = false;
 $mobileNav = true;
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/setup_progress.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/farm_setup_catalogue.php';
@@ -129,6 +130,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
       <header class="fw-header va-mb-4">
         <h1 class="fw-greet">Crops &amp; livestock</h1>
+        <?= vayuma_setup_strip_for_page($conn, $userId, (int)($farmId ?? 0), null) ?>
         <p class="fw-greet-sub">What each of your farms grows or keeps. The main crop or livestock drives your farm's recommendations and completeness.</p>
       </header>
 
@@ -215,7 +217,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               </div>
               <div class="fw-ent--side">
                 <?php $entLife = vayuma_fh_lifecycle($c, date('Y-m-d')); if (!empty($entLife['next_key'])): ?>
-                <form method="POST" action="auth/update_farm_crops.php" style="display:inline;">
+                <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:inline;">
                   <?= vayuma_csrf_field() ?>
                   <input type="hidden" name="action" value="advance_stage">
                   <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -225,7 +227,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php endif; ?>
                 <details class="fw-anchor-edit">
                   <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Log harvest</summary>
-                  <form method="POST" action="auth/log_harvest.php" style="display:grid;gap:6px;margin-top:6px;">
+                  <form method="POST" action="auth/log_harvest.php" data-offline-queue="log_harvest" style="display:grid;gap:6px;margin-top:6px;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
                     <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
@@ -250,7 +252,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php if ($c['crop_category'] !== 'livestock'): ?>
                 <details class="fw-anchor-edit">
                   <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Change date</summary>
-                  <form method="POST" action="auth/update_farm_crops.php" style="display:grid;gap:6px;margin-top:6px;">
+                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:grid;gap:6px;margin-top:6px;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="anchor">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -263,7 +265,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php endif; ?>
                 <details class="fw-anchor-edit">
                   <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Season details</summary>
-                  <form method="POST" action="auth/update_farm_crops.php" style="display:grid;gap:6px;margin-top:6px;">
+                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:grid;gap:6px;margin-top:6px;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="update_season">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -291,7 +293,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   </form>
                 </details>
                 <?php if ((int)$c['is_primary'] !== 1): ?>
-                  <form method="POST" action="auth/update_farm_crops.php" style="display:inline;">
+                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:inline;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="set_primary">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -299,7 +301,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     <button type="submit" class="va-btn va-btn--outline va-btn--sm">Set as main</button>
                   </form>
                 <?php endif; ?>
-                <form method="POST" action="auth/update_farm_crops.php" style="display:inline;">
+                <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:inline;">
                   <?= vayuma_csrf_field() ?>
                   <input type="hidden" name="action" value="remove">
                   <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -317,7 +319,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
         <details class="fw-form" id="add-crop" style="max-width:none;" <?= isset($_GET['add']) || $cropErrors ? 'open' : '' ?>>
             <summary style="cursor:pointer;font-weight:800;color:var(--va-primary);margin-bottom:12px;">+ Add a crop or livestock to <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? 'this farm'), ENT_QUOTES, 'UTF-8') ?></summary>
-            <form method="POST" action="auth/update_farm_crops.php" novalidate>
+            <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" novalidate>
                 <?= vayuma_csrf_field() ?>
                 <input type="hidden" name="action" value="add">
                 <input type="hidden" name="farm_id" value="<?= $farmId ?>">

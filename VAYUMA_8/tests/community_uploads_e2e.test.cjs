@@ -41,7 +41,7 @@ test('endpoints: avatar + community media with CSRF, session, setup gate', () =>
   assert.ok(up.includes('vayuma_vc_setup_complete('), 'setup gate');
   assert.ok(up.includes('vayuma_csrf_valid()'), 'upload CSRF');
   assert.ok(read('api/profile/.htaccess').includes('^(avatar)\\.php$'), 'avatar allowlisted');
-  assert.ok(read('api/community/.htaccess').includes('^(upload_media|presence|reaction)\\.php$'), 'community endpoints allowlisted');
+  assert.ok(read('api/community/.htaccess').includes('^(upload_media|presence|reaction|vote|moderate)\\.php$'), 'community endpoints (incl. vote + moderation) allowlisted');
 });
 
 test('migration DDL: post media, trade columns, tags/ward, avatar_url, notif widen', () => {

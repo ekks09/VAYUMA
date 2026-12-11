@@ -10,6 +10,7 @@ session_start();
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/setup_progress.php';
 require_once __DIR__ . '/includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
 
@@ -70,7 +71,8 @@ $countiesStatic = vayuma_kenya_counties_static();
         <h1 class="fs-title">Edit “<?= htmlspecialchars((string)$farm['farm_name'], ENT_QUOTES, 'UTF-8') ?>”</h1>
         <p class="fs-lead">Changes are saved to your account immediately after you press Save.</p>
 
-        <form method="POST" action="auth/update_farm.php" novalidate>
+        <?= vayuma_setup_strip_for_page($conn, $userId, (int)($farmId ?? 0), null) ?>
+        <form method="POST" action="auth/update_farm.php" novalidate data-offline-queue="update_farm">
             <?= vayuma_csrf_field() ?>
             <input type="hidden" name="farm_id" value="<?= (int)$farm['id'] ?>">
 

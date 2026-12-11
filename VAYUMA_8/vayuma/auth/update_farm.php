@@ -222,7 +222,7 @@ try {
         error_log('VAYUMA farm weather refresh queued for next dashboard visit.');
     }
     unset($_SESSION['farm_edit_errors'], $_SESSION['farm_edit_old']);
-    $_SESSION['fd_save_flash'] = ['ok', 'Farm details and location saved.'];
+    $_SESSION['fd_save_flash'] = ['ok', 'Farm details and location saved — weather and advisories now target your ward.'];
     header('Location: ../farmer_dashboard.php');
     exit;
 } catch (Throwable $e) {

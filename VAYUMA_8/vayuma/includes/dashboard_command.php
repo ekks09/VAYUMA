@@ -157,6 +157,10 @@ try {
       </div>
     </div>
     <ul class="dck-digest__list">
+      <?php /* Next-Action Analyzer: deterministic interval rules over recent logs. */ ?>
+      <?php try { require_once __DIR__ . '/agronomy_rules.php'; if (isset($conn, $userId)) { $dckNextActions = vayuma_agro_next_actions($conn, (int)$userId, 1); if (!empty($dckNextActions)) { $dckNa = $dckNextActions[0]; ?>
+      <li><strong><?= $dckH($dckTr('Next best action', 'Hatua inayofuata')) ?>:</strong> <?= $dckH((string)$dckNa['note']) ?> <a class="dck-link" href="calendar.php#fc-add-h"><?= $dckH($dckTr('Schedule it →', 'Panga →')) ?></a></li>
+      <?php } } } catch (Throwable $dckNaErr) { error_log('VAYUMA next-action chip skipped.'); } ?>
       <li><?= $dckH($dckTr('Weather and spray-window checks run with your farm forecast.', 'Hali ya hewa na dirisha la dawa hukaguliwa na utabiri wa shamba lako.')) ?></li>
       <li><?= $dckH($dckTr('Pest risk advisories arrive here first, before they hit the feed.', 'Tahadhari za wadudu hufika hapa kwanza.')) ?></li>
       <li><?= $dckH($dckTr('Local price shifts for your crops are bundled once a day.', 'Mabadiliko ya bei ya mazao yako hukusanywa mara moja kwa siku.')) ?></li>

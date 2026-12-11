@@ -65,6 +65,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-6">
 <script src="frontend/js/pwa.js?v=install-9" defer></script>
 <script src="frontend/js/shell-feedback.js?v=1" defer></script>
+<script src="frontend/js/offline-queue.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
 <script src="frontend/js/user-menu.js?v=1" defer></script>
 <script src="frontend/js/feedback.js?v=1" defer></script>

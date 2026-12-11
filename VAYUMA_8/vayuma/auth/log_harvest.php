@@ -34,7 +34,7 @@ try {
         'plot_id' => $_POST['plot_id'] ?? null,
     ]);
     if ($out['ok']) {
-        $_SESSION['fd_save_flash'] = ['ok', 'Harvest saved to your farm records.'];
+        $_SESSION['fd_save_flash'] = ['ok', 'Harvest saved — your season report and market suggestions now include it.'];
         $savedOk = true;
     } else {
         $_SESSION['crops_flash'] = $out['error'];

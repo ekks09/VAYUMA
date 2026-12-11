@@ -540,7 +540,7 @@ try {
             error_log('VAYUMA setup-complete follow-up skipped: ' . $planError->getMessage());
         }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
-        $_SESSION['fd_save_flash'] = ['ok', 'Farm setup complete. Your dashboard is ready.'];
+        $_SESSION['fd_save_flash'] = ['ok', 'Farm setup complete — weather, spray windows and playbooks now use your farm.'];
         header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . '&setup=done');
         exit;
     }

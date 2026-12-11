@@ -13,6 +13,7 @@ $dashboardShell = true;
 $showNav = false;
 $mobileNav = true;
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/setup_progress.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
@@ -91,6 +92,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
       <header class="fw-header va-mb-4">
         <h1 class="fw-greet">My farms</h1>
+        <?= vayuma_setup_strip_for_page($conn, $userId, (int)($farmId ?? 0), null) ?>
         <p class="fw-greet-sub">Every farm on your account, with its location, size and enterprises. Open a farm to see or edit its details.</p>
       </header>
 

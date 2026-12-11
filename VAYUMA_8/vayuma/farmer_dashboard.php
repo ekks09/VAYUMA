@@ -895,6 +895,9 @@ unset($_SESSION['livestock_flash']);
             <strong><?= ($fdSaveFlash[0] ?? '') === 'error' ? 'We could not save that' : 'Saved' ?></strong>
             <p><?= $h((string)($fdSaveFlash[1] ?? '')) ?></p>
           </div>
+          <?php if (!empty($fdSetup['open']) && !empty($fdSetup['primary']['href'])): ?>
+            <a class="va-btn va-btn--primary va-btn--sm" href="<?= $h($fdSetup['primary']['href']) ?>">Continue setup</a>
+          <?php endif; ?>
         </div>
       <?php endif; ?>
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
