@@ -983,6 +983,7 @@ unset($_SESSION['livestock_flash']);
         <?php endif; ?>
       </header>
 
+      <?php require __DIR__ . '/includes/ledger_strip.php'; ?>
       <?php require __DIR__ . '/includes/dashboard_command.php'; ?>
       <script src="assets/js/dashboard.js?v=1" defer></script>
 

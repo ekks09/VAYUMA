@@ -21,7 +21,7 @@ function vayuma_expense_ensure_tables(mysqli $conn): void {
             user_id INT NOT NULL,
             crop_id INT NULL,
             plot_id INT NULL,
-            expense_category ENUM("seed","fertilizer","pesticide","labor","fuel","equipment","irrigation","other") NOT NULL DEFAULT "other",
+            expense_category ENUM("seed","fertilizer","pesticide","labor","fuel","equipment","irrigation","transport","veterinary","other") NOT NULL DEFAULT "other",
             expense_name VARCHAR(120) NOT NULL,
             amount DECIMAL(12,2) NOT NULL,
             currency VARCHAR(8) NOT NULL DEFAULT "KES",
@@ -93,7 +93,7 @@ function vayuma_expense_save(mysqli $conn, int $userId, array $data): array {
 
         if ($farmId < 1) { $result['error'] = 'Select a farm.'; return $result; }
         if ($expenseName === '' || mb_strlen($expenseName, 'UTF-8') > 120) { $result['error'] = 'Enter an expense name.'; return $result; }
-        if (!in_array($category, ['seed','fertilizer','pesticide','labor','fuel','equipment','irrigation','other'], true)) { $result['error'] = 'Choose a valid category.'; return $result; }
+        if (!in_array($category, ['seed','fertilizer','pesticide','labor','fuel','equipment','irrigation','transport','veterinary','other'], true)) { $result['error'] = 'Choose a valid category.'; return $result; }
         if ($amount === null || !is_numeric($amount) || (float)$amount <= 0) { $result['error'] = 'Enter a valid amount.'; return $result; }
         if ($expenseDate === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $expenseDate)) { $result['error'] = 'Enter a valid date.'; return $result; }
 

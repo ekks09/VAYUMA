@@ -1,0 +1,69 @@
+/* ==========================================================================
+   VAYUMA — Ledger pages (Farm Expenses / Farm Sales).
+   Layout anatomy from finance-tracker references; every surface uses the
+   VAYUMA token set. Small classes only — fw-greet / fw-field / vy-expense-* /
+   ch-page come from the shared farm-workspace + phase8 stylesheets.
+   ========================================================================== */
+.fw-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.fw-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.fw-field--wide { grid-column: 1 / -1; }
+.fw-ledger-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fw-ledger-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e2ebe2;
+  border-radius: 12px;
+  background: #fff;
+}
+.fw-ledger-row__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fw-ledger-row__main strong {
+  font-size: 14px;
+  color: #173322;
+  overflow-wrap: anywhere;
+}
+.fw-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(12, 92, 44, 0.09);
+  color: #0c5c2c;
+  font-size: 11px;
+  font-weight: 600;
+}
+.fw-ledger-row__amount {
+  font-size: 14px;
+  font-weight: 800;
+  color: #173322;
+  white-space: nowrap;
+}
+.fw-ledger-row__del { margin: 0; }
+@media (max-width: 640px) {
+  .fw-form-grid { grid-template-columns: 1fr; }
+  .fw-ledger-row { flex-wrap: wrap; }
+}
