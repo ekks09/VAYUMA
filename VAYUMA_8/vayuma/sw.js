@@ -137,8 +137,12 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    // Curated upgrade list: the public caches retired by this release. Unknown
+    // cache names (other apps, the previous public cache kept for a quick
+    // rollback) are never touched.
+    const LEGACY_PUBLIC_CACHES = ['vayuma-public-v16', 'vayuma-public-v17', 'vayuma-public-v18'];
     for (const name of await caches.keys()) {
-      if (name.startsWith('vayuma-public-') && name !== CACHE) await caches.delete(name);
+      if (LEGACY_PUBLIC_CACHES.includes(name)) await caches.delete(name);
     }
     await self.clients.claim();
   })());
@@ -153,6 +157,9 @@ self.addEventListener('fetch', event => {
   // browser and can never enter (or be served from) any cache. POST requests
   // are already excluded above, so no authenticated write is ever cached.
   if (/\/(?:ai_[a-z_]+\.php|admin_ai_[a-z_]+\.php|notifications\.php)$/.test(url.pathname)) return;
+  // The manifest is never cached or intercepted: install/update flows always
+  // read it live so a versioned manifest refresh lands immediately.
+  if (/\/manifest\.json$/.test(url.pathname)) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match(OFFLINE) || Response.error()));
     return;
