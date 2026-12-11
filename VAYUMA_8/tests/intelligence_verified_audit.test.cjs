@@ -117,7 +117,7 @@ test('storefront: prominent KES price, three card actions intact', () => {
 
 test('floating AI launcher ships on the dashboard shell', () => {
   const pwa = read('includes/pwa.php');
-  assert.ok(pwa.includes('frontend/css/ai-chat.css?v=16'), 'ai-chat CSS loaded for signed-in members');
+  assert.ok(pwa.includes('frontend/css/ai-chat.css?v=17'), 'ai-chat CSS loaded for signed-in members');
   assert.ok(pwa.includes('frontend/js/ai-chat.js?v=18'), 'ai-chat JS loaded for signed-in members');
   assert.ok(read('farmer_dashboard.php').includes("require_once __DIR__ . '/includes/ui_simple.php'"), 'dashboard rides ui_simple -> pwa.php');
   assert.ok(read('frontend/js/ai-chat.js').includes('vayuma-ai-fab'), 'launcher element created by ai-chat.js');

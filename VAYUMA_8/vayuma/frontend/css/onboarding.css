@@ -143,3 +143,19 @@ body{background:#F4F8F6;font-family:'Inter',-apple-system,BlinkMacSystemFont,"Se
 .onboard-saved-flash p{margin:0}
 .onboard-saved-flash__actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px!important}
 .onboard-loc-fallback{margin:8px 0 0;font-size:.85rem;color:#5b7264}
+
+/* Contrast + hierarchy (2026-12-10 UX audit): the language bar joins the
+   workspace surface instead of a stark white strip, and the signed-in identity
+   chips carry stronger text/border contrast against their card. */
+body:has(.onboard) .va-language-selector {
+  width: fit-content; margin: 10px auto; padding: 6px 10px; gap: 6px;
+  background: #e3eee8; border: 1px solid #DCEAE3; border-radius: 12px;
+}
+body:has(.onboard) .va-language-selector span { color: #2c4b39; }
+body:has(.onboard) .va-language-selector a { background: #fff; border-color: #cfe3d6; color: #2c4b39; }
+body:has(.onboard) .va-language-selector a.active { background: #0b3b24; border-color: #0b3b24; color: #fff; }
+.onboard-identity { color: #1d3a2a; }
+.onboard-identity strong { color: #08281a; }
+.onboard-identity__who, .onboard-identity__ward {
+  border-color: #a9d3bb; background: #e4f2e9; color: #123524;
+}

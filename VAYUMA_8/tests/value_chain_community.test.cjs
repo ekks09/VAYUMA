@@ -94,7 +94,7 @@ test('social community UI keeps presence private and reactions authorized', () =
   assert.ok(socialCss.includes('.vc-reaction {') && socialCss.includes('min-height: 44px;'), 'reaction controls meet the 44px touch contract');
   assert.ok(socialCss.includes('.vc-profile-dialog__close') && socialCss.includes('width: 44px; height: 44px;'), 'dialog close is touch-sized');
   assert.ok(socialCss.includes('.comm-card > summary.vy-card-title') && socialCss.includes('min-height: 44px; cursor: pointer;'), 'circle creation summary is touch-sized');
-  assert.ok(page.includes('community-social.css?v=4'), 'community skin cache version bumped');
+  assert.ok(page.includes('community-social.css?v=5'), 'community skin cache version bumped');
 });
 
 test('feed library: 9 categories, scoped query, setup gate, follow/comment/inquiry writes', () => {
@@ -132,7 +132,7 @@ test('community page: all roles may read; writes gated; filters, follow, comment
   assert.ok(page.includes('name="scope"'), 'scope toggle');
   assert.ok(page.includes('name="mrole"'), 'role filter for members');
   assert.ok(page.includes('vayuma_csrf_valid()'), 'CSRF on writes');
-  assert.ok(page.includes('farmer-dashboard.css?v=17'), 'css v12');
+  assert.ok(page.includes('farmer-dashboard.css?v=18'), 'css v12');
 });
 
 test('dashboard keeps commerce and community directly accessible outside the four-zone overview', () => {

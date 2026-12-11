@@ -60,7 +60,7 @@ $actionLabels = [
     'create' => $tr('Record created', 'Rekodi imeundwa'),
     'claim' => $tr('Account claimed', 'Akaunti imeunganishwa'),
 ];
-?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/../includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title><?= $h($tr('Record preview', 'Hakiki rekodi')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="../frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="../frontend/css/onboarding.css?v=16"><link rel="stylesheet" href="../frontend/css/staff-workspace.css?v=1"></head><body>
+?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/../includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title><?= $h($tr('Record preview', 'Hakiki rekodi')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="../frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="../frontend/css/onboarding.css?v=17"><link rel="stylesheet" href="../frontend/css/staff-workspace.css?v=1"></head><body>
 <?php vayuma_language_selector(); ?>
 <main class="onboard vy-acc">
 <header class="onboard-header onboard-header--workspace"><div><span class="onboard-eyebrow">VAYUMA TRIX · STAFF ACCESS</span><h1><?= $h($tr('Record preview', 'Hakiki rekodi')) ?></h1><p><?= $h($tr('Everything captured for this person, with a full edit and audit trail.', 'Kilichonaswa kwa mhusika huyu, pamoja na uhariri kamili na historia ya mabadiliko.')) ?></p></div></header>
@@ -124,5 +124,5 @@ $actionLabels = [
 <ul class="vy-events"><?php foreach ($events as $event): ?><li><time><?= $h($event['created_at']) ?></time><strong><?= $h($actionLabels[$event['action']] ?? $event['action']) ?></strong> — <?= $h($event['actor_name'] ?: $tr('Staff member', 'Mfanyakazi')) ?><?php if (!empty($event['detail'])): ?>: <?= $h($event['detail']) ?><?php endif; ?></li><?php endforeach; ?></ul>
 </section>
 </main>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="../frontend/js/farm-map-pin.js?v=3" defer></script><script src="../assets/js/onboarding-location.js?v=2" defer></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="../frontend/js/farm-map-pin.js?v=4" defer></script><script src="../assets/js/onboarding-location.js?v=2" defer></script>
 </body></html>

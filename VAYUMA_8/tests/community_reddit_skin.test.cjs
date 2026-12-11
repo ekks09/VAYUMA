@@ -49,7 +49,7 @@ test('layout is one coherent grid: 3 columns desktop, feed-first mobile', () => 
   assert.ok(mobile.includes('order: -1'), 'feed stacks first on mobile');
   assert.ok(mobile.includes('grid-template-columns: minmax(0, 1fr)'), 'single column below 600px');
   const page = read('farmer_community.php');
-  assert.ok(page.includes('community-social.css?v=4') && page.includes('community-feed.css?v=2'),
+  assert.ok(page.includes('community-social.css?v=5') && page.includes('community-feed.css?v=2'),
     'both sheets cache-busted for the redesign');
 });
 

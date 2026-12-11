@@ -89,7 +89,7 @@ test('staff location capture never fails silently', () => {
     const s = read(p);
     assert.ok(s.includes('data-gps-note'), p + ' has a visible note slot');
     assert.ok(s.includes('id="farmMapPin"'), p + ' has the map');
-    assert.ok(s.includes('frontend/js/farm-map-pin.js?v=3'), p + ' loads the pin map');
+    assert.ok(s.includes('frontend/js/farm-map-pin.js?v=4'), p + ' loads the pin map');
     assert.ok(s.includes('assets/js/onboarding-location.js?v=2'), p + ' loads the capture script');
   }
 });
@@ -104,7 +104,7 @@ test('farm map pin degrades loudly and triggers real location requests', () => {
   assert.ok(js.includes('Map preview unavailable'), 'CDN-failure fallback message');
   assert.ok(js.includes('Location permission denied'), 'permission message');
   const fe = read('farm_edit.php');
-  assert.ok(fe.includes('frontend/js/farm-map-pin.js?v=3'), 'farm edit loads hardened map');
+  assert.ok(fe.includes('frontend/js/farm-map-pin.js?v=4'), 'farm edit loads hardened map');
 });
 
 test('community feed keeps one topic toolbar and card polish', () => {

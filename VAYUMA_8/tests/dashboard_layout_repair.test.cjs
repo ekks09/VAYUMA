@@ -185,7 +185,7 @@ test('standalone PWA meta, hidden FABs and safe footer hold', () => {
 // ---------- versions + wiring ----------
 test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=17'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=18'));
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=4'));
   assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=10'));
   assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));

@@ -77,7 +77,9 @@ body.vy-chat-viewport {
 
 /* ---------- Drawer + launcher (every other signed-in page) ---------- */
 .vayuma-ai-fab {
-  position: fixed; right: 24px; bottom: 24px; z-index:9999;
+  /* 2026-12-10 UX audit: raised to 80px so the launcher never overlaps bottom
+     navigation bars or buttons inside overlays such as the fatal-error card. */
+  position: fixed; right: 24px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index:9999;
   /* Same rounded-square tile family as the brand mark and the icon set
      (was a circle holding a square icon). */
   width: 54px; height: 54px; padding: 0; display: grid; place-items: center;
@@ -96,6 +98,9 @@ body.vy-chat-viewport {
   object-fit: cover; object-view-box: none; background: transparent;
 }
 .vayuma-ai-fab:focus-visible { outline: 3px solid var(--chat-emerald); outline-offset: 3px; }
+/* A page that died half-way cannot run the assistant; keep the launcher clear
+   of the fatal card so its Reload/Dashboard buttons are never obstructed. */
+body:has(#vy-page-fatal) .vayuma-ai-fab { display: none; }
 .vy-fab-tip {
   position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%);
   padding: 6px 10px; border-radius: 8px; border: 1px solid var(--chat-border);

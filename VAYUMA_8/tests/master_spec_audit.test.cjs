@@ -177,5 +177,5 @@ test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout
   const sub = read('assets/css/components-subscribe.css');
   assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
   assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v51'"), 'sw v40 for precached css');
-  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=17'), 'dashboard css v14');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=18'), 'dashboard css v14');
 });

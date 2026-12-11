@@ -149,6 +149,8 @@ try {
   </div>
 
   <!-- ============================ 3. Smart Daily Digest -->
+  <details class="fd-fold">
+  <summary class="fd-fold__bar"><?= $dckH($dckTr('Smart Daily Digest', 'Muhtasari wa Leo')) ?></summary>
   <section class="dck-card dck-digest" aria-labelledby="dck-digest-title">
     <div class="dck-card__head">
       <h2 id="dck-digest-title" class="dck-card__title"><?= $dckH($dckTr('Smart Daily Digest', 'Muhtasari wa Leo')) ?></h2>
@@ -168,8 +170,11 @@ try {
     </ul>
     <a class="dck-link" href="market_connect.php"><?= $dckH($dckTr('View market prices', 'Angalia bei za soko')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
   </section>
+  </details>
 
   <!-- ============================ 4. Next high-priority tasks -->
+  <details class="fd-fold">
+  <summary class="fd-fold__bar"><?= $dckH($dckTr('Next Field Actions', 'Zinazofuata Shambani')) ?></summary>
   <section class="dck-card dck-feed" aria-labelledby="dck-feed-title">
     <div class="dck-card__head">
       <h2 id="dck-feed-title" class="dck-card__title"><?= $dckH($dckTr('Next Field Actions', 'Zinazofuata Shambani')) ?></h2>
@@ -195,6 +200,7 @@ try {
       <?php endforeach; ?>
     </div>
   </section>
+  </details>
 
   <!-- ============================ 5. AI pattern suggestion -->
   <?php if ($dckAiSuggestion !== null): ?>

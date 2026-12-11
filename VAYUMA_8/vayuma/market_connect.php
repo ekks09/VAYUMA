@@ -296,12 +296,6 @@ $navLinks = [
         </div>
       </div>
       <?php endif; ?>
-      <?php if ($currentUserId > 0 && $currentRole !== '') {
-          // One-line next step for signed-in members (nothing when nothing is waiting).
-          require_once __DIR__ . '/lib/next_steps.php';
-          echo vayuma_ns_render(vayuma_ns_steps($conn, $currentUserId, $currentRole, ['current_page' => 'market_connect.php']), ['compact' => true]);
-      } ?>
-
       <div class="va-dashboard-grid va-mb-6">
         <div class="va-stat-card">
           <div class="va-stat-card--header">

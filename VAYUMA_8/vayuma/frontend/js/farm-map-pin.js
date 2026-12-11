@@ -77,8 +77,10 @@
     return;
   }
 
-  var startLat = parseFloat(latIn && latIn.value) || -1.2921;
-  var startLon = parseFloat(lonIn && lonIn.value) || 36.8219;
+  // Centre order (2026-12-10): saved coordinates, then the page's assigned
+  // county/ward (data-map-center-*), and only then the Nairobi fallback.
+  var startLat = parseFloat(latIn && latIn.value) || parseFloat(mapEl && mapEl.dataset && mapEl.dataset.mapCenterLat) || -1.2921;
+  var startLon = parseFloat(lonIn && lonIn.value) || parseFloat(mapEl && mapEl.dataset && mapEl.dataset.mapCenterLon) || 36.8219;
   var hasFix = latIn && latIn.value && lonIn && lonIn.value;
 
   var map = L.map('farmMapPin').setView([startLat, startLon], hasFix ? 15 : 6);

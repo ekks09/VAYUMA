@@ -555,10 +555,10 @@ $fdLang = vayuma_fd_lang($current_language ?? null);
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=18">
 <link rel="stylesheet" href="assets/css/community-media.css?v=3">
 <link rel="stylesheet" href="assets/css/community-feed.css?v=2">
-<link rel="stylesheet" href="assets/css/community-social.css?v=4">
+<link rel="stylesheet" href="assets/css/community-social.css?v=5">
 
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid" data-va-drawer-until="1023">
@@ -639,6 +639,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <input type="hidden" name="comm_action" value="post">
               <input type="hidden" name="circle_id" value="<?= $composerCircleId ?>">
               <label class="vc-caption-label"><span class="sr-only">Caption (optional)</span><textarea name="body" rows="2" maxlength="2000" class="vy-input" placeholder="Write a caption… (optional)"></textarea></label>
+              <details class="vc-more"><summary>More options — topic, visibility, trade, photos</summary>
               <label class="vc-topic-label"><span>Topic</span>
                 <select name="category" class="vy-input">
                   <?php foreach (vayuma_vc_categories($fdLang) as $topicKey => $topicLabel): ?>
@@ -663,6 +664,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <?php if ($canPin): ?>
               <label class="vc-pin-toggle"><input type="checkbox" name="is_pinned" value="1"> Pin this post as a community advisory</label>
               <?php endif; ?>
+              </details>
               <div class="vc-composer-foot"><span>Images only · text + photos, shared with your community</span><button type="submit" class="va-btn va-btn--primary va-btn--sm" data-photo-submit>Post update</button></div>
             </form>
           </section>
