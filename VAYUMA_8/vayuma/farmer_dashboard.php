@@ -959,8 +959,19 @@ unset($_SESSION['livestock_flash']);
           $fdLocStateArr = is_array($selLoc ?? null) && function_exists('vayuma_fh_location_state') ? vayuma_fh_location_state($selLoc) : null;
           $fdLocMissing = !is_array($selLoc ?? null) || (($fdLocStateArr['status'] ?? 'missing') !== 'verified' && ($fdLocStateArr['status'] ?? '') !== 'pending');
           ?>
-          <?php if ($trustBadgeHtml !== ''): ?><span class="fd-overview-hero__trust"><?= $trustBadgeHtml ?></span>
-          <?php elseif ($fdLocMissing): ?><span class="fd-overview-hero__trust"><span class="dck-gold-chip"><?= $h($fdLang === 'sw' ? 'Mapitio Yanasubiri' : 'Review Pending') ?></span></span><?php endif; ?>
+          <?php
+          /* Combined status chip (2026-12-10 user quick fix): one top-right chip
+             carrying account-review and farm setup/GPS status together, replacing
+             the separate trust chip and setup status chips. */
+          $fdCombinedStatusPrefix = (string)($trust_label ?? '');
+          ?>
+          <?php if ($selectedFarm && function_exists('vayuma_fh_render_location_drawer')): ?>
+            <div class="fd-overview-hero__status-chip">
+              <?= vayuma_fh_render_location_drawer((int)$farmId, is_array($selLoc ?? null) ? $selLoc : null, $fdLang, $fdCombinedStatusPrefix) ?>
+            </div>
+          <?php elseif ($fdCombinedStatusPrefix !== ''): ?>
+            <span class="fd-overview-hero__trust"><span class="dck-gold-chip"><?= $h($fdCombinedStatusPrefix) ?></span></span>
+          <?php endif; ?>
           <?php if (count($farms) > 1): ?>
             <form method="GET" action="farmer_dashboard.php" class="fw-farmselect fd-farm-switcher">
               <label for="fwFarmSelect"><?= $h(vayuma_fd_tr('fd_header_select_farm', $fdLang)) ?></label>
@@ -974,8 +985,6 @@ unset($_SESSION['livestock_flash']);
               </div>
               <noscript><button type="submit" class="va-btn va-btn--outline va-btn--sm"><?= $h(vayuma_fd_tr('fd_header_switch', $fdLang)) ?></button></noscript>
             </form>
-          <?php elseif ($selectedFarm): ?>
-            <a class="fd-overview-hero__farm-link" href="my_farms.php"><?= $fdZoneMoneyIcon('farm') ?><span><?= $h(vayuma_fd_tr('fd_qa_my_farms', $fdLang)) ?></span><?= $fdZoneArrowIcon ?></a>
           <?php endif; ?>
         </div>
         <?php if ($fdLocMissing): ?>
@@ -994,20 +1003,15 @@ unset($_SESSION['livestock_flash']);
           <?php endif; ?>
         </div>
         <div class="dck-hero-foot">
-          <a href="crop_calendar.php"><?= $h($fdLang === 'sw' ? 'Angalia mashamba yote' : 'View all farms &amp; fields') ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
+          <a href="crop_calendar.php"><?= $h($fdLang === 'sw' ? 'Angalia mashamba yote' : 'View all farms & fields') ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
           <a href="season_report.php?format=print" target="_blank" rel="noopener"><?= $h($fdLang === 'sw' ? 'Muhtasari wa Msimu (PDF/CSV)' : 'My Season Summary (PDF/CSV)') ?></a>
         </div>
-        <?php if ($selectedFarm && function_exists('vayuma_fh_render_location_drawer')): ?>
-          <div class="fd-overview-hero__location"><?= vayuma_fh_render_location_drawer((int)$farmId, is_array($selLoc ?? null) ? $selLoc : null, $fdLang) ?></div>
-        <?php endif; ?>
       </header>
-
-      <?php require __DIR__ . '/includes/ledger_strip.php'; ?>
 
           <section class="fd-zone-cash" aria-labelledby="fd-zone-cash-title">
             <header class="fd-zone-cash__section-head">
               <div>
-                <p class="fd-zone-cash__eyebrow"><?= $h(vayuma_fd_tr('fd_overview_kicker', $fdLang)) ?></p>
+                <p class="fd-zone-cash__eyebrow"><?= $h($fdLang === 'sw' ? 'Muhtasari wa fedha' : 'Financial summary') ?></p>
                 <h2 id="fd-zone-cash-title"><?= $h(vayuma_fd_tr('fd_cash_title', $fdLang)) ?></h2>
                 <p class="fd-zone-cash__section-sub"><?= $h(vayuma_fd_tr('fd_cash_sub', $fdLang)) ?></p>
               </div>
@@ -1016,48 +1020,22 @@ unset($_SESSION['livestock_flash']);
             <article class="fd-zone-cash__cell">
               <div class="fd-zone-cash__heading">
                 <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></p>
-                <a class="fd-zone-cash__icon-action" href="<?= $h($fdZoneLedgerHref) ?>" data-drawer="money" data-money-mode="expense" aria-label="<?= $h(vayuma_fd_tr('fd_zone_progress_record_expense', $fdLang)) ?>" title="<?= $h(vayuma_fd_tr('fd_zone_progress_record_expense', $fdLang)) ?>"><?= $fdZoneMoneyIcon('plus-circle') ?></a>
               </div>
               <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneExp)) ?></p>
               <p class="fd-zone-cash__meta"><?= $fdZoneExpenseCount !== null ? $h(vayuma_fd_tr('fd_zone_expense_records', $fdLang, $fdZoneExpenseCount)) : $h(vayuma_fd_tr('fd_cash_unavailable', $fdLang)) ?></p>
-              <a class="fd-zone-cash__action" href="<?= $h($fdZoneLedgerHref) ?>"><?= $fdZoneMoneyIcon('money') ?><span><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?></span></a>
             </article>
             <article class="fd-zone-cash__cell">
               <div class="fd-zone-cash__heading">
                 <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_sales', $fdLang)) ?></p>
-                <a class="fd-zone-cash__icon-action" href="<?= $h($fdZoneLedgerHref . '#sales') ?>" data-drawer="money" data-money-mode="sale" aria-label="<?= $h(vayuma_fd_tr('fd_zone_progress_record_sale', $fdLang)) ?>" title="<?= $h(vayuma_fd_tr('fd_zone_progress_record_sale', $fdLang)) ?>"><?= $fdZoneMoneyIcon('plus-circle') ?></a>
               </div>
               <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneRev)) ?></p>
               <p class="fd-zone-cash__meta"><?= $fdZoneSaleCount !== null ? $h(vayuma_fd_tr('fd_zone_sale_records', $fdLang, $fdZoneSaleCount)) : $h(vayuma_fd_tr('fd_cash_unavailable', $fdLang)) ?></p>
-              <a class="fd-zone-cash__action" href="<?= $h($fdZoneLedgerHref . '#sales') ?>"><?= $fdZoneMoneyIcon('bank') ?><span><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?></span></a>
             </article>
             <article class="fd-zone-cash__cell fd-zone-cash__cell--net">
               <div class="fd-zone-cash__heading"><p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_net', $fdLang)) ?></p><span class="fd-zone-cash__period"><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></span></div>
               <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneNet)) ?></p>
               <p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_zone_cashflow_formula', $fdLang)) ?></p>
-              <a class="fd-zone-cash__action" href="<?= $h($fdZoneLedgerHref) ?>"><?= $fdZoneMoneyIcon('money') ?><span><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?></span></a>
             </article>
-            <?php if ($fdZoneCashAvailable): ?>
-              <div class="fd-zone-cash__breakdown">
-                <div class="fd-zone-cash__breakdown-head">
-                  <h3><?= $h(vayuma_fd_tr('fd_cash_breakdown', $fdLang)) ?></h3>
-                  <span><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></span>
-                </div>
-                <?php if ($fdZoneExpenseBreakdown): ?>
-                  <ul class="fd-zone-cash__categories">
-                    <?php foreach ($fdZoneExpenseBreakdown as $fdZoneExpenseCategory): ?>
-                      <?php $fdZoneExpenseBar = $fdZoneExpenseBreakdownMax > 0 ? max(2, round(($fdZoneExpenseCategory['total'] / $fdZoneExpenseBreakdownMax) * 100)) : 0; ?>
-                      <li>
-                        <div class="fd-zone-cash__category-label"><span><?= $h($fdZoneExpenseCategory['label']) ?></span><strong class="tnum"><?= $h($fdZoneFmt($fdZoneExpenseCategory['total'])) ?></strong></div>
-                        <div class="fd-zone-cash__category-track" aria-hidden="true"><span style="width: <?= $fdZoneExpenseBar ?>%"></span></div>
-                      </li>
-                    <?php endforeach; ?>
-                  </ul>
-                <?php else: ?>
-                  <p class="fd-zone-cash__breakdown-empty"><?= $h(vayuma_fd_tr('fd_cash_breakdown_empty', $fdLang)) ?></p>
-                <?php endif; ?>
-              </div>
-            <?php endif; ?>
           </section>
 
       <?php require __DIR__ . '/includes/dashboard_command.php'; ?>

@@ -6,7 +6,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <script src="assets/js/vayuma-build.js?v=1" defer></script>
 <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/brand.css?v=1">
+<link rel="stylesheet" href="assets/css/brand.css?v=2">
 <link rel="stylesheet" href="frontend/css/pwa-splash.css?v=4">
 <script>
 // VAYUMA branded initial loading experience (Step 5A). The surface is added
@@ -62,8 +62,8 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <?php if (($_SESSION['logged_in'] ?? false) === true): ?><meta name="vayuma-authenticated" content="1"><?php endif; ?>
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
 <link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
-<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-5">
-<script src="frontend/js/pwa.js?v=install-7" defer></script>
+<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-6">
+<script src="frontend/js/pwa.js?v=install-8" defer></script>
 <script src="frontend/js/shell-feedback.js?v=1" defer></script>
 <script src="frontend/js/offline-queue.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">

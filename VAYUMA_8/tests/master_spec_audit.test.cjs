@@ -63,12 +63,14 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   assert.ok(pwa.includes('Sasisho jipya liko tayari'), 'SW toast');
   assert.ok(pwa.includes('beforeinstallprompt'), 'install prompt kept');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v50'"), 'cache v38');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v51'"), 'cache v38');
   assert.ok(sw.includes('fd-setup-strip.js'), 'strip script precached');
   assert.ok(sw.includes('field-actions.js'), 'field actions precached');
   const php = read('includes/pwa.php');
-  assert.ok(php.includes('pwa.js?v=install-7'), 'pwa.js bumped');
-  assert.ok(php.includes('pwa-install.css?v=install-5'), 'install css bumped');
+  // Cache-bust literals track the install-CTA fix shipped 2026-12-10 (vy-workspace-bar
+  // entry + installed confirmation toast); bump pwa.js/pwa-install.css/sw together.
+  assert.ok(php.includes('pwa.js?v=install-8'), 'pwa.js bumped');
+  assert.ok(php.includes('pwa-install.css?v=install-6'), 'install css bumped');
   assert.ok(read('frontend/css/pwa-install.css').includes('.va-update-toast'), 'toast styles');
 });
 
@@ -174,6 +176,6 @@ test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout
   assert.ok(nc.includes('overscroll-behavior: contain'), 'notification list containment');
   const sub = read('assets/css/components-subscribe.css');
   assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v50'"), 'sw v40 for precached css');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v51'"), 'sw v40 for precached css');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=17'), 'dashboard css v14');
 });

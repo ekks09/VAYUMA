@@ -23,6 +23,16 @@
 .ld-btn--install { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:48px; padding:0 18px; border:1px solid rgba(9,83,49,.3); border-radius:999px; background:#eff9f0; color:#0a5734; font:700 .9rem/1 var(--font-sans,"Plus Jakarta Sans",system-ui,sans-serif); cursor:pointer; }
 .ld-btn--install:hover { background:#d8f0df; }
 .ld-btn--install:focus-visible { outline:3px solid #f59e0b; outline-offset:3px; }
+/* Success confirmation after appinstalled (2026-12-10): users get no feedback
+   once installing via the install button; a role=status toast closes the loop. */
+.va-install-done {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); z-index: 80;
+  display: flex; align-items: center; gap: 10px; max-width: min(92vw, 520px);
+  padding: 13px 18px; border-radius: 14px;
+  background: #0F5132; color: #fff; font-size: 14px; font-weight: 600;
+  box-shadow: 0 14px 34px rgba(11, 59, 36, .35);
+}
 .ld-btn--install[hidden] { display:none; }
 .va-install-launcher:hover { background:linear-gradient(135deg,#087d42,#10b981); }
 .va-install-launcher:focus-visible { outline:3px solid #f59e0b; outline-offset:3px; }

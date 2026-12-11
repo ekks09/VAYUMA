@@ -184,7 +184,7 @@ test('7. Offline IndexedDB store & Service Worker privacy boundaries', () => {
 
   // Service worker cache version advances with the farmer dashboard assets,
   // while keeping authenticated PHP endpoints out of PUBLIC_FILES.
-  assert.match(swSrc, /const CACHE = 'vayuma-public-v50'/);
+  assert.match(swSrc, /const CACHE = 'vayuma-public-v51'/);
   assert.doesNotMatch(swSrc, /\.php',/);
   assert.match(swSrc, /assets\/vendor\/fullcalendar\.global\.min\.js/);
   assert.match(swSrc, /assets\/vendor\/chart\.umd\.min\.js/);

@@ -96,7 +96,7 @@ test('cash grid has three honest all-time cells and no obsolete listing state', 
   assert.ok(dash.includes("$fdZoneFmt($fdZoneRev)"));
   assert.ok(dash.includes("$fdZoneFmt($fdZoneNet)"));
   assert.ok(dash.includes("vayuma_fd_tr('fd_cash_all_time'"));
-  assert.ok(dash.includes('fd-zone-cash__breakdown'), 'real expense-category detail is rendered');
+  assert.ok(!dash.includes('fd-zone-cash__breakdown'), 'compact cash row only — category detail lives in the full ledger (2026-12-10 user mandate)');
   assert.equal((dash.match(/class="fd-zone-cash__cell/g) || []).length, 3, 'expenses, sales and net only');
   assert.doesNotMatch(dash, /fd-zone-cash__cell--listings|fd-zone-listings/);
   assert.doesNotMatch(dash, /\$totalListings|\$categoryStats|\$marketSummary|\$recentNotifications/);

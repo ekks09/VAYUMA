@@ -24,7 +24,10 @@ const VAYUMA_RESET_DISABLED_PREFIX = '!vayuma-disabled:';
 
 /** Server-side recovery settings, or null when reset is unavailable (fails closed). */
 function vayuma_recovery_config(): ?array {
-    if (getenv('VAYUMA_PASSWORD_RESET_ENABLED') !== '1' || !defined('VAYUMA_SESSION_GUARD_ACTIVE')) return null;
+    // Recovery is active at all times once Brevo is configured (2026-12-10):
+    // the legacy opt-in flag left fresh deployments with recovery silently
+    // off. Setting it to exactly '0' remains an explicit emergency stop.
+    if (getenv('VAYUMA_PASSWORD_RESET_ENABLED') === '0' || !defined('VAYUMA_SESSION_GUARD_ACTIVE')) return null;
     $key = trim((string)getenv('BREVO_API_KEY'));
     $sender = trim((string)(getenv('BREVO_SENDER_EMAIL') ?: getenv('BREVO_FROM_EMAIL')));
     $senderName = trim((string)(getenv('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));

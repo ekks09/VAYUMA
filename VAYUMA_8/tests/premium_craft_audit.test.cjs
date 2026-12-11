@@ -127,7 +127,7 @@ test('follow buttons render initial aria-pressed; JS flips it with the label', (
 
 test('SW v47 precaches premium-craft.css', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v50'"), 'cache rotated');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v51'"), 'cache rotated');
   assert.ok(sw.includes("['assets/css/premium-craft.css', 'text/css']"), 'craft sheet precached');
 });
 

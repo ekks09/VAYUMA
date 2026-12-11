@@ -12,36 +12,33 @@ const app = path.join(__dirname, '..', 'vayuma');
 const read = (p) => fs.readFileSync(path.join(app, p), 'utf8');
 const count = (h, n) => h.split(n).length - 1;
 
-test('top ledger strip: three clickable tiles with live P/L', () => {
-  const strip = read('includes/ledger_strip.php');
-  for (const tile of ['fd-ledger__tile--out', 'fd-ledger__tile--in', 'fd-ledger__tile--net']) {
-    assert.ok(strip.includes(tile), tile);
-  }
-  assert.ok(strip.includes('Net Profit / Loss'), 'net label');
-  assert.ok(strip.includes('is-positive') && strip.includes('is-negative'), 'signifiers');
-  assert.ok(count(strip, 'tnum') >= 3, 'tabular numerals');
-  assert.ok(strip.includes('farm_expenses.php') && strip.includes('farm_sales.php') && strip.includes('expenses.php'), 'drill-down links');
-  assert.ok(strip.includes('vayuma_expense_season_summary'), 'live sums');
+test('compact cash row replaces the removed top strip (2026-12-10 user mandate)', () => {
+  // User quick fixes 2026-12-10: the three-tile EXPENSES/SALES/NET PROFIT strip
+  // (includes/ledger_strip.php) is deleted; the dashboard keeps ONE compact
+  // 3-column Cashflow row with a single "Open full ledger" link in the header.
   const dash = read('farmer_dashboard.php');
-  const stripAt = dash.indexOf("includes/ledger_strip.php");
-  const deckAt = dash.indexOf("includes/dashboard_command.php");
-  assert.ok(stripAt > 0 && stripAt < deckAt, 'strip sits near the top, above the deck');
+  assert.ok(!dash.includes('includes/ledger_strip.php'), 'mini strip no longer included');
+  assert.equal((dash.match(/class="fd-zone-cash__cell/g) || []).length, 3, 'expenses, sales and net only');
+  assert.equal((dash.match(/fd_zone_cashflow_view/g) || []).length, 1, 'single Open full ledger link, in the card header');
+  assert.ok(!/fd-zone-cash__action/.test(dash), 'no per-cell ledger links');
+  assert.ok(!/fd-zone-cash__breakdown/.test(dash), 'category breakdown lives behind the full ledger link');
+  assert.ok(dash.indexOf('class="fd-zone-cash"') < dash.indexOf('includes/dashboard_command.php'), 'money row above the system deck');
+  assert.ok(dash.indexOf('class="fd-zone-cash"') < dash.indexOf('class="fd-zone-wx'), 'cash before weather');
 });
 
-test('ledger strip styling is mobile-first on VAYUMA surfaces with net sign colors', () => {
-  const css = read('assets/css/dashboard.css');
-  assert.ok(css.includes('.fd-ledger'), 'strip grid');
-  assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), 'three-part layout at every width');
-  assert.ok(css.includes('clamp('), 'values scale instead of overflowing');
-  assert.ok(css.includes('min-width: 0'), 'tiles can shrink');
-  assert.ok(!/\.fd-ledger\s*\{[^}]*max-width:\s*640px/.test(css), 'no desktop-first stacked fallback');
-  assert.ok(css.includes('@media (min-width: 720px)'), 'enhancement, not fallback');
-  assert.ok(css.includes('.fd-ledger__tile--net.is-negative .fd-ledger__value'), 'negative signifier');
-  assert.ok(css.includes('#FBBF24') && css.includes('#34D399'), 'token colors');
-  assert.ok(css.includes('prefers-reduced-motion'), 'motion discipline');
-  const strip = read('includes/ledger_strip.php');
-  assert.ok(strip.includes('Net Profit / Loss · KES'), 'KES lives in the label');
-  assert.ok(!/fd-ledger__value[^<]*KES/.test(strip), 'value lines are pure digits');
+test('hero quick fixes: one status chip, one farms link, no raw entities', () => {
+  // Same mandate: "View my farms" button removed (only "View all farms & fields"
+  // stays), account-review + setup/GPS statuses merge into ONE top-right chip,
+  // and the double-encoded &amp; entity is gone from the rendered label.
+  const dash = read('farmer_dashboard.php');
+  assert.ok(!dash.includes('fd-overview-hero__farm-link'), '"View my farms" button removed');
+  assert.ok(!/&amp; fields/.test(dash), 'no double-encoded ampersand entities');
+  assert.ok(dash.includes('View all farms & fields'), 'plain-text farms link kept');
+  assert.ok(dash.includes('fd-overview-hero__status-chip'), 'combined status chip top-right');
+  assert.ok(dash.includes('$fdCombinedStatusPrefix'), 'account review + setup/GPS share one chip');
+  const lang = read('includes/lang_dashboard.php');
+  assert.ok(lang.includes("'fd_zone_expenses' => 'Expenses'") && lang.includes("'fd_zone_sales' => 'Sales'"), 'compact row columns read Expenses / Sales');
+  assert.ok(lang.includes("'fd_zone_net' => 'Net Cashflow'"), 'third column reads Net Cashflow');
 });
 
 test('money block leads the dashboard and overflow discipline is system-wide', () => {

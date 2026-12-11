@@ -96,7 +96,9 @@ test('Zone 2: finance actions expose record counts, cashflow formula and ledger 
   assert.ok(php.includes('fd_zone_expense_records'), 'expense record count');
   assert.ok(php.includes('fd_zone_sale_records'), 'sales record count');
   assert.ok(php.includes('fd_zone_cashflow_formula'), 'cashflow formula');
-  assert.ok(lang.includes("'fd_zone_expenses' => 'Farm Expenses'"), 'totals are not mislabeled as seasonal');
+  // 2026-12-10 user mandate: column label is the compact row's "Expenses"
+  // (still totals, never "seasonal" — the guarded intent of this pin).
+  assert.ok(lang.includes("'fd_zone_expenses' => 'Expenses'"), 'totals are not mislabeled as seasonal');
   assert.ok(lang.includes('All-time · %d expense records'), 'ledger period is explicit');
   assert.ok(php.includes("'—'"), 'missing summary displays unavailable rather than zero');
   assert.ok(php.includes('expenses.php?farm='), 'cashflow links to farm-scoped full ledger');

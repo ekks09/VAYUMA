@@ -14,7 +14,9 @@
 
 function vayuma_welcome_config(): ?array
 {
-    if (getenv('VAYUMA_WELCOME_EMAIL_ENABLED') !== '1') {
+    // Active at all times once Brevo is configured (2026-12-10); setting the
+    // legacy VAYUMA_WELCOME_EMAIL_ENABLED flag to exactly '0' is an emergency stop.
+    if (getenv('VAYUMA_WELCOME_EMAIL_ENABLED') === '0') {
         return null;
     }
     $key = trim((string)getenv('BREVO_API_KEY'));

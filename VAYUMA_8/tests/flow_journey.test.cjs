@@ -63,6 +63,6 @@ test('PWA metadata additive polish survives; sw precache stays pinned', () => {
   assert.ok(manifest.lang && manifest.dir, 'lang + dir');
   assert.ok(manifest.shortcuts.some(s => s.url === './farmer_community.php'), 'community shortcut');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v50'"), 'cache string pinned by audit suites');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v51'"), 'cache string pinned by audit suites');
   assert.ok(sw.includes("['assets/css/flow.css', 'text/css']"), 'flow.css precached for offline');
 });

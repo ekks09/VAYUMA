@@ -31,7 +31,20 @@
     launchers.forEach(entry => { entry.hidden = true; });
     qsa(document, '[data-pwa-install], .va-install-entry').forEach(markInstalled);
     closeDialog();
+    installedToast();
   });
+  function installedToast() {
+    if (!document.body) return;
+    const toast = document.createElement('section');
+    toast.className = 'va-install-done';
+    toast.setAttribute('role', 'status');
+    toast.textContent = text(
+      'VAYUMA TRIX is installed. Open it from your home screen.',
+      'VAYUMA TRIX imesakinishwa. Fungua kutoka kwenye skrini yako kuu.'
+    );
+    document.body.append(toast);
+    setTimeout(() => { toast.remove(); }, 6000);
+  }
 
   function qsa(root, sel) {
     if (root && typeof root.querySelectorAll === 'function') return Array.from(root.querySelectorAll(sel));
@@ -94,7 +107,11 @@
     const topbarTarget = document.querySelector('.va-topbar--user')
       || document.querySelector('.va-topbar--actions')
       || document.querySelector('header.va-topbar')
-      || document.querySelector('header.top nav');
+      || document.querySelector('header.top nav')
+      // The vy-* farmer workspace has no va-topbar hook; its workspace bar is
+      // the top chrome (2026-12-10: the install CTA went missing there when
+      // the v2 shell replaced va-topbar with vy-workspace-bar).
+      || document.querySelector('header.vy-workspace-bar');
     // Keep a visible topbar action in addition to the convenient sidebar and
     // account-menu entries. Dismissing the reminder must never hide install.
     const targets = [sidebarTarget, accountTarget, topbarTarget].filter(Boolean);

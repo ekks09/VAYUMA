@@ -20,7 +20,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
     if (!vayuma_csrf_valid()) { http_response_code(403); $formError = $sw ? 'Muda wa kikao umekwisha. Pakia upya na ujaribu tena.' : 'Your session expired. Refresh and try again.'; }
     else {
         $email = is_string($_POST['email'] ?? null) ? strtolower(trim($_POST['email'])) : '';
-        $method = is_string($_POST['method'] ?? null) ? $_POST['method'] : ($otpConfig !== null ? 'otp' : 'link');
+        // Explicit form choice wins; without one, the classic recovery link is
+        // the default whenever the link flow is configured (the pinned recovery
+        // contract), with OTP as the explicit alternative.
+        $method = is_string($_POST['method'] ?? null) ? (string)$_POST['method'] : ($config !== null ? 'link' : 'otp');
         // Same public result for unknown, deactivated, unavailable, throttled
         // and known accounts. Never reveal which one applied.
         try {

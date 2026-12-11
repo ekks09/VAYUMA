@@ -511,7 +511,7 @@ function vayuma_fh_place_label(?array $loc): string
  * Inline verification drawer for the farm card (PURE renderer): explains
  * what triggers verification and links to the location editor.
  */
-function vayuma_fh_render_location_drawer(int $farmId, ?array $loc, ?string $lang = null): string
+function vayuma_fh_render_location_drawer(int $farmId, ?array $loc, ?string $lang = null, string $statusPrefix = ''): string
 {
     if ($farmId < 1) return '';
     $h = 'vayuma_fh_h';
@@ -535,7 +535,7 @@ function vayuma_fh_render_location_drawer(int $farmId, ?array $loc, ?string $lan
             . number_format((float)$state['lat'], 4, '.', '') . '°, ' . number_format((float)$state['lon'], 4, '.', '') . '°</p>';
     }
     $html = '<details class="fd-loc-drawer" id="fd-loc-drawer">'
-        . '<summary class="fd-loc-drawer__summary"><span class="fd-loc-drawer__status is-' . $state['status'] . '">' . $h(vayuma_fh_tr($statusKey, $lang)) . '</span>'
+        . '<summary class="fd-loc-drawer__summary"><span class="fd-loc-drawer__status is-' . $state['status'] . '">' . ($statusPrefix !== '' ? $h($statusPrefix) . ' · ' : '') . $h(vayuma_fh_tr($statusKey, $lang)) . '</span>'
         . '<span class="fd-loc-drawer__hint">' . $h(vayuma_fh_tr('fd_loc_drawer_title', $lang)) . '</span></summary>'
         . '<div class="fd-loc-drawer__body">'
         . '<p>' . $h(vayuma_fh_tr('fd_loc_drawer_body', $lang)) . '</p>' . $regionLine . '<ul>';
