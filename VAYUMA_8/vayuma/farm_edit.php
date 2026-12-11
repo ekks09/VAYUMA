@@ -41,7 +41,8 @@ $units = vayuma_farm_units();
 $tenures = vayuma_land_tenure_options();
 $countiesStatic = vayuma_kenya_counties_static();
 ?>
-<!DOCTYPE html>
+<!DOCTYPE<?php require_once __DIR__ . '/includes/svg_glyphs.php'; ?>
+ html>
 <html lang="<?= vayuma_html_lang() ?>">
 <head>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
@@ -233,7 +234,7 @@ $countiesStatic = vayuma_kenya_counties_static();
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm.php?id=<?= (int)$farm['id'] ?>">Cancel</a>
-                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…">Save changes <span aria-hidden="true">✓</span></button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…">Save changes <span aria-hidden="true"><?= vayuma_svg_glyph('checkmark') ?></span></button>
             </div>
         </form>
     </section>

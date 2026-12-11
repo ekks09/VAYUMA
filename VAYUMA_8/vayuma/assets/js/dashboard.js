@@ -6,6 +6,9 @@
    ============================================================ */
 (function () {
   'use strict';
+    function vaGlyph(n) {
+      return '<svg class="va-icon" width="1em" height="1em" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261210#va-icon-' + n + '"></use></svg>';
+    }
   var deck = document.querySelector('[data-dck]');
   if (!deck) return;
 
@@ -186,7 +189,7 @@
         var card = doneBtn.closest('[data-dck-task]');
         if (card) {
           card.style.opacity = '0.6';
-          doneBtn.textContent = 'Done ✓';
+          doneBtn.innerHTML = 'Done ' + vaGlyph('checkmark');
           var photo = document.createElement('input');
           photo.type = 'file'; photo.accept = 'image/*'; photo.capture = 'environment';
           photo.setAttribute('data-dck-done-photo', did);
@@ -203,7 +206,7 @@
             fd.append('task_id', did);
             fd.append('photo', photo.files[0]);
             fetch('api/fd_task_actions.php', { method: 'POST', credentials: 'same-origin', body: fd })
-              .then(function () { photoBtn.textContent = 'Photo saved ✓'; photoBtn.disabled = true; })
+              .then(function () { photoBtn.innerHTML = 'Photo saved ' + vaGlyph('checkmark'); photoBtn.disabled = true; })
               .catch(function () { photoBtn.textContent = 'Photo failed — Try again'; });
           });
           var actions = card.querySelector('.dck-task__actions');
@@ -221,7 +224,7 @@
     if (sched) {
       sched.disabled = true;
       post('api/fd_task_actions.php', { action: 'schedule', date: sched.getAttribute('data-dck-schedule') || '' }).then(function () {
-        sched.textContent = 'Scheduled ✓';
+        sched.innerHTML = 'Scheduled ' + vaGlyph('checkmark');
       }).catch(function () { sched.disabled = false; sched.textContent = 'Try again'; });
       return;
     }
@@ -251,7 +254,8 @@
             var name = (tile.getAttribute('data-dck-crop-name') || '').toLowerCase();
             if (name && p.crop && p.crop.toLowerCase().indexOf(name) !== -1) {
               var badge = tile.querySelector('.dck-tile__price');
-              if (badge) badge.textContent = 'KES ' + p.avg + '/' + (p.unit || 'kg') + ' ' + (p.trend === 'down' ? '↓' : '↑');
+              if (badge) badge.textContent = 'KES ' + p.avg + '/' + (p.unit || 'kg') + ' ';
+              badge.insertAdjacentHTML('beforeend', vaGlyph(p.trend === 'down' ? 'trend-down' : 'trend-up'));
             }
           });
         });

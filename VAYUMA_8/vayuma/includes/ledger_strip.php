@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/svg_glyphs.php';
 /**
  * VAYUMA — Top Ledger Summary Strip.
  * Three clickable tiles near the top of the dashboard: Expenses (outflow),
@@ -27,18 +28,18 @@ $ldFarmQ = $ldFarmId > 0 ? ('?farm=' . $ldFarmId) : '';
     <span class="fd-ledger__label">Expenses · KES</span>
     <span class="fd-ledger__value tnum"><?= $ldH(number_format($ldExp, 0)) ?></span>
     <span class="fd-ledger__sub tnum"><?= (int)($ld['expense_count'] ?? 0) ?> entries · outflow</span>
-    <span class="fd-ledger__go" aria-hidden="true">→</span>
+    <span class="fd-ledger__go" aria-hidden="true"><?= vayuma_svg_glyph('arrow-right', '14px') ?></span>
   </a>
   <a class="fd-ledger__tile fd-ledger__tile--in" href="farm_sales.php<?= $ldH($ldFarmQ) ?>">
     <span class="fd-ledger__label">Sales · KES</span>
     <span class="fd-ledger__value tnum"><?= $ldH(number_format($ldSales, 0)) ?></span>
     <span class="fd-ledger__sub tnum"><?= (int)($ld['sale_count'] ?? 0) ?> entries · inflow</span>
-    <span class="fd-ledger__go" aria-hidden="true">→</span>
+    <span class="fd-ledger__go" aria-hidden="true"><?= vayuma_svg_glyph('arrow-right', '14px') ?></span>
   </a>
   <a class="fd-ledger__tile fd-ledger__tile--net<?= $ldNet >= 0 ? ' is-positive' : ' is-negative' ?>" href="expenses.php<?= $ldH($ldFarmQ) ?>">
     <span class="fd-ledger__label">Net Profit / Loss · KES</span>
     <span class="fd-ledger__value tnum"><?= $ldNet >= 0 ? '+' : '−' ?><?= $ldH(number_format(abs($ldNet), 0)) ?></span>
     <span class="fd-ledger__sub"><?= $ldNet >= 0 ? 'Profit so far' : 'Loss so far' ?> · view full cashbook</span>
-    <span class="fd-ledger__go" aria-hidden="true">→</span>
+    <span class="fd-ledger__go" aria-hidden="true"><?= vayuma_svg_glyph('arrow-right', '14px') ?></span>
   </a>
 </section>

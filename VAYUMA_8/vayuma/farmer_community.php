@@ -17,6 +17,7 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
 require_once __DIR__ . '/lib/farmer_dashboard.php';
+require_once __DIR__ . '/includes/svg_glyphs.php';
 require_once __DIR__ . '/lib/farmer_hub_intelligence.php';
 require_once __DIR__ . '/includes/roles.php';
 require_once __DIR__ . '/lib/value_chain_community.php';
@@ -568,9 +569,9 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <p><?= $h(vayuma_fd_tr('fd_vc_social_intro', $fdLang)) ?></p>
         </div>
         <a class="vc-social-hero__inbox" href="community_inbox.php">
-          <span class="vc-social-hero__inbox-icon" aria-hidden="true">✉</span>
+          <span class="vc-social-hero__inbox-icon" aria-hidden="true"><?= vayuma_svg_glyph('email') ?></span>
           <span><strong><?= $h(vayuma_fd_tr('fd_vc_inbox', $fdLang)) ?></strong><small><?= $vcInboxNew ?> <?= $h(vayuma_fd_tr('fd_vc_inbox_new', $fdLang)) ?></small></span>
-          <span aria-hidden="true">→</span>
+          <span aria-hidden="true"><?= vayuma_svg_glyph('arrow-right') ?></span>
         </a>
       </section>
 
@@ -612,7 +613,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <section class="vy-bento-card comm-card" aria-labelledby="vc-gate-title" style="margin-bottom:16px;">
         <h2 class="vy-card-title" id="vc-gate-title"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_t', $fdLang)) ?></h2>
         <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_b', $fdLang)) ?></p>
-        <div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="<?= $h(vayuma_role_route($role, 'profile') ?? 'profile.php') ?>"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_cta', $fdLang)) ?> →</a></div>
+        <div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="<?= $h(vayuma_role_route($role, 'profile') ?? 'profile.php') ?>"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_cta', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></div>
       </section>
       <?php endif; ?>
 
@@ -681,7 +682,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <span class="comm-circle-meta"><span class="tnum"><?= (int)($circle['member_count'] ?? 0) ?></span> <?= $h(vayuma_fd_tr('fd_vc_members_label', $fdLang)) ?></span>
               </a>
               <?php if ($joined): ?>
-              <span class="comm-pill is-joined">✓ <?= $h(vayuma_fd_tr('fd_vc_joined', $fdLang)) ?></span>
+              <span class="comm-pill is-joined"><?= vayuma_svg_glyph('checkmark') ?> <?= $h(vayuma_fd_tr('fd_vc_joined', $fdLang)) ?></span>
               <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="leave"><input type="hidden" name="circle_id" value="<?= (int)$circle['id'] ?>"><button type="submit" class="va-btn va-btn--outline va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_leave', $fdLang)) ?></button></form>
               <?php else: ?>
               <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="join"><input type="hidden" name="circle_id" value="<?= (int)$circle['id'] ?>"><button type="submit" class="va-btn va-btn--primary va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_join', $fdLang)) ?></button></form>
@@ -716,7 +717,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 </span>
               </a>
               <?php if ($joinedDir): ?>
-              <span class="comm-pill is-joined">✓ <?= $h(vayuma_fd_tr('fd_vc_joined', $fdLang)) ?></span>
+              <span class="comm-pill is-joined"><?= vayuma_svg_glyph('checkmark') ?> <?= $h(vayuma_fd_tr('fd_vc_joined', $fdLang)) ?></span>
               <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="leave"><input type="hidden" name="circle_id" value="<?= (int)$circleDir['id'] ?>"><button type="submit" class="va-btn va-btn--outline va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_leave', $fdLang)) ?></button></form>
               <?php else: ?>
               <form method="post" action="farmer_community.php"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="join"><input type="hidden" name="circle_id" value="<?= (int)$circleDir['id'] ?>"><button type="submit" class="va-btn va-btn--primary va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_join', $fdLang)) ?></button></form>
@@ -765,7 +766,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
             </form>
             <?php else: ?>
             <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_b', $fdLang)) ?></p>
-            <div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="<?= $h(vayuma_role_route($role, 'profile') ?? 'profile.php') ?>"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_cta', $fdLang)) ?> →</a></div>
+            <div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="<?= $h(vayuma_role_route($role, 'profile') ?? 'profile.php') ?>"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_cta', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></div>
             <?php endif; ?>
           </details>
 
@@ -799,9 +800,9 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <section class="vy-bento-card comm-card vc-social-feed" id="vc-feed" aria-labelledby="vc-feed-title">
             <h2 class="vy-card-title" id="vc-feed-title"><?= $h(vayuma_fd_tr('fd_vc_feed_title', $fdLang)) ?><?= $requestedCircleId > 0 && $activeCircle ? ' · ' . $h($activeCircle['name']) : '' ?></h2>
             <nav class="vc-sort-tabs" aria-label="Feed sort">
-              <a class="vc-sort-tab<?= $feedSort === 'hot' ? ' is-active' : '' ?>" href="?sort=hot&amp;scope=<?= $h($feedScope) ?>">🔥 Hot</a>
-              <a class="vc-sort-tab<?= $feedSort === 'new' ? ' is-active' : '' ?>" href="?sort=new&amp;scope=<?= $h($feedScope) ?>">🆕 New</a>
-              <a class="vc-sort-tab<?= $feedSort === 'top' ? ' is-active' : '' ?>" href="?sort=top&amp;scope=<?= $h($feedScope) ?>">🏆 Top</a>
+              <a class="vc-sort-tab<?= $feedSort === 'hot' ? ' is-active' : '' ?>" href="?sort=hot&amp;scope=<?= $h($feedScope) ?>"><?= vayuma_svg_glyph('fire') ?> Hot</a>
+              <a class="vc-sort-tab<?= $feedSort === 'new' ? ' is-active' : '' ?>" href="?sort=new&amp;scope=<?= $h($feedScope) ?>"><?= vayuma_svg_glyph('spark') ?> New</a>
+              <a class="vc-sort-tab<?= $feedSort === 'top' ? ' is-active' : '' ?>" href="?sort=top&amp;scope=<?= $h($feedScope) ?>"><?= vayuma_svg_glyph('trophy') ?> Top</a>
             </nav>
             <div class="vc-role-chips" role="group" aria-label="<?= $h(vayuma_fd_tr('fd_vc_filter_role', $fdLang)) ?>">
               <?php $vcChipBase = ['scope' => $feedScope]; if ($feedCategory !== '') $vcChipBase['cat'] = $feedCategory; if ($feedSearch !== '') $vcChipBase['q'] = $feedSearch; if ($selectedCircleId > 0) $vcChipBase['circle'] = $selectedCircleId; ?>
@@ -878,7 +879,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <span class="comm-tag"><?= $h(vayuma_vc_category_label($post['category'] ?? null, $fdLang)) ?></span>
                 <?= vayuma_media_avatar_html((int)($post['user_id'] ?? 0), $post['author_avatar'] ?? null, $authorDisplay, $userId, 'vc-avatar vc-avatar--sm') ?>
                 <?= vayuma_vc_render_role_pill((string)($post['author_role'] ?? ''), $fdLang) ?>
-                <span><a href="profile.php?id=<?= $authorId ?>" data-vc-profile-trigger data-profile-name="<?= $h($authorDisplay) ?>" data-profile-role="<?= $h(vayuma_role_label((string)($post['author_role'] ?? ''), $fdLang)) ?>" data-profile-bio="<?= $h((string)($authorProfile['description'] ?? $authorProfile['service_focus'] ?? '')) ?>" data-profile-location="<?= $h((string)($authorProfile['member_county'] ?? $authorProfile['profile_county'] ?? '')) ?>" data-profile-posts="<?= (int)($authorProfile['posts_count'] ?? 0) ?>"><?= $h($authorDisplay) ?></a></span><?php $vcKarma = (int)($vcKarmaByUser[$authorId]['karma_points'] ?? 0); if ($vcKarma >= 50 || !empty($vcKarmaByUser[$authorId]['advisor_earned_at'])): ?><span class="vc-advisor" title="Community Advisor · <?= $vcKarma ?> karma">★ Community Advisor</span><?php endif; ?>
+                <span><a href="profile.php?id=<?= $authorId ?>" data-vc-profile-trigger data-profile-name="<?= $h($authorDisplay) ?>" data-profile-role="<?= $h(vayuma_role_label((string)($post['author_role'] ?? ''), $fdLang)) ?>" data-profile-bio="<?= $h((string)($authorProfile['description'] ?? $authorProfile['service_focus'] ?? '')) ?>" data-profile-location="<?= $h((string)($authorProfile['member_county'] ?? $authorProfile['profile_county'] ?? '')) ?>" data-profile-posts="<?= (int)($authorProfile['posts_count'] ?? 0) ?>"><?= $h($authorDisplay) ?></a></span><?php $vcKarma = (int)($vcKarmaByUser[$authorId]['karma_points'] ?? 0); if ($vcKarma >= 50 || !empty($vcKarmaByUser[$authorId]['advisor_earned_at'])): ?><span class="vc-advisor" title="Community Advisor · <?= $vcKarma ?> karma"><?= vayuma_svg_glyph('star') ?> Community Advisor</span><?php endif; ?>
                 <?php if ($vcSetupComplete && $userId > 0 && (int)($post['user_id'] ?? 0) !== $userId):
                   $postIsFollowing = in_array((int)$post['user_id'], $followingIds, true); ?>
                 <form method="post" action="farmer_community.php" data-field-action="community_follow" class="vc-post-follow"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="follow_toggle"><input type="hidden" name="target_user_id" value="<?= (int)$post['user_id'] ?>"><button type="submit" data-vc-follow-toggle aria-pressed="<?= $postIsFollowing ? 'true' : 'false' ?>" data-follow-alt="<?= $h($postIsFollowing ? vayuma_fd_tr('fd_vc_follow', $fdLang) : vayuma_fd_tr('fd_vc_unfollow', $fdLang)) ?>" class="va-btn <?= $postIsFollowing ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm"><?= $h($postIsFollowing ? vayuma_fd_tr('fd_vc_unfollow', $fdLang) : vayuma_fd_tr('fd_vc_follow', $fdLang)) ?></button></form>
@@ -902,9 +903,9 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <?php if (is_array($reactionsByPost) && $vcSetupComplete): ?>
               <div class="vc-post-reactions" aria-label="<?= $h(vayuma_fd_tr('fd_vc_reactions', $fdLang)) ?>">
                 <?php foreach ([
-                  'like' => ['icon' => '♥', 'label' => 'fd_vc_react_like'],
-                  'support' => ['icon' => '✳', 'label' => 'fd_vc_react_support'],
-                  'insightful' => ['icon' => '✦', 'label' => 'fd_vc_react_insightful'],
+                  'like' => ['icon' => 'heart', 'label' => 'fd_vc_react_like'],
+                  'support' => ['icon' => 'support', 'label' => 'fd_vc_react_support'],
+                  'insightful' => ['icon' => 'spark', 'label' => 'fd_vc_react_insightful'],
                 ] as $reactionType => $reactionDef):
                   $reaction = $reactionsByPost[$postId][$reactionType] ?? ['count' => 0, 'active' => false];
                 ?>
@@ -916,7 +917,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   <input type="hidden" name="reaction_type" value="<?= $h($reactionType) ?>">
                   <input type="hidden" name="active" value="<?= !empty($reaction['active']) ? '0' : '1' ?>">
                   <button type="submit" class="vc-reaction<?= !empty($reaction['active']) ? ' is-active' : '' ?>" aria-pressed="<?= !empty($reaction['active']) ? 'true' : 'false' ?>">
-                    <span class="vc-reaction__icon" aria-hidden="true"><?= $reactionDef['icon'] ?></span>
+                    <span class="vc-reaction__icon" aria-hidden="true"><?= vayuma_svg_glyph($reactionDef['icon']) ?></span>
                     <span><?= $h(vayuma_fd_tr($reactionDef['label'], $fdLang)) ?></span>
                     <span class="vc-reaction__count tnum" data-vc-reaction-count><?= (int)$reaction['count'] ?></span>
                   </button>
@@ -1063,7 +1064,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <?php elseif ($activeCircle): ?>
           <section class="vy-bento-card comm-card">
             <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_b', $fdLang)) ?></p>
-            <div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="<?= $h(vayuma_role_route($role, 'profile') ?? 'profile.php') ?>"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_cta', $fdLang)) ?> →</a></div>
+            <div class="vy-card-actions"><a class="va-btn va-btn--primary va-btn--sm" href="<?= $h(vayuma_role_route($role, 'profile') ?? 'profile.php') ?>"><?= $h(vayuma_fd_tr('fd_vc_setup_gate_cta', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></div>
           </section>
           <?php endif; ?>
         </div>
@@ -1159,7 +1160,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <p class="vc-side-card__eyebrow"><?= $h(vayuma_fd_tr('fd_vc_current_circle', $fdLang)) ?></p>
             <h2><?= $h((string)$activeCircle['name']) ?></h2>
             <p><?= $h((string)($activeCircle['county_name'] ?? '')) ?> <span aria-hidden="true">·</span> <?= (int)($activeCircle['member_count'] ?? 0) ?> <?= $h(vayuma_fd_tr('fd_vc_members_label', $fdLang)) ?></p>
-            <a href="farmer_community.php?circle=<?= $activeCircleId ?>" class="vc-side-link"><?= $h(vayuma_fd_tr('fd_vc_open_circle', $fdLang)) ?> →</a>
+            <a href="farmer_community.php?circle=<?= $activeCircleId ?>" class="vc-side-link"><?= $h(vayuma_fd_tr('fd_vc_open_circle', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
           </section>
           <?php endif; ?>
         </aside>
@@ -1177,7 +1178,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <p class="vc-profile-dialog__location" data-profile-location></p>
           <p class="vc-profile-dialog__bio" data-profile-bio></p>
           <p class="vc-profile-dialog__posts"><strong data-profile-posts>0</strong> <?= $h(vayuma_fd_tr('fd_vc_posts_label', $fdLang)) ?></p>
-          <a class="va-btn va-btn--primary" data-profile-full-link href="#"><?= $h(vayuma_fd_tr('fd_vc_view_full_profile', $fdLang)) ?> →</a>
+          <a class="va-btn va-btn--primary" data-profile-full-link href="#"><?= $h(vayuma_fd_tr('fd_vc_view_full_profile', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
         </div>
       </dialog>
       <footer class="vy-dash-footer" role="contentinfo">

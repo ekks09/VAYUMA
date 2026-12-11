@@ -286,3 +286,13 @@ html body .fd-overview-page .fd-zone-cash__cell,
 html body .fd-overview-page .dck-card > * { min-width: 0; }
 html body .fd-overview-page .fd-zone-cash__label,
 html body .fd-overview-page .dck-card__title { overflow-wrap: break-word; }
+
+/* ===== vy-svg-glyph-sizing: official sprite glyphs inside dashboard surfaces ===== */
+html body .fd-overview-page .va-icon {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  vertical-align: -0.14em;
+}
+html body .fd-ledger__go .va-icon { width: 14px; height: 14px; }
+html body .dck-ai__mark .va-icon { width: 100%; height: 100%; }

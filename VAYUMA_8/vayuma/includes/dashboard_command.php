@@ -1,6 +1,7 @@
 <?php
 /**
  * VAYUMA — Farmer command deck (dashboard v2).
+require_once __DIR__ . '/svg_glyphs.php';
  *
  * Crop-centric tiles with Quick-Start Playbooks, Smart Daily Digest, live
  * task feed with 24h Remind Me + Done (GPS + field photo capture), the
@@ -120,7 +121,7 @@ try {
               aria-selected="<?= ($dckSelectedCrop === $dckCrop['id'] && $dckSelectedCrop > 0) ? 'true' : 'false' ?>">
         <span class="dck-tile__name"><?= $dckH(ucfirst($dckCrop['name'])) ?></span>
         <span class="dck-tile__meta"><?= $dckCrop['area'] !== null ? $dckH(rtrim(rtrim(number_format($dckCrop['area'], 2, '.', ''), '0'), '.') . ' ' . $dckCrop['unit']) : $dckH(ucfirst($dckCrop['category'])) ?><?= $dckCrop['stage'] !== '' ? ' · ' . $dckH($dckCrop['stage']) : '' ?></span>
-        <span class="dck-tile__price tnum"><?= $dckPrice ? 'KES ' . $dckH((string)$dckPrice['avg_price']) . '/' . $dckH((string)($dckPrice['unit'] ?? 'kg')) . ' ↑' : $dckH($dckTr('No price yet', 'Bei bado')) ?></span>
+        <span class="dck-tile__price tnum"><?= $dckPrice ? 'KES ' . $dckH((string)$dckPrice['avg_price']) . '/' . $dckH((string)($dckPrice['unit'] ?? 'kg')) . ' ' . vayuma_svg_glyph('trend-up') : $dckH($dckTr('No price yet', 'Bei bado')) ?></span>
         <span class="dck-tile__row">
           <span class="dck-pill dck-pill--sell" data-dck-sell="<?= $dckH($dckCrop['name']) ?>"><?= $dckH($dckTr('Sell', 'Uza')) ?></span>
           <span class="dck-pill dck-pill--play"><?= $dckH($dckTr('Playbook', 'Mwongozo')) ?></span>
@@ -159,13 +160,13 @@ try {
     <ul class="dck-digest__list">
       <?php /* Next-Action Analyzer: deterministic interval rules over recent logs. */ ?>
       <?php try { require_once __DIR__ . '/agronomy_rules.php'; if (isset($conn, $userId)) { $dckNextActions = vayuma_agro_next_actions($conn, (int)$userId, 1); if (!empty($dckNextActions)) { $dckNa = $dckNextActions[0]; ?>
-      <li><strong><?= $dckH($dckTr('Next best action', 'Hatua inayofuata')) ?>:</strong> <?= $dckH((string)$dckNa['note']) ?> <a class="dck-link" href="calendar.php#fc-add-h"><?= $dckH($dckTr('Schedule it →', 'Panga →')) ?></a></li>
+      <li><strong><?= $dckH($dckTr('Next best action', 'Hatua inayofuata')) ?>:</strong> <?= $dckH((string)$dckNa['note']) ?> <a class="dck-link" href="calendar.php#fc-add-h"><?= $dckH($dckTr('Schedule it', 'Panga')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></li>
       <?php } } } catch (Throwable $dckNaErr) { error_log('VAYUMA next-action chip skipped.'); } ?>
       <li><?= $dckH($dckTr('Weather and spray-window checks run with your farm forecast.', 'Hali ya hewa na dirisha la dawa hukaguliwa na utabiri wa shamba lako.')) ?></li>
       <li><?= $dckH($dckTr('Pest risk advisories arrive here first, before they hit the feed.', 'Tahadhari za wadudu hufika hapa kwanza.')) ?></li>
       <li><?= $dckH($dckTr('Local price shifts for your crops are bundled once a day.', 'Mabadiliko ya bei ya mazao yako hukusanywa mara moja kwa siku.')) ?></li>
     </ul>
-    <a class="dck-link" href="market_connect.php"><?= $dckH($dckTr('View market prices →', 'Angalia bei za soko →')) ?></a>
+    <a class="dck-link" href="market_connect.php"><?= $dckH($dckTr('View market prices', 'Angalia bei za soko')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
   </section>
 
   <!-- ============================ 4. Next high-priority tasks -->
@@ -198,7 +199,7 @@ try {
   <!-- ============================ 5. AI pattern suggestion -->
   <?php if ($dckAiSuggestion !== null): ?>
     <section class="dck-card dck-ai" aria-live="polite">
-      <div class="dck-ai__mark" aria-hidden="true">✦</div>
+      <div class="dck-ai__mark" aria-hidden="true"><?= vayuma_svg_glyph('ai') ?></div>
       <div>
         <h2 class="dck-card__title"><?= $dckH($dckTr('VAYUMA suggests', 'VAYUMA inapendekeza')) ?></h2>
         <p class="dck-ai__line"><?= $dckH($dckAiSuggestion['title']) ?></p>
@@ -211,7 +212,7 @@ try {
   <div class="dck-export">
     <a class="dck-btn dck-btn--ghost" href="season_report.php?format=csv"><?= $dckH($dckTr('My Season Summary (CSV)', 'Muhtasari wa Msimu (CSV)')) ?></a>
     <a class="dck-btn dck-btn--ghost" href="season_report.php?format=print" target="_blank" rel="noopener"><?= $dckH($dckTr('My Season Summary (PDF)', 'Muhtasari wa Msimu (PDF)')) ?></a>
-    <a class="dck-link" href="crop_calendar.php"><?= $dckH($dckTr('View all farms & fields →', 'Angalia mashamba yote →')) ?></a>
+    <a class="dck-link" href="crop_calendar.php"><?= $dckH($dckTr('View all farms & fields', 'Angalia mashamba yote')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
   </div>
 </section>
 

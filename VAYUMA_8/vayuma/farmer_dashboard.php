@@ -25,6 +25,7 @@ require_once __DIR__ . '/lib/farmer_dashboard.php';
 require_once __DIR__ . '/lib/farmer_hub_intelligence.php';
 require_once __DIR__ . '/lib/notification_center.php';
 require_once __DIR__ . '/includes/dashboard_sync.php';
+require_once __DIR__ . '/includes/svg_glyphs.php';
 
 if (!isset($_SESSION["user_id"]) || $_SESSION["logged_in"] !== true) {
     header("Location: login.php");
@@ -921,7 +922,7 @@ unset($_SESSION['livestock_flash']);
               <span class="fd-farm-badge__mark" aria-hidden="true"><?= $fdZoneMoneyIcon('farm') ?></span>
               <span class="fd-farm-badge__name"><?= $h($selectedFarm ? (string)($selectedFarm['farm_name'] ?? '') : vayuma_fd_tr('fd_header_no_farm', $fdLang)) ?><?php if ($selectedFarm && !empty($selectedFarm['farm_size']) && is_numeric($selectedFarm['farm_size'])): ?> · <?= $h(rtrim(rtrim(number_format((float)$selectedFarm['farm_size'], 2, '.', ''), '0'), '.')) ?> <?= $h((string)($selectedFarm['farm_size_unit'] ?? 'ac')) ?><?php endif; ?></span>
               <?php if (is_array($selLoc ?? null)): $fdFarmLocationState = vayuma_fh_location_state($selLoc); ?>
-                <?php if (($fdFarmLocationState['status'] ?? '') === 'verified'): ?><span class="fd-farm-badge__verified">✓ <?= $h(vayuma_fd_tr('fd_farm_location_verified', $fdLang)) ?></span>
+                <?php if (($fdFarmLocationState['status'] ?? '') === 'verified'): ?><span class="fd-farm-badge__verified"><?= vayuma_svg_glyph('checkmark') ?> <?= $h(vayuma_fd_tr('fd_farm_location_verified', $fdLang)) ?></span>
                 <?php elseif (($fdFarmLocationState['status'] ?? '') === 'pending'): ?><span class="fd-farm-badge__verified is-pending">◷ <?= $h(vayuma_fd_tr('fd_farm_location_pending', $fdLang)) ?></span><?php endif; ?>
               <?php endif; ?>
             </p>
@@ -962,7 +963,7 @@ unset($_SESSION['livestock_flash']);
         <?php if ($fdLocMissing): ?>
           <a class="dck-alert" href="<?= $h($fdSetupLocationHref) ?>">
             <span><strong><?= $h(vayuma_fd_tr('fd_loc_missing', $fdLang)) ?></strong></span>
-            <span class="dck-alert__cta"><?= $h($fdLang === 'sw' ? 'Kamilisha usanidi →' : 'Complete setup →') ?></span>
+            <span class="dck-alert__cta"><?= $h($fdLang === 'sw' ? 'Kamilisha usanidi' : 'Complete setup') ?> <?= vayuma_svg_glyph('arrow-right') ?></span>
           </a>
         <?php endif; ?>
         <div class="fd-overview-hero__quick-actions dck-quick3" aria-label="<?= $h(vayuma_fd_tr('fd_header_quick_actions', $fdLang)) ?>">
@@ -975,7 +976,7 @@ unset($_SESSION['livestock_flash']);
           <?php endif; ?>
         </div>
         <div class="dck-hero-foot">
-          <a href="crop_calendar.php"><?= $h($fdLang === 'sw' ? 'Angalia mashamba yote →' : 'View all farms &amp; fields →') ?></a>
+          <a href="crop_calendar.php"><?= $h($fdLang === 'sw' ? 'Angalia mashamba yote' : 'View all farms &amp; fields') ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
           <a href="season_report.php?format=print" target="_blank" rel="noopener"><?= $h($fdLang === 'sw' ? 'Muhtasari wa Msimu (PDF/CSV)' : 'My Season Summary (PDF/CSV)') ?></a>
         </div>
         <?php if ($selectedFarm && function_exists('vayuma_fh_render_location_drawer')): ?>
@@ -1206,7 +1207,7 @@ unset($_SESSION['livestock_flash']);
                   ]) ?>
                 </div>
               <?php else: ?>
-                <p class="fd-plan-unavailable" role="status"><?= $h(vayuma_fd_tr('fd_plan_unavailable', $fdLang)) ?> <a href="calendar.php?view=month"><?= $h(vayuma_fd_tr('fd_calendar_full', $fdLang)) ?> →</a></p>
+                <p class="fd-plan-unavailable" role="status"><?= $h(vayuma_fd_tr('fd_plan_unavailable', $fdLang)) ?> <a href="calendar.php?view=month"><?= $h(vayuma_fd_tr('fd_calendar_full', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></p>
               <?php endif; ?>
             </section>
 

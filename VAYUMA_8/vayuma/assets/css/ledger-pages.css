@@ -72,3 +72,11 @@
 @media (max-width: 480px) {
   .fw-ledger-row { flex-wrap: wrap; }
 }
+
+/* Official sprite glyph sizing on the ledger pages. */
+html body .ch-page .va-icon {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  vertical-align: -0.14em;
+}

@@ -19,7 +19,8 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 
 ?>
 
-<!DOCTYPE html>
+<!DOCTYPE<?php require_once __DIR__ . '/includes/svg_glyphs.php'; ?>
+ html>
 <html lang="<?= vayuma_html_lang() ?>">
 
 <head>
@@ -176,7 +177,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                     </a>
                 </div>
                 <div class="login-trust">
-                    🔒 <?= htmlspecialchars(t('secure_account'), ENT_QUOTES, 'UTF-8') ?>
+                    <?= vayuma_svg_glyph('lock') ?> <?= htmlspecialchars(t('secure_account'), ENT_QUOTES, 'UTF-8') ?>
                 </div>
             </section>
         </div>

@@ -484,3 +484,11 @@ html body .ch-page > * { min-width: 0; }
 html body .va-stat-card,
 html body .va-card,
 html body .vy-bento-card { min-width: 0; overflow-wrap: break-word; }
+
+/* Official sprite glyph default sizing (contextual rules may refine). */
+html body .va-icon {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  vertical-align: -0.14em;
+}

@@ -60,6 +60,7 @@ if ($format === 'csv') {
 $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $completedTasks = count(array_filter($tasks, static fn($t) => !empty($t['is_completed'])));
 ?>
+<?php require_once __DIR__ . '/includes/svg_glyphs.php'; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -106,7 +107,7 @@ $completedTasks = count(array_filter($tasks, static fn($t) => !empty($t['is_comp
         <td><?= $h($a['activity_type'] ?? '') ?></td>
         <td><?= $h($a['crop_name'] ?? '—') ?></td>
         <td><?= $h($a['description'] ?? '') ?></td>
-        <td><?= ($a['gps_lat'] !== null) ? '✓' : '—' ?></td>
+        <td><?= ($a['gps_lat'] !== null) ? vayuma_svg_glyph('checkmark') : '—' ?></td>
       </tr>
     <?php endforeach; ?>
     <?php if (!$activities): ?><tr><td colspan="5">No activities logged yet — they appear here automatically.</td></tr><?php endif; ?>
