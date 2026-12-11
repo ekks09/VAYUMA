@@ -41,7 +41,7 @@ function farm_setup_fail(string $step, array $errors, array $old, int $farmId = 
     exit;
 }
 
-function farm_setup_progress_upsert(mysqli $conn, int $userId, array $fields): void {
+function farm_setup_progress_upsert($conn, int $userId, array $fields): void {
     $stmt = $conn->prepare(
         'INSERT INTO farmer_onboarding_progress (user_id, current_step, identity_done, location_done, baseline_done, review_done, active_farm_id, agronomic_consent_at)
          VALUES (?, ?, 0, 0, 0, 0, NULL, NULL)
@@ -76,7 +76,7 @@ function farm_setup_progress_upsert(mysqli $conn, int $userId, array $fields): v
 }
 
 /** Fetch a farm only if it belongs to the signed-in farmer. */
-function farm_setup_owned_farm(mysqli $conn, int $farmId, int $userId): ?array {
+function farm_setup_owned_farm($conn, int $farmId, int $userId): ?array {
     if ($farmId < 1) return null;
     $stmt = $conn->prepare('SELECT id, farm_name, farm_size, farm_size_unit, land_tenure FROM farms WHERE id=? AND user_id=? AND status="active" LIMIT 1');
     if (!$stmt) throw new RuntimeException('Farm lookup unavailable');

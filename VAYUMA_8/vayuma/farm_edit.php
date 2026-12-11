@@ -115,7 +115,7 @@ $countiesStatic = vayuma_kenya_counties_static();
             </div>
 
             <h2 id="location" class="fs-section-title" style="margin-top:22px;">Location</h2>
-            <p class="fs-note">Farm setup is complete when you pin the farm GPS and choose county, sub-county and ward from the official list, or when a ward extension officer confirms your farm details. A saved GPS pin can provide local weather while setup is pending.</p>
+            <p class="fs-note">Farm setup is complete when you pin the farm GPS and choose county, sub-county and ward from the official list, or when a ward extension officer verifies your title, lease or co-operative ID and confirms your farm details. A saved GPS pin can provide local weather while setup is pending.</p>
             <input type="hidden" name="location_mode" id="location_mode" value="<?= htmlspecialchars($val('location_mode', ($loc['location_source'] ?? 'catalogue') === 'manual' ? 'manual' : 'catalogue'), ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="location_method" id="location_method" value="<?= htmlspecialchars($val('location_method', 'gps'), ENT_QUOTES, 'UTF-8') ?>">
             <script id="locPrefill" type="application/json"><?= json_encode(['c' => (int)($loc['county_id'] ?? 0), 's' => (int)($loc['sub_county_id'] ?? 0), 'w' => (int)($loc['ward_id'] ?? 0)], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>

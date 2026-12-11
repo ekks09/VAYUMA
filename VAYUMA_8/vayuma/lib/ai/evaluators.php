@@ -33,7 +33,7 @@ function vayuma_ai_recommendation_upsert(
     string $suggestedAction,
     string $dedupeKey,
     string $priority = 'normal',
-    int $cropId = null,
+    ?int $cropId = null,
     ?string $expiresAt = null
 ): bool {
     try {

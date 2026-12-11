@@ -152,7 +152,7 @@ if (!function_exists('vayuma_schema_columns')) {
      *
      * @return array<string,list<string>>
      */
-    function vayuma_schema_missing(mysqli $conn): array
+    function vayuma_schema_missing($conn): array
     {
         $missing = [];
         foreach (vayuma_schema_requirements() as $file => $req) {

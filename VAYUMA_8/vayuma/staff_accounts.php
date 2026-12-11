@@ -46,7 +46,7 @@ $flash = static function (string $message, string $to): void {
 };
 
 /** Load one account row for admin actions (FOR UPDATE inside a transaction). */
-$loadTarget = static function (mysqli $conn, int $id, bool $lock = false): ?array {
+$loadTarget = static function ($conn, int $id, bool $lock = false): ?array {
     $stmt = $conn->prepare('SELECT id, full_name, phone, email, role, password FROM users WHERE id=? LIMIT 1' . ($lock ? ' FOR UPDATE' : ''));
     if (!$stmt) throw new RuntimeException('Account unavailable');
     $stmt->bind_param('i', $id); $stmt->execute();

@@ -4,7 +4,7 @@
  * Call after profile data has passed validation:
  * vayuma_save_registered_location($conn, $userId, $_POST);
  */
-function vayuma_save_registered_location(mysqli $conn, int $userId, array $input): void {
+function vayuma_save_registered_location($conn, int $userId, array $input): void {
     $countyId = (int)($input['county_id'] ?? 0);
     $subCountyId = (int)($input['sub_county_id'] ?? 0);
     $wardId = (int)($input['ward_id'] ?? 0);

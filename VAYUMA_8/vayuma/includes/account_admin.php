@@ -128,7 +128,7 @@ function vayuma_staff_admin_active(int $userId): bool {
  * Fails closed (throws) when storage is unavailable.
  * Returns 'ok' | 'invalid' | 'limited'.
  */
-function vayuma_staff_admin_unlock_attempt(mysqli $conn, int $userId, string $supplied): string {
+function vayuma_staff_admin_unlock_attempt($conn, int $userId, string $supplied): string {
     if (vayuma_staff_admin_key_state() !== 'ok') throw new RuntimeException('Admin unlock unavailable');
     $expected = (string)getenv('VAYUMA_STAFF_ADMIN_KEY');
     if (!$conn->begin_transaction()) throw new RuntimeException('Admin unlock unavailable');
@@ -170,7 +170,7 @@ function vayuma_staff_admin_unlock_attempt(mysqli $conn, int $userId, string $su
  * ------------------------------------------------------------------- */
 
 /** Throws when the audit cannot be written, so the caller rolls back. */
-function vayuma_account_audit(mysqli $conn, int $actorId, int $targetId, string $action, string $detail = ''): void {
+function vayuma_account_audit($conn, int $actorId, int $targetId, string $action, string $detail = ''): void {
     $detail = mb_substr($detail, 0, 500);
     $stmt = $conn->prepare('INSERT INTO account_admin_audit (actor_user_id, target_user_id, action, detail) VALUES (?,?,?,?)');
     if (!$stmt) throw new RuntimeException('Audit unavailable');
@@ -180,7 +180,7 @@ function vayuma_account_audit(mysqli $conn, int $actorId, int $targetId, string 
 }
 
 /** Upsert one or more user_account_flags columns. */
-function vayuma_account_set_flags(mysqli $conn, int $targetId, int $actorId, array $fields): void {
+function vayuma_account_set_flags($conn, int $targetId, int $actorId, array $fields): void {
     $allowed = ['is_test' => 'i', 'admin_note' => 's', 'deactivated_reason' => 's'];
     $cols = []; $types = 'ii'; $values = [$targetId, $actorId];
     foreach ($fields as $col => $value) {
@@ -200,7 +200,7 @@ function vayuma_account_set_flags(mysqli $conn, int $targetId, int $actorId, arr
 }
 
 /** True when the admin tables from the migration exist. */
-function vayuma_account_admin_schema_ready(mysqli $conn): bool {
+function vayuma_account_admin_schema_ready($conn): bool {
     try {
         foreach (['account_admin_audit', 'user_account_flags', 'staff_admin_unlock_limits'] as $table) {
             $res = $conn->query('SELECT 1 FROM ' . $table . ' LIMIT 1');
@@ -221,7 +221,7 @@ function vayuma_account_missing_table_error(Throwable $e): bool {
 }
 
 /** Count rows; a missing table/column counts as zero. */
-function vayuma_account_count(mysqli $conn, string $sql, int $userId, int $binds = 1): int {
+function vayuma_account_count($conn, string $sql, int $userId, int $binds = 1): int {
     try {
         $stmt = $conn->prepare($sql);
         if (!$stmt) return 0;
@@ -241,7 +241,7 @@ function vayuma_account_count(mysqli $conn, string $sql, int $userId, int $binds
  * Reasons that block deletion: money, orders or staff work that must be kept.
  * @return list<string>
  */
-function vayuma_account_delete_blockers(mysqli $conn, int $userId): array {
+function vayuma_account_delete_blockers($conn, int $userId): array {
     $checks = [
         'payments' => ['SELECT COUNT(*) FROM payments WHERE seller_id=?', 1],
         'subscription payments' => ['SELECT COUNT(*) FROM subscription_payments WHERE user_id=?', 1],
@@ -258,7 +258,7 @@ function vayuma_account_delete_blockers(mysqli $conn, int $userId): array {
 }
 
 /** Run one cleanup DELETE; a missing table/column is skipped, other errors abort. */
-function vayuma_account_delete_rows(mysqli $conn, string $sql, int $userId): void {
+function vayuma_account_delete_rows($conn, string $sql, int $userId): void {
     try {
         $stmt = $conn->prepare($sql);
         if (!$stmt) return;
@@ -277,7 +277,7 @@ function vayuma_account_delete_rows(mysqli $conn, string $sql, int $userId): voi
  * $deleteRecord: also remove the staff onboarding record the account claimed
  * (otherwise it is unlinked and becomes claimable again).
  */
-function vayuma_account_delete_user(mysqli $conn, int $userId, bool $deleteRecord): void {
+function vayuma_account_delete_user($conn, int $userId, bool $deleteRecord): void {
     $farmScoped = ['farm_crops', 'farm_locations', 'farm_schedule_generations', 'farm_activities', 'farm_calendar_activities',
         'farm_recommendations', 'farm_daily_plan_items', 'farm_daily_plans', 'farm_objectives', 'farm_notifications',
         'ai_notification_triggers', 'ai_suggestions_log', 'farmer_ai_preferences'];

@@ -11,7 +11,7 @@
 
 require_once __DIR__ . '/../lib/subscription_lib.php';
 
-function vayuma_activation_steps(mysqli $conn, int $userId, string $role): ?array
+function vayuma_activation_steps($conn, int $userId, string $role): ?array
 {
     if ($userId < 1) {
         return null;
@@ -123,7 +123,7 @@ function vayuma_activation_checklist_render(array $steps): string
     return implode("\n", $ob);
 }
 
-function vayuma_buyer_activation_steps(mysqli $conn, int $userId): ?array
+function vayuma_buyer_activation_steps($conn, int $userId): ?array
 {
     try {
         // 1. One-time free access claimed (paid buyer/consumer plans)?

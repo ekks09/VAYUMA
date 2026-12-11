@@ -129,7 +129,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=1">
       <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
-      <link rel="stylesheet" href="assets/css/notification-center.css?v=3">
+      <link rel="stylesheet" href="assets/css/notification-center.css?v=4">
 
       <nav class="fw-subnav" aria-label="<?= h(vayuma_nc_tr('nc_sections_aria')) ?>">
         <?php foreach ($navLinks as $label => $href): ?>

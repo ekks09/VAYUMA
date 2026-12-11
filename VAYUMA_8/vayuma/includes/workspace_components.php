@@ -135,7 +135,7 @@ if (!function_exists('vayuma_farmer_marketplace_summary')) {
      * '—' and keep the section usable.
      * @return array{listings:?int,requests:?int}
      */
-    function vayuma_farmer_marketplace_summary(mysqli $conn, int $userId): array
+    function vayuma_farmer_marketplace_summary($conn, int $userId): array
     {
         $out = ['listings' => null, 'requests' => null];
         try {
@@ -270,7 +270,7 @@ if (!function_exists('vayuma_transport_summary')) {
      * query: open jobs are unassigned or assigned to this provider.
      * @return array{open:?int,active:?int}
      */
-    function vayuma_transport_summary(mysqli $conn, int $userId): array
+    function vayuma_transport_summary($conn, int $userId): array
     {
         $out = ['open' => null, 'active' => null];
         try {
@@ -307,7 +307,7 @@ if (!function_exists('vayuma_buyer_summary')) {
      * pending orders awaiting seller response and accepted orders in delivery.
      * @return array{pending:?int,deliveries:?int}
      */
-    function vayuma_buyer_summary(mysqli $conn, int $userId): array
+    function vayuma_buyer_summary($conn, int $userId): array
     {
         $out = ['pending' => null, 'deliveries' => null];
         try {

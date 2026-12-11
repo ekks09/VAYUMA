@@ -71,7 +71,7 @@ require __DIR__ . '/includes/dashboard_generic_sidebar.php'; ?><main class="shel
 <?php require_once __DIR__ . '/includes/components/ui_kit.php';
 // Next step from the counts above (no extra queries; lib/next_steps.php).
 require_once __DIR__ . '/lib/next_steps.php';
-echo vayuma_ns_render(vayuma_ns_from_signals($expected_role, ['offer_requests' => $counts['requests'], 'offers' => $counts['offers']]));
+echo vayuma_ns_render(vayuma_ns_from_signals($conn, $expected_role, ['offer_requests' => $counts['requests'], 'offers' => $counts['offers']]));
 echo vayuma_stat_grid([
     ['label' => 'Your offers (all statuses)', 'value' => $counts['offers'], 'value_aria' => $counts['offers'] === null ? 'Unavailable' : '', 'href' => 'stakeholder_offers.php?view=manage', 'icon' => 'checkmark'],
     ['label' => 'Pending incoming requests', 'value' => $counts['requests'], 'value_aria' => $counts['requests'] === null ? 'Unavailable' : '', 'href' => 'stakeholder_requests.php', 'icon' => 'orders', 'tone' => (int)($counts['requests'] ?? 0) > 0 ? 'warn' : ''],

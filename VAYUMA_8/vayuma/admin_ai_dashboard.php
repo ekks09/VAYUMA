@@ -18,7 +18,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true |
     die('VAYUMA admin access is not enabled for this account. Set VAYUMA_ADMIN_USER_IDS in your server environment for the designated administrator.');
 }
 
-function vayuma_ai_metric(mysqli $conn, string $sql, array $params = [], string $types = '')
+function vayuma_ai_metric($conn, string $sql, array $params = [], string $types = '')
 {
     try {
         if ($params === []) {
@@ -39,7 +39,7 @@ function vayuma_ai_metric(mysqli $conn, string $sql, array $params = [], string 
     }
 }
 
-function vayuma_ai_metric_rows(mysqli $conn, string $sql)
+function vayuma_ai_metric_rows($conn, string $sql)
 {
     try {
         $result = $conn->query($sql);
@@ -92,7 +92,7 @@ $feedbackAgg = vayuma_ai_metric($conn, "SELECT SUM(helpful = 1) AS helpful, SUM(
 // ---- Operational intelligence (Milestone 7.5; aggregate only) -------------
 // Trends are shown ONLY where the previous period has enough rows — early
 // datasets are sparse and a made-up direction would be worse than none.
-function vayuma_ai_admin_trend(mysqli $conn, string $sqlCurrent, string $sqlPrevious, int $minPrevious = 5): array
+function vayuma_ai_admin_trend($conn, string $sqlCurrent, string $sqlPrevious, int $minPrevious = 5): array
 {
     $cur = vayuma_ai_metric($conn, $sqlCurrent);
     $prev = vayuma_ai_metric($conn, $sqlPrevious);

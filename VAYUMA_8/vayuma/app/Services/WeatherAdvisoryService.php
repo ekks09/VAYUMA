@@ -22,9 +22,9 @@ use Throwable;
  */
 final class WeatherAdvisoryService
 {
-    private ?mysqli $conn;
+    private $conn;
 
-    public function __construct(?mysqli $conn = null)
+    public function __construct($conn = null)
     {
         $this->conn = $conn;
     }

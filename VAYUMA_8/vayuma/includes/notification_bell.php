@@ -40,7 +40,7 @@ $vyNcH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
   <span class="vy-bell__badge" data-vy-bell-badge<?= $vyNcTotal > 0 ? '' : ' hidden' ?>><?= $vyNcTotal > 9 ? '9+' : (int)$vyNcTotal ?></span>
 </a>
 <?php if (!defined('VAYUMA_NC_ASSETS')): define('VAYUMA_NC_ASSETS', true); ?>
-<link rel="stylesheet" href="assets/css/notification-center.css?v=5">
+<link rel="stylesheet" href="assets/css/notification-center.css?v=4">
 <script type="application/json" id="vyNcConfig"><?= json_encode([
     'endpoint' => 'api/notification_center.php',
     'centre' => 'notifications.php',
@@ -69,5 +69,5 @@ $vyNcH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         'open' => vayuma_nc_tr('nc_open'),
     ],
 ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
-<script src="assets/js/notification-center.js?v=5" defer></script>
+<script src="assets/js/notification-center.js?v=4" defer></script>
 <?php endif; ?>

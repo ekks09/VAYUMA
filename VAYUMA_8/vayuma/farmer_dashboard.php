@@ -100,7 +100,7 @@ $hideSidebarSubscriptionBtn = true;
 $farms = vayuma_farmer_farms($conn, $userId);
 $dbFailed = $farms === null;
 $farms = $farms ?? [];
-$ownedIds = array_map(static fn($f) => (int)$f['id'], $farms);
+$ownedIds = array_map(static fn($f) => (int)($f['id'] ?? 0), $farms);
 
 $farmId = (int)($_GET['farm_id'] ?? 0);
 if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = (int)($_SESSION['fw_farm_id'] ?? 0);
@@ -1161,7 +1161,7 @@ unset($_SESSION['livestock_flash']);
               <strong><?= $h($fdZoneWx === null ? vayuma_fd_tr('fd_weather_unavailable_body', $fdLang) : ($fdZoneVerdict !== '' ? $fdZoneVerdict : '—')) ?></strong>
               <?php if ($fdZoneUpdated !== ''): ?><span class="fd-zone-wx__meta"><?= $h($fdZoneUpdated) ?></span><?php endif; ?>
               <?php if ($fdZoneWx === null): ?>
-                <a class="fd-zone-wx__action" href="<?= $farmId < 1 ? 'farm_setup.php?step=identity&start=1' : ((($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'farm_edit.php?id=' . (int)$farmId : 'farmer_dashboard.php?farm_id=' . (int)$farmId) ?>"><?= $h(vayuma_fd_tr($farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'fd_zone_wx_setup' : 'fd_zone_wx_retry', $fdLang)) ?></a>
+                <a class="fd-zone-wx__action" href="<?= $farmId < 1 ? 'farm_setup.php?step=identity&start=1' : ((($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'farm_setup.php?step=location' : 'farmer_dashboard.php?farm_id=' . (int)$farmId) ?>"><?= $h(vayuma_fd_tr($farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'fd_zone_wx_setup' : 'fd_zone_wx_retry', $fdLang)) ?></a>
               <?php endif; ?>
             </div>
             <?php if ($fdZoneOutlook): ?>
@@ -1440,16 +1440,26 @@ unset($_SESSION['livestock_flash']);
           try {
               require_once __DIR__ . '/includes/quick_drawers.php';
               $fdProduceCats = [];
+              $fdPcUnavailable = false;
               try {
                   $fdPcStmt = $conn->prepare('SELECT id, name FROM produce_categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC LIMIT 60');
                   if ($fdPcStmt) {
-                      $fdPcStmt->execute();
-                      $fdPcRes = $fdPcStmt->get_result();
-                      while ($fdPcRow = $fdPcRes->fetch_assoc()) $fdProduceCats[] = $fdPcRow;
+                      if ($fdPcStmt->execute()) {
+                          $fdPcRes = $fdPcStmt->get_result();
+                          while ($fdPcRes && ($fdPcRow = $fdPcRes->fetch_assoc())) $fdProduceCats[] = $fdPcRow;
+                      } else {
+                          $fdPcUnavailable = true;
+                      }
                       $fdPcStmt->close();
+                  } else {
+                      $fdPcUnavailable = true;
                   }
               } catch (Throwable $e) {
+                  $fdPcUnavailable = true;
                   error_log('VAYUMA drawer categories skipped: ' . get_class($e));
+              }
+              if ($fdPcUnavailable) {
+                  echo '<p class="fw-errorbox" role="status">' . $h(vayuma_fd_tr('fd_mk_unavailable', $fdLang)) . '</p>';
               }
               echo vayuma_quick_drawers_render([
                   'farm_id' => $farmId,
