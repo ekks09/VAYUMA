@@ -149,11 +149,11 @@ body{background:#F4F8F6;font-family:'Inter',-apple-system,BlinkMacSystemFont,"Se
    chips carry stronger text/border contrast against their card. */
 body:has(.onboard) .va-language-selector {
   width: fit-content; margin: 10px auto; padding: 6px 10px; gap: 6px;
-  background: #e3eee8; border: 1px solid #DCEAE3; border-radius: 12px;
+  background: #0c251a; border: 1px solid #205732; border-radius: 12px;
 }
-body:has(.onboard) .va-language-selector span { color: #2c4b39; }
-body:has(.onboard) .va-language-selector a { background: #fff; border-color: #cfe3d6; color: #2c4b39; }
-body:has(.onboard) .va-language-selector a.active { background: #0b3b24; border-color: #0b3b24; color: #fff; }
+body:has(.onboard) .va-language-selector span { color: #b9d6c4; }
+body:has(.onboard) .va-language-selector a { background: #123527; border-color: #2f6b48; color: #dcefe3; }
+body:has(.onboard) .va-language-selector a.active { background: #205732; border-color: #3ca25d; color: #fff; }
 .onboard-identity { color: #1d3a2a; }
 .onboard-identity strong { color: #08281a; }
 .onboard-identity__who, .onboard-identity__ward {

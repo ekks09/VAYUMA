@@ -111,10 +111,11 @@ test('community feed keeps one topic toolbar and card polish', () => {
   const fc = read('farmer_community.php');
   assert.equal(count(fc, 'class="vc-forums"'), 1, 'exactly one sub-forum toolbar');
   assert.ok(fc.includes('vc-sort-tabs'), 'sort tabs kept');
-  assert.ok(fc.includes('comm_action" value="vote"'), 'voting kept');
+  // 2026-12-10 user override: the vote form renders from lib/community_reddit.php.
+  assert.ok(read('lib/community_reddit.php').includes('comm_action\" value=\"vote\"'), 'voting kept');
   const css = read('assets/css/community-feed.css');
   assert.ok(css.includes('.vc-forums__tab'), 'topic tab styles');
-  assert.ok(css.includes('.vc-feed-grid .comm-post'), 'post card polish');
+  assert.ok(css.includes('.vc-post {'), 'post card polish');
   const store = read('assets/css/community-social.css');
   assert.ok(store.includes('comm-circle__emblem'), 'social store emblems pinned');
 });

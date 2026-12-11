@@ -48,27 +48,21 @@ test('floating AI shield collapses over focused fields and open modals on mobile
   assert.ok(js.includes("window.innerWidth < 768"), 'mobile-only suppression');
 });
 
-test('community hub: Create Post trigger, circle directory, create-circle persistence', () => {
+test('community hub: quick composer and the Reddit feed (2026-12-10 user override)', () => {
+  // Circle directory, join/leave and create-circle persistence were removed
+  // by the user's feed rebuild order; lib/lang helpers stay for other pages.
   const page = read('farmer_community.php');
-  assert.ok(page.includes('fd_vc_create_post'), 'create post copy key');
   assert.ok(page.includes('id="vc-composer"'), 'composer anchored');
-  assert.ok(page.includes('data-open-circle-form'), 'hub buttons');
-  assert.ok(page.includes('id="vc-circles"'), 'directory section');
-  assert.ok(page.includes('vayuma_vc_all_circles($conn, $userId)'), 'directory data');
-  assert.ok(page.includes('value="join"') && page.includes('value="leave"'), 'one-tap join/leave');
-  assert.ok(page.includes('id="vc-create-circle"'), 'create circle panel');
-  assert.ok(page.includes('name="comm_action" value="create_circle"'), 'create form action');
-  assert.ok(page.includes("$action === 'create_circle'"), 'server handler');
-  assert.ok(page.includes('if (!$vcSetupComplete) { $commFlash(\'setup\'); }'), 'setup gate on create');
+  assert.ok(page.includes('Ask farmers or share a field photo...'), 'quick composer trigger');
+  assert.ok(page.includes('id="vc-feed"'), 'feed container');
+  assert.ok(page.includes('data-vc-composer-open'), 'composer opens');
+  assert.doesNotMatch(page, /data-open-circle-form|vc-circles|create_circle/, 'circle hub removed');
   const lib = read('lib/value_chain_community.php');
-  assert.ok(lib.includes('function vayuma_vc_all_circles'), 'lib directory fn');
-  assert.ok(lib.includes('function vayuma_vc_create_circle'), 'lib create fn');
-  assert.ok(lib.includes("INSERT IGNORE INTO farmer_circle_members (circle_id, user_id) VALUES (?,?)"), 'creator auto-joins');
-  assert.ok(fs.existsSync(path.join(root, 'database/migrations/2026_12_circle_descriptions.sql')), 'description migration');
+  assert.ok(lib.includes('function vayuma_vc_all_circles'), 'lib directory fn kept for admin');
+  assert.ok(lib.includes('function vayuma_vc_create_circle'), 'lib create fn kept for admin');
   const lang = read('includes/lang_dashboard.php');
   assert.ok(lang.includes("'fd_vc_create_post' => 'Create Post'"), 'EN create post');
   assert.ok(lang.includes("'fd_vc_create_post' => 'Tunga Chapisho'"), 'SW create post');
-  assert.ok(lang.includes("'fd_vc_browse_circles' => 'Vinjari / Jiunge na Vikundi'"), 'SW browse circles');
 });
 
 test('enterprise cards: stage pill, one-tap advance, ••• menu, onboarding', () => {

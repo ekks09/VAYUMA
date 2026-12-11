@@ -12,50 +12,44 @@ const root = path.join(__dirname, '..', 'vayuma');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const count = (s, needle) => s.split(needle).length - 1;
 
-test('§1.2/§2 community cards are visually distinct: squircle emblems, focus/mode/host pills', () => {
+test('§1.2 community cards: flat Reddit-style feed cards (2026-12-10 user override)', () => {
+  // Circle cards, squircle emblems and host pills were dropped with the old
+  // community UI; the page now renders the specified feed cards.
   const page = read('farmer_community.php');
-  const css = read('assets/css/community-media.css');
-  assert.ok(count(page, 'comm-circle__emblem') >= 3, 'emblem in my/county/directory cards');
-  assert.ok(count(page, 'comm-pill') >= 4, 'tag pills rendered');
-  assert.match(css, /\.comm-circle__emblem \{[^}]*border-radius:\s*14px/, 'squircle emblem (14px), never circular');
-  assert.match(css, /\.comm-circle__emblem \{[^}]*width:\s*44px/, '44px emblem tap-safe');
-  assert.ok(page.includes('fd_vc_host'), 'host tag rendered');
-  assert.ok(page.includes('fd_vc_last_activity'), 'activity status rendered');
-  assert.ok(page.includes('fd_vc_joined'), 'Joined state rendered');
-  // Member counts are tabular numbers, never swapped with followers.
-  assert.ok(page.includes('fd_vc_members_label'), 'members label used for circles');
+  const lib = read('lib/community_reddit.php');
+  const css = read('assets/css/community-feed.css');
+  assert.ok(lib.includes('vc-post__topic'), 'topic badge');
+  assert.ok(lib.includes('vc-post__author'), '@author in metadata');
+  assert.ok(lib.includes('vc-post__meta'), 'metadata row');
+  assert.ok(css.includes('.vc-post {'), 'flat feed card');
+  assert.ok(css.includes('gap: 8px'), '8px feed gaps');
+  assert.doesNotMatch(page, /comm-circle__emblem|fd_vc_host|fd_vc_joined/, 'circle cards removed');
 });
 
-test('§2 create flow persists name/description/focus/county-or-nationwide/membership rule', () => {
+test('§2 post flow persists topic/title/body/image into community_posts (2026-12-10 user override)', () => {
+  // Circle creation (name/county/focus/scope/mode) is gone; posts persist to
+  // the specified community_posts table with a nullable title and one photo.
   const page = read('farmer_community.php');
-  const lib = read('lib/value_chain_community.php');
-  for (const field of ['circle_name', 'circle_county', 'circle_focus', 'circle_description', 'circle_scope', 'circle_mode']) {
-    assert.ok(page.includes(`name="${field}"`), `form field ${field}`);
-    assert.ok(page.includes(`$_POST['${field}']`), `handler reads ${field}`);
+  const lib = read('lib/community_reddit.php');
+  for (const field of ['sub_topic', 'title', 'body', 'photo']) {
+    assert.ok(page.includes(`name="${field}"`) || page.includes(`\$_FILES['${field}']`) || page.includes(`\$_POST['${field}']`), `field ${field}`);
   }
-  assert.ok(page.includes("vayuma_vc_create_circle($conn, $userId, $cName, $cCounty, $cFocusKey, $focusMap[$cFocusKey], $cDesc, $cMode)"),
-    'handler passes membership mode to persistence');
-  assert.ok(lib.includes("string $membershipMode = 'open'"), 'lib accepts mode (back-compatible)');
-  assert.ok(lib.includes('membership_mode'), 'lib writes membership_mode when column exists');
-  assert.ok(lib.includes('created_by'), 'lib records the creator');
-  assert.ok(lib.includes("INSERT IGNORE INTO farmer_circle_members"), 'creator added as member');
-  assert.ok(lib.includes('vayuma_vc_circle_membership_columns'), 'columns feature-detected');
-  const migration = read('database/migrations/2026_12_circle_membership.sql');
-  assert.match(migration, /membership_mode/, 'migration adds membership_mode');
-  assert.match(migration, /created_by/, 'migration adds created_by');
-  assert.match(migration, /information_schema\.COLUMNS/, 'migration is guarded/idempotent');
-  assert.ok(lib.includes('creator_name'), 'directory SELECTs host name when available');
+  assert.ok(lib.includes('INSERT INTO community_posts (user_id, sub_topic, title, body, image_url)'), 'spec columns');
+  assert.ok(lib.includes('vayuma_cr_insert_comment('), 'comment write');
+  assert.ok(lib.includes('parent_comment_id'), 'nested reply support');
+  const migration = read('database/migrations/2026_12_community_reddit_feed.sql');
+  assert.ok(migration.includes('CREATE TABLE IF NOT EXISTS community_posts'), 'posts table');
+  assert.ok(migration.includes('UNIQUE KEY uniq_community_vote (user_id, post_id)'), 'one vote per member');
+  assert.ok(migration.includes('DROP TABLE IF EXISTS farmer_circles'), 'legacy circles dropped');
+  assert.doesNotMatch(page, /circle_name|circle_county|circle_focus/, 'circle form gone');
 });
 
-test('§1.1/§3 follow graph: member cards, profile counts, post headers, idempotent API', () => {
-  const page = read('farmer_community.php');
+test('§1.1/§3 follow graph: profile counts and idempotent API (community header follow removed)', () => {
+  // 2026-12-10 user override: post-header follow toggles left with the old
+  // widgets; the follow graph itself stays for profile.php.
   const lib = read('lib/value_chain_community.php');
   const fieldActions = read('assets/js/field-actions.js');
   const profile = read('profile.php');
-  // Post author header follow toggle (same pattern as member cards).
-  assert.ok(page.includes('vc-post-follow'), 'post header follow form present');
-  assert.ok(count(page, 'data-field-action="community_follow"') >= 1, 'post header uses the follow API pattern');
-  assert.ok(page.includes('value="follow_toggle"'), 'post header posts follow_toggle');
   // Counts can never go negative: they are COUNT(*) over the connection table.
   assert.ok(lib.includes('COUNT(*) AS n FROM community_connections'), 'follower counts are COUNT(*) (floor 0)');
   assert.ok(lib.includes('INSERT IGNORE INTO community_connections') || lib.includes('INSERT IGNORE INTO'), 'follow insert is idempotent');
@@ -165,5 +159,6 @@ test('Preservation: owner management + filters + order flow untouched', () => {
   assert.ok(market.includes('name="search"') && market.includes('name="category_id"'), 'search + category filters intact');
   const comm = read('farmer_community.php');
   assert.ok(comm.includes('id="vc-composer"'), 'composer intact');
-  assert.ok(comm.includes('id="vc-create-circle"'), 'create community section intact');
+  // 2026-12-10 user override: circle creation was removed with the old UI.
+  assert.doesNotMatch(comm, /id="vc-create-circle"/, 'create circle section removed');
 });

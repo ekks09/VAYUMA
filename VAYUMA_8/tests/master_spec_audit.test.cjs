@@ -137,20 +137,25 @@ test('offline field-action endpoint covers stage, livestock, follow, comment, in
   assert.ok(read('lib/value_chain_community.php').includes('data-field-action="community_follow"'), 'follow form');
   assert.ok(read('lib/value_chain_community.php').includes('data-vc-follow-toggle'), 'follow flip');
   const page = read('farmer_community.php');
-  assert.ok(page.includes('data-field-action="community_comment"'), 'comment forms');
-  assert.ok(page.includes('data-field-action="community_inquiry"'), 'inquiry forms');
+  // 2026-12-10 user override: the feed rebuild owns its comment thread via
+  // api/community/comments.php (drawer + nested replies); trade inquiries and
+  // the field-actions.js wiring left with the old widgets.
+  assert.ok(page.includes('data-vc-comment-form'), 'comment drawer form');
+  assert.ok(page.includes('name="parent_comment_id"'), 'nested replies');
   assert.ok(page.includes('vayuma-offline-queue.js'), 'queue loaded');
-  assert.ok(page.includes('field-actions.js'), 'actions loaded');
+  assert.ok(page.includes('community-reddit.js'), 'feed actions loaded');
 });
 
-test('community role chips: scroll-snap bar driving the feed role filter', () => {
+test('community pill bar: sub-topic pills replace the role chip bar', () => {
+  // 2026-12-10 user override: sub-topics are All/Hot/New/r/Maize/r/Dairy/
+  // r/Pests/r/Weather pills; role filter chips were removed with the old UI.
   const page = read('farmer_community.php');
-  assert.ok(page.includes('vc-role-chips'), 'chip bar');
-  assert.ok(page.includes('vc-chip'), 'chips');
-  assert.ok(page.includes("['role' => $chipRole]"), 'role param links');
-  const css = read('assets/css/farmer-dashboard.css');
-  assert.ok(css.includes('scroll-snap-type: x mandatory'), 'snap scroll');
-  assert.ok(css.includes('.vc-chip.is-active'), 'active chip');
+  assert.ok(page.includes('class="vc-forums"'), 'sub-topic pill bar');
+  assert.ok(page.includes('vc-sort-tabs'), 'Hot/New sort pills');
+  for (const pill of ['All</a>', 'Hot</a>', 'New</a>', 'r/Maize', 'r/Dairy', 'r/Pests', 'r/Weather']) {
+    assert.ok(page.includes(pill), pill);
+  }
+  assert.doesNotMatch(page, /vc-role-chips|vc-chip\b/, 'role chips removed');
 });
 
 test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout', () => {

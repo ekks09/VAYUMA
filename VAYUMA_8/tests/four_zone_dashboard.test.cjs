@@ -114,7 +114,9 @@ test('direct-access overview removes accordions and duplicate action bars', () =
   assert.doesNotMatch(php, /vayuma_fd_render_quick_bar\(\$farmId/, 'quick bar gone from Overview');
   assert.doesNotMatch(php, /fd-zone-more|fd-zone-schedule|fd-zone-objectives/, 'accordion sections removed');
   assert.ok(php.includes('fd-zone-focus') && php.includes('fd-zone-crop'), 'four primary zones remain');
-  assert.ok(comm.includes('vayuma_fh_render_focus'), 'tailored cards on Community tab');
+  // 2026-12-10 user override: "Selected for your farm" cards were removed
+  // from the Community tab by the Reddit-style feed rebuild.
+  assert.doesNotMatch(comm, /vayuma_fh_render_focus/, 'no tailored cards on Community tab');
   assert.doesNotMatch(php, /fd_fh_focus_title/, 'no tailored strip on Overview');
 });
 

@@ -1,65 +1,136 @@
-'use strict';
-/**
- * Community = Reddit anatomy, VAYUMA skin.
- *
- * The feed must keep Reddit's post-row system: left vote rail (up / score /
- * down), flair + meta line above an always-visible title, body/media, and a
- * single action bar (reactions + comments thread). Desktop is Reddit's
- * three-column home (communities nav | feed | about rail) on the pinned grid
- * tracks; below 600px the feed stacks first, PWA mobile-first. Surfaces are
- * VAYUMA dark-forest tokens; no unicode glyph characters anywhere.
- */
-const { test } = require('node:test');
-const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
-const root = path.resolve(__dirname, '..', 'vayuma');
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+// 2026-12-10 — Reddit-style community feed contract (user spec).
+//
+// The Farmer Community page was rebuilt as a pure Reddit-style mobile feed:
+// text posts ("tweets") and single images only. This file pins the exact
+// anatomy ordered by the user: sticky sub-topic pill bar, inline quick
+// composer opening a sheet with only topic + body + one image + Post, endless
+// vertical feed of flat cards (metadata / bold optional title + 15px body /
+// rounded image / single horizontal action footer with vote pill, comment
+// pill and share), and 15-post AJAX pagination. Circles, trade inputs,
+// machinery sharing and group orders are gone.
+//
+// Earlier pins in this file described the interim reddit skin (vertical vote
+// rail, circles kept, 3-column desktop hub) and were replaced per the user's
+// explicit override.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const root = path.join(__dirname, '../vayuma');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('post rows follow Reddit anatomy end to end', () => {
-  const page = read('farmer_community.php');
-  assert.ok(page.includes('class="vc-post__title"'), 'title is always rendered');
-  assert.ok(!/postHasPhoto.*<strong>/.test(page), 'title is never hidden behind photos');
-  assert.ok(page.includes('class="vc-post__actions"'), 'single action bar wraps reactions + thread');
-  assert.ok(page.includes("vayuma_svg_glyph('arrow-up')") && page.includes("vayuma_svg_glyph('arrow-down')"),
-    'vote rail uses official sprite arrows');
-  assert.ok(page.includes('class="vc-vote__score"'), 'score sits between the arrows');
-  assert.ok(page.includes("vayuma_svg_glyph('comment')"), 'comments action uses the comment symbol');
+test('feed schema: exactly the 3 specified community tables', () => {
+  const sql = read('database/migrations/2026_12_community_reddit_feed.sql');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS community_posts'), 'posts table');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS community_votes'), 'votes table');
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS community_comments'), 'comments table');
+  // posts columns exactly as specified
+  for (const col of ['sub_topic VARCHAR(50)', 'title VARCHAR(180)', 'body TEXT',
+    'image_url VARCHAR(255)', 'upvotes INT NOT NULL DEFAULT 0', 'downvotes INT NOT NULL DEFAULT 0',
+    'comment_count INT NOT NULL DEFAULT 0', 'created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP']) {
+    assert.ok(sql.includes(col), col);
+  }
+  // one vote per member per post; nested replies
+  assert.ok(sql.includes('UNIQUE KEY uniq_community_vote (user_id, post_id)'), 'unique vote');
+  assert.ok(sql.includes('vote_type TINYINT NOT NULL'), 'vote_type 1/-1');
+  assert.ok(sql.includes('parent_comment_id INT DEFAULT NULL'), 'nested replies');
+  assert.ok(sql.includes('ON DELETE CASCADE'), 'FK cascade');
+  // legacy widget tables are dropped
+  for (const gone of ['farmer_circles', 'farmer_circle_posts', 'farmer_circle_group_buys',
+    'community_post_media', 'community_post_reactions', 'community_presence', 'community_inquiries']) {
+    assert.ok(sql.includes('DROP TABLE IF EXISTS ' + gone), gone + ' dropped');
+  }
 });
 
-test('feed sheet is the Reddit VAYUMA skin', () => {
+test('pill bar: All, Hot, New, r/Maize, r/Dairy, r/Pests, r/Weather', () => {
+  const page = read('farmer_community.php').slice(read('farmer_community.php').indexOf('?>'));
+  const order = ['All</a>', 'Hot</a>', 'New</a>', 'r/Maize', 'r/Dairy', 'r/Pests', 'r/Weather'];
+  let at = -1;
+  for (const pill of order) {
+    const idx = page.indexOf(pill);
+    assert.ok(idx > -1, pill + ' missing');
+    assert.ok(idx > at, pill + ' order');
+    at = idx;
+  }
+  assert.ok(page.includes('class="vc-forums"'), 'sticky pill bar');
+  assert.ok(page.includes('vc-sort-tabs'), 'Hot/New sort group');
+});
+
+test('quick composer: trigger opens a sheet with ONLY topic, body, one image, Post', () => {
+  const page = read('farmer_community.php');
+  assert.ok(page.includes('Ask farmers or share a field photo...'), 'trigger text');
+  assert.ok(page.includes('id="vc-composer"'), 'composer sheet');
+  const sheet = page.slice(page.indexOf('id="vc-composer"'));
+  assert.ok(sheet.includes('name="sub_topic"'), 'topic selector');
+  assert.ok(sheet.includes('name="body"'), 'body field');
+  assert.ok(sheet.includes('name="photo"'), 'single image input');
+  assert.ok(sheet.includes('accept="image/jpeg,image/png,image/webp"'), 'images only');
+  assert.ok(sheet.includes('Add Image'), 'add image button');
+  assert.ok(sheet.includes('type="submit"') && sheet.includes("'Post'"), 'post button');
+  assert.ok(!sheet.includes('trade_'), 'no trade inputs');
+  assert.ok(!sheet.includes('quantity'), 'no quantity inputs');
+  assert.ok(!sheet.includes('price'), 'no price inputs');
+});
+
+test('feed card anatomy: metadata, optional bold title, 15px body, rounded image, action footer', () => {
+  const lib = read('lib/community_reddit.php');
+  assert.ok(lib.includes('vc-post__meta'), '[1] metadata row');
+  assert.ok(lib.includes('vc-post__topic'), 'topic badge');
+  assert.ok(lib.includes('vc-post__author'), '@author');
+  assert.ok(lib.includes('vayuma_cr_relative_time'), 'relative time');
+  assert.ok(lib.includes('$title !== \'\''), 'title nullable');
+  assert.ok(lib.includes('vc-post__title'), 'bold title slot');
+  assert.ok(lib.includes('vc-post__body'), '[2] body');
+  assert.ok(lib.includes('vc-post__media'), '[3] media row');
+  assert.ok(lib.includes('vc-post__actions'), '[4] footer');
   const css = read('assets/css/community-feed.css');
-  assert.ok(css.includes('.vc-vote {') && css.includes('flex-direction: column'), 'vertical vote rail');
-  assert.ok(css.includes('.vc-vote__btn .va-icon'), 'vote buttons sized for sprites');
-  assert.ok(css.includes('.vc-post__title'), 'title style');
-  assert.ok(css.includes('.vc-post__actions'), 'action bar style');
-  assert.ok(css.includes('#68cf82') && css.includes('#F0A49C'), 'VAYUMA vote semantics: green up, coral down');
-  assert.ok(/\.vc-feed-grid \.comm-post \{[^}]*border-radius: 4px/s.test(css), 'Reddit card radius');
-  assert.ok(css.includes('.vc-flair--farmer') && css.includes('.vc-flair--cooperative'), 'flairs kept');
-  assert.ok(css.includes('.vc-forums__tab'), 'topic tabs kept');
+  assert.ok(css.includes('.vc-post__body'), 'body styled');
+  assert.ok(css.includes('font-size: 15px') && css.includes('line-height: 1.45'), 'body 15px/1.45');
+  assert.ok(css.includes('.vc-post__media {') || css.includes('.vc-post__media'), 'media styled');
+  assert.ok(css.includes('border-radius: 12px'), 'media 12px radius');
+  assert.ok(css.includes('max-height: 360px'), 'media capped at 360px');
+  assert.ok(css.includes('object-fit: cover'), 'media cover crop');
+  assert.ok(css.includes('.vc-post__actions {\n  display: flex;\n  flex-direction: row;'), 'single horizontal footer');
 });
 
-test('layout is one coherent grid: 3 columns desktop, feed-first mobile', () => {
-  const social = read('assets/css/community-social.css');
-  assert.ok(social.includes('grid-template-columns: minmax(210px, 248px) minmax(420px, 1fr) minmax(230px, 276px)'),
-    'pinned three-column tracks');
-  assert.ok(!social.includes('display: contents'), 'no display:contents scattering');
-  assert.ok(social.includes('.vc-social-column {\n  grid-column: 2;'), 'feed column owns the center track');
-  const mobile = social.slice(social.indexOf('@media (max-width: 600px)'));
-  assert.ok(mobile.includes('order: -1'), 'feed stacks first on mobile');
-  assert.ok(mobile.includes('grid-template-columns: minmax(0, 1fr)'), 'single column below 600px');
-  const page = read('farmer_community.php');
-  assert.ok(page.includes('community-social.css?v=5') && page.includes('community-feed.css?v=2'),
-    'both sheets cache-busted for the redesign');
+test('vote pill is one pill [up score down]; comments open a drawer; share ships', () => {
+  const lib = read('lib/community_reddit.php');
+  assert.ok(lib.includes('vc-vote-pill'), 'vote pill');
+  assert.ok(lib.includes('data-vc-vote="1"'), 'upvote');
+  assert.ok(lib.includes('data-vc-vote="-1"'), 'downvote');
+  assert.ok(lib.includes('data-vc-score'), 'score slot');
+  assert.ok(lib.includes('vayuma_svg_glyph(\'arrow-up\')'), 'sprite up arrow');
+  assert.ok(lib.includes('vayuma_svg_glyph(\'arrow-down\')'), 'sprite down arrow');
+  assert.ok(lib.includes('vayuma_svg_glyph(\'comment\')'), 'sprite comment icon');
+  assert.ok(lib.includes('data-vc-comments'), 'comment drawer trigger');
+  assert.ok(lib.includes('data-vc-share'), 'share button');
+  const js = read('assets/js/community-reddit.js');
+  assert.ok(js.includes('api/community/vote.php'), 'votes via API');
+  assert.ok(js.includes('navigator.share'), 'native share sheet');
 });
 
-test('build rules hold on the community too: async locks, empty state, safe areas', () => {
+test('endless scroll: 15 posts per page, next 15 fetched near the bottom', () => {
+  const lib = read('lib/community_reddit.php');
+  assert.ok(lib.includes("define('VAYUMA_CR_PAGE_LIMIT', 15)"), '15 per page');
+  const api = read('api/community/feed.php');
+  assert.ok(api.includes('VAYUMA_CR_PAGE_LIMIT'), 'paged by the same limit');
+  assert.ok(api.includes('hasMore'), 'hasMore flag');
+  const js = read('assets/js/community-reddit.js');
+  assert.ok(js.includes('IntersectionObserver'), 'auto-fetch near bottom');
+  assert.ok(js.includes('vc-load-more'), 'clean load-more fallback');
+  assert.ok(js.includes('offset='), 'offset pagination');
   const page = read('farmer_community.php');
-  assert.ok(page.includes('data-busy-label="Posting…"'), 'comment submits lock against double-taps');
-  assert.ok(page.includes('vc-feed-empty'), 'empty feed is an active entry point');
-  assert.ok(page.includes('Create a post') && page.includes('Browse circles'), 'empty state keeps real CTAs');
-  const social = read('assets/css/community-social.css');
-  assert.ok(social.includes('env(safe-area-inset-bottom)'), 'composer + dialog clear fixed bottom bars');
-  assert.ok(social.includes('tnum') || read('assets/css/community-feed.css').includes('tabular-nums'),
-    'vote/reaction counts use tabular numerals');
+  assert.ok(page.includes('id="vc-feed"'), 'feed container');
+  assert.ok(page.includes('vc-load-more'), 'load more button');
+});
+
+test('legacy community widgets are gone from the rendered page', () => {
+  const page = read('farmer_community.php');
+  const markup = page.slice(page.indexOf('?>')); // rendered surface only (docblock may name them)
+  for (const gone of ['How farmers use VAYUMA', 'Selected for your farm', 'trade_commodity',
+    'trade_quantity', 'trade_price_kes', 'groupbuy', 'group_buys', 'machinery',
+    'vc-create-circle', 'farmer_circle', 'is_pinned']) {
+    assert.ok(!markup.includes(gone), gone + ' removed');
+  }
+  assert.ok(page.includes('name="parent_comment_id"'), 'nested replies wired');
+  assert.ok(page.includes('data-field-action="community_comment"'), 'comment form API pattern');
 });

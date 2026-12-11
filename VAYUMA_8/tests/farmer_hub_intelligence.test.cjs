@@ -133,17 +133,20 @@ test('farm edit explains location verification and weather links to setup', () =
   assert.match(edit, /extension officer verifies your title, lease or co-operative ID/);
 });
 
-test('community page: circles, membership-gated posts, pinned advisories, group buys', () => {
+test('community page: Reddit-style feed with topic pills, posts, comments, votes', () => {
+  // 2026-12-10 user override: circles, group buys, pinned advisories and
+  // membership gating were removed — the page is a pure text+image feed.
   const page = read('farmer_community.php');
+  const lib = read('lib/community_reddit.php');
   assert.match(page, /vayuma_csrf_valid\(\)/);
-  assert.match(page, /vayuma_fh_ensure_circles\(/);
-  assert.match(page, /farmer_circle_posts/);
-  assert.match(page, /farmer_circle_group_buys/);
+  assert.match(page, /community_reddit\.php/);
   assert.match(page, /name="comm_action" value="post"/);
-  assert.match(page, /name="comm_action" value="groupbuy"/);
-  assert.match(page, /name="is_pinned"/);
-  assert.match(page, /extension_officer/);
-  assert.match(page, /\$isMember\(\$circleId\)/, 'posting requires membership');
+  assert.match(page, /name="comm_action" value="comment"/);
+  assert.match(page, /sub_topic/);
+  assert.doesNotMatch(page, /farmer_circle|groupbuy|is_pinned|isMember\(/, 'legacy widgets removed');
+  assert.match(lib, /name="comm_action" value="vote"/);
+  assert.match(lib, /data-vc-vote="1"/);
+  assert.match(lib, /data-vc-vote="-1"/);
   const fh = read('lib/farmer_hub_intelligence.php');
   assert.match(fh, /function vayuma_fh_circle_defs\(/);
   assert.match(fh, /function vayuma_fh_ensure_circles\(/);

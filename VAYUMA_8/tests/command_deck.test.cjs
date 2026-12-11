@@ -88,15 +88,18 @@ test('marketplace: Sell deep link prefill and in-app quote accept flow', () => {
   assert.ok(add.includes("WHERE f.user_id = ? AND fc.crop_name = ?"), 'crop-name prefill from own crops');
 });
 
-test('community: sub-forums, karma, advisor badge, moderation flag', () => {
+test('community: topic pills, vote karma, moderation endpoint (2026-12-10 user override)', () => {
+  // The user explicitly ordered the old community UI deleted (sub-forum
+  // loops, advisor badge, in-page karma schema, post flag controls) and a
+  // Reddit-style feed built instead; these pins follow the shipped spec.
   const comm = read('vayuma/farmer_community.php');
-  assert.ok(comm.includes('vc-forums__tab'), 'sub-forum tabs');
-  for (const f of ['forum=<?= $h($vcFKey) ?>']) assert.ok(comm.includes(f), f);
-  assert.ok(comm.includes('Commun'.concat('ity Advisor')), 'advisor badge');
-  assert.ok(comm.includes('user_karma (user_id, karma_points)'), 'karma accrual on votes');
-  assert.ok(comm.includes('comm_action" value="flag"'), 'flag control');
-  assert.ok(comm.includes('flag_reason'), 'flag storage');
-  assert.ok(comm.includes('data-forum='), 'per-post forum tags');
+  assert.ok(comm.includes('vc-forums__tab'), 'sub-topic pills');
+  assert.ok(comm.includes('topic=r%2FMaize'), 'topic filter links');
+  assert.ok(comm.includes('community-reddit.js'), 'feed js');
+  const lib = read('vayuma/lib/community_reddit.php');
+  assert.ok(lib.includes('community_votes'), 'vote karma store');
+  assert.ok(lib.includes('data-vc-vote="1"'), 'upvote');
+  assert.ok(read('vayuma/api/community/moderate.php').includes("'flag'"), 'flag control in moderation API');
   assert.ok(read('vayuma/assets/css/community-social.css').includes('.vc-advisor'), 'advisor styles');
 });
 

@@ -1127,21 +1127,3 @@ html body .m-nav span { white-space: normal; overflow: visible; text-overflow: c
 .vc-role-chips::-webkit-scrollbar { display: none; }
 .vc-chip { scroll-snap-align: start; flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--fd-edge, rgba(127,127,127,.25)); font-size: .8125rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .vc-chip.is-active { background: var(--accent-primary, #10b981); border-color: transparent; color: #fff; }
-
-/* Collapsible section folds (2026-12-10 UX audit): long pages become one-tap
-   disclosure rows instead of endless vertical scrolls. The wrapper is chrome
-   only — each zone keeps its own card styling inside. */
-html body details.fd-fold { margin: 12px 0; }
-html body details.fd-fold > summary.fd-fold__bar {
-  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px;
-  min-height: 52px; padding: 13px 18px; border: 1px solid #d9e9dd; border-radius: 16px;
-  background: #fff; font-size: .95rem; font-weight: 800; color: #123524;
-  box-shadow: 0 6px 22px #173d2609;
-}
-html body details.fd-fold > summary.fd-fold__bar::-webkit-details-marker { display: none; }
-html body details.fd-fold > summary.fd-fold__bar::after {
-  content: '\203A'; margin-left: auto; transform: rotate(90deg); transition: transform .15s ease;
-  color: #5b7264; font-size: 1.25rem; line-height: 1;
-}
-html body details.fd-fold[open] > summary.fd-fold__bar::after { transform: rotate(-90deg); }
-html body details.fd-fold[open] > summary.fd-fold__bar { margin-bottom: 10px; }

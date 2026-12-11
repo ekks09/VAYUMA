@@ -62,39 +62,33 @@ test('social community migration adds opt-in presence and persistent reactions',
   assert.ok(vc.includes("p.circle_id = ?"), 'selected circle scopes the feed');
 });
 
-test('social community UI keeps presence private and reactions authorized', () => {
+test('feed actions: AJAX votes, nested comment thread, share; CSRF everywhere', () => {
+  // 2026-12-10 user override: the Reddit-style rebuild dropped presence,
+  // reactions and circle navigation along with the old widgets; the feed
+  // now owns vote pills, a nested comment drawer and share.
   const page = read('farmer_community.php');
-  const presence = read('api/community/presence.php');
-  const reaction = read('api/community/reaction.php');
+  const vote = read('api/community/vote.php');
+  const comments = read('api/community/comments.php');
+  const feedApi = read('api/community/feed.php');
   const routes = read('api/community/.htaccess');
-  const socialJs = read('assets/js/social-community.js');
   const socialCss = read('assets/css/community-social.css');
   const sw = read('sw.js');
-  assert.ok(page.includes('data-vc-presence-setting'), 'explicit presence sharing control');
-  assert.ok(socialJs.includes('function shiftOnlineCount(change)'), 'presence count updates incrementally');
-  assert.ok(socialJs.includes('function setOwnPresencePrivate()'), 'private state is reflected for the current member');
-  assert.doesNotMatch(socialJs, /querySelectorAll\('\[data-presence-state="online"\]'\)/, 'count is not limited to rendered member rows');
-  assert.ok(page.includes('data-vc-reaction-form'), 'server-rendered reaction form fallback');
-  assert.ok(page.includes('data-vc-open-thread'), 'active discussions open their thread');
-  assert.ok(page.includes('data-vc-profile-trigger'), 'member snapshot trigger');
-  assert.ok(page.includes('name="q"'), 'feed search control');
-  assert.ok(presence.includes('vayuma_csrf_valid()'), 'presence writes require CSRF');
-  assert.ok(presence.includes('visibleRaw'), 'presence writes require an explicit privacy choice');
-  assert.ok(reaction.includes('vayuma_csrf_valid()'), 'reaction writes require CSRF');
-  assert.ok(reaction.includes('vayuma_vc_setup_complete('), 'reaction writes require completed setup');
-  assert.ok(reaction.includes('vayuma_vc_can_view_post('), 'reaction writes enforce feed visibility');
-  assert.ok(routes.includes('presence|reaction'), 'endpoints are explicitly allowlisted');
-  assert.ok(socialJs.includes('URLSearchParams(new FormData(form))'), 'reactions use async requests');
-  assert.ok(socialJs.includes('history.pushState'), 'circle and filter navigation stay in-page');
-  assert.ok(socialJs.includes('dialog.showModal()'), 'member previews open accessibly');
+  assert.ok(vote.includes('vayuma_csrf_valid()'), 'votes require CSRF');
+  assert.ok(vote.includes("'post_id'") && vote.includes("'value'"), 'vote contract unchanged');
+  assert.ok(comments.includes('parent_comment_id'), 'nested replies');
+  assert.ok(comments.includes('vayuma_csrf_valid()'), 'comment writes require CSRF');
+  assert.ok(feedApi.includes('VAYUMA_CR_PAGE_LIMIT'), '15-post pages');
+  assert.ok(read('lib/community_reddit.php').includes('data-vc-comments'), 'comment thread drawer trigger');
+  assert.ok(read('lib/community_reddit.php').includes('data-vc-share'), 'share action');
+  assert.ok(read('lib/community_reddit.php').includes('data-vc-vote-form'), 'no-JS vote fallback');
+  assert.ok(routes.includes('feed|comments|vote|moderate'), 'endpoints are explicitly allowlisted');
   assert.ok(sw.includes("['assets/js/social-community.js', 'javascript']"), 'social JS can be cached as a public asset');
   assert.ok(sw.includes("['assets/css/community-social.css', 'text/css']"), 'social CSS can be cached as a public asset');
   assert.ok(socialCss.includes('grid-template-columns: minmax(210px, 248px) minmax(420px, 1fr) minmax(230px, 276px)'), 'desktop three-column hub');
   assert.ok(socialCss.includes('@media (max-width: 600px)'), 'small-screen layout');
   assert.ok(socialCss.includes('.vc-reaction {') && socialCss.includes('min-height: 44px;'), 'reaction controls meet the 44px touch contract');
   assert.ok(socialCss.includes('.vc-profile-dialog__close') && socialCss.includes('width: 44px; height: 44px;'), 'dialog close is touch-sized');
-  assert.ok(socialCss.includes('.comm-card > summary.vy-card-title') && socialCss.includes('min-height: 44px; cursor: pointer;'), 'circle creation summary is touch-sized');
-  assert.ok(page.includes('community-social.css?v=5'), 'community skin cache version bumped');
+  assert.ok(page.includes('community-social.css?v=5'), 'community skin cache version kept');
 });
 
 test('feed library: 9 categories, scoped query, setup gate, follow/comment/inquiry writes', () => {
@@ -117,22 +111,18 @@ test('feed library: 9 categories, scoped query, setup gate, follow/comment/inqui
   assert.ok(vc.includes('community_inquiries'), 'inquiries store');
 });
 
-test('community page: all roles may read; writes gated; filters, follow, comment, inquiry wired', () => {
+test('community page: all roles may read; writes CSRF-gated on the feed', () => {
+  // 2026-12-10 user override: setup gates, follow/inquiry actions, member
+  // cards and category/visibility/scope filters left with the old UI; the
+  // Reddit-style feed keeps role-neutral reading and CSRF-guarded writes.
   const page = read('farmer_community.php');
-  assert.doesNotMatch(page, /in_array\(\$role, \['farmer', 'extension_officer'\], true\)\) \{\s*header\('Location: dashboard\.php'\)/, 'no farmer-only redirect gate');
-  assert.ok(page.includes('vayuma_vc_setup_complete($conn, $userId)'), 'setup gate computed');
-  assert.ok(page.includes("comm_action\" value=\"follow_toggle\"") || page.includes('follow_toggle'), 'follow action');
-  assert.ok(page.includes('value="comment"'), 'comment action');
-  assert.ok(page.includes('value="inquiry"'), 'inquiry action');
-  assert.ok(page.includes('vayuma_vc_feed('), 'filtered feed');
-  assert.ok(page.includes('vayuma_vc_members('), 'member directory');
-  assert.ok(page.includes('vayuma_vc_render_member_card('), 'member cards');
-  assert.ok(page.includes('name="category"'), 'topic filter on the post form');
-  assert.ok(page.includes('name="visibility"'), 'visibility choice');
-  assert.ok(page.includes('name="scope"'), 'scope toggle');
-  assert.ok(page.includes('name="mrole"'), 'role filter for members');
+  assert.doesNotMatch(page, /in_array\(\$role, \['farmer', 'extension_officer'\], true\)\) \{\s*header\('Location: dashboard\.php'\)/, 'no farmer/officer-only redirect');
   assert.ok(page.includes('vayuma_csrf_valid()'), 'CSRF on writes');
-  assert.ok(page.includes('farmer-dashboard.css?v=18'), 'css v12');
+  assert.ok(page.includes('name="comm_action" value="post"'), 'post action');
+  assert.ok(page.includes('name="comm_action" value="comment"'), 'comment action');
+  assert.ok(page.includes('vayuma_cr_fetch_posts('), 'paged feed');
+  assert.ok(page.includes('farmer-dashboard.css?v=18'), 'css v18');
+  assert.doesNotMatch(page, /vayuma_vc_setup_complete|name="visibility"|name="mrole"/, 'legacy gates and filters removed');
 });
 
 test('dashboard keeps commerce and community directly accessible outside the four-zone overview', () => {

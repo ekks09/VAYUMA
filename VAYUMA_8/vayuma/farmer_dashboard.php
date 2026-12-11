@@ -1042,8 +1042,6 @@ unset($_SESSION['livestock_flash']);
       <script src="assets/js/dashboard.js?v=1" defer></script>
 
       <?php if ($fdShowSetupBlueprint): ?>
-        <details class="fd-fold">
-        <summary class="fd-fold__bar"><?= $h(vayuma_fd_tr('fd_setup_blueprint_title', $fdLang)) ?></summary>
         <section class="fd-setup-blueprint" aria-labelledby="fd-setup-blueprint-title">
           <div class="fd-setup-blueprint__intro">
             <span class="fd-setup-blueprint__mark" aria-hidden="true"><?= $fdZoneMoneyIcon('farm') ?></span>
@@ -1067,7 +1065,6 @@ unset($_SESSION['livestock_flash']);
             </article>
           </div>
         </section>
-        </details>
       <?php else: ?>
         <?php if ($fdSetupShown): ?>
         <div class="fd-setup-pin"><?= vayuma_fd_render_setup($fdSetup, $fdLang) ?></div>
@@ -1112,8 +1109,6 @@ unset($_SESSION['livestock_flash']);
         <?= $fdAiHtml ?>
       <?php else: ?>
         <div class="fd-overview-stream" id="dash-farms">
-          <details class="fd-fold">
-          <summary class="fd-fold__bar"><?= $h(vayuma_fd_tr('fd_weather_title', $fdLang)) ?></summary>
           <section class="fd-zone-wx <?= $fdZoneWeatherMood ?><?= $fdZoneStale ? ' is-stale' : '' ?>" aria-labelledby="fd-weather-title">
             <div class="fd-zone-wx__lead">
               <span class="fd-zone-wx__icon" aria-hidden="true"><?= ($fdZoneWx !== null && isset($fdZoneWx['code']) && is_numeric($fdZoneWx['code']))
@@ -1161,13 +1156,10 @@ unset($_SESSION['livestock_flash']);
               </div>
             <?php endif; ?>
           </section>
-          </details>
 
 
           <?php if ($fdFarmConfigured): ?>
           <div class="fd-overview-primary">
-            <details class="fd-fold">
-            <summary class="fd-fold__bar"><?= $h(vayuma_fd_tr('fd_tl_today', $fdLang)) ?></summary>
             <section class="vy-bento-card fd-zone-focus" aria-labelledby="fd-zone-focus-title">
               <header class="vy-card-header">
                 <div><p class="fd-zone-focus__eyebrow"><?= $h(vayuma_fd_tr('fd_tl_today', $fdLang)) ?></p><h2 class="vy-card-title" id="fd-zone-focus-title"><?= $h(vayuma_fd_tr('fd_zone_today_focus', $fdLang)) ?></h2></div>
@@ -1216,7 +1208,6 @@ unset($_SESSION['livestock_flash']);
                 <p class="fd-plan-unavailable" role="status"><?= $h(vayuma_fd_tr('fd_plan_unavailable', $fdLang)) ?> <a href="calendar.php?view=month"><?= $h(vayuma_fd_tr('fd_calendar_full', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></p>
               <?php endif; ?>
             </section>
-            </details>
 
             <?php
             /* ZONE 4: farm-wide lifecycle cards. Every registered crop gets its
@@ -1257,8 +1248,6 @@ unset($_SESSION['livestock_flash']);
                 ];
             }
             ?>
-            <details class="fd-fold">
-            <summary class="fd-fold__bar"><?= $h(vayuma_fd_tr('fd_zone_crop_progress', $fdLang)) ?></summary>
             <section class="vy-bento-card fd-zone-crop" id="dash-enterprises" aria-labelledby="fd-zone-crop-title">
               <header class="vy-card-header">
                 <div>
@@ -1304,11 +1293,8 @@ unset($_SESSION['livestock_flash']);
                 </div>
               <?php endif; ?>
             </section>
-            </details>
           </div>
 
-          <details class="fd-fold">
-          <summary class="fd-fold__bar"><?= $h($fdLang === 'sw' ? 'Kalenda' : 'Calendar') ?></summary>
           <section class="fd-calendar" id="fd-schedule"
                    aria-labelledby="fd-calendar-title"
                    data-calendar-locale="<?= $fdLang === 'sw' ? 'sw-KE' : 'en-KE' ?>"
@@ -1361,10 +1347,7 @@ unset($_SESSION['livestock_flash']);
             </div>
             <script type="application/json" data-fd-calendar-data><?= $fdCalendarDataJson ?></script>
           </section>
-          </details>
 
-          <details class="fd-fold">
-          <summary class="fd-fold__bar"><?= $h(vayuma_fd_tr('fd_plan_insight_title', $fdLang)) ?></summary>
           <section class="fd-field-insight" aria-labelledby="fd-field-insight-title">
             <div class="fd-field-insight__art" aria-hidden="true"><?= $fdZoneMoneyIcon('education') ?></div>
             <div class="fd-field-insight__content">
@@ -1389,11 +1372,8 @@ unset($_SESSION['livestock_flash']);
               <?php endif; ?>
             </div>
           </section>
-          </details>
           <?php endif; ?>
 
-          <details class="fd-fold">
-          <summary class="fd-fold__bar"><?= $h(vayuma_fd_tr('fd_log_title', $fdLang)) ?></summary>
           <section class="vy-bento-card fd-activity" aria-labelledby="fd-activity-title">
             <header class="fd-activity__head">
               <div>
@@ -1434,7 +1414,6 @@ unset($_SESSION['livestock_flash']);
               </div>
             <?php endif; ?>
           </section>
-          </details>
 
           <?php
           /* Quick-log drawers remain server-rendered and CSRF protected. */

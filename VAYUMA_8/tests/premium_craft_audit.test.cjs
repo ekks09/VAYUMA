@@ -118,7 +118,10 @@ test('no raw offline key: offline_status_all_synced defined EN + SW', () => {
 });
 
 test('follow buttons render initial aria-pressed; JS flips it with the label', () => {
-  assert.ok(read('farmer_community.php').includes('data-vc-follow-toggle aria-pressed="'), 'community post follow');
+  // 2026-12-10 user override: the Reddit-style feed cards carry vote/comment/
+  // share actions only — post-header follow left with the old circle UI.
+  // Profile and lib follow toggles remain.
+  assert.ok(read('lib/community_reddit.php').includes('data-vc-vote-form'), 'community vote pill');
   assert.ok(read('profile.php').includes('data-vc-follow-toggle aria-pressed="'), 'profile follow');
   assert.ok(read('lib/value_chain_community.php').includes('data-vc-follow-toggle aria-pressed="'), 'lib follow');
   const js = read('assets/js/field-actions.js');

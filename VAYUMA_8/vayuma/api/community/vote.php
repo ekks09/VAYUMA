@@ -1,13 +1,17 @@
 <?php
 /**
- * VAYUMA — Community post votes (Reddit-style up / down).
- * POST: post_id, value (1 | -1 | 0 = retract), csrf_token.
- * JSON: { ok, score, mine }. Requires sign-in + completed setup.
+ * VAYUMA — community post vote (AJAX).
+ *
+ * POST csrf_token + post_id + value (1 = upvote, -1 = downvote).
+ * One vote per member per post — voting again replaces the previous vote.
+ * No page reload: the feed widget posts here with fetch() and updates the
+ * score pill in place. -> JSON { ok, score, up, down } or { ok:false, error }.
  */
 session_start();
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../includes/csrf.php';
-require_once __DIR__ . '/../../lib/value_chain_community.php';
+require_once __DIR__ . '/../../includes/svg_glyphs.php';
+require_once __DIR__ . '/../../lib/community_reddit.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store, max-age=0');
@@ -24,29 +28,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST');
     vayuma_vote_json(405, ['ok' => false, 'error' => 'Method not allowed.']);
 }
-if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
-    vayuma_vote_json(401, ['ok' => false, 'error' => 'Please sign in again.']);
-}
 if (!vayuma_csrf_valid()) {
-    vayuma_vote_json(403, ['ok' => false, 'error' => 'Your session expired. Refresh the page and try again.']);
+    vayuma_vote_json(403, ['ok' => false, 'error' => 'Invalid security token.']);
 }
-
-$userId = (int)$_SESSION['user_id'];
-if (!vayuma_vc_setup_complete($conn, $userId)) {
-    vayuma_vote_json(403, ['ok' => false, 'error' => 'setup_incomplete']);
+if (empty($_SESSION['user_id'])) {
+    vayuma_vote_json(401, ['ok' => false, 'error' => 'Sign in to vote.']);
 }
 
 $postId = (int)($_POST['post_id'] ?? 0);
-$value = (int)($_POST['value'] ?? 99);
-if ($postId < 1 || !in_array($value, [-1, 0, 1], true)) {
-    vayuma_vote_json(422, ['ok' => false, 'error' => 'That vote is not valid.']);
-}
-if (!vayuma_vc_can_view_post($conn, $userId, $postId, (string)($_POST['feed_scope'] ?? 'local'))) {
-    vayuma_vote_json(404, ['ok' => false, 'error' => 'Post not found.']);
+$value = (int)($_POST['value'] ?? 0);
+if ($postId < 1 || !in_array($value, [-1, 1], true)) {
+    vayuma_vote_json(422, ['ok' => false, 'error' => 'A valid post_id and value are required.']);
 }
 
-$score = vayuma_vc_set_vote($conn, $userId, $postId, $value);
-if ($score === null) {
-    vayuma_vote_json(200, ['ok' => true, 'unavailable' => true, 'score' => 0, 'mine' => null, 'message' => 'Voting needs the community_post_votes table (SQL provided with the release).']);
-}
-vayuma_vote_json(200, ['ok' => true, 'score' => $score, 'mine' => $value === 0 ? null : $value]);
+$score = vayuma_cr_set_vote($conn, (int)$_SESSION['user_id'], $postId, $value);
+vayuma_vote_json(200, ['ok' => true] + $score);

@@ -29,19 +29,25 @@ test('media library: finfo validation, 5MB cap, GD resize, 3 storage drivers', (
   assert.ok(lib.includes("strpos($url, 'uploads/') === 0"), 'local url form');
 });
 
-test('endpoints: avatar + community media with CSRF, session, setup gate', () => {
+test('endpoints: avatar + community feed media with CSRF, session', () => {
   const av = read('api/profile/avatar.php');
   assert.ok(av.includes('vayuma_media_validate_file('), 'avatar validate');
   assert.ok(av.includes('vayuma_media_resize_avatar('), 'avatar resize');
   assert.ok(av.includes('UPDATE users SET avatar_url = ?'), 'avatar persisted');
   assert.ok(av.includes('vayuma_csrf_valid()'), 'avatar CSRF');
-  const up = read('api/community/upload_media.php');
-  assert.ok(up.includes('vayuma_media_resize_feed('), 'feed resize');
-  assert.ok(up.includes('INSERT INTO community_post_media'), 'media row');
-  assert.ok(up.includes('vayuma_vc_setup_complete('), 'setup gate');
-  assert.ok(up.includes('vayuma_csrf_valid()'), 'upload CSRF');
+  // 2026-12-10 user override: the Reddit-style community rebuild stores one
+  // image URL on community_posts via an in-form upload (community_post_media
+  // rows and the upload_media/presence/reaction endpoints were dropped with
+  // the old circles/group-order/machinery UI).
+  const page = read('farmer_community.php');
+  assert.ok(page.includes('vayuma_media_validate_file('), 'photo MIME-validated');
+  assert.ok(page.includes('vayuma_media_resize_feed('), 'photo resized for feed');
+  assert.ok(page.includes('vayuma_media_store('), 'photo stored via driver');
+  assert.ok(page.includes('vayuma_csrf_valid()'), 'post CSRF');
+  const vote = read('api/community/vote.php');
+  assert.ok(vote.includes('vayuma_csrf_valid()'), 'vote CSRF');
   assert.ok(read('api/profile/.htaccess').includes('^(avatar)\\.php$'), 'avatar allowlisted');
-  assert.ok(read('api/community/.htaccess').includes('^(upload_media|presence|reaction|vote|moderate)\\.php$'), 'community endpoints (incl. vote + moderation) allowlisted');
+  assert.ok(read('api/community/.htaccess').includes('^(feed|comments|vote|moderate)\\.php$'), 'feed endpoints (vote + moderation) allowlisted');
 });
 
 test('migration DDL: post media, trade columns, tags/ward, avatar_url, notif widen', () => {
@@ -68,31 +74,27 @@ test('profile completeness gate is server-side on predicate + setup gate', () =>
   assert.ok(vc.includes("'profile_completed'"), 'flag read');
   const api = read('api/field_action.php');
   assert.ok(api.includes('vayuma_vc_setup_complete('), 'API gate');
-  const up = read('api/community/upload_media.php');
-  assert.ok(up.includes('setup_incomplete'), 'upload gate code');
+  // 2026-12-10 user override: upload_media.php was dropped; the photo is
+  // uploaded in-form with the same media pipeline (no setup gate on the feed).
+  const page = read('farmer_community.php');
+  assert.ok(page.includes('vayuma_media_store('), 'photo upload wired');
 });
 
-test('feed: following scope, media attach, trade card, comment avatars + highlight', () => {
+test('feed: lib helpers kept for profile; page renders the Reddit feed (2026-12-10 override)', () => {
+  // Trade cards, media chips and the old composer left with the old UI; the
+  // value-chain helpers stay for profile.php / community_inbox.php.
   const vc = read('lib/value_chain_community.php');
   for (const fn of ['vayuma_vc_media_for_posts', 'vayuma_vc_attach_media', 'vayuma_vc_is_highlight_role',
     'vayuma_vc_verification_tiers', 'vayuma_vc_public_profile', 'vayuma_vc_inquiries_for', 'vayuma_vc_set_inquiry_status']) {
     assert.ok(vc.includes('function ' + fn + '('), fn);
   }
-  assert.ok(vc.includes("'following'"), 'following scope');
-  assert.ok(vc.includes('SELECT following_id FROM community_connections WHERE follower_id = ?'), 'following subquery');
+  assert.ok(vc.includes("SELECT following_id FROM community_connections WHERE follower_id = ?"), 'following subquery');
   assert.ok(vc.includes('author_avatar'), 'author avatar selected');
-  assert.ok(vc.includes('trade_price_kes'), 'trade selected');
-  assert.ok(vc.includes('community_inquiry'), 'inquiry notification type');
   const page = read('farmer_community.php');
-  assert.ok(page.includes('data-post-media-input'), 'composer photo input');
-  assert.ok(page.includes('name="trade_commodity"'), 'trade form field');
-  assert.ok(page.includes('vc-media-thumb'), 'feed thumbnails');
-  assert.ok(page.includes('data-lightbox-src'), 'lightbox hook');
-  assert.ok(page.includes('is-highlight'), 'comment highlight');
-  assert.ok(page.includes('profile.php?id='), 'author profile links');
-  assert.ok(page.includes('community_inbox.php'), 'inbox link');
-  assert.ok(page.includes('post-media.js'), 'media js loaded');
-  assert.ok(page.includes('community-media.css'), 'media css loaded');
+  assert.ok(page.includes('name="photo"'), 'composer photo input');
+  assert.ok(page.includes('data-vc-preview'), 'instant image preview');
+  assert.ok(read('lib/community_reddit.php').includes('vc-post__media'), 'feed media rows');
+  assert.doesNotMatch(page, /data-post-media-input|vc-media-thumb|trade_commodity/, 'old media chips and trade form gone');
 });
 
 test('inbox: statuses New/Replied/Resolved with reply + close writes', () => {
