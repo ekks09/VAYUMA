@@ -44,7 +44,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 <link rel="stylesheet" href="assets/css/style.css?v=login-2">
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
     <link rel="stylesheet" href="assets/css/signin.css?v=1">
-    <link rel="stylesheet" href="assets/css/auth-premium.css?v=1">
+    <link rel="stylesheet" href="assets/css/auth-premium.css?v=2">
 
 </head>
 

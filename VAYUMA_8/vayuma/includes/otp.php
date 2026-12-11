@@ -189,7 +189,7 @@ function vayuma_otp_send(array $config, string $email, string $code, string $pur
         'htmlContent' => '<p>Your VAYUMA TRIX <strong>' . htmlspecialchars($purposeLabel, ENT_QUOTES, 'UTF-8') . '</strong> code is:</p>'
             . '<h1 style="font-size:28px;letter-spacing:8px;">' . $safeCode . '</h1>'
             . '<p>It expires in <strong>' . $ttl . ' minutes</strong>.</p>'
-            . '<p>If you didn\u2019t request this, you can safely ignore this email.</p>',
+            . '<p>If you didn’t request this, you can safely ignore this email.</p>',
     ];
     return vayuma_otp_brevo_send($config, $body);
 }
