@@ -8,3 +8,7 @@
 
 # Local screenshots and tool caches.
 /.cache/
+
+# Test-harness npm dependencies (php-wasm shim) — never committed
+node_modules/
+VAYUMA_8/node_modules/
