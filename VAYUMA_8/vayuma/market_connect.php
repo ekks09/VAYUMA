@@ -281,6 +281,7 @@ $navLinks = [
           <div>
             <h1 class="va-section--title">Fresh Produce Marketplace</h1>
             <p class="va-section--sub">Discover agricultural products directly from farmers on the VAYUMA ecosystem.</p>
+            <p class="mkt-live" role="status"><span class="mkt-live__dot" aria-hidden="true"></span>Storefront live · <?= number_format($totalListings) ?> listing<?= $totalListings === 1 ? '' : 's' ?> today · Prices in KES, updated daily</p>
           </div>
           <a href="add_produce.php" class="va-btn va-btn--primary"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Add Produce</a>
         </div>
@@ -290,6 +291,7 @@ $navLinks = [
         <div>
           <h1 class="va-section--title">Fresh Produce Marketplace</h1>
           <p class="va-section--sub">Discover agricultural products directly from farmers on the VAYUMA ecosystem.</p>
+            <p class="mkt-live" role="status"><span class="mkt-live__dot" aria-hidden="true"></span>Storefront live · <?= number_format($totalListings) ?> listing<?= $totalListings === 1 ? '' : 's' ?> today · Prices in KES, updated daily</p>
         </div>
       </div>
       <?php endif; ?>
@@ -535,9 +537,9 @@ $navLinks = [
             </article>
             <?php endwhile; ?>
           <?php else: ?>
-            <div class="va-empty">
+            <div class="va-empty mkt-ready">
               <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></div>
-              <div class="va-empty--title">No produce available yet</div>
+              <div class="va-empty--title">The storefront is live and ready</div>
               <div class="va-empty--desc">
                 <?php if ($search !== '' || $categoryId > 0): ?>
                   <?= vayuma_market_h(t('mkt_empty_search')) ?>
@@ -547,8 +549,10 @@ $navLinks = [
               </div>
               <?php if ($currentUserRole === 'farmer'): ?>
                 <a href="add_produce.php" class="va-btn va-btn--primary">Add Your First Produce</a>
+                <p class="mkt-ready__hint">Your listing posts to this storefront instantly — set your price per unit and mark it ready, pre-harvest, or bulk.</p>
               <?php else: ?>
                 <a href="dashboard.php" class="va-btn va-btn--primary">Go to Dashboard</a>
+                <p class="mkt-ready__hint">This storefront opens the moment a farmer lists produce. Request or reserve straight from any listing card.</p>
               <?php endif; ?>
             </div>
           <?php endif; ?>

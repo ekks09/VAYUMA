@@ -96,3 +96,49 @@
 .vc-feed-grid > .vc-social-left { grid-column: 2; grid-row: 1; }
 .vc-feed-grid > .vc-social-column { grid-column: 1; grid-row: 1 / span 2; }
 .vc-feed-grid > .vc-social-right { grid-column: 2; grid-row: 2; }
+
+/* Topic toolbar: Home / Beans / Maize / Soil & Pests / Logistics + Post. */
+.vc-forums {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 12px;
+}
+.vc-forums__tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid #d7e3d7;
+  border-radius: 999px;
+  background: #fff;
+  color: #173322;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.vc-forums__tab:hover { background: rgba(12, 92, 44, 0.08); }
+.vc-forums__tab.is-active {
+  background: #0c5c2c;
+  border-color: #0c5c2c;
+  color: #fff;
+}
+.vc-forums__post { margin-left: auto; }
+
+/* Feed cards: clear, calm Reddit-style post cards. */
+.vc-feed-grid .comm-post {
+  border: 1px solid #e2ebe2;
+  border-radius: 14px;
+  padding: 14px;
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.vc-feed-grid .comm-post:hover {
+  border-color: #c3d6c3;
+  box-shadow: 0 6px 18px rgba(23, 51, 34, 0.07);
+}
+.vc-feed-grid .comm-post + .comm-post { margin-top: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-feed-grid .comm-post { transition: none; }
+}

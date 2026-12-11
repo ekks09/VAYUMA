@@ -222,7 +222,8 @@ try {
         error_log('VAYUMA farm weather refresh queued for next dashboard visit.');
     }
     unset($_SESSION['farm_edit_errors'], $_SESSION['farm_edit_old']);
-    header('Location: ../farm_edit.php?id=' . $farmId . '&saved=1#gpsCardSection');
+    $_SESSION['fd_save_flash'] = ['ok', 'Farm details and location saved.'];
+    header('Location: ../farmer_dashboard.php');
     exit;
 } catch (Throwable $e) {
     try { $conn->rollback(); } catch (Throwable $ignored) {}

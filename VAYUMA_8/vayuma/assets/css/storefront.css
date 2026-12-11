@@ -60,3 +60,38 @@
   .mkt-product-card { transition: none; }
   .mkt-product-card:hover { transform: none; }
 }
+
+/* Storefront ready-state: the market looks alive at zero listings. */
+.mkt-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.10);
+  border: 1px solid rgba(52, 211, 153, 0.30);
+  color: #0D281D;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mkt-live__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34D399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+}
+.mkt-ready {
+  padding: 28px 20px;
+}
+.mkt-ready .va-empty--title {
+  font-size: 18px;
+}
+.mkt-ready__hint {
+  margin: 10px auto 0;
+  max-width: 420px;
+  font-size: 13px;
+  color: #52655A;
+  line-height: 1.55;
+}

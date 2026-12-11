@@ -88,7 +88,7 @@ test('dashboard order: setup strip and four direct-access zones', () => {
 
 test('sidebar labels shortened and header pill unclipped', () => {
   const php = read('farmer_dashboard.php');
-  for (const label of ["'Enterprises' => 'crops_enterprises.php'", "'Cashbook' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Local Pulse' => 'farmer_community.php'", "'Tasks & Spray' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
+  for (const label of ["'Crops & Livestock' => 'crops_enterprises.php'", "'Cashbook' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Local Pulse' => 'farmer_community.php'", "'Tasks & Spray' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
     assert.ok(php.includes(label), label);
   }
   assert.doesNotMatch(php, /'Crops & Enterprises' =>|'Expenses & Ledger' =>|'Government Schemes' =>/);

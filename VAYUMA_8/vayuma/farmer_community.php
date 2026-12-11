@@ -334,7 +334,7 @@ $navGroups = [
         $fdNavSw ? 'Mashamba Yangu' : 'My Farms' => 'my_farms.php',
     ],
     $fdNavSw ? 'Shamba' : 'Farm' => [
-        $fdNavSw ? 'Mazao na Mifugo' : 'Enterprises' => 'crops_enterprises.php',
+        $fdNavSw ? 'Mazao na Mifugo' : 'Crops & Livestock' => 'crops_enterprises.php',
         $fdNavSw ? 'Kazi na Dawa' : 'Tasks' => 'calendar.php',
         $fdNavSw ? 'Afya ya Mazao' : 'Crop Health' => 'crop_health.php',
     ],
@@ -1016,12 +1016,6 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
           <section class="vy-bento-card comm-card" id="vc-members" aria-labelledby="vc-members-title">
             <h2 class="vy-card-title" id="vc-members-title"><?= $h(vayuma_fd_tr('fd_vc_members_title', $fdLang)) ?></h2>
-            <nav class="vc-forums" aria-label="Sub-forums">
-              <?php foreach (['home' => ($fdNavSw ? 'Nyumbani' : 'Home'), 'beans' => 'Beans', 'maize' => ($fdNavSw ? 'Mahindi' : 'Maize'), 'soil' => ($fdNavSw ? 'Udongo na Wadudu' : 'Soil & Pests'), 'logistics' => ($fdNavSw ? 'Usafirishaji' : 'Logistics')] as $vcFKey => $vcFLabel): ?>
-                <a class="vc-forums__tab<?= ($vcForumSel === $vcFKey) ? ' is-active' : '' ?>" href="farmer_community.php?forum=<?= $h($vcFKey) ?>"><?= $h($vcFLabel) ?></a>
-              <?php endforeach; ?>
-              <a class="vc-forums__post va-btn va-btn--primary va-btn--sm" href="#vc-composer">+ Post</a>
-            </nav>
             <form method="get" action="farmer_community.php" class="vc-filters">
               <?php if ($activeCircleId > 0): ?><input type="hidden" name="circle" value="<?= $activeCircleId ?>"><?php endif; ?>
               <label><?= $h(vayuma_fd_tr('fd_vc_all_roles', $fdLang)) ?>

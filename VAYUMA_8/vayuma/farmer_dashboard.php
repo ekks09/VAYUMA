@@ -69,7 +69,7 @@ $navGroups = [
         $fdNavSw ? 'Mashamba Yangu' : 'My Farms' => 'my_farms.php',
     ],
     $fdNavSw ? 'Shamba' : 'Farm' => [
-        $fdNavSw ? 'Mazao na Mifugo' : 'Enterprises' => 'crops_enterprises.php',
+        $fdNavSw ? 'Mazao na Mifugo' : 'Crops & Livestock' => 'crops_enterprises.php',
         $fdNavSw ? 'Kazi na Dawa' : 'Tasks & Spray' => 'calendar.php',
         $fdNavSw ? 'Afya ya Mazao' : 'Crop Health' => 'crop_health.php',
     ],
@@ -889,6 +889,14 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="assets/css/dashboard.css?v=1">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
 
+      <?php $fdSaveFlash = $_SESSION['fd_save_flash'] ?? null; unset($_SESSION['fd_save_flash']); if (is_array($fdSaveFlash) && (string)($fdSaveFlash[0] ?? '') !== ''): ?>
+        <div class="vy-toast-banner fd-overview-notice va-mb-4" role="status" aria-label="Saved">
+          <div>
+            <strong><?= ($fdSaveFlash[0] ?? '') === 'error' ? 'We could not save that' : 'Saved' ?></strong>
+            <p><?= $h((string)($fdSaveFlash[1] ?? '')) ?></p>
+          </div>
+        </div>
+      <?php endif; ?>
       <?php if (!empty($_SESSION['registration_success'] ?? false)): ?>
         <div class="vy-toast-banner fd-overview-notice va-mb-4" role="status" aria-label="Welcome">
           <div>

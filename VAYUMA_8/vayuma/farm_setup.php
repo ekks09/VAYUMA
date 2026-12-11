@@ -358,7 +358,7 @@ $todayIso = date('Y-m-d');
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php">Back</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and continue <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…">Save and continue <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>
         </form>
     </section>
@@ -471,7 +471,7 @@ $todayIso = date('Y-m-d');
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=identity&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_back')) ?></a>
-                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" name="save_location_only" value="1">Save location</button>
+                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" data-busy-label="Saving location…" name="save_location_only" value="1">Save location</button>
             </div>
         </form>
     </section>
@@ -617,7 +617,7 @@ $todayIso = date('Y-m-d');
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=location&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_back')) ?></a>
-                <button type="submit" class="fs-btn fs-btn--primary"><?= $h(t('fs_save_review')) ?> <?= $arrowSvg ?></button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…"><?= $h(t('fs_save_review')) ?> <?= $arrowSvg ?></button>
             </div>
         </form>
     </section>
@@ -672,7 +672,7 @@ $todayIso = date('Y-m-d');
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php">Back to overview</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and complete setup</button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…">Save and complete setup</button>
             </div>
         </form>
     </section>

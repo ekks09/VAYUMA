@@ -162,7 +162,7 @@ $countiesStatic = vayuma_kenya_counties_static();
                 </div>
                 <div id="farmMapPin" class="fs-gps__map" style="height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--border-subtle);margin-top:10px;" aria-label="Farm map: tap or drag the pin to set the farm GPS"></div>
                 <p class="fs-gps__privacy">Tap the map or drag the pin to pin the farm point, or use the Pin Farm GPS button above. The pin is saved when you press Save changes.</p>
-                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" name="save_precise_location" value="1">Save precise location</button>
+                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" data-busy-label="Saving location…" name="save_precise_location" value="1">Save precise location</button>
                 <input type="hidden" name="latitude" id="latitude" value="<?= $hh($editHasGps ? $editLat : '') ?>">
                 <input type="hidden" name="longitude" id="longitude" value="<?= $hh($editHasGps ? $editLon : '') ?>">
                 <input type="hidden" name="clear_coordinates" id="gpsClearFlag" value="1" disabled>
@@ -231,7 +231,7 @@ $countiesStatic = vayuma_kenya_counties_static();
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm.php?id=<?= (int)$farm['id'] ?>">Cancel</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save changes <span aria-hidden="true">✓</span></button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…">Save changes <span aria-hidden="true">✓</span></button>
             </div>
         </form>
     </section>
@@ -239,7 +239,7 @@ $countiesStatic = vayuma_kenya_counties_static();
 
 <script src="frontend/js/farm-setup.js?v=4" defer></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script src="frontend/js/farm-map-pin.js?v=2" defer></script>
+<script src="frontend/js/farm-map-pin.js?v=3" defer></script>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=1" defer></script>
 </body>

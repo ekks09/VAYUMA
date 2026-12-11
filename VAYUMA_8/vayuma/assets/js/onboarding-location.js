@@ -18,6 +18,32 @@
   };
   var preview = chain.querySelector('[data-loc-preview]');
   var note = chain.querySelector('[data-gps-note]');
+
+  /* Feedback must never be silent: if a page forgot the [data-gps-note]
+     element, create one beside the GPS button so capture results and every
+     error (permission denied, timeout, no GPS) surface visibly. */
+  function ensureNote() {
+    if (note && note.isConnected) return note;
+    note = chain.querySelector('[data-gps-note]');
+    if (note && note.isConnected) return note;
+    if (!gpsBtn || !gpsBtn.parentNode) return null;
+    note = document.createElement('p');
+    note.className = 'onboard-gps-note';
+    note.setAttribute('data-gps-note', '');
+    note.hidden = true;
+    gpsBtn.parentNode.appendChild(note);
+    return note;
+  }
+
+  function setNote(message, tone) {
+    var el = ensureNote();
+    if (!el) return;
+    el.textContent = message;
+    el.hidden = !message;
+    el.setAttribute('data-tone', tone || 'neutral');
+    el.classList.toggle('is-error', tone === 'error');
+    el.classList.toggle('is-success', tone === 'success');
+  }
   var base = (document.querySelector('script[src*="onboarding-location.js"]') || {}).src || '';
   var api = base.replace(/assets\/js\/onboarding-location\.js.*$/, 'api/location_options.php');
 
@@ -103,19 +129,31 @@
 
   var gpsBtn = chain.querySelector('[data-gps-capture]');
   if (gpsBtn) gpsBtn.addEventListener('click', function () {
-    if (!navigator.geolocation) { if (note) note.textContent = 'This device cannot capture GPS.'; return; }
+    if (!navigator.geolocation) {
+      setNote('This device cannot capture GPS. Use the ward list instead.', 'error');
+      return;
+    }
     gpsBtn.disabled = true;
-    if (note) note.textContent = 'Capturing…';
+    gpsBtn.setAttribute('aria-busy', 'true');
+    setNote('Capturing your location…', 'neutral');
     navigator.geolocation.getCurrentPosition(function (pos) {
       var lat = pos.coords.latitude.toFixed(6), lon = pos.coords.longitude.toFixed(6);
       chain.querySelector('input[name="latitude"]').value = lat;
       chain.querySelector('input[name="longitude"]').value = lon;
       gpsBtn.disabled = false;
-      if (note) note.textContent = 'GPS captured.';
+      gpsBtn.removeAttribute('aria-busy');
+      setNote('GPS captured: ' + lat + ', ' + lon + '. Save the record to keep it.', 'success');
       refreshPreview();
-    }, function () {
+    }, function (err) {
       gpsBtn.disabled = false;
-      if (note) note.textContent = 'GPS unavailable. Stand on the farm and try again, or rely on the ward.';
+      gpsBtn.removeAttribute('aria-busy');
+      var msg = 'GPS unavailable. Stand on the farm and try again, or rely on the ward.';
+      if (err && err.code === 1) {
+        msg = 'Location permission denied. Allow location for this site in your browser, then tap Capture GPS again.';
+      } else if (err && (err.code === 2 || err.code === 3)) {
+        msg = 'We could not read a location fix. Step outside or near a window and tap Capture GPS again.';
+      }
+      setNote(msg, 'error');
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
   });
 
