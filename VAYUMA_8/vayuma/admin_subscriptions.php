@@ -559,7 +559,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <?php elseif ($memberships->num_rows === 0): ?>
           <p class="va-text-muted">No memberships yet.</p>
         <?php else: ?>
-          <div class="va-table-scroll" tabindex="0" role="region" aria-label="Membership controls table, scroll horizontally"><table class="va-table">
+          <div class="va-table-scroll va-table-scroll--controls" tabindex="0" role="region" aria-label="Membership controls table, scroll horizontally"><table class="va-table">
             <thead><tr><th>Member</th><th>Plan</th><th>Status</th><th>Until</th><th>Action</th></tr></thead>
             <tbody>
               <?php while ($m = $memberships->fetch_assoc()): ?>

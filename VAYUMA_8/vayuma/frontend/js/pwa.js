@@ -29,16 +29,24 @@
     if (notice) { notice.remove(); notice = null; }
     entries.forEach(markInstalled);
     launchers.forEach(entry => { entry.hidden = true; });
-    document.querySelectorAll('[data-pwa-install], .va-install-entry').forEach(markInstalled);
+    qsa(document, '[data-pwa-install], .va-install-entry').forEach(markInstalled);
     closeDialog();
   });
 
+  function qsa(root, sel) {
+    if (root && typeof root.querySelectorAll === 'function') return Array.from(root.querySelectorAll(sel));
+    if (root && typeof root.querySelector === 'function') {
+      const one = root.querySelector(sel);
+      return one ? [one] : [];
+    }
+    return [];
+  }
   function markInstalled(entry) {
     if (!entry) return;
-    entry.hidden = false;
+    entry.hidden = true;
     entry.setAttribute('aria-label', text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa'));
     entry.title = text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa');
-    const label = Array.from(entry.querySelectorAll('span')).find(node => !node.classList.contains('va-install-entry__icon'));
+    const label = qsa(entry, 'span').find(node => !(node.classList && node.classList.contains('va-install-entry__icon')));
     if (label) label.textContent = text('App installed', 'Programu imesakinishwa');
   }
 
@@ -106,7 +114,7 @@
     });
   }
   function wireInstallTriggers() {
-    document.querySelectorAll('[data-pwa-install]').forEach(entry => {
+    qsa(document, '[data-pwa-install]').forEach(entry => {
       if (entry.dataset.pwaInstallBound === '1') return;
       entry.dataset.pwaInstallBound = '1';
       entry.addEventListener('click', requestInstall);

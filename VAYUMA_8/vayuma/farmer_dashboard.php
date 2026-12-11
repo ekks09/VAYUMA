@@ -1087,8 +1087,10 @@ unset($_SESSION['livestock_flash']);
             </article>
           </div>
         </section>
-      <?php elseif ($fdSetupShown): ?>
+      <?php else: ?>
+        <?php if ($fdSetupShown): ?>
         <div class="fd-setup-pin"><?= vayuma_fd_render_setup($fdSetup, $fdLang) ?></div>
+        <?php endif; ?>
       <?php endif; ?>
 
       <?php if ($setupBanner !== null && !$dbFailed && $farms): ?>
