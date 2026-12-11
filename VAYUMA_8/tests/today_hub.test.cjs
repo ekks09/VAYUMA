@@ -40,7 +40,7 @@ test('no forced GPS: geolocation only behind the opt-in button', () => {
 test('dashboard uses the compact cached weather bar instead of the old Today hub', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.indexOf('WeatherService.php') < dash.indexOf('class="fd-zone-wx'));
-  assert.ok(dash.indexOf('class="fd-zone-wx') < dash.indexOf('class="fd-zone-cash'));
+  assert.ok(dash.indexOf('class="fd-zone-cash') < dash.indexOf('class="fd-zone-wx'), 'money block leads the zones');
   assert.match(dash, /vayuma_livewx_from_service_bundle\(\$weatherBundle\)/);
   assert.doesNotMatch(dash, /vayuma_td_render_hub\(/, 'the crowded Today hub is not duplicated on Overview');
   assert.doesNotMatch(dash, /m-weather--v2|Rain outlook, next three days|Use farm weather instead|Weather for planning/);

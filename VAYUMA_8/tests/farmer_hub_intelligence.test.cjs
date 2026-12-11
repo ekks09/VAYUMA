@@ -80,8 +80,8 @@ test('dashboard order: setup strip and four direct-access zones', () => {
   const focusAt = php.indexOf('class="vy-bento-card fd-zone-focus');
   const cropAt = php.indexOf('class="vy-bento-card fd-zone-crop');
   assert.ok(greetAt !== -1 && setupAt > greetAt, 'setup below greeting');
-  assert.ok(setupAt < weatherAt && weatherAt < cashAt && cashAt < focusAt && focusAt < cropAt,
-    'setup precedes the four zones in the required order');
+  assert.ok(cashAt < setupAt && setupAt < weatherAt && weatherAt < focusAt && focusAt < cropAt,
+    'money block leads, then setup, then the field zones');
   assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-actions"|fd-zone-more/,
     'no action hub or fold-away sections remain');
 });

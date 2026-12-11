@@ -318,7 +318,9 @@ html body .m-sheet--panel {
   position: fixed; z-index: 1300;
   left: var(--dock-gap); right: var(--dock-gap);
   bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + var(--safe-bottom));
-  max-height: min(70vh, 560px); overflow-y: auto; overscroll-behavior: contain;
+  max-height: min(70vh, 560px);
+  max-height: min(70dvh, 560px); /* PWA: dvh tracks the mobile toolbar */
+  overflow-y: auto; overscroll-behavior: contain;
   padding: 10px 14px 16px;
   border-radius: var(--radius-outer);
   background: rgba(17, 24, 20, 0.92);

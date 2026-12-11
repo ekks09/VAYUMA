@@ -139,9 +139,9 @@ test('dashboard keeps commerce and community directly accessible outside the fou
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes("'Marketplace' => 'market_connect.php'"), 'marketplace in sidebar');
   assert.ok(php.includes("'Local Pulse' => 'farmer_community.php'"), 'community in sidebar');
-  const zones = ['fd-zone-wx', 'fd-zone-cash', 'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
+  const zones = ['fd-zone-cash', 'fd-zone-wx', 'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
   assert.ok(zones.every((position, index) => position >= 0 && (index === 0 || position > zones[index - 1])),
-    'overview follows the four-zone order');
+    'overview follows the money-first zone order');
   assert.doesNotMatch(php, /vayuma_fd_render_pulse\(|vayuma_fh_render_community_preview\(/,
     'secondary feeds do not duplicate the main workflow');
 });

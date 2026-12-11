@@ -28,13 +28,36 @@ test('top ledger strip: three clickable tiles with live P/L', () => {
   assert.ok(stripAt > 0 && stripAt < deckAt, 'strip sits near the top, above the deck');
 });
 
-test('ledger strip styling uses VAYUMA surfaces with net sign colors', () => {
+test('ledger strip styling is mobile-first on VAYUMA surfaces with net sign colors', () => {
   const css = read('assets/css/dashboard.css');
   assert.ok(css.includes('.fd-ledger'), 'strip grid');
-  assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), 'three-part layout');
+  assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), 'three-part layout at every width');
+  assert.ok(css.includes('clamp('), 'values scale instead of overflowing');
+  assert.ok(css.includes('min-width: 0'), 'tiles can shrink');
+  assert.ok(!/\.fd-ledger\s*\{[^}]*max-width:\s*640px/.test(css), 'no desktop-first stacked fallback');
+  assert.ok(css.includes('@media (min-width: 720px)'), 'enhancement, not fallback');
   assert.ok(css.includes('.fd-ledger__tile--net.is-negative .fd-ledger__value'), 'negative signifier');
   assert.ok(css.includes('#FBBF24') && css.includes('#34D399'), 'token colors');
   assert.ok(css.includes('prefers-reduced-motion'), 'motion discipline');
+  const strip = read('includes/ledger_strip.php');
+  assert.ok(strip.includes('Net Profit / Loss · KES'), 'KES lives in the label');
+  assert.ok(!/fd-ledger__value[^<]*KES/.test(strip), 'value lines are pure digits');
+});
+
+test('money block leads the dashboard and overflow discipline is system-wide', () => {
+  const dash = read('farmer_dashboard.php');
+  assert.ok(dash.indexOf('class="fd-zone-cash"') < dash.indexOf('class="fd-zone-wx'), 'cash before weather');
+  assert.ok(dash.indexOf('class="fd-zone-cash"') < dash.indexOf('includes/dashboard_command.php'), 'money above the system deck');
+  const css = read('assets/css/dashboard.css');
+  assert.ok(css.includes('html body .fd-overview > .fd-zone-cash'), 'money block spacing');
+  assert.ok(css.includes('min-width: 0;') && css.includes('overflow-wrap: break-word'), 'overflow guards');
+  const tokens = read('assets/css/vayuma-tokens.css');
+  assert.ok(tokens.includes('vy-overflow-discipline'), 'global guard block');
+  assert.ok(tokens.includes('overflow-x: clip'), 'page shells never scroll sideways');
+  const pages = read('assets/css/ledger-pages.css');
+  assert.ok(pages.includes('@media (min-width: 720px)'), 'ledger pages are mobile-first');
+  const brand = read('frontend/css/brand-system.css');
+  assert.ok(brand.includes('min(70dvh, 560px)'), 'nav sheet uses dvh on mobile');
 });
 
 test('expenses page: daily/seasonal logging with save states and history', () => {
