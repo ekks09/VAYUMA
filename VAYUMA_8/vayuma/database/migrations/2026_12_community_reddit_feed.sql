@@ -14,16 +14,28 @@
 -- community_connections (the follow graph used by profile.php and
 -- api/field_action.php) is intentionally kept — it is not a feed widget.
 -- Legacy tables are dropped outright: the rebuild ships no data import.
+--
+-- Drop order runs children before parents (community_inquiries,
+-- community_post_media, community_post_reactions and farmer_circle_comments
+-- all hold foreign keys into farmer_circle_posts; farmer_circle_members and
+-- farmer_circle_group_buys point into farmer_circles). FOREIGN_KEY_CHECKS is
+-- disabled around the drop block so any constraint ordering on a live
+-- database cannot abort the cleanup; every child of the dropped set is
+-- itself dropped, so no orphaned constraint is left behind.
 
-DROP TABLE IF EXISTS farmer_circle_posts;
-DROP TABLE IF EXISTS farmer_circle_comments;
-DROP TABLE IF EXISTS farmer_circle_members;
-DROP TABLE IF EXISTS farmer_circle_group_buys;
-DROP TABLE IF EXISTS farmer_circles;
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS community_inquiries;
 DROP TABLE IF EXISTS community_post_media;
 DROP TABLE IF EXISTS community_post_reactions;
+DROP TABLE IF EXISTS farmer_circle_comments;
+DROP TABLE IF EXISTS farmer_circle_group_buys;
+DROP TABLE IF EXISTS farmer_circle_members;
+DROP TABLE IF EXISTS farmer_circle_posts;
+DROP TABLE IF EXISTS farmer_circles;
 DROP TABLE IF EXISTS community_presence;
-DROP TABLE IF EXISTS community_inquiries;
+
+SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE IF NOT EXISTS community_posts (
   id INT NOT NULL AUTO_INCREMENT,
