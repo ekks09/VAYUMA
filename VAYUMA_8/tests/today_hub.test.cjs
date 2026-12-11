@@ -88,7 +88,11 @@ test('glassmorphic day widget: frosted cards, pills and day preview', () => {
   assert.match(js, /openCalendar\(b\.getAttribute\('data-td-open-cal'\)\)/, 'Calendar button still opens the drawer');
   const dash = read('farmer_dashboard.php');
   assert.match(dash, /\$fdTl\['overdue'\]/, 'Focus prioritizes overdue farm tasks');
-  assert.match(dash, /fd-zone-week/, 'Focus keeps the compact day strip');
+  // DESIGN (2026-12-11): the month calendar replaced the Focus week strip —
+  // four_zone_dashboard.test.cjs pins "monthly calendar replaces the week
+  // strip" together with the month cells/grid contract. This stale pin is
+  // updated to the month calendar (the stripped fd-zone-week class is retired).
+  assert.match(dash, /fd-calendar__grid/, 'Focus keeps the month calendar');
 });
 
 test('day preview dictionary has full EN/SW parity and honest spray copy', () => {
