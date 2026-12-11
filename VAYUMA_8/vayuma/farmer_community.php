@@ -945,7 +945,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   <?php endforeach; ?>
                   <?php if ($vcSetupComplete): ?>
                   <details><summary class="vy-text-cta"><?= $h(vayuma_fd_tr('fd_vc_reply', $fdLang)) ?></summary>
-                    <form method="post" action="farmer_community.php" class="comm-comment-form" data-field-action="community_comment"><?= vayuma_csrf_field() ?>
+                    <form method="post" action="farmer_community.php" class="comm-comment-form" data-busy-label="Posting…" data-field-action="community_comment"><?= vayuma_csrf_field() ?>
                       <input type="hidden" name="comm_action" value="comment">
                       <input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>">
                       <input type="hidden" name="parent_id" value="<?= (int)$comment['id'] ?>">
@@ -963,7 +963,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <p class="vc-thread__empty"><?= $h(vayuma_fd_tr('fd_vc_start_discussion', $fdLang)) ?></p>
                 <?php endif; ?>
               <?php if ($vcSetupComplete): ?>
-              <form method="post" action="farmer_community.php" class="comm-comment-form" data-field-action="community_comment"><?= vayuma_csrf_field() ?>
+              <form method="post" action="farmer_community.php" class="comm-comment-form" data-busy-label="Posting…" data-field-action="community_comment"><?= vayuma_csrf_field() ?>
                 <input type="hidden" name="comm_action" value="comment">
                 <input type="hidden" name="post_id" value="<?= $postId ?>">
                 <input type="hidden" name="circle_id" value="<?= $activeCircleId ?>">
@@ -992,6 +992,10 @@ require_once __DIR__ . '/includes/ui_simple.php';
             </article>
             <?php endforeach; else: ?>
             <p class="vy-card-copy"><?= $h(vayuma_fd_tr('fd_vc_no_posts', $fdLang)) ?></p>
+            <div class="vc-feed-empty" role="status">
+              <a class="va-btn va-btn--primary va-btn--sm" href="#vc-composer">Create a post</a>
+              <a class="va-btn va-btn--outline va-btn--sm" href="#vc-circles">Browse circles</a>
+            </div>
             <?php endif; ?>
           </section>
 

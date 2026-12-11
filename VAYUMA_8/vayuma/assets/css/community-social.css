@@ -422,3 +422,7 @@
 }
 .vc-flagged-tag { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); color: #F0A49C; }
 .comm-post.is-flagged { opacity: .72; }
+
+/* ===== Safe-area + async discipline (PWA build rules) ===== */
+html body .vc-composer-foot { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+html body .vc-profile-dialog__body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }

@@ -52,3 +52,14 @@ test('layout is one coherent grid: 3 columns desktop, feed-first mobile', () => 
   assert.ok(page.includes('community-social.css?v=4') && page.includes('community-feed.css?v=2'),
     'both sheets cache-busted for the redesign');
 });
+
+test('build rules hold on the community too: async locks, empty state, safe areas', () => {
+  const page = read('farmer_community.php');
+  assert.ok(page.includes('data-busy-label="Posting…"'), 'comment submits lock against double-taps');
+  assert.ok(page.includes('vc-feed-empty'), 'empty feed is an active entry point');
+  assert.ok(page.includes('Create a post') && page.includes('Browse circles'), 'empty state keeps real CTAs');
+  const social = read('assets/css/community-social.css');
+  assert.ok(social.includes('env(safe-area-inset-bottom)'), 'composer + dialog clear fixed bottom bars');
+  assert.ok(social.includes('tnum') || read('assets/css/community-feed.css').includes('tabular-nums'),
+    'vote/reaction counts use tabular numerals');
+});

@@ -155,6 +155,7 @@ try {
 // the deployed database has not applied it yet, so the rest of the market loads.
 if (!$mktHasCategories || !$mktHasCategoryId) $categoryId = 0;
 
+$mktView = (($_GET['view'] ?? 'sale') === 'wanted') ? 'wanted' : 'sale';
 $allowedSorts = ['latest' => 'pl.created_at DESC', 'price_low' => 'pl.price_per_unit ASC', 'price_high' => 'pl.price_per_unit DESC', 'name' => 'pl.produce_name ASC'];
 $sortSql = $allowedSorts[$sort] ?? 'pl.created_at DESC';
 
@@ -320,45 +321,53 @@ $navLinks = [
         </div>
       </div>
 
-      <div class="va-card va-card--p va-mb-6">
+      <?php if ($mktView === 'sale'): ?>
+<div class="va-card va-card--p va-mb-6">
         <h2 class="va-section--title"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> <?= vayuma_market_h(t('mkt_search_title')) ?></h2>
-        <form method="GET" action="market_connect.php" class="va-d-flex va-gap-2 va-wrap va-mb-4">
-          <input type="text" name="search" placeholder="<?= vayuma_market_h(t('mkt_search_ph')) ?>" value="<?= vayuma_market_h($search) ?>" class="va-input va-w-full" style="max-width:260px;">
-          <input type="text" name="location" placeholder="<?= vayuma_market_h(t('mkt_location_ph')) ?>" value="<?= vayuma_market_h($location) ?>" class="va-input va-text-sm" style="max-width:140px;">
-          <input type="number" name="min_price" placeholder="<?= vayuma_market_h(t('mkt_min_price')) ?>" value="<?= vayuma_market_h($minPrice) ?>" class="va-input va-text-sm" style="max-width:110px;">
-          <input type="number" name="max_price" placeholder="<?= vayuma_market_h(t('mkt_max_price')) ?>" value="<?= vayuma_market_h($maxPrice) ?>" class="va-input va-text-sm" style="max-width:110px;">
-          <?php if ($mktHasCategories && $mktHasCategoryId): ?><select name="category_id" class="va-input va-text-sm">
-            <option value=""><?= vayuma_market_h(t('mkt_all_categories')) ?></option>
-            <?php
-            $catFilterStmt = $conn->prepare('SELECT id, name FROM produce_categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC');
-            $catFilterStmt->execute();
-            $catFilterResult = $catFilterStmt->get_result();
-            while ($catFilterRow = $catFilterResult->fetch_assoc()):
-            ?>
-            <option value="<?= (int)$catFilterRow['id'] ?>" <?= (isset($categoryId) && $categoryId == $catFilterRow['id']) ? 'selected' : '' ?>><?= htmlspecialchars($catFilterRow['name']) ?></option>
-            <?php endwhile; $catFilterStmt->close(); ?>
-          </select><?php endif; ?>
-          <?php if ($mktHasAvail): ?>
-          <select name="availability" class="va-input va-text-sm" aria-label="<?= vayuma_market_h(t('mkt_availability')) ?>">
-            <option value="" <?= $availability === '' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_avail_all')) ?></option>
-            <option value="ready" <?= $availability === 'ready' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_avail_ready')) ?></option>
-            <option value="preharvest" <?= $availability === 'preharvest' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_avail_preharvest')) ?></option>
-            <option value="bulk" <?= $availability === 'bulk' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_avail_bulk')) ?></option>
-          </select>
-          <?php endif; ?>
-          <label class="va-text-sm" style="display:inline-flex;align-items:center;gap:6px;min-height:44px;"><input type="checkbox" name="verified" value="1" <?= $verifiedOnly ? 'checked' : '' ?>> <?= vayuma_market_h(t('mkt_verified_only')) ?></label>
-          <select name="sort" class="va-input va-text-sm">
-            <option value="latest" <?= $sort === 'latest' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_latest')) ?></option>
-            <option value="price_low" <?= $sort === 'price_low' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_price_low')) ?></option>
-            <option value="price_high" <?= $sort === 'price_high' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_price_high')) ?></option>
-            <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_name')) ?></option>
-          </select>
-          <button type="submit" class="va-btn va-btn--primary va-btn--sm"><?= vayuma_market_h(t('mkt_search_btn')) ?></button>
-          <?php if ($search !== '' || $categoryId > 0 || $location !== '' || $minPrice !== '' || $maxPrice !== '' || $availability !== '' || $verifiedOnly): ?>
-            <a href="market_connect.php" class="va-btn va-btn--outline va-btn--sm"><?= vayuma_market_h(t('mkt_clear')) ?></a>
-          <?php endif; ?>
+        <form method="GET" action="market_connect.php" class="mkt-bar" aria-label="Search and filter listings">
+          <div class="mkt-bar__row">
+            <input type="text" name="search" class="va-input mkt-bar__search" placeholder="<?= vayuma_market_h(t('mkt_search_ph')) ?>" value="<?= vayuma_market_h($search) ?>">
+            <select name="sort" class="va-input mkt-bar__sort" aria-label="<?= vayuma_market_h(t('mkt_sort_latest')) ?>">
+              <option value="latest" <?= $sort === 'latest' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_latest')) ?></option>
+              <option value="price_low" <?= $sort === 'price_low' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_price_low')) ?></option>
+              <option value="price_high" <?= $sort === 'price_high' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_price_high')) ?></option>
+              <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_name')) ?></option>
+            </select>
+            <button type="submit" class="va-btn va-btn--primary va-btn--sm"><?= vayuma_market_h(t('mkt_search_btn')) ?></button>
+            <span class="mkt-bar__count tnum"><?= number_format($totalListings) ?> listings</span>
+          </div>
+          <div class="mkt-bar__chips" role="group" aria-label="Quick filters">
+            <button type="submit" name="category_id" value="" class="mkt-chip<?= $categoryId <= 0 ? ' is-active' : '' ?>">All produce</button>
+            <?php if ($mktHasCategories && $mktHasCategoryId):
+              $mktChipCats = $conn->query('SELECT id, name FROM produce_categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC LIMIT 12');
+              if ($mktChipCats): while ($mktChipCat = $mktChipCats->fetch_assoc()): ?>
+            <button type="submit" name="category_id" value="<?= (int)$mktChipCat['id'] ?>" class="mkt-chip<?= (int)$categoryId === (int)$mktChipCat['id'] ? ' is-active' : '' ?>"><?= vayuma_market_h((string)$mktChipCat['name']) ?></button>
+            <?php endwhile; endif; endif; ?>
+            <?php if ($mktHasAvail): ?>
+            <button type="submit" name="availability" value="ready" class="mkt-chip<?= $availability === 'ready' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_ready')) ?></button>
+            <button type="submit" name="availability" value="preharvest" class="mkt-chip<?= $availability === 'preharvest' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_preharvest')) ?></button>
+            <button type="submit" name="availability" value="bulk" class="mkt-chip<?= $availability === 'bulk' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_bulk')) ?></button>
+            <?php endif; ?>
+            <button type="submit" name="verified" value="1" class="mkt-chip<?= $verifiedOnly ? ' is-active' : '' ?>"><?= vayuma_svg_glyph('checkmark') ?> Verified sellers</button>
+            <details class="mkt-more">
+              <summary class="mkt-chip">More filters</summary>
+              <div class="mkt-more__panel">
+                <input type="text" name="location" class="va-input" placeholder="<?= vayuma_market_h(t('mkt_location_ph')) ?>" value="<?= vayuma_market_h($location) ?>">
+                <input type="number" name="min_price" class="va-input" placeholder="<?= vayuma_market_h(t('mkt_min_price')) ?>" value="<?= vayuma_market_h($minPrice) ?>">
+                <input type="number" name="max_price" class="va-input" placeholder="<?= vayuma_market_h(t('mkt_max_price')) ?>" value="<?= vayuma_market_h($maxPrice) ?>">
+              </div>
+            </details>
+            <?php if ($search !== '' || $categoryId > 0 || $location !== '' || $minPrice !== '' || $maxPrice !== '' || ($mktHasAvail && $availability !== '') || $verifiedOnly): ?>
+            <a href="market_connect.php" class="mkt-chip mkt-chip--clear">Clear all</a>
+            <?php endif; ?>
+          </div>
         </form>
       </div>
+
+      <nav class="mkt-tabs" aria-label="Marketplace sections">
+        <a class="mkt-tab<?= $mktView === 'sale' ? ' is-active' : '' ?>" href="market_connect.php"><?= vayuma_svg_glyph('tag') ?> For sale</a>
+        <a class="mkt-tab<?= $mktView === 'wanted' ? ' is-active' : '' ?>" href="market_connect.php?view=wanted"><?= vayuma_svg_glyph('orders') ?> Buy requests</a>
+      </nav>
 
       <?php /* Category names resolved ONCE for the page (Step 5C: no per-listing queries). */
       $marketCatMap = [];
@@ -374,6 +383,25 @@ $navLinks = [
       $marketPageBase = 'market_connect.php?' . htmlspecialchars(http_build_query($marketPageParams), ENT_QUOTES, 'UTF-8');
       $marketPageBase = $marketPageBase === 'market_connect.php?' ? 'market_connect.php' : $marketPageBase;
       ?>
+      <?php if ($mktView === 'sale' && $mktHasCategories && $mktHasCategoryId): ?>
+      <section class="mkt-cats" aria-label="Browse produce categories">
+        <?php
+        $mktCatCounts = [];
+        try {
+            $mktCC = $conn->query("SELECT category_id, COUNT(*) AS c FROM produce_listings WHERE status = 'available' GROUP BY category_id");
+            if ($mktCC) { while ($mktCCRow = $mktCC->fetch_assoc()) { $mktCatCounts[(int)$mktCCRow['category_id']] = (int)$mktCCRow['c']; } }
+        } catch (Throwable $e) { $mktCatCounts = []; }
+        foreach ($marketCatMap as $mktCatId => $mktCatRow): ?>
+        <a class="mkt-cat-tile<?= (int)$categoryId === (int)$mktCatId ? ' is-active' : '' ?>" href="market_connect.php?category_id=<?= (int)$mktCatId ?>">
+          <span class="mkt-cat-tile__dot" aria-hidden="true" style="background: <?= vayuma_market_h((string)($mktCatRow['color_hex'] ?? '#10B981')) ?>"></span>
+          <span class="mkt-cat-tile__name"><?= vayuma_market_h((string)$mktCatRow['name']) ?></span>
+          <span class="mkt-cat-tile__count tnum"><?= number_format($mktCatCounts[(int)$mktCatId] ?? 0) ?></span>
+        </a>
+        <?php endforeach; ?>
+      </section>
+      <?php endif; ?>
+
+
       <div class="va-section va-mb-4">
         <div class="va-d-flex va-justify-between va-items-center va-mb-3">
           <div>
@@ -415,7 +443,46 @@ $navLinks = [
         }
     } catch (Throwable $e) { $mktMyQuotes = []; }
     if ($mktMyQuotes): ?>
-      <div class="va-card va-card--p va-mb-6" id="my-quotes">
+      <?php endif; ?>
+
+      <?php if ($mktView === 'wanted'): ?>
+      <section class="va-card va-card--p mkt-wanted" aria-label="Buy requests">
+        <h2 class="va-section--title">Buy requests from buyers</h2>
+        <p class="mkt-wanted__lead">Buyers post the produce they need. Respond with your stock, price and delivery terms.</p>
+        <a class="va-btn va-btn--primary" href="rfq.php">Post a buyer request</a>
+        <?php
+        $mktRfqRows = [];
+        try {
+            $mktRfqStmt = $conn->query("SELECT id, buyer_id, produce_type, quantity, unit, county, details, created_at FROM rfq_requests WHERE status = 'open' ORDER BY created_at DESC LIMIT 12");
+            if ($mktRfqStmt) { while ($mktRfqRow = $mktRfqStmt->fetch_assoc()) { $mktRfqRows[] = $mktRfqRow; } }
+        } catch (Throwable $e) { $mktRfqRows = []; }
+        ?>
+        <?php if ($mktRfqRows): ?>
+        <div class="mkt-wanted__grid">
+          <?php foreach ($mktRfqRows as $mktRfqRow): ?>
+          <article class="mkt-wanted-card">
+            <h3 class="mkt-wanted-card__title"><?= vayuma_market_h((string)$mktRfqRow['produce_type']) ?></h3>
+            <p class="mkt-wanted-card__qty tnum"><?= vayuma_market_h((string)$mktRfqRow['quantity']) ?> <?= vayuma_market_h((string)$mktRfqRow['unit']) ?></p>
+            <p class="mkt-wanted-card__loc"><?= vayuma_svg_glyph('target') ?> <?= vayuma_market_h((string)$mktRfqRow['county']) ?></p>
+            <?php if (trim((string)($mktRfqRow['details'] ?? '')) !== ''): ?><p class="mkt-wanted-card__detail"><?= vayuma_market_h(mb_substr((string)$mktRfqRow['details'], 0, 140)) ?></p><?php endif; ?>
+            <div class="mkt-card__actions">
+              <a class="va-btn va-btn--outline va-btn--sm" href="rfq.php">Respond with a quote</a>
+              <span class="mkt-pill">Open request</span>
+            </div>
+          </article>
+          <?php endforeach; ?>
+        </div>
+        <?php else: ?>
+        <div class="va-empty mkt-ready">
+          <div class="va-empty--title">No open buyer requests yet</div>
+          <div class="va-empty--desc">Post what you need and farmers in your county are notified — or browse what is for sale right now.</div>
+          <a href="market_connect.php" class="va-btn va-btn--outline">Browse what is for sale</a>
+        </div>
+        <?php endif; ?>
+      </section>
+      <?php endif; ?>
+
+<div class="va-card va-card--p va-mb-6" id="my-quotes">
         <h2 class="va-section--title">My Quotes</h2>
         <p class="va-text-sm va-text-muted" style="margin:0 0 12px;">Buyer offers and your responses — all handled right here in VAYUMA.</p>
         <?php foreach ($mktMyQuotes as $mktQRow): $mktIsSeller = (int)$mktQRow['seller_user_id'] === $currentUserId; ?>
@@ -428,23 +495,24 @@ $navLinks = [
               <form method="post" action="market_connect.php" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
                 <?= vayuma_csrf_field() ?>
                 <input type="hidden" name="quote_id" value="<?= (int)$mktQRow['id'] ?>">
-                <button type="submit" name="mkt_quote" value="accept" class="va-btn va-btn--primary va-btn--sm">Accept</button>
+                <button type="submit" name="mkt_quote" value="accept" data-busy-label="Saving…" class="va-btn va-btn--primary va-btn--sm">Accept</button>
                 <input type="number" name="counter_price" step="0.01" min="1" placeholder="Counter (KES)" class="va-input va-text-sm" style="width:120px;" aria-label="Counter price">
-                <button type="submit" name="mkt_quote" value="counter" class="va-btn va-btn--outline va-btn--sm">Counter</button>
-                <button type="submit" name="mkt_quote" value="decline" class="va-btn va-btn--outline va-btn--sm">Decline</button>
+                <button type="submit" name="mkt_quote" value="counter" data-busy-label="Saving…" class="va-btn va-btn--outline va-btn--sm">Counter</button>
+                <button type="submit" name="mkt_quote" value="decline" data-busy-label="Saving…" class="va-btn va-btn--outline va-btn--sm">Decline</button>
               </form>
             <?php elseif (!$mktIsSeller && (string)$mktQRow['status'] === 'pending'): ?>
               <form method="post" action="market_connect.php" style="margin-top:8px;">
                 <?= vayuma_csrf_field() ?>
                 <input type="hidden" name="quote_id" value="<?= (int)$mktQRow['id'] ?>">
-                <button type="submit" name="mkt_quote" value="withdraw" class="va-btn va-btn--outline va-btn--sm">Withdraw</button>
+                <button type="submit" name="mkt_quote" value="withdraw" data-busy-label="Saving…" class="va-btn va-btn--outline va-btn--sm">Withdraw</button>
               </form>
             <?php endif; ?>
           </div>
         <?php endforeach; ?>
       </div>
     <?php endif; endif; ?>
-      <h2 class="va-section--title"><?= vayuma_market_h(t('mkt_fresh_title')) ?></h2>
+      <?php if ($mktView === 'sale'): ?>
+<h2 class="va-section--title"><?= vayuma_market_h(t('mkt_fresh_title')) ?></h2>
           </div>
           <div class="va-text-muted va-text-sm"><?= number_format($totalListings) ?> listing(s)<?php if ($totalPages > 1): ?> · page <?= (int)$page ?> of <?= (int)$totalPages ?><?php endif; ?></div>
         </div>
@@ -490,6 +558,7 @@ $navLinks = [
                 <div>
                   <div class="va-text-xs va-text-muted"><?= vayuma_market_h(t('mkt_price')) ?></div>
                   <div class="va-font-bold va-text-lg va-text-primary tnum"><?= vayuma_market_h(vayuma_market_kes($product['price_per_unit'])) ?>/<?= vayuma_market_h($product['unit']) ?></div>
+                  <span class="mkt-pill is-negotiable">Negotiable</span>
                 </div>
                 <div style="grid-column:1/-1;">
                   <div class="va-text-xs va-text-muted"><?= vayuma_market_h(t('mkt_location_ph')) ?></div>
@@ -501,7 +570,7 @@ $navLinks = [
                     $mktRole = trim((string)($product['farmer_role'] ?? ''));
                     if ($mktRole !== '') {
                         $mktRoleLabel = function_exists('vayuma_role_label') ? vayuma_role_label($mktRole) : ucfirst(str_replace('_', ' ', $mktRole));
-                        echo ' · <span class="mkt-seller-role">' . vayuma_market_h($mktRoleLabel) . '</span>';
+                        echo ' · <span class="mkt-seller-role">' . vayuma_market_h($mktRoleLabel) . '</span>' . ($product['farmer_verification'] === 'verified' ? ' <span class="mkt-pill is-verified">' . vayuma_svg_glyph('checkmark') . ' Verified</span>' : '');
                     }
                   ?></div>
                 <?php
@@ -529,7 +598,7 @@ $navLinks = [
                     <input type="hidden" name="mkt_quote" value="request">
                     <input type="hidden" name="listing_id" value="<?= (int)$product['id'] ?>">
                     <input type="number" name="quote_price" step="0.01" min="1" required placeholder="Your price (KES)" class="va-input va-text-sm" style="width:120px;" aria-label="Your quote price">
-                    <button type="submit" class="va-btn va-btn--outline va-btn--sm">Request Quote</button>
+                    <button type="submit" data-busy-label="Sending…"  class="va-btn va-btn--outline va-btn--sm">Request Quote</button>
                   </form>
                   <?php endif; ?>
                 </div>
@@ -540,6 +609,14 @@ $navLinks = [
             <div class="va-empty mkt-ready">
               <div class="va-empty--icon"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg></div>
               <div class="va-empty--title">The storefront is live and ready</div>
+              <div class="mkt-cats mkt-cats--empty" aria-label="Browse categories">
+                <?php foreach ($marketCatMap as $mktCatId2 => $mktCatRow2): ?>
+                <a class="mkt-cat-tile" href="market_connect.php?category_id=<?= (int)$mktCatId2 ?>">
+                  <span class="mkt-cat-tile__dot" aria-hidden="true" style="background: <?= vayuma_market_h((string)($mktCatRow2['color_hex'] ?? '#10B981')) ?>"></span>
+                  <span class="mkt-cat-tile__name"><?= vayuma_market_h((string)$mktCatRow2['name']) ?></span>
+                </a>
+                <?php endforeach; ?>
+              </div>
               <div class="va-empty--desc">
                 <?php if ($search !== '' || $categoryId > 0): ?>
                   <?= vayuma_market_h(t('mkt_empty_search')) ?>
@@ -564,7 +641,8 @@ $navLinks = [
           <span class="va-text-sm va-text-muted">Page <?= (int)$page ?> of <?= (int)$totalPages ?></span>
           <?php if ($page < $totalPages): ?><a class="va-btn va-btn--outline va-btn--sm" href="<?= $marketPageBase ?><?= strpos($marketPageBase, '?') === false ? '?' : '&amp;' ?>page=<?= $page + 1 ?>" rel="next">Next <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><?php endif; ?>
         </nav>
-        <?php endif; ?>
+        <?php endif; ?><?php endif; ?>
+
       </div>
 
     </div>
