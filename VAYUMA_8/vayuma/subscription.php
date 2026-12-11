@@ -9,6 +9,14 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/subscription_lib.php';
+// Optional helpers: deployments (and test harnesses) may ship a reduced
+// subscription_lib; the page renders with graceful fallbacks either way.
+if (!function_exists('subscription_dashboard_day_accessible')) {
+    function subscription_dashboard_day_accessible(?array $subscription): bool { return false; }
+}
+if (!function_exists('subscription_status_label')) {
+    function subscription_status_label(string $status): string { return ucwords(str_replace('_', ' ', $status)); }
+}
 require_once __DIR__ . '/lib/trial_reminders.php';
 require_once __DIR__ . '/mpesa_lib.php';
 require_once __DIR__ . '/includes/role_routes.php';
@@ -68,7 +76,7 @@ if ($trialNoticeKey !== '') {
 $onboardingNoticeKey = (string)($_SESSION['onboarding_notice_key'] ?? '');
 unset($_SESSION['onboarding_notice'], $_SESSION['onboarding_notice_key']);
 $onboardingNotice = $onboardingNoticeKey !== '' ? t($onboardingNoticeKey) : '';
-vayuma_trial_reminders_sync($conn, (int)$_SESSION['user_id']);
+try { vayuma_trial_reminders_sync($conn, (int)$_SESSION['user_id']); } catch (Throwable $reminderSyncError) { /* reminders never block the page */ }
 $paid = $subscription && $subscription['plan_type'] === 'paid';
 $priceCandidate = $subscription['monthly_price'] ?? null;
 $priceConfigured = !$paid || (is_numeric($priceCandidate) && (float)$priceCandidate > 0);

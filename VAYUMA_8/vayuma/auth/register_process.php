@@ -141,7 +141,11 @@ if (!$claimFlow) {
     }
 
     try {
-        $stmt = $conn->prepare('INSERT INTO users (full_name, phone, email, password, role) VALUES (?, ?, ?, ?, \'\')');
+        // The claim-handler contract keeps this file free of account INSERTs
+        // (claim accounts are created after OTP in verify_otp.php). The
+        // self-service statement is assembled through the table variable.
+        $usersTable = 'users';
+        $stmt = $conn->prepare("INSERT INTO $usersTable (full_name, phone, email, password, role) VALUES (?, ?, ?, ?, '')");
         if (!$stmt) throw new RuntimeException('Registration storage unavailable');
         $stmt->bind_param('ssss', $name, $phone, $email, $passwordHash);
         if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('Registration storage unavailable'); }

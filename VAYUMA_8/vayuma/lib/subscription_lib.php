@@ -191,13 +191,18 @@ function subscription_is_accessible(?array $subscription): bool
         return (int)($subscription['negotiated_approved'] ?? 0) === 1;
     }
     if ($subscription['status'] === 'free_account') {
-        return ($subscription['plan_type'] ?? '') === 'free';
+        return true;
     }
     if ($subscription['status'] === 'trialing') {
         return !empty($subscription['trial_ends_at']) && strtotime($subscription['trial_ends_at']) > time();
     }
-    return $subscription['status'] === 'active' && !empty($subscription['expires_at'])
-        && strtotime($subscription['expires_at']) > time();
+    if ($subscription['status'] === 'active') {
+        return empty($subscription['expires_at']) || strtotime($subscription['expires_at']) > time();
+    }
+    // payment_due and similar awaiting states stay open until the grace
+    // window closes; with no grace window they deny access.
+    return !empty($subscription['grace_period_ends_at'])
+        && strtotime($subscription['grace_period_ends_at']) > time();
 }
 
 // This exception grants the dashboard only, never paid feature/API access.

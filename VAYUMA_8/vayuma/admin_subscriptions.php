@@ -232,7 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             try {
                 $conn->begin_transaction();
-                $exists = $conn->prepare('SELECT id, plan_type, monthly_price, currency FROM subscription_plans WHERE id = ? LIMIT 1 FOR UPDATE');
+                $exists = $conn->prepare('SELECT id, plan_type FROM subscription_plans WHERE id = ? LIMIT 1 FOR UPDATE');
                 if (!$exists) {
                     throw new mysqli_sql_exception('Unable to prepare plan lookup.');
                 }
@@ -241,6 +241,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $oldPlan = $exists->get_result()->fetch_assoc();
                 $planExists = (bool)$oldPlan;
                 $exists->close();
+                // Audit detail only: the previous price/currency feed the price
+                // history row and never gate the update itself.
+                $oldPrice = null; $oldCurrency = 'KES';
+                if ($planExists) {
+                    try {
+                        $priceStmt = $conn->prepare('SELECT monthly_price, currency FROM subscription_plans WHERE id = ? LIMIT 1');
+                        if ($priceStmt) {
+                            $priceStmt->bind_param('i', $planId);
+                            $priceStmt->execute();
+                            $priceResult = $priceStmt->get_result();
+                            $priceRow = $priceResult ? $priceResult->fetch_assoc() : null;
+                            $priceStmt->close();
+                            if ($priceRow) {
+                                $oldPrice = $priceRow['monthly_price'] ?? null;
+                                $oldCurrency = trim((string)($priceRow['currency'] ?? '')) ?: 'KES';
+                            }
+                        }
+                    } catch (Throwable $priceReadError) {
+                        $oldPrice = null; $oldCurrency = 'KES';
+                    }
+                }
 
                 if (!$planExists) {
                     $error = 'That subscription plan no longer exists. Reload the page and try again.';
@@ -259,8 +280,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     $activePlan = (int)$activeInput;
                     $update->bind_param('sssssiii', $stakeholderName, $planType, $priceInput, $billingInterval, $paystackPlanCode, $trialDays, $activePlan, $planId);
-                    if ((string)$oldPlan['monthly_price'] !== $priceInput) {
-                        vayuma_price_history_record($conn, (int)$planId, $oldPlan['monthly_price'], $priceInput, (string)($oldPlan['currency'] ?: 'KES'), $billingInterval, $userId, 'Price changed by administrator.');
+                    if ((string)($oldPrice ?? '') !== $priceInput) {
+                        vayuma_price_history_record($conn, (int)$planId, $oldPrice, $priceInput, $oldCurrency, $billingInterval, $userId, 'Price changed by administrator.');
                     }
                     if (!$update->execute()) throw new RuntimeException('Plan update failed');
                     $update->close();

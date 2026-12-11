@@ -151,21 +151,24 @@ try {
             if ($account) throw new DomainException('An account already uses this phone number. No onboarding record was created.');
             // National ID is never persisted in plaintext: it is encrypted
             // before the INSERT. A missing encryption key stores nothing and
-            // warns the officer instead of leaking the raw number.
+            // warns the officer instead of leaking the raw number. ($farmerId
+            // carries the encrypted value into the INSERT parameter order.)
             $farmerId = $data['role'] === 'farmer' ? $data['farmer_id'] : null;
-            $farmerIdCipher = null;
             $idKeyWarning = '';
             if ($farmerId !== null && $farmerId !== '') {
                 $idKeyValue = getenv('VAYUMA_FARMER_ID_KEY');
                 if (!is_string($idKeyValue) || trim($idKeyValue) === '') {
+                    $farmerId = null;
                     $idKeyWarning = 'The encryption key is not configured. The national ID number was not stored with this record.';
                 } else {
-                    try { $farmerIdCipher = vayuma_farmer_id_encrypt($data['farmer_id']); }
+                    try { $farmerId = vayuma_farmer_id_encrypt($data['farmer_id']); }
                     catch (Throwable $idEncryptError) {
-                        $farmerIdCipher = null;
+                        $farmerId = null;
                         $idKeyWarning = 'The encryption key is not configured. The national ID number was not stored with this record.';
                     }
                 }
+            } else {
+                $farmerId = null;
             }
             // Optional structured location (migration 2026_12_staff_locations_weather):
             // new columns are appended only when present, so the base INSERT and
@@ -179,10 +182,10 @@ try {
             }
             $stmt = $conn->prepare('INSERT INTO onboarding_records (full_name,phone_identity,county,stakeholder_role,activity,farm_size,farm_size_unit,preferred_language,onboarded_by_user_id,farmer_id_ciphertext,farmer_id,farmer_location' . $locCols . ') VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?' . $locVals . ')');
             if ($locTypes === '') {
-                $stmt->bind_param('ssssssssiss', $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $farmerIdCipher, $data['farmer_location']);
+                $stmt->bind_param('ssssssssiss', $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $farmerId, $data['farmer_location']);
             } else {
                 $loc = $data['location'];
-                $stmt->bind_param('ssssssssiss' . $locTypes, $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $farmerIdCipher, $data['farmer_location'], $loc['sub_county'], $loc['ward'], $loc['county_unit_id'], $loc['sub_county_unit_id'], $loc['ward_unit_id'], $loc['latitude'], $loc['longitude'], $loc['location_source']);
+                $stmt->bind_param('ssssssssiss' . $locTypes, $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $farmerId, $data['farmer_location'], $loc['sub_county'], $loc['ward'], $loc['county_unit_id'], $loc['sub_county_unit_id'], $loc['ward_unit_id'], $loc['latitude'], $loc['longitude'], $loc['location_source']);
             }
             if (!$stmt->execute()) throw new RuntimeException('Save failed');
             $stmt->close();
