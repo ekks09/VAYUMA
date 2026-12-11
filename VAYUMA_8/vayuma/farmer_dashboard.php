@@ -301,13 +301,31 @@ try {
 $completeness = $selectedFarm ? vayuma_farm_completeness($selectedFarm, null, [], $progress) : null;
 if ($selectedFarm) {
     try {
-        $verificationColumn = vayuma_schema_select($conn, 'farm_locations', '', 'verification_status', "''", 'verification_status');
-        $locStmt = $conn->prepare('SELECT farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, location_source, latitude, longitude, ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
+        $locStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
         if ($locStmt) {
             $locStmt->bind_param('i', $farmId);
             $locStmt->execute();
             $selLoc = $locStmt->get_result()->fetch_assoc() ?: null;
             $locStmt->close();
+            // Schema-optional enrichment beside the pinned read; degrades to
+            // name/GPS-based location state on legacy schemas.
+            if ($selLoc !== null) {
+                try {
+                    $verificationColumn = vayuma_schema_select($conn, 'farm_locations', '', 'verification_status', "''", 'verification_status');
+                    if ($verificationColumn !== null && strpos($verificationColumn, "''") === false) {
+                        $locExtraStmt = $conn->prepare('SELECT ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
+                        if ($locExtraStmt) {
+                            $locExtraStmt->bind_param('i', $farmId);
+                            $locExtraStmt->execute();
+                            $locExtraRow = $locExtraStmt->get_result()->fetch_assoc() ?: null;
+                            $locExtraStmt->close();
+                            if ($locExtraRow) $selLoc = array_merge($selLoc, $locExtraRow);
+                        }
+                    }
+                } catch (Throwable $locExtraError) {
+                    /* verification badge degrades silently */
+                }
+            }
             $completeness = vayuma_farm_completeness($selectedFarm, $selLoc, $crops, $progress);
         }
     } catch (Throwable $e) {
@@ -885,7 +903,7 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=5">
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=4">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=11">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=10">
       <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-3">
       <link rel="stylesheet" href="assets/css/dashboard.css?v=1">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
