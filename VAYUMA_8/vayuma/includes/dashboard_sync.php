@@ -85,7 +85,7 @@ function vayuma_sync_anchor_date_valid($raw): ?string
  * The setup gate and every reader degrade gracefully while this is false,
  * so pre-migration behaviour is byte-for-byte today's behaviour.
  */
-function vayuma_sync_tables_ready(?mysqli $conn): bool
+function vayuma_sync_tables_ready($conn): bool
 {
     static $ready = null;
     if ($ready !== null) return $ready;
@@ -397,7 +397,7 @@ function buildDailyChecklistCandidates(?array $stageState, string $expLevel, str
  * Setup lifecycle state for the dashboard gate. Returns null when the schema
  * is not migrated (gate stays off) or the user id is invalid.
  */
-function vayuma_setup_gate_state(mysqli $conn, int $userId): ?array
+function vayuma_setup_gate_state($conn, int $userId): ?array
 {
     if ($userId < 1 || !vayuma_sync_tables_ready($conn)) return null;
     try {
@@ -419,7 +419,7 @@ function vayuma_setup_gate_state(mysqli $conn, int $userId): ?array
 }
 
 /** Synced tasks for one farm + date (dashboard schedule, calendar feed). Never fatal. */
-function vayuma_sync_tasks_for_date(mysqli $conn, int $userId, int $farmId, string $date): array
+function vayuma_sync_tasks_for_date($conn, int $userId, int $farmId, string $date): array
 {
     if ($userId < 1 || $farmId < 1 || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) return [];
     if (!vayuma_sync_tables_ready($conn)) return [];
@@ -441,7 +441,7 @@ function vayuma_sync_tasks_for_date(mysqli $conn, int $userId, int $farmId, stri
 }
 
 /** Synced tasks across the farmer's farms in a date range (calendar feed). Never fatal. */
-function vayuma_sync_tasks_in_range(mysqli $conn, int $userId, string $fromDate, string $toDate, ?int $farmId = null): array
+function vayuma_sync_tasks_in_range($conn, int $userId, string $fromDate, string $toDate, ?int $farmId = null): array
 {
     if ($userId < 1 || !vayuma_sync_tables_ready($conn)) return [];
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $fromDate) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $toDate)) return [];
@@ -483,7 +483,7 @@ function vayuma_sync_tasks_in_range(mysqli $conn, int $userId, string $fromDate,
  *         (callers inside a transaction roll back; standalone callers get a
  *         rolled-back sync and the exception).
  */
-function syncFarmerDashboardState(mysqli $conn, int $userId, ?int $farmId = null, bool $joinOuterTransaction = false): array
+function syncFarmerDashboardState($conn, int $userId, ?int $farmId = null, bool $joinOuterTransaction = false): array
 {
     if ($userId < 1) return ['status' => 'no_farm', 'tasks_generated' => 0];
     if (!vayuma_sync_tables_ready($conn)) return ['status' => 'unavailable', 'tasks_generated' => 0];
@@ -718,7 +718,7 @@ function syncFarmerDashboardState(mysqli $conn, int $userId, ?int $farmId = null
  * stable) or inserts the farm's first row. Returns the resulting crop row.
  */
 function vayuma_sync_set_primary_enterprise(
-    mysqli $conn,
+    $conn,
     int $farmId,
     string $cropName,
     string $kind,
@@ -788,7 +788,7 @@ function vayuma_sync_set_primary_enterprise(
  * $anchorDate null keeps any stored anchor unless $clearAnchor is true.
  */
 function vayuma_sync_adopt_enterprise(
-    mysqli $conn,
+    $conn,
     int $userId,
     int $farmId,
     array $cropRow,
