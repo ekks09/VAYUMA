@@ -11,6 +11,7 @@ $showSidebarMenu = isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? fal
 $dashboardShell = $showSidebarMenu;
 $showNav = false;
 require_once __DIR__ . '/includes/ui_simple.php';
+require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/config/db.php';
 
 function vayuma_market_h($value): string {
@@ -28,6 +29,86 @@ $currentRole = strtolower(trim($_SESSION['role'] ?? ''));
 $currentUserRole = $currentRole;
 $orderError = (string)($_SESSION['order_error'] ?? '');
 unset($_SESSION['order_error']);
+
+/* Command-deck deep link: dashboard crop tile "Sell" pre-fills the create form. */
+if (($_GET['action'] ?? '') === 'create') {
+    $mktSellCrop = trim((string)($_GET['crop'] ?? ''));
+    $mktSellQ = ['prefill' => '1'];
+    if ($mktSellCrop !== '') $mktSellQ['crop'] = $mktSellCrop;
+    header('Location: add_produce.php?' . http_build_query($mktSellQ));
+    exit;
+}
+
+/* In-app buyer quote flow: Request Quote -> Accept / Counter / Decline /
+   Withdraw. Strictly in-app: no SMS, no external payment redirects. */
+$mktQuoteAction = (string)($_POST['mkt_quote'] ?? '');
+$mktQuotesReady = false;
+try {
+    $mktQR = $conn->query("SHOW TABLES LIKE 'market_quotes'");
+    if ($mktQR) { $mktQuotesReady = $mktQR->num_rows > 0; $mktQR->close(); }
+} catch (Throwable $e) { $mktQuotesReady = false; }
+if ($mktQuoteAction !== '' && $currentUserId > 0) {
+    if (!vayuma_csrf_valid()) {
+        $_SESSION['order_error'] = 'Your session expired. Refresh and try again.';
+    } elseif (!$mktQuotesReady) {
+        $_SESSION['order_error'] = 'Quotes are not available yet.';
+    } else {
+        try {
+            if ($mktQuoteAction === 'request') {
+                $mktListingId = (int)($_POST['listing_id'] ?? 0);
+                $mktPrice = is_numeric($_POST['quote_price'] ?? null) ? (float)$_POST['quote_price'] : 0;
+                $mktQty = is_numeric($_POST['quantity'] ?? null) ? (float)$_POST['quantity'] : null;
+                $mktMsg = mb_substr(trim((string)($_POST['message'] ?? '')), 0, 255);
+                if ($mktListingId > 0 && $mktPrice > 0) {
+                    $mktSt = $conn->prepare('SELECT farmer_id FROM produce_listings WHERE id = ? AND status = "available" LIMIT 1');
+                    $mktSt->bind_param('i', $mktListingId);
+                    $mktSt->execute();
+                    $mktRow = $mktSt->get_result()->fetch_assoc();
+                    $mktSt->close();
+                    if ($mktRow && (int)$mktRow['farmer_id'] !== $currentUserId) {
+                        $mktSeller = (int)$mktRow['farmer_id'];
+                        $mktM = $mktMsg !== '' ? $mktMsg : null;
+                        $mktSt = $conn->prepare('INSERT INTO market_quotes (listing_id, buyer_user_id, seller_user_id, quantity, quote_price, message) VALUES (?,?,?,?,?,?)');
+                        $mktSt->bind_param('iiidds', $mktListingId, $currentUserId, $mktSeller, $mktQty, $mktPrice, $mktM);
+                        $mktSt->execute();
+                        $mktSt->close();
+                    }
+                }
+            } elseif (in_array($mktQuoteAction, ['accept', 'decline', 'counter', 'withdraw'], true)) {
+                $mktQuoteId = (int)($_POST['quote_id'] ?? 0);
+                $mktSt = $conn->prepare('SELECT id, buyer_user_id, seller_user_id, status FROM market_quotes WHERE id = ? LIMIT 1');
+                $mktSt->bind_param('i', $mktQuoteId);
+                $mktSt->execute();
+                $mktQ = $mktSt->get_result()->fetch_assoc();
+                $mktSt->close();
+                if ($mktQ) {
+                    if ($mktQuoteAction === 'withdraw' && (int)$mktQ['buyer_user_id'] === $currentUserId && (string)$mktQ['status'] === 'pending') {
+                        $mktSt = $conn->prepare('UPDATE market_quotes SET status = "withdrawn", responded_at = NOW() WHERE id = ?');
+                        $mktSt->bind_param('i', $mktQuoteId);
+                        $mktSt->execute();
+                        $mktSt->close();
+                    } elseif (in_array($mktQuoteAction, ['accept', 'decline'], true) && (int)$mktQ['seller_user_id'] === $currentUserId && in_array((string)$mktQ['status'], ['pending', 'countered'], true)) {
+                        $mktNew = $mktQuoteAction === 'accept' ? 'accepted' : 'declined';
+                        $mktSt = $conn->prepare('UPDATE market_quotes SET status = ?, responded_at = NOW() WHERE id = ?');
+                        $mktSt->bind_param('si', $mktNew, $mktQuoteId);
+                        $mktSt->execute();
+                        $mktSt->close();
+                    } elseif ($mktQuoteAction === 'counter' && (int)$mktQ['seller_user_id'] === $currentUserId && in_array((string)$mktQ['status'], ['pending', 'countered'], true)) {
+                        $mktCounter = is_numeric($_POST['counter_price'] ?? null) ? (float)$_POST['counter_price'] : 0;
+                        if ($mktCounter > 0) {
+                            $mktSt = $conn->prepare('UPDATE market_quotes SET status = "countered", counter_price = ?, responded_at = NOW() WHERE id = ?');
+                            $mktSt->bind_param('di', $mktCounter, $mktQuoteId);
+                            $mktSt->execute();
+                            $mktSt->close();
+                        }
+                    }
+                }
+            }
+        } catch (Throwable $e) { /* market_quotes optional until the sync runs */ }
+    }
+    header('Location: market_connect.php#my-quotes');
+    exit;
+}
 $dashboardLink = vayuma_dashboard_return_route();
 
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
@@ -319,7 +400,49 @@ $navLinks = [
             <?= !empty($vayumaBulletin['notes']) ? '<p class="va-text-sm va-text-muted" style="margin:4px 0 0;">' . h((string)$vayumaBulletin['notes']) . '</p>' : '' ?>
           </div>
         <?php endforeach; endif; ?>
-        <h2 class="va-section--title"><?= vayuma_market_h(t('mkt_fresh_title')) ?></h2>
+        <?php if ($mktQuotesReady && $currentUserId > 0):
+    $mktMyQuotes = [];
+    try {
+        $mktQQ = $conn->prepare("SELECT mq.*, pl.produce_name, pl.unit AS listing_unit, bu.full_name AS buyer_name, su.full_name AS seller_name FROM market_quotes mq LEFT JOIN produce_listings pl ON pl.id = mq.listing_id LEFT JOIN users bu ON bu.id = mq.buyer_user_id LEFT JOIN users su ON su.id = mq.seller_user_id WHERE mq.buyer_user_id = ? OR mq.seller_user_id = ? ORDER BY mq.created_at DESC LIMIT 12");
+        if ($mktQQ) {
+            $mktQQ->bind_param('ii', $currentUserId, $currentUserId);
+            $mktQQ->execute();
+            $mktQRes = $mktQQ->get_result();
+            while ($mktQR2 = $mktQRes->fetch_assoc()) $mktMyQuotes[] = $mktQR2;
+            $mktQQ->close();
+        }
+    } catch (Throwable $e) { $mktMyQuotes = []; }
+    if ($mktMyQuotes): ?>
+      <div class="va-card va-card--p va-mb-6" id="my-quotes">
+        <h2 class="va-section--title">My Quotes</h2>
+        <p class="va-text-sm va-text-muted" style="margin:0 0 12px;">Buyer offers and your responses — all handled right here in VAYUMA.</p>
+        <?php foreach ($mktMyQuotes as $mktQRow): $mktIsSeller = (int)$mktQRow['seller_user_id'] === $currentUserId; ?>
+          <div class="va-bulletin" style="margin-bottom:10px;">
+            <strong><?= vayuma_market_h((string)($mktQRow['produce_name'] ?? 'Listing')) ?></strong>
+            · <span class="tnum"><?= vayuma_market_h(vayuma_market_kes($mktQRow['quote_price'])) ?></span><?= !empty($mktQRow['quantity']) ? ' × ' . vayuma_market_h((string)$mktQRow['quantity']) . ' ' . vayuma_market_h((string)($mktQRow['listing_unit'] ?? '')) : '' ?>
+            · <span class="mkt-pill"><?= vayuma_market_h(ucfirst((string)$mktQRow['status'])) ?></span>
+            <p class="va-text-sm" style="margin:4px 0 0;"><?= $mktIsSeller ? 'From ' . vayuma_market_h((string)($mktQRow['buyer_name'] ?? 'buyer')) : 'To ' . vayuma_market_h((string)($mktQRow['seller_name'] ?? 'seller')) ?><?= !empty($mktQRow['counter_price']) ? ' · Counter: ' . vayuma_market_h(vayuma_market_kes($mktQRow['counter_price'])) : '' ?><?= !empty($mktQRow['message']) ? ' · “' . vayuma_market_h((string)$mktQRow['message']) . '”' : '' ?></p>
+            <?php if ($mktIsSeller && in_array((string)$mktQRow['status'], ['pending', 'countered'], true)): ?>
+              <form method="post" action="market_connect.php" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                <?= vayuma_csrf_field() ?>
+                <input type="hidden" name="quote_id" value="<?= (int)$mktQRow['id'] ?>">
+                <button type="submit" name="mkt_quote" value="accept" class="va-btn va-btn--primary va-btn--sm">Accept</button>
+                <input type="number" name="counter_price" step="0.01" min="1" placeholder="Counter (KES)" class="va-input va-text-sm" style="width:120px;" aria-label="Counter price">
+                <button type="submit" name="mkt_quote" value="counter" class="va-btn va-btn--outline va-btn--sm">Counter</button>
+                <button type="submit" name="mkt_quote" value="decline" class="va-btn va-btn--outline va-btn--sm">Decline</button>
+              </form>
+            <?php elseif (!$mktIsSeller && (string)$mktQRow['status'] === 'pending'): ?>
+              <form method="post" action="market_connect.php" style="margin-top:8px;">
+                <?= vayuma_csrf_field() ?>
+                <input type="hidden" name="quote_id" value="<?= (int)$mktQRow['id'] ?>">
+                <button type="submit" name="mkt_quote" value="withdraw" class="va-btn va-btn--outline va-btn--sm">Withdraw</button>
+              </form>
+            <?php endif; ?>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; endif; ?>
+      <h2 class="va-section--title"><?= vayuma_market_h(t('mkt_fresh_title')) ?></h2>
           </div>
           <div class="va-text-muted va-text-sm"><?= number_format($totalListings) ?> listing(s)<?php if ($totalPages > 1): ?> · page <?= (int)$page ?> of <?= (int)$totalPages ?><?php endif; ?></div>
         </div>
@@ -398,6 +521,15 @@ $navLinks = [
                   <a href="produce_details.php?id=<?= (int)$product['id'] ?>" class="va-btn va-btn--primary va-btn--sm"><?= vayuma_market_h(t('mkt_view_details')) ?></a>
                   <a href="produce_details.php?id=<?= (int)$product['id'] ?>#request-produce" class="va-btn va-btn--outline va-btn--sm"><?= vayuma_market_h(t('mkt_order_reserve')) ?></a>
                   <a href="produce_details.php?id=<?= (int)$product['id'] ?>#message-seller" class="va-btn va-btn--outline va-btn--sm"><?= vayuma_market_h(t('mkt_message_seller')) ?></a>
+                  <?php if ($mktQuotesReady && $currentUserId > 0): ?>
+                  <form method="post" action="market_connect.php" class="mkt-quote-form" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="mkt_quote" value="request">
+                    <input type="hidden" name="listing_id" value="<?= (int)$product['id'] ?>">
+                    <input type="number" name="quote_price" step="0.01" min="1" required placeholder="Your price (KES)" class="va-input va-text-sm" style="width:120px;" aria-label="Your quote price">
+                    <button type="submit" class="va-btn va-btn--outline va-btn--sm">Request Quote</button>
+                  </form>
+                  <?php endif; ?>
                 </div>
               <?php endif; ?>
             </article>

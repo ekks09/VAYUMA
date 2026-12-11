@@ -1261,3 +1261,62 @@ CREATE TABLE IF NOT EXISTS password_reset_limits (
   PRIMARY KEY (scope, subject_hash),
   KEY idx_reset_limit_window (window_started_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==========================================================================
+-- 5. Farmer command deck (dashboard v2) - activity GPS/photo capture,
+--    task reminders, in-app market quotes, community karma. Idempotent:
+--    safe to re-run. Nothing is dropped.
+-- ==========================================================================
+
+-- Activity log capture (GPS + field photo + crop tag + priority).
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS gps_lat DECIMAL(10,7) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS gps_lng DECIMAL(10,7) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS photo_path VARCHAR(255) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS crop_id INT NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS priority ENUM('high','normal','low') NOT NULL DEFAULT 'normal';
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS completed_at DATETIME NULL;
+
+-- Task reminders (24h in-app) + Done capture.
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS remind_24h TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS remind_at DATETIME NULL;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS completed_lat DECIMAL(10,7) NULL;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS completed_lng DECIMAL(10,7) NULL;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS photo_path VARCHAR(255) NULL;
+
+-- In-app buyer quotes (Request Quote -> Accept / Counter / Decline).
+-- No FKs by design: the sync must run even when produce_listings.id type
+-- differs across deployments. The app joins and validates instead.
+CREATE TABLE IF NOT EXISTS market_quotes (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  listing_id INT NOT NULL,
+  buyer_user_id INT NOT NULL,
+  seller_user_id INT NOT NULL,
+  quantity DECIMAL(12,2) NULL,
+  quote_price DECIMAL(12,2) NOT NULL,
+  counter_price DECIMAL(12,2) NULL,
+  message VARCHAR(255) NULL,
+  status ENUM('pending','accepted','countered','declined','withdrawn') NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  responded_at DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_mq_listing (listing_id, status),
+  KEY idx_mq_seller (seller_user_id, status),
+  KEY idx_mq_buyer (buyer_user_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Community karma + dashboard prefs (notification cadence, selected crop).
+CREATE TABLE IF NOT EXISTS user_karma (
+  user_id INT NOT NULL PRIMARY KEY,
+  karma_points INT NOT NULL DEFAULT 0,
+  posts_count INT NOT NULL DEFAULT 0,
+  helpful_count INT NOT NULL DEFAULT 0,
+  advisor_earned_at DATETIME NULL,
+  notification_cadence ENUM('all','high_only') NOT NULL DEFAULT 'all',
+  selected_crop_id INT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Community moderation (Flag misinformation / spam alongside Pin).
+ALTER TABLE farmer_circle_posts ADD COLUMN IF NOT EXISTS flagged_at DATETIME NULL;
+ALTER TABLE farmer_circle_posts ADD COLUMN IF NOT EXISTS flagged_by INT NULL;
+ALTER TABLE farmer_circle_posts ADD COLUMN IF NOT EXISTS flag_reason VARCHAR(120) NULL;

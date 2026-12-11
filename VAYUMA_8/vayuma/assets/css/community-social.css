@@ -404,3 +404,35 @@
   .vc-reaction { transition: none; }
   .vc-social-column > .comm-card { animation: none; }
 }
+
+/* ------------------------------------------------ sub-forums + karma */
+/* Command-deck round: sub-forum tabs (Home/Beans/Maize/Soil & Pests/
+   Logistics), gold Community Advisor badges, moderation flag controls. */
+.vc-forums {
+  display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 12px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.vc-forums::-webkit-scrollbar { display: none; }
+.vc-forums__tab {
+  flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center;
+  padding: 8px 16px; border-radius: 999px; text-decoration: none;
+  font-size: 13px; font-weight: 700;
+  background: rgba(8, 125, 66, 0.08); border: 1px solid rgba(8, 125, 66, 0.25); color: #087D42;
+}
+.vc-forums__tab.is-active { background: #087D42; border-color: #087D42; color: #fff; }
+.vc-forums__post { margin-left: auto; }
+.vc-advisor {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .03em;
+  color: #FBBF24; background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 999px; padding: 2px 8px;
+  white-space: nowrap;
+}
+.vc-flag-form { display: inline-flex; }
+.vc-flag-btn {
+  min-height: 28px; padding: 2px 10px; border-radius: 999px; cursor: pointer;
+  font-size: 11px; font-weight: 700;
+  background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); color: #B91C1C;
+}
+.vc-flagged-tag { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); color: #B91C1C; }
+.comm-post.is-flagged { opacity: .72; }

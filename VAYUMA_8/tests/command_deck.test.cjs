@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+/*
+ * Farmer command deck pins (2026-12-10): compact hero, crop tiles +
+ * playbooks, smart digest, task Remind/Done with GPS + photo, 3-second
+ * quick entry, in-app market quotes, community sub-forums + karma,
+ * season summary export. Master spec tokens are pinned verbatim.
+ */
+const fs = require('fs');
+const path = require('path');
+const { test } = require('node:test');
+const assert = require('node:assert');
+
+const ROOT = path.join(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+test('schema: TiDB sync carries activity GPS/photo, task reminders, quotes, karma', () => {
+  for (const f of ['vayuma/database/TIDB_SYNC_2026-12-10_ALL_IN_ONE.sql', 'vayuma/database/TIDB_SYNC_2026-12-10.sql']) {
+    const sql = read(f);
+    assert.ok(sql.includes('gps_lat DECIMAL(10,7)'), f + ' gps_lat');
+    assert.ok(sql.includes('photo_path VARCHAR(255)'), f + ' photo_path');
+    assert.ok(sql.includes('remind_24h TINYINT(1)'), f + ' remind_24h');
+    assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS market_quotes'), f + ' market_quotes');
+    assert.ok(sql.includes("status ENUM('pending','accepted','countered','declined','withdrawn')"), f + ' quote states');
+    assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS user_karma'), f + ' user_karma');
+    assert.ok(sql.includes("notification_cadence ENUM('all','high_only')"), f + ' cadence');
+    assert.ok(sql.includes('flag_reason VARCHAR(120)'), f + ' moderation flag');
+  }
+});
+
+test('hero: compact 2-column header with gold chip, slim alert, 3-column actions', () => {
+  const dash = read('vayuma/farmer_dashboard.php');
+  assert.ok(dash.includes('dck-gold-chip'), 'gold status chip');
+  assert.ok(dash.includes('class="dck-alert"'), 'slim setup alert strip');
+  assert.ok(dash.includes('dck-quick3'), '3-column quick actions');
+  assert.ok(dash.includes('View all farms'), 'footer link row');
+  assert.ok(dash.includes('My Season Summary (PDF/CSV)'), 'season export link');
+  assert.ok(dash.includes('fd-greet-2line') && dash.includes('fd-eat-date') && dash.includes('fd-farm-badge'), 'pinned hero literals kept');
+  assert.ok(dash.includes("require __DIR__ . '/includes/dashboard_command.php'"), 'deck loaded');
+  assert.ok(dash.includes('assets/css/dashboard.css?v=1') && dash.includes('assets/js/dashboard.js?v=1'), 'deck assets');
+});
+
+test('deck: crop tiles, playbooks, digest, tasks, quick entry, FAB', () => {
+  const deck = read('vayuma/includes/dashboard_command.php');
+  assert.ok(deck.includes('data-dck-crop'), 'crop tiles');
+  assert.ok(deck.includes('data-dck-sell'), 'Sell quick action');
+  assert.ok(deck.includes('data-dck-playbook'), 'Quick-Start Playbook drawer');
+  assert.ok(deck.includes('Seed rate 25–30 kg/acre'), 'beans playbook content');
+  assert.ok(deck.includes('Smart Daily Digest'), 'digest card');
+  assert.ok(deck.includes("data-dck-cadence-set=\"high_only\""), 'High-Priority Only cadence');
+  assert.ok(deck.includes('data-dck-remind') && deck.includes('data-dck-done'), 'Remind me + Done');
+  assert.ok(deck.includes('data-dck-quick-form'), 'quick-entry sheet');
+  assert.ok(deck.includes('data-dck-open-modal'), 'One-Tap Entry FAB');
+  assert.ok(deck.includes('data-csrf-token'), 'CSRF for deck fetches');
+});
+
+test('dashboard.css pins the master-spec tokens and collision fixes', () => {
+  const css = read('vayuma/assets/css/dashboard.css');
+  for (const token of ['#071710', '#0D281D', '#34D399', '#FBBF24', "'Inter'"]) assert.ok(css.includes(token), token);
+  assert.ok(css.includes('padding-bottom: 104px'), 'scroll padding keeps content above the nav');
+  assert.match(css, /\.dck-fab\s*\{[^}]*bottom:\s*84px;\s*right:\s*16px/s, 'FAB placement');
+  assert.match(css, /\.dck-fab\s*\{[^}]*width:\s*48px;\s*height:\s*48px/s, 'FAB size');
+  assert.match(css, /\.dck-fab\s*\{[^}]*z-index:\s*40/s, 'FAB layer');
+  assert.ok(css.includes('rgba(251, 191, 36, 0.12)') && css.includes('rgba(251, 191, 36, 0.3)'), 'gold chip spec colors');
+  assert.ok(css.includes('rgba(239, 68, 68, 0.12)') && css.includes('rgba(239, 68, 68, 0.35)'), 'alert strip spec colors');
+});
+
+test('endpoints: quick log, task actions, price ticker, quotes', () => {
+  const quick = read('vayuma/api/fd_activity_quick.php');
+  assert.ok(quick.includes('gps_lat') && quick.includes('photo_path'), 'GPS + photo capture');
+  assert.ok(quick.includes('is_uploaded_file'), 'real upload validation');
+  const tasks = read('vayuma/api/fd_task_actions.php');
+  assert.ok(tasks.includes('remind_24h') && tasks.includes("'select_crop'") && tasks.includes("'cadence'"), 'remind + prefs');
+  assert.ok(tasks.includes("action === 'done'") && tasks.includes('completed_lat'), 'Done GPS tagging');
+  const prices = read('vayuma/api/fd_market_prices.php');
+  assert.ok(prices.includes('produce_listings') && prices.includes('trend'), 'price ticker');
+  const quotes = read('vayuma/api/fd_market_quote.php');
+  assert.ok(quotes.includes('market_quotes') && quotes.includes("'accept'") && quotes.includes("'counter'"), 'quote flow');
+});
+
+test('marketplace: Sell deep link prefill and in-app quote accept flow', () => {
+  const mkt = read('vayuma/market_connect.php');
+  assert.ok(mkt.includes("($_GET['action'] ?? '') === 'create'"), 'create deep link');
+  assert.ok(mkt.includes('Request Quote'), 'buyer quote CTA');
+  assert.ok(mkt.includes('id="my-quotes"'), 'My Quotes panel');
+  assert.ok(mkt.includes("value=\"accept\"") && mkt.includes("value=\"counter\"") && mkt.includes("value=\"decline\""), 'seller responses');
+  assert.ok(mkt.includes('value=\"withdraw\"'), 'buyer withdraw');
+  const add = read('vayuma/add_produce.php');
+  assert.ok(add.includes("WHERE f.user_id = ? AND fc.crop_name = ?"), 'crop-name prefill from own crops');
+});
+
+test('community: sub-forums, karma, advisor badge, moderation flag', () => {
+  const comm = read('vayuma/farmer_community.php');
+  assert.ok(comm.includes('vc-forums__tab'), 'sub-forum tabs');
+  for (const f of ['forum=<?= $h($vcFKey) ?>']) assert.ok(comm.includes(f), f);
+  assert.ok(comm.includes('Commun'.concat('ity Advisor')), 'advisor badge');
+  assert.ok(comm.includes('user_karma (user_id, karma_points)'), 'karma accrual on votes');
+  assert.ok(comm.includes('comm_action" value="flag"'), 'flag control');
+  assert.ok(comm.includes('flag_reason'), 'flag storage');
+  assert.ok(comm.includes('data-forum='), 'per-post forum tags');
+  assert.ok(read('vayuma/assets/css/community-social.css').includes('.vc-advisor'), 'advisor styles');
+});
+
+test('season summary exports CSV and a printable PDF view', () => {
+  const rep = read('vayuma/season_report.php');
+  assert.ok(rep.includes('text/csv'), 'CSV download');
+  assert.ok(rep.includes('window.print()'), 'print to PDF');
+  assert.ok(rep.includes('vayuma-season-summary-'), 'named export');
+  assert.ok(rep.includes('farm_activities') && rep.includes('farmer_daily_tasks'), 'reads both logs');
+});
+
+test('deck JS: 3-second save, GPS, photo, ticker and Try again states', () => {
+  const js = read('vayuma/assets/js/dashboard.js');
+  assert.ok(js.includes('api/fd_activity_quick.php'), 'quick save endpoint');
+  assert.ok(js.includes('navigator.geolocation'), 'GPS capture');
+  assert.ok(js.includes('api/fd_market_prices.php'), 'ticker');
+  assert.ok(js.includes('Try again'), 'error state with retry');
+  assert.ok(js.includes('csrf_token'), 'CSRF field name matches the helper');
+});
