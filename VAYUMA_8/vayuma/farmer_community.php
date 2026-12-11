@@ -548,8 +548,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=17">
 <link rel="stylesheet" href="assets/css/community-media.css?v=3">
-<link rel="stylesheet" href="assets/css/community-feed.css?v=1">
-<link rel="stylesheet" href="assets/css/community-social.css?v=3">
+<link rel="stylesheet" href="assets/css/community-feed.css?v=2">
+<link rel="stylesheet" href="assets/css/community-social.css?v=4">
 
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid" data-va-drawer-until="1023">
@@ -630,7 +630,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <input type="hidden" name="comm_action" value="post">
               <input type="hidden" name="circle_id" value="<?= $composerCircleId ?>">
               <label class="vc-caption-label"><span class="sr-only">Caption (optional)</span><textarea name="body" rows="2" maxlength="2000" class="vy-input" placeholder="Write a caption… (optional)"></textarea></label>
-              <label class="vc-photo-picker"><span aria-hidden="true">＋</span><strong>Add photos</strong><small>Choose up to 3 images</small><input type="file" name="media_files[]" accept="image/jpeg,image/png,image/webp" multiple data-post-media-input></label>
+              <label class="vc-photo-picker"><span aria-hidden="true"><?= vayuma_svg_glyph('plus-circle') ?></span><strong>Add photos</strong><small>Choose up to 3 images</small><input type="file" name="media_files[]" accept="image/jpeg,image/png,image/webp" multiple data-post-media-input></label>
               <div class="vc-media-previews" data-post-media-previews></div>
               <p class="vc-photo-error" data-photo-error role="status" aria-live="polite"></p>
               <div class="vc-composer-foot"><span>Images only · text + photos, shared with your community</span><button type="submit" class="va-btn va-btn--primary va-btn--sm" data-photo-submit>Post update</button></div>
@@ -867,9 +867,9 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <div class="vc-post">
               <?php $voteRow = $votesByPost[$postId] ?? null; $voteScore = (int)($voteRow['score'] ?? 0); $voteMine = (int)($voteRow['mine'] ?? 0); ?>
               <div class="vc-vote<?= $voteMine === 1 ? ' is-upvoted' : ($voteMine === -1 ? ' is-downvoted' : '') ?>" data-post="<?= $postId ?>" data-mine="<?= $voteMine ?>">
-                <form method="post" action="farmer_community.php" data-vc-vote data-post-id="<?= $postId ?>" data-vote-value="1"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="vote"><input type="hidden" name="post_id" value="<?= $postId ?>"><input type="hidden" name="value" value="1"><button type="submit" class="vc-vote__btn vc-vote__up" aria-label="Upvote" aria-pressed="<?= $voteMine === 1 ? 'true' : 'false' ?>">▲</button></form>
+                <form method="post" action="farmer_community.php" data-vc-vote data-post-id="<?= $postId ?>" data-vote-value="1"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="vote"><input type="hidden" name="post_id" value="<?= $postId ?>"><input type="hidden" name="value" value="1"><button type="submit" class="vc-vote__btn vc-vote__up" aria-label="Upvote" aria-pressed="<?= $voteMine === 1 ? 'true' : 'false' ?>"><?= vayuma_svg_glyph('arrow-up') ?></button></form>
                 <span class="vc-vote__score" data-vc-score="<?= $voteScore ?>"><?= $voteScore ?></span>
-                <form method="post" action="farmer_community.php" data-vc-vote data-post-id="<?= $postId ?>" data-vote-value="-1"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="vote"><input type="hidden" name="post_id" value="<?= $postId ?>"><input type="hidden" name="value" value="-1"><button type="submit" class="vc-vote__btn vc-vote__down" aria-label="Downvote" aria-pressed="<?= $voteMine === -1 ? 'true' : 'false' ?>">▼</button></form>
+                <form method="post" action="farmer_community.php" data-vc-vote data-post-id="<?= $postId ?>" data-vote-value="-1"><?= vayuma_csrf_field() ?><input type="hidden" name="comm_action" value="vote"><input type="hidden" name="post_id" value="<?= $postId ?>"><input type="hidden" name="value" value="-1"><button type="submit" class="vc-vote__btn vc-vote__down" aria-label="Downvote" aria-pressed="<?= $voteMine === -1 ? 'true' : 'false' ?>"><?= vayuma_svg_glyph('arrow-down') ?></button></form>
               </div>
               <div class="vc-post__body">
               <div class="comm-meta">
@@ -888,7 +888,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php if (($post['visibility'] ?? 'circle') === 'nationwide'): ?><span class="comm-tag"><?= $h(vayuma_fd_tr('fd_vc_vis_nationwide', $fdLang)) ?></span><?php endif; ?>
                 <time><?= $h((string)($post['created_at'] ?? '')) ?></time>
               </div>
-              <?php $postHasPhoto = !empty($mediaByPost[(int)$post['id']] ?? []); if (!$postHasPhoto || trim((string)($post['body'] ?? '')) === ''): ?><strong><?= $h($post['title']) ?></strong><?php endif; ?>
+              <strong class="vc-post__title"><?= $h($post['title']) ?></strong>
               <?php if (trim((string)($post['body'] ?? '')) !== ''): ?><p><?= $h($post['body']) ?></p><?php endif; ?>
               <?php if (!empty($post['trade_commodity'])): ?>
               <p class="vc-trade"><strong><?= $h(vayuma_fd_tr('fd_vc_trade', $fdLang)) ?>:</strong> <?= $h((string)$post['trade_commodity']) ?><?php if (!empty($post['trade_quantity'])): ?> · <?= $h((string)$post['trade_quantity']) ?><?php endif; ?><?php if ((float)($post['trade_price_kes'] ?? 0) > 0): ?> · <span class="tnum">KES <?= $h(number_format((float)$post['trade_price_kes'], 0)) ?></span><?php endif; ?><?php if (!empty($post['trade_window'])): ?> · <?= $h((string)$post['trade_window']) ?><?php endif; ?></p>
@@ -900,6 +900,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php endforeach; ?>
               </div>
               <?php endif; ?>
+              <div class="vc-post__actions">
               <?php if (is_array($reactionsByPost) && $vcSetupComplete): ?>
               <div class="vc-post-reactions" aria-label="<?= $h(vayuma_fd_tr('fd_vc_reactions', $fdLang)) ?>">
                 <?php foreach ([
@@ -927,7 +928,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <?php endif; ?>
               <details class="vc-thread" id="vc-thread-<?= $postId ?>" data-vc-thread="<?= $postId ?>"<?= $openThreadId === $postId ? ' open' : '' ?>>
                 <summary>
-                  <span><?= $h(vayuma_fd_tr('fd_vc_open_thread', $fdLang)) ?></span>
+                  <?= vayuma_svg_glyph('comment') ?><span><?= $h(vayuma_fd_tr('fd_vc_open_thread', $fdLang)) ?></span>
                   <span class="vc-thread__count tnum"><?= count($postComments) ?></span>
                 </summary>
                 <?php if ($postComments): ?>
@@ -953,6 +954,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                       <button type="submit" class="va-btn va-btn--outline va-btn--sm"><?= $h(vayuma_fd_tr('fd_vc_post_comment', $fdLang)) ?></button>
                     </form>
                   </details>
+              </div>
                   <?php endif; ?>
                 </div>
                 <?php endforeach; ?>

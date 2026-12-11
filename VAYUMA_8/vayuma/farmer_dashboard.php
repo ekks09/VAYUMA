@@ -923,7 +923,7 @@ unset($_SESSION['livestock_flash']);
               <span class="fd-farm-badge__name"><?= $h($selectedFarm ? (string)($selectedFarm['farm_name'] ?? '') : vayuma_fd_tr('fd_header_no_farm', $fdLang)) ?><?php if ($selectedFarm && !empty($selectedFarm['farm_size']) && is_numeric($selectedFarm['farm_size'])): ?> · <?= $h(rtrim(rtrim(number_format((float)$selectedFarm['farm_size'], 2, '.', ''), '0'), '.')) ?> <?= $h((string)($selectedFarm['farm_size_unit'] ?? 'ac')) ?><?php endif; ?></span>
               <?php if (is_array($selLoc ?? null)): $fdFarmLocationState = vayuma_fh_location_state($selLoc); ?>
                 <?php if (($fdFarmLocationState['status'] ?? '') === 'verified'): ?><span class="fd-farm-badge__verified"><?= vayuma_svg_glyph('checkmark') ?> <?= $h(vayuma_fd_tr('fd_farm_location_verified', $fdLang)) ?></span>
-                <?php elseif (($fdFarmLocationState['status'] ?? '') === 'pending'): ?><span class="fd-farm-badge__verified is-pending">◷ <?= $h(vayuma_fd_tr('fd_farm_location_pending', $fdLang)) ?></span><?php endif; ?>
+                <?php elseif (($fdFarmLocationState['status'] ?? '') === 'pending'): ?><span class="fd-farm-badge__verified is-pending"><?= vayuma_svg_glyph('clock') ?> <?= $h(vayuma_fd_tr('fd_farm_location_pending', $fdLang)) ?></span><?php endif; ?>
               <?php endif; ?>
             </p>
             <p class="fd-eat-date tnum"><?= $fdZoneMoneyIcon('calendar-days') ?><span><?= $h($fdEatDateLabel) ?> · EAT</span></p>

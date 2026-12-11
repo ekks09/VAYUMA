@@ -14,8 +14,8 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..', 'vayuma');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const RANGES = [[0x2190, 0x21ff], [0x2300, 0x23ff], [0x2600, 0x27bf], [0x2b00, 0x2bff],
-  [0x1f300, 0x1faff], [0xfe00, 0xfe0f]];
+const RANGES = [[0x2190, 0x21ff], [0x2300, 0x23ff], [0x2460, 0x24ff], [0x25a0, 0x25ff],
+  [0x2600, 0x27bf], [0x2b00, 0x2bff], [0x1f300, 0x1faff], [0xfe00, 0xfe0f], [0xff00, 0xffef]];
 const isGlyph = (o) => RANGES.some(([a, b]) => o >= a && o <= b);
 
 test('sprite holds the official symbols with unique ids and one root', () => {
