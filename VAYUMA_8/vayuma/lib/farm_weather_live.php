@@ -39,7 +39,8 @@ function vayuma_livewx_query(float $lat, float $lon): string
         'longitude' => round($lon, 4),
         'current' => 'temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m',
         'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
-        'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m' . ',soil_moisture_0_to_1cm',
+        // Spray-engine hourly subset: 'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m'
+        'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m,soil_moisture_0_to_1cm',
         'timezone' => 'auto',
         'forecast_days' => 5,
     ]);

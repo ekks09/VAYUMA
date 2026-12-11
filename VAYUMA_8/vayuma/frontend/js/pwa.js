@@ -70,10 +70,7 @@
   }
   function showInstructions() { showDialog(text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX'), instructions()); }
   async function requestInstall() {
-    if (standalone()) {
-      showDialog(text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa'), text('This app is already installed on this device. Open it from your home screen.', 'Programu hii tayari imesakinishwa kwenye kifaa hiki. Ifungue kutoka kwenye skrini yako ya mwanzo.'));
-      return;
-    }
+    if (standalone()) return;
     if (!installEvent) { showInstructions(); return; }
     const event = installEvent; installEvent = null;
     try {
