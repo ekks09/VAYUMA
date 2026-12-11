@@ -118,7 +118,13 @@
     });
   }
 
-  window.__vayumaMapPin = { map: map, applyFix: applyFix };
+  window.__vayumaMapPin = {
+    map: map,
+    applyFix: applyFix,
+    /* Tab switches can reveal a map that was initialized while hidden (zero
+       size); callers invoke refresh() when the surface becomes visible. */
+    refresh: function () { if (map) { try { map.invalidateSize(); } catch (e) {} } }
+  };
 
   /* First-time help: tell the user the map is interactive. */
   if (!hasFix) {

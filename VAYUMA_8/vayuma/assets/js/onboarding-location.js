@@ -144,6 +144,7 @@
       gpsBtn.removeAttribute('aria-busy');
       setNote('GPS captured: ' + lat + ', ' + lon + '. Save the record to keep it.', 'success');
       refreshPreview();
+      if (window.__vayumaMapPin && window.__vayumaMapPin.applyFix) window.__vayumaMapPin.applyFix(lat, lon);
     }, function (err) {
       gpsBtn.disabled = false;
       gpsBtn.removeAttribute('aria-busy');

@@ -10,11 +10,23 @@
   const intake = document.getElementById('onboarding-form');
   if (intake) {
     const submit = intake.querySelector('button[type="submit"]');
+    const idleLabel = submit ? submit.textContent : '';
     intake.addEventListener('submit', event => {
       if (navigator.onLine === false) { event.preventDefault(); syncConnectivity(); offline?.scrollIntoView({block:'nearest'}); return; }
-      if (submit) { submit.disabled = true; submit.setAttribute('aria-busy', 'true'); }
+      if (submit) {
+        submit.disabled = true;
+        submit.setAttribute('aria-busy', 'true');
+        const busyLabel = submit.getAttribute('data-busy-label');
+        if (busyLabel) submit.textContent = busyLabel;
+      }
     });
-    window.addEventListener('pageshow', () => { if (submit) { submit.disabled = false; submit.removeAttribute('aria-busy'); } });
+    window.addEventListener('pageshow', () => {
+      if (submit) {
+        submit.disabled = false;
+        submit.removeAttribute('aria-busy');
+        if (idleLabel) submit.textContent = idleLabel;
+      }
+    });
   }
   document.querySelectorAll('form[action="farmer_export.php"]').forEach(exportForm => exportForm.addEventListener('submit', event => {
     if (navigator.onLine === false) { event.preventDefault(); syncConnectivity(); offline?.scrollIntoView({block:'nearest'}); }
@@ -39,6 +51,9 @@
       if (!targets.some(target => target && target.id === id)) id = 'add-person';
       targets.forEach(target => { if (target) target.hidden = target.id !== id; });
       links.forEach(link => { if (link.hash === '#' + id) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); });
+      // A map initialized while its section was hidden has zero size; refresh
+      // it the moment the surface becomes visible so map selection triggers.
+      if (window.__vayumaMapPin && window.__vayumaMapPin.refresh) window.__vayumaMapPin.refresh();
     };
     const fromHash = () => location.hash.slice(1);
     links.forEach(link => link.addEventListener('click', event => {

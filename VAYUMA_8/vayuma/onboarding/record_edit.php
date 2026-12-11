@@ -60,7 +60,7 @@ $actionLabels = [
     'create' => $tr('Record created', 'Rekodi imeundwa'),
     'claim' => $tr('Account claimed', 'Akaunti imeunganishwa'),
 ];
-?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/../includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title><?= $h($tr('Record preview', 'Hakiki rekodi')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="../frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="../frontend/css/onboarding.css?v=14"><link rel="stylesheet" href="../frontend/css/staff-workspace.css?v=1"></head><body>
+?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/../includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title><?= $h($tr('Record preview', 'Hakiki rekodi')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="../frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="../frontend/css/onboarding.css?v=16"><link rel="stylesheet" href="../frontend/css/staff-workspace.css?v=1"></head><body>
 <?php vayuma_language_selector(); ?>
 <main class="onboard vy-acc">
 <header class="onboard-header onboard-header--workspace"><div><span class="onboard-eyebrow">VAYUMA TRIX · STAFF ACCESS</span><h1><?= $h($tr('Record preview', 'Hakiki rekodi')) ?></h1><p><?= $h($tr('Everything captured for this person, with a full edit and audit trail.', 'Kilichonaswa kwa mhusika huyu, pamoja na uhariri kamili na historia ya mabadiliko.')) ?></p></div></header>
