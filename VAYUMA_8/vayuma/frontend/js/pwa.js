@@ -114,7 +114,10 @@
     });
   }
   function wireInstallTriggers() {
-    qsa(document, '[data-pwa-install]').forEach(entry => {
+    const wired = typeof document.querySelectorAll === 'function'
+      ? document.querySelectorAll('[data-pwa-install]')
+      : qsa(document, '[data-pwa-install]');
+    Array.from(wired).forEach(entry => {
       if (entry.dataset.pwaInstallBound === '1') return;
       entry.dataset.pwaInstallBound = '1';
       entry.addEventListener('click', requestInstall);

@@ -135,25 +135,34 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } elseif ($action === 'post' && $circleId > 0 && ($canPin || $isMember($circleId) || $vcSetupComplete)) {
             if (!$vcSetupComplete) { $commFlash('setup'); }
             else {
-            $category = 'field_reports';
             $kind = 'update';
+            $category = 'field_reports';
+            if (!empty($_POST['category']) && in_array((string)$_POST['category'], vayuma_vc_category_keys(), true)) {
+                $category = (string)$_POST['category'];
+            }
             $visibility = 'circle';
+            if (($_POST['visibility'] ?? '') === 'nationwide') {
+                $visibility = 'nationwide';
+            }
             $body = mb_substr(trim((string)($_POST['body'] ?? '')), 0, 2000);
             $title = mb_substr($body !== '' ? $body : 'Photo update', 0, 160);
-            $pinned = 0;
+            $pinned = (!empty($_POST['is_pinned']) && $canPin) ? 1 : 0;
             $mediaIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['media_ids'] ?? [])), static fn($id) => $id > 0)));
             if (!$mediaIds || count($mediaIds) > 3) throw new RuntimeException('Add 1 to 3 photos before posting.');
             // Posting joins the circle implicitly (setup-complete members).
             $joinStmt = $conn->prepare('INSERT IGNORE INTO farmer_circle_members (circle_id, user_id) VALUES (?,?)');
             if ($joinStmt) { $joinStmt->bind_param('ii', $circleId, $userId); $joinStmt->execute(); $joinStmt->close(); }
-            $stmt = $conn->prepare('INSERT INTO farmer_circle_posts (circle_id, user_id, kind, category, visibility, title, body, is_pinned) VALUES (?,?,?,?,?,?,?,?)');
+            $tradeCommodity = mb_substr(trim((string)($_POST['trade_commodity'] ?? '')), 0, 120);
+            $tradeQty = mb_substr(trim((string)($_POST['trade_quantity'] ?? '')), 0, 60);
+            $tradePrice = isset($_POST['trade_price_kes']) && is_numeric($_POST['trade_price_kes']) ? (float)$_POST['trade_price_kes'] : null;
+            $stmt = $conn->prepare('INSERT INTO farmer_circle_posts (circle_id, user_id, kind, category, visibility, title, body, is_pinned, trade_commodity, trade_quantity, trade_price_kes) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
             if (!$stmt) {
                 // Pre-migration fallback: legacy columns only.
                 $stmt = $conn->prepare('INSERT INTO farmer_circle_posts (circle_id, user_id, kind, title, body, is_pinned) VALUES (?,?,?,?,?,?)');
                 if (!$stmt) throw new RuntimeException('post unavailable');
                 $stmt->bind_param('iisssi', $circleId, $userId, $kind, $title, $body, $pinned);
             } else {
-                $stmt->bind_param('iisssssi', $circleId, $userId, $kind, $category, $visibility, $title, $body, $pinned);
+                $stmt->bind_param('iisssssisss', $circleId, $userId, $kind, $category, $visibility, $title, $body, $pinned, $tradeCommodity, $tradeQty, $tradePrice);
             }
             $stmt->execute();
             $newPostId = (int)$conn->insert_id;
@@ -630,9 +639,30 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <input type="hidden" name="comm_action" value="post">
               <input type="hidden" name="circle_id" value="<?= $composerCircleId ?>">
               <label class="vc-caption-label"><span class="sr-only">Caption (optional)</span><textarea name="body" rows="2" maxlength="2000" class="vy-input" placeholder="Write a caption… (optional)"></textarea></label>
+              <label class="vc-topic-label"><span>Topic</span>
+                <select name="category" class="vy-input">
+                  <?php foreach (vayuma_vc_categories($fdLang) as $topicKey => $topicLabel): ?>
+                    <option value="<?= $h($topicKey) ?>"<?= ($_POST['category'] ?? '') === $topicKey ? ' selected' : '' ?>><?= $h($topicLabel) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <label class="vc-visibility-label"><span>Visibility</span>
+                <select name="visibility" class="vy-input">
+                  <option value="circle">My circle</option>
+                  <option value="nationwide">Nationwide</option>
+                </select>
+              </label>
+              <div class="comm-row vc-trade-row">
+                <label>Trade offer (optional)<input type="text" name="trade_commodity" maxlength="120" class="vy-input" placeholder="e.g. Grade A tea leaves"></label>
+                <label>Quantity<input type="text" name="trade_quantity" maxlength="60" class="vy-input" placeholder="40 kg"></label>
+                <label>Price (KES)<input type="text" name="trade_price_kes" inputmode="decimal" class="vy-input" placeholder="3200"></label>
+              </div>
               <label class="vc-photo-picker"><span aria-hidden="true"><?= vayuma_svg_glyph('plus-circle') ?></span><strong>Add photos</strong><small>Choose up to 3 images</small><input type="file" name="media_files[]" accept="image/jpeg,image/png,image/webp" multiple data-post-media-input></label>
               <div class="vc-media-previews" data-post-media-previews></div>
               <p class="vc-photo-error" data-photo-error role="status" aria-live="polite"></p>
+              <?php if ($canPin): ?>
+              <label class="vc-pin-toggle"><input type="checkbox" name="is_pinned" value="1"> Pin this post as a community advisory</label>
+              <?php endif; ?>
               <div class="vc-composer-foot"><span>Images only · text + photos, shared with your community</span><button type="submit" class="va-btn va-btn--primary va-btn--sm" data-photo-submit>Post update</button></div>
             </form>
           </section>
