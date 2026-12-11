@@ -27,7 +27,7 @@ function vayuma_ai_context_section(string $title, string $body): string
 }
 
 /** Farmer: user-level summary (no farm selection required). */
-function vayuma_ai_farmer_user_context(mysqli $conn, int $userId): string
+function vayuma_ai_farmer_user_context($conn, int $userId): string
 {
     $parts = [];
     try {
@@ -77,7 +77,7 @@ function vayuma_ai_farmer_user_context(mysqli $conn, int $userId): string
 }
 
 /** Buyer-type roles: sourcing context from real saved items and own orders. */
-function vayuma_ai_buyer_context(mysqli $conn, int $userId): string
+function vayuma_ai_buyer_context($conn, int $userId): string
 {
     $parts = [];
     try {
@@ -113,7 +113,7 @@ function vayuma_ai_buyer_context(mysqli $conn, int $userId): string
 }
 
 /** Transport provider: real delivery-request context. */
-function vayuma_ai_transport_context(mysqli $conn, int $userId): string
+function vayuma_ai_transport_context($conn, int $userId): string
 {
     $parts = [];
     try {
@@ -133,7 +133,7 @@ function vayuma_ai_transport_context(mysqli $conn, int $userId): string
 }
 
 /** Aggregate-only context for officers/administrators — never per-member data. */
-function vayuma_ai_aggregate_context(mysqli $conn, int $userId): string
+function vayuma_ai_aggregate_context($conn, int $userId): string
 {
     $parts = [];
     try {
@@ -158,7 +158,7 @@ function vayuma_ai_aggregate_context(mysqli $conn, int $userId): string
  * $opts (all optional): ['farm_id' => int, 'farm_context' => array (already
  * assembled Step 4 pack), 'extra' => string].
  */
-function vayuma_ai_context_for(mysqli $conn, int $userId, string $role, array $opts = []): array
+function vayuma_ai_context_for($conn, int $userId, string $role, array $opts = []): array
 {
     $role = strtolower(trim($role));
     $text = '';

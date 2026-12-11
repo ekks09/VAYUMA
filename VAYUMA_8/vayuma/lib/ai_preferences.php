@@ -156,7 +156,7 @@ function vayuma_aip_focus_list($raw): array
 }
 
 /** The farmer's preferences (defaults when no row / no table). */
-function vayuma_aip_load(mysqli $conn, int $userId): array
+function vayuma_aip_load($conn, int $userId): array
 {
     $prefs = vayuma_aip_defaults($userId);
     if ($userId < 1) return $prefs;
@@ -260,7 +260,7 @@ function vayuma_aip_validate(array $input, array $ownedFarmIds, int $userId): ar
 }
 
 /** Upsert the farmer's preferences. Returns true on success. */
-function vayuma_aip_save(mysqli $conn, int $userId, array $prefs): bool
+function vayuma_aip_save($conn, int $userId, array $prefs): bool
 {
     $farmId = $prefs['farm_id'] !== null ? (int)$prefs['farm_id'] : null;
     $lang = (string)$prefs['preferred_lang'];
@@ -284,7 +284,7 @@ function vayuma_aip_save(mysqli $conn, int $userId, array $prefs): bool
 }
 
 /** Stamp the last backend check (cadence bookkeeping). Never throws. */
-function vayuma_aip_touch_check(mysqli $conn, int $userId): void
+function vayuma_aip_touch_check($conn, int $userId): void
 {
     try {
         $now = date('Y-m-d H:i:s');
@@ -337,7 +337,7 @@ function vayuma_aip_json(int $code, array $payload): void
  * (403), accessible plan (402), POST only (405), valid CSRF (403).
  * Returns the user id; never returns on failure.
  */
-function vayuma_aip_api_guard(mysqli $conn): int
+function vayuma_aip_api_guard($conn): int
 {
     require_once __DIR__ . '/farm_agro.php';
     $denied = vayuma_agro_api_denied($conn);
@@ -352,7 +352,7 @@ function vayuma_aip_api_guard(mysqli $conn): int
 }
 
 /** Ids of the farmer's active farms (empty on any failure). */
-function vayuma_aip_farm_ids(mysqli $conn, int $userId): array
+function vayuma_aip_farm_ids($conn, int $userId): array
 {
     try {
         $stmt = $conn->prepare('SELECT id FROM farms WHERE user_id=? AND status="active" ORDER BY id ASC');

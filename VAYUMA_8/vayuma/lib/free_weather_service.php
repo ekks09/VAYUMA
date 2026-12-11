@@ -234,7 +234,7 @@ function vayuma_fws_current_now(array $payload, string $nowLocal): array
 }
 
 /** Read the DB cache row (payload + timestamps) or null. */
-function vayuma_fws_db_read(mysqli $conn, string $key): ?array
+function vayuma_fws_db_read($conn, string $key): ?array
 {
     try {
         $stmt = $conn->prepare('SELECT payload_json, fetched_at, expires_at FROM kenya_region_weather_cache WHERE cache_key=? LIMIT 1');
@@ -253,7 +253,7 @@ function vayuma_fws_db_read(mysqli $conn, string $key): ?array
 }
 
 /** Upsert a live payload into the DB cache. Never throws. */
-function vayuma_fws_db_write(mysqli $conn, string $key, array $location, array $payload, string $fetchedAt, string $expiresAt): void
+function vayuma_fws_db_write($conn, string $key, array $location, array $payload, string $fetchedAt, string $expiresAt): void
 {
     try {
         $json = json_encode($payload + ['source' => 'open_meteo_live'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -296,7 +296,7 @@ function vayuma_fws_session_put(string $key, array $payload, string $fetchedAt, 
  * Returns the normalised shape plus: source, is_live, stale, fetched_at,
  * cache_key, location_label, attribution, elapsed_ms.
  */
-function vayuma_fws_get(mysqli $conn, array $location, array $options = []): array
+function vayuma_fws_get($conn, array $location, array $options = []): array
 {
     $started = microtime(true);
     $network = $options['network'] ?? true;

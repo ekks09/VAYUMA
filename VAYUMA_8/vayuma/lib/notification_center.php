@@ -264,7 +264,7 @@ function vayuma_nc_present(array $n, ?int $now = null): array
  * Each variant takes the same bound parameters. Returns rows, or null when
  * every variant failed (table missing / database fault).
  */
-function vayuma_nc_select(mysqli $conn, array $variants, string $types, array $params): ?array
+function vayuma_nc_select($conn, array $variants, string $types, array $params): ?array
 {
     foreach ($variants as $sql) {
         try {
@@ -283,7 +283,7 @@ function vayuma_nc_select(mysqli $conn, array $variants, string $types, array $p
 }
 
 /** True once 2026_12_notification_center.sql added farm_notifications.dismissed_at. */
-function vayuma_nc_has_dismiss(mysqli $conn): bool
+function vayuma_nc_has_dismiss($conn): bool
 {
     static $cache = [];
     $id = spl_object_id($conn);
@@ -308,7 +308,7 @@ function vayuma_nc_inbox_variants(string $select, string $tail): array
  * ['total','ai','marketplace','setup','farm','subscription','general','urgent','tone'].
  * tone: red | amber | neutral | none.
  */
-function vayuma_nc_counts(mysqli $conn, int $userId): array
+function vayuma_nc_counts($conn, int $userId): array
 {
     $counts = ['total' => 0, 'ai' => 0, 'marketplace' => 0, 'setup' => 0, 'farm' => 0, 'subscription' => 0, 'general' => 0, 'urgent' => 0, 'tone' => 'none'];
     if ($userId < 1) return $counts;
@@ -347,7 +347,7 @@ function vayuma_nc_bell_label(array $counts): string
 }
 
 /** Newest unread, undismissed notifications for the pop-ups (urgent first). */
-function vayuma_nc_feed(mysqli $conn, int $userId, int $limit = 5): array
+function vayuma_nc_feed($conn, int $userId, int $limit = 5): array
 {
     if ($userId < 1) return [];
     $limit = max(1, min($limit, 20));
@@ -360,7 +360,7 @@ function vayuma_nc_feed(mysqli $conn, int $userId, int $limit = 5): array
 }
 
 /** Notification centre list (dismissed rows hidden unless asked for). */
-function vayuma_nc_list(mysqli $conn, int $userId, int $limit = 60, bool $includeDismissed = false): array
+function vayuma_nc_list($conn, int $userId, int $limit = 60, bool $includeDismissed = false): array
 {
     if ($userId < 1) return [];
     $limit = max(1, min($limit, 100));
@@ -373,7 +373,7 @@ function vayuma_nc_list(mysqli $conn, int $userId, int $limit = 60, bool $includ
 }
 
 /** True when the notification exists and belongs to this member. */
-function vayuma_nc_owned(mysqli $conn, int $userId, int $notificationId): bool
+function vayuma_nc_owned($conn, int $userId, int $notificationId): bool
 {
     if ($userId < 1 || $notificationId < 1) return false;
     $rows = vayuma_nc_select($conn, ['SELECT id FROM farm_notifications WHERE id = ? AND user_id = ? LIMIT 1'], 'ii', [$notificationId, $userId]);
@@ -385,7 +385,7 @@ function vayuma_nc_owned(mysqli $conn, int $userId, int $notificationId): bool
  * and the default list, and counts as read. Before the migration this is a
  * plain mark-as-read. Returns false when the row is not the member's.
  */
-function vayuma_nc_dismiss(mysqli $conn, int $userId, int $notificationId): bool
+function vayuma_nc_dismiss($conn, int $userId, int $notificationId): bool
 {
     if (!vayuma_nc_owned($conn, $userId, $notificationId)) return false;
     if (vayuma_nc_has_dismiss($conn)) {
@@ -407,7 +407,7 @@ function vayuma_nc_dismiss(mysqli $conn, int $userId, int $notificationId): bool
 /* ------------------------------------------------------ smart setup nudges */
 
 /** COUNT(*) helper; null when the query fails (unknown state → never nag). */
-function vayuma_nc_count(mysqli $conn, string $sql, int $userId): ?int
+function vayuma_nc_count($conn, string $sql, int $userId): ?int
 {
     $rows = vayuma_nc_select($conn, [$sql], 'i', [$userId]);
     if ($rows === null) return null;
@@ -419,7 +419,7 @@ function vayuma_nc_count(mysqli $conn, string $sql, int $userId): ?int
  * Each step: ['key', 'done', 'url']. A step whose state cannot be read is
  * reported as done, so a database fault never produces a wrong nudge.
  */
-function vayuma_nc_setup_steps(mysqli $conn, int $userId, string $role): array
+function vayuma_nc_setup_steps($conn, int $userId, string $role): array
 {
     $role = strtolower(trim($role));
     $done = static fn(?int $n): bool => $n === null || $n > 0;
@@ -475,7 +475,7 @@ function vayuma_nc_setup_prefix(int $userId, string $step): string
  * no new reminder is written, so loading that page inserts nothing.
  * Returns ['checked' => bool, 'pushed' => ?step, 'resolved' => int].
  */
-function vayuma_nc_setup_sync(mysqli $conn, int $userId, string $role, bool $force = false, ?array $counts = null): array
+function vayuma_nc_setup_sync($conn, int $userId, string $role, bool $force = false, ?array $counts = null): array
 {
     $result = ['checked' => false, 'pushed' => null, 'resolved' => 0];
     if ($userId < 1) return $result;
@@ -531,7 +531,7 @@ function vayuma_nc_setup_sync(mysqli $conn, int $userId, string $role, bool $for
 }
 
 /** Resolve open reminders of a completed step. Returns rows changed. */
-function vayuma_nc_setup_resolve(mysqli $conn, int $userId, string $step, bool $hasDismiss): int
+function vayuma_nc_setup_resolve($conn, int $userId, string $step, bool $hasDismiss): int
 {
     $like = vayuma_nc_setup_prefix($userId, $step) . '%';
     $sql = $hasDismiss
@@ -556,7 +556,7 @@ function vayuma_nc_setup_resolve(mysqli $conn, int $userId, string $step, bool $
  * Everything the bell + pop-ups need for this request, computed once:
  * counts (after the smart setup check) and the newest unread items.
  */
-function vayuma_nc_state(mysqli $conn, int $userId, string $role, bool $forceSetup = false): array
+function vayuma_nc_state($conn, int $userId, string $role, bool $forceSetup = false): array
 {
     $counts = vayuma_nc_counts($conn, $userId);
     $sync = vayuma_nc_setup_sync($conn, $userId, $role, $forceSetup, $counts);

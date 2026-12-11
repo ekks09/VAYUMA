@@ -187,7 +187,7 @@ function vayuma_livewx_geocode(string $town, string $county): ?array
  * Persist geocoded coordinates for an owned farm (same upsert shape as the
  * farm-location writers). Returns true when the row now holds the coords.
  */
-function vayuma_livewx_save_coords(mysqli $conn, int $farmId, float $lat, float $lon, array $names): bool
+function vayuma_livewx_save_coords($conn, int $farmId, float $lat, float $lon, array $names): bool
 {
     if ($farmId < 1 || !vayuma_livewx_valid_coords($lat, $lon)) return false;
     $county = trim((string)($names['county_name'] ?? ''));
@@ -220,7 +220,7 @@ function vayuma_livewx_save_coords(mysqli $conn, int $farmId, float $lat, float 
  * geocode of the saved town (persisted), else the saved county centroid.
  * Returns ['lat','lon','label','mode','approximate']; lat/lon null when none.
  */
-function vayuma_livewx_ensure_farm_coords(mysqli $conn, int $farmId, array $farm, ?array $loc = null): array
+function vayuma_livewx_ensure_farm_coords($conn, int $farmId, array $farm, ?array $loc = null): array
 {
     $loc = is_array($loc) ? $loc : [];
     $label = vayuma_livewx_place_label($farm, $loc);

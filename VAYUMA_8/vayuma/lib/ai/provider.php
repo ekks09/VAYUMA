@@ -129,7 +129,7 @@ function vayuma_ai_clean_content($content): string
 }
 
 /** Circuit breaker: consecutive recent failures for this task (stateless). */
-function vayuma_ai_circuit_open(mysqli $conn, string $task): bool
+function vayuma_ai_circuit_open($conn, string $task): bool
 {
     try {
         $stmt = $conn->prepare(
@@ -150,7 +150,7 @@ function vayuma_ai_circuit_open(mysqli $conn, string $task): bool
 }
 
 function vayuma_ai_log_request(
-    ?mysqli $conn,
+    $conn,
     ?int $userId,
     string $task,
     string $provider,
@@ -233,7 +233,7 @@ function vayuma_ai_text_only_messages(array $messages): array
     return $out;
 }
 
-function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
+function vayuma_ai_complete($conn, string $task, array $payload): array
 {
     $userId = isset($payload['user_id']) ? (int)$payload['user_id'] : null;
     if (!in_array($task, VAYUMA_AI_TASKS, true)) {
@@ -241,6 +241,11 @@ function vayuma_ai_complete(mysqli $conn, string $task, array $payload): array
                 'latency_ms' => 0, 'usage' => [], 'status' => 'validation_failed', 'error_code' => 'unknown_task'];
     }
     $cfg = vayuma_ai_task_config($task);
+    // A call site may pin the provider endpoint in code (never request input);
+    // anything else resolves from configuration as usual.
+    if (isset($payload['api_url']) && is_string($payload['api_url']) && $payload['api_url'] !== '') {
+        $cfg['api_url'] = $payload['api_url'];
+    }
 
     if ($cfg['api_key'] === '' || $cfg['api_url'] === '' || $cfg['model'] === '') {
         $ref = vayuma_ai_log_request($conn, $userId, $task, $cfg['provider'], $cfg['model'], 'not_configured', null, null, null, 'not_configured');

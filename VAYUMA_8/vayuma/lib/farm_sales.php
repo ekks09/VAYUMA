@@ -19,7 +19,7 @@ function vayuma_sale_categories(): array
     return ['produce', 'livestock', 'other'];
 }
 
-function vayuma_sale_ensure_tables(mysqli $conn): void
+function vayuma_sale_ensure_tables($conn): void
 {
     try {
         $conn->query('CREATE TABLE IF NOT EXISTS farm_sales (
@@ -54,7 +54,7 @@ function vayuma_sale_ensure_tables(mysqli $conn): void
 }
 
 /** List sales for a farmer, optionally filtered by farm. */
-function vayuma_sale_list(mysqli $conn, int $userId, ?int $farmId = null): array
+function vayuma_sale_list($conn, int $userId, ?int $farmId = null): array
 {
     vayuma_sale_ensure_tables($conn);
     $sales = [];
@@ -86,7 +86,7 @@ function vayuma_sale_list(mysqli $conn, int $userId, ?int $farmId = null): array
 }
 
 /** Record one sale. Returns ['ok', 'sale_id', 'error']. */
-function vayuma_sale_save(mysqli $conn, int $userId, array $data): array
+function vayuma_sale_save($conn, int $userId, array $data): array
 {
     vayuma_sale_ensure_tables($conn);
     $result = ['ok' => false, 'sale_id' => null, 'error' => ''];
@@ -152,7 +152,7 @@ function vayuma_sale_save(mysqli $conn, int $userId, array $data): array
 }
 
 /** Delete a sale only if it belongs to the signed-in farmer. */
-function vayuma_sale_delete(mysqli $conn, int $saleId, int $userId): bool
+function vayuma_sale_delete($conn, int $saleId, int $userId): bool
 {
     vayuma_sale_ensure_tables($conn);
     try {

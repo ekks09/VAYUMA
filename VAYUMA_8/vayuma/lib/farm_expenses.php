@@ -13,7 +13,7 @@
  *   vayuma_expense_season_summary($conn, int $userId, ?int $farmId = null) — totals
  */
 
-function vayuma_expense_ensure_tables(mysqli $conn): void {
+function vayuma_expense_ensure_tables($conn): void {
     try {
         $conn->query('CREATE TABLE IF NOT EXISTS farm_expenses (
             id INT NOT NULL AUTO_INCREMENT,
@@ -45,7 +45,7 @@ function vayuma_expense_ensure_tables(mysqli $conn): void {
 }
 
 /** List expenses for a farmer, optionally filtered by farm. */
-function vayuma_expense_list(mysqli $conn, int $userId, ?int $farmId = null): array {
+function vayuma_expense_list($conn, int $userId, ?int $farmId = null): array {
     vayuma_expense_ensure_tables($conn);
     $expenses = [];
     try {
@@ -76,7 +76,7 @@ function vayuma_expense_list(mysqli $conn, int $userId, ?int $farmId = null): ar
 }
 
 /** Save (upsert) an expense. When $expenseId is 0, creates new. */
-function vayuma_expense_save(mysqli $conn, int $userId, array $data): array {
+function vayuma_expense_save($conn, int $userId, array $data): array {
     vayuma_expense_ensure_tables($conn);
     $result = ['ok' => false, 'expense_id' => null, 'error' => ''];
     try {
@@ -134,7 +134,7 @@ function vayuma_expense_save(mysqli $conn, int $userId, array $data): array {
 }
 
 /** Delete an expense only if it belongs to the signed-in farmer. */
-function vayuma_expense_delete(mysqli $conn, int $expenseId, int $userId): bool {
+function vayuma_expense_delete($conn, int $expenseId, int $userId): bool {
     vayuma_expense_ensure_tables($conn);
     try {
         $conn->begin_transaction();
@@ -157,7 +157,7 @@ function vayuma_expense_delete(mysqli $conn, int $expenseId, int $userId): bool 
 }
 
 /** Farm ledger totals: expenses vs recorded sales; availability distinguishes failures from honest zeros. */
-function vayuma_expense_season_summary(mysqli $conn, int $userId, ?int $farmId = null): array {
+function vayuma_expense_season_summary($conn, int $userId, ?int $farmId = null): array {
     vayuma_expense_ensure_tables($conn);
     $summary = ['total_expenses' => 0.0, 'total_revenue' => 0.0, 'profit' => 0.0, 'expense_count' => 0, 'by_category' => [], 'available' => false];
     try {

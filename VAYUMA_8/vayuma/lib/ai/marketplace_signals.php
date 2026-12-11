@@ -29,7 +29,7 @@ function vayuma_signal_expiry(int $days): string
     return date('Y-m-d H:i:s', time() + $days * 86400);
 }
 
-function vayuma_ai_marketplace_signals(mysqli $conn, int $userId): void
+function vayuma_ai_marketplace_signals($conn, int $userId): void
 {
     if ($userId < 1) return;
     try {

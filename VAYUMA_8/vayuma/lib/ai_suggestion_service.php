@@ -30,7 +30,7 @@ function vayuma_ais_ai_configured(): bool
 }
 
 /** Agronomic consent from onboarding gates any AI use of farm data. */
-function vayuma_ais_has_consent(mysqli $conn, int $userId): bool
+function vayuma_ais_has_consent($conn, int $userId): bool
 {
     try {
         $stmt = $conn->prepare('SELECT agronomic_consent_at FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
@@ -238,7 +238,7 @@ function vayuma_ais_parse(string $text): ?array
 }
 
 /** Ask the provider. Returns parsed reply, or ['error' => fallback-key]. */
-function vayuma_ais_ask_ai(mysqli $conn, int $userId, array $ctx): array
+function vayuma_ais_ask_ai($conn, int $userId, array $ctx): array
 {
     if (!vayuma_ais_ai_configured()) return ['error' => 'ai_off'];
     if (!vayuma_ais_has_consent($conn, $userId)) return ['error' => 'ai_off'];
@@ -278,7 +278,7 @@ function vayuma_ais_ask_ai(mysqli $conn, int $userId, array $ctx): array
  * Generate, log and return one acknowledged suggestion.
  * $mode: preference_sync | trigger_alert | on_demand. Options: use_ai (bool).
  */
-function vayuma_ais_generate(mysqli $conn, int $userId, array $ctx, string $mode, ?int $triggerId = null, array $options = []): array
+function vayuma_ais_generate($conn, int $userId, array $ctx, string $mode, ?int $triggerId = null, array $options = []): array
 {
     $mode = in_array($mode, ['preference_sync', 'trigger_alert', 'on_demand'], true) ? $mode : 'on_demand';
     $lang = $ctx['lang'];
@@ -350,7 +350,7 @@ function vayuma_ais_generate(mysqli $conn, int $userId, array $ctx, string $mode
 }
 
 /** Push the in-app notification for a suggestion (deep-linked). */
-function vayuma_ais_notify(mysqli $conn, int $userId, ?int $farmId, array $suggestion, bool $urgent): bool
+function vayuma_ais_notify($conn, int $userId, ?int $farmId, array $suggestion, bool $urgent): bool
 {
     require_once __DIR__ . '/farm_notifications.php';
     $n = $suggestion['notification_alert'];
@@ -383,7 +383,7 @@ function vayuma_ais_row(array $row): array
 }
 
 /** One suggestion owned by the farmer, or null. */
-function vayuma_ais_get(mysqli $conn, int $userId, int $id): ?array
+function vayuma_ais_get($conn, int $userId, int $id): ?array
 {
     if ($id < 1) return null;
     try {
@@ -400,7 +400,7 @@ function vayuma_ais_get(mysqli $conn, int $userId, int $id): ?array
 }
 
 /** Most recent suggestions for the farmer. */
-function vayuma_ais_recent(mysqli $conn, int $userId, int $limit = 5): array
+function vayuma_ais_recent($conn, int $userId, int $limit = 5): array
 {
     try {
         $limit = max(1, min(20, $limit));

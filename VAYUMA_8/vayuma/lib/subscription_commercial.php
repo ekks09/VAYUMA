@@ -93,7 +93,7 @@ function vayuma_trial_days_for_plan(?array $plan): int {
  * Returns how many rows were extended. Idempotent and safe to run repeatedly
  * (cron tick, admin tick, or lazily for one signed-in member).
  */
-function vayuma_trial_length_reconcile(mysqli $conn, ?int $userId = null, int $limit = 500): int {
+function vayuma_trial_length_reconcile($conn, ?int $userId = null, int $limit = 500): int {
     $limit = max(1, min(5000, $limit));
     $extended = 0;
     $types = ''; $params = [];

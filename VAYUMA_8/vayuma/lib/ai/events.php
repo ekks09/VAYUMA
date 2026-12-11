@@ -46,7 +46,7 @@ const VAYUMA_AI_EVENT_TYPES = [
 ];
 
 function vayuma_ai_event_publish(
-    mysqli $conn,
+    $conn,
     string $eventType,
     ?int $actorUserId,
     string $entityType = '',

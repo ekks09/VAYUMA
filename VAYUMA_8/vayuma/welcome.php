@@ -154,7 +154,9 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                         <span class="ld-cap-photo" aria-hidden="true"><img src="assets/images/agro/crop-tea.webp" alt="Green tea leaves in soft light" width="160" height="160" loading="lazy" decoding="async"></span>
                         <h3>Agricultural information</h3>
                         <p>Check climate guidance, soil records, and a farming score based on your setup.</p>
-                        <a href="climate.php">Climate guidance <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                        <a href="feature.php?feature=climate">Climate guidance <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                        <a class="ld-cap-link" href="feature.php?feature=soil">Soil records</a>
+                        <a class="ld-cap-link" href="feature.php?feature=ai">AI advisory</a>
                     </div>
                     <div class="ld-cap">
                         <span class="ld-cap-photo" aria-hidden="true"><img src="assets/images/agro/crop-tomato.webp" alt="Ripe tomatoes on the vine" width="160" height="160" loading="lazy" decoding="async"></span>

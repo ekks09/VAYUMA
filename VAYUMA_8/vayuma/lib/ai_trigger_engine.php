@@ -36,7 +36,7 @@ function vayuma_ate_cooldown_hours(): int
 }
 
 /** Read-only subscription snapshot (never mutates or blocks). */
-function vayuma_ate_subscription(mysqli $conn, int $userId): array
+function vayuma_ate_subscription($conn, int $userId): array
 {
     try {
         $stmt = $conn->prepare('SELECT s.*, p.plan_type, p.stakeholder_name FROM user_subscriptions s INNER JOIN subscription_plans p ON p.id=s.plan_id WHERE s.user_id=? LIMIT 1');
@@ -56,7 +56,7 @@ function vayuma_ate_subscription(mysqli $conn, int $userId): array
 }
 
 /** Crops of the farm with planting date, days after planting and stage. */
-function vayuma_ate_crops(mysqli $conn, ?int $farmId, string $lang): array
+function vayuma_ate_crops($conn, ?int $farmId, string $lang): array
 {
     if (!$farmId) return [];
     $today = date('Y-m-d');
@@ -77,7 +77,7 @@ function vayuma_ate_crops(mysqli $conn, ?int $farmId, string $lang): array
 }
 
 /** Pending/dispatched triggers from the last 48 hours, most severe first. */
-function vayuma_ate_active_triggers(mysqli $conn, int $userId, int $limit = 6): array
+function vayuma_ate_active_triggers($conn, int $userId, int $limit = 6): array
 {
     try {
         $limit = max(1, min(20, $limit));
@@ -99,7 +99,7 @@ function vayuma_ate_active_triggers(mysqli $conn, int $userId, int $limit = 6): 
  *   network (bool)  allow one live weather request (≤ 4 s). Default false.
  *   force_weather   skip fresh weather caches.
  */
-function vayuma_ate_context(mysqli $conn, int $userId, array $options = []): array
+function vayuma_ate_context($conn, int $userId, array $options = []): array
 {
     $prefs = vayuma_aip_load($conn, $userId);
     $lang = $prefs['preferred_lang'];
@@ -266,7 +266,7 @@ function vayuma_ate_candidates(array $ctx): array
 }
 
 /** True when the same context_hash was recorded within the cooldown. */
-function vayuma_ate_recent(mysqli $conn, int $userId, string $hash, int $hours): bool
+function vayuma_ate_recent($conn, int $userId, string $hash, int $hours): bool
 {
     try {
         $since = date('Y-m-d H:i:s', time() - $hours * 3600);
@@ -283,7 +283,7 @@ function vayuma_ate_recent(mysqli $conn, int $userId, string $hash, int $hours):
 }
 
 /** Insert one trigger; returns its id or 0. */
-function vayuma_ate_insert(mysqli $conn, int $userId, ?int $farmId, array $candidate): int
+function vayuma_ate_insert($conn, int $userId, ?int $farmId, array $candidate): int
 {
     try {
         $type = substr((string)$candidate['type'], 0, 40);
@@ -307,7 +307,7 @@ function vayuma_ate_insert(mysqli $conn, int $userId, ?int $farmId, array $candi
 }
 
 /** AI alert notifications already pushed today, newest first (cadence bookkeeping). */
-function vayuma_ate_alerts_today(mysqli $conn, int $userId): array
+function vayuma_ate_alerts_today($conn, int $userId): array
 {
     try {
         // Every pushed AI alert (automatic or from "Run now") marks its
@@ -327,7 +327,7 @@ function vayuma_ate_alerts_today(mysqli $conn, int $userId): array
 }
 
 /** Whether the farmer's cadence allows another alert now. Urgent always passes. */
-function vayuma_ate_cadence_allows(mysqli $conn, int $userId, string $cadence, bool $hasUrgent): bool
+function vayuma_ate_cadence_allows($conn, int $userId, string $cadence, bool $hasUrgent): bool
 {
     if ($hasUrgent) return true;
     $sent = vayuma_ate_alerts_today($conn, $userId);
@@ -340,7 +340,7 @@ function vayuma_ate_cadence_allows(mysqli $conn, int $userId, string $cadence, b
 }
 
 /** Link triggers to their suggestion; mark them dispatched when a notification went out. */
-function vayuma_ate_mark_dispatched(mysqli $conn, int $userId, array $ids, int $suggestionId, bool $pushed): void
+function vayuma_ate_mark_dispatched($conn, int $userId, array $ids, int $suggestionId, bool $pushed): void
 {
     if (!$ids) return;
     try {
@@ -363,7 +363,7 @@ function vayuma_ate_mark_dispatched(mysqli $conn, int $userId, array $ids, int $
 }
 
 /** Farmer acknowledges or dismisses a trigger. Returns true when updated. */
-function vayuma_ate_set_status(mysqli $conn, int $userId, int $triggerId, string $status): bool
+function vayuma_ate_set_status($conn, int $userId, int $triggerId, string $status): bool
 {
     if (!in_array($status, ['acknowledged', 'dismissed'], true) || $triggerId < 1) return false;
     try {
@@ -392,7 +392,7 @@ function vayuma_ate_set_status(mysqli $conn, int $userId, int $triggerId, string
  *   use_ai  (bool)   allow the AI provider (default true)
  * Returns ['ok','created','suppressed','dispatched','triggers','suggestion','context'].
  */
-function vayuma_ate_run(mysqli $conn, int $userId, array $options = []): array
+function vayuma_ate_run($conn, int $userId, array $options = []): array
 {
     require_once __DIR__ . '/ai_suggestion_service.php';
     $manual = !empty($options['manual']);

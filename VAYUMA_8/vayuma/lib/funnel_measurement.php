@@ -14,7 +14,7 @@
  *   trial_claimed        — a member successfully claimed their one-time free access
  */
 
-function vayuma_funnel_measure(mysqli $conn, string $step): void
+function vayuma_funnel_measure($conn, string $step): void
 {
     static $allowed = ['signup_complete', 'role_chosen', 'farm_setup_complete', 'profile_saved', 'trial_claimed'];
     if (!in_array($step, $allowed, true)) {

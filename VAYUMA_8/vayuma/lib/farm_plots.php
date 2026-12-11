@@ -17,7 +17,7 @@
  *   vayuma_plot_delete($conn, int $plotId, int $userId) — delete (owned)
  */
 
-function vayuma_plot_ensure_tables(mysqli $conn): void {
+function vayuma_plot_ensure_tables($conn): void {
     try {
         $conn->query('CREATE TABLE IF NOT EXISTS farm_plots (
             id INT NOT NULL AUTO_INCREMENT,
@@ -44,7 +44,7 @@ function vayuma_plot_ensure_tables(mysqli $conn): void {
 }
 
 /** List all plots for a farm, owned by the signed-in farmer. */
-function vayuma_plot_list(mysqli $conn, int $farmId, int $userId): array {
+function vayuma_plot_list($conn, int $farmId, int $userId): array {
     vayuma_plot_ensure_tables($conn);
     $plots = [];
     try {
@@ -72,7 +72,7 @@ function vayuma_plot_list(mysqli $conn, int $farmId, int $userId): array {
 }
 
 /** Fetch a single plot only if it belongs to the signed-in farmer's farm. */
-function vayuma_plot_get(mysqli $conn, int $plotId, int $userId): ?array {
+function vayuma_plot_get($conn, int $plotId, int $userId): ?array {
     vayuma_plot_ensure_tables($conn);
     try {
         $stmt = $conn->prepare(
@@ -99,7 +99,7 @@ function vayuma_plot_get(mysqli $conn, int $plotId, int $userId): ?array {
 }
 
 /** Save (upsert) a plot. When $plotId is 0, creates a new plot. */
-function vayuma_plot_save(mysqli $conn, int $farmId, int $userId, array $data): array {
+function vayuma_plot_save($conn, int $farmId, int $userId, array $data): array {
     vayuma_plot_ensure_tables($conn);
     $result = ['ok' => false, 'plot_id' => null, 'error' => ''];
     try {
@@ -181,7 +181,7 @@ function vayuma_plot_save(mysqli $conn, int $farmId, int $userId, array $data): 
 }
 
 /** Delete a plot only if it belongs to the signed-in farmer. */
-function vayuma_plot_delete(mysqli $conn, int $plotId, int $userId): bool {
+function vayuma_plot_delete($conn, int $plotId, int $userId): bool {
     vayuma_plot_ensure_tables($conn);
     try {
         $conn->begin_transaction();

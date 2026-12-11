@@ -43,7 +43,7 @@ function vayuma_admin_units_data(): array {
 }
 
 /** Active row counts per unit_type. Returns null if the table is unreadable. */
-function vayuma_admin_units_counts(mysqli $conn): ?array {
+function vayuma_admin_units_counts($conn): ?array {
     try {
         $res = $conn->query('SELECT unit_type, COUNT(*) AS n FROM administrative_units WHERE is_active=1 GROUP BY unit_type');
         if (!$res) return null;
@@ -67,7 +67,7 @@ function vayuma_admin_units_complete(?array $counts): bool {
  * Insert [parent_id, name] rows of one unit_type with multi-row INSERT IGNORE
  * statements, in chunks so the bind count stays small.
  */
-function vayuma_admin_units_insert_rows(mysqli $conn, string $type, array $rows, int $chunk = 250): void {
+function vayuma_admin_units_insert_rows($conn, string $type, array $rows, int $chunk = 250): void {
     $source = VAYUMA_ADMIN_UNITS_SOURCE;
     foreach (array_chunk($rows, $chunk) as $part) {
         $placeholders = [];
@@ -87,7 +87,7 @@ function vayuma_admin_units_insert_rows(mysqli $conn, string $type, array $rows,
 }
 
 /** Map "parent_id|normalized_name" => id for every row of one unit_type. */
-function vayuma_admin_units_index(mysqli $conn, string $type): array {
+function vayuma_admin_units_index($conn, string $type): array {
     $map = [];
     $stmt = $conn->prepare('SELECT id, parent_id, normalized_name FROM administrative_units WHERE unit_type=? AND parent_id IS NOT NULL');
     if (!$stmt) return $map;
@@ -105,7 +105,7 @@ function vayuma_admin_units_index(mysqli $conn, string $type): array {
  * real points for Open-Meteo. Never throws; returns true when the latitude
  * column exists (data may still be partial).
  */
-function vayuma_admin_units_backfill_coords(mysqli $conn): bool {
+function vayuma_admin_units_backfill_coords($conn): bool {
     static $ran = false;
     try {
         if ($ran) return true;
@@ -149,7 +149,7 @@ function vayuma_admin_units_backfill_coords(mysqli $conn): bool {
  * Make sure the catalogue holds the full official list.
  * Returns true when the catalogue is complete after the call.
  */
-function vayuma_admin_units_ensure(mysqli $conn): bool {
+function vayuma_admin_units_ensure($conn): bool {
     static $done = null;
     if ($done !== null) return $done;
     $counts = vayuma_admin_units_counts($conn);

@@ -3,7 +3,7 @@
 require_once __DIR__ . '/subscription_lib.php';
 
 function paystack_apply_verified_subscription_payment(
-    mysqli $conn,
+    $conn,
     string $reference,
     array $verified,
     ?string $subscriptionCode = null,

@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../includes/escape.php';
 require_once __DIR__ . '/../includes/language.php';
 
-function vayuma_objectives_list(mysqli $conn, int $userId, int $limit = 6): array
+function vayuma_objectives_list($conn, int $userId, int $limit = 6): array
 {
     try {
         $stmt = $conn->prepare(
@@ -28,7 +28,7 @@ function vayuma_objectives_list(mysqli $conn, int $userId, int $limit = 6): arra
     }
 }
 
-function vayuma_objectives_create(mysqli $conn, int $userId, string $title, string $targetNote, ?string $dueDate, ?int $farmId): ?int
+function vayuma_objectives_create($conn, int $userId, string $title, string $targetNote, ?string $dueDate, ?int $farmId): ?int
 {
     $title = trim(mb_substr($title, 0, 160));
     if ($title === '') return null;
@@ -49,7 +49,7 @@ function vayuma_objectives_create(mysqli $conn, int $userId, string $title, stri
     }
 }
 
-function vayuma_objectives_update(mysqli $conn, int $userId, int $objectiveId, string $action, int $progress = 0): bool
+function vayuma_objectives_update($conn, int $userId, int $objectiveId, string $action, int $progress = 0): bool
 {
     try {
         if ($action === 'progress') {
@@ -84,7 +84,7 @@ function vayuma_objectives_update(mysqli $conn, int $userId, int $objectiveId, s
 
 /** Rendered dashboard card (honest empty state; degrades when migration absent).
  * $farms: optional [[id, farm_name], ...] for farm-scoped objectives. */
-function vayuma_objectives_render(mysqli $conn, int $userId, array $farms = []): string
+function vayuma_objectives_render($conn, int $userId, array $farms = []): string
 {
     $farmNames = [];
     foreach ($farms as $farmRow) {

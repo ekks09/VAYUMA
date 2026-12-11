@@ -11,7 +11,7 @@
  * unmigrated table or a failed query all answer "not verified".
  */
 if (!function_exists('vayuma_farmer_is_verified')) {
-    function vayuma_farmer_is_verified(mysqli $conn, int $userId): bool
+    function vayuma_farmer_is_verified($conn, int $userId): bool
     {
         if ($userId < 1) {
             return false;
