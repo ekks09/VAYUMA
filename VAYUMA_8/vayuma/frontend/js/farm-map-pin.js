@@ -1,76 +1,133 @@
-/* VAYUMA — Farm GPS pin on the location editor (Leaflet + OpenStreetMap).
- * Loads only when #farmMapPin exists (farm_edit.php). If the Leaflet CDN is
- * unreachable the map stays empty and the device-GPS button in
- * farm-setup.js keeps working — the pin is an enhancement, never a
- * requirement. Clicking the map or dragging the marker writes the same
- * hidden latitude/longitude inputs the form already posts. */
+/* VAYUMA — farm map pin picker (Leaflet) + reliable location capture.
+ *
+ * Fails loudly, never silently: when the Leaflet CDN is unavailable the map
+ * host shows a friendly fallback and the Locate control still writes the GPS
+ * inputs. Permission problems and timeouts get specific messages.
+ */
 (function () {
   'use strict';
   var mapEl = document.getElementById('farmMapPin');
-  var latIn = document.getElementById('latitude');
-  var lonIn = document.getElementById('longitude');
-  if (!mapEl || !latIn || !lonIn || typeof window.L === 'undefined') return;
+  if (!mapEl) return;
 
-  var hasFix = function () { return latIn.value !== '' && lonIn.value !== ''; };
-  var start = hasFix() ? [parseFloat(latIn.value), parseFloat(lonIn.value)] : [-0.5, 37.5];
-  var zoom = hasFix() ? 15 : 7;
+  var latIn = document.querySelector('input[name="latitude"]');
+  var lonIn = document.querySelector('input[name="longitude"]');
+  var statusEl = mapEl.parentNode ? mapEl.parentNode.querySelector('[data-map-note]') : null;
 
-  var map = window.L.map(mapEl).setView(start, zoom);
-  window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  if (!statusEl && mapEl.parentNode) {
+    statusEl = document.createElement('p');
+    statusEl.className = 'onboard-gps-note';
+    statusEl.setAttribute('data-map-note', '');
+    statusEl.hidden = true;
+    mapEl.parentNode.appendChild(statusEl);
+  }
+
+  function say(message, tone) {
+    if (!statusEl) return;
+    statusEl.textContent = message;
+    statusEl.hidden = !message;
+    statusEl.setAttribute('data-tone', tone || 'neutral');
+    statusEl.classList.toggle('is-error', tone === 'error');
+    statusEl.classList.toggle('is-success', tone === 'success');
+  }
+
+  /* Locate control: the one action that must trigger a real location
+     request on every map surface (staff capture and farmer edit alike). */
+  var locateBtn = document.createElement('button');
+  locateBtn.type = 'button';
+  locateBtn.className = 'va-btn va-btn--outline va-btn--sm';
+  locateBtn.setAttribute('data-locate-me', '');
+  locateBtn.textContent = 'Locate me';
+  if (mapEl.parentNode) mapEl.parentNode.insertBefore(locateBtn, mapEl.nextSibling);
+
+  locateBtn.addEventListener('click', function () {
+    if (!navigator.geolocation) {
+      say('This device cannot share location. Type the coordinates or pick the ward instead.', 'error');
+      return;
+    }
+    locateBtn.disabled = true;
+    locateBtn.setAttribute('aria-busy', 'true');
+    say('Finding your location…', 'neutral');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude.toFixed(6), lon = pos.coords.longitude.toFixed(6);
+      if (latIn) latIn.value = lat;
+      if (lonIn) lonIn.value = lon;
+      locateBtn.disabled = false;
+      locateBtn.removeAttribute('aria-busy');
+      say('Location pinned: ' + lat + ', ' + lon + '. Save to keep it.', 'success');
+      if (window.__vayumaMapPin && window.__vayumaMapPin.applyFix) {
+        window.__vayumaMapPin.applyFix(lat, lon);
+      }
+    }, function (err) {
+      locateBtn.disabled = false;
+      locateBtn.removeAttribute('aria-busy');
+      var msg = 'We could not read a location fix. Step outside or near a window and try again.';
+      if (err && err.code === 1) {
+        msg = 'Location permission denied. Allow location for this site in your browser, then tap Locate me again.';
+      } else if (err && (err.code === 2 || err.code === 3)) {
+        msg = 'Location took too long or is unavailable right now. Tap Locate me to retry.';
+      }
+      say(msg, 'error');
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  });
+
+  if (!window.L) {
+    mapEl.style.minHeight = '220px';
+    mapEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:18px;text-align:center;color:#52655A;font:600 13px/1.5 system-ui,sans-serif;">The live map could not load (offline or blocked). Tap “Locate me” or type the coordinates — saving works either way.</div>';
+    say('Map preview unavailable — GPS capture still works.', 'neutral');
+    return;
+  }
+
+  var startLat = parseFloat(latIn && latIn.value) || -1.2921;
+  var startLon = parseFloat(lonIn && lonIn.value) || 36.8219;
+  var hasFix = latIn && latIn.value && lonIn && lonIn.value;
+
+  var map = L.map('farmMapPin').setView([startLat, startLon], hasFix ? 15 : 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);
 
   var marker = null;
-  var card = document.getElementById('gpsCard');
-  var statusEl = document.getElementById('gpsStatus');
-  var clearFlag = document.getElementById('gpsClearFlag');
+  if (hasFix) {
+    marker = L.marker([startLat, startLon], { draggable: true }).addTo(map);
+  }
 
-  var inKenya = function (lat, lon) { return lat >= -5.1 && lat <= 5.7 && lon >= 33.4 && lon <= 42.1; };
-
-  var applyFix = function (lat, lon, source) {
-    if (!inKenya(lat, lon)) return;
-    latIn.value = lat.toFixed(6);
-    lonIn.value = lon.toFixed(6);
-    if (clearFlag) clearFlag.disabled = true;
-    if (card) card.setAttribute('data-state', 'ok');
-    if (statusEl) {
-      statusEl.textContent = (source === 'pin' ? 'Pinned on map' : 'Location saved') +
-        ' · ' + lat.toFixed(6) + ', ' + lon.toFixed(6);
-    }
-    var clearBtn = document.getElementById('gpsClear');
-    if (clearBtn) clearBtn.hidden = false;
-  };
-
-  var placeMarker = function (lat, lon) {
+  function applyFix(lat, lon) {
+    var la = parseFloat(lat), lo = parseFloat(lon);
+    if (isNaN(la) || isNaN(lo)) return;
     if (marker) {
-      marker.setLatLng([lat, lon]);
+      marker.setLatLng([la, lo]);
     } else {
-      marker = window.L.marker([lat, lon], { draggable: true }).addTo(map);
-      marker.on('dragend', function () {
-        var pos = marker.getLatLng();
-        applyFix(pos.lat, pos.lng, 'pin');
-      });
+      marker = L.marker([la, lo], { draggable: true }).addTo(map);
     }
-  };
-
-  if (hasFix()) placeMarker(parseFloat(latIn.value), parseFloat(lonIn.value));
+    map.setView([la, lo], 16);
+    if (latIn) latIn.value = la.toFixed(6);
+    if (lonIn) lonIn.value = lo.toFixed(6);
+  }
 
   map.on('click', function (e) {
-    placeMarker(e.latlng.lat, e.latlng.lng);
-    applyFix(e.latlng.lat, e.latlng.lng, 'pin');
+    if (!e || !e.latlng) return;
+    applyFix(e.latlng.lat, e.latlng.lng);
   });
 
-  /* Device-GPS captures (farm-setup.js) write the same inputs: keep the
-     marker in sync without fighting the user while they drag. */
-  var lastSynced = latIn.value + ',' + lonIn.value;
-  setInterval(function () {
-    var current = latIn.value + ',' + lonIn.value;
-    if (current === lastSynced || !hasFix()) return;
-    if (marker && marker.dragging && marker.dragging._moving) return;
-    lastSynced = current;
-    var lat = parseFloat(latIn.value), lon = parseFloat(lonIn.value);
-    placeMarker(lat, lon);
-    map.setView([lat, lon], Math.max(map.getZoom(), 13));
-  }, 800);
+  if (marker) {
+    marker.on('dragend', function () {
+      var p = marker.getLatLng();
+      if (latIn) latIn.value = p.lat.toFixed(6);
+      if (lonIn) lonIn.value = p.lng.toFixed(6);
+    });
+  }
+
+  window.__vayumaMapPin = {
+    map: map,
+    applyFix: applyFix,
+    /* Tab switches can reveal a map that was initialized while hidden (zero
+       size); callers invoke refresh() when the surface becomes visible. */
+    refresh: function () { if (map) { try { map.invalidateSize(); } catch (e) {} } }
+  };
+
+  /* First-time help: tell the user the map is interactive. */
+  if (!hasFix) {
+    say('Tap the map, drag the pin, or use “Locate me” to set the exact farm point.', 'neutral');
+  }
 })();

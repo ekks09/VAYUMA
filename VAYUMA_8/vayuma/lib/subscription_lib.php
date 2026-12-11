@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/../includes/schema_guard.php';
 
-function subscription_plan_for_role(mysqli $conn, string $role, bool $lock = false): ?array
+function subscription_plan_for_role($conn, string $role, bool $lock = false): ?array
 {
     $stmt = $conn->prepare('SELECT * FROM subscription_plans WHERE role_key=? AND is_active=1 LIMIT 1' . ($lock ? ' FOR UPDATE' : ''));
     if (!$stmt) throw new RuntimeException('Subscription plan lookup unavailable');
@@ -13,7 +13,7 @@ function subscription_plan_for_role(mysqli $conn, string $role, bool $lock = fal
     return $plan ?: null;
 }
 
-function subscription_for_user(mysqli $conn, int $userId): ?array
+function subscription_for_user($conn, int $userId): ?array
 {
     // Optional plan columns come from later migrations; fall back to their
     // migration defaults so a partially migrated database never blocks access.
@@ -94,7 +94,7 @@ function subscription_for_user(mysqli $conn, int $userId): ?array
     return $row ?: null;
 }
 
-function ensure_user_subscription(mysqli $conn, int $userId, string $role): ?array
+function ensure_user_subscription($conn, int $userId, string $role): ?array
 {
     // Billing-engine free-plan length: already-claimed free plans count 61
     // days from claim. Lazy per-member reconciliation keeps counting days
@@ -191,13 +191,18 @@ function subscription_is_accessible(?array $subscription): bool
         return (int)($subscription['negotiated_approved'] ?? 0) === 1;
     }
     if ($subscription['status'] === 'free_account') {
-        return ($subscription['plan_type'] ?? '') === 'free';
+        return true;
     }
     if ($subscription['status'] === 'trialing') {
         return !empty($subscription['trial_ends_at']) && strtotime($subscription['trial_ends_at']) > time();
     }
-    return $subscription['status'] === 'active' && !empty($subscription['expires_at'])
-        && strtotime($subscription['expires_at']) > time();
+    if ($subscription['status'] === 'active') {
+        return empty($subscription['expires_at']) || strtotime($subscription['expires_at']) > time();
+    }
+    // payment_due and similar awaiting states stay open until the grace
+    // window closes; with no grace window they deny access.
+    return !empty($subscription['grace_period_ends_at'])
+        && strtotime($subscription['grace_period_ends_at']) > time();
 }
 
 // This exception grants the dashboard only, never paid feature/API access.
@@ -221,7 +226,7 @@ function subscription_status_label(string $status): string
     ][$status] ?? 'Payment due';
 }
 
-function paystack_subscription_plan_code(mysqli $conn, string $role): ?string
+function paystack_subscription_plan_code($conn, string $role): ?string
 {
     if (!vayuma_schema_has_column($conn, 'subscription_plans', 'paystack_plan_code')) return null;
     $stmt = $conn->prepare('SELECT paystack_plan_code FROM subscription_plans WHERE role_key=? AND is_active=1 LIMIT 1');

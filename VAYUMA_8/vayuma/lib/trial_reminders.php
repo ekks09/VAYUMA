@@ -18,7 +18,7 @@ if (!function_exists('t')) {
 require_once __DIR__ . '/farm_notifications.php';
 require_once __DIR__ . '/subscription_lib.php';
 
-function vayuma_trial_reminders_sync(mysqli $conn, int $userId): void
+function vayuma_trial_reminders_sync($conn, int $userId): void
 {
     if ($userId < 1) return;
     try {

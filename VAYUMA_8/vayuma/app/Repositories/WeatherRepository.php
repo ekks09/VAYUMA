@@ -15,9 +15,9 @@ use Throwable;
  */
 final class WeatherRepository
 {
-    private mysqli $conn;
+    private $conn;
 
-    public function __construct(mysqli $conn)
+    public function __construct($conn)
     {
         $this->conn = $conn;
     }

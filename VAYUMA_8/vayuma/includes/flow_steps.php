@@ -1,6 +1,7 @@
 <?php
+require_once __DIR__ . '/svg_glyphs.php';
 /**
- * VAYUMA — shared journey stepper + install chip for the claim → dashboard flow.
+ * VAYUMA — shared journey stepper + install chip for the claim -> dashboard flow.
  *
  * Additive: rendered above each page's own content; never replaces anything.
  * Uses the Phase-1 .vy-stepper component (assets/css/components-steps.css,
@@ -30,7 +31,7 @@ function vayuma_flow_steps(string $current): string
         $state = $i < $idx ? 'vy-step--done' : ($i === $idx ? 'vy-step--active' : 'vy-step--todo');
         $label = $h($sw ? $s[2] : $s[1]);
         $helper = $h($sw ? $s[4] : $s[3]);
-        $inner = '<span class="vy-step__dot" aria-hidden="true">' . ($i < $idx ? '✓' : (string)($i + 1)) . '</span>'
+        $inner = '<span class="vy-step__dot" aria-hidden="true">' . ($i < $idx ? vayuma_svg_glyph('checkmark') : (string)($i + 1)) . '</span>'
             . '<span class="vy-step__text"><span class="vy-step__label">' . $label . '</span>'
             . '<span class="vy-step__helper">' . $helper . '</span></span>';
         if ($i === $idx) {

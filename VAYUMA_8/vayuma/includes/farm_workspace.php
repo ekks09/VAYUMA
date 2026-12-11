@@ -12,7 +12,7 @@ require_once __DIR__ . '/escape.php';
 /** All active farms owned by a farmer, with location + crop counts in one
  * grouped query (no N+1). Returns null on database failure (distinct from
  * "no farms"), [] when the farmer has none. */
-function vayuma_farmer_farms(mysqli $conn, int $userId): ?array {
+function vayuma_farmer_farms($conn, int $userId): ?array {
     if ($userId < 1) return null;
     $sql = 'SELECT f.id, f.farm_name, f.farm_size, f.farm_size_unit, f.land_tenure, f.status,
                    f.created_at, f.updated_at,
@@ -52,7 +52,7 @@ function vayuma_farmer_farms(mysqli $conn, int $userId): ?array {
 }
 
 /** One farm only if it belongs to this farmer. Includes its location row. */
-function vayuma_owned_farm(mysqli $conn, int $farmId, int $userId): ?array {
+function vayuma_owned_farm($conn, int $farmId, int $userId): ?array {
     if ($farmId < 1 || $userId < 1) return null;
     try {
         $stmt = $conn->prepare('SELECT id, user_id, farm_name, farm_size, farm_size_unit, land_tenure, status, created_at, updated_at FROM farms WHERE id=? AND user_id=? AND status="active" LIMIT 1');
@@ -79,7 +79,7 @@ function vayuma_owned_farm(mysqli $conn, int $farmId, int $userId): ?array {
 }
 
 /** Crops recorded on an owned farm (ownership already verified by caller). */
-function vayuma_farm_crops(mysqli $conn, int $farmId): array {
+function vayuma_farm_crops($conn, int $farmId): array {
     if ($farmId < 1) return [];
     try {
         $stmt = $conn->prepare('SELECT id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date, variety, acreage, harvest_start, harvest_end, target_yield, target_yield_unit, created_at FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC');
@@ -99,7 +99,7 @@ function vayuma_farm_crops(mysqli $conn, int $farmId): array {
 
 /** All enterprises across a farmer's farms, each associated with its farm.
  * Bounded query; ownership enforced through the farms join. */
-function vayuma_farmer_enterprises(mysqli $conn, int $userId, ?int $farmId = null, int $limit = 200): array {
+function vayuma_farmer_enterprises($conn, int $userId, ?int $farmId = null, int $limit = 200): array {
     if ($userId < 1) return [];
     $sql = 'SELECT fc.id, fc.farm_id, fc.crop_name, fc.crop_category, fc.production_type, fc.is_primary,
                    fc.planting_date, fc.plantation_type, fc.establishment_date,
@@ -195,7 +195,7 @@ function vayuma_farm_completeness(?array $farm, ?array $location, array $crops, 
 
 /** Genuine recent farm activity across the farmer's farms (bounded query).
  * Only rows actually recorded by real actions are returned — never synthesised. */
-function vayuma_recent_farm_activities(mysqli $conn, int $userId, int $limit = 8): array {
+function vayuma_recent_farm_activities($conn, int $userId, int $limit = 8): array {
     if ($userId < 1) return [];
     $limit = max(1, min(50, $limit));
     try {
@@ -221,7 +221,7 @@ function vayuma_recent_farm_activities(mysqli $conn, int $userId, int $limit = 8
 
 /** Record one genuine farm activity row. Best-effort: a logging failure never
  * blocks the farmer's actual save. */
-function vayuma_farm_activity_log(mysqli $conn, int $farmId, int $userId, string $type, string $description): bool {
+function vayuma_farm_activity_log($conn, int $farmId, int $userId, string $type, string $description): bool {
     if ($farmId < 1 || $userId < 1 || $type === '') return false;
     try {
         // Ownership guard: only log against farms this user really owns.

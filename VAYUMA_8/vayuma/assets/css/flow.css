@@ -115,3 +115,48 @@
   margin: 8px 0 18px;
   padding-left: 20px;
 }
+
+
+/* ===== Claim page rescue (bugfix pass 2026-12-10) ===== */
+
+/* Top safe area so the container header is never cut off. */
+.onboard {
+  padding-top: max(24px, calc(env(safe-area-inset-top, 0px) + 12px));
+}
+
+/* Warning text keeps breathing room under the inputs. */
+.onboard-grid + p {
+  margin: 14px 0 0;
+}
+
+/* "Verify my details" stretches full width like the sign-in primary button. */
+.onboard-card form > button {
+  width: 100%;
+}
+
+/* "Back to sign in" is a clean link, not a boxed afterthought. */
+p.onboard-note:has(> a[href="login.php"]) {
+  background: transparent;
+  border: 0;
+  padding: 14px 0 0;
+}
+p.onboard-note:has(> a[href="login.php"]) > a {
+  font-weight: 700;
+  color: #0b6b39;
+}
+
+/* No light gap below the card under mobile browser chrome. */
+html:has(.onboard) {
+  min-height: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:has(.onboard),
+  body:has(.onboard) {
+    background: #121c16;
+  }
+  .onboard input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #121c16 inset;
+    -webkit-text-fill-color: #ffffff;
+  }
+}

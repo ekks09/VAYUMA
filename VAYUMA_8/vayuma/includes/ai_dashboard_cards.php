@@ -284,7 +284,7 @@ function vayuma_aic_render(array $state): string
 }
 
 /** Build the render state for a farmer (cache-only weather; never blocks). */
-function vayuma_aic_state(mysqli $conn, int $userId, array $options = []): array
+function vayuma_aic_state($conn, int $userId, array $options = []): array
 {
     require_once __DIR__ . '/../lib/ai_trigger_engine.php';
     require_once __DIR__ . '/../lib/ai_suggestion_service.php';
@@ -307,7 +307,7 @@ function vayuma_aic_state(mysqli $conn, int $userId, array $options = []): array
 }
 
 /** Render state from a finished vayuma_ate_run() (no second weather lookup). */
-function vayuma_aic_state_from_run(mysqli $conn, int $userId, array $run, bool $onPrefsPage = false): array
+function vayuma_aic_state_from_run($conn, int $userId, array $run, bool $onPrefsPage = false): array
 {
     require_once __DIR__ . '/../lib/ai_trigger_engine.php';
     require_once __DIR__ . '/../lib/ai_suggestion_service.php';
@@ -326,7 +326,7 @@ function vayuma_aic_state_from_run(mysqli $conn, int $userId, array $run, bool $
  * the AI provider): cache-only context and deterministic rule-based advice,
  * so "Generate now" still answers instead of returning an error.
  */
-function vayuma_aic_fallback_state(mysqli $conn, int $userId, bool $onPrefsPage = false): array
+function vayuma_aic_fallback_state($conn, int $userId, bool $onPrefsPage = false): array
 {
     require_once __DIR__ . '/../lib/ai_trigger_engine.php';
     require_once __DIR__ . '/../lib/ai_suggestion_service.php';

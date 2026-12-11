@@ -1097,3 +1097,72 @@
 /* Click-revealed weekly panel */
 .wx-week-panel[hidden] { display: none; }
 .wx-week-panel { scroll-margin-top: 72px; }
+
+
+/* ===== Live-scene upgrade (2026-12-10): visible raindrops + splashes, sun
+   rays with pulsing core/halo, snow flurries. Additive — the original
+   wx-a-* classes and keyframes above are untouched. ===== */
+.wx-a-halo {
+  animation: wxHalo 5.2s ease-in-out infinite;
+  transform-origin: 32px 32px;
+}
+.wx-a-pulse {
+  animation: wxPulse 3.6s ease-in-out infinite;
+  transform-origin: 32px 32px;
+}
+.wx-a-splash {
+  animation: wxSplash 1.1s ease-out infinite;
+  opacity: 0;
+}
+.wx-a-flake {
+  animation: wxFlake 3.2s linear infinite;
+  opacity: 0;
+}
+@keyframes wxHalo {
+  0%, 100% { opacity: 0.16; transform: scale(1); }
+  50% { opacity: 0.34; transform: scale(1.08); }
+}
+@keyframes wxPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes wxSplash {
+  0% { opacity: 0.65; transform: scale(0.35); }
+  70% { opacity: 0; transform: scale(1.55); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+@keyframes wxFlake {
+  0% { opacity: 0; transform: translate(0, -6px); }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-4px, 10px); }
+}
+
+/* The dashboard weather avatar slot renders the live condition scene at
+   icon size inside its 46px round badge. */
+html body .fd-zone-wx__icon .wx-scene {
+  width: 30px;
+  height: 30px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-a-halo,
+  .wx-a-pulse,
+  .wx-a-splash,
+  .wx-a-flake {
+    animation: none;
+    opacity: 1;
+  }
+  .wx-a-splash { opacity: 0; }
+}
+
+
+/* ------------------------------------------------- today-hub live scenes */
+/* Hub condition graphics share the animated renderer (weather_anim.php). */
+.td-now__icon .wx-scene,
+.td-fc__cond .wx-scene,
+.td-hr__cond .wx-scene,
+.td-preview__cond .wx-scene { display: block; }
+.td-fc__cond .wx-scene,
+.td-hr__cond .wx-scene { flex: none; }
+.td-preview__cond { display: flex; align-items: center; gap: 10px; padding: 2px 2px 6px; }

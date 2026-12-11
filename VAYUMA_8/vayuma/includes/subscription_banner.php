@@ -14,7 +14,7 @@
 require_once __DIR__ . '/../lib/subscription_lib.php';
 require_once __DIR__ . '/components/ui_kit.php';
 
-function render_subscription_banner(mysqli $conn, int $userId, bool $dismissFree = false, array $options = []): string
+function render_subscription_banner($conn, int $userId, bool $dismissFree = false, array $options = []): string
 {
     try {
         // The guard manages plan assignment; this banner only reads current status.

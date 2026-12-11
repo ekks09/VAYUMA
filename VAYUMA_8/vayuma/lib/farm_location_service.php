@@ -17,7 +17,7 @@
 require_once __DIR__ . '/ai_preferences.php';
 
 /** The farmer's active farms (id, name), oldest first. */
-function vayuma_fls_farms(mysqli $conn, int $userId): array
+function vayuma_fls_farms($conn, int $userId): array
 {
     try {
         $stmt = $conn->prepare('SELECT id, farm_name FROM farms WHERE user_id=? AND status="active" ORDER BY id ASC');
@@ -34,7 +34,7 @@ function vayuma_fls_farms(mysqli $conn, int $userId): array
 }
 
 /** farm_locations row for a farm (with region_code when the column exists). */
-function vayuma_fls_location_row(mysqli $conn, int $farmId): ?array
+function vayuma_fls_location_row($conn, int $farmId): ?array
 {
     $base = 'SELECT county_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source';
     foreach ([', region_code', ''] as $extra) {
@@ -54,7 +54,7 @@ function vayuma_fls_location_row(mysqli $conn, int $farmId): ?array
 }
 
 /** County name for an administrative_units id (farm_locations.county_id). */
-function vayuma_fls_admin_county(mysqli $conn, int $countyId): string
+function vayuma_fls_admin_county($conn, int $countyId): string
 {
     if ($countyId < 1) return '';
     try {
@@ -71,7 +71,7 @@ function vayuma_fls_admin_county(mysqli $conn, int $countyId): string
 }
 
 /** Remember a resolved region_code on the farm (only when empty). Never throws. */
-function vayuma_fls_store_region_code(mysqli $conn, int $farmId, string $regionCode): void
+function vayuma_fls_store_region_code($conn, int $farmId, string $regionCode): void
 {
     if ($farmId < 1 || !isset(vayuma_aip_regions()['regions'][$regionCode])) return;
     try {
@@ -108,7 +108,7 @@ function vayuma_fls_region_anchor(string $regionCode): ?array
  *   missing             data that would improve precision (keys)
  *   label               localised human summary
  */
-function vayuma_fls_resolve(mysqli $conn, int $userId, array $prefs, ?string $lang = null): array
+function vayuma_fls_resolve($conn, int $userId, array $prefs, ?string $lang = null): array
 {
     $lang = vayuma_aip_lang($lang);
     $farms = vayuma_fls_farms($conn, $userId);
@@ -211,7 +211,7 @@ function vayuma_fls_label(array $loc, ?string $lang = null): string
  * farmer_profiles directly — that removes the redundant parallel location
  * collection across crop_calendar, crop_opportunities and weather widgets.
  */
-function vayuma_fls_farm_location_summary(mysqli $conn, int $userId): array
+function vayuma_fls_farm_location_summary($conn, int $userId): array
 {
     $out = [
         'county' => null, 'sub_county' => null, 'ward' => null,

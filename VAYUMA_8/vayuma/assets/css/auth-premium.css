@@ -417,9 +417,11 @@ body.register-body .register-button:focus-visible {
 
 /* ---------- Divider / swap prompts / trust line ---------- */
 body.login-body .login-create-account {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  /* Always stack: the row layout squeezed the copy into 1-word lines on
+     phones and let the CTA overlap the brand word. */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: 14px;
   margin-top: 22px;
   padding: 16px;
@@ -442,7 +444,9 @@ body.login-body .login-create-account__copy span {
   line-height: 1.45;
 }
 body.login-body .login-create-account__link {
-  min-height: 42px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 52px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

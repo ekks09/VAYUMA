@@ -20,7 +20,7 @@
  */
 
 if (!function_exists('vayuma_ns_widget')) {
-    function vayuma_ns_widget(mysqli $conn, int $userId, string $role, array $options = []): string
+    function vayuma_ns_widget($conn, int $userId, string $role, array $options = []): string
     {
         $lang = vayuma_ns_lang($options['lang'] ?? null);
         $currentPage = basename((string)($options['current_page'] ?? ($_SERVER['REQUEST_URI'] ?? '')));
@@ -206,7 +206,7 @@ function vayuma_ns_csrf_field(): string
 }
 
 /** Deterministic journey progress (0-100) + note, from the same signals. */
-function vayuma_ns_widget_progress(mysqli $conn, int $userId, string $role, string $lang): array
+function vayuma_ns_widget_progress($conn, int $userId, string $role, string $lang): array
 {
     $pct = 0;
     $note = $lang === 'sw' ? 'Hakuna hatua iliyopimwa.' : 'No steps completed yet.';

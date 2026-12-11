@@ -106,7 +106,7 @@ if (!function_exists('vayuma_vc_profile_row_complete')) {
  * a recorded farm location. Reading is always allowed.
  */
 if (!function_exists('vayuma_vc_setup_complete')) {
-    function vayuma_vc_setup_complete(mysqli $conn, int $userId): bool
+    function vayuma_vc_setup_complete($conn, int $userId): bool
     {
         if ($userId < 1) return false;
         try {
@@ -159,7 +159,7 @@ if (!function_exists('vayuma_vc_setup_complete')) {
  * any DB failure (including pre-migration missing columns).
  */
 if (!function_exists('vayuma_vc_feed')) {
-    function vayuma_vc_feed(mysqli $conn, array $opts = []): array
+    function vayuma_vc_feed($conn, array $opts = []): array
     {
         $limit = max(1, min(50, (int)($opts['limit'] ?? 20)));
         $scopeRaw = (string)($opts['scope'] ?? 'local');
@@ -251,7 +251,7 @@ if (!function_exists('vayuma_vc_feed')) {
 
 /** Presence lookup is limited to the member ids already visible to the viewer. */
 if (!function_exists('vayuma_vc_presence_for_users')) {
-    function vayuma_vc_presence_for_users(mysqli $conn, array $userIds): ?array
+    function vayuma_vc_presence_for_users($conn, array $userIds): ?array
     {
         $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds), static fn($id) => $id > 0)));
         if (!$userIds) return [];
@@ -282,7 +282,7 @@ if (!function_exists('vayuma_vc_presence_for_users')) {
 
 /** Whether the signed-in user has chosen to share active status. */
 if (!function_exists('vayuma_vc_presence_opted_in')) {
-    function vayuma_vc_presence_opted_in(mysqli $conn, int $userId): ?bool
+    function vayuma_vc_presence_opted_in($conn, int $userId): ?bool
     {
         if ($userId < 1) return false;
         try {
@@ -301,7 +301,7 @@ if (!function_exists('vayuma_vc_presence_opted_in')) {
 
 /** Update the viewer's own presence, respecting their explicit sharing choice. */
 if (!function_exists('vayuma_vc_presence_touch')) {
-    function vayuma_vc_presence_touch(mysqli $conn, int $userId, bool $visible): bool
+    function vayuma_vc_presence_touch($conn, int $userId, bool $visible): bool
     {
         if ($userId < 1) return false;
         try {
@@ -326,7 +326,7 @@ if (!function_exists('vayuma_vc_presence_touch')) {
 
 /** Match reaction access to the feed's local, all-counties, or following scope. */
 if (!function_exists('vayuma_vc_can_view_post')) {
-    function vayuma_vc_can_view_post(mysqli $conn, int $userId, int $postId, string $scope = 'local'): bool
+    function vayuma_vc_can_view_post($conn, int $userId, int $postId, string $scope = 'local'): bool
     {
         if ($userId < 1 || $postId < 1) return false;
         if (!in_array($scope, ['local', 'all', 'following'], true)) $scope = 'local';
@@ -366,7 +366,7 @@ if (!function_exists('vayuma_vc_can_view_post')) {
 
 /** Aggregated reactions and the viewer's state, keyed by post and reaction type. */
 if (!function_exists('vayuma_vc_reactions_for_posts')) {
-    function vayuma_vc_reactions_for_posts(mysqli $conn, array $postIds, int $viewerId = 0): ?array
+    function vayuma_vc_reactions_for_posts($conn, array $postIds, int $viewerId = 0): ?array
     {
         $postIds = array_values(array_unique(array_filter(array_map('intval', $postIds), static fn($id) => $id > 0)));
         if (!$postIds) return [];
@@ -407,7 +407,7 @@ if (!function_exists('vayuma_vc_reactions_for_posts')) {
 
 /** Set a reaction to the requested state (safe to retry); returns its count or null on failure. */
 if (!function_exists('vayuma_vc_set_reaction')) {
-    function vayuma_vc_set_reaction(mysqli $conn, int $userId, int $postId, string $reactionType, bool $active, string $scope = 'local'): ?int
+    function vayuma_vc_set_reaction($conn, int $userId, int $postId, string $reactionType, bool $active, string $scope = 'local'): ?int
     {
         if (!in_array($reactionType, ['like', 'support', 'insightful'], true)
             || !vayuma_vc_can_view_post($conn, $userId, $postId, $scope)) return null;
@@ -443,7 +443,7 @@ if (!function_exists('vayuma_vc_set_reaction')) {
 
 /** Comments grouped by post id (parents first, replies nested by parent_id). */
 if (!function_exists('vayuma_vc_comments_for_posts')) {
-    function vayuma_vc_comments_for_posts(mysqli $conn, array $postIds): array
+    function vayuma_vc_comments_for_posts($conn, array $postIds): array
     {
         $postIds = array_values(array_filter(array_map('intval', $postIds)));
         if (!$postIds) return [];
@@ -489,7 +489,7 @@ if (!function_exists('vayuma_vc_comments_for_posts')) {
 
 /** Ids the viewer follows (empty pre-migration). */
 if (!function_exists('vayuma_vc_following_ids')) {
-    function vayuma_vc_following_ids(mysqli $conn, int $userId): array
+    function vayuma_vc_following_ids($conn, int $userId): array
     {
         if ($userId < 1) return [];
         try {
@@ -512,7 +512,7 @@ if (!function_exists('vayuma_vc_following_ids')) {
  * listings, follower count (best-effort zeros pre-migration).
  */
 if (!function_exists('vayuma_vc_members')) {
-    function vayuma_vc_members(mysqli $conn, array $opts = []): array
+    function vayuma_vc_members($conn, array $opts = []): array
     {
         $limit = max(1, min(48, (int)($opts['limit'] ?? 24)));
         $role = strtolower(trim((string)($opts['role'] ?? '')));
@@ -607,7 +607,7 @@ if (!function_exists('vayuma_vc_members')) {
 
 /** Toggle a follow connection. Returns true when now following. */
 if (!function_exists('vayuma_vc_toggle_follow')) {
-    function vayuma_vc_toggle_follow(mysqli $conn, int $followerId, int $followingId): bool
+    function vayuma_vc_toggle_follow($conn, int $followerId, int $followingId): bool
     {
         if ($followerId < 1 || $followingId < 1 || $followerId === $followingId) return false;
         try {
@@ -639,7 +639,7 @@ if (!function_exists('vayuma_vc_toggle_follow')) {
 
 /** Add a comment (parent_id 0 = top-level). Replies nest one level. */
 if (!function_exists('vayuma_vc_add_comment')) {
-    function vayuma_vc_add_comment(mysqli $conn, int $userId, int $postId, int $parentId, string $body): bool
+    function vayuma_vc_add_comment($conn, int $userId, int $postId, int $parentId, string $body): bool
     {
         $body = trim($body);
         if ($userId < 1 || $postId < 1 || $body === '') return false;
@@ -680,7 +680,7 @@ if (!function_exists('vayuma_vc_add_comment')) {
 
 /** Send a direct inquiry/request to another member (optionally tied to a post). */
 if (!function_exists('vayuma_vc_send_inquiry')) {
-    function vayuma_vc_send_inquiry(mysqli $conn, int $fromId, int $toId, int $postId, string $subject, string $message): bool
+    function vayuma_vc_send_inquiry($conn, int $fromId, int $toId, int $postId, string $subject, string $message): bool
     {
         $subject = mb_substr(trim($subject), 0, 160);
         $message = mb_substr(trim($message), 0, 2000);
@@ -812,7 +812,7 @@ if (!function_exists('vayuma_vc_render_member_card')) {
 
 /** Post media grouped by post id (best-effort [] pre-migration). */
 if (!function_exists('vayuma_vc_media_for_posts')) {
-    function vayuma_vc_media_for_posts(mysqli $conn, array $postIds): array
+    function vayuma_vc_media_for_posts($conn, array $postIds): array
     {
         $postIds = array_values(array_filter(array_map('intval', $postIds)));
         if (!$postIds) return [];
@@ -838,7 +838,7 @@ if (!function_exists('vayuma_vc_media_for_posts')) {
 
 /** Link up to 3 of the author's still-unattached uploads to a new post. */
 if (!function_exists('vayuma_vc_attach_media')) {
-    function vayuma_vc_attach_media(mysqli $conn, int $postId, int $userId, array $mediaIds): int
+    function vayuma_vc_attach_media($conn, int $postId, int $userId, array $mediaIds): int
     {
         $mediaIds = array_values(array_unique(array_filter(array_map('intval', $mediaIds))));
         if ($postId < 1 || $userId < 1 || !$mediaIds) return 0;
@@ -876,7 +876,7 @@ if (!function_exists('vayuma_vc_is_highlight_role')) {
  * licensed/accredited (regulated roles once account-verified).
  */
 if (!function_exists('vayuma_vc_verification_tiers')) {
-    function vayuma_vc_verification_tiers(mysqli $conn, int $userId, ?string $roleKey, $verifiedStatus): array
+    function vayuma_vc_verification_tiers($conn, int $userId, ?string $roleKey, $verifiedStatus): array
     {
         $account = (string)$verifiedStatus === 'verified';
         $gps = false;
@@ -924,7 +924,7 @@ if (!function_exists('vayuma_vc_verification_tiers')) {
  * follower/following/post counts and the verification tiers.
  */
 if (!function_exists('vayuma_vc_public_profile')) {
-    function vayuma_vc_public_profile(mysqli $conn, int $userId): ?array
+    function vayuma_vc_public_profile($conn, int $userId): ?array
     {
         if ($userId < 1) return null;
         $user = null;
@@ -996,7 +996,7 @@ if (!function_exists('vayuma_vc_public_profile')) {
 
 /** Inquiries received by a member (inbox), newest first. */
 if (!function_exists('vayuma_vc_inquiries_for')) {
-    function vayuma_vc_inquiries_for(mysqli $conn, int $userId, int $limit = 50): array
+    function vayuma_vc_inquiries_for($conn, int $userId, int $limit = 50): array
     {
         if ($userId < 1) return [];
         $limit = max(1, min(100, $limit));
@@ -1023,7 +1023,7 @@ if (!function_exists('vayuma_vc_inquiries_for')) {
 
 /** Set an inquiry's status (recipient only): sent|replied|closed. */
 if (!function_exists('vayuma_vc_set_inquiry_status')) {
-    function vayuma_vc_set_inquiry_status(mysqli $conn, int $inquiryId, int $toUserId, string $status): bool
+    function vayuma_vc_set_inquiry_status($conn, int $inquiryId, int $toUserId, string $status): bool
     {
         if ($inquiryId < 1 || $toUserId < 1 || !in_array($status, ['sent', 'replied', 'closed'], true)) return false;
         try {
@@ -1039,7 +1039,7 @@ if (!function_exists('vayuma_vc_set_inquiry_status')) {
     }
 
     /** Whether farmer_circles.description exists (2026_12_circle_descriptions.sql). */
-    function vayuma_vc_circle_has_description(mysqli $conn): bool
+    function vayuma_vc_circle_has_description($conn): bool
     {
         try {
             $stmt = $conn->prepare("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE table_schema = DATABASE() AND table_name = 'farmer_circles' AND column_name = 'description' LIMIT 1");
@@ -1058,7 +1058,7 @@ if (!function_exists('vayuma_vc_set_inquiry_status')) {
      * counts, latest activity and the viewer's joined state. [] when the
      * community tables are unavailable (page degrades to an honest notice).
      */
-    function vayuma_vc_circle_membership_columns(mysqli $conn): array
+    function vayuma_vc_circle_membership_columns($conn): array
     {
         static $cache = null;
         if (is_array($cache)) return $cache;
@@ -1074,7 +1074,7 @@ if (!function_exists('vayuma_vc_set_inquiry_status')) {
         return $cache;
     }
 
-    function vayuma_vc_all_circles(mysqli $conn, int $userId): array
+    function vayuma_vc_all_circles($conn, int $userId): array
     {
         try {
             $descCol = vayuma_vc_circle_has_description($conn) ? ', c.description AS description' : ', NULL AS description';
@@ -1108,7 +1108,7 @@ if (!function_exists('vayuma_vc_set_inquiry_status')) {
      * created=false so the caller can join it instead of erroring. The
      * creator is added as a member immediately. Null on failure.
      */
-    function vayuma_vc_create_circle(mysqli $conn, int $userId, string $name, string $county, string $focusKey, string $focusLabel, string $description, string $membershipMode = 'open'): ?array
+    function vayuma_vc_create_circle($conn, int $userId, string $name, string $county, string $focusKey, string $focusLabel, string $description, string $membershipMode = 'open'): ?array
     {
         if ($userId < 1 || $name === '' || $county === '') return null;
         if (!in_array($membershipMode, ['open', 'role', 'approval'], true)) $membershipMode = 'open';
@@ -1159,7 +1159,7 @@ if (!function_exists('vayuma_vc_set_inquiry_status')) {
  * viewer's own vote. Returns [postId => ['score'=>int,'mine'=>?int]] — empty
  * array when the community_post_votes migration has not been applied yet.
  */
-function vayuma_vc_votes_for_posts(mysqli $conn, array $postIds, int $viewerId = 0): array
+function vayuma_vc_votes_for_posts($conn, array $postIds, int $viewerId = 0): array
 {
     $ids = array_values(array_filter(array_map('intval', $postIds), static fn($id) => $id > 0));
     if (!$ids) return [];
@@ -1198,7 +1198,7 @@ function vayuma_vc_votes_for_posts(mysqli $conn, array $postIds, int $viewerId =
  * Cast, change or retract a vote. $value: 1 upvote, -1 downvote, 0 retract.
  * Returns the new score for the post, or null when unavailable.
  */
-function vayuma_vc_set_vote(mysqli $conn, int $userId, int $postId, int $value): ?int
+function vayuma_vc_set_vote($conn, int $userId, int $postId, int $value): ?int
 {
     if ($userId < 1 || $postId < 1 || !in_array($value, [-1, 0, 1], true)) return null;
     try {

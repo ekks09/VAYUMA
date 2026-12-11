@@ -80,15 +80,15 @@ test('dashboard order: setup strip and four direct-access zones', () => {
   const focusAt = php.indexOf('class="vy-bento-card fd-zone-focus');
   const cropAt = php.indexOf('class="vy-bento-card fd-zone-crop');
   assert.ok(greetAt !== -1 && setupAt > greetAt, 'setup below greeting');
-  assert.ok(setupAt < weatherAt && weatherAt < cashAt && cashAt < focusAt && focusAt < cropAt,
-    'setup precedes the four zones in the required order');
+  assert.ok(cashAt < setupAt && setupAt < weatherAt && weatherAt < focusAt && focusAt < cropAt,
+    'money block leads, then setup, then the field zones');
   assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-actions"|fd-zone-more/,
     'no action hub or fold-away sections remain');
 });
 
 test('sidebar labels shortened and header pill unclipped', () => {
   const php = read('farmer_dashboard.php');
-  for (const label of ["'Enterprises' => 'crops_enterprises.php'", "'Cashbook' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Local Pulse' => 'farmer_community.php'", "'Tasks & Spray' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
+  for (const label of ["'Crops & Livestock' => 'crops_enterprises.php'", "'Cashbook' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Local Pulse' => 'farmer_community.php'", "'Tasks & Spray' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
     assert.ok(php.includes(label), label);
   }
   assert.doesNotMatch(php, /'Crops & Enterprises' =>|'Expenses & Ledger' =>|'Government Schemes' =>/);

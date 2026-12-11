@@ -2,10 +2,10 @@
 
 final class VayumaSms
 {
-    private mysqli $conn;
+    private $conn;
     private array $config;
 
-    public function __construct(mysqli $conn, ?array $config = null)
+    public function __construct($conn, ?array $config = null)
     {
         $this->conn = $conn;
         $this->config = $config ?? require __DIR__ . '/../config/africas_talking.php';

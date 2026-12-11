@@ -9,7 +9,7 @@
  */
 require_once __DIR__ . '/dashboard_sync.php';
 
-function vayuma_complete_farmer_setup(mysqli $conn, int $userId, int $farmId): array
+function vayuma_complete_farmer_setup($conn, int $userId, int $farmId): array
 {
     if ($userId < 1 || $farmId < 1) return ['status' => 'no_farm'];
     if (!vayuma_sync_tables_ready($conn)) return ['status' => 'unavailable'];

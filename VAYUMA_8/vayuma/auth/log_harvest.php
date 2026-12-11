@@ -33,9 +33,19 @@ try {
         'notes' => trim((string)($_POST['notes'] ?? '')),
         'plot_id' => $_POST['plot_id'] ?? null,
     ]);
-    $_SESSION['crops_flash'] = $out['ok'] ? 'Harvest saved.' : $out['error'];
+    if ($out['ok']) {
+        $_SESSION['fd_save_flash'] = ['ok', 'Harvest saved — your season report and market suggestions now include it.'];
+        $savedOk = true;
+    } else {
+        $_SESSION['crops_flash'] = $out['error'];
+    }
 } catch (Throwable $e) {
     error_log('VAYUMA harvest log failed.');
     $_SESSION['crops_flash'] = 'We could not save that harvest. Check your connection and try again.';
+}
+if (!empty($savedOk)) {
+    /* Success: land on the dashboard with a clear saved state. Errors fall
+       through to $back() so the farmer keeps their form context. */
+    header('Location: ../farmer_dashboard.php'); exit;
 }
 $back($farmId);

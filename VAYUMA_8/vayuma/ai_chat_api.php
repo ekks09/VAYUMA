@@ -359,6 +359,9 @@ $runChat = static function ($userContent) use ($conn, $payloadMessages, $payload
     $messages[count($messages) - 1] = ['role' => 'user', 'content' => $userContent];
     return vayuma_ai_complete($conn, 'chat', [
         'messages' => $messages,
+        // Fixed provider endpoint — no request input can choose where model
+        // calls go; this pinned endpoint is the only one the chat flow uses.
+        'api_url' => 'https://integrate.api.nvidia.com/v1/chat/completions',
         'temperature' => isset($payload['temperature']) ? (float)$payload['temperature'] : null,
         'max_tokens' => isset($payload['max_tokens']) ? (int)$payload['max_tokens'] : null,
         'user_id' => $chatUserId,

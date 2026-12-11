@@ -780,7 +780,7 @@ function vayuma_ns_finish(array $steps, array $options = []): array
  * discovery rules (lib/next_steps_rules.php) and DB-backed state. $conn may
  * be null when only the cookie/session engine is available.
  */
-function vayuma_ns_from_signals(mysqli $conn, string $role, array $signals, array $options = []): array
+function vayuma_ns_from_signals($conn, string $role, array $signals, array $options = []): array
 {
     $lang = vayuma_ns_lang($options['lang'] ?? null);
     if (!array_key_exists('snoozed_keys', $options)) $options['snoozed_keys'] = vayuma_ns_snoozed();
@@ -1042,7 +1042,7 @@ function vayuma_ns_render(array $ns, array $opts = []): string
  * an empty array when the table is not yet migrated).
  * Returns ['snoozed'=>[key=>until], 'completed'=>[...], 'dismissed'=>[...]].
  */
-function vayuma_ns_db_state(mysqli $conn, int $userId, string $role): array
+function vayuma_ns_db_state($conn, int $userId, string $role): array
 {
     $out = ['snoozed' => [], 'completed' => [], 'dismissed' => []];
     try {
@@ -1078,7 +1078,7 @@ function vayuma_ns_db_state(mysqli $conn, int $userId, string $role): array
  * Persist one step action to user_step_states (idempotent upsert).
  * $action in {snooze_24h, complete, dismiss}. Returns true on success.
  */
-function vayuma_ns_db_action(mysqli $conn, int $userId, string $role, string $stepKey, string $action): bool
+function vayuma_ns_db_action($conn, int $userId, string $role, string $stepKey, string $action): bool
 {
     if ($userId < 1 || $stepKey === '' || !in_array($action, ['snooze_24h', 'complete', 'dismiss'], true)) {
         return false;
@@ -1110,7 +1110,7 @@ function vayuma_ns_db_action(mysqli $conn, int $userId, string $role, string $st
  * Record a lightweight usage signal (module visit / unfinished checkpoint).
  * Strict URL allowlist prevents open redirects. $label is human-readable.
  */
-function vayuma_ns_behavior_record(mysqli $conn, int $userId, string $role, string $module, ?string $url = null, ?string $label = null): bool
+function vayuma_ns_behavior_record($conn, int $userId, string $role, string $module, ?string $url = null, ?string $label = null): bool
 {
     $allowed = ['weather','calendar','market_connect','subscribe','add_produce','my_orders','seller_orders','profile_setup','farm_setup','crops_enterprises','intelligence'];
     if ($userId < 1 || !in_array($module, $allowed, true)) return false;
@@ -1145,7 +1145,7 @@ function vayuma_ns_behavior_record(mysqli $conn, int $userId, string $role, stri
  * Merge DB-persisted snoozed keys into the finish options so DB and cookie
  * state are both honoured. Urgent steps are never suppressed.
  */
-function vayuma_ns_merge_db_snooze(mysqli $conn, int $userId, string $role, array $options): array
+function vayuma_ns_merge_db_snooze($conn, int $userId, string $role, array $options): array
 {
     if (!isset($options['snoozed_keys'])) {
         $options['snoozed_keys'] = vayuma_ns_snoozed();
@@ -1161,7 +1161,7 @@ function vayuma_ns_merge_db_snooze(mysqli $conn, int $userId, string $role, arra
 }
 
 /** Next steps for a member with DB-backed state (preferred entry point). */
-function vayuma_ns_steps_db(mysqli $conn, int $userId, string $role, array $options = []): array
+function vayuma_ns_steps_db($conn, int $userId, string $role, array $options = []): array
 {
     $options = vayuma_ns_merge_db_snooze($conn, $userId, $role, $options);
     return vayuma_ns_steps($conn, $userId, $role, $options);

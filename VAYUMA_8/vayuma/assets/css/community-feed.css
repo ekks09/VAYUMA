@@ -1,98 +1,218 @@
-/* ==========================================================================
-   VAYUMA Community — social feed (Reddit-inspired): vote rails, role flairs,
-   image-first post cards, feed-first ordering. Additive: the circle machinery
-   keeps its community-media.css look in the demoted Groups section.
-   ========================================================================== */
+/* ============================================================
+   VAYUMA Community — Reddit-anatomy feed (the VAYUMA version)
+   Layout borrowed from Reddit's post-row system: left vote rail,
+   flair + meta line, prominent title, body/media, action bar.
+   Surfaces use VAYUMA dark-forest tokens only — no outside CSS.
+   ============================================================ */
 
 .vc-feed-wrap { max-width: 720px; margin: 0 auto; width: 100%; }
 
-/* Composer: one friendly box — text + photos + Post. Nothing else. */
+/* ---------- Composer card (Reddit "Create Post" bar) ---------- */
 .vc-composer-card { margin: 0 0 14px; }
 .vc-composer-card textarea {
-  width: 100%; min-height: 72px; resize: vertical;
-  border: 1px solid rgba(12, 92, 44, 0.18); border-radius: 14px; padding: 12px 14px;
-  font: inherit; background: rgba(12, 92, 44, 0.04);
+  width: 100%;
+  border: 1px solid rgba(165, 190, 163, .18);
+  border-radius: 4px;
+  background: #0F1A13;
+  color: var(--text-primary, #f3f6f4);
 }
-.vc-composer-card textarea:focus-visible { outline: 2px solid #0c5c2c; outline-offset: 1px; }
-.vc-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.vc-composer-card textarea:focus-visible { outline: 2px solid #A7F3D0; outline-offset: 1px; }
+.vc-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
-/* Sort tabs: Hot / New / Top */
-.vc-sort-tabs { display: flex; gap: 8px; margin: 2px 0 12px; }
+/* ---------- Sort tabs (Reddit Hot / New / Top pill bar) ---------- */
+.vc-sort-tabs { display: flex; gap: 8px; margin: 2px 0 12px; overflow-x: auto; scrollbar-width: none; }
+.vc-sort-tabs::-webkit-scrollbar { display: none; }
 .vc-sort-tab {
-  min-height: 36px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center;
-  border: 1px solid rgba(12, 92, 44, 0.2); color: #23543a; font-weight: 700; font-size: 0.82rem; text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary, #a5b4a9);
+  font-size: .82rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
 }
-.vc-sort-tab.is-active { background: #0c5c2c; border-color: #0c5c2c; color: #fff; }
+.vc-sort-tab .va-icon { width: 16px; height: 16px; }
+.vc-sort-tab:hover { background: rgba(167, 243, 208, .08); color: #e8efda; }
+.vc-sort-tab.is-active { background: rgba(167, 243, 208, .16); border-color: rgba(167, 243, 208, .28); color: #F3F6F4; }
 
-/* Post card: vote rail left, content right. */
-.vc-post { display: flex; gap: 12px; align-items: flex-start; }
+/* ---------- Post row (Reddit: vote rail | content) ---------- */
+.vc-post { display: flex; gap: 14px; align-items: flex-start; }
+
 .vc-vote {
-  flex: 0 0 auto; display: grid; justify-items: center; gap: 2px; width: 46px;
-  padding: 8px 0; border-radius: 14px; background: rgba(12, 92, 44, 0.05);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 40px;
+  padding: 8px 0;
+  border-radius: 4px;
+  background: rgba(167, 243, 208, .05);
 }
 .vc-vote form { margin: 0; }
 .vc-vote__btn {
-  width: 38px; height: 38px; border: 0; border-radius: 11px; cursor: pointer;
-  background: transparent; color: #5b705f; font-size: 15px; line-height: 1;
-  display: inline-flex; align-items: center; justify-content: center;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted, #788b7f);
+  cursor: pointer;
 }
-.vc-vote__btn:hover { background: rgba(12, 92, 44, 0.10); }
-.vc-vote.is-upvoted .vc-vote__up, .vc-vote__up[aria-pressed="true"] { color: #ea580c; background: rgba(234, 88, 12, 0.12); }
-.vc-vote.is-downvoted .vc-vote__down, .vc-vote__down[aria-pressed="true"] { color: #2563eb; background: rgba(37, 99, 235, 0.12); }
+.vc-vote__btn .va-icon { width: 18px; height: 18px; }
+.vc-vote__btn:hover { background: rgba(167, 243, 208, .12); color: #e8efda; }
+.vc-vote.is-upvoted .vc-vote__up,
+.vc-vote__up[aria-pressed="true"] { color: #68cf82; background: rgba(104, 207, 130, .14); }
+.vc-vote.is-downvoted .vc-vote__down,
+.vc-vote__down[aria-pressed="true"] { color: #F0A49C; background: rgba(240, 164, 156, .14); }
 .vc-vote__score {
-  font-variant-numeric: tabular-nums; font-weight: 800; font-size: 0.92rem; color: #0c2810;
-  min-width: 32px; text-align: center;
+  font-size: .74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, #f3f6f4);
 }
-.vc-vote.is-upvoted .vc-vote__score { color: #ea580c; }
-.vc-vote.is-downvoted .vc-vote__score { color: #2563eb; }
+.vc-vote.is-upvoted .vc-vote__score { color: #68cf82; }
+.vc-vote.is-downvoted .vc-vote__score { color: #F0A49C; }
 
+/* ---------- Content column ---------- */
 .vc-post__body { flex: 1 1 auto; min-width: 0; }
+
 .vc-post__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
-.vc-post__time { color: #7c8b80; font-size: 0.75rem; }
+.vc-post__time,
+.vc-post__head time { color: var(--text-muted, #788b7f); font-size: 0.75rem; }
 
-/* Role flairs (Reddit-style badges for every member category). */
-.vc-flair {
-  display: inline-flex; align-items: center; min-height: 22px; padding: 0 9px;
-  border-radius: 999px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.01em;
-  background: rgba(12, 92, 44, 0.12); color: #0c5c2c;
+/* Reddit meta line: flair · posted by · time · circle */
+.comm-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0 0 6px;
+  color: var(--text-muted, #788b7f);
+  font-size: .72rem;
+  line-height: 1.45;
 }
-.vc-flair--farmer { background: rgba(12, 92, 44, 0.14); color: #0c5c2c; }
-.vc-flair--buyer { background: rgba(37, 99, 235, 0.13); color: #1d4ed8; }
-.vc-flair--transporter { background: rgba(245, 158, 11, 0.18); color: #b45309; }
-.vc-flair--agribusiness, .vc-flair--input_supplier, .vc-flair--retailer { background: rgba(124, 58, 237, 0.13); color: #6d28d9; }
-.vc-flair--extension_officer, .vc-flair--veterinary_officer, .vc-flair--government_officer { background: rgba(13, 148, 136, 0.15); color: #0f766e; }
-.vc-flair--cooperative, .vc-flair--ngo_partner, .vc-flair--strategic_partner { background: rgba(236, 72, 153, 0.13); color: #be185d; }
-.vc-flair--consumer, .vc-flair--financial_institution, .vc-flair--insurer, .vc-flair--researcher, .vc-flair--manufacturer, .vc-flair--warehouse_provider, .vc-flair--service_provider { background: rgba(100, 116, 139, 0.14); color: #334155; }
+.comm-meta .vc-avatar { vertical-align: middle; }
 
-/* Images: rounded, tap-to-expand (existing lightbox). */
-.vc-media-row img { border-radius: 14px; }
-.vc-post__foot { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: #5b705f; font-size: 0.8rem; font-weight: 600; }
+/* The title is always rendered and always prominent (Reddit rule) */
+.vc-post__title,
+.comm-post > strong {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--text-primary, #f3f6f4);
+  font-size: 1.14rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+.comm-post > p { margin: 0 0 8px; line-height: 1.65; color: var(--text-secondary, #a5b4a9); font-size: .92rem; }
 
-/* Demoted Groups section */
+/* ---------- Role flairs (Reddit post flair chips) ---------- */
+.vc-flair {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid rgba(165, 190, 163, .2);
+  border-radius: 999px;
+  font-size: .66rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.vc-flair--farmer { background: rgba(104, 207, 130, .14); color: #A7E7B8; border-color: rgba(104, 207, 130, .3); }
+.vc-flair--buyer { background: rgba(125, 211, 252, .12); color: #A5D8F3; border-color: rgba(125, 211, 252, .28); }
+.vc-flair--transporter { background: rgba(240, 184, 102, .14); color: #F0C88A; border-color: rgba(240, 184, 102, .3); }
+.vc-flair--agribusiness, .vc-flair--input_supplier, .vc-flair--retailer { background: rgba(183, 207, 118, .13); color: #c8df8b; border-color: rgba(183, 207, 118, .3); }
+.vc-flair--extension_officer, .vc-flair--veterinary_officer, .vc-flair--government_officer { background: rgba(167, 243, 208, .12); color: #A7F3D0; border-color: rgba(167, 243, 208, .28); }
+.vc-flair--cooperative, .vc-flair--ngo_partner, .vc-flair--strategic_partner { background: rgba(220, 214, 153, .12); color: #E4DDA2; border-color: rgba(220, 214, 153, .28); }
+.vc-flair--consumer, .vc-flair--financial_institution, .vc-flair--insurer, .vc-flair--researcher,
+.vc-flair--other { background: rgba(165, 190, 163, .1); color: #b7c5b3; border-color: rgba(165, 190, 163, .22); }
+
+/* ---------- Media strip ---------- */
+.vc-media-row img { border-radius: 4px; }
+.vc-media-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+
+/* ---------- Action bar (Reddit comments / share row) ---------- */
+.vc-post__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(165, 190, 163, .1);
+}
+.vc-post__foot { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: var(--text-muted, #788b7f); font-size: .75rem; }
+
+/* ---------- Sub-forum toolbar (Reddit filter bar) ---------- */
+.vc-forums {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid rgba(165, 190, 163, .14);
+  border-radius: 4px;
+  background: #0F1A13;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.vc-forums::-webkit-scrollbar { display: none; }
+.vc-forums__tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--text-secondary, #a5b4a9);
+  font-size: .78rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.vc-forums__tab:hover { background: rgba(167, 243, 208, .08); color: #e8efda; }
+.vc-forums__tab.is-active {
+  background: rgba(167, 243, 208, .16);
+  border-color: rgba(167, 243, 208, .28);
+  color: #F3F6F4;
+}
+.vc-forums__post { margin-left: auto; }
+
+/* ---------- Post card (Reddit card on the feed) ---------- */
+.vc-feed-grid .comm-post {
+  padding: 12px 14px;
+  border: 1px solid rgba(165, 190, 163, .16);
+  border-radius: 4px;
+  background: #111814;
+}
+.vc-feed-grid .comm-post:hover { border-color: rgba(167, 243, 208, .32); }
+.vc-feed-grid .comm-post + .comm-post { margin-top: 12px; }
+.vc-feed-grid .comm-post.is-pinned { border-color: rgba(183, 207, 118, .4); }
+.vc-feed-grid .comm-post.is-flagged { border-color: rgba(240, 164, 156, .4); }
+.comm-post { scroll-margin-top: 100px; }
+.comm-post:target { border-color: rgba(167, 243, 208, .7); box-shadow: 0 0 0 3px rgba(167, 243, 208, .12); }
+
+/* ---------- Collapsed circles group (demoted, kept) ---------- */
 .vc-groups { margin: 18px 0 8px; }
 .vc-groups > summary {
-  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;
-  min-height: 46px; padding: 0 16px; border-radius: 14px;
-  background: rgba(12, 92, 44, 0.07); color: #23543a; font-weight: 700;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
 }
 .vc-groups > summary::-webkit-details-marker { display: none; }
 .vc-groups__inner { margin-top: 12px; }
 
-/* Feed grid: feed column first, groups beside on wide screens. */
-.vc-social-grid.vc-feed-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (min-width: 1100px) {
-  .vc-social-grid.vc-feed-grid { grid-template-columns: minmax(0, 1fr) 320px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
+  .vc-feed-grid .comm-post,
+  .vc-sort-tab,
   .vc-vote__btn { transition: none; }
 }
-
-/* Feed-first ordering: the social column (feed) leads; circles live in the
-   right rail and inside the collapsed Groups details. */
-.vc-social-column { display: flex; flex-direction: column; }
-.vc-social-column > #vc-feed { order: -2; }
-.vc-social-column > #vc-group-orders { order: -1; }
-.vc-feed-grid > .vc-social-left { grid-column: 2; grid-row: 1; }
-.vc-feed-grid > .vc-social-column { grid-column: 1; grid-row: 1 / span 2; }
-.vc-feed-grid > .vc-social-right { grid-column: 2; grid-row: 2; }

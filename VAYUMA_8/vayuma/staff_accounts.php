@@ -46,7 +46,7 @@ $flash = static function (string $message, string $to): void {
 };
 
 /** Load one account row for admin actions (FOR UPDATE inside a transaction). */
-$loadTarget = static function (mysqli $conn, int $id, bool $lock = false): ?array {
+$loadTarget = static function ($conn, int $id, bool $lock = false): ?array {
     $stmt = $conn->prepare('SELECT id, full_name, phone, email, role, password FROM users WHERE id=? LIMIT 1' . ($lock ? ' FOR UPDATE' : ''));
     if (!$stmt) throw new RuntimeException('Account unavailable');
     $stmt->bind_param('i', $id); $stmt->execute();
@@ -333,7 +333,7 @@ $badges = static function (array $row) use ($tr, $h): string {
     if ((int)($row['is_test'] ?? 0) !== 1 && vayuma_account_looks_like_test($row)) $out[] = ['hint', $tr('Looks like a test', 'Inaonekana ya majaribio')];
     return implode('', array_map(static fn($b) => '<span class="vy-acc-badge vy-acc-badge--' . $b[0] . '">' . $h($b[1]) . '</span>', $out));
 };
-?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($tr('Accounts', 'Akaunti')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/onboarding.css?v=14"><link rel="stylesheet" href="frontend/css/staff-accounts.css?v=2"></head><body>
+?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($tr('Accounts', 'Akaunti')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/onboarding.css?v=16"><link rel="stylesheet" href="frontend/css/staff-accounts.css?v=2"></head><body>
 <?php vayuma_language_selector(); ?>
 <main class="onboard vy-acc"><?php $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; ?>
 <header class="onboard-header onboard-header--workspace"><div><span class="onboard-eyebrow">VAYUMA TRIX · STAFF ACCESS</span><h1><?= $h($tr('Accounts', 'Akaunti')) ?></h1><p><?= $h($tr('Every registered account and how it came in.', 'Kila akaunti iliyosajiliwa na jinsi ilivyoingia.')) ?></p></div></header>

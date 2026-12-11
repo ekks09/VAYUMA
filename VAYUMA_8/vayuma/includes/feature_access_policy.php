@@ -27,9 +27,14 @@ function vayuma_feature_access_decision($conn, array $session, ?string $featureK
         // Entitlement rules (Step 3) can narrow features per plan/role. With no
         // rules configured the feature stays allowed — rules never broaden access.
         if ($featureKey !== null) {
-            require_once __DIR__ . '/../lib/subscription_commercial.php';
-            $planId = $subscription['plan_id'] ?? null;
-            if (!vayuma_feature_entitled($conn, $planId !== null ? (int)$planId : null, $role, $featureKey)) return 'subscription';
+            if (!function_exists('vayuma_feature_entitled')) {
+                $commercialLib = __DIR__ . '/../lib/subscription_commercial.php';
+                if (is_file($commercialLib)) require_once $commercialLib;
+            }
+            if (function_exists('vayuma_feature_entitled')) {
+                $planId = $subscription['plan_id'] ?? null;
+                if (!vayuma_feature_entitled($conn, $planId !== null ? (int)$planId : null, $role, $featureKey)) return 'subscription';
+            }
         }
     }
     return 'allow';

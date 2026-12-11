@@ -418,7 +418,7 @@ function vayuma_fh_render_herd_line(array $crop, int $farmId, ?string $lang = nu
  * today's milk/eggs (EAT date), 7-day milk average, latest feed stock days.
  * Returns all-null metrics when no logs exist — never invented figures.
  */
-function vayuma_fh_livestock_metrics(mysqli $conn, int $userId, int $farmId): array
+function vayuma_fh_livestock_metrics($conn, int $userId, int $farmId): array
 {
     $out = ['milk_today' => null, 'milk_avg7' => null, 'eggs_today' => null, 'feed_stock_days' => null, 'last_date' => null];
     if ($userId < 1 || $farmId < 1) return $out;
@@ -603,7 +603,7 @@ function vayuma_fh_circle_defs(array $farm, array $crops, ?array $loc): array
  * then return memberships with member counts. Best-effort: missing
  * migration tables yield [].
  */
-function vayuma_fh_ensure_circles(mysqli $conn, int $userId, array $farm, array $crops, ?array $loc): array
+function vayuma_fh_ensure_circles($conn, int $userId, array $farm, array $crops, ?array $loc): array
 {
     if ($userId < 1 || (int)($farm['id'] ?? 0) < 1) return [];
     try {
@@ -640,7 +640,7 @@ function vayuma_fh_ensure_circles(mysqli $conn, int $userId, array $farm, array 
 }
 
 /** Circles the farmer belongs to, with member counts (best-effort). */
-function vayuma_fh_my_circles(mysqli $conn, int $userId): array
+function vayuma_fh_my_circles($conn, int $userId): array
 {
     if ($userId < 1) return [];
     try {
@@ -663,7 +663,7 @@ function vayuma_fh_my_circles(mysqli $conn, int $userId): array
 }
 
 /** Pinned-first circle feed posts (best-effort). */
-function vayuma_fh_circle_posts(mysqli $conn, array $circleIds, int $limit = 5): array
+function vayuma_fh_circle_posts($conn, array $circleIds, int $limit = 5): array
 {
     $circleIds = array_values(array_filter(array_map('intval', $circleIds)));
     if (!$circleIds) return [];
@@ -691,7 +691,7 @@ function vayuma_fh_circle_posts(mysqli $conn, array $circleIds, int $limit = 5):
 }
 
 /** Open group buys (machinery / input pooling) for the circles (best-effort). */
-function vayuma_fh_group_buys(mysqli $conn, array $circleIds, int $limit = 3): array
+function vayuma_fh_group_buys($conn, array $circleIds, int $limit = 3): array
 {
     $circleIds = array_values(array_filter(array_map('intval', $circleIds)));
     if (!$circleIds) return [];
@@ -768,7 +768,7 @@ function vayuma_fh_render_community_preview(array $circles, array $posts, array 
  * Price ticker rows: admin-entered commodity_prices first; otherwise
  * live aggregates from available produce_listings. Never invented.
  */
-function vayuma_fh_price_rows(mysqli $conn, int $limit = 6): array
+function vayuma_fh_price_rows($conn, int $limit = 6): array
 {
     try {
         $stmt = $conn->prepare(
@@ -805,7 +805,7 @@ function vayuma_fh_price_rows(mysqli $conn, int $limit = 6): array
 }
 
 /** Open buyer requests matching the farmer's crops/county (best-effort). */
-function vayuma_fh_buyer_matches(mysqli $conn, array $crops, ?string $county, int $limit = 3): array
+function vayuma_fh_buyer_matches($conn, array $crops, ?string $county, int $limit = 3): array
 {
     try {
         $stmt = $conn->prepare(

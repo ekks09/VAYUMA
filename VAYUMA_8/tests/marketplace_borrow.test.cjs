@@ -1,0 +1,79 @@
+'use strict';
+/**
+ * Marketplace = Kenyan marketplace anatomy on VAYUMA tokens, with the PWA
+ * build rules pinned: one-line filter bar (search + chips + sort + count +
+ * clear-all), For sale vs Buy requests split, category tiles as active entry
+ * points (feed + zero state), high-signal listing cards (KES/unit, location,
+ * negotiable + verified tags), async busy locks, safe-area padding, and the
+ * z-index hierarchy (dock < sheets < drawers < toasts).
+ */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..', 'vayuma');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+test('one-line filter & sort bar: search, chips, sort, count, clear-all', () => {
+  const market = read('market_connect.php');
+  assert.ok(market.includes('class="mkt-bar"'), 'compact bar');
+  assert.ok(market.includes('name="search"') && market.includes('name="sort"'), 'search + sort');
+  assert.ok(market.includes('name="availability"') && market.includes('name="verified"'), 'quick chips keep filter names');
+  assert.ok(market.includes('class="mkt-bar__count tnum"'), 'result count on the bar');
+  assert.ok(market.includes('mkt-chip--clear'), 'clear-all action');
+  assert.ok(market.includes('class="mkt-more"') && market.includes('name="location"'), 'mobile more-filters drawer');
+  assert.ok(market.includes('name="min_price"') && market.includes('name="max_price"'), 'price range kept');
+  const css = read('assets/css/storefront.css');
+  assert.ok(/\.mkt-chip \{[^}]*min-height: 44px/s.test(css), 'chips are thumb-friendly');
+});
+
+test('For sale vs Buy requests split (Agrisoko anatomy)', () => {
+  const market = read('market_connect.php');
+  assert.ok(market.includes('class="mkt-tabs"'), 'section tabs');
+  assert.ok(market.includes('market_connect.php?view=wanted'), 'buy requests view');
+  assert.ok(market.includes('rfq_requests'), 'buyer requests sourced from the RFQ board');
+  assert.ok(market.includes('Post a buyer request') && market.includes('Respond with a quote'), 'both CTAs');
+  assert.ok(market.includes("($mktView === 'wanted')"), 'server-side view split');
+});
+
+test('category tiles are active entry points in feed AND zero state', () => {
+  const market = read('market_connect.php');
+  assert.ok(market.includes('class="mkt-cats"'), 'browse grid');
+  assert.ok(market.includes('mkt-cat-tile__count tnum'), 'per-category counts');
+  assert.ok(market.includes('mkt-cats--empty'), 'tiles reused in the ready state');
+  assert.ok(market.includes('mkt-ready'), 'ready state kept');
+});
+
+test('listing cards carry the high-signal set', () => {
+  const market = read('market_connect.php');
+  assert.ok(market.includes('is-negotiable'), 'negotiable tag');
+  assert.ok(market.includes('is-verified'), 'verified seller badge');
+  assert.ok(market.includes('vayuma_market_kes'), 'KES helper');
+  assert.ok(market.includes('mkt_location_ph'), 'location metadata');
+});
+
+test('async busy locks on every quote action', () => {
+  const market = read('market_connect.php');
+  for (const v of ['accept', 'counter', 'decline', 'withdraw']) {
+    assert.ok(market.includes(`value="${v}" data-busy-label=`), v + ' locked');
+  }
+  assert.ok(market.includes('data-busy-label="Sending…"'), 'request-quote locked');
+  const comm = read('farmer_community.php');
+  assert.ok(comm.includes('data-busy-label="Posting…"'), 'comment submits locked');
+});
+
+test('build rules: z-hierarchy, safe areas, numerals, motion', () => {
+  const brand = read('frontend/css/brand-system.css');
+  const dockZ = Number((brand.match(/position: fixed; z-index: (\d+)/) || [])[1]);
+  const sheetZ = Number((brand.match(/\.m-sheet--panel \{[\s\S]*?z-index: (\d+)/) || [])[1]);
+  const logs = read('assets/css/log-sheets.css');
+  const drawerZ = Number((logs.match(/z-index: (\d+)/) || [])[1]);
+  assert.ok(dockZ < sheetZ && sheetZ < drawerZ, `dock ${dockZ} < sheets ${sheetZ} < drawers ${drawerZ}`);
+  const social = read('assets/css/community-social.css');
+  assert.ok(social.includes('env(safe-area-inset-bottom)'), 'community clears the dock');
+  const css = read('assets/css/storefront.css');
+  assert.ok(css.includes('env(safe-area-inset-bottom)'), 'storefront clears the dock');
+  assert.ok(css.includes('prefers-reduced-motion'), 'motion discipline');
+  const market = read('market_connect.php');
+  assert.ok(market.includes('tnum'), 'tabular numerals on money/counts');
+});

@@ -131,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 /** Alert farmers about a published bulletin. Honest count, capped batch. */
-function vayuma_marketplace_broadcast(mysqli $conn, int $bulletinId, string $produce): string
+function vayuma_marketplace_broadcast($conn, int $bulletinId, string $produce): string
 {
     try {
         $farmerStmt = $conn->prepare("SELECT id FROM users WHERE role = 'farmer' ORDER BY id DESC LIMIT 500");

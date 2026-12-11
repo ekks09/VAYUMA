@@ -60,7 +60,7 @@ $actionLabels = [
     'create' => $tr('Record created', 'Rekodi imeundwa'),
     'claim' => $tr('Account claimed', 'Akaunti imeunganishwa'),
 ];
-?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/../includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title><?= $h($tr('Record preview', 'Hakiki rekodi')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="../frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="../frontend/css/onboarding.css?v=14"><link rel="stylesheet" href="../frontend/css/staff-workspace.css?v=1"></head><body>
+?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/../includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title><?= $h($tr('Record preview', 'Hakiki rekodi')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="../frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="../frontend/css/onboarding.css?v=16"><link rel="stylesheet" href="../frontend/css/staff-workspace.css?v=1"></head><body>
 <?php vayuma_language_selector(); ?>
 <main class="onboard vy-acc">
 <header class="onboard-header onboard-header--workspace"><div><span class="onboard-eyebrow">VAYUMA TRIX · STAFF ACCESS</span><h1><?= $h($tr('Record preview', 'Hakiki rekodi')) ?></h1><p><?= $h($tr('Everything captured for this person, with a full edit and audit trail.', 'Kilichonaswa kwa mhusika huyu, pamoja na uhariri kamili na historia ya mabadiliko.')) ?></p></div></header>
@@ -104,7 +104,7 @@ $actionLabels = [
 <label for="onboarding-ward"><?= $h($tr('Ward', 'Wadi')) ?></label>
 <input id="onboarding-ward" name="ward" list="ward-options" maxlength="120" autocomplete="off" value="<?= $h($record['ward'] ?? '') ?>"><datalist id="ward-options"></datalist>
 <input type="hidden" name="ward_unit_id" value="<?= (int)($record['ward_unit_id'] ?? 0) ?>">
-<div class="onboard-gps-row"><button type="button" class="onboard-gps" data-gps-capture><?= $h($tr('Capture GPS on the farm', 'Pata GPS shambani')) ?></button><input type="hidden" name="latitude" value="<?= $h($record['latitude'] ?? '') ?>"><input type="hidden" name="longitude" value="<?= $h($record['longitude'] ?? '') ?>"></div>
+<div class="onboard-gps-row"><button type="button" class="onboard-gps" data-gps-capture><?= $h($tr('Capture GPS on the farm', 'Pata GPS shambani')) ?></button><input type="hidden" name="latitude" value="<?= $h($record['latitude'] ?? '') ?>"><input type="hidden" name="longitude" value="<?= $h($record['longitude'] ?? '') ?>"><small data-gps-note><?= $h($tr('Optional. GPS beats ward coordinates for weather.', 'Hiari. GPS ni sahihi zaidi ya wadi kwa hali ya hewa.')) ?></small></div><div id="farmMapPin" style="width:100%;height:220px;border-radius:14px;overflow:hidden;border:1px solid #DCE8DD;background:#EAF1EA;margin-top:10px;"></div>
 <p class="onboard-loc-preview" data-loc-preview hidden></p>
 </div>
 <div class="onboard-grid">
@@ -115,7 +115,7 @@ $actionLabels = [
 <label><?= $h($tr('Preferred language', 'Lugha inayopendelewa')) ?><select name="preferred_language" required><option value="en" <?= ($record['preferred_language'] ?? '') === 'en' ? 'selected' : '' ?>>English</option><option value="sw" <?= ($record['preferred_language'] ?? '') === 'sw' ? 'selected' : '' ?>>Kiswahili</option></select></label>
 </div>
 <label class="onboard-consent"><input type="checkbox" name="consent" value="yes" required> <?= $h($tr('The person has agreed to these updated details, including their ID, being stored for onboarding and authorized staff reports.', 'Mhusika amekubali taarifa hizi zilizohaririwa, pamoja na kitambulisho, zihifadhiwe kwa usajili na ripoti za wafanyakazi walioidhinishwa.')) ?></label>
-<div class="onboard-form-actions"><button type="submit" class="onboard-submit"><?= $h($tr('Save changes', 'Hifadhi mabadiliko')) ?></button><a class="vy-edit-link" href="../onboarding.php#records"><?= $h($tr('Back to records', 'Rudi kwenye rekodi')) ?></a></div>
+<div class="onboard-form-actions"><button type="submit" class="onboard-submit" data-busy-label="Saving…"><?= $h($tr('Save changes', 'Hifadhi mabadiliko')) ?></button><a class="vy-edit-link" href="../onboarding.php#records"><?= $h($tr('Back to records', 'Rudi kwenye rekodi')) ?></a></div>
 </form></section>
 
 <section class="onboard-card"><h2><?= $h($tr('Accountability trail', 'Historia ya mabadiliko')) ?></h2>
@@ -124,5 +124,5 @@ $actionLabels = [
 <ul class="vy-events"><?php foreach ($events as $event): ?><li><time><?= $h($event['created_at']) ?></time><strong><?= $h($actionLabels[$event['action']] ?? $event['action']) ?></strong> — <?= $h($event['actor_name'] ?: $tr('Staff member', 'Mfanyakazi')) ?><?php if (!empty($event['detail'])): ?>: <?= $h($event['detail']) ?><?php endif; ?></li><?php endforeach; ?></ul>
 </section>
 </main>
-<script src="../assets/js/onboarding-location.js?v=1" defer></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="../frontend/js/farm-map-pin.js?v=3" defer></script><script src="../assets/js/onboarding-location.js?v=2" defer></script>
 </body></html>

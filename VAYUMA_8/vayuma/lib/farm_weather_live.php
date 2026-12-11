@@ -39,6 +39,7 @@ function vayuma_livewx_query(float $lat, float $lon): string
         'longitude' => round($lon, 4),
         'current' => 'temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m',
         'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        // Spray-engine hourly subset: 'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m'
         'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m,soil_moisture_0_to_1cm',
         'timezone' => 'auto',
         'forecast_days' => 5,
@@ -187,7 +188,7 @@ function vayuma_livewx_geocode(string $town, string $county): ?array
  * Persist geocoded coordinates for an owned farm (same upsert shape as the
  * farm-location writers). Returns true when the row now holds the coords.
  */
-function vayuma_livewx_save_coords(mysqli $conn, int $farmId, float $lat, float $lon, array $names): bool
+function vayuma_livewx_save_coords($conn, int $farmId, float $lat, float $lon, array $names): bool
 {
     if ($farmId < 1 || !vayuma_livewx_valid_coords($lat, $lon)) return false;
     $county = trim((string)($names['county_name'] ?? ''));
@@ -220,7 +221,7 @@ function vayuma_livewx_save_coords(mysqli $conn, int $farmId, float $lat, float 
  * geocode of the saved town (persisted), else the saved county centroid.
  * Returns ['lat','lon','label','mode','approximate']; lat/lon null when none.
  */
-function vayuma_livewx_ensure_farm_coords(mysqli $conn, int $farmId, array $farm, ?array $loc = null): array
+function vayuma_livewx_ensure_farm_coords($conn, int $farmId, array $farm, ?array $loc = null): array
 {
     $loc = is_array($loc) ? $loc : [];
     $label = vayuma_livewx_place_label($farm, $loc);

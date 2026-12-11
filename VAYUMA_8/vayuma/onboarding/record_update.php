@@ -124,7 +124,8 @@ try {
     if ($farmerId !== null && $farmerId !== '' && $farmerId !== trim((string)($old['farmer_id'] ?? ''))) $changedFields[] = 'farmer_id';
     vayuma_onboarding_event($conn, $recordId, $staffId, 'edit', $changedFields ? ('Changed: ' . implode(', ', $changedFields)) : 'No field values changed');
     $_SESSION['onboarding_notice'] = 'Record updated.';
-    header($back); exit;
+    /* Success: return to the staff records dashboard, not the edit form. */
+    header('Location: ../onboarding.php#records'); exit;
 } catch (DomainException $e) {
     $_SESSION['onboarding_error'] = $e->getMessage();
     header($back); exit;

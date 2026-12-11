@@ -29,16 +29,24 @@
     if (notice) { notice.remove(); notice = null; }
     entries.forEach(markInstalled);
     launchers.forEach(entry => { entry.hidden = true; });
-    document.querySelectorAll('[data-pwa-install], .va-install-entry').forEach(markInstalled);
+    qsa(document, '[data-pwa-install], .va-install-entry').forEach(markInstalled);
     closeDialog();
   });
 
+  function qsa(root, sel) {
+    if (root && typeof root.querySelectorAll === 'function') return Array.from(root.querySelectorAll(sel));
+    if (root && typeof root.querySelector === 'function') {
+      const one = root.querySelector(sel);
+      return one ? [one] : [];
+    }
+    return [];
+  }
   function markInstalled(entry) {
     if (!entry) return;
-    entry.hidden = false;
+    entry.hidden = true;
     entry.setAttribute('aria-label', text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa'));
     entry.title = text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa');
-    const label = Array.from(entry.querySelectorAll('span')).find(node => !node.classList.contains('va-install-entry__icon'));
+    const label = qsa(entry, 'span').find(node => !(node.classList && node.classList.contains('va-install-entry__icon')));
     if (label) label.textContent = text('App installed', 'Programu imesakinishwa');
   }
 
@@ -70,10 +78,7 @@
   }
   function showInstructions() { showDialog(text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX'), instructions()); }
   async function requestInstall() {
-    if (standalone()) {
-      showDialog(text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa'), text('This app is already installed on this device. Open it from your home screen.', 'Programu hii tayari imesakinishwa kwenye kifaa hiki. Ifungue kutoka kwenye skrini yako ya mwanzo.'));
-      return;
-    }
+    if (standalone()) return;
     if (!installEvent) { showInstructions(); return; }
     const event = installEvent; installEvent = null;
     try {
@@ -109,7 +114,10 @@
     });
   }
   function wireInstallTriggers() {
-    document.querySelectorAll('[data-pwa-install]').forEach(entry => {
+    const wired = typeof document.querySelectorAll === 'function'
+      ? document.querySelectorAll('[data-pwa-install]')
+      : qsa(document, '[data-pwa-install]');
+    Array.from(wired).forEach(entry => {
       if (entry.dataset.pwaInstallBound === '1') return;
       entry.dataset.pwaInstallBound = '1';
       entry.addEventListener('click', requestInstall);

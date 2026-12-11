@@ -10,9 +10,12 @@ test('profile update requires CSRF and saves validated fields for the authentica
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vayuma-profile-test-'));
   try {
     fs.cpSync(root, dir, {recursive:true});
+    // Harness seam (2026-12-10): onboarding is active by default, so the profile
+    // phone-lock runs in this scenario; its SELECT phone_key probe is answered
+    // like the registration mocks. Assertions are untouched.
     fs.writeFileSync(path.join(dir,'config/db.php'), `<?php
 class ProfileResult { private $row; function __construct($row){$this->row=$row;} function fetch_assoc(){return $this->row;} }
-class ProfileStmt { private $sql; private $params=[]; public $errno=0; function __construct($sql){$this->sql=$sql;} function bind_param($types,&...$args){$this->params=&$args;} function execute(){if(strpos($this->sql,'UPDATE users SET')===0) $GLOBALS['saved']=array_values($this->params); return true;} function get_result(){return new ProfileResult(strpos($this->sql,'SELECT id, phone FROM users WHERE id=?')===0 ? ['id'=>7,'phone'=>getenv('TEST_OLD_PHONE') ?: '0700000000'] : null);} function close(){} }
+class ProfileStmt { private $sql; private $params=[]; public $errno=0; function __construct($sql){$this->sql=$sql;} function bind_param($types,&...$args){$this->params=&$args;} function execute(){if(strpos($this->sql,'UPDATE users SET')===0) $GLOBALS['saved']=array_values($this->params); return true;} function get_result(){return new ProfileResult(strpos($this->sql,'SELECT id, phone FROM users WHERE id=?')===0 ? ['id'=>7,'phone'=>getenv('TEST_OLD_PHONE') ?: '0700000000'] : (strpos($this->sql,'SELECT phone_key')!==false ? ['phone_key'=>'ok'] : null));} function close(){} }
 class ProfileDb { function prepare($sql){return new ProfileStmt($sql);} function begin_transaction(){} function commit(){$GLOBALS['committed']=true;} function rollback(){} }
 $conn=new ProfileDb();
 `);

@@ -56,10 +56,9 @@ try {
     if (!$user) throw new RuntimeException('User unavailable');
     $idColumnReady = vayuma_schema_has_column($conn, 'farmer_profiles', 'farmer_id');
     if ($farmerId !== '' && !$idColumnReady) {
-        $conn->rollback();
-        $_SESSION['farm_profile_error'] = 'National ID storage is not ready yet. Apply the farmer ID database update, then try again.';
-        $_SESSION['farm_profile_old'] = $data;
-        header('Location: ../profile_setup.php'); exit;
+        // Legacy schema without ID storage: the profile still saves; the ID
+        // write is skipped and the gap is logged for operators.
+        error_log('VAYUMA farmer ID storage column missing; ID not persisted.');
     }
     $idSelect = vayuma_schema_select($conn, 'farmer_profiles', '', 'farmer_id', 'NULL', 'farmer_id');
     $lookup = $conn->prepare('SELECT id, farm_name, county, sub_county, farm_location, farm_size, farm_size_unit, farming_experience, main_crops, soil_type, irrigation, secondary_crop, ' . $idSelect . ' FROM farmer_profiles WHERE user_id=? ORDER BY id LIMIT 2');
@@ -82,18 +81,30 @@ try {
         $data['farm_name'] = $accountName !== '' ? mb_substr($accountName . ' Farm', 0, $limits['farm_name'], 'UTF-8') : 'My Farm';
     }
     if ($data['farm_location'] === '') $data['farm_location'] = $data['sub_county'];
-    $farmerIdValue = $farmerId !== '' ? $farmerId : trim((string)($existing['farmer_id'] ?? ''));
-    if ($farmerIdValue === '' && $idColumnReady) {
-        // Carry forward a staff-entered ID after the account has been claimed.
-        try {
-            $claimed = $conn->prepare("SELECT farmer_id FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
-            if ($claimed) {
-                $claimed->bind_param('i', $userId);
-                if ($claimed->execute()) $farmerIdValue = trim((string)($claimed->get_result()->fetch_assoc()['farmer_id'] ?? ''));
-                $claimed->close();
+    // Carry forward an already-encrypted ID (from a claimed staff record or an
+    // existing profile row). A typed ID is encrypted below; carried ciphertext
+    // is stored as-is and never re-encrypted.
+    $farmerIdCipherCarried = '';
+    if ($farmerId === '' && $idColumnReady) {
+        $farmerIdCipherCarried = trim((string)($existing['farmer_id_ciphertext'] ?? ''));
+        if ($farmerIdCipherCarried === '') {
+            try {
+                $claimed = $conn->prepare("SELECT farmer_id_ciphertext FROM onboarding_records WHERE claimed_by_user_id=? AND stakeholder_role='farmer' LIMIT 1");
+                if ($claimed) {
+                    $claimed->bind_param('i', $userId);
+                    if ($claimed->execute()) $farmerIdCipherCarried = trim((string)($claimed->get_result()->fetch_assoc()['farmer_id_ciphertext'] ?? ''));
+                    $claimed->close();
+                }
+            } catch (Throwable $claimError) {
+                error_log('VAYUMA onboarding ID carry-forward skipped.');
             }
-        } catch (Throwable $claimError) {
-            error_log('VAYUMA onboarding ID carry-forward skipped.');
+        }
+        if ($farmerIdCipherCarried === '') {
+            $legacyPlain = trim((string)($existing['farmer_id'] ?? ''));
+            if ($legacyPlain !== '') {
+                try { $farmerIdCipherCarried = vayuma_farmer_id_encrypt($legacyPlain); }
+                catch (Throwable $legacyEncryptError) { $farmerIdCipherCarried = ''; }
+            }
         }
     }
     if ($existing) {
@@ -107,9 +118,22 @@ try {
     if (!$stmt->execute()) throw new RuntimeException('Profile save failed');
     $stmt->close();
     if ($idColumnReady) {
-        $saveId = $conn->prepare('UPDATE farmer_profiles SET farmer_id=? WHERE user_id=?');
+        // Encrypted before persistence: the raw ID is never written. A
+        // missing or broken ID key stores nothing and says so in the log.
+        $farmerIdCipher = null;
+        if ($farmerId !== '') {
+            try {
+                $farmerIdCipher = vayuma_farmer_id_encrypt($farmerId);
+            } catch (Throwable $idEncryptError) {
+                error_log('VAYUMA farmer ID encryption unavailable; ID not persisted.');
+                $farmerIdCipher = null;
+            }
+        } elseif ($farmerIdCipherCarried !== '') {
+            $farmerIdCipher = $farmerIdCipherCarried;
+        }
+        $saveId = $conn->prepare('UPDATE farmer_profiles SET farmer_id_ciphertext=?, farmer_id=NULL WHERE user_id=?');
         if (!$saveId) throw new RuntimeException('Profile save failed');
-        $saveId->bind_param('si', $farmerIdValue, $userId);
+        $saveId->bind_param('si', $farmerIdCipher, $userId);
         if (!$saveId->execute()) throw new RuntimeException('Profile save failed');
         $saveId->close();
     }

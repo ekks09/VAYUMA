@@ -57,8 +57,11 @@
   border: 1px solid rgba(226, 185, 59, 0.55);
   border-radius: 16px;
   background: linear-gradient(180deg, rgba(226, 185, 59, 0.12), rgba(226, 185, 59, 0.05));
-  display: grid;
-  gap: 12px;
+  /* Always stack: a row layout squeezed the copy into 1-word lines on phones. */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
 }
 
 .login-create-account__copy {
@@ -78,6 +81,8 @@
 
 .login-create-account__link {
   display: inline-flex;
+  width: 100%;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -121,5 +126,46 @@
 
   .login-card {
     padding: 18px 20px;
+  }
+}
+
+/* ===== Sign-in rescue (bugfix pass 2026-12-10) ===== */
+
+/* Centered flex that overflows a short viewport silently clips the top of the
+   page ("...journey." header). Start at the top; 'safe center' re-centres only
+   when there is room. min-height 100dvh keeps the bottom edge gap-free under
+   mobile browser chrome. */
+body .login-page {
+  align-items: flex-start;
+  min-height: 100dvh;
+}
+body .login-page {
+  align-items: safe center;
+}
+body .login-body {
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Uniform field borders and focus rings across every input. */
+body .login-field input {
+  border: 1.5px solid #b7cdbd;
+}
+
+/* Primary button text matches the other green CTAs (white, not dark). */
+body .login-button {
+  color: #fff;
+}
+
+/* Dark mode (incl. Android auto-dark): browser autofill paints a light
+   background that hides the light text — force the dark inset + white fill. */
+@media (prefers-color-scheme: dark) {
+  html:has(.login-body),
+  body.login-body {
+    background: #121c16;
+  }
+  .login-body input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #121c16 inset;
+    -webkit-text-fill-color: #ffffff;
   }
 }

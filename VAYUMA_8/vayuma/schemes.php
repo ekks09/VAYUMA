@@ -33,7 +33,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $arrowSvg = '<svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 /** Seed government schemes idempotently. */
-function vayuma_scheme_ensure_tables(mysqli $conn): void {
+function vayuma_scheme_ensure_tables($conn): void {
     try {
         $conn->query('CREATE TABLE IF NOT EXISTS government_schemes (
             id INT NOT NULL AUTO_INCREMENT,
@@ -76,7 +76,7 @@ function vayuma_scheme_ensure_tables(mysqli $conn): void {
 }
 
 /** List active schemes. */
-function vayuma_scheme_list(mysqli $conn): array {
+function vayuma_scheme_list($conn): array {
     vayuma_scheme_ensure_tables($conn);
     $schemes = [];
     try {
@@ -98,7 +98,7 @@ function vayuma_scheme_list(mysqli $conn): array {
 }
 
 /** Match schemes against farmer profile. Returns schemes with match score. */
-function vayuma_scheme_match(mysqli $conn, array $schemes, array $profile): array {
+function vayuma_scheme_match($conn, array $schemes, array $profile): array {
     $matched = [];
     foreach ($schemes as $scheme) {
         $score = 0;

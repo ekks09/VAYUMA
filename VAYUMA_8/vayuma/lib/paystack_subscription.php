@@ -59,7 +59,7 @@ function paystack_get_or_create_customer(string $email): array
 /**
  * Create a recurring Paystack plan on first checkout and persist its plan code.
  */
-function paystack_ensure_subscription_plan(mysqli $conn, array $membership): string
+function paystack_ensure_subscription_plan($conn, array $membership): string
 {
     $existingCode = trim((string)($membership['paystack_plan_code'] ?? ''));
     if ($existingCode !== '') {
@@ -163,7 +163,7 @@ function paystack_subscription_toggle(string $subscriptionCode, bool $token): ar
 /**
  * Record a webhook event for idempotency. Returns true if the event was new (not processed before).
  */
-function paystack_event_seen(mysqli $conn, string $eventId): bool
+function paystack_event_seen($conn, string $eventId): bool
 {
     if ($eventId === '') {
         return false;
@@ -176,7 +176,7 @@ function paystack_event_seen(mysqli $conn, string $eventId): bool
     return $row !== null;
 }
 
-function paystack_record_event(mysqli $conn, array $event): void
+function paystack_record_event($conn, array $event): void
 {
     $eventId   = $event['event_id'] ?? '';
     $eventType = $event['event_type'] ?? $event['event'] ?? '';
@@ -202,7 +202,7 @@ function paystack_record_event(mysqli $conn, array $event): void
     $stmt->close();
 }
 
-function paystack_mark_event_processed(mysqli $conn, string $eventId): void
+function paystack_mark_event_processed($conn, string $eventId): void
 {
     if ($eventId === '') {
         return;
@@ -216,7 +216,7 @@ function paystack_mark_event_processed(mysqli $conn, string $eventId): void
 /**
  * Append a status-change audit row for a user membership.
  */
-function paystack_record_status_history(mysqli $conn, int $membershipId, ?string $oldStatus, string $newStatus, string $reason, string $source = 'webhook'): void
+function paystack_record_status_history($conn, int $membershipId, ?string $oldStatus, string $newStatus, string $reason, string $source = 'webhook'): void
 {
     $stmt = $conn->prepare(
         'INSERT INTO subscription_status_history (user_membership_id, old_status, new_status, reason, source)
@@ -230,7 +230,7 @@ function paystack_record_status_history(mysqli $conn, int $membershipId, ?string
 /**
  * Set a user's membership status and record history.
  */
-function paystack_set_membership_status(mysqli $conn, int $membershipId, string $newStatus, string $reason, string $source = 'webhook', ?array $dates = null): void
+function paystack_set_membership_status($conn, int $membershipId, string $newStatus, string $reason, string $source = 'webhook', ?array $dates = null): void
 {
     $stmt = $conn->prepare('SELECT status FROM user_subscriptions WHERE id=? LIMIT 1');
     $stmt->bind_param('i', $membershipId);

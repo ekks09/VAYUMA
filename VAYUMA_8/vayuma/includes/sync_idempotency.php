@@ -18,7 +18,7 @@ if (!function_exists('vayuma_sync_key')) {
     }
 }
 if (!function_exists('vayuma_sync_seen')) {
-    function vayuma_sync_seen(mysqli $conn, int $userId, string $key): bool
+    function vayuma_sync_seen($conn, int $userId, string $key): bool
     {
         if ($key === '' || $userId < 1) return false;
         try {
@@ -35,7 +35,7 @@ if (!function_exists('vayuma_sync_seen')) {
     }
 }
 if (!function_exists('vayuma_sync_record')) {
-    function vayuma_sync_record(mysqli $conn, int $userId, string $key, string $endpoint): void
+    function vayuma_sync_record($conn, int $userId, string $key, string $endpoint): void
     {
         if ($key === '' || $userId < 1) return;
         try {

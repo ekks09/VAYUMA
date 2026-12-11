@@ -1,5 +1,5 @@
-// Priority-first farmer dashboard: Schedule/Weather, Action Center, Quick Field
-// Actions, Crops + Objectives/Snapshot, Market & Cashflow, Log + Setup.
+// Priority-first farmer dashboard: Money (ledger + cash) leads, then setup and
+// the field zones (weather, today timeline, crop lifecycle).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -9,11 +9,11 @@ const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g
 
 test('farmer dashboard follows the four-zone Kenyan farmer workflow', () => {
   const php = read('farmer_dashboard.php');
-  const positions = ['vy-workspace-bar', 'fd-setup-pin', 'fd-zone-wx', 'fd-zone-cash',
+  const positions = ['vy-workspace-bar', 'fd-zone-cash', 'fd-setup-pin', 'fd-zone-wx',
     'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
   assert.ok(positions.every(position => position >= 0), 'all four zones and setup strip exist');
   assert.ok(positions.every((position, index) => index === 0 || position > positions[index - 1]),
-    'header, setup and four zones render in order');
+    'header, money block, setup and field zones render in priority order');
   assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-objectives"|fd-zone-more/,
     'overview has no dropdown or accordion workflow');
   assert.match(php, /'Marketplace' => 'market_connect\.php'/, 'marketplace remains in the sidebar');

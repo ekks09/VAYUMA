@@ -15,7 +15,7 @@ const VAYUMA_MARKET_PULSE_LIMIT = 5;
 const VAYUMA_MARKET_PULSE_MIN_DEMAND = 2;
 
 /** Aggregate marketplace demand (real orders, last 30 days) + live supply. */
-function vayuma_market_pulse(mysqli $conn, int $limit = VAYUMA_MARKET_PULSE_LIMIT): array
+function vayuma_market_pulse($conn, int $limit = VAYUMA_MARKET_PULSE_LIMIT): array
 {
     try {
         $stmt = $conn->prepare(
@@ -43,7 +43,7 @@ function vayuma_market_pulse(mysqli $conn, int $limit = VAYUMA_MARKET_PULSE_LIMI
 }
 
 /** This member's own order pipeline (user-scoped). */
-function vayuma_member_order_summary(mysqli $conn, int $userId): array
+function vayuma_member_order_summary($conn, int $userId): array
 {
     try {
         $stmt = $conn->prepare('SELECT status, COUNT(*) AS n FROM orders WHERE buyer_id = ? GROUP BY status');
@@ -62,7 +62,7 @@ function vayuma_member_order_summary(mysqli $conn, int $userId): array
     }
 }
 
-function vayuma_saved_items_count(mysqli $conn, int $userId): int
+function vayuma_saved_items_count($conn, int $userId): int
 {
     try {
         $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM saved_items WHERE user_id = ?');
@@ -79,7 +79,7 @@ function vayuma_saved_items_count(mysqli $conn, int $userId): int
 }
 
 /** Rendered card for buyer-type dashboards. Empty string when nothing is available. */
-function vayuma_market_pulse_render(mysqli $conn, int $userId): string
+function vayuma_market_pulse_render($conn, int $userId): string
 {
     $pulse = vayuma_market_pulse($conn);
     $summary = $userId > 0 ? vayuma_member_order_summary($conn, $userId) : [];

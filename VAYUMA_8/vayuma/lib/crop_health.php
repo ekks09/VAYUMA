@@ -20,7 +20,7 @@
  *   vayuma_crop_health_pdf($conn, int $userId, int $recId) — PDF bytes
  */
 
-function vayuma_crop_health_ensure_table(mysqli $conn): void {
+function vayuma_crop_health_ensure_table($conn): void {
     // farm_recommendations ships with agronomy_intelligence_core.sql.
     // Nothing to create here; just verify it's readable.
     try {
@@ -36,7 +36,7 @@ function vayuma_crop_health_ensure_table(mysqli $conn): void {
  * Returns ['ok' => bool, 'recommendation_id' => int|null, 'assessment' => string|null,
  *  'image_url' => string|null, 'error' => string|null]
  */
-function vayuma_crop_health_analyze(mysqli $conn, int $userId, int $farmId, ?int $cropId, string $attachmentId): array {
+function vayuma_crop_health_analyze($conn, int $userId, int $farmId, ?int $cropId, string $attachmentId): array {
     vayuma_crop_health_ensure_table($conn);
     $result = ['ok' => false, 'recommendation_id' => null, 'assessment' => null, 'image_url' => null, 'error' => ''];
 
@@ -149,7 +149,7 @@ function vayuma_crop_health_analyze(mysqli $conn, int $userId, int $farmId, ?int
 }
 
 /** Past health checks for a farm. */
-function vayuma_crop_health_history(mysqli $conn, int $userId, int $farmId): array {
+function vayuma_crop_health_history($conn, int $userId, int $farmId): array {
     vayuma_crop_health_ensure_table($conn);
     $rows = [];
     try {
@@ -172,7 +172,7 @@ function vayuma_crop_health_history(mysqli $conn, int $userId, int $farmId): arr
 }
 
 /** PDF bytes for a health check result (dependency-free, minimal). Returns false on failure. */
-function vayuma_crop_health_pdf(mysqli $conn, int $userId, int $recId): ?string {
+function vayuma_crop_health_pdf($conn, int $userId, int $recId): ?string {
     vayuma_crop_health_ensure_table($conn);
     try {
         $stmt = $conn->prepare(

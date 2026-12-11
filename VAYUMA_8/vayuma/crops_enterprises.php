@@ -14,6 +14,7 @@ $dashboardShell = true;
 $showNav = false;
 $mobileNav = true;
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/setup_progress.php';
 require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/farm_setup_catalogue.php';
@@ -128,20 +129,21 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php if ($saved && $flash === ''): ?><div class="fw-savednote" role="status">Saved to your account ✓</div><?php endif; ?>
 
       <header class="fw-header va-mb-4">
-        <h1 class="fw-greet">Crops &amp; enterprises</h1>
-        <p class="fw-greet-sub">What each of your farms grows or keeps. The main enterprise drives your farm's recommendations and completeness.</p>
+        <h1 class="fw-greet">Crops &amp; livestock</h1>
+        <?= vayuma_setup_strip_for_page($conn, $userId, (int)($farmId ?? 0), null) ?>
+        <p class="fw-greet-sub">What each of your farms grows or keeps. The main crop or livestock drives your farm's recommendations and completeness.</p>
       </header>
 
       <?php if ($dbFailed): ?>
-        <div class="fw-errorbox" role="alert">We could not load your enterprises right now. Check your connection and <a href="crops_enterprises.php" style="color:inherit;">refresh</a>.</div>
+        <div class="fw-errorbox" role="alert">We could not load your crops and livestock right now. Check your connection and <a href="crops_enterprises.php" style="color:inherit;">refresh</a>.</div>
       <?php elseif (!$farms): ?>
         <div class="fw-empty">
           <h3>No farms yet</h3>
-          <p>Enterprises are recorded per farm. Register a farm first, then add what you grow or keep on it.</p>
+          <p>Crops and livestock are recorded per farm. Register a farm first, then add what you grow or keep on it.</p>
           <ul class="fw-unlocks">
             <li>Stage-based tasks and spray windows timed to each crop's growth</li>
             <li>Harvest readiness and yield tracking against your target</li>
-            <li>Better buyer matching when you list produce from a tracked enterprise</li>
+            <li>Better buyer matching when you list produce from a tracked crop or livestock</li>
           </ul>
           <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Register your first farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
@@ -165,12 +167,12 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
         <?php if (!$crops): ?>
           <div class="fw-empty va-mb-4">
-            <h3>No enterprises recorded on <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? 'this farm'), ENT_QUOTES, 'UTF-8') ?></h3>
+            <h3>No crops or livestock recorded on <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? 'this farm'), ENT_QUOTES, 'UTF-8') ?></h3>
             <p>Add your main crop or livestock below — it takes under a minute and improves the guidance you receive.</p>
             <ul class="fw-unlocks">
               <li>Stage-based tasks and spray windows timed to each crop's growth</li>
               <li>Harvest readiness and yield tracking against your target</li>
-              <li>Better buyer matching when you list produce from a tracked enterprise</li>
+              <li>Better buyer matching when you list produce from a tracked crop or livestock</li>
             </ul>
           </div>
         <?php else: ?>
@@ -215,7 +217,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               </div>
               <div class="fw-ent--side">
                 <?php $entLife = vayuma_fh_lifecycle($c, date('Y-m-d')); if (!empty($entLife['next_key'])): ?>
-                <form method="POST" action="auth/update_farm_crops.php" style="display:inline;">
+                <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:inline;">
                   <?= vayuma_csrf_field() ?>
                   <input type="hidden" name="action" value="advance_stage">
                   <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -225,7 +227,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php endif; ?>
                 <details class="fw-anchor-edit">
                   <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Log harvest</summary>
-                  <form method="POST" action="auth/log_harvest.php" style="display:grid;gap:6px;margin-top:6px;">
+                  <form method="POST" action="auth/log_harvest.php" data-offline-queue="log_harvest" style="display:grid;gap:6px;margin-top:6px;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
                     <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
@@ -250,7 +252,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php if ($c['crop_category'] !== 'livestock'): ?>
                 <details class="fw-anchor-edit">
                   <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Change date</summary>
-                  <form method="POST" action="auth/update_farm_crops.php" style="display:grid;gap:6px;margin-top:6px;">
+                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:grid;gap:6px;margin-top:6px;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="anchor">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -263,7 +265,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php endif; ?>
                 <details class="fw-anchor-edit">
                   <summary class="va-btn va-btn--outline va-btn--sm" style="list-style:none;cursor:pointer;">Season details</summary>
-                  <form method="POST" action="auth/update_farm_crops.php" style="display:grid;gap:6px;margin-top:6px;">
+                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:grid;gap:6px;margin-top:6px;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="update_season">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -291,7 +293,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   </form>
                 </details>
                 <?php if ((int)$c['is_primary'] !== 1): ?>
-                  <form method="POST" action="auth/update_farm_crops.php" style="display:inline;">
+                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:inline;">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="set_primary">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -299,7 +301,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     <button type="submit" class="va-btn va-btn--outline va-btn--sm">Set as main</button>
                   </form>
                 <?php endif; ?>
-                <form method="POST" action="auth/update_farm_crops.php" style="display:inline;">
+                <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:inline;">
                   <?= vayuma_csrf_field() ?>
                   <input type="hidden" name="action" value="remove">
                   <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -316,8 +318,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <?php endif; ?>
 
         <details class="fw-form" id="add-crop" style="max-width:none;" <?= isset($_GET['add']) || $cropErrors ? 'open' : '' ?>>
-            <summary style="cursor:pointer;font-weight:800;color:var(--va-primary);margin-bottom:12px;">+ Add an enterprise to <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? 'this farm'), ENT_QUOTES, 'UTF-8') ?></summary>
-            <form method="POST" action="auth/update_farm_crops.php" novalidate>
+            <summary style="cursor:pointer;font-weight:800;color:var(--va-primary);margin-bottom:12px;">+ Add a crop or livestock to <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? 'this farm'), ENT_QUOTES, 'UTF-8') ?></summary>
+            <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" novalidate>
                 <?= vayuma_csrf_field() ?>
                 <input type="hidden" name="action" value="add">
                 <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -417,7 +419,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
                 <div class="fw-actions">
                     <span class="va-text-muted va-text-sm">Duplicate records for the same farm are rejected automatically.</span>
-                    <button type="submit" class="va-btn va-btn--primary" data-busy-label="Saving enterprise…">Save enterprise</button>
+                    <button type="submit" class="va-btn va-btn--primary" data-busy-label="Saving…">Save crop or livestock</button>
                 </div>
             </form>
         </details>

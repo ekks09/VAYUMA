@@ -65,6 +65,86 @@
 .vy-logact--activity .va-icon, .vy-logact--activity svg { color: #0c5c2c; }
 .vy-logact .va-icon, .vy-logact svg { width: 22px; height: 22px; }
 
+/* ===== Modal rescue layer (bugfix pass 2026-12-10) ===== */
+
+/* Belt-and-braces: any open drawer outranks every page chrome element even if
+   another stylesheet re-declares the pinned base z-index. */
+html body .vy-drawer:not([hidden]) { z-index: 20050; }
+
+/* The bottom dock (and FABs) must vanish while a log drawer is open: the dock
+   used to float over the sheet, covering the save button and stealing taps. */
+body:has(.vy-drawer:not([hidden])) .m-nav,
+body:has(.vy-drawer:not([hidden])) .m-fab-slot,
+body:has(.vy-drawer:not([hidden])) .vayuma-ai-fab {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The "More"/Log bottom sheet sits inside the dock; this overlay guarantees
+   the rest of the dock is covered and inert while the sheet is open (mirrors
+   mobile-app.css for shells that never load that file). Panel z-1300 stays
+   above it. */
+html body .m-nav > .m-sheet[open] > summary::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(4, 8, 6, 0.5);
+  cursor: default;
+}
+
+/* Chips: a labeled, visibly selected activity-type control. */
+.vy-chips__label {
+  margin: 2px 0 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #143321;
+}
+.vy-chip.is-picked,
+.vy-chip[aria-pressed="true"] {
+  background: #0c5c2c;
+  border-color: #0c5c2c;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(12, 92, 44, 0.28);
+}
+
+/* Receipt: readable outdoors (was muted green-on-green). */
+.vy-receipt {
+  background: rgba(12, 92, 44, 0.12);
+  border: 1px solid rgba(12, 92, 44, 0.3);
+  color: #143321;
+  font-weight: 500;
+  margin: 8px 0 10px;
+}
+
+/* Badge fallback SVGs render even without the lucide runtime. */
+.vy-drawer__badge svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.vy-receipt svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Even rhythm inside drawer forms: one gap, no doubled margins pushing the
+   save button off-screen. */
+.vy-drawer__form {
+  display: grid;
+  gap: 12px;
+}
+.vy-drawer__form > * {
+  margin: 0;
+}
+.vy-chips {
+  margin: 0 0 2px;
+}
+.vy-drawer__form > .vy-chips__label + .vy-chips {
+  margin-top: -6px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vy-chip { transition: none; }
 }

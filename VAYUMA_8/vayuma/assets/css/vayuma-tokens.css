@@ -428,7 +428,7 @@ html body main.va-generic-main,
 html body main[id="va-main-content"] {
   /* Full dock footprint (66 + 2*14) + 80px breathing room + safe area:
      form actions remain scrollable and clear of the dock on short screens. */
-  padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 80px + var(--safe-bottom));
+  padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom));
 }
 @media (min-width: 1025px) {
   html body .va-page-main,
@@ -466,4 +466,29 @@ a:hover > .vy-arrow--back, a:focus-visible > .vy-arrow--back { transform: transl
 /* Anchor/programmatic scrolls must land clear of the floating dock. */
 @media (max-width: 1024px) {
   html { scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+}
+
+/* ===== vy-overflow-discipline: PWA mobile-first overflow guards =====
+   Page shells never scroll sideways; media respects its container; cards and
+   grid/flex children can shrink so long labels wrap instead of overflowing. */
+html body .va-page-main,
+html body .ch-page { overflow-x: clip; }
+html body .va-page-main img,
+html body .ch-page img,
+html body .va-page-main video,
+html body .ch-page video,
+html body .va-page-main iframe,
+html body .ch-page iframe { max-width: 100%; height: auto; }
+html body .va-page-main > *,
+html body .ch-page > * { min-width: 0; }
+html body .va-stat-card,
+html body .va-card,
+html body .vy-bento-card { min-width: 0; overflow-wrap: break-word; }
+
+/* Official sprite glyph default sizing (contextual rules may refine). */
+html body .va-icon {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  vertical-align: -0.14em;
 }

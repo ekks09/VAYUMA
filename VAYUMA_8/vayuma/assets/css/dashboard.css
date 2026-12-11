@@ -1,0 +1,298 @@
+/* ============================================================
+   VAYUMA — Farmer command deck (dashboard v2).
+   Deep emerald dark-mode system: #071710 canvas, #0D281D glass
+   cards, #34D399 emerald accents, #FBBF24 gold status, Inter.
+   Mobile-first: 44px minimum thumb targets, 360-412px viewports.
+   ============================================================ */
+
+html body .va-page-main.fd-bento-page,
+html body .fd-dash { padding-bottom: 104px; }
+
+.dck {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+/* ------------------------------------------------ compact hero polish */
+html body .fd-overview-hero {
+  background: linear-gradient(145deg, #0D281D 0%, #071710 100%);
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  border-radius: 20px;
+  padding: 16px;
+}
+html body .fd-overview-hero__trust .dck-gold-chip,
+.dck-gold-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 700; color: #FBBF24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: 999px; padding: 5px 10px; white-space: nowrap;
+}
+html body .fd-overview-hero__meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  font-size: 12px; color: #9CA3AF; margin: 4px 0 0;
+}
+html body .fd-overview-hero__meta .fd-farm-badge,
+html body .fd-overview-hero__meta .fd-eat-date { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
+
+/* Slim setup alert strip (replaces the bulky box) */
+.dck-alert {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; text-align: left;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 12px; padding: 8px 12px;
+  color: #FCA5A5; font-size: 12.5px; font-weight: 600; text-decoration: none;
+  min-height: 44px; box-sizing: border-box;
+}
+.dck-alert strong { color: #FECACA; font-weight: 700; }
+.dck-alert__cta { color: #34D399; font-weight: 700; white-space: nowrap; }
+
+/* 3-column quick-action grid */
+html body .fd-overview-hero__quick-actions.dck-quick3 {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px; margin-top: 12px; width: 100%;
+}
+.dck-quick3 > a, .dck-quick3 > button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 64px; padding: 10px 6px; border-radius: 14px;
+  background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.18);
+  color: #D1FAE5; font-size: 11px; font-weight: 700; text-align: center;
+  text-decoration: none; cursor: pointer;
+}
+.dck-quick3 > .dck-quick3__ai { background: #064E3B; border-color: rgba(52, 211, 153, 0.35); color: #A7F3D0; }
+html body .fd-overview-hero .dck-hero-foot {
+  display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px;
+  font-size: 12px;
+}
+.dck-hero-foot a { color: #34D399; font-weight: 700; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+
+/* ------------------------------------------------------- crop tiles */
+.dck-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dck-tile {
+  display: grid; gap: 4px; text-align: left; cursor: pointer;
+  min-height: 44px; padding: 14px; border-radius: 18px;
+  background: #0D281D; border: 1.5px solid rgba(52, 211, 153, 0.16);
+  color: #E5E7EB; font-family: inherit;
+}
+.dck-tile.is-active { border-color: #34D399; box-shadow: 0 10px 30px rgba(52, 211, 153, 0.18); }
+.dck-tile__name { font-size: 19px; font-weight: 800; color: #FFFFFF; }
+.dck-tile__meta { font-size: 11.5px; color: #9CA3AF; }
+.dck-tile__price {
+  justify-self: start; font-size: 11px; font-weight: 700; color: #34D399;
+  background: rgba(52, 211, 153, 0.1); border-radius: 999px; padding: 3px 9px;
+}
+.dck-tile__row { display: flex; gap: 6px; margin-top: 6px; }
+.dck-pill {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px;
+  border-radius: 999px; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.dck-pill--sell { background: #FBBF24; color: #1A1200; text-decoration: none; }
+.dck-pill--play { background: rgba(52, 211, 153, 0.14); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.3); }
+
+/* ------------------------------------------------------- playbook */
+.dck-playbook { background: #0D281D; border: 1px solid rgba(52, 211, 153, 0.2); border-radius: 18px; padding: 14px; }
+.dck-playbook__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #fff; }
+.dck-playbook__list { margin: 10px 0 0; padding: 0 0 0 18px; color: #D1FAE5; font-size: 13px; line-height: 1.7; }
+.dck-playbook__foot { margin: 10px 0 0; font-size: 11.5px; color: #9CA3AF; }
+.dck-icon-btn {
+  min-width: 44px; min-height: 44px; border: 0; border-radius: 12px;
+  background: rgba(52, 211, 153, 0.1); color: #34D399; font-size: 20px; cursor: pointer;
+}
+
+/* ------------------------------------------------------- cards */
+.dck-card {
+  background: #0D281D; border: 1px solid rgba(52, 211, 153, 0.16); border-radius: 20px; padding: 16px;
+}
+.dck-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.dck-card__title { margin: 0; font-size: 15px; font-weight: 800; color: #FFFFFF; }
+.dck-digest__list { margin: 10px 0; padding-left: 18px; color: #C7D2CB; font-size: 13px; line-height: 1.75; }
+.dck-link { color: #34D399; font-size: 12.5px; font-weight: 700; text-decoration: none; display: inline-flex; min-height: 44px; align-items: center; }
+.dck-note { font-size: 11px; color: #9CA3AF; }
+.dck-empty { color: #9CA3AF; font-size: 13px; margin: 6px 0; }
+
+/* cadence + chips */
+.dck-cadence, .dck-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dck-chip {
+  min-height: 36px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.2);
+  color: #A7F3D0; font-size: 11.5px; font-weight: 700; font-family: inherit;
+}
+.dck-chip.is-on { background: rgba(52, 211, 153, 0.22); border-color: #34D399; color: #ECFDF5; }
+.dck-chip--pick input { position: absolute; opacity: 0; pointer-events: none; }
+.dck-chip--pick:has(input:checked) { background: rgba(52, 211, 153, 0.22); border-color: #34D399; color: #ECFDF5; }
+
+/* ------------------------------------------------------- task feed */
+.dck-task {
+  border: 1px solid rgba(52, 211, 153, 0.14); border-radius: 16px; padding: 12px; margin-top: 10px;
+  display: grid; gap: 6px;
+}
+.dck-task__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dck-task__title { margin: 0; font-size: 14px; font-weight: 750; color: #F9FAFB; }
+.dck-badge { font-size: 10px; font-weight: 800; border-radius: 999px; padding: 3px 8px; text-transform: uppercase; letter-spacing: .04em; }
+.dck-badge--high { background: rgba(251, 191, 36, 0.12); color: #FBBF24; border: 1px solid rgba(251, 191, 36, 0.3); }
+.dck-badge--normal { background: rgba(52, 211, 153, 0.1); color: #34D399; }
+.dck-badge--low { background: rgba(156, 163, 175, 0.12); color: #9CA3AF; }
+.dck-task__due { margin: 0; font-size: 11.5px; color: #9CA3AF; }
+.dck-task__tip { margin: 0; font-size: 12.5px; color: #A7F3D0; background: rgba(52, 211, 153, 0.07); border-radius: 10px; padding: 8px 10px; }
+.dck-task__actions { display: flex; gap: 8px; }
+.dck-btn {
+  min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: 12px; cursor: pointer;
+  font-size: 13px; font-weight: 750; font-family: inherit; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.dck-btn--ghost { background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); color: #A7F3D0; }
+.dck-btn--ghost[aria-pressed="true"] { background: rgba(52, 211, 153, 0.25); color: #ECFDF5; border-color: #34D399; }
+.dck-btn--go { background: #34D399; border: 1px solid #34D399; color: #052E1B; }
+.dck-btn:disabled { opacity: .55; cursor: default; }
+
+/* ------------------------------------------------------- AI banner */
+.dck-ai { display: flex; gap: 12px; align-items: flex-start; border-color: rgba(251, 191, 36, 0.35); }
+.dck-ai__mark {
+  flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  background: rgba(251, 191, 36, 0.12); color: #FBBF24; font-size: 18px;
+}
+.dck-ai__line { margin: 6px 0 10px; color: #FDE68A; font-size: 13px; line-height: 1.6; }
+
+/* ------------------------------------------------------- export row */
+.dck-export { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+
+/* ------------------------------------------------------- FAB */
+.dck-fab {
+  position: fixed; bottom: 84px; right: 16px; width: 48px; height: 48px;
+  border-radius: 16px; border: 1px solid rgba(52, 211, 153, 0.5);
+  background: #34D399; color: #052E1B; z-index: 40;
+  display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 14px 34px rgba(5, 46, 27, 0.5);
+}
+
+/* ------------------------------------------------------- bottom sheet */
+.dck-modal { position: fixed; inset: 0; z-index: 60; }
+.dck-modal__scrim { position: absolute; inset: 0; background: rgba(4, 12, 8, 0.6); }
+.dck-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow: auto;
+  background: #0D281D; border-top: 1px solid rgba(52, 211, 153, 0.25);
+  border-radius: 22px 22px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+  display: grid; gap: 10px;
+}
+.dck-sheet__grab { width: 44px; height: 4px; border-radius: 999px; background: rgba(52, 211, 153, 0.35); justify-self: center; }
+.dck-sheet__actions { display: flex; gap: 10px; justify-content: flex-end; }
+.dck-field { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: #A7F3D0; }
+.dck-input {
+  min-height: 44px; border-radius: 12px; border: 1px solid rgba(52, 211, 153, 0.25);
+  background: #071710; color: #ECFDF5; padding: 10px 12px; font-size: 14px; font-family: inherit; width: 100%; box-sizing: border-box;
+}
+.dck-form-note { min-height: 16px; }
+.dck-form-note.is-error { color: #FCA5A5; }
+.dck-form-note.is-ok { color: #34D399; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dck-tile, .dck-btn { transition: none; }
+}
+
+/* hero children stack full-width below the 2-column header row */
+html body .fd-overview-hero { flex-wrap: wrap; }
+html body .fd-overview-hero__main { flex: 1 1 220px; min-width: 0; }
+html body .fd-overview-hero__side { flex: 0 1 auto; min-width: 0; }
+html body .fd-overview-hero .dck-alert,
+html body .fd-overview-hero .dck-quick3,
+html body .fd-overview-hero .dck-hero-foot,
+html body .fd-overview-hero .fd-overview-hero__location { flex: 1 1 100%; }
+
+/* ===== Top Ledger Summary Strip (Expenses / Sales / Net Profit & Loss) =====
+   Layout anatomy from finance-dashboard references; surfaces built from
+   VAYUMA tokens only. Mobile-first: the three-tile strip is the base at every
+   width (no stacked fallback), values scale with clamp() so long KES figures
+   never overflow, and the base card padding from .vy-bento-card is inherited. */
+html body .fd-ledger {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 12px 0;
+}
+html body .fd-ledger__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(52, 211, 153, 0.18);
+  background: rgba(13, 40, 29, 0.55);
+  color: #EAF3EC;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+html body .fd-ledger__tile:hover {
+  border-color: rgba(52, 211, 153, 0.45);
+  transform: translateY(-1px);
+}
+html body .fd-ledger__label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9DB8A4;
+  overflow-wrap: break-word;
+}
+html body .fd-ledger__value {
+  font-size: clamp(13px, 3.6vw, 24px);
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+html body .fd-ledger__sub {
+  font-size: 11px;
+  color: #9DB8A4;
+  overflow-wrap: break-word;
+}
+html body .fd-ledger__go {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-size: 13px;
+  color: #6E8B76;
+}
+html body .fd-ledger__tile--out .fd-ledger__value { color: #FBBF24; }
+html body .fd-ledger__tile--in .fd-ledger__value { color: #34D399; }
+html body .fd-ledger__tile--net.is-positive { border-color: rgba(52, 211, 153, 0.42); }
+html body .fd-ledger__tile--net.is-positive .fd-ledger__value { color: #34D399; }
+html body .fd-ledger__tile--net.is-negative { border-color: rgba(239, 68, 68, 0.35); }
+html body .fd-ledger__tile--net.is-negative .fd-ledger__value { color: #FCA5A5; }
+@media (min-width: 720px) {
+  html body .fd-ledger { gap: 12px; }
+  html body .fd-ledger__tile { padding: 14px; gap: 4px; }
+  html body .fd-ledger__label { font-size: 11px; }
+  html body .fd-ledger__sub { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .fd-ledger__tile { transition: none; }
+}
+
+/* Money block spacing: the cash zone sits directly under the strip (outside
+   the zone stream), so it needs its own rhythm. */
+html body .fd-overview > .fd-zone-cash { margin: 14px 0 0; min-width: 0; }
+
+/* ===== Overflow discipline (dashboard surfaces) =====
+   Flex/grid children must be able to shrink below content width; long words
+   wrap instead of pushing panels wider than the viewport. */
+html body .fd-overview-page .fd-ledger__tile > *,
+html body .fd-overview-page .fd-zone-cash__cell,
+html body .fd-overview-page .dck-card > * { min-width: 0; }
+html body .fd-overview-page .fd-zone-cash__label,
+html body .fd-overview-page .dck-card__title { overflow-wrap: break-word; }
+
+/* ===== vy-svg-glyph-sizing: official sprite glyphs inside dashboard surfaces ===== */
+html body .fd-overview-page .va-icon {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  vertical-align: -0.14em;
+}
+html body .fd-ledger__go .va-icon { width: 14px; height: 14px; }
+html body .dck-ai__mark .va-icon { width: 100%; height: 100%; }

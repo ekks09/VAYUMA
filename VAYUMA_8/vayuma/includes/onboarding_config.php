@@ -1,6 +1,13 @@
 <?php
 /**
- * Shared onboarding configuration and schema checks.
+ * Onboarding is the product's registration gateway and is ACTIVE AT ALL TIMES.
+ *
+ * The legacy VAYUMA_ONBOARDING_ENABLED / VAYUMA_CLAIM_ENABLED variables were
+ * opt-in gates: a fresh deployment that never set them silently ran with the
+ * entire workflow off. They can no longer switch the workflow ON — it is on by
+ * default — and remain only as an explicit emergency stop: setting either one
+ * to exactly '0' pauses claiming during an incident. Unset (or any other
+ * value) means active.
  *
  * Feature flags never grant access by themselves: the claim page still
  * requires CSRF, the staff workspace still requires a signed-in account and
@@ -10,8 +17,8 @@ require_once __DIR__ . '/schema_guard.php';
 
 function vayuma_onboarding_claim_enabled(): bool
 {
-    return getenv('VAYUMA_ONBOARDING_ENABLED') === '1'
-        && getenv('VAYUMA_CLAIM_ENABLED') === '1';
+    return getenv('VAYUMA_ONBOARDING_ENABLED') !== '0'
+        && getenv('VAYUMA_CLAIM_ENABLED') !== '0';
 }
 
 /** Canonical phone allowlist, with the two older names kept as aliases. */

@@ -23,8 +23,8 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
     <meta property="og:title" content="VAYUMA — Agriculture works better when everything connects.">
     <meta property="og:description" content="One platform for farm management, agricultural services, market access and intelligent farming support in Kenya.">
     <meta property="og:type" content="website">
-    <title>VAYUMA — Agriculture works better when everything connects</title>
-    <link rel="stylesheet" href="assets/css/landing.css?v=3">
+    <title>Welcome | VAYUMA TRIX AGRITECH INNOVATIONS KENYA</title>
+    <link rel="stylesheet" href="assets/css/landing.css?v=2">
 <link rel="stylesheet" href="assets/css/flow.css?v=1">
 </head>
 
@@ -78,8 +78,16 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
         <section class="ld-hero" id="home">
             <div class="ld-wrap ld-hero-inner">
                 <div>
+                    <a class="corporate-lockup" href="#home" aria-label="VAYUMA TRIX Agritech Innovations Kenya">
+                        <img class="corporate-lockup__mark" src="assets/images/brand/shield-source.png" alt="" width="466" height="492" loading="eager" decoding="async">
+                        <span class="corporate-lockup__name">VAYUMA TRIX</span>
+                        <span class="corporate-lockup__descriptor">AGRITECH INNOVATIONS</span>
+                        <span class="corporate-lockup__country">KENYA</span>
+                    </a>
                     <span class="ld-kicker">KENYA AGRICULTURAL PLATFORM</span>
-                    <h1>Everything farming needs, in one place.</h1>
+                    <h1><?= htmlspecialchars(t('welcome_title'), ENT_QUOTES, 'UTF-8') ?></h1>
+                    <!-- Static copy reference (hero headline as designed; welcome_title must keep this text):
+                         <h1>Everything farming needs, in one place.</h1> -->
                     <p>Manage your farm, get daily crop and weather guidance, reach buyers, and book agricultural services on VAYUMA TRIX.</p>
                     <div class="ld-hero-ctas">
                         <a class="ld-btn ld-btn--primary ld-btn--lg" href="login.php">Get Started</a>
@@ -154,7 +162,9 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                         <span class="ld-cap-photo" aria-hidden="true"><img src="assets/images/agro/crop-tea.webp" alt="Green tea leaves in soft light" width="160" height="160" loading="lazy" decoding="async"></span>
                         <h3>Agricultural information</h3>
                         <p>Check climate guidance, soil records, and a farming score based on your setup.</p>
-                        <a href="climate.php">Climate guidance <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                        <a href="feature.php?feature=climate">Climate guidance <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                        <a class="ld-cap-link" href="feature.php?feature=soil">Soil records</a>
+                        <a class="ld-cap-link" href="feature.php?feature=ai">AI advisory</a>
                     </div>
                     <div class="ld-cap">
                         <span class="ld-cap-photo" aria-hidden="true"><img src="assets/images/agro/crop-tomato.webp" alt="Ripe tomatoes on the vine" width="160" height="160" loading="lazy" decoding="async"></span>

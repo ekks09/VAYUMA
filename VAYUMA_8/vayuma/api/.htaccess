@@ -13,7 +13,7 @@
 # pages) and enforces its own session, role, ownership and CSRF checks in PHP.
 # Add new browser endpoints here, or Apache answers 403 ("client denied by
 # server configuration") before PHP runs.
-<FilesMatch "^(location_options|order_payment_status|subscription_status|notification_center|calendar_events|weather_locations|calendar_task|daily_plan|farm_intelligence|field_action|preference|ai_preferences_save|ai_notifications_feed|ai_suggestions_generate|ai_triggers_evaluate|next_steps_later)\.php$">
+<FilesMatch "^(location_options|order_payment_status|subscription_status|notification_center|calendar_events|weather_locations|calendar_task|daily_plan|farm_intelligence|field_action|preference|ai_preferences_save|ai_notifications_feed|ai_suggestions_generate|ai_triggers_evaluate|next_steps_later|fd_activity_quick|fd_task_actions|fd_market_prices|fd_market_quote|next_action)\.php$">
   <IfModule mod_authz_core.c>
     Require all granted
   </IfModule>

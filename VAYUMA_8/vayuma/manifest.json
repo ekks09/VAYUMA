@@ -3,7 +3,11 @@
   "name": "VAYUMA TRIX AGRITECH INNOVATIONS KENYA",
   "short_name": "VAYUMA TRIX",
   "description": "VAYUMA TRIX AGRITECH INNOVATIONS KENYA connects agriculture and empowers every harvest.",
-  "categories": ["business", "productivity", "utilities"],
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
   "lang": "en",
   "dir": "ltr",
   "start_url": "./start.php",

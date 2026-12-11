@@ -4,7 +4,10 @@ const assert = require('node:assert/strict');
 const {spawnSync} = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const root = path.join(__dirname,'../vayuma');
-const php = process.env.VAYUMA_PHP || 'php';
+// The fixture spawns from inside a temp auth/ directory, so a repo-relative
+// shim path must resolve against the repo root first.
+const phpEnv = process.env.VAYUMA_PHP || 'php';
+const php = (phpEnv.includes('/') && !path.isAbsolute(phpEnv)) ? path.resolve(__dirname,'..',phpEnv) : phpEnv;
 test('category changes require CSRF and respect active access for every role', () => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vayuma-category-'));
   try {

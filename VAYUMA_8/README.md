@@ -98,6 +98,54 @@ shared: the Intelligence screen (new Soil / Daily practice / Livestock topic
 filters), the daily plan, and now **VAYUMA TRIX AI chat itself**, which
 grounds every answer in these curated extracts and cites them as [K1], [K2]…
 
+## Weather avatar + live condition scenes
+
+- The **dashboard weather avatar now shows the current condition** as the live
+  animated scene (it previously displayed a generic weather icon regardless of
+  the forecast). Falls back to the generic icon only when no weather data is
+  available. `components-weather.css` (scene keyframes) now loads on the
+  dashboard.
+- **Every condition is animated** in `includes/weather_anim.php`: sun with
+  rotating ray spokes, pulsing core and breathing halo; rain and showers with
+  visibly falling drops, staggered timing and ground splashes; drizzle; snow
+  flurries (WMO 71–77, 85–86 — highland frost days); overcast clouds that
+  drift; fog bands that slide; thunder with lightning flash + bolt flicker;
+  wind streaks; night moon + twinkling stars. Reduced-motion users get the
+  static scenes.
+- `tests/weather_avatar_anim.test.cjs` pins the avatar wiring and the motion
+  set (4 tests).
+
+## Log-page & auth-screen rescue (field bugfix pass)
+
+Fixes for the field-reported defects on the log screens and the auth screens:
+
+- **Dock layering**: the bottom dock (and FABs) hide while a quick-log drawer is
+  open, so the sticky save button is never trapped under the nav and the dock
+  can't steal taps; the More/Log bottom sheet gets a guaranteed overlay
+  (`log-sheets.css`).
+- **Activity chips first**: the log forms lead with a labeled chip group
+  ("Activity type *" / "Common items *" / "Quick actions *"), tap-to-fill with a
+  visible selected state (`is-picked` + `aria-pressed`), above the fields they
+  fill — no longer buried under the optional note field.
+- **Icons never render empty**: drawer badges ship inline-SVG fallbacks inside
+  their `data-lucide` elements (calendar-days, wallet, package, search, egg,
+  target, clipboard-list, shield-check); the AI chat "Ask me anything" chip gets
+  its missing `sparkles` path.
+- **Receipts readable outdoors**: darker text + defined border; drawer forms use
+  one even grid gap so padding no longer pushes the save button off-screen.
+- **AI chatbot scrolling** is stream-local again (no page-jumping
+  `scrollIntoView` behind the drawer).
+- **Sign-in page**: the claim card stacks vertically with a full-width CTA (no
+  more squeezed 1-word wraps), the header can never be clipped (safe flex
+  centering + `100dvh` + safe-area padding), uniform input borders/focus, white
+  text on the primary button.
+- **Claim page**: "Verify my details" is full-width, the warning text breathes,
+  "Back to sign in" is an unboxed high-contrast link, browser autofill stays
+  readable in dark mode (forced dark inset + white text fill), and no light gap
+  below the card.
+
+`tests/log_page_rescue.test.cjs` pins all of it (7 tests).
+
 ## Welcome tour trailer + sign-in modernization
 
 - `vayuma/assets/media/welcome/welcome_trailer.mp4` (≈1:52, ~2 MB) — the narrated

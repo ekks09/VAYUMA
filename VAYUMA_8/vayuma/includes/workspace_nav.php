@@ -41,7 +41,7 @@ function vayuma_workspace_nav(string $role): array
             return [
                 'primary' => [
                     'Overview' => ['farmer_dashboard.php', 'home'],
-                    'Enterprises' => ['crops_enterprises.php', 'crops'],
+                    'Crops & Livestock' => ['crops_enterprises.php', 'crops'],
                     'Market' => ['market_connect.php', 'marketplace'],
                     'Community' => ['farmer_community.php', 'globe'],
                 ],

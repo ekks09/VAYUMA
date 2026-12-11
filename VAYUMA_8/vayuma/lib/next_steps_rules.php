@@ -166,6 +166,59 @@ function ns_rule_farmer(array $s, int $weatherViews, int $calendarViews, string 
         ];
     }
 
+    // Setup chain: one consistent direction — farm details, then location,
+    // then crops & livestock, then planting dates. Each step states its
+    // relevance so the farmer sees what the data unlocks.
+    $nFarms = $n('farms');
+    $nPlaces = $n('places');
+    $nCrops = $n('crops');
+    $nUndated = $n('undated');
+    if ($nFarms !== null && $nFarms === 0) {
+        $steps[] = [
+            'key' => 'setup_farms', 'rank' => 10, 'tone' => 'action', 'urgent' => false,
+            'title' => $lang === 'sw' ? 'Sajili shamba lako la kwanza' : 'Register your first farm',
+            'detail' => $lang === 'sw'
+                ? 'Shamba ndilo msingi wa kila kitu: hali ya hewa, kazi na bei zote hufungia kwenye shamba lako.'
+                : 'Everything else keys off your farms: weather, tasks, prices and reports all attach here.',
+            'cta' => $lang === 'sw' ? 'Anza' : 'Start',
+            'url' => 'farm_setup.php?step=identity&intent=new',
+        ];
+    }
+    if ($nFarms === null || $nFarms > 0) {
+        if ($nPlaces !== null && $nPlaces === 0) {
+            $steps[] = [
+                'key' => 'setup_location', 'rank' => 20, 'tone' => 'action', 'urgent' => false,
+                'title' => $lang === 'sw' ? 'Weka mahali shamba lipo' : 'Pin your farm location',
+                'detail' => $lang === 'sw'
+                    ? 'GPS au wadi hufungua hali ya hewa sahihi, dira ya dawa na tahadhari za wadudu.'
+                    : 'GPS or ward unlocks ward-accurate weather, spray windows and pest alerts.',
+                'cta' => $lang === 'sw' ? 'Weka eneo' : 'Set location',
+                'url' => 'farm_setup.php?step=location',
+            ];
+        }
+        if ($nCrops !== null && $nCrops === 0) {
+            $steps[] = [
+                'key' => 'setup_crops', 'rank' => 30, 'tone' => 'action', 'urgent' => false,
+                'title' => $lang === 'sw' ? 'Ongeza unacholima au kufuga' : 'Add what you grow or keep',
+                'detail' => $lang === 'sw'
+                    ? 'Mazao na mifugo hufungua ulinganishaji wa wanunuzi, ratiba za msimu na ripoti za mavuno.'
+                    : 'Crops and livestock unlock buyer matching, seasonal playbooks and your season report.',
+                'cta' => $lang === 'sw' ? 'Ongeza' : 'Add now',
+                'url' => 'crops_enterprises.php',
+            ];
+        } elseif ($nUndated !== null && $nUndated > 0) {
+            $steps[] = [
+                'key' => 'setup_planting', 'rank' => 32, 'tone' => 'action', 'urgent' => false,
+                'title' => $lang === 'sw' ? 'Weka tarehe za kupanda' : 'Set planting dates',
+                'detail' => $lang === 'sw'
+                    ? 'Tarehe za kupanda hupanga ushauri wote: muda wa kupalilia, mbolea na mavuno.'
+                    : 'Planting dates time every advisory: weeding windows, fertilizer and harvest outlook.',
+                'cta' => $lang === 'sw' ? 'Kamilisha' : 'Complete',
+                'url' => 'farm_setup.php?step=baseline',
+            ];
+        }
+    }
+
     // Underutilized high-value feature discovery.
     if ($weatherViews >= 3 && (($n('tasks') ?? 0) === 0)) {
         $steps[] = [

@@ -29,6 +29,13 @@ $back = static function (int $farmId, string $query = '') {
     header('Location: ../crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId . ($query !== '' ? '&' . $query : '') : ($query !== '' ? '?' . $query : '')));
     exit;
 };
+/* Success path for record saves: land the farmer on the dashboard with a
+   clear "saved" state; errors keep their form context via $back(). */
+$done = static function (int $farmId) {
+    $_SESSION['fd_save_flash'] = ['ok', (string)($_SESSION['crops_flash'] ?? 'Saved to your farm records.')];
+    header('Location: ../farmer_dashboard.php');
+    exit;
+};
 
 try {
     $farm = vayuma_owned_farm($conn, $farmId, $userId);
@@ -155,7 +162,7 @@ try {
         } catch (Throwable $scheduleError) {
             error_log('VAYUMA schedule generation skipped.');
         }
-        $back($farmId);
+        $done($farmId);
     }
 
     if ($action === 'anchor') {
@@ -209,7 +216,7 @@ try {
         } catch (Throwable $scheduleError) {
             error_log('VAYUMA schedule recalculation skipped.');
         }
-        $back($farmId);
+        $done($farmId);
     }
 
     if ($action === 'remove') {
@@ -366,7 +373,7 @@ try {
             error_log('VAYUMA dashboard sync skipped.');
         }
         $_SESSION['crops_flash'] = $crop['crop_name'] . ' season details saved.';
-        $back($farmId);
+        $done($farmId);
     }
 
     $back($farmId);

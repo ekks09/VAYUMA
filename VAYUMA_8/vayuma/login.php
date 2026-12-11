@@ -19,7 +19,8 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 
 ?>
 
-<!DOCTYPE html>
+<!DOCTYPE<?php require_once __DIR__ . '/includes/svg_glyphs.php'; ?>
+ html>
 <html lang="<?= vayuma_html_lang() ?>">
 
 <head>
@@ -44,7 +45,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 <link rel="stylesheet" href="assets/css/style.css?v=login-2">
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
     <link rel="stylesheet" href="assets/css/signin.css?v=1">
-    <link rel="stylesheet" href="assets/css/auth-premium.css?v=1">
+    <link rel="stylesheet" href="assets/css/auth-premium.css?v=2">
 
 </head>
 
@@ -176,7 +177,7 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                     </a>
                 </div>
                 <div class="login-trust">
-                    🔒 <?= htmlspecialchars(t('secure_account'), ENT_QUOTES, 'UTF-8') ?>
+                    <?= vayuma_svg_glyph('lock') ?> <?= htmlspecialchars(t('secure_account'), ENT_QUOTES, 'UTF-8') ?>
                 </div>
             </section>
         </div>
@@ -213,8 +214,13 @@ function togglePassword() {
 document.addEventListener('DOMContentLoaded', function () {
     var card = document.querySelector('.login-card');
     var id = document.getElementById('loginIdentifier');
-    if (card && card.scrollIntoView) {
-        card.scrollIntoView({ block: 'center', behavior: 'auto' });
+    if (card) {
+        // Never centre-scroll: it clips the welcome header on short screens.
+        // Only scroll when the card starts below the fold.
+        var top = card.getBoundingClientRect().top;
+        if (top > window.innerHeight * 0.85) {
+            window.scrollTo({ top: Math.max(0, window.scrollY + top - 12), behavior: 'auto' });
+        }
     }
     if (id && !id.value) {
         try { id.focus({ preventScroll: true }); } catch (e) { id.focus(); }

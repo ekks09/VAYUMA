@@ -902,6 +902,42 @@ function vayuma_td_icon(string $name, int $size = 20): string
 
 /* -------------------------------------------------------------- render */
 
+/** Condition key from any producer ('partly', 'showers', 'thunder' and more) -> WMO code.
+ *  The live services emit 'partly' / 'showers' while older icon maps keyed
+ *  'partly_cloudy' / 'drizzle', which made real conditions fall through to a
+ *  blank "unknown" cloud. One bridge, every spelling. */
+function vayuma_td_condition_to_wmo(string $cond): int
+{
+    static $map = [
+        'clear' => 0, 'sunny' => 0,
+        'partly' => 2, 'partly_cloudy' => 2,
+        'cloudy' => 3, 'overcast' => 3,
+        'fog' => 45, 'mist' => 45,
+        'drizzle' => 55,
+        'showers' => 63,
+        'rain' => 63, 'light_rain' => 61,
+        'heavy_rain' => 65,
+        'thunder' => 95, 'thunderstorm' => 95,
+        'snow' => 73,
+    ];
+    $key = strtolower(str_replace(['-', ' '], '_', trim($cond)));
+    return $map[$key] ?? 3;
+}
+
+/** Live animated scene for a condition key; static icons for unknown/seasonal. */
+function vayuma_td_wx_scene(string $cond, int $size = 28): string
+{
+    $key = strtolower(trim($cond));
+    if ($key === '' || $key === 'unknown' || $key === 'seasonal') {
+        return vayuma_td_icon($key === 'seasonal' ? 'seasonal' : 'unknown', $size);
+    }
+    if (!function_exists('vayuma_wx_dimensional_glyph')) {
+        require_once __DIR__ . '/../includes/weather_anim.php';
+    }
+    $svg = vayuma_wx_dimensional_glyph(vayuma_td_condition_to_wmo($key), true);
+    return preg_replace('/width="28" height="28"/', 'width="' . $size . '" height="' . $size . '"', $svg, 1);
+}
+
 /** "HH:MM" from "YYYY-MM-DD HH:MM:SS" / ISO; '' otherwise. */
 function vayuma_td_hm(?string $value): string
 {
@@ -1008,7 +1044,7 @@ function vayuma_td_render_weather(array $state): string
 
     $html .= '<details class="td-wx__card" data-td-forecast><summary class="td-now">'
         . '<span class="td-now__hero">'
-        . '<span class="td-now__icon">' . vayuma_td_icon($cond, 40) . '</span>'
+        . '<span class="td-now__icon">' . vayuma_td_wx_scene($cond, 40) . '</span>'
         . '<span class="td-now__temp tnum">' . ($temp !== null ? ($estimate ? '<span class="td-approx" title="' . vayuma_td_h(vayuma_td_tr('td_wx_estimate', $lang)) . '">~</span>' : '') . vayuma_td_h($num($temp)) . '<span class="td-deg">°C</span>' : '—') . '</span>'
         . '<span class="td-now__main">'
         . '<strong class="td-now__cond">' . vayuma_td_h(vayuma_aip_tr('aip_cond_' . $cond, $lang)) . ($d0 ? ' <span class="td-now__inline-range tnum">· ' . vayuma_td_h($rangeStat) . '</span>' : '') . '</strong>'
@@ -1033,7 +1069,7 @@ function vayuma_td_render_weather(array $state): string
         $label = (string)$day['date'] === $today ? vayuma_td_tr('td_today', $lang) : vayuma_td_date_label((string)$day['date'], $lang);
         $html .= '<li><details class="td-fc__day"><summary class="td-fc__row tnum">'
             . '<span class="td-fc__date">' . vayuma_td_h($label) . '</span>'
-            . '<span class="td-fc__cond">' . vayuma_td_icon((string)$day['condition'], 22) . '<span>' . vayuma_td_h(vayuma_aip_tr('aip_cond_' . $day['condition'], $lang)) . '</span></span>'
+            . '<span class="td-fc__cond">' . vayuma_td_wx_scene((string)$day['condition'], 22) . '<span>' . vayuma_td_h(vayuma_aip_tr('aip_cond_' . $day['condition'], $lang)) . '</span></span>'
             . '<span class="td-fc__t"><b>' . vayuma_td_h($num($day['t_max'])) . '°</b> ' . vayuma_td_h($num($day['t_min'])) . '°</span>'
             . '<span class="td-fc__rain">' . vayuma_td_icon('drop', 13) . vayuma_td_h($num($day['rain_prob'])) . '% <small>' . vayuma_td_h($num($day['rain_mm'], 1)) . ' mm</small></span>'
             . '<span class="td-fc__wind">' . vayuma_td_icon('wind', 13) . vayuma_td_h($num($day['wind_max'])) . ' <small>km/h</small></span>'
@@ -1052,7 +1088,7 @@ function vayuma_td_render_weather(array $state): string
         foreach (array_slice($hours, 0, 8) as $h) {
             $windy = ($h['wind_kmh'] ?? null) !== null && (float)$h['wind_kmh'] > $thr['wind'];
             $html .= '<li class="td-hour' . ($windy ? ' is-windy' : '') . '"><span class="td-hour__t">' . vayuma_td_h(substr((string)$h['time'], 11, 5)) . '</span>'
-                . vayuma_td_icon((string)$h['condition'], 20)
+                . vayuma_td_wx_scene((string)$h['condition'], 20)
                 . '<span class="td-hour__temp">' . vayuma_td_h($num($h['temp_c'])) . '°</span>'
                 . '<span class="td-hour__rain">' . vayuma_td_h($num($h['rain_prob'])) . '%</span>'
                 . '<span class="td-hour__wind">' . vayuma_td_h($num($h['wind_kmh'])) . '<small> km/h</small></span></li>';
@@ -1405,6 +1441,10 @@ function vayuma_td_render_hub(array $s, array $options = []): string
         'todayOpen' => max(0, (int)($options['today_open'] ?? 0)),
         'humidity' => $s['weather']['wx']['current']['humidity_pct'] ?? null,
     ];
+    $boot['wxScenes'] = [];
+    foreach (['clear', 'partly', 'partly_cloudy', 'cloudy', 'fog', 'drizzle', 'showers', 'rain', 'heavy_rain', 'thunder', 'unknown', 'seasonal'] as $wxKey) {
+        $boot['wxScenes'][$wxKey] = vayuma_td_wx_scene($wxKey, 26);
+    }
     $previewTodayOpen = (int)$boot['todayOpen'];
     $previewHumidity = is_numeric($boot['humidity']) ? (float)$boot['humidity'] : null;
 

@@ -92,7 +92,7 @@ $translations = [
   'ai_guidance'=>'Ask about your selected data and VAYUMA TRIX tools.',
   'market_connect'=>'Market Connect', 'market_desc'=>'Connect produce with verified buyers.',
   'welcome_intro'=>'Connecting Agriculture. Empowering Every Harvest. Bringing people and opportunity into one smart ecosystem.',
-  'welcome_title'=>'The Future of Smart Agriculture Begins Here.',
+  'welcome_title'=>'Everything farming needs, in one place.',
   'ecosystem_intro'=>'VAYUMA TRIX AGRITECH INNOVATIONS KENYA brings farmers, buyers, consumers, transport providers, researchers, extension officers, cooperatives, and financial partners together in one integrated smart agricultural ecosystem.',
 /* Next steps / immersive guidance (EN) */
 'ns_title' => 'Your next step',

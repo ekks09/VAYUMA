@@ -46,7 +46,7 @@ if (!in_array($action, ['toggle', 'add', 'remove', 'ai_refresh', 'render'], true
 }
 
 /** Render the widget for a farm after a change. */
-function vayuma_plan_html(mysqli $conn, int $userId, int $farmId): string
+function vayuma_plan_html($conn, int $userId, int $farmId): string
 {
     $state = vayuma_daily_plan_ensure($conn, $userId, $farmId);
     if (!$state['ok']) return '';

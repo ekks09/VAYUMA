@@ -59,6 +59,27 @@ if ($prefillCropId > 0) {
         $prefillProduceName = '';
     }
 }
+/* ?crop=<name> (dashboard crop tile "Sell"): match the name against this
+   farmer's own crop records. The name is a lookup key only — the value shown
+   in the form still comes from the database, never straight from the URL. */
+if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'])) {
+    $prefillCropName = trim($_GET['crop']);
+    if ($prefillCropName !== '' && mb_strlen($prefillCropName) <= 100) {
+        try {
+            $prefillStmt = $conn->prepare('SELECT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? AND fc.crop_name = ? LIMIT 1');
+            if ($prefillStmt) {
+                $prefillUserId = (int)$_SESSION['user_id'];
+                $prefillStmt->bind_param('is', $prefillUserId, $prefillCropName);
+                if ($prefillStmt->execute()) {
+                    $prefillProduceName = mb_substr((string)($prefillStmt->get_result()->fetch_assoc()['crop_name'] ?? ''), 0, 100);
+                }
+                $prefillStmt->close();
+            }
+        } catch (Throwable $e) {
+            $prefillProduceName = '';
+        }
+    }
+}
 ?>
 
 <!DOCTYPE html>

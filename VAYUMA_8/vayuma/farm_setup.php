@@ -312,7 +312,7 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title">Farm details</h1>
         <p class="fs-lead">Tell VAYUMA about this farm. You can register more farms later.</p>
-        <form method="POST" action="auth/save_farm_step.php" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" novalidate>
             <?= vayuma_csrf_field() ?>
             <input type="hidden" name="step" value="identity">
             <?php if (isset($_GET['intent']) && $_GET['intent'] === 'new'): ?><input type="hidden" name="intent" value="new_farm"><?php endif; ?>
@@ -358,7 +358,7 @@ $todayIso = date('Y-m-d');
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php">Back</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and continue <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…">Save and continue <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>
         </form>
     </section>
@@ -367,7 +367,7 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title"><?= $h(t('fs_loc_title')) ?></h1>
         <p class="fs-lead"><?= $h(t('fs_loc_lead')) ?></p>
-        <form method="POST" action="auth/save_farm_step.php" id="locationForm" class="<?= $hasSavedGps ? 'is-gps' : '' ?>" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" id="locationForm" class="<?= $hasSavedGps ? 'is-gps' : '' ?>" novalidate>
             <?= vayuma_csrf_field() ?>
             <input type="hidden" name="step" value="location">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
@@ -471,7 +471,7 @@ $todayIso = date('Y-m-d');
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=identity&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_back')) ?></a>
-                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" name="save_location_only" value="1">Save location</button>
+                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" data-busy-label="Saving location…" name="save_location_only" value="1">Save location</button>
             </div>
         </form>
     </section>
@@ -489,7 +489,7 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title"><?= $h(t('fs_base_title')) ?></h1>
         <p class="fs-lead"><?= $h(t('fs_base_lead')) ?></p>
-        <form method="POST" action="auth/save_farm_step.php" id="baselineForm" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" id="baselineForm" novalidate>
             <?= vayuma_csrf_field() ?>
             <input type="hidden" name="step" value="baseline">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
@@ -617,7 +617,7 @@ $todayIso = date('Y-m-d');
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=location&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_back')) ?></a>
-                <button type="submit" class="fs-btn fs-btn--primary"><?= $h(t('fs_save_review')) ?> <?= $arrowSvg ?></button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…"><?= $h(t('fs_save_review')) ?> <?= $arrowSvg ?></button>
             </div>
         </form>
     </section>
@@ -666,13 +666,13 @@ $todayIso = date('Y-m-d');
             </div>
         </div>
 
-        <form method="POST" action="auth/save_farm_step.php">
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step">
             <?= vayuma_csrf_field() ?>
             <input type="hidden" name="step" value="review">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php">Back to overview</a>
-                <button type="submit" class="fs-btn fs-btn--primary">Save and complete setup</button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…">Save and complete setup</button>
             </div>
         </form>
     </section>

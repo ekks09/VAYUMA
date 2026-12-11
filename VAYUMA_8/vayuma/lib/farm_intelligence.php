@@ -84,7 +84,7 @@ function vayuma_intel_today(): string
 }
 
 /** True once all six intelligence tables exist (one cached query per request). */
-function vayuma_intel_tables_ready(?mysqli $conn): bool
+function vayuma_intel_tables_ready($conn): bool
 {
     static $ready = null;
     if ($ready !== null) return $ready;
@@ -106,7 +106,7 @@ function vayuma_intel_tables_ready(?mysqli $conn): bool
 }
 
 /** Farmer profile row or experience defaults (never fatal). */
-function vayuma_intel_profile(mysqli $conn, int $userId): array
+function vayuma_intel_profile($conn, int $userId): array
 {
     $defaults = ['experience_level' => 'beginner', 'preferred_language' => 'en',
         'show_explore_nudges' => 1, 'show_update_strip' => 1, 'ai_context_sharing' => 1];
@@ -134,7 +134,7 @@ function vayuma_intel_profile(mysqli $conn, int $userId): array
 }
 
 /** Persist the farmer's experience level (creates the profile row). */
-function vayuma_intel_set_experience(mysqli $conn, int $userId, string $level): bool
+function vayuma_intel_set_experience($conn, int $userId, string $level): bool
 {
     if (!in_array($level, ['beginner', 'intermediate', 'experienced'], true)) return false;
     if (!vayuma_intel_tables_ready($conn)) return false;
@@ -151,7 +151,7 @@ function vayuma_intel_set_experience(mysqli $conn, int $userId, string $level): 
 }
 
 /** Stored stage rows for a farm: enterprise_id => row (or [] without tables). */
-function vayuma_intel_stage_rows(mysqli $conn, int $farmId): array
+function vayuma_intel_stage_rows($conn, int $farmId): array
 {
     if (!vayuma_intel_tables_ready($conn) || $farmId < 1) return [];
     try {
@@ -196,7 +196,7 @@ function vayuma_intel_stage_bucket(array $crop, string $today, array $stageRows 
  * render): live → cached → seasonal normals → none. Returns normalised
  * numerics (null when unknown) plus source + human label.
  */
-function vayuma_intel_weather_day(mysqli $conn, array $farm, string $date): array
+function vayuma_intel_weather_day($conn, array $farm, string $date): array
 {
     $empty = ['source' => 'none', 'measured' => false, 'rain_prob' => null, 'rain_mm' => null,
         'tmax' => null, 'tmin' => null, 'wind' => null, 'humidity' => null];
@@ -304,7 +304,7 @@ function vayuma_intel_rule_intent(array $rule): ?string
 }
 
 /** Today's daily-plan item keys for cross-list dedup (empty when unavailable). */
-function vayuma_intel_plan_keys(mysqli $conn, int $userId, int $farmId, string $date): array
+function vayuma_intel_plan_keys($conn, int $userId, int $farmId, string $date): array
 {
     try {
         $stmt = $conn->prepare('SELECT item_key FROM farm_daily_plan_items WHERE user_id=? AND farm_id=? AND plan_date=? AND removed_at IS NULL LIMIT 60');
@@ -429,7 +429,7 @@ function vayuma_intel_gate_note(array $gates, array $wx, string $lang): ?string
 }
 
 /** Seeded rule catalog map: rule_code => id (empty when unseeded). */
-function vayuma_intel_rule_id_map(mysqli $conn): array
+function vayuma_intel_rule_id_map($conn): array
 {
     static $map = null;
     if ($map !== null) return $map;
@@ -448,7 +448,7 @@ function vayuma_intel_rule_id_map(mysqli $conn): array
 }
 
 /** Best-effort engagement audit row. */
-function vayuma_intel_feedback(mysqli $conn, int $userId, ?int $farmId, string $event, ?int $todoId = null, ?int $nudgeId = null, ?array $meta = null): void
+function vayuma_intel_feedback($conn, int $userId, ?int $farmId, string $event, ?int $todoId = null, ?int $nudgeId = null, ?array $meta = null): void
 {
     $allowed = ['todo_completed', 'todo_reopened', 'todo_snoozed', 'nudge_clicked', 'nudge_dismissed', 'ai_task_asked'];
     if (!in_array($event, $allowed, true)) return;
@@ -470,7 +470,7 @@ function vayuma_intel_feedback(mysqli $conn, int $userId, ?int $farmId, string $
  * ['ok'=>bool,'todos'=>array,'persisted'=>bool]. Without tables the build is
  * returned read-only (id null) so guidance still renders.
  */
-function vayuma_intel_ensure_todos(mysqli $conn, int $userId, int $farmId, array $options = []): array
+function vayuma_intel_ensure_todos($conn, int $userId, int $farmId, array $options = []): array
 {
     $empty = ['ok' => false, 'todos' => [], 'persisted' => false];
     $date = (string)($options['date'] ?? vayuma_intel_today());
@@ -565,7 +565,7 @@ function vayuma_intel_ensure_todos(mysqli $conn, int $userId, int $farmId, array
 }
 
 /** Today's stored todos, re-localised to the request language. */
-function vayuma_intel_read_todos(mysqli $conn, int $userId, string $date, ?string $lang = null): array
+function vayuma_intel_read_todos($conn, int $userId, string $date, ?string $lang = null): array
 {
     $lang = vayuma_intel_lang($lang);
     try {
@@ -612,7 +612,7 @@ function vayuma_intel_localise_todo(array $row, string $lang): array
 }
 
 /** Upsert per-enterprise stage rows from derived buckets. */
-function vayuma_intel_sync_stage_states(mysqli $conn, int $farmId, array $crops, string $date): void
+function vayuma_intel_sync_stage_states($conn, int $farmId, array $crops, string $date): void
 {
     if (!vayuma_intel_tables_ready($conn)) return;
     try {
@@ -644,7 +644,7 @@ function vayuma_intel_sync_stage_states(mysqli $conn, int $farmId, array $crops,
  * Set a todo's status (ownership enforced). Snooze always lands tomorrow.
  * Returns ['ok'=>bool,'code'=>int,'farm_id'=>int].
  */
-function vayuma_intel_set_todo_status(mysqli $conn, int $userId, int $todoId, string $status, ?string $lang = null): array
+function vayuma_intel_set_todo_status($conn, int $userId, int $todoId, string $status, ?string $lang = null): array
 {
     $lang = vayuma_intel_lang($lang);
     if (!in_array($status, ['pending', 'completed', 'snoozed'], true)) {
@@ -689,7 +689,7 @@ function vayuma_intel_set_todo_status(mysqli $conn, int $userId, int $todoId, st
 /* ------------------------------------------------------ nudge building */
 
 /** Count helper that returns null (unknown) instead of throwing. */
-function vayuma_intel_count(mysqli $conn, string $sql, string $types = '', ...$params): ?int
+function vayuma_intel_count($conn, string $sql, string $types = '', ...$params): ?int
 {
     try {
         $stmt = $conn->prepare($sql);
@@ -712,7 +712,7 @@ function vayuma_intel_count(mysqli $conn, string $sql, string $types = '', ...$p
  * Build today's check-out + explore nudges from real state. Returns
  * ['check_out' => [...], 'explore' => [...]] (unp persisted).
  */
-function vayuma_intel_build_nudges(mysqli $conn, int $userId, array $farm, array $crops, array $wx, string $date, array $profile, ?string $lang = null): array
+function vayuma_intel_build_nudges($conn, int $userId, array $farm, array $crops, array $wx, string $date, array $profile, ?string $lang = null): array
 {
     $lang = vayuma_intel_lang($lang);
     $farmId = (int)$farm['id'];
@@ -865,7 +865,7 @@ function vayuma_intel_build_nudges(mysqli $conn, int $userId, array $farm, array
  * Ensure today's nudges exist and are current. Returns
  * ['ok'=>bool,'check_out'=>array,'explore'=>array,'persisted'=>bool].
  */
-function vayuma_intel_ensure_nudges(mysqli $conn, int $userId, int $farmId, array $options = []): array
+function vayuma_intel_ensure_nudges($conn, int $userId, int $farmId, array $options = []): array
 {
     $empty = ['ok' => false, 'check_out' => [], 'explore' => [], 'persisted' => false];
     $date = (string)($options['date'] ?? vayuma_intel_today());
@@ -949,7 +949,7 @@ function vayuma_intel_ensure_nudges(mysqli $conn, int $userId, int $farmId, arra
 }
 
 /** Dismiss (or record a click on) one owned nudge. */
-function vayuma_intel_nudge_act(mysqli $conn, int $userId, int $nudgeId, string $action, ?string $lang = null): array
+function vayuma_intel_nudge_act($conn, int $userId, int $nudgeId, string $action, ?string $lang = null): array
 {
     $lang = vayuma_intel_lang($lang);
     if (!in_array($action, ['dismiss', 'click'], true)) {

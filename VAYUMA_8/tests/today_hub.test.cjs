@@ -40,7 +40,7 @@ test('no forced GPS: geolocation only behind the opt-in button', () => {
 test('dashboard uses the compact cached weather bar instead of the old Today hub', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.indexOf('WeatherService.php') < dash.indexOf('class="fd-zone-wx'));
-  assert.ok(dash.indexOf('class="fd-zone-wx') < dash.indexOf('class="fd-zone-cash'));
+  assert.ok(dash.indexOf('class="fd-zone-cash') < dash.indexOf('class="fd-zone-wx'), 'money block leads the zones');
   assert.match(dash, /vayuma_livewx_from_service_bundle\(\$weatherBundle\)/);
   assert.doesNotMatch(dash, /vayuma_td_render_hub\(/, 'the crowded Today hub is not duplicated on Overview');
   assert.doesNotMatch(dash, /m-weather--v2|Rain outlook, next three days|Use farm weather instead|Weather for planning/);
@@ -88,7 +88,11 @@ test('glassmorphic day widget: frosted cards, pills and day preview', () => {
   assert.match(js, /openCalendar\(b\.getAttribute\('data-td-open-cal'\)\)/, 'Calendar button still opens the drawer');
   const dash = read('farmer_dashboard.php');
   assert.match(dash, /\$fdTl\['overdue'\]/, 'Focus prioritizes overdue farm tasks');
-  assert.match(dash, /fd-zone-week/, 'Focus keeps the compact day strip');
+  // DESIGN (2026-12-11): the month calendar replaced the Focus week strip —
+  // four_zone_dashboard.test.cjs pins "monthly calendar replaces the week
+  // strip" together with the month cells/grid contract. This stale pin is
+  // updated to the month calendar (the stripped fd-zone-week class is retired).
+  assert.match(dash, /fd-calendar__grid/, 'Focus keeps the month calendar');
 });
 
 test('day preview dictionary has full EN/SW parity and honest spray copy', () => {

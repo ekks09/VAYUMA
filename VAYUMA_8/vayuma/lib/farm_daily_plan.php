@@ -90,7 +90,7 @@ function vayuma_dp_ai_available(): bool
 }
 
 /** Agronomic consent recorded in onboarding (gates AI use of farm data). */
-function vayuma_dp_has_consent(mysqli $conn, int $userId): bool
+function vayuma_dp_has_consent($conn, int $userId): bool
 {
     try {
         $stmt = $conn->prepare('SELECT agronomic_consent_at FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
@@ -106,7 +106,7 @@ function vayuma_dp_has_consent(mysqli $conn, int $userId): bool
 }
 
 /** The owned farm row (or null). */
-function vayuma_dp_owned_farm(mysqli $conn, int $userId, int $farmId): ?array
+function vayuma_dp_owned_farm($conn, int $userId, int $farmId): ?array
 {
     if ($farmId < 1) return null;
     foreach (vayuma_farmer_farms($conn, $userId) ?? [] as $farm) {
@@ -121,7 +121,7 @@ function vayuma_dp_owned_farm(mysqli $conn, int $userId, int $farmId): ?array
  * Build today's system items. Pure apart from reads; returns a list of
  * ['key','source','msg_key','msg_args'(array),'title','detail','activity_id','sort'].
  */
-function vayuma_dp_build_items(mysqli $conn, int $userId, array $farm, array $crops, array $weather, string $date): array
+function vayuma_dp_build_items($conn, int $userId, array $farm, array $crops, array $weather, string $date): array
 {
     $farmId = (int)$farm['id'];
     $items = [];
@@ -275,7 +275,7 @@ function vayuma_dp_build_items(mysqli $conn, int $userId, array $farm, array $cr
 
 /* ------------------------------------------------------------ storage */
 
-function vayuma_dp_plan_row(mysqli $conn, int $farmId, string $date): ?array
+function vayuma_dp_plan_row($conn, int $farmId, string $date): ?array
 {
     $stmt = $conn->prepare('SELECT id, user_id, farm_id, plan_date, basis, lang, ai_refreshes, notified_at, generated_at FROM farm_daily_plans WHERE farm_id=? AND plan_date=? LIMIT 1');
     if (!$stmt) return null;
@@ -293,7 +293,7 @@ function vayuma_dp_plan_row(mysqli $conn, int $farmId, string $date): ?array
  *   lang    string register stored for later notifications (cron)
  * Returns ['ok'=>bool,'plan'=>?array,'items'=>array,'farm'=>?array].
  */
-function vayuma_daily_plan_ensure(mysqli $conn, int $userId, int $farmId, array $options = []): array
+function vayuma_daily_plan_ensure($conn, int $userId, int $farmId, array $options = []): array
 {
     $empty = ['ok' => false, 'plan' => null, 'items' => [], 'farm' => null];
     $date = (string)($options['date'] ?? date('Y-m-d'));
@@ -375,7 +375,7 @@ function vayuma_daily_plan_ensure(mysqli $conn, int $userId, int $farmId, array 
 }
 
 /** Items of one plan with the live calendar status of linked activities. */
-function vayuma_daily_plan_items(mysqli $conn, int $userId, int $planId): array
+function vayuma_daily_plan_items($conn, int $userId, int $planId): array
 {
     try {
         $stmt = $conn->prepare('SELECT i.id, i.item_key, i.source, i.msg_key, i.msg_args, i.title, i.detail, i.activity_id, i.sort_order, i.done_at, a.status AS activity_status, a.scheduled_date AS activity_date
@@ -397,7 +397,7 @@ function vayuma_daily_plan_items(mysqli $conn, int $userId, int $planId): array
 }
 
 /** One owned item (or null). */
-function vayuma_dp_item(mysqli $conn, int $userId, int $itemId): ?array
+function vayuma_dp_item($conn, int $userId, int $itemId): ?array
 {
     $stmt = $conn->prepare('SELECT i.*, a.status AS activity_status, a.completed_at AS activity_completed_at, a.farm_id AS activity_farm_id FROM farm_daily_plan_items i LEFT JOIN farm_calendar_activities a ON a.id=i.activity_id AND a.user_id=i.user_id WHERE i.id=? AND i.user_id=? AND i.removed_at IS NULL LIMIT 1');
     if (!$stmt) return null;
@@ -412,7 +412,7 @@ function vayuma_dp_item(mysqli $conn, int $userId, int $itemId): ?array
  * Tick / untick an item. Calendar-linked items complete or reopen the real
  * activity (reopen only within 24 h, like the calendar's undo).
  */
-function vayuma_daily_plan_toggle(mysqli $conn, int $userId, int $itemId, bool $done): array
+function vayuma_daily_plan_toggle($conn, int $userId, int $itemId, bool $done): array
 {
     $item = vayuma_dp_item($conn, $userId, $itemId);
     if (!$item) return ['ok' => false, 'code' => 404, 'error' => vayuma_dp_tr('plan_not_found')];
@@ -466,7 +466,7 @@ function vayuma_daily_plan_toggle(mysqli $conn, int $userId, int $itemId, bool $
 }
 
 /** Add the farmer's own agenda item to today's checklist. */
-function vayuma_daily_plan_add_own(mysqli $conn, int $userId, int $farmId, string $title): array
+function vayuma_daily_plan_add_own($conn, int $userId, int $farmId, string $title): array
 {
     $title = trim(preg_replace('/\s+/u', ' ', strip_tags($title)) ?? '');
     $length = mb_strlen($title);
@@ -494,7 +494,7 @@ function vayuma_daily_plan_add_own(mysqli $conn, int $userId, int $farmId, strin
 }
 
 /** Remove an item (calendar items live in the calendar and stay). */
-function vayuma_daily_plan_remove(mysqli $conn, int $userId, int $itemId): array
+function vayuma_daily_plan_remove($conn, int $userId, int $itemId): array
 {
     $item = vayuma_dp_item($conn, $userId, $itemId);
     if (!$item) return ['ok' => false, 'code' => 404, 'error' => vayuma_dp_tr('plan_not_found')];
@@ -515,7 +515,7 @@ function vayuma_daily_plan_remove(mysqli $conn, int $userId, int $itemId): array
  * verified knowledge records for the farm's crops. Coordinates and names of
  * people are never included.
  */
-function vayuma_dp_knowledge_pack(mysqli $conn, int $userId, int $farmId, array $farm, array $items): ?array
+function vayuma_dp_knowledge_pack($conn, int $userId, int $farmId, array $farm, array $items): ?array
 {
     require_once __DIR__ . '/ai_advisor.php';
     $context = vayuma_ai_farm_context($conn, $userId, $farmId, null);
@@ -576,7 +576,7 @@ function vayuma_dp_parse_ai(string $text): array
  * Ask VAYUMA TRIX AI for up to three extra, grounded tasks for today.
  * Returns ['ok'=>bool,'added'=>int,'message'=>string,'code'=>int].
  */
-function vayuma_daily_plan_ai_refresh(mysqli $conn, int $userId, int $farmId, ?string $lang = null): array
+function vayuma_daily_plan_ai_refresh($conn, int $userId, int $farmId, ?string $lang = null): array
 {
     $lang = vayuma_dp_lang($lang);
     if (!vayuma_dp_ai_available()) return ['ok' => false, 'code' => 503, 'added' => 0, 'message' => vayuma_dp_tr('plan_ai_off', $lang)];
@@ -671,7 +671,7 @@ function vayuma_daily_plan_ai_refresh(mysqli $conn, int $userId, int $farmId, ?s
  * when the farm_notifications ALTER has not been applied yet (same dedupe
  * key, so a later run never duplicates).
  */
-function vayuma_dp_notify(mysqli $conn, int $userId, int $farmId, string $type, string $legacyType, string $title, string $body, string $dedupe, array $options = []): bool
+function vayuma_dp_notify($conn, int $userId, int $farmId, string $type, string $legacyType, string $title, string $body, string $dedupe, array $options = []): bool
 {
     if (vayuma_notification_push($conn, $userId, $type, $title, $body, $dedupe, $farmId, null, null, $options)) return true;
     try {
@@ -701,7 +701,7 @@ function vayuma_dp_open_count(array $items): int
  * Farm setup finished: build today's checklist with a live forecast (this
  * also warms the weather cache for the dashboard) and tell the farmer.
  */
-function vayuma_daily_plan_setup_complete(mysqli $conn, int $userId, int $farmId, string $farmName): void
+function vayuma_daily_plan_setup_complete($conn, int $userId, int $farmId, string $farmName): void
 {
     $lang = vayuma_dp_lang();
     $result = vayuma_daily_plan_ensure($conn, $userId, $farmId, ['force' => true, 'network' => true, 'lang' => $lang]);
@@ -719,7 +719,7 @@ function vayuma_daily_plan_setup_complete(mysqli $conn, int $userId, int $farmId
 }
 
 /** "Today's checklist is ready" (once per farm per day). */
-function vayuma_daily_plan_notify_ready(mysqli $conn, int $userId, int $farmId, string $farmName, int $open, string $date, ?string $lang = null): bool
+function vayuma_daily_plan_notify_ready($conn, int $userId, int $farmId, string $farmName, int $open, string $date, ?string $lang = null): bool
 {
     $lang = vayuma_dp_lang($lang);
     $sent = vayuma_dp_notify($conn, $userId, $farmId, 'daily_checklist', 'schedule_change',

@@ -94,7 +94,7 @@ test('social community UI keeps presence private and reactions authorized', () =
   assert.ok(socialCss.includes('.vc-reaction {') && socialCss.includes('min-height: 44px;'), 'reaction controls meet the 44px touch contract');
   assert.ok(socialCss.includes('.vc-profile-dialog__close') && socialCss.includes('width: 44px; height: 44px;'), 'dialog close is touch-sized');
   assert.ok(socialCss.includes('.comm-card > summary.vy-card-title') && socialCss.includes('min-height: 44px; cursor: pointer;'), 'circle creation summary is touch-sized');
-  assert.ok(page.includes('community-social.css?v=2'), 'community skin cache version bumped');
+  assert.ok(page.includes('community-social.css?v=4'), 'community skin cache version bumped');
 });
 
 test('feed library: 9 categories, scoped query, setup gate, follow/comment/inquiry writes', () => {
@@ -139,9 +139,9 @@ test('dashboard keeps commerce and community directly accessible outside the fou
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes("'Marketplace' => 'market_connect.php'"), 'marketplace in sidebar');
   assert.ok(php.includes("'Local Pulse' => 'farmer_community.php'"), 'community in sidebar');
-  const zones = ['fd-zone-wx', 'fd-zone-cash', 'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
+  const zones = ['fd-zone-cash', 'fd-zone-wx', 'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
   assert.ok(zones.every((position, index) => position >= 0 && (index === 0 || position > zones[index - 1])),
-    'overview follows the four-zone order');
+    'overview follows the money-first zone order');
   assert.doesNotMatch(php, /vayuma_fd_render_pulse\(|vayuma_fh_render_community_preview\(/,
     'secondary feeds do not duplicate the main workflow');
 });

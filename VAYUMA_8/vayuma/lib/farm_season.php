@@ -25,7 +25,7 @@ function vayuma_season_units(): array
 }
 
 /** Add any missing season columns to farm_crops (idempotent, once per request). */
-function vayuma_season_ensure_crop_columns(mysqli $conn): void
+function vayuma_season_ensure_crop_columns($conn): void
 {
     static $done = false;
     if ($done) return;
@@ -112,7 +112,7 @@ function vayuma_season_validate_crop(array $in): array
     ];
 }
 
-function vayuma_harvest_ensure_tables(mysqli $conn): void
+function vayuma_harvest_ensure_tables($conn): void
 {
     try {
         $conn->query('CREATE TABLE IF NOT EXISTS farm_harvests (
@@ -143,7 +143,7 @@ function vayuma_harvest_ensure_tables(mysqli $conn): void
 }
 
 /** List harvest logs for a farmer, optionally filtered by farm. */
-function vayuma_harvest_list(mysqli $conn, int $userId, ?int $farmId = null): array
+function vayuma_harvest_list($conn, int $userId, ?int $farmId = null): array
 {
     vayuma_harvest_ensure_tables($conn);
     $rows = [];
@@ -175,7 +175,7 @@ function vayuma_harvest_list(mysqli $conn, int $userId, ?int $farmId = null): ar
 }
 
 /** Record one harvest. The farm is resolved server-side from the owned crop. */
-function vayuma_harvest_save(mysqli $conn, int $userId, array $data): array
+function vayuma_harvest_save($conn, int $userId, array $data): array
 {
     vayuma_harvest_ensure_tables($conn);
     $result = ['ok' => false, 'harvest_id' => null, 'error' => ''];
@@ -236,7 +236,7 @@ function vayuma_harvest_save(mysqli $conn, int $userId, array $data): array
 }
 
 /** Delete a harvest only if it belongs to the signed-in farmer. */
-function vayuma_harvest_delete(mysqli $conn, int $harvestId, int $userId): bool
+function vayuma_harvest_delete($conn, int $harvestId, int $userId): bool
 {
     vayuma_harvest_ensure_tables($conn);
     try {
@@ -261,7 +261,7 @@ function vayuma_harvest_delete(mysqli $conn, int $harvestId, int $userId): bool
 }
 
 /** Harvested totals per crop: [cropId => [unit => quantity]]. */
-function vayuma_harvest_totals(mysqli $conn, int $userId, int $farmId): array
+function vayuma_harvest_totals($conn, int $userId, int $farmId): array
 {
     vayuma_harvest_ensure_tables($conn);
     $out = [];

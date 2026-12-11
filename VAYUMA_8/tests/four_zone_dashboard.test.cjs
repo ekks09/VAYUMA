@@ -11,14 +11,14 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const dash = () => read('farmer_dashboard.php');
 const lang = () => read('includes/lang_dashboard.php');
 
-test('order: header -> weather bar -> cash grid -> focus -> crop progress', () => {
+test('order: header -> cash grid -> weather bar -> focus -> crop progress', () => {
   const php = dash();
   const header = php.indexOf('vy-workspace-bar');
   const wx = php.indexOf('fd-zone-wx');
   const cash = php.indexOf('fd-zone-cash');
   const focus = php.indexOf('fd-zone-focus');
   const crop = php.indexOf('fd-zone-crop');
-  assert.ok(header !== -1 && wx > header && cash > wx && focus > cash && crop > focus,
+  assert.ok(header !== -1 && cash > header && wx > cash && focus > wx && crop > focus,
     `zone order header=${header} wx=${wx} cash=${cash} focus=${focus} crop=${crop}`);
 });
 

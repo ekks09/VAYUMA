@@ -13,7 +13,7 @@
  *   vayuma_rating_save($conn, int $orderId, int $buyerId, int $sellerId, int $stars, string $comment) — bool
  */
 
-function vayuma_rating_ensure_tables(mysqli $conn): void {
+function vayuma_rating_ensure_tables($conn): void {
     try {
         $conn->query('CREATE TABLE IF NOT EXISTS ratings (
             id INT NOT NULL AUTO_INCREMENT,
@@ -34,7 +34,7 @@ function vayuma_rating_ensure_tables(mysqli $conn): void {
     }
 }
 
-function vayuma_rating_get_average(mysqli $conn, int $sellerId): array {
+function vayuma_rating_get_average($conn, int $sellerId): array {
     vayuma_rating_ensure_tables($conn);
     try {
         $stmt = $conn->prepare(
@@ -54,7 +54,7 @@ function vayuma_rating_get_average(mysqli $conn, int $sellerId): array {
     }
 }
 
-function vayuma_rating_has_rated(mysqli $conn, int $orderId, int $buyerId): bool {
+function vayuma_rating_has_rated($conn, int $orderId, int $buyerId): bool {
     vayuma_rating_ensure_tables($conn);
     try {
         $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM ratings WHERE order_id=? AND buyer_id=?');
@@ -69,7 +69,7 @@ function vayuma_rating_has_rated(mysqli $conn, int $orderId, int $buyerId): bool
     }
 }
 
-function vayuma_rating_save(mysqli $conn, int $orderId, int $buyerId, int $sellerId, int $stars, string $comment = ''): bool {
+function vayuma_rating_save($conn, int $orderId, int $buyerId, int $sellerId, int $stars, string $comment = ''): bool {
     vayuma_rating_ensure_tables($conn);
     if ($stars < 1 || $stars > 5) return false;
     try {

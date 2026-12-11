@@ -53,7 +53,7 @@ function vayuma_agro_today(): string
  * administrative_units ids, which do not correspond to the region-scoped keys
  * in config/kenya_counties.php. A bare id is only used to look the name up.
  */
-function vayuma_agro_county(?int $countyId, ?string $countyName = null, ?mysqli $conn = null): ?array
+function vayuma_agro_county(?int $countyId, ?string $countyName = null, $conn = null): ?array
 {
     require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
     $name = trim((string)$countyName);
@@ -178,7 +178,7 @@ function vayuma_agro_normals(string $region, string $today): ?array
  *   network (bool)  allow one upstream request (async endpoint only)
  *   budget  (int)   total seconds across all upstream calls (default 3)
  */
-function vayuma_agro_weather(mysqli $conn, array $farm, array $options = []): array
+function vayuma_agro_weather($conn, array $farm, array $options = []): array
 {
     $network = !empty($options['network']);
     $budget = max(1, (int)($options['budget'] ?? VAYUMA_AGRO_WEATHER_BUDGET_S));
@@ -340,7 +340,7 @@ function vayuma_agro_icon(string $key, int $size = 24): string
  * an active plan, trial, free plan or the 24-hour dashboard pass may use the
  * dashboard module. Returns null when allowed, or [httpCode, message].
  */
-function vayuma_agro_api_denied(mysqli $conn): ?array
+function vayuma_agro_api_denied($conn): ?array
 {
     if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) return [401, 'Please sign in again.'];
     if (($_SESSION['role'] ?? '') !== 'farmer') return [403, 'Farmer accounts only.'];

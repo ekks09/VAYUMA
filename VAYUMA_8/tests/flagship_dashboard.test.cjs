@@ -22,10 +22,10 @@ test('CSS tokens preserved; flagship layer adds rows, segments, tabular numerals
   assert.ok(balanced(css), 'brace balanced');
 });
 
-test('grouped nav IA: farmer dock is Overview/Enterprises/Market + grouped More', () => {
+test('grouped nav IA: farmer dock is Overview/Crops & Livestock/Market + grouped More', () => {
   const nav = read('includes/workspace_nav.php');
   const overview = nav.indexOf("'Overview' => ['farmer_dashboard.php'");
-  const enterprises = nav.indexOf("'Enterprises' => ['crops_enterprises.php'");
+  const enterprises = nav.indexOf("'Crops & Livestock' => ['crops_enterprises.php'");
   const market = nav.indexOf("'Market' => ['market_connect.php'");
   assert.ok(overview !== -1 && enterprises > overview && market > enterprises, 'dock order');
   for (const g of ["'Farm' =>", "'Market & Finance' =>", "'Community & Advisory' =>"]) assert.ok(nav.includes(g), g);
@@ -39,7 +39,7 @@ test('grouped nav IA: farmer dock is Overview/Enterprises/Market + grouped More'
 
 test('dashboard sidebar carries the flagship groups in EN/SW', () => {
   const php = read('farmer_dashboard.php');
-  for (const label of ["'Overview' => 'farmer_dashboard.php'", "'Enterprises' => 'crops_enterprises.php'",
+  for (const label of ["'Overview' => 'farmer_dashboard.php'", "'Crops & Livestock' => 'crops_enterprises.php'",
     "'Tasks & Spray' => 'calendar.php'", "'Marketplace' => 'market_connect.php'", "'Cashbook' => 'expenses.php'",
     "'Local Pulse' => 'farmer_community.php'", "'Gov Schemes' => 'schemes.php'"]) {
     assert.ok(php.includes(label), label);

@@ -26,14 +26,14 @@ require_once __DIR__ . '/../Repositories/WeatherRepository.php';
  */
 final class WeatherService
 {
-    private mysqli $conn;
+    private $conn;
     private WeatherRepository $repository;
     private WeatherProviderInterface $provider;
     private WeatherAdvisoryService $advisoryService;
     private int $ttlMinutes;
 
     public function __construct(
-        mysqli $conn,
+        $conn,
         ?WeatherRepository $repository = null,
         ?WeatherProviderInterface $provider = null,
         ?WeatherAdvisoryService $advisoryService = null,

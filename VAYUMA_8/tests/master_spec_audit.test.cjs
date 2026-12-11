@@ -72,7 +72,7 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   assert.ok(read('frontend/css/pwa-install.css').includes('.va-update-toast'), 'toast styles');
 });
 
-test('dock: Overview / Enterprises / +Log FAB / Market / Community / More', () => {
+test('dock: Overview / Crops & Livestock / +Log FAB / Market / Community / More', () => {
   const nav = read('includes/workspace_nav.php');
   assert.ok(nav.includes("'center' => ['+ Log', 'calendar.php#fc-add-h', 'activity']"), 'center def');
   assert.ok(nav.includes("'Community' => ['farmer_community.php', 'globe']"), 'community slot');

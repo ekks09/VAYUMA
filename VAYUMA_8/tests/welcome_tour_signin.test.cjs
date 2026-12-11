@@ -50,7 +50,8 @@ test('login.php opens scroll-focused on the inputs with a prominent claim CTA', 
   const l = read('login.php');
   assert.match(l, /assets\/css\/signin\.css/, 'polish stylesheet linked');
   assert.match(l, /id="loginIdentifier"[\s\S]{0,120}autofocus/, 'identifier autofocused');
-  assert.match(l, /scrollIntoView\(\{\s*block:\s*'center'/, 'opens scrolled onto the sign-in card');
+  assert.match(l, /window\.scrollTo\(\{/, 'scrolls only when the card is below the fold');
+  assert.doesNotMatch(l, /scrollIntoView\(\{\s*block:\s*'center'/, 'centre-scroll clips the header');
   // contract pins — byte-identical to the onboarding/entry-billing tests
   assert.match(l, /class="login-create-account__link"[^>]*href="claim_account\.php"/);
   assert.ok(l.includes('data-claim-source="loginIdentifier" href="claim_account.php"'));

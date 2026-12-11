@@ -223,7 +223,7 @@ function mpesa_query_is_final(array $query): bool
     return in_array($resultCode, [0, 1, 1001, 1019, 1032, 1037, 2001], true);
 }
 
-function mpesa_refresh_order_payment(mysqli $conn, int $paymentId): string
+function mpesa_refresh_order_payment($conn, int $paymentId): string
 {
     if (!vayuma_payment_processing_enabled()) throw new RuntimeException('Payment processing is unavailable.');
     $stmt = $conn->prepare('SELECT id, order_id, amount, status, checkout_request_id FROM payments WHERE id=? LIMIT 1');
@@ -298,7 +298,7 @@ function mpesa_refresh_order_payment(mysqli $conn, int $paymentId): string
     }
 }
 
-function mpesa_refresh_subscription_payment(mysqli $conn, int $paymentId): string
+function mpesa_refresh_subscription_payment($conn, int $paymentId): string
 {
     if (!vayuma_payment_processing_enabled()) throw new RuntimeException('Payment processing is unavailable.');
     require_once __DIR__ . '/lib/subscription_lib.php';

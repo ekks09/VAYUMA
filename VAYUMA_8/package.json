@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "@php-wasm/cli": "^3.1.68",
+    "@php-wasm/node": "^3.1.68"
+  }
+}

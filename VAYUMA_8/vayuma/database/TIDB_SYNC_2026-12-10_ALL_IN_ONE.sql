@@ -1653,3 +1653,228 @@ INSERT IGNORE INTO administrative_units (parent_id,unit_type,name,normalized_nam
 INSERT IGNORE INTO administrative_units (parent_id,unit_type,name,normalized_name,source_name) SELECT s.id,'ward',v.nm,v.nn,'IEBC 2012 electoral units' FROM administrative_units s JOIN administrative_units c ON c.id=s.parent_id AND c.parent_id IS NULL AND c.unit_type='county' AND c.normalized_name='nairobi' JOIN (SELECT 'Hospital' AS nm, 'hospital' AS nn UNION ALL SELECT 'Mabatini' AS nm, 'mabatini' AS nn UNION ALL SELECT 'Huruma' AS nm, 'huruma' AS nn UNION ALL SELECT 'Ngei' AS nm, 'ngei' AS nn UNION ALL SELECT 'Mlango Kubwa' AS nm, 'mlango kubwa' AS nn UNION ALL SELECT 'Kiamaiko' AS nm, 'kiamaiko' AS nn) v WHERE s.unit_type='sub_county' AND s.normalized_name='mathare';
 
 -- ===== END OF ALL-IN-ONE SCRIPT =====
+
+-- ==========================================================================
+-- 3. Password recovery (email reset links) - password_reset_tokens +
+--    password_reset_limits. Idempotent: safe to re-run. Nothing is dropped.
+--    (Was only in database/migrations/, so TiDB syncs never created it and
+--    the reset-link flow failed at token storage.)
+-- ==========================================================================
+
+-- Replace a legacy one-row-per-user shape (no used_at) if found.
+SET @legacy := (SELECT COUNT(*) FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'password_reset_tokens');
+SET @modern := (SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'password_reset_tokens' AND COLUMN_NAME = 'used_at');
+SET @s := IF(@legacy > 0 AND @modern = 0, 'DROP TABLE password_reset_tokens', 'SELECT 1');
+PREPARE vayuma_stmt FROM @s; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
+
+-- Single-use, hashed reset tokens (45-minute expiry, set by the app).
+-- Only sha256(token) is stored; the plain token only ever exists in the email.
+-- Requires users(id) INT.
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  email_snapshot VARCHAR(255) NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  request_ip VARCHAR(45) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_password_reset_token_hash (token_hash),
+  KEY idx_password_reset_user_active (user_id, used_at, expires_at),
+  KEY idx_password_reset_expires (expires_at),
+  CONSTRAINT fk_password_reset_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Request-rate limits for reset emails (per IP / per email). Stores only hashes.
+CREATE TABLE IF NOT EXISTS password_reset_limits (
+  scope VARCHAR(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  subject_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  window_started_at DATETIME NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (scope, subject_hash),
+  KEY idx_reset_limit_window (window_started_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==========================================================================
+-- 5. Farmer command deck (dashboard v2) - activity GPS/photo capture,
+--    task reminders, in-app market quotes, community karma. Idempotent:
+--    safe to re-run. Nothing is dropped.
+-- ==========================================================================
+
+-- Activity log capture (GPS + field photo + crop tag + priority).
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS gps_lat DECIMAL(10,7) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS gps_lng DECIMAL(10,7) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS photo_path VARCHAR(255) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS crop_id INT NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS priority ENUM('high','normal','low') NOT NULL DEFAULT 'normal';
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS completed_at DATETIME NULL;
+
+-- Task reminders (24h in-app) + Done capture.
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS remind_24h TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS remind_at DATETIME NULL;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS completed_lat DECIMAL(10,7) NULL;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS completed_lng DECIMAL(10,7) NULL;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS photo_path VARCHAR(255) NULL;
+
+-- In-app buyer quotes (Request Quote -> Accept / Counter / Decline).
+-- No FKs by design: the sync must run even when produce_listings.id type
+-- differs across deployments. The app joins and validates instead.
+CREATE TABLE IF NOT EXISTS market_quotes (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  listing_id INT NOT NULL,
+  buyer_user_id INT NOT NULL,
+  seller_user_id INT NOT NULL,
+  quantity DECIMAL(12,2) NULL,
+  quote_price DECIMAL(12,2) NOT NULL,
+  counter_price DECIMAL(12,2) NULL,
+  message VARCHAR(255) NULL,
+  status ENUM('pending','accepted','countered','declined','withdrawn') NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  responded_at DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_mq_listing (listing_id, status),
+  KEY idx_mq_seller (seller_user_id, status),
+  KEY idx_mq_buyer (buyer_user_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Community karma + dashboard prefs (notification cadence, selected crop).
+CREATE TABLE IF NOT EXISTS user_karma (
+  user_id INT NOT NULL PRIMARY KEY,
+  karma_points INT NOT NULL DEFAULT 0,
+  posts_count INT NOT NULL DEFAULT 0,
+  helpful_count INT NOT NULL DEFAULT 0,
+  advisor_earned_at DATETIME NULL,
+  notification_cadence ENUM('all','high_only') NOT NULL DEFAULT 'all',
+  selected_crop_id INT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Community moderation (Flag misinformation / spam alongside Pin).
+ALTER TABLE farmer_circle_posts ADD COLUMN IF NOT EXISTS flagged_at DATETIME NULL;
+ALTER TABLE farmer_circle_posts ADD COLUMN IF NOT EXISTS flagged_by INT NULL;
+ALTER TABLE farmer_circle_posts ADD COLUMN IF NOT EXISTS flag_reason VARCHAR(120) NULL;
+
+-- ============================================================================
+-- 002_core_workflows (appended 2026-12-11)
+-- ============================================================================
+-- 1) farms: setup state + last-known GPS snapshot (source of truth stays
+--    farm_locations; these columns are the fast "is setup done?" checks).
+ALTER TABLE farms ADD COLUMN IF NOT EXISTS setup_status VARCHAR(20) NOT NULL DEFAULT 'incomplete';
+ALTER TABLE farms ADD COLUMN IF NOT EXISTS gps_lat DECIMAL(10,7) NULL;
+ALTER TABLE farms ADD COLUMN IF NOT EXISTS gps_lng DECIMAL(10,7) NULL;
+ALTER TABLE farms ADD COLUMN IF NOT EXISTS county VARCHAR(80) NULL;
+
+-- 2) farm_activities: immutable field logs — idempotent offline sync and
+--    full economics (cost, labor, yield) for the season report.
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS client_request_uuid VARCHAR(64) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS input_cost_kes DECIMAL(10,2) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS labor_hours DECIMAL(5,2) NULL;
+ALTER TABLE farm_activities ADD COLUMN IF NOT EXISTS yield_kg DECIMAL(10,2) NULL;
+
+SET @ix := (SELECT COUNT(*) FROM information_schema.statistics
+            WHERE table_schema = DATABASE() AND table_name = 'farm_activities'
+              AND index_name = 'uq_farm_activities_uuid');
+SET @ddl := IF(@ix = 0,
+  'ALTER TABLE farm_activities ADD UNIQUE KEY uq_farm_activities_uuid (client_request_uuid)',
+  'SELECT 1');
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- 3) farmer_daily_tasks: snooze + reminder bookkeeping.
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS snoozed_count INT NOT NULL DEFAULT 0;
+ALTER TABLE farmer_daily_tasks ADD COLUMN IF NOT EXISTS reminder_sent_at DATETIME NULL;
+
+-- 4) farm_notifications: digest grouping, deep links and contextual tips.
+ALTER TABLE farm_notifications ADD COLUMN IF NOT EXISTS group_key VARCHAR(64) NULL;
+ALTER TABLE farm_notifications ADD COLUMN IF NOT EXISTS action_url VARCHAR(255) NULL;
+ALTER TABLE farm_notifications ADD COLUMN IF NOT EXISTS agronomy_tip TEXT NULL;
+
+SET @ix := (SELECT COUNT(*) FROM information_schema.statistics
+            WHERE table_schema = DATABASE() AND table_name = 'farm_notifications'
+              AND index_name = 'idx_notifications_group');
+SET @ddl := IF(@ix = 0,
+  'ALTER TABLE farm_notifications ADD KEY idx_notifications_group (user_id, group_key)',
+  'SELECT 1');
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- 5) user_karma: stored badge tier (member / consistent_logger /
+--    community_advisor) + promotion timestamps.
+ALTER TABLE user_karma ADD COLUMN IF NOT EXISTS badge_tier VARCHAR(32) NOT NULL DEFAULT 'member';
+ALTER TABLE user_karma ADD COLUMN IF NOT EXISTS logger_earned_at DATETIME NULL;
+
+-- 6) farmer_circle_posts: Q&A accepted answer (moderation: mark solution).
+ALTER TABLE farmer_circle_posts ADD COLUMN IF NOT EXISTS accepted_comment_id INT NULL;
+
+-- 7) vayuma_sync_receipts: one row per applied client_request_uuid so an
+--    offline queue replay can never double-save anything.
+CREATE TABLE IF NOT EXISTS vayuma_sync_receipts (
+  client_request_uuid VARCHAR(64) NOT NULL,
+  user_id INT NOT NULL,
+  endpoint VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (client_request_uuid),
+  KEY idx_sync_receipts_user (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8) farm_notifications.type: workflow categories (ai_alert stays: earlier
+--    guarded migrations added it). Skipped automatically when already wide.
+SET @e := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_notifications' AND COLUMN_NAME='type'
+    AND DATA_TYPE='enum' AND COLUMN_TYPE NOT LIKE '%''market_quote''%');
+SET @s := IF(@e>0, 'ALTER TABLE farm_notifications MODIFY COLUMN type ENUM(''activity_due_soon'',''activity_due_today'',''activity_overdue'',''weather_warning'',''recommendation_new'',''schedule_change'',''ai_alert'',''market_quote'',''price_shift'',''digest'',''pest_risk'') NOT NULL', 'SELECT 1');
+PREPARE vayuma_enum_stmt FROM @s; EXECUTE vayuma_enum_stmt; DEALLOCATE PREPARE vayuma_enum_stmt;
+
+-- ============================================================================
+-- 003_finance_ledger
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS farm_expenses (
+  id INT NOT NULL AUTO_INCREMENT,
+  farm_id INT NOT NULL,
+  user_id INT NOT NULL,
+  crop_id INT NULL,
+  plot_id INT NULL,
+  expense_name VARCHAR(120) NOT NULL,
+  expense_category ENUM('seed','fertilizer','pesticide','labor','fuel','equipment','irrigation','transport','veterinary','other') NOT NULL DEFAULT 'other',
+  amount DECIMAL(12,2) NOT NULL,
+  currency VARCHAR(8) NOT NULL DEFAULT 'KES',
+  expense_date DATE NOT NULL,
+  notes VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_expense_user_date (user_id, expense_date),
+  KEY idx_expense_farm (farm_id, expense_date),
+  KEY idx_expense_category (expense_category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS farm_sales (
+  id INT NOT NULL AUTO_INCREMENT,
+  farm_id INT NOT NULL,
+  user_id INT NOT NULL,
+  crop_id INT NULL,
+  plot_id INT NULL,
+  sale_category ENUM('produce','livestock','other') NOT NULL DEFAULT 'produce',
+  sale_name VARCHAR(120) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  currency VARCHAR(8) NOT NULL DEFAULT 'KES',
+  quantity DECIMAL(12,2) NULL,
+  quantity_unit VARCHAR(40) NULL,
+  sale_date DATE NOT NULL,
+  notes VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_sale_user_date (user_id, sale_date),
+  KEY idx_sale_farm (farm_id, sale_date),
+  KEY idx_sale_category (sale_category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Live databases created before this round carry the 8-value enum: widen it.
+SET @e := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_expenses' AND COLUMN_NAME='expense_category'
+    AND DATA_TYPE='enum' AND COLUMN_TYPE NOT LIKE '%''veterinary''%');
+SET @s := IF(@e>0, 'ALTER TABLE farm_expenses MODIFY COLUMN expense_category ENUM(''seed'',''fertilizer'',''pesticide'',''labor'',''fuel'',''equipment'',''irrigation'',''transport'',''veterinary'',''other'') NOT NULL DEFAULT ''other''', 'SELECT 1');
+PREPARE vayuma_fin_stmt FROM @s; EXECUTE vayuma_fin_stmt; DEALLOCATE PREPARE vayuma_fin_stmt;

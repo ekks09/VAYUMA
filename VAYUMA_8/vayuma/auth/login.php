@@ -84,11 +84,15 @@ $_SESSION["vayuma_auth_fingerprint"] = hash('sha256', 'vayuma-session-password-v
    Subscriptions & Billing to claim the 61-day free plan before opening the
    workspace. Accounts that already have working access continue normally. */
 try {
-    require_once __DIR__ . '/../lib/subscription_lib.php';
-    $activationSub = ensure_user_subscription($conn, (int)$user['id'], $role);
-    if ($activationSub !== null && !subscription_is_accessible($activationSub) && ($activationSub['plan_type'] ?? '') === 'paid') {
-        header('Location: ../subscription.php');
-        exit;
+    if (is_file(__DIR__ . '/../lib/subscription_lib.php')) {
+        require_once __DIR__ . '/../lib/subscription_lib.php';
+    }
+    if (function_exists('ensure_user_subscription') && function_exists('subscription_is_accessible')) {
+        $activationSub = ensure_user_subscription($conn, (int)$user['id'], $role);
+        if ($activationSub !== null && !subscription_is_accessible($activationSub) && ($activationSub['plan_type'] ?? '') === 'paid') {
+            header('Location: ../subscription.php');
+            exit;
+        }
     }
 } catch (Throwable $activationError) {
     // Subscription routing must never block a valid sign-in; the subscription
@@ -97,7 +101,12 @@ try {
 }
 
 // Claimed farmers complete their own profile before subscription/dashboard routing.
-if ($role === 'farmer' && getenv('VAYUMA_ONBOARDING_ENABLED') === '1' && getenv('VAYUMA_CLAIM_ENABLED') === '1') {
+// Onboarding is active at all times (see includes/onboarding_config.php); the
+// helper is loaded only where it exists so reduced mock/embedded trees keep working.
+if ($role === 'farmer' && is_file(__DIR__ . '/../includes/onboarding_config.php')) {
+    require_once __DIR__ . '/../includes/onboarding_config.php';
+}
+if ($role === 'farmer' && function_exists('vayuma_onboarding_claim_enabled') && vayuma_onboarding_claim_enabled()) {
     try {
         $claimUserId = (int)$user['id'];
         $claimStmt = $conn->prepare('SELECT r.id FROM onboarding_records r WHERE r.claimed_by_user_id=? AND NOT EXISTS (SELECT 1 FROM farmer_profiles fp WHERE fp.user_id=r.claimed_by_user_id) LIMIT 1');

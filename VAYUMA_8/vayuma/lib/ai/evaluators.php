@@ -24,7 +24,7 @@ const VAYUMA_AI_EVALUATOR_BATCH = 10;
 
 /** Insert one account-scope recommendation (dedupe-keyed, failure-safe). */
 function vayuma_ai_recommendation_upsert(
-    mysqli $conn,
+    $conn,
     int $userId,
     string $role,
     string $type,
@@ -33,7 +33,7 @@ function vayuma_ai_recommendation_upsert(
     string $suggestedAction,
     string $dedupeKey,
     string $priority = 'normal',
-    int $cropId = null,
+    ?int $cropId = null,
     ?string $expiresAt = null
 ): bool {
     try {
@@ -59,7 +59,7 @@ function vayuma_ai_recommendation_upsert(
     }
 }
 
-function vayuma_ai_event_mark(mysqli $conn, int $eventId, int $userId, string $result, string $note): void
+function vayuma_ai_event_mark($conn, int $eventId, int $userId, string $result, string $note): void
 {
     try {
         $stmt = $conn->prepare(
@@ -80,7 +80,7 @@ function vayuma_ai_event_mark(mysqli $conn, int $eventId, int $userId, string $r
  * Process this member's pending events. Called opportunistically from the
  * member's own dashboard (small LIMIT keeps page time negligible).
  */
-function vayuma_ai_evaluator_sync(mysqli $conn, int $userId, string $role): void
+function vayuma_ai_evaluator_sync($conn, int $userId, string $role): void
 {
     if ($userId < 1) return;
     try {

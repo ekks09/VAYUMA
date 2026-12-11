@@ -43,7 +43,7 @@ require_once __DIR__ . '/includes/language.php';
             min-height: 100dvh;
             display: flex;
             flex-direction: column;
-            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            padding: calc(env(safe-area-inset-top) + 10px) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
         }
         .jn-topbar {
             display: flex; align-items: center; justify-content: space-between;
@@ -63,6 +63,7 @@ require_once __DIR__ . '/includes/language.php';
                dark brand scrim so the white headline keeps full contrast. */
             background:
                 linear-gradient(135deg, rgba(6, 59, 36, .94) 0%, rgba(6, 106, 54, .84) 52%, rgba(8, 125, 66, .74) 100%),
+                linear-gradient(rgba(10, 25, 15, 0.75), rgba(10, 25, 15, 0.85)),
                 url('assets/images/pwa/slide-4-irrigation-crops.jpg') center 62% / cover no-repeat,
                 #063B24;
             border-radius: 22px;
@@ -104,11 +105,15 @@ require_once __DIR__ . '/includes/language.php';
         .jn-new__sub { display: block; margin: 3px 0 0; color: var(--jn-muted); font-size: 14px; line-height: 1.45; }
         .jn-perks { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
         .jn-perks li {
-            display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px;
-            border-radius: 999px; background: var(--jn-bg); border: 1px solid var(--jn-line);
-            font-size: 12.5px; font-weight: 700; color: var(--jn-text);
+            display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px;
+            border-radius: 999px;
+            /* Gold-on-charcoal selling-point badges: the pale pill let dark
+               green text sink below WCAG contrast outdoors. */
+            background: linear-gradient(rgba(245, 183, 0, 0.1), rgba(245, 183, 0, 0.1)), #121A14;
+            border: 1px solid rgba(245, 183, 0, 0.3);
+            font-size: 12.5px; font-weight: 700; color: #F5B700;
         }
-        .jn-perks svg { color: var(--jn-green); }
+        .jn-perks svg { color: #F5B700; }
         .jn-cta {
             margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 8px;
             min-height: 52px; border-radius: 14px; background: var(--jn-green); color: #fff;
@@ -126,7 +131,7 @@ require_once __DIR__ . '/includes/language.php';
             flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px;
             border-radius: 999px; background: var(--jn-light); color: var(--jn-green-dark);
         }
-        .jn-fineprint { margin: 4px 0 0; color: var(--jn-muted); font-size: 12.5px; line-height: 1.55; padding: 0 4px; }
+        .jn-fineprint { margin: 4px 0 0; color: var(--jn-muted); font-size: 12.5px; line-height: 1.55; padding: 0 4px 24px; }
         .jn-fineprint a { color: var(--jn-green-dark); font-weight: 800; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
         @media (prefers-reduced-motion: reduce) { .jn-card { transition: none; } .jn-card:active { transform: none; } }
         @media (min-width: 760px) {

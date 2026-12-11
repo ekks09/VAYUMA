@@ -46,7 +46,7 @@ if (!in_array($action, ['todo_status', 'nudge_dismiss', 'nudge_click', 'set_expe
 }
 
 /** Render both intelligence fragments for a farm after a change. */
-function vayuma_intel_fragments(mysqli $conn, int $userId, int $farmId): array
+function vayuma_intel_fragments($conn, int $userId, int $farmId): array
 {
     $lang = vayuma_intel_lang();
     $csrf = (string)($_SESSION['vayuma_csrf_token'] ?? '');

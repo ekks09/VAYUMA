@@ -33,7 +33,7 @@ $vayumaIntelStrings = [
   // Task target-route links
   'intel_go_calendar' => 'Open calendar', 'intel_go_crop_health' => 'Crop health',
   'intel_go_weather' => 'Weather', 'intel_go_add_produce' => 'List produce',
-  'intel_go_market' => 'Marketplace', 'intel_go_enterprises' => 'Enterprises',
+  'intel_go_market' => 'Marketplace', 'intel_go_enterprises' => 'Crops & Livestock',
   'intel_go_ai' => 'VAYUMA TRIX AI',
   // Explore footer
   'intel_explore_title' => 'Explore next',

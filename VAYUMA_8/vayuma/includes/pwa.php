@@ -1,7 +1,7 @@
 <?php // Shared PWA metadata. Paths are relative to the application document root.
 // A fatal error later in the page shows a Reload card + searchable log ref instead of a silent dark page.
 require_once __DIR__ . '/page_fatal_guard.php'; ?>
-<link rel="manifest" href="manifest.json?v=brand-3">
+<link rel="manifest" href="manifest.json?v=brand-2">
 <link rel="icon" href="assets/images/brand/favicon.ico?v=brand-2" sizes="any">
 <script src="assets/js/vayuma-build.js?v=1" defer></script>
 <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -62,16 +62,17 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <?php if (($_SESSION['logged_in'] ?? false) === true): ?><meta name="vayuma-authenticated" content="1"><?php endif; ?>
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
 <link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
-<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-6">
-<script src="frontend/js/pwa.js?v=install-9" defer></script>
+<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-5">
+<script src="frontend/js/pwa.js?v=install-7" defer></script>
 <script src="frontend/js/shell-feedback.js?v=1" defer></script>
+<script src="frontend/js/offline-queue.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
 <script src="frontend/js/user-menu.js?v=1" defer></script>
 <script src="frontend/js/feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
 <script src="frontend/js/dashboard-sidebar-icons.js?v=3" defer></script>
-<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=13">
+<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=12">
 <link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
 <link rel="stylesheet" href="assets/css/components-steps.css?v=phase-1">
 <link rel="stylesheet" href="assets/css/components-crops.css?v=phase-1">

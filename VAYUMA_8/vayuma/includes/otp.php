@@ -69,7 +69,7 @@ function vayuma_otp_email_hash(string $email, string $key): string
 }
 
 /** Rate-limit check for OTP requests (per email hash, per hour). */
-function vayuma_otp_rate_ok(mysqli $conn, string $emailHash, string $key): bool
+function vayuma_otp_rate_ok($conn, string $emailHash, string $key): bool
 {
     $digest = hash_hmac('sha256', 'otp:limit:' . $emailHash, $key);
     $stmt = $conn->prepare("INSERT INTO otp_rate_limits (subject_hash, window_started_at, attempts)
@@ -91,7 +91,7 @@ function vayuma_otp_rate_ok(mysqli $conn, string $emailHash, string $key): bool
 }
 
 /** Create (or replace) an OTP for an email + purpose. Returns the plain code only in memory; stores the hash. */
-function vayuma_otp_create(mysqli $conn, string $email, string $purpose, array $config): ?string
+function vayuma_otp_create($conn, string $email, string $purpose, array $config): ?string
 {
     $emailHash = vayuma_otp_email_hash($email, $config['key']);
     if (!vayuma_otp_rate_ok($conn, $emailHash, $config['key'])) return null;
@@ -122,7 +122,7 @@ function vayuma_otp_create(mysqli $conn, string $email, string $purpose, array $
 }
 
 /** Verify and consume an OTP. Returns true on success, throws DomainException on failure. */
-function vayuma_otp_verify(mysqli $conn, string $email, string $code, string $purpose, array $config): bool
+function vayuma_otp_verify($conn, string $email, string $code, string $purpose, array $config): bool
 {
     $emailHash = vayuma_otp_email_hash($email, $config['key']);
     $codeHash = vayuma_otp_hash_code($code);
@@ -189,7 +189,7 @@ function vayuma_otp_send(array $config, string $email, string $code, string $pur
         'htmlContent' => '<p>Your VAYUMA TRIX <strong>' . htmlspecialchars($purposeLabel, ENT_QUOTES, 'UTF-8') . '</strong> code is:</p>'
             . '<h1 style="font-size:28px;letter-spacing:8px;">' . $safeCode . '</h1>'
             . '<p>It expires in <strong>' . $ttl . ' minutes</strong>.</p>'
-            . '<p>If you didn\u2019t request this, you can safely ignore this email.</p>',
+            . '<p>If you didn’t request this, you can safely ignore this email.</p>',
     ];
     return vayuma_otp_brevo_send($config, $body);
 }

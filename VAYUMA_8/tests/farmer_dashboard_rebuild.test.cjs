@@ -34,7 +34,7 @@ test('scoped farmer glass skin follows the shared foundations without replacing 
 });
 
 test('rebuilt overview keeps the four-zone order and server-backed interactions', () => {
-  const markers = ['fd-overview-hero', 'class="fd-zone-wx', 'class="fd-zone-cash"', 'class="vy-bento-card fd-zone-focus"', 'class="vy-bento-card fd-zone-crop"'];
+  const markers = ['fd-overview-hero', 'class="fd-zone-cash"', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus"', 'class="vy-bento-card fd-zone-crop"'];
   let previous = -1;
   for (const marker of markers) {
     const at = dash.indexOf(marker);

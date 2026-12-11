@@ -38,9 +38,9 @@ final class CalendarEventRepository
     public const STATUSES = ['planned', 'in_progress', 'completed', 'skipped', 'overdue'];
     public const RECURRENCES = ['none', 'daily', 'weekly', 'biweekly', 'monthly', 'custom'];
 
-    private mysqli $conn;
+    private $conn;
 
-    public function __construct(mysqli $conn)
+    public function __construct($conn)
     {
         $this->conn = $conn;
     }
