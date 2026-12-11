@@ -97,9 +97,8 @@ function vayuma_recovery_send(array $config, string $email, string $token): bool
     // Disable Brevo click tracking; link rewriting can still expose the token.
     $link=$config['url'].'/reset_password.php#token='.$token;
     $body=['to'=>[['email'=>$email]], 'templateId'=>$config['template_id'], 'params'=>['reset_url'=>$link]];
-    // Explicit sender: template sends fail with a bare 400 when the Brevo
-    // template has no sender of its own.
-    if ($config['sender'] !== '') $body['sender']=['name'=>$config['sender_name'],'email'=>$config['sender']];
+    // Sender identity lives in the Brevo template itself (verified sender);
+    // the API payload carries no sender override and no raw HTML body.
     return vayuma_recovery_brevo_send($config, $body);
 }
 

@@ -7,7 +7,6 @@ header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/farmer_identity.php';
-require_once __DIR__ . '/includes/onboarding_config.php';
 require_once __DIR__ . '/includes/onboarding_search.php';
 $staffId = (int)($_SESSION['user_id'] ?? 0);
 $key = getenv('VAYUMA_STAFF_ONBOARD_KEY');
@@ -74,11 +73,9 @@ try {
         while ($row = $result->fetch_assoc()) {
             if ($tokens && !vayuma_onboarding_matches($row, $tokens)) continue;
             $id = trim((string)($row['farmer_id'] ?? '')); $idStatus = $id !== '' ? 'Available' : 'Not recorded';
-            if ($id === '' && !empty($row['id_cipher']) && vayuma_onboarding_id_key_configured()) {
+            if ($id === '' && !empty($row['id_cipher'])) {
                 try { $id = vayuma_farmer_id_decrypt($row['id_cipher']); $idStatus = 'Available'; }
                 catch (Throwable $idError) { $idStatus = 'Unavailable'; $unavailableIds++; }
-            } elseif ($id === '' && !empty($row['id_cipher'])) {
-                $idStatus = 'Unavailable'; $unavailableIds++;
             }
             $values = [$row['record_type'],$row['account_id'],$row['full_name'],$row['phone'],$row['email'],$row['created_at'],$row['county'],$row['sub_county'],$row['location'],$id,$idStatus,$row['farm_name'],$row['activity'],$row['farm_size'],$row['farm_size_unit'],$row['preferred_language'],$row['onboarded_at'],$row['onboarded_by'],$row['farming_experience'],$row['soil_type'],$row['irrigation'],$row['secondary_crop'],$row['current_role']];
             foreach ($values as $i => $value) $values[$i] = vayuma_csv_cell($value, $i === 3 || $i === 9);

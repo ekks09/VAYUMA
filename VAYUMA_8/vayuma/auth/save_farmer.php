@@ -107,9 +107,18 @@ try {
     if (!$stmt->execute()) throw new RuntimeException('Profile save failed');
     $stmt->close();
     if ($idColumnReady) {
-        $saveId = $conn->prepare('UPDATE farmer_profiles SET farmer_id=? WHERE user_id=?');
+        // Encrypted before persistence: the raw ID is never written. A
+        // missing or broken ID key stores nothing and says so in the log.
+        try {
+            $farmerIdCipher = $farmerId !== '' ? vayuma_farmer_id_encrypt($farmerId)
+                : ($farmerIdValue !== '' ? vayuma_farmer_id_encrypt($farmerIdValue) : null);
+        } catch (Throwable $idEncryptError) {
+            error_log('VAYUMA farmer ID encryption unavailable; ID not persisted.');
+            $farmerIdCipher = null;
+        }
+        $saveId = $conn->prepare('UPDATE farmer_profiles SET farmer_id=NULL, farmer_id_ciphertext=? WHERE user_id=?');
         if (!$saveId) throw new RuntimeException('Profile save failed');
-        $saveId->bind_param('si', $farmerIdValue, $userId);
+        $saveId->bind_param('si', $farmerIdCipher, $userId);
         if (!$saveId->execute()) throw new RuntimeException('Profile save failed');
         $saveId->close();
     }

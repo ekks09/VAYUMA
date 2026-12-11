@@ -10,6 +10,7 @@ require_once __DIR__ . '/includes/onboarding_search.php';
 require_once __DIR__ . '/includes/account_admin.php';
 require_once __DIR__ . '/includes/onboarding_location.php';
 require_once __DIR__ . '/includes/staff_colors.php';
+require_once __DIR__ . '/includes/svg_glyphs.php';
 if (($_SESSION['logged_in'] ?? false) !== true || !isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 $staffId = (int)$_SESSION['user_id'];
 $vayumaDbReadinessProbe = true;
@@ -93,19 +94,25 @@ try {
     }
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if (!$intakeReady) throw new DomainException('Intake is unavailable until the required database migrations are applied. Contact an administrator.');
-        $old = $_POST; unset($old['farmer_id']);
+        $old = $_POST; unset($old['farmer_id'], $old['phone']);
         if (!vayuma_csrf_valid()) throw new DomainException('Your session expired. Refresh and try again.');
         if (in_array(($_POST['action'] ?? ''), ['reset_claim', 'update_farmer_id'], true)) {
             $recordText = $_POST['record_id'] ?? '';
             if (!is_string($recordText) || !ctype_digit($recordText) || (int)$recordText < 1) throw new DomainException('Choose a valid onboarding record.');
             $recordId = (int)$recordText;
             if (($_POST['action'] ?? '') === 'update_farmer_id') {
-                $newId = is_string($_POST['farmer_id'] ?? null) ? vayuma_farmer_id_normalize(trim($_POST['farmer_id'])) : '';
+                $rawNewId = is_string($_POST['farmer_id'] ?? null) ? trim($_POST['farmer_id']) : '';
+                $newId = function_exists('vayuma_farmer_id_normalize') ? vayuma_farmer_id_normalize($rawNewId) : preg_replace('/[^0-9]/', '', $rawNewId);
                 if (!vayuma_farmer_id_valid($newId)) throw new DomainException('Enter a valid farmer ID number (5 to 20 digits).');
-                $update = $conn->prepare("UPDATE onboarding_records SET farmer_id=?, farmer_id_ciphertext=NULL, claim_attempts=0, claim_code_hash=NULL, claim_expires_at=NULL WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
+                try {
+                    $newCipher = vayuma_farmer_id_encrypt($newId);
+                } catch (Throwable $idEncryptError) {
+                    throw new DomainException('The encryption key is not configured. The national ID number was not changed.');
+                }
+                $update = $conn->prepare("UPDATE onboarding_records SET farmer_id_ciphertext=?, farmer_id=NULL, claim_attempts=0, claim_code_hash=NULL, claim_expires_at=NULL WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
                 if (!$update) throw new RuntimeException('Record unavailable');
-                $update->bind_param('si', $newId, $recordId);
-                unset($newId);
+                $update->bind_param('si', $newCipher, $recordId);
+                unset($newId, $rawNewId, $newCipher);
             } else {
                 $update = $conn->prepare("UPDATE onboarding_records SET claim_attempts=0, claim_code_hash=NULL, claim_expires_at=NULL WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
                 if (!$update) throw new RuntimeException('Record unavailable');
@@ -142,8 +149,24 @@ try {
             $check->bind_param('s', $data['phone']); $check->execute(); $existing = $check->get_result()->fetch_assoc(); $check->close();
             if ($existing) throw new DomainException(($account ? 'An account already uses this phone number. ' : '') . 'This phone number was already recorded by ' . (trim((string)($existing['staff_name'] ?? '')) ?: 'an onboarding staff member') . '.');
             if ($account) throw new DomainException('An account already uses this phone number. No onboarding record was created.');
-            // National ID is a plain numeric string to preserve leading zeros.
+            // National ID is never persisted in plaintext: it is encrypted
+            // before the INSERT. A missing encryption key stores nothing and
+            // warns the officer instead of leaking the raw number.
             $farmerId = $data['role'] === 'farmer' ? $data['farmer_id'] : null;
+            $farmerIdCipher = null;
+            $idKeyWarning = '';
+            if ($farmerId !== null && $farmerId !== '') {
+                $idKeyValue = getenv('VAYUMA_FARMER_ID_KEY');
+                if (!is_string($idKeyValue) || trim($idKeyValue) === '') {
+                    $idKeyWarning = 'The encryption key is not configured. The national ID number was not stored with this record.';
+                } else {
+                    try { $farmerIdCipher = vayuma_farmer_id_encrypt($data['farmer_id']); }
+                    catch (Throwable $idEncryptError) {
+                        $farmerIdCipher = null;
+                        $idKeyWarning = 'The encryption key is not configured. The national ID number was not stored with this record.';
+                    }
+                }
+            }
             // Optional structured location (migration 2026_12_staff_locations_weather):
             // new columns are appended only when present, so the base INSERT and
             // its parameter order never change on older schemas.
@@ -154,18 +177,25 @@ try {
                 $locVals = ',?,?,?,?,?,?,?,?';
                 $locTypes = 'ssiiidds';
             }
-            $stmt = $conn->prepare('INSERT INTO onboarding_records (full_name,phone_identity,county,stakeholder_role,activity,farm_size,farm_size_unit,preferred_language,onboarded_by_user_id,farmer_id,farmer_id_ciphertext,farmer_location' . $locCols . ') VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?' . $locVals . ')');
+            $stmt = $conn->prepare('INSERT INTO onboarding_records (full_name,phone_identity,county,stakeholder_role,activity,farm_size,farm_size_unit,preferred_language,onboarded_by_user_id,farmer_id_ciphertext,farmer_id,farmer_location' . $locCols . ') VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?' . $locVals . ')');
             if ($locTypes === '') {
-                $stmt->bind_param('ssssssssiss', $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $farmerId, $data['farmer_location']);
+                $stmt->bind_param('ssssssssiss', $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $farmerIdCipher, $data['farmer_location']);
             } else {
                 $loc = $data['location'];
-                $stmt->bind_param('ssssssssiss' . $locTypes, $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $farmerId, $data['farmer_location'], $loc['sub_county'], $loc['ward'], $loc['county_unit_id'], $loc['sub_county_unit_id'], $loc['ward_unit_id'], $loc['latitude'], $loc['longitude'], $loc['location_source']);
+                $stmt->bind_param('ssssssssiss' . $locTypes, $data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $staffId, $farmerIdCipher, $data['farmer_location'], $loc['sub_county'], $loc['ward'], $loc['county_unit_id'], $loc['sub_county_unit_id'], $loc['ward_unit_id'], $loc['latitude'], $loc['longitude'], $loc['location_source']);
             }
             if (!$stmt->execute()) throw new RuntimeException('Save failed');
             $stmt->close();
             if (!$conn->commit()) throw new RuntimeException('Commit failed');
             $_SESSION['onboarding_notice'] = 'Record saved. This is not yet a VAYUMA TRIX account.';
-            header('Location: onboarding.php' . ($data['role'] === 'farmer' ? '' : '?view=all') . '#records'); exit;
+            if ($idKeyWarning !== '') {
+                // The record saved without the ID: warn in place instead of
+                // redirecting so the officer reads the configuration message.
+                unset($_SESSION['onboarding_notice']);
+                $error = $idKeyWarning;
+            } else {
+                header('Location: onboarding.php' . ($data['role'] === 'farmer' ? '' : '?view=all') . '#records'); exit;
+            }
         } catch (Throwable $e) { try { $conn->rollback(); } catch (Throwable $ignored) {} throw $e; }
         }
     }

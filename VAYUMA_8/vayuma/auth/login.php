@@ -84,11 +84,15 @@ $_SESSION["vayuma_auth_fingerprint"] = hash('sha256', 'vayuma-session-password-v
    Subscriptions & Billing to claim the 61-day free plan before opening the
    workspace. Accounts that already have working access continue normally. */
 try {
-    require_once __DIR__ . '/../lib/subscription_lib.php';
-    $activationSub = ensure_user_subscription($conn, (int)$user['id'], $role);
-    if ($activationSub !== null && !subscription_is_accessible($activationSub) && ($activationSub['plan_type'] ?? '') === 'paid') {
-        header('Location: ../subscription.php');
-        exit;
+    if (is_file(__DIR__ . '/../lib/subscription_lib.php')) {
+        require_once __DIR__ . '/../lib/subscription_lib.php';
+    }
+    if (function_exists('ensure_user_subscription') && function_exists('subscription_is_accessible')) {
+        $activationSub = ensure_user_subscription($conn, (int)$user['id'], $role);
+        if ($activationSub !== null && !subscription_is_accessible($activationSub) && ($activationSub['plan_type'] ?? '') === 'paid') {
+            header('Location: ../subscription.php');
+            exit;
+        }
     }
 } catch (Throwable $activationError) {
     // Subscription routing must never block a valid sign-in; the subscription

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Test-harness PHP shim: runs PHP via php-wasm when no system PHP is installed.
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+exec node "$DIR/node_modules/@php-wasm/cli/main.js" -d auto_prepend_file="$DIR/bin/php-prepend.php" "$@"
