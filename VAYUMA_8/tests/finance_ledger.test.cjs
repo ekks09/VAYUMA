@@ -18,12 +18,16 @@ test('compact cash row replaces the removed top strip (2026-12-10 user mandate)'
   // 3-column Cashflow row with a single "Open full ledger" link in the header.
   const dash = read('farmer_dashboard.php');
   assert.ok(!dash.includes('includes/ledger_strip.php'), 'mini strip no longer included');
-  assert.equal((dash.match(/class="fd-zone-cash__cell/g) || []).length, 3, 'expenses, sales and net only');
+  // 2026-12-12 user override: the duplicate 3-column strip was deleted;
+  // ONE Cashflow card shows Expenses, Sales and Net Profit as rows.
+  assert.equal((dash.match(/class="fd-cash-row[ "]/g) || []).length, 3, 'expenses, sales and net only');
   assert.equal((dash.match(/fd_zone_cashflow_view/g) || []).length, 1, 'single Open full ledger link, in the card header');
   assert.ok(!/fd-zone-cash__action/.test(dash), 'no per-cell ledger links');
   assert.ok(!/fd-zone-cash__breakdown/.test(dash), 'category breakdown lives behind the full ledger link');
-  assert.ok(dash.indexOf('class="fd-zone-cash"') < dash.indexOf('includes/dashboard_command.php'), 'money row above the system deck');
-  assert.ok(dash.indexOf('class="fd-zone-cash"') < dash.indexOf('class="fd-zone-wx'), 'cash before weather');
+  // 2026-12-12 user override (mobile PWA card order): the Cashflow card
+  // sits after the AI & digest deck and after the weather bar.
+  assert.ok(dash.indexOf('includes/dashboard_command.php') < dash.indexOf('class="fd-zone-cash"'), 'cash row below the system deck');
+  assert.ok(dash.indexOf('class="fd-zone-wx') < dash.indexOf('class="fd-zone-cash"'), 'weather before cash');
 });
 
 test('hero quick fixes: one status chip, one farms link, no raw entities', () => {
@@ -38,13 +42,15 @@ test('hero quick fixes: one status chip, one farms link, no raw entities', () =>
   assert.ok(dash.includes('$fdCombinedStatusPrefix'), 'account review + setup/GPS share one chip');
   const lang = read('includes/lang_dashboard.php');
   assert.ok(lang.includes("'fd_zone_expenses' => 'Expenses'") && lang.includes("'fd_zone_sales' => 'Sales'"), 'compact row columns read Expenses / Sales');
-  assert.ok(lang.includes("'fd_zone_net' => 'Net Cashflow'"), 'third column reads Net Cashflow');
+  // 2026-12-12 user override: the net row label is "Net Profit".
+  assert.ok(lang.includes("'fd_zone_net' => 'Net Profit'"), 'net row reads Net Profit');
 });
 
 test('money block leads the dashboard and overflow discipline is system-wide', () => {
   const dash = read('farmer_dashboard.php');
-  assert.ok(dash.indexOf('class="fd-zone-cash"') < dash.indexOf('class="fd-zone-wx'), 'cash before weather');
-  assert.ok(dash.indexOf('class="fd-zone-cash"') < dash.indexOf('includes/dashboard_command.php'), 'money above the system deck');
+  // 2026-12-12 user override (mobile PWA card order).
+  assert.ok(dash.indexOf('class="fd-zone-wx') < dash.indexOf('class="fd-zone-cash"'), 'weather before cash');
+  assert.ok(dash.indexOf('includes/dashboard_command.php') < dash.indexOf('class="fd-zone-cash"'), 'money below the system deck');
   const css = read('assets/css/dashboard.css');
   assert.ok(css.includes('html body .fd-overview > .fd-zone-cash'), 'money block spacing');
   assert.ok(css.includes('min-width: 0;') && css.includes('overflow-wrap: break-word'), 'overflow guards');

@@ -123,7 +123,7 @@ body.va-sidebar-open .vayuma-ai-fab { z-index: 999; }
   /* The floating dock (66px tall, 14px off the bottom edge + safe area)
      owns the bottom edge, so the launcher parks clear above its top edge
      (dock-height + 2*gap + 12px breathing room) and never touches it. */
-  .vayuma-ai-fab { right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); }
+  .vayuma-ai-fab { right: 16px; bottom: 84px; }
   /* Never block form fields, tips or the dock edge on small screens: while
      any text field/select/contenteditable has focus — or a modal drawer is
      open — the shield collapses away entirely (JS class is the fallback

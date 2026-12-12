@@ -80,16 +80,17 @@ test('drawers and sheets clear the dock so submit buttons stay reachable', () =>
 
 test('floating shield FAB parks clear of the dock top edge (no collision)', () => {
   const brand = read('frontend/css/brand-system.css');
-  assert.ok(brand.includes('html body:has(.m-nav) .vayuma-ai-fab { bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 12px + var(--safe-bottom));'), 'brand FAB offset');
+  // 2026-12-12 user spec: the AI FAB is flat bottom 84px / right 16px.
+  assert.ok(brand.includes('html body:has(.m-nav) .vayuma-ai-fab { bottom: 84px;'), 'brand FAB offset');
   const chat = read('frontend/css/ai-chat.css');
-  assert.ok(chat.includes('.vayuma-ai-fab { right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); }'), 'ai-chat FAB offset');
+  assert.ok(chat.includes('.vayuma-ai-fab { right: 16px; bottom: 84px; }'), 'chat FAB offset');
   assert.ok(!chat.includes('bottom: calc(env(safe-area-inset-bottom, 0px) + 84px)'), 'old 84px near-touch removed');
   const mob = read('frontend/css/mobile-app.css');
   assert.ok(mob.includes('.m-fab-slot { position: fixed; right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px));'), 'fab-slot offset');
 });
 
 test('asset versions and SW cache bumped so phones fetch the fix', () => {
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v51'"), 'sw v41');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v52'"), 'sw v52');
   const pwa = read('includes/pwa.php');
   assert.ok(pwa.includes('brand-system.css?v=12'), 'brand v12');
   assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');

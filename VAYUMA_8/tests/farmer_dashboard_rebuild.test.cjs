@@ -34,7 +34,9 @@ test('scoped farmer glass skin follows the shared foundations without replacing 
 });
 
 test('rebuilt overview keeps the four-zone order and server-backed interactions', () => {
-  const markers = ['fd-overview-hero', 'class="fd-zone-cash"', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus"', 'class="vy-bento-card fd-zone-crop"'];
+  // 2026-12-12 user override (mobile PWA order): header -> weather ->
+  // focus -> active crops -> AI & digest -> one Cashflow card -> bottom.
+  const markers = ['fd-overview-hero', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus"', 'class="vy-bento-card fd-zone-crop"', 'class="fd-zone-cash"'];
   let previous = -1;
   for (const marker of markers) {
     const at = dash.indexOf(marker);
@@ -97,7 +99,9 @@ test('cash grid has three honest all-time cells and no obsolete listing state', 
   assert.ok(dash.includes("$fdZoneFmt($fdZoneNet)"));
   assert.ok(dash.includes("vayuma_fd_tr('fd_cash_all_time'"));
   assert.ok(!dash.includes('fd-zone-cash__breakdown'), 'compact cash row only — category detail lives in the full ledger (2026-12-10 user mandate)');
-  assert.equal((dash.match(/class="fd-zone-cash__cell/g) || []).length, 3, 'expenses, sales and net only');
+  // 2026-12-12 user override: the duplicate 3-column strip was deleted;
+  // ONE Cashflow card shows Expenses, Sales and Net Profit as rows.
+  assert.equal((dash.match(/class="fd-cash-row[ "]/g) || []).length, 3, 'expenses, sales and net only');
   assert.doesNotMatch(dash, /fd-zone-cash__cell--listings|fd-zone-listings/);
   assert.doesNotMatch(dash, /\$totalListings|\$categoryStats|\$marketSummary|\$recentNotifications/);
   assert.doesNotMatch(dash, /produce_listings/, 'removed overview sections no longer query marketplace listings');

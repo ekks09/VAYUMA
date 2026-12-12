@@ -1004,49 +1004,11 @@ unset($_SESSION['livestock_flash']);
           <?php endif; ?>
         </div>
         <div class="dck-hero-foot">
-          <a href="crop_calendar.php"><?= $h($fdLang === 'sw' ? 'Angalia mashamba yote' : 'View all farms & fields') ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
-          <a href="season_report.php?format=print" target="_blank" rel="noopener"><?= $h($fdLang === 'sw' ? 'Muhtasari wa Msimu (PDF/CSV)' : 'My Season Summary (PDF/CSV)') ?></a>
+          <a href="crop_calendar.php"><?= $fdLang === 'sw' ? 'Angalia mashamba yote' : 'View all farms & fields' ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
         </div>
       </header>
 
-          <section class="fd-zone-cash" aria-labelledby="fd-zone-cash-title">
-            <header class="fd-zone-cash__section-head">
-              <div>
-                <p class="fd-zone-cash__eyebrow"><?= $h($fdLang === 'sw' ? 'Muhtasari wa fedha' : 'Financial summary') ?></p>
-                <h2 id="fd-zone-cash-title"><?= $h(vayuma_fd_tr('fd_cash_title', $fdLang)) ?></h2>
-                <p class="fd-zone-cash__section-sub"><?= $h(vayuma_fd_tr('fd_cash_sub', $fdLang)) ?></p>
-              </div>
-              <a class="fd-zone-cash__section-link" href="farm_analysis.php<?= $farmId > 0 ? '?farm_id=' . (int)$farmId : '' ?>"><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?><?= $fdZoneArrowIcon ?></a>
-            </header>
-            <article class="fd-zone-cash__cell">
-              <div class="fd-zone-cash__heading">
-                <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></p>
-              </div>
-              <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneExp)) ?></p>
-              <p class="fd-zone-cash__meta"><?= $fdZoneExpenseCount !== null ? $h(vayuma_fd_tr('fd_zone_expense_records', $fdLang, $fdZoneExpenseCount)) : $h(vayuma_fd_tr('fd_cash_unavailable', $fdLang)) ?></p>
-            </article>
-            <article class="fd-zone-cash__cell">
-              <div class="fd-zone-cash__heading">
-                <p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_sales', $fdLang)) ?></p>
-              </div>
-              <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneRev)) ?></p>
-              <p class="fd-zone-cash__meta"><?= $fdZoneSaleCount !== null ? $h(vayuma_fd_tr('fd_zone_sale_records', $fdLang, $fdZoneSaleCount)) : $h(vayuma_fd_tr('fd_cash_unavailable', $fdLang)) ?></p>
-            </article>
-            <article class="fd-zone-cash__cell fd-zone-cash__cell--net">
-              <div class="fd-zone-cash__heading"><p class="fd-zone-cash__label"><?= $h(vayuma_fd_tr('fd_zone_net', $fdLang)) ?></p><span class="fd-zone-cash__period"><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></span></div>
-              <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneNet)) ?></p>
-              <p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_zone_cashflow_formula', $fdLang)) ?></p>
-            </article>
-            <?php if (is_array($fdMoneyReport ?? null) && !empty($fdMoneyReport['insights'])): ?>
-            <p class="fd-zone-cash__insight">
-              <?= $fdZoneMoneyIcon('target') ?>
-              <span><?= $h((string)$fdMoneyReport['insights'][0]) ?></span>
-            </p>
-            <?php endif; ?>
-          </section>
 
-      <?php require __DIR__ . '/includes/dashboard_command.php'; ?>
-      <script src="assets/js/dashboard.js?v=1" defer></script>
 
       <?php if ($fdShowSetupBlueprint): ?>
         <section class="fd-setup-blueprint" aria-labelledby="fd-setup-blueprint-title">
@@ -1302,6 +1264,36 @@ unset($_SESSION['livestock_flash']);
             </section>
           </div>
 
+
+      <?php require __DIR__ . '/includes/dashboard_command.php'; ?>
+      <script src="assets/js/dashboard.js?v=1" defer></script>
+
+
+          <section class="fd-zone-cash" aria-labelledby="fd-zone-cash-title">
+            <header class="fd-zone-cash__section-head">
+              <h2 id="fd-zone-cash-title"><?= $h(vayuma_fd_tr('fd_cash_title', $fdLang)) ?></h2>
+              <p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></p>
+              <a class="fd-zone-cash__section-link" href="farm_analysis.php<?= $farmId > 0 ? '?farm_id=' . (int)$farmId : '' ?>"><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
+            </header>
+            <dl class="fd-cash-rows">
+              <div class="fd-cash-row">
+                <dt><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></dt>
+                <dd class="tnum"><?= $h($fdZoneFmt($fdZoneExp)) ?></dd>
+                <p class="fd-zone-cash__meta"><?= $fdZoneExpenseCount !== null ? $h(vayuma_fd_tr('fd_zone_expense_records', $fdLang, $fdZoneExpenseCount)) : '—' ?></p>
+              </div>
+              <div class="fd-cash-row">
+                <dt><?= $h(vayuma_fd_tr('fd_zone_sales', $fdLang)) ?></dt>
+                <dd class="tnum"><?= $h($fdZoneFmt($fdZoneRev)) ?></dd>
+                <p class="fd-zone-cash__meta"><?= $fdZoneSaleCount !== null ? $h(vayuma_fd_tr('fd_zone_sale_records', $fdLang, $fdZoneSaleCount)) : '—' ?></p>
+              </div>
+              <div class="fd-cash-row is-net">
+                <dt><?= $h(vayuma_fd_tr('fd_zone_net', $fdLang)) ?></dt>
+                <dd class="tnum"><?= $h($fdZoneFmt($fdZoneNet)) ?></dd>
+                <p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_zone_cashflow_formula', $fdLang)) ?></p>
+              </div>
+            </dl>
+          </section>
+
           <section class="fd-calendar" id="fd-schedule"
                    aria-labelledby="fd-calendar-title"
                    data-calendar-locale="<?= $fdLang === 'sw' ? 'sw-KE' : 'en-KE' ?>"
@@ -1420,6 +1412,13 @@ unset($_SESSION['livestock_flash']);
                 <p><?= $h(vayuma_fd_tr('fd_log_empty', $fdLang)) ?></p>
               </div>
             <?php endif; ?>
+          </section>
+
+
+          <section class="fd-export-row" aria-label="<?= $h($fdLang === 'sw' ? 'Muhtasari wa Msimu (PDF/CSV)' : 'My Season Summary (PDF/CSV)') ?>">
+            <span class="fd-export-row__label"><?= $h($fdLang === 'sw' ? 'Muhtasari wa Msimu (PDF/CSV)' : 'My Season Summary (PDF/CSV)') ?></span>
+            <a class="va-btn va-btn--outline va-btn--sm" href="season_report.php?format=print" target="_blank" rel="noopener">PDF</a>
+            <a class="va-btn va-btn--outline va-btn--sm" href="season_report.php?format=csv">CSV</a>
           </section>
 
           <?php

@@ -94,13 +94,15 @@ body:has(.vayuma-ai-fab) .va-simple-dashboard-grid > .va-main--content,
 body:not(.va-extension-dashboard):has(.vayuma-ai-fab) .va-dash-layout > main { padding-right:96px; }
 body.va-extension-workspace:has(.vayuma-ai-fab) > .wrap { padding-right:96px; }
 @media(max-width:767px) {
-  body:not(.va-extension-dashboard):has(.vayuma-ai-fab) .vayuma-ai-fab { width:44px;height:44px;right:8px; }
+  body:not(.va-extension-dashboard):has(.vayuma-ai-fab) .vayuma-ai-fab { width:44px;height:44px;right:16px; }
   body:not(.va-extension-dashboard):has(.vayuma-ai-fab) .vayuma-ai-fab svg { width:24px;height:24px; }
   body:has(.vayuma-ai-fab) .va-simple-dashboard-grid > .va-main--content,
   body:not(.va-extension-dashboard):has(.vayuma-ai-fab) .va-dash-layout > main { padding-right:44px; }
   body.va-extension-workspace:has(.vayuma-ai-fab) > .wrap { padding-right:52px; }
 }
 body:has(.vayuma-ai-fab) main.container { padding-right:96px; }
+/* 2026-12-12 user spec (pb-24): keep form buttons clear of the AI FAB. */
+.va-page-main, .va-main--content { padding-bottom: 96px; }
 @media(max-width:767px) { body:has(.vayuma-ai-fab) main.container { padding-right:52px; } }
 body:has(.vayuma-ai-fab) main.va-profile-page { padding-right:96px; }
 @media(max-width:767px) { body:has(.vayuma-ai-fab) main.va-profile-page { padding-right:52px; } }

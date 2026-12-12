@@ -12,14 +12,17 @@ const dash = () => read('farmer_dashboard.php');
 const lang = () => read('includes/lang_dashboard.php');
 
 test('order: header -> cash grid -> weather bar -> focus -> crop progress', () => {
+  // 2026-12-12 user override (mobile PWA card order): header -> weather ->
+  // focus -> active crops -> AI & digest deck -> one Cashflow card ->
+  // reference & history at the bottom.
   const php = dash();
   const header = php.indexOf('vy-workspace-bar');
   const wx = php.indexOf('fd-zone-wx');
   const cash = php.indexOf('fd-zone-cash');
   const focus = php.indexOf('fd-zone-focus');
   const crop = php.indexOf('fd-zone-crop');
-  assert.ok(header !== -1 && cash > header && wx > cash && focus > wx && crop > focus,
-    `zone order header=${header} wx=${wx} cash=${cash} focus=${focus} crop=${crop}`);
+  assert.ok(header !== -1 && wx > header && focus > wx && crop > focus && cash > crop,
+    `zone order header=${header} wx=${wx} focus=${focus} crop=${crop} cash=${cash}`);
 });
 
 test('Weather and farm location use the scoped VAYUMA forest-glass skin', () => {

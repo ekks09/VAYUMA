@@ -147,5 +147,5 @@ test('asset versions bumped; service worker cache rotates', () => {
   assert.ok(dash.includes('assets/js/quick-drawers.js?v=3'));
   assert.ok(read('includes/pwa.php').includes('frontend/css/pwa-install.css?v=install-6'));
   assert.ok(read('includes/pwa.php').includes('frontend/js/pwa.js?v=install-8'));
-  assert.match(read('sw.js'), /const CACHE = 'vayuma-public-v51'/);
+  assert.match(read('sw.js'), /const CACHE = 'vayuma-public-v52'/);
 });

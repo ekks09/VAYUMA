@@ -349,7 +349,7 @@ html body .m-more-list a .va-icon { width: 22px; height: 22px; color: #6EE7B7; }
 /* AI launcher floats above the dock */
 html body .vayuma-ai-fab { background: var(--bg-surface-elevated); border: 1px solid var(--edge-strong); box-shadow: var(--shadow-float); }
 @media (max-width: 1024px) {
-  html body:has(.m-nav) .vayuma-ai-fab { bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 12px + var(--safe-bottom)); right: 18px; width: 52px; height: 52px; }
+  html body:has(.m-nav) .vayuma-ai-fab { bottom: 84px; right: 18px; width: 52px; height: 52px; }
   /* Any <main> on a dock page clears the full dock footprint + breathing
      room, so final form actions (Save/Submit) scroll fully into view. */
   html body:has(.m-nav) main { padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom)); }

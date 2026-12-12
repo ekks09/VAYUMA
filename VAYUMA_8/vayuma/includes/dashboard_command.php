@@ -148,6 +148,17 @@ try {
     <script type="application/json" data-dck-playbooks><?= json_encode(array_map(static fn($dckC) => ['id' => $dckC['id'], 'name' => $dckC['name'], 'steps' => $dckPlaybookFor($dckC['name'], $dckC['category'])], $dckCrops), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
   </div>
 
+  <?php if ($dckAiSuggestion !== null): ?>
+    <section class="dck-card dck-ai" aria-live="polite">
+      <div class="dck-ai__mark" aria-hidden="true"><?= vayuma_svg_glyph('ai') ?></div>
+      <div>
+        <h2 class="dck-card__title"><?= $dckH($dckTr('VAYUMA suggests', 'VAYUMA inapendekeza')) ?></h2>
+        <p class="dck-ai__line"><?= $dckH($dckAiSuggestion['title']) ?></p>
+        <button type="button" class="dck-btn dck-btn--go" data-dck-schedule="<?= $dckH($dckAiSuggestion['next_date']) ?>"><?= $dckH($dckTr('Schedule', 'Panga')) ?></button>
+      </div>
+    </section>
+  <?php endif; ?>
+
   <!-- ============================ 3. Smart Daily Digest -->
   <section class="dck-card dck-digest" aria-labelledby="dck-digest-title">
     <div class="dck-card__head">
@@ -197,23 +208,7 @@ try {
   </section>
 
   <!-- ============================ 5. AI pattern suggestion -->
-  <?php if ($dckAiSuggestion !== null): ?>
-    <section class="dck-card dck-ai" aria-live="polite">
-      <div class="dck-ai__mark" aria-hidden="true"><?= vayuma_svg_glyph('ai') ?></div>
-      <div>
-        <h2 class="dck-card__title"><?= $dckH($dckTr('VAYUMA suggests', 'VAYUMA inapendekeza')) ?></h2>
-        <p class="dck-ai__line"><?= $dckH($dckAiSuggestion['title']) ?></p>
-        <button type="button" class="dck-btn dck-btn--go" data-dck-schedule="<?= $dckH($dckAiSuggestion['next_date']) ?>"><?= $dckH($dckTr('Schedule', 'Panga')) ?></button>
-      </div>
-    </section>
-  <?php endif; ?>
 
-  <!-- ============================ 6. Season summary export -->
-  <div class="dck-export">
-    <a class="dck-btn dck-btn--ghost" href="season_report.php?format=csv"><?= $dckH($dckTr('My Season Summary (CSV)', 'Muhtasari wa Msimu (CSV)')) ?></a>
-    <a class="dck-btn dck-btn--ghost" href="season_report.php?format=print" target="_blank" rel="noopener"><?= $dckH($dckTr('My Season Summary (PDF)', 'Muhtasari wa Msimu (PDF)')) ?></a>
-    <a class="dck-link" href="crop_calendar.php"><?= $dckH($dckTr('View all farms & fields', 'Angalia mashamba yote')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
-  </div>
 </section>
 
 <!-- ============================ 7. One-Tap Entry FAB + bottom sheet -->

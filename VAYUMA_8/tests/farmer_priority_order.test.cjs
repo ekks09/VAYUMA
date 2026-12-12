@@ -9,11 +9,13 @@ const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g
 
 test('farmer dashboard follows the four-zone Kenyan farmer workflow', () => {
   const php = read('farmer_dashboard.php');
-  const positions = ['vy-workspace-bar', 'fd-zone-cash', 'fd-setup-pin', 'fd-zone-wx',
-    'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
+  // 2026-12-12 user override (mobile PWA card order): the Cashflow card
+  // moved below Active Crops; setup stays above the field zones.
+  const positions = ['vy-workspace-bar', 'fd-setup-pin', 'fd-zone-wx',
+    'fd-zone-focus', 'fd-zone-crop', 'fd-zone-cash'].map(token => php.indexOf(token));
   assert.ok(positions.every(position => position >= 0), 'all four zones and setup strip exist');
   assert.ok(positions.every((position, index) => index === 0 || position > positions[index - 1]),
-    'header, money block, setup and field zones render in priority order');
+    'header, setup and field zones render in priority order');
   assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-objectives"|fd-zone-more/,
     'overview has no dropdown or accordion workflow');
   assert.match(php, /'Marketplace' => 'market_connect\.php'/, 'marketplace remains in the sidebar');

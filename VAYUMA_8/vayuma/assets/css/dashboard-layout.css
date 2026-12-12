@@ -138,7 +138,7 @@
 .va-extension-dashboard .va-ext-content-grid { padding-right:76px; }
 @media(max-width:767px) {
   .va-extension-dashboard .va-ext-content-grid { padding-right:38px; }
-  .va-extension-dashboard .vayuma-ai-fab { width:44px; height:44px; right:8px; }
+  .va-extension-dashboard .vayuma-ai-fab { width:44px; height:44px; right:16px; }
   .va-extension-dashboard .vayuma-ai-fab svg { width:24px; height:24px; }
 }
 .va-extension-dashboard .va-ext-sidebar-footer .va-language-selector span { flex-basis:100%; }
