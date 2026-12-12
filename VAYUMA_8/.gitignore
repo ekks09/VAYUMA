@@ -31,3 +31,4 @@ Thumbs.db
 # Seed corpus working files (payload gz IS committed)
 /storage/seed_ready.jsonl
 /storage/corpus/_raw/
+/storage/corpus/icons_png/

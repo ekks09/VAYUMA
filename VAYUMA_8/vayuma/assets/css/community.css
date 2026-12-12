@@ -255,3 +255,52 @@ body.community-route [data-vayuma-fab]{display:none!important}
 
 /* boot JSON must not render */
 #boot{display:none}
+
+/* ============================ T28 premium pass ============================ */
+/* ---- Image + Tweet composer ---- */
+.cm-composer__hero{position:relative}
+.cm-composer__tweet{
+  font:400 16px/1.55 var(--font-sans);min-height:118px;padding:14px 16px 30px;
+  border-radius:18px;background:var(--bg-surface);border:1px solid var(--edge);
+}
+.cm-composer__tweet:focus{outline:none;border-color:var(--accent-emerald);box-shadow:0 0 0 3px rgba(16,185,129,.16)}
+.cm-composer__tweet::placeholder{color:var(--text-muted)}
+.cm-composer__hero .cm-counter{position:absolute;right:12px;bottom:8px}
+.cm-composer__more{
+  align-self:flex-start;margin-top:10px;padding:9px 15px;border-radius:999px;
+  background:transparent;border:1px dashed var(--edge-strong,#2e4139);
+  color:var(--text-muted);font:600 12px/1.4 var(--font-sans);cursor:pointer;
+}
+.cm-composer__more:hover{border-color:var(--accent-emerald);color:var(--accent-emerald)}
+.cm-composer__advanced{display:flex;flex-direction:column;gap:8px}
+.cm-composer__drophint{font:500 11px/14px var(--font-sans);color:var(--text-muted)}
+.cm-composer-media.is-dropping{outline:2px dashed var(--accent-emerald);outline-offset:6px;border-radius:16px}
+.cm-preview__bar{position:relative;margin:0 2px 10px;height:5px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden}
+.cm-preview__bar i{display:block;height:100%;width:0;background:var(--accent-emerald);border-radius:999px;transition:width .25s ease}
+
+/* ---- keep exploring (end-of-feed engagement) ---- */
+#cmEndNote{
+  margin:14px 12px 110px;padding:26px 22px 22px;border-radius:22px;text-align:center;
+  background:
+    radial-gradient(1200px 320px at 20% -40px, rgba(16,185,129,.18), transparent 70%),
+    radial-gradient(900px 280px at 85% 110%, rgba(245,158,11,.12), transparent 70%),
+    var(--bg-surface);
+  border:1px solid var(--edge);
+  content-visibility:auto;contain-intrinsic-size:auto 380px;
+}
+.cm-endfeed__title{font:800 19px/26px var(--font-display)}
+.cm-endfeed__sub{font:500 12px/18px var(--font-sans);color:var(--text-secondary);margin:6px auto 16px;max-width:42ch}
+.cm-endfeed__chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.cm-endfeed__chips .cm-pill{margin:0}
+.cm-endfeed__row{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.cm-endfeed__row .cm-ghost,
+.cm-endfeed__row .cm-primary{margin:0}
+
+/* ---- micro-polish: desktop card lift + smoother header ---- */
+@media (hover:hover) and (pointer:fine){
+  .cm-card:hover{background:#10231c}
+  .cm-pill:hover{transform:translateY(-1px)}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}

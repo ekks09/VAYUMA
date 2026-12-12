@@ -106,48 +106,98 @@ def trim_chars(text, limit):
 
 # ------------------------------------------------------------- image plumbing
 def load_library():
+    """Photo pool (credits.json) + generated card art (cards_manifest.json)."""
     credits = {}
     credits_path = os.path.join(LIB_DIR, 'credits.json')
     if os.path.isfile(credits_path):
         with open(credits_path) as fh:
             credits = json.load(fh)
+    cards = {}
+    cards_path = os.path.join(LIB_DIR, 'cards_manifest.json')
+    if os.path.isfile(cards_path):
+        with open(cards_path) as fh:
+            cards = json.load(fh)
     pools, dims, colors = {}, {}, {}
     try:
         from PIL import Image
     except ImportError:
         Image = None
-    for name, meta in credits.items():
-        pools.setdefault(meta['topic'], []).append(name)
-        dims[name] = (meta.get('w'), meta.get('h'))
+    all_meta = {n: dict(m, kind='photo') for n, m in credits.items()}
+    all_meta.update({n: dict(m, kind='card') for n, m in cards.items()})
+    for name, meta in all_meta.items():
+        topic = meta.get('topic', '')
+        if meta.get('kind') == 'photo':
+            pools.setdefault('photo:' + topic, []).append(name)
+        elif topic.startswith('crop:'):
+            pools.setdefault('card:' + topic[5:], []).append(name)
+        elif topic.startswith('hero:'):
+            pools.setdefault('cardhero:' + topic[5:], []).append(name)
+        elif topic.startswith('circle:'):
+            pools.setdefault('cardcircle:' + topic[7:], []).append(name)
         if Image is not None:
             try:
-                im = Image.open(os.path.join(LIB_DIR, name)).resize((1, 1))
-                r, g, b = im.getpixel((0, 0))[:3]
+                im = Image.open(os.path.join(LIB_DIR, name))
+                dims[name] = im.size
+                im2 = im.resize((1, 1)).convert('RGB')
+                r, g, b = im2.getpixel((0, 0))
                 colors[name] = '#%02x%02x%02x' % (r, g, b)
             except Exception:  # noqa: BLE001
+                dims[name] = (800, 600)
                 colors[name] = '#2f4a3a'
     for t in pools:
         pools[t].sort()
-    return pools, dims, colors, credits
+    return pools, dims, colors, all_meta
 
 
 IMG_POOLS, IMG_DIMS, IMG_COLORS, IMG_CREDITS = load_library()
 
 
-def pick_image(circle, key):
-    topics = IMG_TOPIC_BY_CIRCLE.get(circle, ['market'])
-    for topic in topics:
-        pool = IMG_POOLS.get(topic)
-        if pool:
-            name = pool[int(hashlib.sha1(key.encode()).hexdigest(), 16) % len(pool)]
-            meta = IMG_CREDITS[name]
-            return {
-                'image_url': 'assets/images/community_seed/' + name,
-                'image_w': IMG_DIMS[name][0], 'image_h': IMG_DIMS[name][1],
-                'image_color': IMG_COLORS.get(name, '#2f4a3a'), 'image_kind': 'photo',
-                'image_credit': meta['license'], 'image_license': meta['license'],
-            }
-    return {}
+def pick_image(circle, key, crop_id=None):
+    """Photo ~1/3 of the time; otherwise the crop's own generated card, the
+    hero topic card, or a circle card — so every screen shows a varied,
+    visually distinct feed."""
+    h = int(hashlib.sha1(key.encode()).hexdigest(), 16)
+    photo_topics = IMG_TOPIC_BY_CIRCLE.get(circle, ['market'])
+
+    def photo():
+        for topic in photo_topics:
+            pool = IMG_POOLS.get('photo:' + topic)
+            if pool:
+                name = pool[h % len(pool)]
+                meta = IMG_CREDITS[name]
+                return {
+                    'image_url': 'assets/images/community_seed/' + name,
+                    'image_w': IMG_DIMS[name][0], 'image_h': IMG_DIMS[name][1],
+                    'image_color': IMG_COLORS.get(name, '#2f4a3a'), 'image_kind': 'photo',
+                    'image_credit': meta.get('license', 'Pexels License'),
+                    'image_license': meta.get('license', 'Pexels License'),
+                }
+        return None
+
+    def card():
+        pools = []
+        if crop_id:
+            pools.append('card:' + crop_id)
+        for topic in photo_topics:
+            pools.append('cardhero:' + topic)
+        pools.append('cardcircle:' + circle)
+        for p in pools:
+            pool = IMG_POOLS.get(p)
+            if pool:
+                name = pool[(h >> 3) % len(pool)]
+                return {
+                    'image_url': 'assets/images/community_seed/' + name,
+                    'image_w': IMG_DIMS[name][0], 'image_h': IMG_DIMS[name][1],
+                    'image_color': IMG_COLORS.get(name, '#2f4a3a'), 'image_kind': 'card',
+                    'image_credit': 'VAYUMA TRIX art', 'image_license': 'CC0',
+                }
+        return None
+
+    if h % 3 == 0:
+        img = photo() or card()
+    else:
+        img = card() or photo()
+    return img or {}
 
 
 # ------------------------------------------------------------- QA conversion
@@ -523,13 +573,18 @@ def main():
         seen.add(h)
         out.append(p)
 
-    # Image attachment with deterministic per-topic rotation.
+    # Image attachment: photos + generated card art, deterministic rotation.
     counters = {}
     for p in out:
         key = p['seed_key']
         c = counters.get(p['circle'], 0)
         counters[p['circle']] = c + 1
-        img = pick_image(p['circle'], key + ':' + str(c // 3))
+        crop_id = None
+        if p.get('tags'):
+            t0 = str(p['tags'][0])
+            if t0 and t0 != 'crop':
+                crop_id = t0
+        img = pick_image(p['circle'], key + ':' + str(c), crop_id=crop_id)
         p.update(img)
 
     rng.shuffle(out)
