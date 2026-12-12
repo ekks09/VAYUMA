@@ -71,8 +71,8 @@ test('3. Weather UI (`weather.php`): Pixel/Apple atmospheric hero, 24h strip, ra
   assert.match(wx, /CC BY 4\.0/);
   assert.match(wxCss, /font-variant-numeric:\s*tabular-nums/);
   assert.match(wxJs, /new window\.Chart\(/);
-  assert.match(wx, /components-weather\.css\?v=weather-3/);
-  assert.match(read('includes/pwa.php'), /components-weather\.css\?v=weather-3/);
+  assert.match(wx, /components-weather\.css\?v=weather-4/);
+  assert.match(read('includes/pwa.php'), /components-weather\.css\?v=weather-4/);
   assert.match(wxCss, /\.wx-refresh-btn\s*\{[^}]*min-height:\s*44px/s);
   assert.match(wxCss, /\.wx-farm-pill\s*\{[^}]*min-height:\s*44px/s);
 });

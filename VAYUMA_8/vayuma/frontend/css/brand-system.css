@@ -706,3 +706,37 @@ html body .vy-bell--amber { color: #FCD34D; }
 html body .vy-bell--amber::before { border-color: rgba(245, 158, 11, .6); background: rgba(245, 158, 11, .14); }
 html body .vy-bell__badge { top: 0; right: -1px; box-shadow: 0 0 0 2px var(--bg-base, #090D0B); font-variant-numeric: tabular-nums; }
 html body .m-header--action .va-icon { width: 22px; height: 22px; }
+
+/* 2026-12-12 staff-portal input visibility (user spec): focus/autofill must
+   never leave light text on a light autofill fill. Scoped to the dark
+   auth + staff surfaces (body.va-dark-forms / body.login-body). */
+body.va-dark-forms input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]):not([type="file"]),
+body.va-dark-forms select,
+body.va-dark-forms textarea,
+body.login-body input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]):not([type="file"]),
+body.login-body select,
+body.login-body textarea {
+  background-color: #0B1F17 !important;
+  color: #F9FAFB !important;
+  -webkit-text-fill-color: #F9FAFB !important;
+  border: 1.5px solid rgba(52, 211, 153, 0.35);
+  caret-color: #10B981;
+}
+body.va-dark-forms input:focus, body.va-dark-forms select:focus, body.va-dark-forms textarea:focus,
+body.login-body input:focus, body.login-body select:focus, body.login-body textarea:focus {
+  background-color: #0F291E !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  border-color: #10B981 !important;
+  outline: none;
+}
+body.va-dark-forms input:-webkit-autofill,
+body.va-dark-forms input:-webkit-autofill:hover,
+body.va-dark-forms input:-webkit-autofill:focus,
+body.login-body input:-webkit-autofill,
+body.login-body input:-webkit-autofill:hover,
+body.login-body input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #0F291E inset !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  transition: background-color 5000s ease-in-out 0s;
+}

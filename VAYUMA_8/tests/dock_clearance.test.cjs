@@ -94,7 +94,7 @@ test('floating shield FAB parks clear of the dock top edge (no collision)', () =
 test('asset versions and SW cache bumped so phones fetch the fix', () => {
   assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v52'"), 'sw v52');
   const pwa = read('includes/pwa.php');
-  assert.ok(pwa.includes('brand-system.css?v=12'), 'brand v12');
+  assert.ok(pwa.includes('brand-system.css?v=13'), 'brand v13' /* 2026-12-12 staff-portal autofill/focus fix (user spec) */);
   assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');
   // 2026-12-12 scroll-fix cache bust (user order: the fix must reach every phone)
   assert.ok(pwa.includes('ai-chat.css?v=19'), 'ai-chat v19');

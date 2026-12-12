@@ -24,7 +24,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
     <meta property="og:description" content="One platform for farm management, agricultural services, market access and intelligent farming support in Kenya.">
     <meta property="og:type" content="website">
     <title>Welcome | VAYUMA TRIX AGRITECH INNOVATIONS KENYA</title>
-    <link rel="stylesheet" href="assets/css/landing.css?v=2">
+    <link rel="stylesheet" href="assets/css/landing.css?v=3">
 <link rel="stylesheet" href="assets/css/flow.css?v=1">
 </head>
 

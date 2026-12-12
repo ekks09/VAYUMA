@@ -120,7 +120,7 @@ $tr = static fn($en,$kiswahili) => $sw ? $kiswahili : $en;
 <link rel="stylesheet" href="assets/css/flow.css?v=1">
 <?php require __DIR__ . '/includes/pwa.php'; ?>
 </head>
-<body>
+<body class="va-dark-forms">
 <?php vayuma_language_selector(); ?>
 <main class="onboard">
   <header class="onboard-header"><div><a href="login.php"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><?= $h($tr('Sign in','Ingia')) ?></a><h1><?= $h($tr('Claim your VAYUMA account','Unganisha akaunti yako ya VAYUMA')) ?></h1></div></header>
