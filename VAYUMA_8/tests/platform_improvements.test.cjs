@@ -50,9 +50,12 @@ test('notification bursts render one toast with a route to the notification cent
 
 test('market listings use keyboard-accessible detail links, not clickable articles', () => {
   const market = read('market_connect.php');
+  // 2026-12-11 user override: product cards render from lib/market_store.php
+  // (shared by the page and the endless AJAX feed).
+  const lib = read('lib/market_store.php');
   const css = read('assets/css/storefront.css');
-  assert.match(market, /aria-labelledby="mkt-product-title-/);
-  assert.match(market, /class="mkt-product-card__title" href="produce_details\.php\?id=/);
+  assert.match(lib, /aria-labelledby="mkt-product-title-/);
+  assert.match(lib, /class="mkt-product-card__title" href="produce_details\.php\?id=/);
   assert.doesNotMatch(market, /onclick="window\.location\.href/);
   assert.match(css, /\.mkt-product-card__title:focus-visible/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);

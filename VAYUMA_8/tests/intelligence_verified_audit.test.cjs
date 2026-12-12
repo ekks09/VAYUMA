@@ -107,11 +107,15 @@ test('verified-gate copy exists in EN and SW', () => {
 });
 
 test('storefront: prominent KES price, three card actions intact', () => {
+  // 2026-12-11 user override: cards render from lib/market_store.php (compact
+  // store card — bold tabular price + three small actions), KES formatting
+  // delegates to the storefront helper.
   const market = read('market_connect.php');
-  assert.ok(market.includes('va-font-bold va-text-lg va-text-primary tnum'), 'price is large/bold/tabular');
-  assert.ok(market.includes('vayuma_market_kes($product[\'price_per_unit\'])'), 'price uses KES helper');
-  assert.ok(market.includes("t('mkt_view_details')"), 'explicit details action kept for keyboard users');
-  assert.ok(market.includes("t('mkt_order_reserve')") && market.includes("t('mkt_message_seller')"), 'order + message actions remain');
+  const storeLib = read('lib/market_store.php');
+  assert.ok(storeLib.includes('mkt-product-card__price tnum'), 'price is bold/tabular (compact store card)');
+  assert.ok(storeLib.includes('vayuma_ms_kes($price)') && storeLib.includes('vayuma_market_kes('), 'price uses the KES helper');
+  assert.ok(storeLib.includes("t('mkt_view_details')"), 'explicit details action kept for keyboard users');
+  assert.ok(storeLib.includes("t('mkt_order_reserve')") && storeLib.includes("t('mkt_message_seller')"), 'order + message actions remain');
   assert.ok(market.includes("verification_status = 'verified'"), 'verified-sellers filter intact');
 });
 

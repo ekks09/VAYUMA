@@ -45,9 +45,12 @@ test('category tiles are active entry points in feed AND zero state', () => {
 });
 
 test('listing cards carry the high-signal set', () => {
+  // 2026-12-11 user override: cards render from lib/market_store.php (shared
+  // with the endless feed); the page keeps the KES helper and location filter.
+  const lib = read('lib/market_store.php');
+  assert.ok(lib.includes('is-negotiable'), 'negotiable tag');
+  assert.ok(lib.includes('is-verified'), 'verified seller badge');
   const market = read('market_connect.php');
-  assert.ok(market.includes('is-negotiable'), 'negotiable tag');
-  assert.ok(market.includes('is-verified'), 'verified seller badge');
   assert.ok(market.includes('vayuma_market_kes'), 'KES helper');
   assert.ok(market.includes('mkt_location_ph'), 'location metadata');
 });
@@ -57,7 +60,7 @@ test('async busy locks on every quote action', () => {
   for (const v of ['accept', 'counter', 'decline', 'withdraw']) {
     assert.ok(market.includes(`value="${v}" data-busy-label=`), v + ' locked');
   }
-  assert.ok(market.includes('data-busy-label="Sending…"'), 'request-quote locked');
+  assert.ok(read('lib/market_store.php').includes('data-busy-label="Sending…"'), 'request-quote locked');
   const comm = read('farmer_community.php');
   assert.ok(comm.includes('data-busy-label="Posting…"'), 'comment submits locked');
 });

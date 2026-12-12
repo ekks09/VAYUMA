@@ -1,0 +1,120 @@
+/*
+ * VAYUMA — agri store interactions (2026-12-11 online-store rebuild).
+ *
+ * Smart search: as the reader types, category suggestions (crops,
+ * fertilizers, seeds, ...) and matching products drop down under the search
+ * box; picking one submits the normal GET search. The product grid feeds
+ * endlessly — the next 20 cards load from api/market/feed.php near the
+ * bottom (with a plain "Load more" fallback). Everything else stays plain
+ * GET/POST forms so the store works without JavaScript too.
+ */
+(function () {
+  'use strict';
+
+  function qsa(sel, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  }
+
+  /* ---------- smart search suggestions ---------- */
+  var search = document.getElementById('mktSearchInput');
+  var suggestBox = document.getElementById('mktSuggest');
+  var suggestTimer = null;
+
+  function hideSuggest() {
+    if (suggestBox) { suggestBox.hidden = true; }
+  }
+
+  function renderSuggest(data) {
+    if (!suggestBox) { return; }
+    var html = '';
+    if (data.categories && data.categories.length) {
+      html += '<div class="mkt-suggest__label">Categories</div>';
+      data.categories.forEach(function (c) {
+        html += '<a class="mkt-suggest__item" href="market_connect.php?category_id=' + encodeURIComponent(c.id) + '">' +
+          '<span class="mkt-suggest__kind">Category</span>' + c.name + '</a>';
+      });
+    }
+    if (data.products && data.products.length) {
+      html += '<div class="mkt-suggest__label">Products</div>';
+      data.products.forEach(function (p) {
+        html += '<a class="mkt-suggest__item" href="produce_details.php?id=' + encodeURIComponent(p.id) + '">' +
+          '<span class="mkt-suggest__kind">Product</span>' + p.produce_name + '</a>';
+      });
+    }
+    if (html === '') {
+      hideSuggest();
+      return;
+    }
+    suggestBox.innerHTML = html;
+    suggestBox.hidden = false;
+  }
+
+  if (search && suggestBox) {
+    search.addEventListener('input', function () {
+      var q = search.value.trim();
+      if (suggestTimer) { clearTimeout(suggestTimer); }
+      if (q.length < 2) { hideSuggest(); return; }
+      suggestTimer = setTimeout(function () {
+        fetch('api/market/suggest.php?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data && data.ok) { renderSuggest(data); }
+          })
+          .catch(function () {});
+      }, 220);
+    });
+    document.addEventListener('click', function (e) {
+      if (suggestBox.hidden) { return; }
+      if (!suggestBox.contains(e.target) && e.target !== search) { hideSuggest(); }
+    });
+    search.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { hideSuggest(); }
+    });
+  }
+
+  /* ---------- endless product feed (next 20 near the bottom) ---------- */
+  var grid = document.getElementById('mktFeed');
+  var sentinel = document.getElementById('mktFeedSentinel');
+  var moreBtn = document.getElementById('mktLoadMore');
+  var loading = false;
+  var offset = parseInt((grid && grid.getAttribute('data-vc-offset')) || (grid && grid.getAttribute('data-offset')) || '20', 10);
+  var hasMore = true;
+
+  function loadMore() {
+    if (loading || !hasMore || !grid) { return; }
+    loading = true;
+    if (moreBtn) { moreBtn.setAttribute('data-busy-label', 'Loading...'); }
+    var params = new URLSearchParams(window.location.search);
+    var qs = new URLSearchParams();
+    ['search', 'category_id', 'sort', 'location', 'min_price', 'max_price', 'availability', 'verified'].forEach(function (k) {
+      if (params.get(k)) { qs.set(k === 'search' ? 'q' : k, params.get(k)); }
+    });
+    qs.set('offset', String(offset));
+    fetch('api/market/feed.php?' + qs.toString(), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data || !data.ok) { hasMore = false; return; }
+        grid.insertAdjacentHTML('beforeend', data.html);
+        offset += 20;
+        hasMore = !!data.hasMore;
+        if (moreBtn) {
+          moreBtn.hidden = !hasMore;
+          moreBtn.removeAttribute('data-busy-label');
+        }
+      })
+      .catch(function () {})
+      .then(function () { loading = false; });
+  }
+
+  if (moreBtn) {
+    moreBtn.addEventListener('click', loadMore);
+  }
+  if (sentinel && grid && typeof IntersectionObserver === 'function') {
+    var io = new IntersectionObserver(function (entries) {
+      if (entries.length && entries[0].isIntersecting) {
+        loadMore();
+      }
+    }, { rootMargin: '600px 0px' });
+    io.observe(sentinel);
+  }
+})();

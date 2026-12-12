@@ -65,14 +65,16 @@ test('§4.1 storefront: KES pricing, filters, seller badge, three actions, owner
   assert.ok(market.includes('name="availability"'), 'availability filter present');
   assert.ok(market.includes('name="verified"'), 'verified-seller filter present');
   assert.ok(market.includes('farmer_role'), 'seller role selected');
-  assert.ok(market.includes('mkt_seller'), 'seller badge labelled');
+  // 2026-12-11 user override: product cards render from lib/market_store.php.
+  const storeLib = read('lib/market_store.php');
+  assert.ok(storeLib.includes('mkt_seller'), 'seller badge labelled');
   for (const key of ['mkt_view_details', 'mkt_order_reserve', 'mkt_message_seller', 'mkt_your_listing', 'mkt_manage_listing']) {
-    assert.ok(market.includes(key), `card action ${key}`);
+    assert.ok(storeLib.includes(key), `card action ${key}`);
   }
-  assert.ok(market.includes('#request-produce'), 'order/reserve deep-links to the real order form');
-  assert.ok(market.includes('#message-seller'), 'message deep-links to the seller inquiry form');
+  assert.ok(storeLib.includes('#request-produce'), 'order/reserve deep-links to the real order form');
+  assert.ok(storeLib.includes('#message-seller'), 'message deep-links to the seller inquiry form');
   assert.ok(market.includes('my_produce.php'), 'owner state links to listing management');
-  assert.ok(market.includes('assets/css/storefront.css?v=2'), 'dedicated storefront stylesheet loaded');
+  assert.ok(market.includes('assets/css/storefront.css?v=3'), 'dedicated storefront stylesheet loaded (v3 store skin)');
   assert.ok(market.includes("SHOW COLUMNS FROM produce_listings LIKE 'availability'"), 'availability feature-detected (no dead filter)');
 });
 
