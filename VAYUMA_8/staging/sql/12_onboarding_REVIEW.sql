@@ -1,6 +1,8 @@
 -- MANUAL REVIEW: back up vayuma_db, confirm tables below are absent and users.id is INT.
 -- Do not enable VAYUMA_ONBOARDING_ENABLED until the migration AND code are deployed.
 -- DDL may commit independently. Stop on error and inspect before retrying.
+USE vayuma_db;
+
 CREATE TABLE onboarding_phone_locks (
     phone_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY
 );

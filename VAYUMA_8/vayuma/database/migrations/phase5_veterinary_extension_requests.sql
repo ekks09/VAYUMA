@@ -1,5 +1,7 @@
 -- VAYUMA Phase 5: separate veterinary and agricultural-extension request workflows.
 -- Additive only. Does not alter or delete existing stakeholder requests.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS veterinary_service_requests (
  id INT NOT NULL AUTO_INCREMENT,
  requester_id INT NOT NULL,

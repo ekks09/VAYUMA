@@ -4,6 +4,8 @@
 --   php run_migration.php database/migrations/2026_12_community_social.sql
 -- Safe to apply repeatedly.
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS community_presence (
   user_id INT NOT NULL,
   last_active_at DATETIME DEFAULT NULL,

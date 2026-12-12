@@ -8,6 +8,8 @@
 -- feed, veterinary medicines, tools & equipment, irrigation, soil &
 -- compost and packaging. Idempotent: keyed on the unique slug.
 
+USE vayuma_db;
+
 INSERT INTO produce_categories (name, slug, description, color_hex, sort_order) VALUES
   ('Fertilizers', 'fertilizers', 'DAP, CAN, NPK, organic manure and other soil nutrients.', '#7a5c2e', 10),
   ('Seeds & Seedlings', 'seeds-seedlings', 'Certified seeds, seedlings, cuttings and planting material.', '#247a3b', 11),

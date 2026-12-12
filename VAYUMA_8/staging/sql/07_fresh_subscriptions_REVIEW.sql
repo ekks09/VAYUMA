@@ -5,6 +5,8 @@
 -- This reconciles existing app subscription fields only; it does NOT enable or
 -- implement payments, and is NOT proof of production readiness. No data seeds.
 
+USE vayuma_db;
+
 ALTER TABLE subscription_plans
   ADD COLUMN paystack_plan_code VARCHAR(100) NULL,
   ADD COLUMN billing_interval VARCHAR(20) NOT NULL DEFAULT 'monthly',

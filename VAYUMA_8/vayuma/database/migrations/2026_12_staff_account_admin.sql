@@ -10,6 +10,8 @@
 -- account_admin_audit has no foreign key on target_user_id, on purpose: the log
 -- must survive the deletion of a test account.
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS user_account_flags (

@@ -4,6 +4,8 @@
 -- themselves live under uploads/ai/ with random names. Rollback:
 -- DROP TABLE ai_chat_uploads; (and delete the uploads/ai directory).
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS ai_chat_uploads (
   id BIGINT NOT NULL AUTO_INCREMENT,
   attachment_id CHAR(32) NOT NULL,

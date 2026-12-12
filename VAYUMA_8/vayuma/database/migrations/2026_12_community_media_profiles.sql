@@ -15,6 +15,8 @@
 -- 1. users.avatar_url (already added by identity_and_onboarding.sql; re-guarded
 --    here so a fresh database that skipped that file still gets the column).
 -- ---------------------------------------------------------------------------
+USE vayuma_db;
+
 SET @has_avatar_url = (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_url');
 SET @sql = IF(@has_avatar_url = 0,

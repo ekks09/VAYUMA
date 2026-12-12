@@ -3,6 +3,8 @@
 -- DDL commits independently; back up before applying to production.
 
 -- 1. user_step_states — per-user, per-role step lifecycle (pending/snoozed/dismissed/completed)
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS user_step_states (
   id BIGINT NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,
@@ -38,14 +40,14 @@ CREATE TABLE IF NOT EXISTS user_behavior_signals (
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_behavior_signals' AND COLUMN_NAME='role_code')=0,
-  'ALTER TABLE user_behavior_signals ADD COLUMN role_code VARCHAR(40) NULL AFTER user_id',
+  'ALTER TABLE user_behavior_signals ADD COLUMN role_code VARCHAR(40) NULL',
   'SELECT 1');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_behavior_signals' AND COLUMN_NAME='preferred_audio_guidance')=0,
-  'ALTER TABLE user_behavior_signals ADD COLUMN preferred_audio_guidance TINYINT(1) NOT NULL DEFAULT 0 AFTER market_views',
+  'ALTER TABLE user_behavior_signals ADD COLUMN preferred_audio_guidance TINYINT(1) NOT NULL DEFAULT 0',
   'SELECT 1');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 

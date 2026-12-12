@@ -5,6 +5,8 @@
 -- Idempotent: Safe to run multiple times without errors or destructive changes.
 -- =============================================================================
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------

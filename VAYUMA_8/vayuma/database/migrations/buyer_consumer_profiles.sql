@@ -1,4 +1,6 @@
 -- Buyer and consumer onboarding tables for an existing VAYUMA account database.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS buyer_profiles (
   id INT NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,

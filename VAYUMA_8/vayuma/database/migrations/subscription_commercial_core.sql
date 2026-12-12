@@ -22,6 +22,8 @@
 -- =============================================================================
 
 -- 1. suspended status ---------------------------------------------------------
+USE vayuma_db;
+
 SET @enum = (
   SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions' AND COLUMN_NAME='status'
@@ -37,7 +39,7 @@ PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_plans' AND COLUMN_NAME='trial_days')=0,
-  'ALTER TABLE subscription_plans ADD COLUMN trial_days INT NOT NULL DEFAULT 30 AFTER monthly_price',
+  'ALTER TABLE subscription_plans ADD COLUMN trial_days INT NOT NULL DEFAULT 30',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

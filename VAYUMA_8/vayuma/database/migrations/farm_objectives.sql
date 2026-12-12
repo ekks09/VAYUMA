@@ -3,6 +3,8 @@
 -- self-reported: progress is entered by the farmer, never estimated.
 -- Additive and idempotent. Rollback: DROP TABLE farm_objectives;
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS farm_objectives (
   id BIGINT NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,

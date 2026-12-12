@@ -18,6 +18,8 @@
 -- Run order going forward: this file BEFORE 2026_12_community_media_profiles.sql
 -- (re-running that file afterwards is safe — it is fully guarded).
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS farmer_circles (
   id BIGINT NOT NULL AUTO_INCREMENT,
   county_name VARCHAR(120) NOT NULL,

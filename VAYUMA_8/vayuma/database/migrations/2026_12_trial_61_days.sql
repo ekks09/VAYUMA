@@ -31,6 +31,8 @@
 -- =============================================================================
 
 -- 1) Plans carry the new fixed standard (61 free days for paid plans).
+USE vayuma_db;
+
 UPDATE subscription_plans
    SET trial_days = 61
  WHERE plan_type = 'paid'

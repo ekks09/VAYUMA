@@ -12,6 +12,8 @@
 -- ---------------------------------------------------------------------------
 -- 1. Farm setup columns
 -- ---------------------------------------------------------------------------
+USE vayuma_db;
+
 SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_locations' AND COLUMN_NAME='latitude');
 SET @s := IF(@c=0, 'ALTER TABLE farm_locations ADD COLUMN latitude DECIMAL(9,6) NULL', 'SELECT 1');
 PREPARE vayuma_stmt FROM @s; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;

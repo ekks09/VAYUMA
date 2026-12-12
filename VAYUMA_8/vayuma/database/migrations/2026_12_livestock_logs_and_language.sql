@@ -11,6 +11,8 @@
 --       localStorage client-side). NULL = not chosen yet.
 -- =============================================================================
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS livestock_daily_logs (
   id BIGINT NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,

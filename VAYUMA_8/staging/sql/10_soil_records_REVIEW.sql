@@ -1,5 +1,7 @@
 -- MANUAL REVIEW ONLY: verify absence and back up the target database first.
 -- User-entered lab reports are not independently verified by VAYUMA.
+USE vayuma_db;
+
 CREATE TABLE soil_test_records (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,

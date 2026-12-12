@@ -2,6 +2,8 @@
 -- Allows buyers and other stakeholders to save produce listings for later.
 -- Safe additive migration: creates new table, preserves existing data.
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS saved_items (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,

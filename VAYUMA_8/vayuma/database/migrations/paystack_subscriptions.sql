@@ -3,23 +3,25 @@
 -- card-based recurring billing, plus webhook audit and status history tables.
 
 -- subscription_plans: add paystack plan code + billing interval + currency
+USE vayuma_db;
+
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_plans' AND COLUMN_NAME='paystack_plan_code')=0,
-  'ALTER TABLE subscription_plans ADD COLUMN paystack_plan_code VARCHAR(100) NULL AFTER monthly_price',
+  'ALTER TABLE subscription_plans ADD COLUMN paystack_plan_code VARCHAR(100) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_plans' AND COLUMN_NAME='billing_interval')=0,
-  'ALTER TABLE subscription_plans ADD COLUMN billing_interval VARCHAR(20) NOT NULL DEFAULT \'monthly\' AFTER paystack_plan_code',
+  'ALTER TABLE subscription_plans ADD COLUMN billing_interval VARCHAR(20) NOT NULL DEFAULT \'monthly\'',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_plans' AND COLUMN_NAME='currency')=0,
-  'ALTER TABLE subscription_plans ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT \'KES\' AFTER billing_interval',
+  'ALTER TABLE subscription_plans ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT \'KES\'',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -27,42 +29,42 @@ PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 -- user_subscriptions: add paystack customer/subscription codes, next billing, grace, auto-renew
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions' AND COLUMN_NAME='paystack_customer_code')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN paystack_customer_code VARCHAR(100) NULL AFTER expires_at',
+  'ALTER TABLE user_subscriptions ADD COLUMN paystack_customer_code VARCHAR(100) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions' AND COLUMN_NAME='paystack_subscription_code')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN paystack_subscription_code VARCHAR(100) NULL AFTER paystack_customer_code',
+  'ALTER TABLE user_subscriptions ADD COLUMN paystack_subscription_code VARCHAR(100) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions' AND COLUMN_NAME='next_billing_date')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN next_billing_date DATE NULL AFTER paystack_subscription_code',
+  'ALTER TABLE user_subscriptions ADD COLUMN next_billing_date DATE NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions' AND COLUMN_NAME='grace_period_ends_at')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN grace_period_ends_at TIMESTAMP NULL AFTER next_billing_date',
+  'ALTER TABLE user_subscriptions ADD COLUMN grace_period_ends_at TIMESTAMP NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions' AND COLUMN_NAME='auto_renew')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN auto_renew TINYINT(1) NOT NULL DEFAULT 1 AFTER grace_period_ends_at',
+  'ALTER TABLE user_subscriptions ADD COLUMN auto_renew TINYINT(1) NOT NULL DEFAULT 1',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions' AND COLUMN_NAME='billing_interval')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN billing_interval VARCHAR(20) NOT NULL DEFAULT \'monthly\' AFTER auto_renew',
+  'ALTER TABLE user_subscriptions ADD COLUMN billing_interval VARCHAR(20) NOT NULL DEFAULT \'monthly\'',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -77,35 +79,35 @@ PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments' AND COLUMN_NAME='paystack_transaction_id')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN paystack_transaction_id BIGINT NULL AFTER checkout_request_id',
+  'ALTER TABLE subscription_payments ADD COLUMN paystack_transaction_id BIGINT NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments' AND COLUMN_NAME='paystack_customer_code')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN paystack_customer_code VARCHAR(100) NULL AFTER paystack_transaction_id',
+  'ALTER TABLE subscription_payments ADD COLUMN paystack_customer_code VARCHAR(100) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments' AND COLUMN_NAME='paystack_subscription_code')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN paystack_subscription_code VARCHAR(100) NULL AFTER paystack_customer_code',
+  'ALTER TABLE subscription_payments ADD COLUMN paystack_subscription_code VARCHAR(100) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments' AND COLUMN_NAME='channel')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN channel VARCHAR(30) NULL AFTER paystack_subscription_code',
+  'ALTER TABLE subscription_payments ADD COLUMN channel VARCHAR(30) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments' AND COLUMN_NAME='raw_payload')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN raw_payload LONGTEXT NULL AFTER channel',
+  'ALTER TABLE subscription_payments ADD COLUMN raw_payload LONGTEXT NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

@@ -5,6 +5,8 @@
 -- TiDB / MySQL have no CREATE INDEX IF NOT EXISTS, so each index is guarded
 -- by an information_schema check inside a PREPARE/EXECUTE block.
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 -- users(phone_identity) — login and registration lookups.

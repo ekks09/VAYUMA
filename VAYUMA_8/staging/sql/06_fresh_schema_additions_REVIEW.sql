@@ -8,6 +8,8 @@
 -- This is only a partial reconciliation, NOT a production-ready schema.
 -- It does not seed plans, grant access, enable payments, or configure storage.
 
+USE vayuma_db;
+
 ALTER TABLE users ADD COLUMN avatar_url VARCHAR(255) NULL;
 
 CREATE TABLE produce_categories (
@@ -25,7 +27,7 @@ CREATE TABLE produce_categories (
   KEY idx_produce_categories_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-ALTER TABLE produce_listings ADD COLUMN category_id INT UNSIGNED NULL AFTER category;
+ALTER TABLE produce_listings ADD COLUMN category_id INT UNSIGNED NULL;
 CREATE INDEX idx_produce_listings_category_id ON produce_listings (category_id);
 ALTER TABLE produce_listings ADD CONSTRAINT fk_produce_listings_category
   FOREIGN KEY (category_id) REFERENCES produce_categories(id)

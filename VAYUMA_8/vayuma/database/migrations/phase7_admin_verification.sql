@@ -1,5 +1,7 @@
 -- VAYUMA Phase 7: Administrator verification dashboard audit trail
 -- Additive migration. Does not change existing profile, payment or programme records.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS stakeholder_verification_logs (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   stakeholder_profile_id INT(10) UNSIGNED NOT NULL,

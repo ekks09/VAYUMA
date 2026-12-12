@@ -19,6 +19,8 @@
 --   * All tables are CREATE IF NOT EXISTS — safe to re-run.
 -- =============================================================================
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS farms (
   id INT NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,

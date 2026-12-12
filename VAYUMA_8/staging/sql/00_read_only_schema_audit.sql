@@ -1,5 +1,7 @@
 -- Read only. Select the correct staging database in your SQL client first.
 -- Compare table/column definitions, key types and existing data before any DDL.
+USE vayuma_db;
+
 SELECT DATABASE() AS selected_database, VERSION() AS server_version;
 SELECT table_name FROM information_schema.tables
  WHERE table_schema = DATABASE() ORDER BY table_name;

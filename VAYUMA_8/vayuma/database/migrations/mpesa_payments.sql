@@ -4,6 +4,8 @@
 -- Foreign keys enforce that a payment always belongs to a real order and buyer.
 -- Indexes support fast callback lookups by checkout_request_id and status.
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS payments (
   id INT NOT NULL AUTO_INCREMENT,
   order_id INT NOT NULL,
@@ -43,22 +45,22 @@ DELIMITER $$
 CREATE PROCEDURE vayuma_mpesa_columns()
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='merchant_request_id') THEN
-    ALTER TABLE payments ADD COLUMN merchant_request_id VARCHAR(100) NULL AFTER transaction_reference;
+    ALTER TABLE payments ADD COLUMN merchant_request_id VARCHAR(100) NULL;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='checkout_request_id') THEN
-    ALTER TABLE payments ADD COLUMN checkout_request_id VARCHAR(100) NULL AFTER merchant_request_id;
+    ALTER TABLE payments ADD COLUMN checkout_request_id VARCHAR(100) NULL;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='mpesa_receipt_number') THEN
-    ALTER TABLE payments ADD COLUMN mpesa_receipt_number VARCHAR(100) NULL AFTER checkout_request_id;
+    ALTER TABLE payments ADD COLUMN mpesa_receipt_number VARCHAR(100) NULL;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='result_code') THEN
-    ALTER TABLE payments ADD COLUMN result_code INT NULL AFTER mpesa_receipt_number;
+    ALTER TABLE payments ADD COLUMN result_code INT NULL;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='result_description') THEN
-    ALTER TABLE payments ADD COLUMN result_description VARCHAR(255) NULL AFTER result_code;
+    ALTER TABLE payments ADD COLUMN result_description VARCHAR(255) NULL;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='callback_received_at') THEN
-    ALTER TABLE payments ADD COLUMN callback_received_at TIMESTAMP NULL AFTER result_description;
+    ALTER TABLE payments ADD COLUMN callback_received_at TIMESTAMP NULL;
   END IF;
 END$$
 DELIMITER ;

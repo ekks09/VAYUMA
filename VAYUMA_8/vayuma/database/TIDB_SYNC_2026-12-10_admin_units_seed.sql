@@ -18,6 +18,8 @@
 -- The app also self-seeds the same data on first use (lib/admin_units_seed.php),
 -- so this file is for installs that prefer to load it up front.
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 -- Counties (only if missing).

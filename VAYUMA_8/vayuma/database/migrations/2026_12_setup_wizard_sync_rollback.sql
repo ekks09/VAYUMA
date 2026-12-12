@@ -5,6 +5,8 @@
 -- guards). The base intelligence tables themselves are left intact.
 -- ============================================================================
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 DROP TABLE IF EXISTS farmer_daily_tasks;

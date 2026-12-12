@@ -1,4 +1,6 @@
 -- VAYUMA subscriptions. Run once in phpMyAdmin against vayuma_db.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS subscription_plans (
   id INT NOT NULL AUTO_INCREMENT,
   role_key VARCHAR(60) NOT NULL,

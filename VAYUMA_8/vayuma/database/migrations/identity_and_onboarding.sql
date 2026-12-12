@@ -33,6 +33,8 @@
 --    Replicates vayuma_onboarding_phone()/login_identity normalization:
 --    trims, strips spaces/dashes/parens/tabs, converts +254… / 254… to 0…
 -- -----------------------------------------------------------------------------
+USE vayuma_db;
+
 ALTER TABLE users
   ADD COLUMN IF NOT EXISTS phone_identity VARCHAR(30)
   GENERATED ALWAYS AS (

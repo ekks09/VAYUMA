@@ -10,9 +10,11 @@
 --                                      (expired subscriptions can switch providers)
 --   When activating, the provider sets payment_provider = 'itself'.
 
+USE vayuma_db;
+
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions' AND COLUMN_NAME='payment_provider')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN payment_provider ENUM(\'mpesa\',\'paystack\') NULL AFTER plan_id',
+  'ALTER TABLE user_subscriptions ADD COLUMN payment_provider ENUM(\'mpesa\',\'paystack\') NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

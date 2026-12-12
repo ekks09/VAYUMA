@@ -24,6 +24,8 @@
 -- =============================================================================
 
 -- ---------------------------------------------------------------- farm_crops
+USE vayuma_db;
+
 SET @i := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
            WHERE table_schema = DATABASE() AND table_name = 'farm_crops' AND column_name = 'current_stage');
 SET @s := IF(@i = 0, 'ALTER TABLE farm_crops ADD COLUMN current_stage VARCHAR(40) NULL', 'SELECT "current_stage exists"');

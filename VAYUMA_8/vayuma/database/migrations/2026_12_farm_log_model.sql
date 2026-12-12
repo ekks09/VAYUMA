@@ -13,6 +13,8 @@
 -- the backfill below migrates history into the journal. A later cleanup
 -- migration drops the legacy tables once those surfaces are ported.
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS crop_catalog_kalro (
   id INT NOT NULL AUTO_INCREMENT,
   crop_name VARCHAR(80) NOT NULL,

@@ -1,5 +1,7 @@
 -- VAYUMA Phase 5 extension officer workspace
 -- Additive migration: creates field visit and field report records.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS extension_field_visits (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   extension_officer_id INT NOT NULL,

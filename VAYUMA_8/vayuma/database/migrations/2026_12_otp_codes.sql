@@ -10,6 +10,8 @@
 --   - expires after VAYUMA_OTP_TTL_MINUTES (default 10);
 --   - requesting a new code voids previous unused codes for the same email.
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS otp_codes (

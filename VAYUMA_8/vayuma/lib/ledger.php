@@ -123,7 +123,7 @@ if (!function_exists('vayuma_ledger_ensure_columns')) {
                 'client_uuid' => 'CHAR(36) NULL',
                 'deleted_at' => 'DATETIME NULL',
                 'payment_method' => 'VARCHAR(12) NULL',
-                'buyer' => 'VARCHAR(80) NULL',
+                'buyer' => 'VARCHAR(120) NULL',
             ],
         ];
         foreach ($adds as $table => $cols) {

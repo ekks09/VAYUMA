@@ -4,6 +4,8 @@
 -- writer when a bulletin is published. Contact details are never stored.
 -- Additive and idempotent. Rollback: DROP TABLE marketplace_bulletins;
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS marketplace_bulletins (
   id BIGINT NOT NULL AUTO_INCREMENT,
   title VARCHAR(160) NOT NULL,

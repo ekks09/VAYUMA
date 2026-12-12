@@ -23,6 +23,8 @@
 -- database cannot abort the cleanup; every child of the dropped set is
 -- itself dropped, so no orphaned constraint is left behind.
 
+USE vayuma_db;
+
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS community_inquiries;
