@@ -404,10 +404,35 @@ async function renderFeed(append = false) {
   state.cursor = j.data && j.data.next_cursor;
   if (!posts.length || painted === 0) {
     state.ended = true;
-    $('#cmEndNote').hidden = false;
-    $('#cmEndNote').textContent = 'You are all caught up — older guides return as Seasonal recaps.';
+    renderEndModule();
   }
   state.loading = false;
+}
+
+function renderEndModule() {
+  const note = $('#cmEndNote');
+  if (!note) return;
+  note.hidden = false;
+  if (note.dataset.built === '1') return;
+  note.dataset.built = '1';
+  note.textContent = '';
+  note.appendChild(el('div', 'cm-endfeed__title', "You're all caught up"));
+  note.appendChild(el('div', 'cm-endfeed__sub', 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.'));
+  const wrap = el('div', 'cm-endfeed__chips');
+  for (const c of (boot.circles || []).slice(0, 8)) {
+    const b = el('button', 'cm-pill', 'r/' + c.slug);
+    b.onclick = () => { note.hidden = true; note.dataset.built = ''; switchTab('circle', c.slug); };
+    wrap.appendChild(b);
+  }
+  note.appendChild(wrap);
+  const row = el('div', 'cm-endfeed__row');
+  const top = el('button', 'cm-ghost', 'Top this week');
+  top.onclick = () => { note.hidden = true; note.dataset.built = ''; state.sort = 'top'; state.range = 'week'; switchTab('foryou'); };
+  const post = el('button', 'cm-primary', '+ Post');
+  post.onclick = () => openComposer();
+  row.appendChild(top);
+  row.appendChild(post);
+  note.appendChild(row);
 }
 
 function observeCard(id, node) {
@@ -762,33 +787,59 @@ function openComposer() {
   const body = $('#cmComposerBody');
   const saveDraft = () => localStorage.setItem(composerDraftKey, JSON.stringify({ title: title.value, body: body.value, circle: chosenCircle, type: chosenType }));
   setInterval(() => { if (!$('#cmComposer').hidden) saveDraft(); }, 2000);
+  $('#cmComposerMore').onclick = () => {
+    const adv = $('#cmComposerAdvanced');
+    adv.hidden = !adv.hidden;
+    $('#cmComposerMore').textContent = adv.hidden ? 'Add a title or flair (optional)' : 'Hide title & flair';
+    if (!adv.hidden) title.focus();
+  };
+  function derivedTitle() {
+    const first = (body.value.trim().split(/\n|[.!?]\s/)[0] || '').trim();
+    return (first || (compressedBlob ? 'Photo update' : '')).slice(0, 120);
+  }
   function validate() {
     $('#cmComposerTitleCount').textContent = title.value.length >= 150 ? title.value.length + '/180' : '';
-    $('#cmComposerBodyCount').textContent = body.value.length >= 1350 ? body.value.length + '/1500' : '';
-    const ok = chosenCircle && title.value.trim().length >= 10 && (!['photo', 'success'].includes(chosenType) || compressedBlob);
+    $('#cmComposerBodyCount').textContent = body.value.length >= 1200 ? body.value.length + '/1500' : '';
+    // Image + Tweet: any text OR any photo is enough — title is derived.
+    const ok = chosenCircle && (body.value.trim().length > 0 || compressedBlob);
     $('#cmComposerPost').disabled = !ok;
     $('#cmComposerSafety').hidden = !/\b\d+(\.\d+)?\s*(ml|l|kg|g|mg|%)|dose|dilut|pesticid|vaccin/i.test(title.value + ' ' + body.value);
-    $('#cmComposerMarket').hidden = chosenType !== 'photo' && !/\bmarket\b/i.test(title.value);
+    $('#cmComposerMarket').hidden = chosenType !== 'photo' && !/\bmarket\b/i.test(title.value + ' ' + body.value);
   }
   title.oninput = validate;
   body.oninput = validate;
 
   // photo capture + client compression (mandatory §4.9)
   let compressedBlob = null;
+  async function acceptImageFile(file) {
+    if (!file || !/^image\//.test(file.type || '') ) return;
+    compressedBlob = await compressImage(file);
+    $('#cmComposerPreviewImg').src = URL.createObjectURL(compressedBlob);
+    $('#cmComposerPreviewSize').textContent = (compressedBlob.size / 1024).toFixed(0) + ' KB';
+    $('#cmComposerPreview').hidden = false;
+    validate();
+  }
   $('#cmComposerCamera').onclick = () => $('#cmFileCamera').click();
   $('#cmComposerGallery').onclick = () => $('#cmFileGallery').click();
   $('#cmComposerPreviewX').onclick = () => { compressedBlob = null; $('#cmComposerPreview').hidden = true; validate(); };
   for (const inputId of ['#cmFileCamera', '#cmFileGallery']) {
-    $(inputId).onchange = async () => {
-      const file = $(inputId).files && $(inputId).files[0];
-      if (!file) return;
-      compressedBlob = await compressImage(file);
-      $('#cmComposerPreviewImg').src = URL.createObjectURL(compressedBlob);
-      $('#cmComposerPreviewSize').textContent = (compressedBlob.size / 1024).toFixed(0) + ' KB';
-      $('#cmComposerPreview').hidden = false;
-      validate();
-    };
+    $(inputId).onchange = () => acceptImageFile($(inputId).files && $(inputId).files[0]);
   }
+  // Image + Tweet: paste (Ctrl+V) or drag & drop a photo anywhere on the composer.
+  body.addEventListener('paste', (e) => {
+    const items = (e.clipboardData || {}).items || [];
+    for (const it of items) {
+      if (it.type && it.type.indexOf('image/') === 0) { e.preventDefault(); acceptImageFile(it.getAsFile()); return; }
+    }
+  });
+  const dropZone = $('#cmComposerDrop');
+  ['dragover', 'dragenter'].forEach((ev) => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add('is-dropping'); }));
+  ['dragleave', 'drop'].forEach((ev) => dropZone.addEventListener(ev, () => dropZone.classList.remove('is-dropping')));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    acceptImageFile(f);
+  });
   async function compressImage(file) {
     try {
       const bitmap = await createImageBitmap(file);
@@ -806,10 +857,11 @@ function openComposer() {
 
   $('#cmComposerPost').onclick = () => {
     const fd = new FormData();
+    const autoTitle = title.value.trim() || derivedTitle();
     fd.append('csrf', csrf());
     fd.append('circle', chosenCircle);
-    fd.append('flair', flairFor[chosenType] || 'question');
-    fd.append('title', title.value.trim());
+    fd.append('flair', flairFor[chosenType] || (/\?/.test(body.value.slice(0, 120)) ? 'question' : 'tip'));
+    fd.append('title', autoTitle);
     fd.append('body', body.value.trim());
     fd.append('county', (boot.profile && boot.profile.county) || '');
     fd.append('request_id', Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6));
@@ -817,10 +869,19 @@ function openComposer() {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', API + 'create_post.php');
     xhr.setRequestHeader('X-CSRF-Token', csrf());
-    xhr.upload.onprogress = () => { $('#cmComposerPost').textContent = 'Posting…'; };
+    const bar = $('#cmComposerProgress');
+    bar.hidden = false;
+    bar.querySelector('i').style.width = '8%';
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) bar.querySelector('i').style.width = Math.max(8, Math.round(e.loaded / e.total * 100)) + '%';
+      $('#cmComposerPost').textContent = 'Posting…';
+    };
     xhr.onload = () => {
+      bar.hidden = true;
+      bar.querySelector('i').style.width = '0%';
       localStorage.removeItem(composerDraftKey);
       $('#cmComposer').hidden = true;
+      $('#cmComposerPost').textContent = 'Post';
       let j = {};
       try { j = JSON.parse(xhr.responseText); } catch (e) {}
       if (j.ok && j.data && j.data.post) {
@@ -832,7 +893,9 @@ function openComposer() {
       }
     };
     xhr.onerror = () => {
-      outboxPush({ endpoint: 'create_post.php', body: { title: title.value, body: body.value, circle: chosenCircle }, ts: Date.now() });
+      bar.hidden = true;
+      $('#cmComposerPost').textContent = 'Post';
+      outboxPush({ endpoint: 'create_post.php', body: { title: autoTitle, body: body.value, circle: chosenCircle }, ts: Date.now() });
     };
     xhr.send(fd);
   };

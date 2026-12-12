@@ -46,7 +46,8 @@ test('every surface derives its own screen deck key', () => {
   const js = read('assets/js/community.js');
   assert.match(js, /screenNonce/);
   assert.match(js, /nonce: screenNonce/);
-  assert.ok(read('community.php').includes('community.js?v=community-2'), 'cache-busted client');
+  // T28 (2026-12-12): composer "Image + Tweet" overhaul shipped as v=community-3.
+  assert.ok(read('community.php').includes('community.js?v=community-3'), 'cache-busted client');
 });
 
 test('seed loader accepts gz payloads and validates without a database', () => {

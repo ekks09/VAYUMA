@@ -11,8 +11,8 @@ $uid = vayuma_cm_user_id();
 $profile = vayuma_cm_profile($conn, true);
 $pid = (int)$profile['id'];
 if ((int)$profile['is_banned'] === 1) { vayuma_cm_fail('banned', 'This account is banned.', 403); }
-vayuma_cm_rate_or_fail($conn, $pid, 'create_post', 3, 3600);
-vayuma_cm_rate_or_fail($conn, $pid, 'create_post_day', 10, 86400);
+vayuma_cm_rate_or_fail($conn, $pid, 'create_post', 8, 3600);
+vayuma_cm_rate_or_fail($conn, $pid, 'create_post_day', 30, 86400);
 
 $in = array_merge($_POST, vayuma_cm_body_json());
 $circle = strtolower(vayuma_cm_str($in, 'circle', 32));
@@ -25,23 +25,68 @@ $requestId = vayuma_cm_str($in, 'request_id', 26);
 if (!in_array($flair, ['question','guide','alert','success','market','tip'], true)) { $flair = 'question'; }
 $res = $conn->query("SELECT slug FROM community_circles WHERE slug = '" . $conn->real_escape_string($circle) . "' LIMIT 1");
 if (!$res || !$res->fetch_assoc()) { vayuma_cm_fail('validation', 'Choose a circle.', 422); }
-if (mb_strlen($title) < 10) { vayuma_cm_fail('validation', 'Title needs 10-180 characters.', 422); }
+// Image + Tweet flow (2026-12-12): the title is optional — a single short
+// text (or a photo with a caption) is enough. The title is derived from the
+// text so posting stays one box + one tap.
+$hasImage = !empty($_FILES['image']['tmp_name']) && is_uploaded_file($_FILES['image']['tmp_name']);
+if (mb_strlen($title) < 10) {
+    $derived = mb_substr(trim((string)preg_replace('/\s+/', ' ', $body)), 0, 120);
+    if ($derived === '' && $hasImage) { $derived = 'Photo update'; }
+    if ($derived === '') { vayuma_cm_fail('validation', 'Say something — text or a photo.', 422); }
+    if (mb_strlen($derived) > 180) { $derived = mb_substr($derived, 0, 180); }
+    $title = $derived;
+    if ($body !== '' && str_starts_with($body, $derived)) { $body = ltrim(mb_substr($body, mb_strlen($derived))); }
+}
+if (trim($title) === '' && !$hasImage) { vayuma_cm_fail('validation', 'Say something — text or a photo.', 422); }
+if (trim($title) === '') { $title = 'Photo update'; }
 $guard = vayuma_cm_link_guard($conn, $pid, $title . ' ' . $body);
 if ($guard !== null) { vayuma_cm_fail('validation', $guard, 422); }
 
 $imageUrl = null; $imageW = null; $imageH = null; $imageColor = null;
-if (!empty($_FILES['image']['tmp_name']) && is_uploaded_file($_FILES['image']['tmp_name'])) {
+if ($hasImage) {
     vayuma_cm_rate_or_fail($conn, $pid, 'image_upload', 12, 86400);
     $info = @getimagesize($_FILES['image']['tmp_name']);
     if (!$info || $info[0] > 4000 || $info[1] > 4000) { vayuma_cm_fail('validation', 'Image unreadable or too large.', 422); }
     $src = @imagecreatefromstring((string)file_get_contents($_FILES['image']['tmp_name']));
     if ($src) {
+        // Phone cameras store rotation in EXIF; apply it or every portrait
+        // shot arrives sideways (2026-12-12 workflow fix). imagerotate() turns
+        // counter-clockwise, so 90 CW = -90.
+        $orientation = 1;
+        if (function_exists('exif_read_data')) {
+            $exif = @exif_read_data($_FILES['image']['tmp_name']);
+            $orientation = (int)($exif['Orientation'] ?? 1);
+        }
+        if ($orientation === 2) {
+            imageflip($src, IMG_FLIP_HORIZONTAL);
+        } elseif ($orientation === 3) {
+            $src = imagerotate($src, 180, 0);
+        } elseif ($orientation === 4) {
+            imageflip($src, IMG_FLIP_VERTICAL);
+        } elseif ($orientation === 5) {
+            $src = imagerotate($src, -90, 0); imageflip($src, IMG_FLIP_HORIZONTAL);
+        } elseif ($orientation === 6) {
+            $src = imagerotate($src, -90, 0);
+        } elseif ($orientation === 7) {
+            $src = imagerotate($src, 90, 0); imageflip($src, IMG_FLIP_HORIZONTAL);
+        } elseif ($orientation === 8) {
+            $src = imagerotate($src, 90, 0);
+        }
+        $info = [imagesx($src), imagesy($src)];
         $long = max($info[0], $info[1]);
         $scale = $long > 1000 ? 1000 / $long : 1.0;
         $nw = max(1, (int)round($info[0] * $scale));
         $nh = max(1, (int)round($info[1] * $scale));
         $dst = imagecreatetruecolor($nw, $nh);
         imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $info[0], $info[1]);
+        // Dominant tone for the placeholder background while the photo loads.
+        $thumb = imagecreatetruecolor(1, 1);
+        imagecopyresampled($thumb, $dst, 0, 0, 0, 0, 1, 1, $nw, $nh);
+        $rgb = @imagecolorat($thumb, 0, 0);
+        if ($rgb !== false) {
+            $imageColor = sprintf('#%02x%02x%02x', ($rgb >> 16) & 0xFF, ($rgb >> 8) & 0xFF, $rgb & 0xFF);
+        }
+        imagedestroy($thumb);
         ob_start();
         (function_exists('imagewebp')) ? imagewebp($dst, null, 78) : imagejpeg($dst, null, 75);
         $blob = (string)ob_get_clean();
@@ -54,17 +99,18 @@ if (!empty($_FILES['image']['tmp_name']) && is_uploaded_file($_FILES['image']['t
         if (@file_put_contents(__DIR__ . '/../../uploads/' . $rel, $blob) !== false) {
             $imageUrl = 'uploads/' . $rel;
             $imageW = $nw; $imageH = $nh;
-            $rgb = @imagecolorat($dst, (int)($nw/2), (int)($nh/2));
         }
     }
 }
 
-// risk tier: doses/chemicals -> B (pending_review), health claims -> C
+// risk tier: doses/chemicals -> B (published with a label caution box),
+// health/poison claims -> C (held for moderation). 2026-12-12: tier B no
+// longer blocks posting — farmers talk about doses every day; the caution box
+// on the card carries the safety message. Matches the seed-content policy.
 $risk = 'A';
 if (preg_match('/\b\d+(\.\d+)?\s*(ml|l|kg|g|mg|%)\b|dose|dilut|withdrawal|pesticid|herbicid|vaccin|antibiotic/i', $title . ' ' . $body)) { $risk = 'B'; }
 if (preg_match('/poison|aflatox|illness|treatment|cure/i', $title . ' ' . $body)) { $risk = 'C'; }
 $status = ($risk === 'C') ? 'pending_review' : 'published';
-if ($risk === 'B') { $status = 'pending_review'; }
 
 $normalized = mb_strtolower(preg_replace('/[^a-z0-9\s]/i', '', $title . ' ' . $body));
 $contentHash = sha1($normalized);
@@ -72,14 +118,14 @@ $searchText = mb_strtolower($title . ' ' . mb_substr($body, 0, 900)) . ' ' . $fl
 
 $stmt = $conn->prepare('INSERT INTO community_posts
   (author_id, post_type, circle_slug, flair, county_tag, title, body, search_text,
-   image_url, image_w, image_h, content_hash, risk_tier, quality_score, shuffle_bucket,
+   image_url, image_w, image_h, image_color, content_hash, risk_tier, quality_score, shuffle_bucket,
    status, created_at)
-  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
+  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
 $type = 'farmer_live';
 $b = random_int(0, 63);
 $qs = 0.6;
-$stmt->bind_param('issssssssiissdis', $pid, $type, $circle, $flair, $county, $title, $body, $searchText,
-    $imageUrl, $imageW, $imageH, $contentHash, $risk, $qs, $b, $status);
+$stmt->bind_param('issssssssiissdiss', $pid, $type, $circle, $flair, $county, $title, $body, $searchText,
+    $imageUrl, $imageW, $imageH, $imageColor, $contentHash, $risk, $qs, $b, $status);
 if (!$stmt->execute()) {
     $stmt->close();
     vayuma_cm_fail('validation', 'Duplicate post (same content) — try adding a detail.', 422);

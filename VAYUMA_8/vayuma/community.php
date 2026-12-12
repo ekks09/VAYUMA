@@ -83,7 +83,7 @@ $boot = [
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
-<link rel="stylesheet" href="assets/css/community.css?v=community-2">
+<link rel="stylesheet" href="assets/css/community.css?v=community-3">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
@@ -164,23 +164,34 @@ $boot = [
     <h2 class="cm-title">New post</h2>
     <button class="cm-primary cm-primary--inline" id="cmComposerPost" disabled>Post</button>
   </header>
-  <div class="cm-full__body">
-    <p class="cm-sheet__label">Circle</p>
-    <div class="cm-pillwrap" id="cmComposerCircles"></div>
-    <p class="cm-sheet__label">Type</p>
-    <div class="cm-pillwrap" id="cmComposerTypes"></div>
-    <input class="cm-input" id="cmComposerTitle" maxlength="180" placeholder="e.g. Yellow leaves on 4-week maize in Eldoret, what is this?">
-    <div class="cm-counter" id="cmComposerTitleCount"></div>
-    <textarea class="cm-input cm-textarea" id="cmComposerBody" maxlength="1500" placeholder="Details (optional)"></textarea>
-    <div class="cm-counter" id="cmComposerBodyCount"></div>
-    <div class="cm-composer-media">
+  <div class="cm-full__body cm-composer">
+    <!-- Hero: one text box, like a tweet -->
+    <div class="cm-composer__hero">
+      <textarea class="cm-input cm-textarea cm-composer__tweet" id="cmComposerBody" maxlength="1500" rows="4" placeholder="What's happening on your farm? Ask a question, share a tip, or post a photo."></textarea>
+      <div class="cm-counter" id="cmComposerBodyCount"></div>
+    </div>
+    <!-- Photo row: tap, paste, or drop an image -->
+    <div class="cm-composer-media" id="cmComposerDrop">
       <button class="cm-iconbtn cm-cam" id="cmComposerCamera" aria-label="Camera"></button>
       <button class="cm-iconbtn cm-gal" id="cmComposerGallery" aria-label="Gallery"></button>
+      <span class="cm-composer__drophint">Add a photo — or paste / drop one here</span>
       <div class="cm-preview" id="cmComposerPreview" hidden>
         <img id="cmComposerPreviewImg" alt="Preview">
         <button class="cm-preview-x" id="cmComposerPreviewX" aria-label="Remove photo"></button>
         <span class="cm-preview-size" id="cmComposerPreviewSize"></span>
       </div>
+    </div>
+    <div class="cm-preview__bar" id="cmComposerProgress" hidden><i></i></div>
+    <!-- Circles -->
+    <p class="cm-sheet__label">Circle</p>
+    <div class="cm-pillwrap" id="cmComposerCircles"></div>
+    <!-- Advanced: optional title + flair -->
+    <button class="cm-composer__more" id="cmComposerMore" type="button">Add a title or flair (optional)</button>
+    <div class="cm-composer__advanced" id="cmComposerAdvanced" hidden>
+      <input class="cm-input" id="cmComposerTitle" maxlength="180" placeholder="Title (optional — we'll write one from your text)">
+      <div class="cm-counter" id="cmComposerTitleCount"></div>
+      <p class="cm-sheet__label">Flair</p>
+      <div class="cm-pillwrap" id="cmComposerTypes"></div>
     </div>
     <input class="cm-input cm-select" id="cmComposerCounty" aria-label="County">
     <p class="cm-safety" id="cmComposerSafety" hidden>Always read the label. Use only products registered by PCPB. Wear protective gear.</p>
@@ -224,7 +235,7 @@ $boot = [
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<script type="module" src="assets/js/community.js?v=community-2"></script>
+<script type="module" src="assets/js/community.js?v=community-3"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

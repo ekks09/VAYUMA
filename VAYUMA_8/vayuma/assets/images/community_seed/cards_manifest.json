@@ -1,0 +1,2357 @@
+{
+ "card-almond-1.jpg": {
+  "crop": "almond",
+  "kind": "card",
+  "topic": "crop:almond"
+ },
+ "card-almond-2.jpg": {
+  "crop": "almond",
+  "kind": "card",
+  "topic": "crop:almond"
+ },
+ "card-almond-3.jpg": {
+  "crop": "almond",
+  "kind": "card",
+  "topic": "crop:almond"
+ },
+ "card-apple-1.jpg": {
+  "crop": "apple",
+  "kind": "card",
+  "topic": "crop:apple"
+ },
+ "card-apple-2.jpg": {
+  "crop": "apple",
+  "kind": "card",
+  "topic": "crop:apple"
+ },
+ "card-apple-3.jpg": {
+  "crop": "apple",
+  "kind": "card",
+  "topic": "crop:apple"
+ },
+ "card-apricot-1.jpg": {
+  "crop": "apricot",
+  "kind": "card",
+  "topic": "crop:apricot"
+ },
+ "card-apricot-2.jpg": {
+  "crop": "apricot",
+  "kind": "card",
+  "topic": "crop:apricot"
+ },
+ "card-apricot-3.jpg": {
+  "crop": "apricot",
+  "kind": "card",
+  "topic": "crop:apricot"
+ },
+ "card-aronia-1.jpg": {
+  "crop": "aronia",
+  "kind": "card",
+  "topic": "crop:aronia"
+ },
+ "card-aronia-2.jpg": {
+  "crop": "aronia",
+  "kind": "card",
+  "topic": "crop:aronia"
+ },
+ "card-aronia-3.jpg": {
+  "crop": "aronia",
+  "kind": "card",
+  "topic": "crop:aronia"
+ },
+ "card-artichoke-1.jpg": {
+  "crop": "artichoke",
+  "kind": "card",
+  "topic": "crop:artichoke"
+ },
+ "card-artichoke-2.jpg": {
+  "crop": "artichoke",
+  "kind": "card",
+  "topic": "crop:artichoke"
+ },
+ "card-artichoke-3.jpg": {
+  "crop": "artichoke",
+  "kind": "card",
+  "topic": "crop:artichoke"
+ },
+ "card-arugula-1.jpg": {
+  "crop": "arugula",
+  "kind": "card",
+  "topic": "crop:arugula"
+ },
+ "card-arugula-2.jpg": {
+  "crop": "arugula",
+  "kind": "card",
+  "topic": "crop:arugula"
+ },
+ "card-arugula-3.jpg": {
+  "crop": "arugula",
+  "kind": "card",
+  "topic": "crop:arugula"
+ },
+ "card-asian-pear-1.jpg": {
+  "crop": "asian-pear",
+  "kind": "card",
+  "topic": "crop:asian-pear"
+ },
+ "card-asian-pear-2.jpg": {
+  "crop": "asian-pear",
+  "kind": "card",
+  "topic": "crop:asian-pear"
+ },
+ "card-asian-pear-3.jpg": {
+  "crop": "asian-pear",
+  "kind": "card",
+  "topic": "crop:asian-pear"
+ },
+ "card-asparagus-1.jpg": {
+  "crop": "asparagus",
+  "kind": "card",
+  "topic": "crop:asparagus"
+ },
+ "card-asparagus-2.jpg": {
+  "crop": "asparagus",
+  "kind": "card",
+  "topic": "crop:asparagus"
+ },
+ "card-asparagus-3.jpg": {
+  "crop": "asparagus",
+  "kind": "card",
+  "topic": "crop:asparagus"
+ },
+ "card-basil-1.jpg": {
+  "crop": "basil",
+  "kind": "card",
+  "topic": "crop:basil"
+ },
+ "card-basil-2.jpg": {
+  "crop": "basil",
+  "kind": "card",
+  "topic": "crop:basil"
+ },
+ "card-basil-3.jpg": {
+  "crop": "basil",
+  "kind": "card",
+  "topic": "crop:basil"
+ },
+ "card-beet-1.jpg": {
+  "crop": "beet",
+  "kind": "card",
+  "topic": "crop:beet"
+ },
+ "card-beet-2.jpg": {
+  "crop": "beet",
+  "kind": "card",
+  "topic": "crop:beet"
+ },
+ "card-beet-3.jpg": {
+  "crop": "beet",
+  "kind": "card",
+  "topic": "crop:beet"
+ },
+ "card-black-salsify-1.jpg": {
+  "crop": "black-salsify",
+  "kind": "card",
+  "topic": "crop:black-salsify"
+ },
+ "card-black-salsify-2.jpg": {
+  "crop": "black-salsify",
+  "kind": "card",
+  "topic": "crop:black-salsify"
+ },
+ "card-black-salsify-3.jpg": {
+  "crop": "black-salsify",
+  "kind": "card",
+  "topic": "crop:black-salsify"
+ },
+ "card-blackberry-1.jpg": {
+  "crop": "blackberry",
+  "kind": "card",
+  "topic": "crop:blackberry"
+ },
+ "card-blackberry-2.jpg": {
+  "crop": "blackberry",
+  "kind": "card",
+  "topic": "crop:blackberry"
+ },
+ "card-blackberry-3.jpg": {
+  "crop": "blackberry",
+  "kind": "card",
+  "topic": "crop:blackberry"
+ },
+ "card-blueberry-1.jpg": {
+  "crop": "blueberry",
+  "kind": "card",
+  "topic": "crop:blueberry"
+ },
+ "card-blueberry-2.jpg": {
+  "crop": "blueberry",
+  "kind": "card",
+  "topic": "crop:blueberry"
+ },
+ "card-blueberry-3.jpg": {
+  "crop": "blueberry",
+  "kind": "card",
+  "topic": "crop:blueberry"
+ },
+ "card-bok-choy-1.jpg": {
+  "crop": "bok-choy",
+  "kind": "card",
+  "topic": "crop:bok-choy"
+ },
+ "card-bok-choy-2.jpg": {
+  "crop": "bok-choy",
+  "kind": "card",
+  "topic": "crop:bok-choy"
+ },
+ "card-bok-choy-3.jpg": {
+  "crop": "bok-choy",
+  "kind": "card",
+  "topic": "crop:bok-choy"
+ },
+ "card-borage-1.jpg": {
+  "crop": "borage",
+  "kind": "card",
+  "topic": "crop:borage"
+ },
+ "card-borage-2.jpg": {
+  "crop": "borage",
+  "kind": "card",
+  "topic": "crop:borage"
+ },
+ "card-borage-3.jpg": {
+  "crop": "borage",
+  "kind": "card",
+  "topic": "crop:borage"
+ },
+ "card-broccoli-1.jpg": {
+  "crop": "broccoli",
+  "kind": "card",
+  "topic": "crop:broccoli"
+ },
+ "card-broccoli-2.jpg": {
+  "crop": "broccoli",
+  "kind": "card",
+  "topic": "crop:broccoli"
+ },
+ "card-broccoli-3.jpg": {
+  "crop": "broccoli",
+  "kind": "card",
+  "topic": "crop:broccoli"
+ },
+ "card-brussels-sprouts-1.jpg": {
+  "crop": "brussels-sprouts",
+  "kind": "card",
+  "topic": "crop:brussels-sprouts"
+ },
+ "card-brussels-sprouts-2.jpg": {
+  "crop": "brussels-sprouts",
+  "kind": "card",
+  "topic": "crop:brussels-sprouts"
+ },
+ "card-brussels-sprouts-3.jpg": {
+  "crop": "brussels-sprouts",
+  "kind": "card",
+  "topic": "crop:brussels-sprouts"
+ },
+ "card-bunching-onion-1.jpg": {
+  "crop": "bunching-onion",
+  "kind": "card",
+  "topic": "crop:bunching-onion"
+ },
+ "card-bunching-onion-2.jpg": {
+  "crop": "bunching-onion",
+  "kind": "card",
+  "topic": "crop:bunching-onion"
+ },
+ "card-bunching-onion-3.jpg": {
+  "crop": "bunching-onion",
+  "kind": "card",
+  "topic": "crop:bunching-onion"
+ },
+ "card-bush-bean-1.jpg": {
+  "crop": "bush-bean",
+  "kind": "card",
+  "topic": "crop:bush-bean"
+ },
+ "card-bush-bean-2.jpg": {
+  "crop": "bush-bean",
+  "kind": "card",
+  "topic": "crop:bush-bean"
+ },
+ "card-bush-bean-3.jpg": {
+  "crop": "bush-bean",
+  "kind": "card",
+  "topic": "crop:bush-bean"
+ },
+ "card-cabbage-1.jpg": {
+  "crop": "cabbage",
+  "kind": "card",
+  "topic": "crop:cabbage"
+ },
+ "card-cabbage-2.jpg": {
+  "crop": "cabbage",
+  "kind": "card",
+  "topic": "crop:cabbage"
+ },
+ "card-cabbage-3.jpg": {
+  "crop": "cabbage",
+  "kind": "card",
+  "topic": "crop:cabbage"
+ },
+ "card-calendula-1.jpg": {
+  "crop": "calendula",
+  "kind": "card",
+  "topic": "crop:calendula"
+ },
+ "card-calendula-2.jpg": {
+  "crop": "calendula",
+  "kind": "card",
+  "topic": "crop:calendula"
+ },
+ "card-calendula-3.jpg": {
+  "crop": "calendula",
+  "kind": "card",
+  "topic": "crop:calendula"
+ },
+ "card-carrot-1.jpg": {
+  "crop": "carrot",
+  "kind": "card",
+  "topic": "crop:carrot"
+ },
+ "card-carrot-2.jpg": {
+  "crop": "carrot",
+  "kind": "card",
+  "topic": "crop:carrot"
+ },
+ "card-carrot-3.jpg": {
+  "crop": "carrot",
+  "kind": "card",
+  "topic": "crop:carrot"
+ },
+ "card-cauliflower-1.jpg": {
+  "crop": "cauliflower",
+  "kind": "card",
+  "topic": "crop:cauliflower"
+ },
+ "card-cauliflower-2.jpg": {
+  "crop": "cauliflower",
+  "kind": "card",
+  "topic": "crop:cauliflower"
+ },
+ "card-cauliflower-3.jpg": {
+  "crop": "cauliflower",
+  "kind": "card",
+  "topic": "crop:cauliflower"
+ },
+ "card-celeriac-1.jpg": {
+  "crop": "celeriac",
+  "kind": "card",
+  "topic": "crop:celeriac"
+ },
+ "card-celeriac-2.jpg": {
+  "crop": "celeriac",
+  "kind": "card",
+  "topic": "crop:celeriac"
+ },
+ "card-celeriac-3.jpg": {
+  "crop": "celeriac",
+  "kind": "card",
+  "topic": "crop:celeriac"
+ },
+ "card-celery-1.jpg": {
+  "crop": "celery",
+  "kind": "card",
+  "topic": "crop:celery"
+ },
+ "card-celery-2.jpg": {
+  "crop": "celery",
+  "kind": "card",
+  "topic": "crop:celery"
+ },
+ "card-celery-3.jpg": {
+  "crop": "celery",
+  "kind": "card",
+  "topic": "crop:celery"
+ },
+ "card-chamomile-1.jpg": {
+  "crop": "chamomile",
+  "kind": "card",
+  "topic": "crop:chamomile"
+ },
+ "card-chamomile-2.jpg": {
+  "crop": "chamomile",
+  "kind": "card",
+  "topic": "crop:chamomile"
+ },
+ "card-chamomile-3.jpg": {
+  "crop": "chamomile",
+  "kind": "card",
+  "topic": "crop:chamomile"
+ },
+ "card-chives-1.jpg": {
+  "crop": "chives",
+  "kind": "card",
+  "topic": "crop:chives"
+ },
+ "card-chives-2.jpg": {
+  "crop": "chives",
+  "kind": "card",
+  "topic": "crop:chives"
+ },
+ "card-chives-3.jpg": {
+  "crop": "chives",
+  "kind": "card",
+  "topic": "crop:chives"
+ },
+ "card-cilantro-1.jpg": {
+  "crop": "cilantro",
+  "kind": "card",
+  "topic": "crop:cilantro"
+ },
+ "card-cilantro-2.jpg": {
+  "crop": "cilantro",
+  "kind": "card",
+  "topic": "crop:cilantro"
+ },
+ "card-cilantro-3.jpg": {
+  "crop": "cilantro",
+  "kind": "card",
+  "topic": "crop:cilantro"
+ },
+ "card-collards-1.jpg": {
+  "crop": "collards",
+  "kind": "card",
+  "topic": "crop:collards"
+ },
+ "card-collards-2.jpg": {
+  "crop": "collards",
+  "kind": "card",
+  "topic": "crop:collards"
+ },
+ "card-collards-3.jpg": {
+  "crop": "collards",
+  "kind": "card",
+  "topic": "crop:collards"
+ },
+ "card-comfrey-1.jpg": {
+  "crop": "comfrey",
+  "kind": "card",
+  "topic": "crop:comfrey"
+ },
+ "card-comfrey-2.jpg": {
+  "crop": "comfrey",
+  "kind": "card",
+  "topic": "crop:comfrey"
+ },
+ "card-comfrey-3.jpg": {
+  "crop": "comfrey",
+  "kind": "card",
+  "topic": "crop:comfrey"
+ },
+ "card-cucumber-1.jpg": {
+  "crop": "cucumber",
+  "kind": "card",
+  "topic": "crop:cucumber"
+ },
+ "card-cucumber-2.jpg": {
+  "crop": "cucumber",
+  "kind": "card",
+  "topic": "crop:cucumber"
+ },
+ "card-cucumber-3.jpg": {
+  "crop": "cucumber",
+  "kind": "card",
+  "topic": "crop:cucumber"
+ },
+ "card-dandelion-1.jpg": {
+  "crop": "dandelion",
+  "kind": "card",
+  "topic": "crop:dandelion"
+ },
+ "card-dandelion-2.jpg": {
+  "crop": "dandelion",
+  "kind": "card",
+  "topic": "crop:dandelion"
+ },
+ "card-dandelion-3.jpg": {
+  "crop": "dandelion",
+  "kind": "card",
+  "topic": "crop:dandelion"
+ },
+ "card-dill-1.jpg": {
+  "crop": "dill",
+  "kind": "card",
+  "topic": "crop:dill"
+ },
+ "card-dill-2.jpg": {
+  "crop": "dill",
+  "kind": "card",
+  "topic": "crop:dill"
+ },
+ "card-dill-3.jpg": {
+  "crop": "dill",
+  "kind": "card",
+  "topic": "crop:dill"
+ },
+ "card-echinacea-1.jpg": {
+  "crop": "echinacea",
+  "kind": "card",
+  "topic": "crop:echinacea"
+ },
+ "card-echinacea-2.jpg": {
+  "crop": "echinacea",
+  "kind": "card",
+  "topic": "crop:echinacea"
+ },
+ "card-echinacea-3.jpg": {
+  "crop": "echinacea",
+  "kind": "card",
+  "topic": "crop:echinacea"
+ },
+ "card-edamame-1.jpg": {
+  "crop": "edamame",
+  "kind": "card",
+  "topic": "crop:edamame"
+ },
+ "card-edamame-2.jpg": {
+  "crop": "edamame",
+  "kind": "card",
+  "topic": "crop:edamame"
+ },
+ "card-edamame-3.jpg": {
+  "crop": "edamame",
+  "kind": "card",
+  "topic": "crop:edamame"
+ },
+ "card-eggplant-1.jpg": {
+  "crop": "eggplant",
+  "kind": "card",
+  "topic": "crop:eggplant"
+ },
+ "card-eggplant-2.jpg": {
+  "crop": "eggplant",
+  "kind": "card",
+  "topic": "crop:eggplant"
+ },
+ "card-eggplant-3.jpg": {
+  "crop": "eggplant",
+  "kind": "card",
+  "topic": "crop:eggplant"
+ },
+ "card-elderberry-1.jpg": {
+  "crop": "elderberry",
+  "kind": "card",
+  "topic": "crop:elderberry"
+ },
+ "card-elderberry-2.jpg": {
+  "crop": "elderberry",
+  "kind": "card",
+  "topic": "crop:elderberry"
+ },
+ "card-elderberry-3.jpg": {
+  "crop": "elderberry",
+  "kind": "card",
+  "topic": "crop:elderberry"
+ },
+ "card-endive-1.jpg": {
+  "crop": "endive",
+  "kind": "card",
+  "topic": "crop:endive"
+ },
+ "card-endive-2.jpg": {
+  "crop": "endive",
+  "kind": "card",
+  "topic": "crop:endive"
+ },
+ "card-endive-3.jpg": {
+  "crop": "endive",
+  "kind": "card",
+  "topic": "crop:endive"
+ },
+ "card-fava-bean-1.jpg": {
+  "crop": "fava-bean",
+  "kind": "card",
+  "topic": "crop:fava-bean"
+ },
+ "card-fava-bean-2.jpg": {
+  "crop": "fava-bean",
+  "kind": "card",
+  "topic": "crop:fava-bean"
+ },
+ "card-fava-bean-3.jpg": {
+  "crop": "fava-bean",
+  "kind": "card",
+  "topic": "crop:fava-bean"
+ },
+ "card-fig-1.jpg": {
+  "crop": "fig",
+  "kind": "card",
+  "topic": "crop:fig"
+ },
+ "card-fig-2.jpg": {
+  "crop": "fig",
+  "kind": "card",
+  "topic": "crop:fig"
+ },
+ "card-fig-3.jpg": {
+  "crop": "fig",
+  "kind": "card",
+  "topic": "crop:fig"
+ },
+ "card-florence-fennel-1.jpg": {
+  "crop": "florence-fennel",
+  "kind": "card",
+  "topic": "crop:florence-fennel"
+ },
+ "card-florence-fennel-2.jpg": {
+  "crop": "florence-fennel",
+  "kind": "card",
+  "topic": "crop:florence-fennel"
+ },
+ "card-florence-fennel-3.jpg": {
+  "crop": "florence-fennel",
+  "kind": "card",
+  "topic": "crop:florence-fennel"
+ },
+ "card-garlic-1.jpg": {
+  "crop": "garlic",
+  "kind": "card",
+  "topic": "crop:garlic"
+ },
+ "card-garlic-2.jpg": {
+  "crop": "garlic",
+  "kind": "card",
+  "topic": "crop:garlic"
+ },
+ "card-garlic-3.jpg": {
+  "crop": "garlic",
+  "kind": "card",
+  "topic": "crop:garlic"
+ },
+ "card-garlic-chives-1.jpg": {
+  "crop": "garlic-chives",
+  "kind": "card",
+  "topic": "crop:garlic-chives"
+ },
+ "card-garlic-chives-2.jpg": {
+  "crop": "garlic-chives",
+  "kind": "card",
+  "topic": "crop:garlic-chives"
+ },
+ "card-garlic-chives-3.jpg": {
+  "crop": "garlic-chives",
+  "kind": "card",
+  "topic": "crop:garlic-chives"
+ },
+ "card-ginger-1.jpg": {
+  "crop": "ginger",
+  "kind": "card",
+  "topic": "crop:ginger"
+ },
+ "card-ginger-2.jpg": {
+  "crop": "ginger",
+  "kind": "card",
+  "topic": "crop:ginger"
+ },
+ "card-ginger-3.jpg": {
+  "crop": "ginger",
+  "kind": "card",
+  "topic": "crop:ginger"
+ },
+ "card-gooseberry-1.jpg": {
+  "crop": "gooseberry",
+  "kind": "card",
+  "topic": "crop:gooseberry"
+ },
+ "card-gooseberry-2.jpg": {
+  "crop": "gooseberry",
+  "kind": "card",
+  "topic": "crop:gooseberry"
+ },
+ "card-gooseberry-3.jpg": {
+  "crop": "gooseberry",
+  "kind": "card",
+  "topic": "crop:gooseberry"
+ },
+ "card-grape-1.jpg": {
+  "crop": "grape",
+  "kind": "card",
+  "topic": "crop:grape"
+ },
+ "card-grape-2.jpg": {
+  "crop": "grape",
+  "kind": "card",
+  "topic": "crop:grape"
+ },
+ "card-grape-3.jpg": {
+  "crop": "grape",
+  "kind": "card",
+  "topic": "crop:grape"
+ },
+ "card-hardy-kiwi-1.jpg": {
+  "crop": "hardy-kiwi",
+  "kind": "card",
+  "topic": "crop:hardy-kiwi"
+ },
+ "card-hardy-kiwi-2.jpg": {
+  "crop": "hardy-kiwi",
+  "kind": "card",
+  "topic": "crop:hardy-kiwi"
+ },
+ "card-hardy-kiwi-3.jpg": {
+  "crop": "hardy-kiwi",
+  "kind": "card",
+  "topic": "crop:hardy-kiwi"
+ },
+ "card-haskap-1.jpg": {
+  "crop": "haskap",
+  "kind": "card",
+  "topic": "crop:haskap"
+ },
+ "card-haskap-2.jpg": {
+  "crop": "haskap",
+  "kind": "card",
+  "topic": "crop:haskap"
+ },
+ "card-haskap-3.jpg": {
+  "crop": "haskap",
+  "kind": "card",
+  "topic": "crop:haskap"
+ },
+ "card-hazelnut-1.jpg": {
+  "crop": "hazelnut",
+  "kind": "card",
+  "topic": "crop:hazelnut"
+ },
+ "card-hazelnut-2.jpg": {
+  "crop": "hazelnut",
+  "kind": "card",
+  "topic": "crop:hazelnut"
+ },
+ "card-hazelnut-3.jpg": {
+  "crop": "hazelnut",
+  "kind": "card",
+  "topic": "crop:hazelnut"
+ },
+ "card-hero-avocado-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:avocado"
+ },
+ "card-hero-avocado-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:avocado"
+ },
+ "card-hero-avocado-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:avocado"
+ },
+ "card-hero-banana-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:banana"
+ },
+ "card-hero-banana-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:banana"
+ },
+ "card-hero-banana-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:banana"
+ },
+ "card-hero-beans-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:beans"
+ },
+ "card-hero-beans-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:beans"
+ },
+ "card-hero-beans-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:beans"
+ },
+ "card-hero-bees-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:bees"
+ },
+ "card-hero-bees-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:bees"
+ },
+ "card-hero-bees-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:bees"
+ },
+ "card-hero-coffee-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:coffee"
+ },
+ "card-hero-coffee-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:coffee"
+ },
+ "card-hero-coffee-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:coffee"
+ },
+ "card-hero-compost-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:compost"
+ },
+ "card-hero-compost-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:compost"
+ },
+ "card-hero-compost-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:compost"
+ },
+ "card-hero-dairy-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:dairy"
+ },
+ "card-hero-dairy-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:dairy"
+ },
+ "card-hero-dairy-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:dairy"
+ },
+ "card-hero-fish-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:fish"
+ },
+ "card-hero-fish-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:fish"
+ },
+ "card-hero-fish-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:fish"
+ },
+ "card-hero-grain-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:grain"
+ },
+ "card-hero-grain-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:grain"
+ },
+ "card-hero-grain-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:grain"
+ },
+ "card-hero-irrigation-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:irrigation"
+ },
+ "card-hero-irrigation-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:irrigation"
+ },
+ "card-hero-irrigation-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:irrigation"
+ },
+ "card-hero-kale-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:kale"
+ },
+ "card-hero-kale-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:kale"
+ },
+ "card-hero-kale-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:kale"
+ },
+ "card-hero-maize-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:maize"
+ },
+ "card-hero-maize-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:maize"
+ },
+ "card-hero-maize-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:maize"
+ },
+ "card-hero-mango-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:mango"
+ },
+ "card-hero-mango-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:mango"
+ },
+ "card-hero-mango-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:mango"
+ },
+ "card-hero-market-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:market"
+ },
+ "card-hero-market-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:market"
+ },
+ "card-hero-market-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:market"
+ },
+ "card-hero-onion-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:onion"
+ },
+ "card-hero-onion-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:onion"
+ },
+ "card-hero-onion-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:onion"
+ },
+ "card-hero-poultry-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:poultry"
+ },
+ "card-hero-poultry-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:poultry"
+ },
+ "card-hero-poultry-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:poultry"
+ },
+ "card-hero-roots-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:roots"
+ },
+ "card-hero-roots-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:roots"
+ },
+ "card-hero-roots-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:roots"
+ },
+ "card-hero-tea-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:tea"
+ },
+ "card-hero-tea-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:tea"
+ },
+ "card-hero-tea-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:tea"
+ },
+ "card-hero-weather-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:weather"
+ },
+ "card-hero-weather-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:weather"
+ },
+ "card-hero-weather-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "hero:weather"
+ },
+ "card-hot-pepper-1.jpg": {
+  "crop": "hot-pepper",
+  "kind": "card",
+  "topic": "crop:hot-pepper"
+ },
+ "card-hot-pepper-2.jpg": {
+  "crop": "hot-pepper",
+  "kind": "card",
+  "topic": "crop:hot-pepper"
+ },
+ "card-hot-pepper-3.jpg": {
+  "crop": "hot-pepper",
+  "kind": "card",
+  "topic": "crop:hot-pepper"
+ },
+ "card-kale-1.jpg": {
+  "crop": "kale",
+  "kind": "card",
+  "topic": "crop:kale"
+ },
+ "card-kale-2.jpg": {
+  "crop": "kale",
+  "kind": "card",
+  "topic": "crop:kale"
+ },
+ "card-kale-3.jpg": {
+  "crop": "kale",
+  "kind": "card",
+  "topic": "crop:kale"
+ },
+ "card-kohlrabi-1.jpg": {
+  "crop": "kohlrabi",
+  "kind": "card",
+  "topic": "crop:kohlrabi"
+ },
+ "card-kohlrabi-2.jpg": {
+  "crop": "kohlrabi",
+  "kind": "card",
+  "topic": "crop:kohlrabi"
+ },
+ "card-kohlrabi-3.jpg": {
+  "crop": "kohlrabi",
+  "kind": "card",
+  "topic": "crop:kohlrabi"
+ },
+ "card-lavender-1.jpg": {
+  "crop": "lavender",
+  "kind": "card",
+  "topic": "crop:lavender"
+ },
+ "card-lavender-2.jpg": {
+  "crop": "lavender",
+  "kind": "card",
+  "topic": "crop:lavender"
+ },
+ "card-lavender-3.jpg": {
+  "crop": "lavender",
+  "kind": "card",
+  "topic": "crop:lavender"
+ },
+ "card-leek-1.jpg": {
+  "crop": "leek",
+  "kind": "card",
+  "topic": "crop:leek"
+ },
+ "card-leek-2.jpg": {
+  "crop": "leek",
+  "kind": "card",
+  "topic": "crop:leek"
+ },
+ "card-leek-3.jpg": {
+  "crop": "leek",
+  "kind": "card",
+  "topic": "crop:leek"
+ },
+ "card-lemon-balm-1.jpg": {
+  "crop": "lemon-balm",
+  "kind": "card",
+  "topic": "crop:lemon-balm"
+ },
+ "card-lemon-balm-2.jpg": {
+  "crop": "lemon-balm",
+  "kind": "card",
+  "topic": "crop:lemon-balm"
+ },
+ "card-lemon-balm-3.jpg": {
+  "crop": "lemon-balm",
+  "kind": "card",
+  "topic": "crop:lemon-balm"
+ },
+ "card-lemon-verbena-1.jpg": {
+  "crop": "lemon-verbena",
+  "kind": "card",
+  "topic": "crop:lemon-verbena"
+ },
+ "card-lemon-verbena-2.jpg": {
+  "crop": "lemon-verbena",
+  "kind": "card",
+  "topic": "crop:lemon-verbena"
+ },
+ "card-lemon-verbena-3.jpg": {
+  "crop": "lemon-verbena",
+  "kind": "card",
+  "topic": "crop:lemon-verbena"
+ },
+ "card-lemongrass-1.jpg": {
+  "crop": "lemongrass",
+  "kind": "card",
+  "topic": "crop:lemongrass"
+ },
+ "card-lemongrass-2.jpg": {
+  "crop": "lemongrass",
+  "kind": "card",
+  "topic": "crop:lemongrass"
+ },
+ "card-lemongrass-3.jpg": {
+  "crop": "lemongrass",
+  "kind": "card",
+  "topic": "crop:lemongrass"
+ },
+ "card-lettuce-1.jpg": {
+  "crop": "lettuce",
+  "kind": "card",
+  "topic": "crop:lettuce"
+ },
+ "card-lettuce-2.jpg": {
+  "crop": "lettuce",
+  "kind": "card",
+  "topic": "crop:lettuce"
+ },
+ "card-lettuce-3.jpg": {
+  "crop": "lettuce",
+  "kind": "card",
+  "topic": "crop:lettuce"
+ },
+ "card-lima-bean-1.jpg": {
+  "crop": "lima-bean",
+  "kind": "card",
+  "topic": "crop:lima-bean"
+ },
+ "card-lima-bean-2.jpg": {
+  "crop": "lima-bean",
+  "kind": "card",
+  "topic": "crop:lima-bean"
+ },
+ "card-lima-bean-3.jpg": {
+  "crop": "lima-bean",
+  "kind": "card",
+  "topic": "crop:lima-bean"
+ },
+ "card-lovage-1.jpg": {
+  "crop": "lovage",
+  "kind": "card",
+  "topic": "crop:lovage"
+ },
+ "card-lovage-2.jpg": {
+  "crop": "lovage",
+  "kind": "card",
+  "topic": "crop:lovage"
+ },
+ "card-lovage-3.jpg": {
+  "crop": "lovage",
+  "kind": "card",
+  "topic": "crop:lovage"
+ },
+ "card-marigold-1.jpg": {
+  "crop": "marigold",
+  "kind": "card",
+  "topic": "crop:marigold"
+ },
+ "card-marigold-2.jpg": {
+  "crop": "marigold",
+  "kind": "card",
+  "topic": "crop:marigold"
+ },
+ "card-marigold-3.jpg": {
+  "crop": "marigold",
+  "kind": "card",
+  "topic": "crop:marigold"
+ },
+ "card-marjoram-1.jpg": {
+  "crop": "marjoram",
+  "kind": "card",
+  "topic": "crop:marjoram"
+ },
+ "card-marjoram-2.jpg": {
+  "crop": "marjoram",
+  "kind": "card",
+  "topic": "crop:marjoram"
+ },
+ "card-marjoram-3.jpg": {
+  "crop": "marjoram",
+  "kind": "card",
+  "topic": "crop:marjoram"
+ },
+ "card-melon-1.jpg": {
+  "crop": "melon",
+  "kind": "card",
+  "topic": "crop:melon"
+ },
+ "card-melon-2.jpg": {
+  "crop": "melon",
+  "kind": "card",
+  "topic": "crop:melon"
+ },
+ "card-melon-3.jpg": {
+  "crop": "melon",
+  "kind": "card",
+  "topic": "crop:melon"
+ },
+ "card-miners-lettuce-1.jpg": {
+  "crop": "miners-lettuce",
+  "kind": "card",
+  "topic": "crop:miners-lettuce"
+ },
+ "card-miners-lettuce-2.jpg": {
+  "crop": "miners-lettuce",
+  "kind": "card",
+  "topic": "crop:miners-lettuce"
+ },
+ "card-miners-lettuce-3.jpg": {
+  "crop": "miners-lettuce",
+  "kind": "card",
+  "topic": "crop:miners-lettuce"
+ },
+ "card-mint-1.jpg": {
+  "crop": "mint",
+  "kind": "card",
+  "topic": "crop:mint"
+ },
+ "card-mint-2.jpg": {
+  "crop": "mint",
+  "kind": "card",
+  "topic": "crop:mint"
+ },
+ "card-mint-3.jpg": {
+  "crop": "mint",
+  "kind": "card",
+  "topic": "crop:mint"
+ },
+ "card-mulberry-1.jpg": {
+  "crop": "mulberry",
+  "kind": "card",
+  "topic": "crop:mulberry"
+ },
+ "card-mulberry-2.jpg": {
+  "crop": "mulberry",
+  "kind": "card",
+  "topic": "crop:mulberry"
+ },
+ "card-mulberry-3.jpg": {
+  "crop": "mulberry",
+  "kind": "card",
+  "topic": "crop:mulberry"
+ },
+ "card-mustard-greens-1.jpg": {
+  "crop": "mustard-greens",
+  "kind": "card",
+  "topic": "crop:mustard-greens"
+ },
+ "card-mustard-greens-2.jpg": {
+  "crop": "mustard-greens",
+  "kind": "card",
+  "topic": "crop:mustard-greens"
+ },
+ "card-mustard-greens-3.jpg": {
+  "crop": "mustard-greens",
+  "kind": "card",
+  "topic": "crop:mustard-greens"
+ },
+ "card-napa-cabbage-1.jpg": {
+  "crop": "napa-cabbage",
+  "kind": "card",
+  "topic": "crop:napa-cabbage"
+ },
+ "card-napa-cabbage-2.jpg": {
+  "crop": "napa-cabbage",
+  "kind": "card",
+  "topic": "crop:napa-cabbage"
+ },
+ "card-napa-cabbage-3.jpg": {
+  "crop": "napa-cabbage",
+  "kind": "card",
+  "topic": "crop:napa-cabbage"
+ },
+ "card-nasturtium-1.jpg": {
+  "crop": "nasturtium",
+  "kind": "card",
+  "topic": "crop:nasturtium"
+ },
+ "card-nasturtium-2.jpg": {
+  "crop": "nasturtium",
+  "kind": "card",
+  "topic": "crop:nasturtium"
+ },
+ "card-nasturtium-3.jpg": {
+  "crop": "nasturtium",
+  "kind": "card",
+  "topic": "crop:nasturtium"
+ },
+ "card-nectarine-1.jpg": {
+  "crop": "nectarine",
+  "kind": "card",
+  "topic": "crop:nectarine"
+ },
+ "card-nectarine-2.jpg": {
+  "crop": "nectarine",
+  "kind": "card",
+  "topic": "crop:nectarine"
+ },
+ "card-nectarine-3.jpg": {
+  "crop": "nectarine",
+  "kind": "card",
+  "topic": "crop:nectarine"
+ },
+ "card-okra-1.jpg": {
+  "crop": "okra",
+  "kind": "card",
+  "topic": "crop:okra"
+ },
+ "card-okra-2.jpg": {
+  "crop": "okra",
+  "kind": "card",
+  "topic": "crop:okra"
+ },
+ "card-okra-3.jpg": {
+  "crop": "okra",
+  "kind": "card",
+  "topic": "crop:okra"
+ },
+ "card-onion-1.jpg": {
+  "crop": "onion",
+  "kind": "card",
+  "topic": "crop:onion"
+ },
+ "card-onion-2.jpg": {
+  "crop": "onion",
+  "kind": "card",
+  "topic": "crop:onion"
+ },
+ "card-onion-3.jpg": {
+  "crop": "onion",
+  "kind": "card",
+  "topic": "crop:onion"
+ },
+ "card-oregano-1.jpg": {
+  "crop": "oregano",
+  "kind": "card",
+  "topic": "crop:oregano"
+ },
+ "card-oregano-2.jpg": {
+  "crop": "oregano",
+  "kind": "card",
+  "topic": "crop:oregano"
+ },
+ "card-oregano-3.jpg": {
+  "crop": "oregano",
+  "kind": "card",
+  "topic": "crop:oregano"
+ },
+ "card-parsley-1.jpg": {
+  "crop": "parsley",
+  "kind": "card",
+  "topic": "crop:parsley"
+ },
+ "card-parsley-2.jpg": {
+  "crop": "parsley",
+  "kind": "card",
+  "topic": "crop:parsley"
+ },
+ "card-parsley-3.jpg": {
+  "crop": "parsley",
+  "kind": "card",
+  "topic": "crop:parsley"
+ },
+ "card-parsnip-1.jpg": {
+  "crop": "parsnip",
+  "kind": "card",
+  "topic": "crop:parsnip"
+ },
+ "card-parsnip-2.jpg": {
+  "crop": "parsnip",
+  "kind": "card",
+  "topic": "crop:parsnip"
+ },
+ "card-parsnip-3.jpg": {
+  "crop": "parsnip",
+  "kind": "card",
+  "topic": "crop:parsnip"
+ },
+ "card-pawpaw-1.jpg": {
+  "crop": "pawpaw",
+  "kind": "card",
+  "topic": "crop:pawpaw"
+ },
+ "card-pawpaw-2.jpg": {
+  "crop": "pawpaw",
+  "kind": "card",
+  "topic": "crop:pawpaw"
+ },
+ "card-pawpaw-3.jpg": {
+  "crop": "pawpaw",
+  "kind": "card",
+  "topic": "crop:pawpaw"
+ },
+ "card-pea-1.jpg": {
+  "crop": "pea",
+  "kind": "card",
+  "topic": "crop:pea"
+ },
+ "card-pea-2.jpg": {
+  "crop": "pea",
+  "kind": "card",
+  "topic": "crop:pea"
+ },
+ "card-pea-3.jpg": {
+  "crop": "pea",
+  "kind": "card",
+  "topic": "crop:pea"
+ },
+ "card-peach-1.jpg": {
+  "crop": "peach",
+  "kind": "card",
+  "topic": "crop:peach"
+ },
+ "card-peach-2.jpg": {
+  "crop": "peach",
+  "kind": "card",
+  "topic": "crop:peach"
+ },
+ "card-peach-3.jpg": {
+  "crop": "peach",
+  "kind": "card",
+  "topic": "crop:peach"
+ },
+ "card-peanut-1.jpg": {
+  "crop": "peanut",
+  "kind": "card",
+  "topic": "crop:peanut"
+ },
+ "card-peanut-2.jpg": {
+  "crop": "peanut",
+  "kind": "card",
+  "topic": "crop:peanut"
+ },
+ "card-peanut-3.jpg": {
+  "crop": "peanut",
+  "kind": "card",
+  "topic": "crop:peanut"
+ },
+ "card-pear-1.jpg": {
+  "crop": "pear",
+  "kind": "card",
+  "topic": "crop:pear"
+ },
+ "card-pear-2.jpg": {
+  "crop": "pear",
+  "kind": "card",
+  "topic": "crop:pear"
+ },
+ "card-pear-3.jpg": {
+  "crop": "pear",
+  "kind": "card",
+  "topic": "crop:pear"
+ },
+ "card-persimmon-1.jpg": {
+  "crop": "persimmon",
+  "kind": "card",
+  "topic": "crop:persimmon"
+ },
+ "card-persimmon-2.jpg": {
+  "crop": "persimmon",
+  "kind": "card",
+  "topic": "crop:persimmon"
+ },
+ "card-persimmon-3.jpg": {
+  "crop": "persimmon",
+  "kind": "card",
+  "topic": "crop:persimmon"
+ },
+ "card-plum-1.jpg": {
+  "crop": "plum",
+  "kind": "card",
+  "topic": "crop:plum"
+ },
+ "card-plum-2.jpg": {
+  "crop": "plum",
+  "kind": "card",
+  "topic": "crop:plum"
+ },
+ "card-plum-3.jpg": {
+  "crop": "plum",
+  "kind": "card",
+  "topic": "crop:plum"
+ },
+ "card-pole-bean-1.jpg": {
+  "crop": "pole-bean",
+  "kind": "card",
+  "topic": "crop:pole-bean"
+ },
+ "card-pole-bean-2.jpg": {
+  "crop": "pole-bean",
+  "kind": "card",
+  "topic": "crop:pole-bean"
+ },
+ "card-pole-bean-3.jpg": {
+  "crop": "pole-bean",
+  "kind": "card",
+  "topic": "crop:pole-bean"
+ },
+ "card-potato-1.jpg": {
+  "crop": "potato",
+  "kind": "card",
+  "topic": "crop:potato"
+ },
+ "card-potato-2.jpg": {
+  "crop": "potato",
+  "kind": "card",
+  "topic": "crop:potato"
+ },
+ "card-potato-3.jpg": {
+  "crop": "potato",
+  "kind": "card",
+  "topic": "crop:potato"
+ },
+ "card-pumpkin-1.jpg": {
+  "crop": "pumpkin",
+  "kind": "card",
+  "topic": "crop:pumpkin"
+ },
+ "card-pumpkin-2.jpg": {
+  "crop": "pumpkin",
+  "kind": "card",
+  "topic": "crop:pumpkin"
+ },
+ "card-pumpkin-3.jpg": {
+  "crop": "pumpkin",
+  "kind": "card",
+  "topic": "crop:pumpkin"
+ },
+ "card-quince-1.jpg": {
+  "crop": "quince",
+  "kind": "card",
+  "topic": "crop:quince"
+ },
+ "card-quince-2.jpg": {
+  "crop": "quince",
+  "kind": "card",
+  "topic": "crop:quince"
+ },
+ "card-quince-3.jpg": {
+  "crop": "quince",
+  "kind": "card",
+  "topic": "crop:quince"
+ },
+ "card-radicchio-1.jpg": {
+  "crop": "radicchio",
+  "kind": "card",
+  "topic": "crop:radicchio"
+ },
+ "card-radicchio-2.jpg": {
+  "crop": "radicchio",
+  "kind": "card",
+  "topic": "crop:radicchio"
+ },
+ "card-radicchio-3.jpg": {
+  "crop": "radicchio",
+  "kind": "card",
+  "topic": "crop:radicchio"
+ },
+ "card-radish-1.jpg": {
+  "crop": "radish",
+  "kind": "card",
+  "topic": "crop:radish"
+ },
+ "card-radish-2.jpg": {
+  "crop": "radish",
+  "kind": "card",
+  "topic": "crop:radish"
+ },
+ "card-radish-3.jpg": {
+  "crop": "radish",
+  "kind": "card",
+  "topic": "crop:radish"
+ },
+ "card-raspberry-1.jpg": {
+  "crop": "raspberry",
+  "kind": "card",
+  "topic": "crop:raspberry"
+ },
+ "card-raspberry-2.jpg": {
+  "crop": "raspberry",
+  "kind": "card",
+  "topic": "crop:raspberry"
+ },
+ "card-raspberry-3.jpg": {
+  "crop": "raspberry",
+  "kind": "card",
+  "topic": "crop:raspberry"
+ },
+ "card-red-currant-1.jpg": {
+  "crop": "red-currant",
+  "kind": "card",
+  "topic": "crop:red-currant"
+ },
+ "card-red-currant-2.jpg": {
+  "crop": "red-currant",
+  "kind": "card",
+  "topic": "crop:red-currant"
+ },
+ "card-red-currant-3.jpg": {
+  "crop": "red-currant",
+  "kind": "card",
+  "topic": "crop:red-currant"
+ },
+ "card-rhubarb-1.jpg": {
+  "crop": "rhubarb",
+  "kind": "card",
+  "topic": "crop:rhubarb"
+ },
+ "card-rhubarb-2.jpg": {
+  "crop": "rhubarb",
+  "kind": "card",
+  "topic": "crop:rhubarb"
+ },
+ "card-rhubarb-3.jpg": {
+  "crop": "rhubarb",
+  "kind": "card",
+  "topic": "crop:rhubarb"
+ },
+ "card-rosemary-1.jpg": {
+  "crop": "rosemary",
+  "kind": "card",
+  "topic": "crop:rosemary"
+ },
+ "card-rosemary-2.jpg": {
+  "crop": "rosemary",
+  "kind": "card",
+  "topic": "crop:rosemary"
+ },
+ "card-rosemary-3.jpg": {
+  "crop": "rosemary",
+  "kind": "card",
+  "topic": "crop:rosemary"
+ },
+ "card-rutabaga-1.jpg": {
+  "crop": "rutabaga",
+  "kind": "card",
+  "topic": "crop:rutabaga"
+ },
+ "card-rutabaga-2.jpg": {
+  "crop": "rutabaga",
+  "kind": "card",
+  "topic": "crop:rutabaga"
+ },
+ "card-rutabaga-3.jpg": {
+  "crop": "rutabaga",
+  "kind": "card",
+  "topic": "crop:rutabaga"
+ },
+ "card-sage-1.jpg": {
+  "crop": "sage",
+  "kind": "card",
+  "topic": "crop:sage"
+ },
+ "card-sage-2.jpg": {
+  "crop": "sage",
+  "kind": "card",
+  "topic": "crop:sage"
+ },
+ "card-sage-3.jpg": {
+  "crop": "sage",
+  "kind": "card",
+  "topic": "crop:sage"
+ },
+ "card-salsify-1.jpg": {
+  "crop": "salsify",
+  "kind": "card",
+  "topic": "crop:salsify"
+ },
+ "card-salsify-2.jpg": {
+  "crop": "salsify",
+  "kind": "card",
+  "topic": "crop:salsify"
+ },
+ "card-salsify-3.jpg": {
+  "crop": "salsify",
+  "kind": "card",
+  "topic": "crop:salsify"
+ },
+ "card-serviceberry-1.jpg": {
+  "crop": "serviceberry",
+  "kind": "card",
+  "topic": "crop:serviceberry"
+ },
+ "card-serviceberry-2.jpg": {
+  "crop": "serviceberry",
+  "kind": "card",
+  "topic": "crop:serviceberry"
+ },
+ "card-serviceberry-3.jpg": {
+  "crop": "serviceberry",
+  "kind": "card",
+  "topic": "crop:serviceberry"
+ },
+ "card-shallot-1.jpg": {
+  "crop": "shallot",
+  "kind": "card",
+  "topic": "crop:shallot"
+ },
+ "card-shallot-2.jpg": {
+  "crop": "shallot",
+  "kind": "card",
+  "topic": "crop:shallot"
+ },
+ "card-shallot-3.jpg": {
+  "crop": "shallot",
+  "kind": "card",
+  "topic": "crop:shallot"
+ },
+ "card-sour-cherry-1.jpg": {
+  "crop": "sour-cherry",
+  "kind": "card",
+  "topic": "crop:sour-cherry"
+ },
+ "card-sour-cherry-2.jpg": {
+  "crop": "sour-cherry",
+  "kind": "card",
+  "topic": "crop:sour-cherry"
+ },
+ "card-sour-cherry-3.jpg": {
+  "crop": "sour-cherry",
+  "kind": "card",
+  "topic": "crop:sour-cherry"
+ },
+ "card-spinach-1.jpg": {
+  "crop": "spinach",
+  "kind": "card",
+  "topic": "crop:spinach"
+ },
+ "card-spinach-2.jpg": {
+  "crop": "spinach",
+  "kind": "card",
+  "topic": "crop:spinach"
+ },
+ "card-spinach-3.jpg": {
+  "crop": "spinach",
+  "kind": "card",
+  "topic": "crop:spinach"
+ },
+ "card-stevia-1.jpg": {
+  "crop": "stevia",
+  "kind": "card",
+  "topic": "crop:stevia"
+ },
+ "card-stevia-2.jpg": {
+  "crop": "stevia",
+  "kind": "card",
+  "topic": "crop:stevia"
+ },
+ "card-stevia-3.jpg": {
+  "crop": "stevia",
+  "kind": "card",
+  "topic": "crop:stevia"
+ },
+ "card-strawberry-1.jpg": {
+  "crop": "strawberry",
+  "kind": "card",
+  "topic": "crop:strawberry"
+ },
+ "card-strawberry-2.jpg": {
+  "crop": "strawberry",
+  "kind": "card",
+  "topic": "crop:strawberry"
+ },
+ "card-strawberry-3.jpg": {
+  "crop": "strawberry",
+  "kind": "card",
+  "topic": "crop:strawberry"
+ },
+ "card-summer-squash-1.jpg": {
+  "crop": "summer-squash",
+  "kind": "card",
+  "topic": "crop:summer-squash"
+ },
+ "card-summer-squash-2.jpg": {
+  "crop": "summer-squash",
+  "kind": "card",
+  "topic": "crop:summer-squash"
+ },
+ "card-summer-squash-3.jpg": {
+  "crop": "summer-squash",
+  "kind": "card",
+  "topic": "crop:summer-squash"
+ },
+ "card-sunflower-1.jpg": {
+  "crop": "sunflower",
+  "kind": "card",
+  "topic": "crop:sunflower"
+ },
+ "card-sunflower-2.jpg": {
+  "crop": "sunflower",
+  "kind": "card",
+  "topic": "crop:sunflower"
+ },
+ "card-sunflower-3.jpg": {
+  "crop": "sunflower",
+  "kind": "card",
+  "topic": "crop:sunflower"
+ },
+ "card-sweet-alyssum-1.jpg": {
+  "crop": "sweet-alyssum",
+  "kind": "card",
+  "topic": "crop:sweet-alyssum"
+ },
+ "card-sweet-alyssum-2.jpg": {
+  "crop": "sweet-alyssum",
+  "kind": "card",
+  "topic": "crop:sweet-alyssum"
+ },
+ "card-sweet-alyssum-3.jpg": {
+  "crop": "sweet-alyssum",
+  "kind": "card",
+  "topic": "crop:sweet-alyssum"
+ },
+ "card-sweet-cherry-1.jpg": {
+  "crop": "sweet-cherry",
+  "kind": "card",
+  "topic": "crop:sweet-cherry"
+ },
+ "card-sweet-cherry-2.jpg": {
+  "crop": "sweet-cherry",
+  "kind": "card",
+  "topic": "crop:sweet-cherry"
+ },
+ "card-sweet-cherry-3.jpg": {
+  "crop": "sweet-cherry",
+  "kind": "card",
+  "topic": "crop:sweet-cherry"
+ },
+ "card-sweet-corn-1.jpg": {
+  "crop": "sweet-corn",
+  "kind": "card",
+  "topic": "crop:sweet-corn"
+ },
+ "card-sweet-corn-2.jpg": {
+  "crop": "sweet-corn",
+  "kind": "card",
+  "topic": "crop:sweet-corn"
+ },
+ "card-sweet-corn-3.jpg": {
+  "crop": "sweet-corn",
+  "kind": "card",
+  "topic": "crop:sweet-corn"
+ },
+ "card-sweet-pepper-1.jpg": {
+  "crop": "sweet-pepper",
+  "kind": "card",
+  "topic": "crop:sweet-pepper"
+ },
+ "card-sweet-pepper-2.jpg": {
+  "crop": "sweet-pepper",
+  "kind": "card",
+  "topic": "crop:sweet-pepper"
+ },
+ "card-sweet-pepper-3.jpg": {
+  "crop": "sweet-pepper",
+  "kind": "card",
+  "topic": "crop:sweet-pepper"
+ },
+ "card-sweet-potato-1.jpg": {
+  "crop": "sweet-potato",
+  "kind": "card",
+  "topic": "crop:sweet-potato"
+ },
+ "card-sweet-potato-2.jpg": {
+  "crop": "sweet-potato",
+  "kind": "card",
+  "topic": "crop:sweet-potato"
+ },
+ "card-sweet-potato-3.jpg": {
+  "crop": "sweet-potato",
+  "kind": "card",
+  "topic": "crop:sweet-potato"
+ },
+ "card-swiss-chard-1.jpg": {
+  "crop": "swiss-chard",
+  "kind": "card",
+  "topic": "crop:swiss-chard"
+ },
+ "card-swiss-chard-2.jpg": {
+  "crop": "swiss-chard",
+  "kind": "card",
+  "topic": "crop:swiss-chard"
+ },
+ "card-swiss-chard-3.jpg": {
+  "crop": "swiss-chard",
+  "kind": "card",
+  "topic": "crop:swiss-chard"
+ },
+ "card-tansy-1.jpg": {
+  "crop": "tansy",
+  "kind": "card",
+  "topic": "crop:tansy"
+ },
+ "card-tansy-2.jpg": {
+  "crop": "tansy",
+  "kind": "card",
+  "topic": "crop:tansy"
+ },
+ "card-tansy-3.jpg": {
+  "crop": "tansy",
+  "kind": "card",
+  "topic": "crop:tansy"
+ },
+ "card-thyme-1.jpg": {
+  "crop": "thyme",
+  "kind": "card",
+  "topic": "crop:thyme"
+ },
+ "card-thyme-2.jpg": {
+  "crop": "thyme",
+  "kind": "card",
+  "topic": "crop:thyme"
+ },
+ "card-thyme-3.jpg": {
+  "crop": "thyme",
+  "kind": "card",
+  "topic": "crop:thyme"
+ },
+ "card-tomatillo-1.jpg": {
+  "crop": "tomatillo",
+  "kind": "card",
+  "topic": "crop:tomatillo"
+ },
+ "card-tomatillo-2.jpg": {
+  "crop": "tomatillo",
+  "kind": "card",
+  "topic": "crop:tomatillo"
+ },
+ "card-tomatillo-3.jpg": {
+  "crop": "tomatillo",
+  "kind": "card",
+  "topic": "crop:tomatillo"
+ },
+ "card-tomato-1.jpg": {
+  "crop": "tomato",
+  "kind": "card",
+  "topic": "crop:tomato"
+ },
+ "card-tomato-2.jpg": {
+  "crop": "tomato",
+  "kind": "card",
+  "topic": "crop:tomato"
+ },
+ "card-tomato-3.jpg": {
+  "crop": "tomato",
+  "kind": "card",
+  "topic": "crop:tomato"
+ },
+ "card-topic-cash-crops-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:cash-crops"
+ },
+ "card-topic-cash-crops-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:cash-crops"
+ },
+ "card-topic-cash-crops-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:cash-crops"
+ },
+ "card-topic-cash-crops-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:cash-crops"
+ },
+ "card-topic-dairy-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:dairy"
+ },
+ "card-topic-dairy-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:dairy"
+ },
+ "card-topic-dairy-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:dairy"
+ },
+ "card-topic-dairy-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:dairy"
+ },
+ "card-topic-fish-bees-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:fish-bees"
+ },
+ "card-topic-fish-bees-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:fish-bees"
+ },
+ "card-topic-fish-bees-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:fish-bees"
+ },
+ "card-topic-fish-bees-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:fish-bees"
+ },
+ "card-topic-fruits-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:fruits"
+ },
+ "card-topic-fruits-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:fruits"
+ },
+ "card-topic-fruits-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:fruits"
+ },
+ "card-topic-fruits-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:fruits"
+ },
+ "card-topic-irrigation-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:irrigation"
+ },
+ "card-topic-irrigation-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:irrigation"
+ },
+ "card-topic-irrigation-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:irrigation"
+ },
+ "card-topic-irrigation-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:irrigation"
+ },
+ "card-topic-legumes-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:legumes"
+ },
+ "card-topic-legumes-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:legumes"
+ },
+ "card-topic-legumes-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:legumes"
+ },
+ "card-topic-legumes-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:legumes"
+ },
+ "card-topic-livestock-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:livestock"
+ },
+ "card-topic-livestock-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:livestock"
+ },
+ "card-topic-livestock-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:livestock"
+ },
+ "card-topic-livestock-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:livestock"
+ },
+ "card-topic-maize-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:maize"
+ },
+ "card-topic-maize-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:maize"
+ },
+ "card-topic-maize-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:maize"
+ },
+ "card-topic-maize-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:maize"
+ },
+ "card-topic-market-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:market"
+ },
+ "card-topic-market-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:market"
+ },
+ "card-topic-market-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:market"
+ },
+ "card-topic-market-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:market"
+ },
+ "card-topic-pests-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:pests"
+ },
+ "card-topic-pests-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:pests"
+ },
+ "card-topic-pests-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:pests"
+ },
+ "card-topic-pests-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:pests"
+ },
+ "card-topic-potatoes-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:potatoes"
+ },
+ "card-topic-potatoes-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:potatoes"
+ },
+ "card-topic-potatoes-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:potatoes"
+ },
+ "card-topic-potatoes-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:potatoes"
+ },
+ "card-topic-poultry-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:poultry"
+ },
+ "card-topic-poultry-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:poultry"
+ },
+ "card-topic-poultry-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:poultry"
+ },
+ "card-topic-poultry-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:poultry"
+ },
+ "card-topic-soil-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:soil"
+ },
+ "card-topic-soil-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:soil"
+ },
+ "card-topic-soil-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:soil"
+ },
+ "card-topic-soil-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:soil"
+ },
+ "card-topic-vegetables-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:vegetables"
+ },
+ "card-topic-vegetables-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:vegetables"
+ },
+ "card-topic-vegetables-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:vegetables"
+ },
+ "card-topic-vegetables-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:vegetables"
+ },
+ "card-topic-weather-1.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:weather"
+ },
+ "card-topic-weather-2.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:weather"
+ },
+ "card-topic-weather-3.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:weather"
+ },
+ "card-topic-weather-4.jpg": {
+  "crop": null,
+  "kind": "card",
+  "topic": "circle:weather"
+ },
+ "card-turmeric-1.jpg": {
+  "crop": "turmeric",
+  "kind": "card",
+  "topic": "crop:turmeric"
+ },
+ "card-turmeric-2.jpg": {
+  "crop": "turmeric",
+  "kind": "card",
+  "topic": "crop:turmeric"
+ },
+ "card-turmeric-3.jpg": {
+  "crop": "turmeric",
+  "kind": "card",
+  "topic": "crop:turmeric"
+ },
+ "card-turnip-1.jpg": {
+  "crop": "turnip",
+  "kind": "card",
+  "topic": "crop:turnip"
+ },
+ "card-turnip-2.jpg": {
+  "crop": "turnip",
+  "kind": "card",
+  "topic": "crop:turnip"
+ },
+ "card-turnip-3.jpg": {
+  "crop": "turnip",
+  "kind": "card",
+  "topic": "crop:turnip"
+ },
+ "card-watercress-1.jpg": {
+  "crop": "watercress",
+  "kind": "card",
+  "topic": "crop:watercress"
+ },
+ "card-watercress-2.jpg": {
+  "crop": "watercress",
+  "kind": "card",
+  "topic": "crop:watercress"
+ },
+ "card-watercress-3.jpg": {
+  "crop": "watercress",
+  "kind": "card",
+  "topic": "crop:watercress"
+ },
+ "card-watermelon-1.jpg": {
+  "crop": "watermelon",
+  "kind": "card",
+  "topic": "crop:watermelon"
+ },
+ "card-watermelon-2.jpg": {
+  "crop": "watermelon",
+  "kind": "card",
+  "topic": "crop:watermelon"
+ },
+ "card-watermelon-3.jpg": {
+  "crop": "watermelon",
+  "kind": "card",
+  "topic": "crop:watermelon"
+ },
+ "card-winter-squash-1.jpg": {
+  "crop": "winter-squash",
+  "kind": "card",
+  "topic": "crop:winter-squash"
+ },
+ "card-winter-squash-2.jpg": {
+  "crop": "winter-squash",
+  "kind": "card",
+  "topic": "crop:winter-squash"
+ },
+ "card-winter-squash-3.jpg": {
+  "crop": "winter-squash",
+  "kind": "card",
+  "topic": "crop:winter-squash"
+ }
+}
