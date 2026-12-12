@@ -45,7 +45,7 @@
 .fd-card a:focus-visible { outline: 3px solid var(--fd-emerald); outline-offset: 2px; border-radius: var(--radius-control, 10px); }
 
 /* Farm Setup Progress */
-.fd-setup__count { flex: none; white-space: nowrap; font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.25rem; font-weight: 700; color: var(--fd-emerald); font-variant-numeric: tabular-nums; }
+.fd-setup__count { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; font-family: var(--font, monospace); font-size: 1.25rem; font-weight: 700; color: var(--fd-emerald); font-variant-numeric: tabular-nums; }
 .fd-setup__bar { height: 8px; border-radius: 999px; background: var(--fd-sunken); overflow: hidden; }
 .fd-setup__bar span { display: block; height: 100%; background: var(--fd-emerald); border-radius: inherit; }
 .fd-setup__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -292,8 +292,7 @@ time, .vy-mk-kpi strong {
 .va-topbar {
   min-height: 64px;
   background: var(--bg-surface-glass);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  backdrop-filter: none;
   border-bottom: 1px solid var(--border-subtle);
 }
 /* Farmer shell: ONE 56px flex header — left sidebar toggle + VAYUMA TRIX brand,
@@ -712,7 +711,7 @@ nav.fd-tools .vy-card-header { margin-bottom: 2px; }
 }
 #vy-intel .vy-intel__exp-btn.is-active { background: var(--intel-emerald-soft); color: var(--intel-emerald); }
 #vy-intel .vy-intel__exp-btn:disabled { opacity: .55; cursor: default; }
-#vy-intel .vy-intel__count { margin: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.75rem; color: var(--intel-text-2); }
+#vy-intel .vy-intel__count { margin: 0; font-variant-numeric: tabular-nums; font-family: var(--font, monospace); font-size: 0.75rem; color: var(--intel-text-2); }
 #vy-intel .vy-intel__status { margin: 0; font-size: 0.8125rem; color: var(--intel-gold); }
 #vy-intel .vy-intel__status:empty { display: none; }
 #vy-intel .vy-intel__rest, #vy-intel .vy-intel__note {
@@ -894,8 +893,7 @@ body.vy-drawer-open { overflow: hidden; }
 /* Elevated 56px shell header: the single blurred bar. */
 .fd-shell .va-topbar {
   background: rgba(10, 22, 17, 0.76);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: none;
   border-bottom: 1px solid rgba(16, 185, 129, 0.24);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   padding-top: env(safe-area-inset-top);
@@ -936,8 +934,7 @@ body.vy-drawer-open { overflow: hidden; }
 .vy-drawer__panel {
   height: 100dvh;
   background: rgba(10, 22, 17, 0.74);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: none;
   border: 1px solid rgba(16, 185, 129, 0.24);
   border-right: 0;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);

@@ -121,7 +121,7 @@ test('community page: all roles may read; writes CSRF-gated on the feed', () => 
   assert.ok(page.includes('name="comm_action" value="post"'), 'post action');
   assert.ok(page.includes('name="comm_action" value="comment"'), 'comment action');
   assert.ok(page.includes('vayuma_cr_fetch_posts('), 'paged feed');
-  assert.ok(page.includes('farmer-dashboard.css?v=18'), 'css v18');
+  assert.ok(page.includes('farmer-dashboard.css?v=19'), 'css v18');
   assert.doesNotMatch(page, /vayuma_vc_setup_complete|name="visibility"|name="mrole"/, 'legacy gates and filters removed');
 });
 

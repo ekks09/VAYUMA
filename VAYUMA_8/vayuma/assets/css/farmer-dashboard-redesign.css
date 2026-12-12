@@ -48,9 +48,7 @@ html body .fd-overview-hero {
   margin: 0 0 18px;
   padding: clamp(22px, 3.2vw, 34px);
   overflow: hidden;
-  background:
-    radial-gradient(circle at 92% 8%, rgba(16, 185, 129, .13), transparent 34%),
-    linear-gradient(135deg, var(--bg-surface-elevated), var(--bg-surface) 62%);
+  background: transparent;
   border: 1px solid var(--edge);
   border-top-color: var(--edge-top);
   border-radius: var(--radius-outer);
@@ -64,7 +62,7 @@ html body .fd-overview-hero__glow {
   width: 300px;
   height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(16, 185, 129, .17), transparent 68%);
+  background: transparent;
   pointer-events: none;
 }
 html body .fd-overview-hero__main { flex: 1 1 420px; min-width: 0; }
@@ -803,7 +801,7 @@ html body .fd-overview .fd-overview-state {
   border-radius: var(--radius-outer);
 }
 html body .fd-overview .fd-overview-state--error { background: linear-gradient(135deg, var(--accent-danger-soft), var(--bg-surface) 55%); border-color: rgba(239, 68, 68, .25); }
-html body .fd-overview .fd-overview-state--welcome { grid-template-columns: auto minmax(0, 1fr); background: radial-gradient(circle at 10% 0%, rgba(16, 185, 129, .12), transparent 38%), var(--bg-surface); }
+html body .fd-overview .fd-overview-state--welcome { grid-template-columns: auto minmax(0, 1fr); background: transparent; }
 html body .fd-overview .fd-overview-state__icon { display: inline-grid; place-items: center; width: 54px; height: 54px; background: var(--accent-emerald-soft); border: 1px solid rgba(16, 185, 129, .24); border-radius: var(--radius-inner); color: #6EE7B7; }
 html body .fd-overview .fd-overview-state--error .fd-overview-state__icon { background: var(--accent-danger-soft); border-color: rgba(239, 68, 68, .25); color: #FCA5A5; }
 html body .fd-overview .fd-overview-state__icon .va-icon { width: 26px; height: 26px; }
@@ -978,10 +976,7 @@ html body .fd-overview-page {
   isolation: isolate;
   min-height: 100vh;
   color: var(--fd-text-primary);
-  background:
-    radial-gradient(ellipse at 87% 2%, rgba(16, 185, 129, .12), transparent 34%),
-    radial-gradient(ellipse at 6% 34%, rgba(217, 119, 6, .06), transparent 32%),
-    linear-gradient(180deg, #09150E 0%, #0B1B12 52%, #09150E 100%);
+  background: transparent;
 }
 html body .fd-overview-page::before {
   position: absolute;
@@ -1012,10 +1007,7 @@ html body .fd-overview :is(.fd-zone-wx, .fd-zone-cash, .fd-zone-focus, .fd-zone-
   backdrop-filter: blur(18px) saturate(140%);
 }
 html body .fd-overview-hero {
-  background:
-    radial-gradient(ellipse at 92% 10%, rgba(16, 185, 129, .18), transparent 34%),
-    radial-gradient(ellipse at 3% 95%, rgba(217, 119, 6, .08), transparent 38%),
-    rgba(16, 36, 24, .74);
+  background: transparent;
   border-color: rgba(255, 255, 255, .14);
   border-radius: 22px;
   -webkit-backdrop-filter: blur(18px) saturate(140%);
@@ -1062,9 +1054,7 @@ html body .fd-overview .fd-setup-blueprint {
   gap: 16px;
   margin: 0 0 18px;
   padding: clamp(18px, 2.6vw, 28px);
-  background:
-    radial-gradient(ellipse at 100% 0, rgba(16, 185, 129, .12), transparent 34%),
-    rgba(16, 36, 24, .76);
+  background: transparent;
 }
 html body .fd-setup-blueprint__intro { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 13px; }
 html body .fd-setup-blueprint__mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: rgba(16, 185, 129, .15); color: #6EE7B7; }
@@ -1094,9 +1084,9 @@ html body .fd-overview .fd-zone-wx {
   position: relative;
   isolation: isolate;
 }
-html body .fd-overview .fd-zone-wx::before { position: absolute; z-index: -1; top: -105px; right: 12%; width: 260px; height: 260px; content: ""; border-radius: 50%; background: radial-gradient(circle, rgba(16, 185, 129, .13), transparent 70%); pointer-events: none; }
-html body .fd-overview .fd-zone-wx.is-clear::before { background: radial-gradient(circle, rgba(245, 158, 11, .18), transparent 70%); }
-html body .fd-overview .fd-zone-wx.is-wet::before { background: radial-gradient(circle, rgba(59, 130, 246, .16), transparent 70%); }
+html body .fd-overview .fd-zone-wx::before { position: absolute; z-index: -1; top: -105px; right: 12%; width: 260px; height: 260px; content: ""; border-radius: 50%; background: transparent; pointer-events: none; }
+html body .fd-overview .fd-zone-wx.is-clear::before { background: transparent; }
+html body .fd-overview .fd-zone-wx.is-wet::before { background: transparent; }
 html body .fd-overview .fd-zone-wx__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 html body .fd-overview .fd-zone-wx__metric { background: rgba(6, 20, 12, .38); border-color: rgba(255, 255, 255, .1); }
 html body .fd-overview .fd-zone-wx__metric--soil { grid-column: span 1; }
@@ -1142,7 +1132,7 @@ html body .fd-overview .fd-plan-unavailable a { color: #FCD34D; font-weight: 800
 html body .fd-overview .fd-calendar,
 html body .fd-overview .fd-field-insight { min-width: 0; padding: 20px; }
 html body .fd-overview .fd-calendar { grid-column: span 5; }
-html body .fd-overview .fd-field-insight { grid-column: span 7; display: flex; gap: 16px; align-items: flex-start; background: radial-gradient(ellipse at 100% 0, rgba(217, 119, 6, .12), transparent 40%), rgba(16, 36, 24, .72); }
+html body .fd-overview .fd-field-insight { grid-column: span 7; display: flex; gap: 16px; align-items: flex-start; background: transparent; }
 html body .fd-widget-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 html body .fd-widget-head h2,
 html body .fd-field-insight h2 { margin: 0; color: var(--fd-text-primary); font-size: 1.05rem; font-weight: 800; letter-spacing: -.02em; }

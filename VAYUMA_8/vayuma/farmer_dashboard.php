@@ -902,11 +902,13 @@ unset($_SESSION['livestock_flash']);
 
     <div class="va-main--content fd-dash fd-overview">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=5">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=18">
-      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=4">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=19">
+      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=5">
       <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=10">
       <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-3">
       <link rel="stylesheet" href="assets/css/dashboard.css?v=1">
+      <link rel="stylesheet" href="assets/css/tokens.css?v=1">
+      <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
 
       <?php $fdSaveFlash = $_SESSION['fd_save_flash'] ?? null; unset($_SESSION['fd_save_flash']); if (is_array($fdSaveFlash) && (string)($fdSaveFlash[0] ?? '') !== ''): ?>
@@ -934,7 +936,6 @@ unset($_SESSION['livestock_flash']);
       <header class="vy-workspace-bar fd-overview-hero">
         <div class="fd-overview-hero__glow" aria-hidden="true"></div>
         <div class="vy-workspace-bar__left fd-overview-hero__main">
-          <p class="fd-overview-hero__eyebrow"><span class="fd-overview-hero__dot" aria-hidden="true"></span><?= $h(vayuma_fd_tr('fd_overview_kicker', $fdLang)) ?></p>
           <h1 class="vy-workspace-bar__title fd-greet-2line"><span class="fd-greet-2line__l1"><?= $h($heroGreetingL1) ?></span> <span class="fd-greet-2line__name"><?= $h($firstName) ?></span></h1>
           <div class="fd-overview-hero__context fd-overview-hero__meta">
             <p class="fd-farm-badge">
@@ -1220,7 +1221,6 @@ unset($_SESSION['livestock_flash']);
             <section class="vy-bento-card fd-zone-crop" id="dash-enterprises" aria-labelledby="fd-zone-crop-title">
               <header class="vy-card-header">
                 <div>
-                  <p class="fd-zone-crop__eyebrow"><?= $h(vayuma_fd_tr('fd_overview_kicker', $fdLang)) ?></p>
                   <h2 class="vy-card-title" id="fd-zone-crop-title"><?= $h(vayuma_fd_tr('fd_zone_crop_progress', $fdLang)) ?></h2>
                   <p class="vy-card-sub"><?= $h(vayuma_fd_tr('fd_zone_progress_count', $fdLang, count($fdZoneProgressRows))) ?></p>
                 </div>
@@ -1302,7 +1302,6 @@ unset($_SESSION['livestock_flash']);
                    data-error-message="<?= $h(vayuma_fd_tr('fd_calendar_error', $fdLang)) ?>">
             <header class="fd-widget-head">
               <div>
-                <p class="fd-widget-head__eyebrow"><?= $h(vayuma_fd_tr('fd_overview_kicker', $fdLang)) ?></p>
                 <h2 id="fd-calendar-title"><?= $h(vayuma_fd_tr('fd_calendar_title', $fdLang)) ?></h2>
                 <p class="fd-calendar__month"><?= $h($fdCalendarMonthLabel) ?></p>
               </div>
@@ -1376,7 +1375,6 @@ unset($_SESSION['livestock_flash']);
           <section class="vy-bento-card fd-activity" aria-labelledby="fd-activity-title">
             <header class="fd-activity__head">
               <div>
-                <p class="fd-activity__eyebrow"><?= $h(vayuma_fd_tr('fd_overview_kicker', $fdLang)) ?></p>
                 <h2 id="fd-activity-title"><?= $h(vayuma_fd_tr('fd_log_title', $fdLang)) ?></h2>
               </div>
               <a class="va-btn va-btn--outline va-btn--sm" href="calendar.php#fc-add-h" data-drawer="activity"><?= $h(vayuma_fd_tr('fd_activity_log_now', $fdLang)) ?><?= $fdZoneArrowIcon ?></a>

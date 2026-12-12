@@ -182,8 +182,8 @@ test('(f) no break-all letter wrapping and no placeholder ellipses', () => {
 
 test('(f) cache-busting versions bumped for every touched asset', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=18'));
-  assert.ok(php.includes('assets/css/four-zone-overview.css?v=4'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=19'));
+  assert.ok(php.includes('assets/css/four-zone-overview.css?v=5'));
   assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=10'));
   assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));
   assert.ok(php.includes('assets/css/daily-plan.css?v=2'));

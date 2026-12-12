@@ -1,0 +1,159 @@
+/* VAYUMA — dashboard PWA primitives (master spec §6/§10, 2026-12-12).
+   One family (var(--font)), flat surfaces, 44/48px targets, tabular nums. */
+
+/* ---- page shell (§6.1) ---- */
+.va-page-main .va-main--content,
+main.va-page-main {
+  padding-bottom: calc(var(--nav-h, 64px) + var(--nav-gap, 12px) * 2 + var(--s5, 24px) + env(safe-area-inset-bottom, 0px) + 24px);
+}
+.dp-main > * { min-width: 0; }
+
+/* ---- card pattern (§6.2) ---- */
+.card {
+  background: var(--bg-card, #0F2920);
+  border: 1px solid var(--border-card, #1E4235);
+  border-radius: var(--r-card, 16px);
+  padding: var(--s4, 16px);
+}
+.card__head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s3, 12px); min-height: var(--tap, 44px); margin: -6px 0 var(--s2, 8px);
+}
+.card__title { font: 600 17px/24px var(--font); margin: 0; text-wrap: balance; }
+.card__action {
+  display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap, 44px);
+  padding-inline: var(--s2, 8px); color: var(--emerald, #10B981);
+  font: 600 14px/20px var(--font); text-decoration: none;
+}
+.inner {
+  background: var(--bg-raised, #15362A);
+  border-radius: var(--r-inner, 12px);
+  padding: var(--s3, 12px);
+}
+
+/* ---- badges/chips (§6.4) — never wrap, never share row with long titles ---- */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  white-space: nowrap; min-height: 24px; padding: 0 10px;
+  border-radius: var(--r-pill, 999px); font: 600 12px/16px var(--font);
+  background: var(--emerald-soft, rgba(16, 185, 129, .14)); color: var(--emerald, #10B981);
+}
+.badge--gold { background: var(--gold-soft, rgba(245, 158, 11, .12)); color: var(--gold, #F59E0B); }
+.badge--muted { background: var(--bg-raised, #15362A); color: var(--text-2, #9BB5AA); }
+.badge--danger { background: var(--danger-soft, rgba(220, 38, 38, .14)); color: var(--danger-text, #FCA5A5); }
+
+/* ---- buttons (§6.5) ---- */
+.btn {
+  min-height: var(--tap-lg, 48px); padding: 0 16px; border-radius: 12px;
+  font: 600 15px/20px var(--font); display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; white-space: nowrap; cursor: pointer;
+  border: 1px solid transparent; text-decoration: none;
+  transition: transform .12s ease;
+}
+.btn:active { transform: scale(.98); }
+.btn--primary { background: var(--emerald, #10B981); color: var(--text-on-accent, #04130E); }
+.btn--tonal { background: var(--bg-raised, #15362A); color: var(--text-1, #F3F7F5); border-color: var(--border-card, #1E4235); }
+.btn--gold { background: var(--gold, #F59E0B); color: var(--text-on-accent, #04130E); }
+.btn--danger { background: var(--danger-soft, rgba(220, 38, 38, .14)); color: var(--danger-text, #FCA5A5); }
+.btn--block { width: 100%; }
+.btn--icon { width: var(--tap, 44px); min-height: var(--tap, 44px); padding: 0; }
+
+/* ---- inputs (§6.6, D37) ---- */
+.dp-main input, .dp-main select, .dp-main textarea,
+dialog.sheet input, dialog.sheet select, dialog.sheet textarea,
+#vy-plan input, #vy-plan select, #vy-plan textarea {
+  font: 400 16px/24px var(--font); min-height: var(--tap-lg, 48px);
+  padding: 0 var(--s3, 12px); background: var(--bg-raised, #15362A);
+  border: 1px solid var(--border-control, #5E8C7A); border-radius: 12px;
+  color: var(--text-1, #F3F7F5); width: 100%;
+  scroll-margin-bottom: 140px;
+}
+
+/* ---- numerics (§5) ---- */
+.tnum, .dp-num, .fd-cash-row dd, .fd-zone-cash__value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- bottom sheet (§8.4) ---- */
+dialog.sheet {
+  position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none;
+  max-height: 85dvh; overflow: auto; overscroll-behavior: contain;
+  border: 0; border-radius: 20px 20px 0 0;
+  background: var(--bg-card, #0F2920); color: var(--text-1, #F3F7F5);
+  padding: var(--s2, 8px) var(--s4, 16px) calc(var(--s5, 24px) + env(safe-area-inset-bottom, 0px));
+}
+dialog.sheet::backdrop { background: rgba(0, 0, 0, .6); }
+.sheet__handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border-control, #5E8C7A); margin: 0 auto var(--s3, 12px); }
+
+/* ---- task rows (§9.5) ---- */
+.task {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: start; min-height: 56px;
+  background: var(--bg-raised, #15362A); border-radius: 12px;
+}
+.task__check { width: 44px; height: 44px; display: grid; place-items: center; }
+.task__check input {
+  appearance: none; width: 24px; height: 24px; min-height: 24px;
+  border: 2px solid var(--border-control, #5E8C7A); border-radius: 7px;
+  background: transparent; margin: 0;
+}
+.task__check input:checked { background: var(--emerald, #10B981); border-color: var(--emerald, #10B981); }
+.task__body { padding: 10px 0; min-width: 0; }
+.task__tag { margin-bottom: 4px; }
+.task__title {
+  font: 600 15px/20px var(--font); display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.task__more { width: 44px; height: 44px; }
+.task.is-done .task__title { opacity: .6; text-decoration: line-through; }
+
+/* ---- stage tracker (§9.6) ---- */
+.stage-track { display: grid; grid-template-columns: repeat(var(--steps, 8), minmax(0, 1fr)); gap: 4px; }
+.stage-track i { height: 6px; border-radius: 3px; background: var(--border-card, #1E4235); }
+.stage-track i[data-s="done"], .stage-track i[data-s="current"] { background: var(--emerald, #10B981); }
+.stage-track i[data-s="current"] { box-shadow: 0 0 0 2px rgba(16, 185, 129, .35); }
+
+/* ---- calendar grid (§9.7) ---- */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cal button {
+  aspect-ratio: 1/1; min-height: 40px; border: 0; background: none;
+  color: var(--text-1, #F3F7F5); font: 500 14px/20px var(--font);
+  border-radius: 10px; position: relative;
+}
+.cal .out { color: var(--text-2, #9BB5AA); opacity: .5; }
+.cal .today { background: var(--emerald, #10B981); color: var(--text-on-accent, #04130E); font-weight: 700; }
+.cal .has::after {
+  content: ""; position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px;
+  margin-left: -2px; border-radius: 50%; background: var(--gold, #F59E0B);
+}
+
+/* ---- forecast grid (§9.4, D16) — never horizontal scroll ---- */
+.forecast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+/* ---- alert strip (§9.2) ---- */
+.alert-strip {
+  display: flex; align-items: center; gap: var(--s2, 8px);
+  min-height: var(--tap-lg, 48px); width: 100%; border-radius: 12px;
+  padding: var(--s2, 8px) var(--s3, 12px); text-decoration: none;
+  background: var(--gold-soft, rgba(245, 158, 11, .12)); color: var(--text-1, #F3F7F5);
+  border-left: 4px solid var(--gold, #F59E0B);
+}
+.alert-strip.is-hold { background: var(--danger-soft, rgba(220, 38, 38, .14)); border-left-color: var(--danger, #DC2626); }
+
+/* ---- snackbar (§10) ---- */
+.snackbar {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--nav-h, 64px) + var(--nav-gap, 12px) * 2 + env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 70; display: flex; align-items: center; gap: var(--s3, 12px);
+  background: var(--bg-raised, #15362A); color: var(--text-1, #F3F7F5);
+  border: 1px solid var(--border-card, #1E4235); border-radius: 12px;
+  padding: var(--s2, 8px) var(--s3, 12px); font: 600 13px/18px var(--font);
+}
+
+/* ---- skeleton (§10) ---- */
+.dp-skeleton { background: var(--bg-raised, #15362A); border-radius: 8px; animation: dp-pulse 1.2s ease-in-out infinite; }
+@keyframes dp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .dp-skeleton, * { transition: none !important; animation: none !important; }
+}
