@@ -1,7 +1,7 @@
 // Farmer Dashboard Redesign & Persistence Fix + Live Open-Meteo Weather Spec.
 // Static verification (a)-(f): persistence hydration, 56px header trim,
-// strict-live weather, compact schedule, collapsible checklist + 18px
-// checkboxes, balanced grids with zero overflow. No PHP/network needed.
+// strict-live weather, compact schedule, custom checklist format (2026-12-12
+// user-order redo) + circle checks, balanced grids with zero overflow.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -131,24 +131,27 @@ test('(d) selected-day preview ends with a quick-add link (PHP + JS)', () => {
   assert.ok(css.includes('.td-preview__quickadd {'));
 });
 
-// ---------- (e) collapsible checklist + crisp 18px checkboxes ----------
-test('(e) checklist exposes its dashboard expanded preference accessibly', () => {
+// ---------- (e) custom checklist format (2026-12-12 user-order redo) ----------
+// The old collapsible accordion clamped the title ("header name is cut off")
+// and hid details behind a tap. The checklist is now always open: full
+// wrapping titles, hints aligned under them, 22px circle one-tap check.
+test('(e) checklist renders the open custom format with untruncated titles', () => {
   const plan = read('lib/farm_daily_plan.php');
-  assert.ok(plan.includes('vy-plan__toggle') && plan.includes('data-plan-expand'));
-  assert.ok(plan.includes("($dashboardExpanded ? 'true' : 'false')") && plan.includes('aria-controls="vy-plan-body"'));
-  assert.ok(plan.includes('vy-plan__toggle-badge') && plan.includes('vy-plan__toggle-title'));
-  assert.ok(plan.includes("($dashboardExpanded ? '' : ' hidden')"));
-  const js = read('assets/js/daily-plan.js');
-  assert.ok(js.includes('[data-plan-expand]') && js.includes('vy-plan-open-'));
-  assert.ok(js.includes('sessionStorage'));
+  assert.ok(plan.includes('vy-plan__content') && plan.includes('vy-plan__title'));
+  assert.ok(plan.includes('vy-plan__badges') && plan.includes('vy-plan__detail'));
+  assert.doesNotMatch(plan, /vy-plan__toggle-title|data-plan-rowbody|vy-plan__rowhead/, 'no accordion/clamp markup');
+  assert.ok(plan.includes('data-plan-toggle'), 'circle check completes a task');
   const css = read('assets/css/daily-plan.css');
-  assert.match(css, /\.vy-plan__toggle-title \{[^}]*white-space: nowrap;/s);
+  assert.match(css, /#vy-plan \.vy-plan__title \{[^}]*white-space: normal;/s, 'titles wrap in full');
+  assert.doesNotMatch(css, /\.vy-plan__title[^}]*white-space:\s*nowrap/, 'no title truncation anywhere');
+  assert.match(css, /#vy-plan \.vy-plan__detail \{[^}]*font-size: 12px;/s, 'hints lighter/smaller under the title');
 });
 
-test('(e) plan + intel checkboxes are crisp 18px, flex-start, gap 12', () => {
+test('(e) plan check is a 22px circle; row alignment kept', () => {
   const css = read('assets/css/daily-plan.css');
   assert.match(css, /#vy-plan \.vy-plan__item \{[^}]*align-items: flex-start; gap: 12px;/s);
-  assert.match(css, /#vy-plan \.vy-plan__check svg \{[^}]*width: 18px; height: 18px;/s);
+  assert.match(css, /#vy-plan \.vy-plan__check svg \{[^}]*width: 22px; height: 22px;/s);
+  assert.match(css, /#vy-plan \.vy-plan__check svg \{[^}]*border-radius: 50%/s, 'circle check ring');
   const dash = read('assets/css/farmer-dashboard.css');
   assert.match(dash, /#vy-intel \.vy-intel__item \{[^}]*align-items: flex-start; gap: 12px;/s);
   assert.match(dash, /#vy-intel \.vy-intel__check svg \{[^}]*width: 18px; height: 18px;/s);
@@ -187,7 +190,7 @@ test('(f) cache-busting versions bumped for every touched asset', () => {
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=5'));
   assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=10'));
   assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));
-  assert.ok(php.includes('assets/css/daily-plan.css?v=3'));
+  assert.ok(php.includes('assets/css/daily-plan.css?v=4'));/* 2026-12-12 user-ordered checklist redo */
   assert.ok(php.includes('assets/js/daily-plan.js?v=2'));
   assert.doesNotMatch(php, /assets\/css\/today-hub\.css|assets\/js\/(today-hub|farm-intelligence)\.js/,
     'removed dashboard panels do not load unused assets');
