@@ -15,6 +15,9 @@
  * pending registration for the 'registration' purpose.
  */
 
+// 2026-12-12 (user order): OTP verification must work on hosts without the
+// ops/php-production.ini auto-prepend (see forgot_password.php).
+require_once __DIR__ . '/includes/auth_session_guard.php';
 session_start();
 header('Cache-Control: no-store, max-age=0');
 header('Referrer-Policy: no-referrer');

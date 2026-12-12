@@ -42,7 +42,7 @@ test('registration stores a usable hash, signs out, and the new account can sign
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vayuma-register-test-'));
   try {
     for (const sub of ['auth', 'config', 'includes']) fs.mkdirSync(path.join(dir, sub));
-    for (const file of ['auth/register_process.php', 'auth/login.php', 'includes/login_identity.php', 'includes/identity_errors.php', 'includes/onboarding_policy.php']) fs.copyFileSync(path.join(root, file), path.join(dir, file));
+    for (const file of ['auth/register_process.php', 'auth/login.php', 'includes/login_identity.php', 'includes/identity_errors.php', 'includes/auth_session_guard.php', 'includes/onboarding_policy.php']) fs.copyFileSync(path.join(root, file), path.join(dir, file));
     fs.writeFileSync(path.join(dir, 'includes/csrf.php'), '<?php function vayuma_csrf_valid(): bool { return true; }');
     fs.writeFileSync(path.join(dir, 'config/db.php'), `<?php
 $password = 'mock-db-password'; $user = 'mock-db-user';

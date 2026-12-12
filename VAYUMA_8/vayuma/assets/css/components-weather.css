@@ -46,11 +46,19 @@
   flex-wrap: wrap;
   padding: 12px 18px;
   border-radius: 16px;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(251, 191, 36, 0.32);
-  color: #FEF3C7;
+  /* 2026-12-12 contrast fix (user spec): dark amber text on cream — the old
+     cream-on-cream pair made the cached timestamp unreadable. */
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  color: #78350F;
   font-size: 0.8125rem;
   font-weight: 500;
+}
+.wx-sync-banner .wx-back-pill {
+  background: #78350F;
+  color: #FFFFFF;
+  font-weight: 600;
+  border-color: #78350F;
 }
 .wx-sync-banner[hidden] {
   display: none !important;
@@ -1050,7 +1058,12 @@
 }
 
 .wx-hero__temp-unit { font-size: 0.42em; font-weight: 700; color: var(--wx-text-sub, #5b705f); margin-left: 2px; vertical-align: 0.55em; }
-.wx-hero__cal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+/* 2026-12-12 (user spec): one flex row — the calendar CTA shrinks and
+   ellipsizes; the + Add control never clips off the right edge. */
+.wx-hero__cal-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: 100%; margin-top: 14px; }
+.wx-hero__cal-row .wx-cal-cta { flex: 1; min-width: 0; font-size: 13px; }
+.wx-hero__cal-row .wx-cal-cta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-hero__cal-row .wx-day-add { flex-shrink: 0; white-space: nowrap; }
 
 /* ==========================================================================
    Hourly-first hero ribbon + click-revealed week panel + soil intelligence.

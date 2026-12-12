@@ -257,7 +257,7 @@
   const lightbox = by('.vy-lightbox'), drop = by('.vy-drop');
 
   let controller = null, requestId = 0, active = null, uploadWait = null;
-  let isUserScrolledUp = false, latest = null; // latest: {user, assistant, question, attachments, inHistory}
+  let isUserScrolledUp = false, latest = null, programmaticScroll = false; // latest: {user, assistant, question, attachments, inHistory}
   let history = [], conversation = [], chatId = newChatId(), saveChain = Promise.resolve();
   let pending = []; // composer photos: {key,file,name,size,status,id,error,preview,progress,promise,xhr}
   let fileKey = 0, launcher = null, overlay = null, lastFocus = null, sheetReturn = null, lightboxReturn = null;
@@ -461,6 +461,7 @@
   /* ---------- Scroll: pin, follow, jump ---------- */
   function distanceFromBottom() { return stream.scrollHeight - stream.scrollTop - stream.clientHeight; }
   function onStreamScroll() {
+    if (programmaticScroll) return;
     isUserScrolledUp = distanceFromBottom() > FOLLOW_THRESHOLD;
     jumpBtn.hidden = !isUserScrolledUp;
   }
@@ -474,6 +475,14 @@
      viewport while the answer unfolds below (no jump to the very bottom). */
   function sizeLatestTurn() {
     if (!latest || !latest.assistant || !latest.user || !latest.assistant.isConnected) return;
+    /* Reserve the answer room ONLY while the newest answer is still streaming.
+       Reballooning finished turns — or loaded history turns — on every composer
+       or viewport resize is what made scrolling down land in blank space
+       (2026-12-12 scroll fix: applies to every session and mount). */
+    if (latest.inHistory || !shell.classList.contains('is-generating')) {
+      latest.assistant.style.minHeight = '';
+      return;
+    }
     const gap = parseFloat(getComputedStyle(streamInner).rowGap) || 22;
     const pad = getComputedStyle(stream);
     const room = stream.clientHeight - (parseFloat(pad.paddingTop) || 0) - (parseFloat(pad.paddingBottom) || 0) - latest.user.offsetHeight - anchor.offsetHeight - gap * 2 - 14;
@@ -736,6 +745,7 @@
   function finalizeAssistantTurn(turn, state, content, reply = null) {
     const w = t();
     stopLoader(turn);
+    turn.style.minHeight = '';
     turn.classList.remove('is-pending'); turn.removeAttribute('aria-busy');
     turn.querySelector('.vy-assistant-avatar')?.classList.remove('is-thinking');
     // Idempotent: a turn finalised twice (e.g. Stop racing a reply) is rebuilt, never half-updated.
@@ -893,7 +903,7 @@
     streamInner.querySelectorAll(':scope > :not(#vy-scroll-anchor)').forEach(n => n.remove());
     streamInner.insertBefore(welcomeNode(), anchor);
     shell.classList.remove('is-started'); updateCaption();
-    latest = null; isUserScrolledUp = false; jumpBtn.hidden = true; stream.scrollTop = 0;
+    latest = null; isUserScrolledUp = false; jumpBtn.hidden = true; programmaticScroll = true; stream.scrollTop = 0; requestAnimationFrame(() => { programmaticScroll = false; });
   }
   function clearChat() {
     if (controller) { const c = controller; c.vyReason = 'reset'; requestId++; controller = null; active = null; c.abort(); }
@@ -924,7 +934,15 @@
     if (!c.turns.length) resetStream();
     dropOlderRegenerate();
     closeSheet(false);
-    stream.scrollTop = stream.scrollHeight; onStreamScroll();
+    // Instant jump to the newest turn; the scroll handler must not read the
+    // programmatic move as "user scrolled up" (previous sessions included).
+    programmaticScroll = true;
+    const prevBehavior = stream.style.scrollBehavior;
+    stream.style.scrollBehavior = 'auto';
+    stream.scrollTop = stream.scrollHeight;
+    stream.style.scrollBehavior = prevBehavior;
+    isUserScrolledUp = false; jumpBtn.hidden = true;
+    requestAnimationFrame(() => { programmaticScroll = false; });
   }
 
   /* ---------- Settings sheet ---------- */

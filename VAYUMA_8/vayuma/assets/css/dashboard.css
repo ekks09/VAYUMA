@@ -149,6 +149,19 @@ html body .fd-overview-hero .dck-hero-foot {
 .dck-btn:disabled { opacity: .55; cursor: default; }
 
 /* ------------------------------------------------------- AI banner */
+/* 2026-12-12: VAYUMA suggests + Smart Daily Digest share one balanced row
+   on mobile instead of stacking as full-width vertical walls. */
+.dck-duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.dck-duo > .dck-card { min-width: 0; }
+.dck-duo .dck-card__title { font-size: 13.5px; }
+.dck-duo .dck-ai__line { font-size: 12px; }
+.dck-duo .dck-digest__list { font-size: 12px; padding-left: 16px; }
+@media (max-width: 319px) { .dck-duo { grid-template-columns: 1fr; } }
 .dck-ai { display: flex; gap: 12px; align-items: flex-start; border-color: rgba(251, 191, 36, 0.35); }
 .dck-ai__mark {
   flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;

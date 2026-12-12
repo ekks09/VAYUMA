@@ -9,8 +9,11 @@
  *      VAYUMA_OTP_ENABLED=1 to switch the feature on,
  *      VAYUMA_OTP_TTL_MINUTES (default 10).
  *
- * Fails closed: if Brevo env isn't configured, config returns null and no OTP
- * can be sent — the account still works via the reset-link flow.
+ * 2026-12-12 (user order): a 6-digit code must generate for every onboarding
+ * / recovery email validation whenever Brevo is configured. The public URL is
+ * only used to add a verify LINK to the mail: when it is not configured the
+ * code still goes out (without a link); a URL that IS set but invalid still
+ * fails closed, and the request Host is never trusted.
  */
 
 const VAYUMA_OTP_TTL_MINUTES_DEFAULT = 10;
@@ -38,13 +41,18 @@ function vayuma_otp_config(): ?array
     ) {
         return null;
     }
-    if (!is_array($parsed) || !filter_var($url, FILTER_VALIDATE_URL)
-        || strtolower($parsed['scheme'] ?? '') !== 'https' || empty($parsed['host'])
-        || isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['query'])
-        || isset($parsed['fragment']) || (isset($parsed['port']) && $parsed['port'] !== 443)
-        || !empty($parsed['path'])
-    ) {
-        return null;
+    // 2026-12-12 (user order): onboarding email validation must not die just
+    // because no public URL is configured — codes go out link-less in that
+    // case. A configured-but-invalid URL still fails closed (poisoned links).
+    if ($url !== '') {
+        if (!is_array($parsed) || !filter_var($url, FILTER_VALIDATE_URL)
+            || strtolower($parsed['scheme'] ?? '') !== 'https' || empty($parsed['host'])
+            || isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['query'])
+            || isset($parsed['fragment']) || (isset($parsed['port']) && $parsed['port'] !== 443)
+            || !empty($parsed['path'])
+        ) {
+            return null;
+        }
     }
     return ['key' => $key, 'sender' => $sender, 'sender_name' => $senderName, 'url' => $url, 'ttl' => $ttl, 'template_id' => $templateId];
 }
@@ -165,8 +173,11 @@ function vayuma_otp_send(array $config, string $email, string $code, string $pur
     $subject = 'Your VAYUMA TRIX ' . $purposeLabel . ' code';
     $safeName = mb_substr(trim($name), 0, 100);
 
-    // Brevo template (your Security OTP template): params name, action, otp, expiry_minutes, verify_url
-    if ($config['template_id'] !== null) {
+    // Brevo template (your Security OTP template): params name, action, otp,
+    // expiry_minutes, verify_url. The template carries a verify button, so it
+    // is used only when a trusted URL exists; otherwise the plain fallback
+    // delivers the code itself (2026-12-12: codes always reach the farmer).
+    if ($config['template_id'] !== null && $config['url'] !== '') {
         $body = [
             'sender' => ['name' => $config['sender_name'], 'email' => $config['sender']],
             'to' => [['email' => $email]],

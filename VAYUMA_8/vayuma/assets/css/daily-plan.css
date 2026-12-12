@@ -217,3 +217,58 @@
 #vy-plan .vy-plan__detailbox[hidden] { display: none; }
 #vy-plan .vy-plan__detailbox .vy-plan__detail { margin: 0; }
 #vy-plan .vy-plan__done { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--va-primary, #1d7a4f); color: var(--va-primary, #1d7a4f); background: transparent; cursor: pointer; }
+
+/* 2026-12-12 Today's Checklist re-skin (user spec): compact task rows with
+   full un-truncated titles, 22px circle check, micro-pill badges, subtle ✕,
+   N/M Done pill, quick-add clearance above the bottom nav. */
+#vy-plan { padding-bottom: 110px; }
+#vy-plan .vy-plan__head h3 { font-size: 17px; font-weight: 700; }
+#vy-plan .vy-plan__count {
+  background: #10B981; color: #052E16;
+  padding: 4px 12px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 700;
+}
+#vy-plan .vy-plan__toggle { border: 0; background: transparent; padding: 6px 2px; }
+#vy-plan .vy-plan__list { gap: 0; }
+#vy-plan .vy-plan__item {
+  padding: 12px 14px;
+  background: #0B1F17;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+}
+#vy-plan .vy-plan__check { width: 30px; height: 30px; margin: -2px -4px -2px -6px; }
+#vy-plan .vy-plan__check svg {
+  width: 22px; height: 22px; padding: 0;
+  border: 2px solid #10B981; border-radius: 50%;
+  background: transparent;
+}
+#vy-plan .vy-plan__item.is-done .vy-plan__check svg {
+  background: #10B981; border-color: #10B981;
+}
+#vy-plan .vy-plan__rowhead { align-items: flex-start; }
+#vy-plan .vy-plan__rowhead .vy-plan__title {
+  white-space: normal; overflow: visible; text-overflow: clip;
+}
+#vy-plan .vy-plan__title {
+  font-size: 14px; font-weight: 600; line-height: 1.35; color: #F9FAFB;
+  white-space: normal;
+}
+#vy-plan .vy-plan__detail {
+  font-size: 12px; line-height: 1.45; color: rgba(249, 250, 251, 0.62);
+}
+#vy-plan .vy-plan__badge { padding: 2px 10px; font-size: 11px; }
+#vy-plan .vy-plan__badge.is-crop,
+#vy-plan .vy-plan__badge.is-cal { background: #064E3B; color: #34D399; }
+#vy-plan .vy-plan__badge.is-habit { background: #451A03; color: #FBBF24; }
+#vy-plan .vy-plan__badge.is-own,
+#vy-plan .vy-plan__badge.is-wx { background: rgba(255, 255, 255, 0.08); color: rgba(249, 250, 251, 0.72); }
+#vy-plan .vy-plan__remove {
+  width: 30px; height: 30px; margin: -4px -6px -4px 0;
+  color: #6B7280;
+}
+#vy-plan .vy-plan__remove:hover { color: #EF4444; }
+#vy-plan .vy-plan__add {
+  position: sticky; bottom: 84px; z-index: 5;
+  padding: 8px 0; background: #0B1F17;
+}

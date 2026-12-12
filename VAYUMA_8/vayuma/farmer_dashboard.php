@@ -931,12 +931,12 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=19">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=5">
       <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=10">
-      <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-3">
+      <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-4">
       <link rel="stylesheet" href="assets/css/dashboard.css?v=1">
       <link rel="stylesheet" href="assets/css/tokens.css?v=1">
       <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">
       <link rel="stylesheet" href="assets/css/ledger.css?v=1">
-      <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
+      <link rel="stylesheet" href="assets/css/daily-plan.css?v=3">
 
       <?php $fdSaveFlash = $_SESSION['fd_save_flash'] ?? null; unset($_SESSION['fd_save_flash']); if (is_array($fdSaveFlash) && (string)($fdSaveFlash[0] ?? '') !== ''): ?>
         <div class="vy-toast-banner fd-overview-notice va-mb-4" role="status" aria-label="Saved">

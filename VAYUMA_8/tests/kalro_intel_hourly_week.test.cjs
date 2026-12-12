@@ -32,7 +32,7 @@ test('1. Weather widget is hourly-first: hero ribbon from the main temp, click r
   assert.match(wx, /<script>[\s\S]*wxWeekPanel[\s\S]*<\/script>/);
 
   // Existing weather surfaces survive (subscription-suite pins).
-  assert.match(wx, /components-weather\.css\?v=weather-3/);
+  assert.match(wx, /components-weather\.css\?v=weather-4/);
   assert.match(wx, /wx-daily-list/);
   assert.match(wx, /wx-hourly-track/);
   assert.match(wx, /data-lucide="sprout"/);

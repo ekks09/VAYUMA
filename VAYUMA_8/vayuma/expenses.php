@@ -63,6 +63,47 @@ $entriesRes = vayuma_ledger_entries($conn, $userId, $farmId, $filter, (string)($
 $filteredTotals = vayuma_ledger_filtered_totals($conn, $userId, $farmId, $filter);
 $csrfToken = (string)($_SESSION['vayuma_csrf_token'] ?? '');
 
+/* ---- Dock money drawer + no-JS forms (2026-12-12 restore): save through the
+   existing libs, then land in the ledger report where the amounts and the
+   Profit/Loss state are already updated. ---- */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['expense_action']) || isset($_POST['sale_action']))) {
+    if (!vayuma_csrf_valid()) {
+        $_SESSION['expense_error'] = $sw ? 'Kipindi chako kimeisha.' : 'Your session expired.';
+        header('Location: farmer_dashboard.php');
+        exit;
+    }
+    $backFarm = (int)($_POST['farm_id'] ?? 0);
+    $entryDate = trim((string)($_POST['expense_date'] ?? $_POST['sale_date'] ?? ''));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $entryDate)) $entryDate = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
+    $entryName = trim((string)($_POST['expense_name'] ?? $_POST['sale_name'] ?? ''));
+    $entryAmount = $_POST['amount'] ?? null;
+    $entryCrop = (int)($_POST['crop_id'] ?? 0) ?: null;
+    $entryNotes = trim((string)($_POST['notes'] ?? ''));
+    try {
+        if (isset($_POST['sale_action'])) {
+            vayuma_sale_save($conn, $userId, [
+                'farm_id' => $backFarm, 'sale_name' => $entryName !== '' ? $entryName : 'Sale',
+                'sale_category' => (string)($_POST['sale_category'] ?? 'produce'),
+                'amount' => $entryAmount, 'currency' => 'KES',
+                'quantity' => $_POST['quantity'] ?? null, 'quantity_unit' => (string)($_POST['quantity_unit'] ?? ''),
+                'sale_date' => $entryDate, 'notes' => $entryNotes, 'crop_id' => $entryCrop,
+            ]);
+        } else {
+            vayuma_expense_save($conn, $userId, [
+                'farm_id' => $backFarm, 'expense_name' => $entryName !== '' ? $entryName : 'Expense',
+                'expense_category' => (string)($_POST['expense_category'] ?? 'other'),
+                'amount' => $entryAmount, 'currency' => 'KES',
+                'expense_date' => $entryDate, 'notes' => $entryNotes, 'crop_id' => $entryCrop,
+            ]);
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA drawer money save failed: ' . substr($e->getMessage(), 0, 120));
+        $_SESSION['expense_error'] = $sw ? 'Haikuweza kuhifadhi.' : 'Could not save.';
+    }
+    header('Location: expenses.php' . ($backFarm > 0 ? '?farm=' . $backFarm : ''));
+    exit;
+}
+
 $expenseCategoryLabels = ['seed' => $isSW ? 'Mbegu' : 'Seeds', 'fertilizer' => $isSW ? 'Mbolea' : 'Fertiliser', 'labor' => $isSW ? 'Kazi' : 'Labour', 'pesticide' => $isSW ? 'Dawa' : 'Chemicals', 'fuel' => $isSW ? 'Mafuta' : 'Fuel', 'equipment' => $isSW ? 'Vifaa' : 'Equipment', 'irrigation' => $isSW ? 'Umwagiliaji' : 'Irrigation', 'transport' => $isSW ? 'Usafiri' : 'Transport', 'veterinary' => $isSW ? 'Ufugaji' : 'Veterinary', 'other' => $isSW ? 'Nyingine' : 'Other'];
 $saleCategoryLabels = ['produce' => t('sale_category_produce'), 'livestock' => t('sale_category_livestock'), 'other' => t('sale_category_other')];
 $seasonUnits = vayuma_season_units();

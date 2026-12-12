@@ -15,6 +15,9 @@
  * name, phone, category and identity always come from the staff record.
  */
 
+// 2026-12-12 (user order): the registration OTP path must work on hosts
+// without the ops/php-production.ini auto-prepend (see forgot_password.php).
+if (is_file(__DIR__ . '/../includes/auth_session_guard.php')) require_once __DIR__ . '/../includes/auth_session_guard.php';
 session_start();
 
 require_once __DIR__ . '/../config/db.php';
