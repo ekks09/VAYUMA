@@ -224,7 +224,7 @@ $boot = [
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<script type="module" src="assets/js/community.js?v=community-1"></script>
+<script type="module" src="assets/js/community.js?v=community-2"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

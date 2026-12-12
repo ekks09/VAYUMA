@@ -338,6 +338,10 @@ function buildVote(post, rerender) {
 }
 
 /* ------------------------------------------------------------ feed loading §5.3 */
+/* Screen Deck nonce (2026-12-12 shuffle algorithms): separates two open
+ * screens of the same surface so their feeds never show the same slice at the
+ * same time; the server keeps it in the cursor for the whole scroll session. */
+const screenNonce = Math.random().toString(36).slice(2, 8);
 function skeleton() {
   const s = el('div', 'cm-skeleton');
   s.innerHTML = '<div class="sk" style="width:55%;height:14px;margin-bottom:10px"></div><div class="sk" style="height:18px;margin-bottom:8px"></div><div class="sk" style="height:18px;width:80%;margin-bottom:12px"></div><div class="sk" style="aspect-ratio:16/10;border-radius:12px;margin-bottom:12px"></div><div class="sk" style="width:60%;height:16px"></div>';
@@ -360,6 +364,7 @@ async function renderFeed(append = false) {
     cursor: append ? state.cursor || '' : '',
     limit: 15,
     circle: state.circle || '',
+    nonce: screenNonce,
   };
   let j;
   if (!append && state.tab === 'foryou' && state.sort === 'best' && boot.feed && boot.feed.posts) {
