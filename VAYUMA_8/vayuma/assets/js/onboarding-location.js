@@ -71,6 +71,7 @@
       .catch(function () { /* offline: manual entry keeps working */ });
   }
   function refreshPreview() {
+    syncLocationLabel();
     if (!preview) return;
     var parts = [wardInput && wardInput.value, subInput && subInput.value, countyName()].filter(Boolean);
     var lat = chain.querySelector('input[name="latitude"]').value;
@@ -142,9 +143,10 @@
       chain.querySelector('input[name="longitude"]').value = lon;
       gpsBtn.disabled = false;
       gpsBtn.removeAttribute('aria-busy');
-      setNote('GPS captured: ' + lat + ', ' + lon + '. Save the record to keep it.', 'success');
+      setNote('GPS captured: ' + lat + ', ' + lon + '. Matching the ward and county…', 'success');
       refreshPreview();
       if (window.__vayumaMapPin && window.__vayumaMapPin.applyFix) window.__vayumaMapPin.applyFix(lat, lon);
+      onFixEvent(lat, lon);
     }, function (err) {
       gpsBtn.disabled = false;
       gpsBtn.removeAttribute('aria-busy');
@@ -156,6 +158,90 @@
       }
       setNote(msg, 'error');
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  });
+
+  /* ---- 2026-12-12 staff rework: optional "Use location" vs "Enter manually".
+   * Choosing Use location activates the Maps UI; every recorded fix (GPS
+   * capture, Locate me, map tap, pin drag) resolves to the nearest Kenyan
+   * ward/sub-county/county and fills the shared fields. Manual typing is the
+   * fallback for inconsistent map times and never depends on the network. */
+  var modeWrap = chain.querySelector('.onboard-loc-mode');
+  var mapPanel = chain.querySelector('[data-loc-mode-panel="map"]');
+  function setMode(mode) {
+    if (!modeWrap) return;
+    Array.prototype.forEach.call(modeWrap.querySelectorAll('[data-loc-mode-choice]'), function (btn) {
+      var on = btn.getAttribute('data-loc-mode-choice') === mode;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (mapPanel) mapPanel.hidden = mode !== 'map';
+    if (mode === 'map') {
+      if (window.__vayumaMapPin && window.__vayumaMapPin.refresh) window.__vayumaMapPin.refresh();
+      setNote('Map active: tap the map, drag the pin or capture GPS — the ward and county fill in for you.', 'neutral');
+    }
+  }
+  if (modeWrap) {
+    modeWrap.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-loc-mode-choice]') : null;
+      if (btn) setMode(btn.getAttribute('data-loc-mode-choice'));
+    });
+  }
+
+  function syncLocationLabel() {
+    var label = chain.querySelector('input[name="farmer_location"]');
+    if (!label) return;
+    var parts = [wardInput && wardInput.value.trim(), subInput && subInput.value.trim()].filter(Boolean);
+    if (parts.length) label.value = parts.join(', ');
+    else if (countyName()) label.value = countyName();
+  }
+
+  var resolveBusy = false;
+  function resolveFix(lat, lon) {
+    if (!lat || !lon) return;
+    // Smart Kenyan coordinate recognition: coordinates -> ward + sub-county +
+    // county. Out-of-Kenya or unmatched points fall back to manual entry.
+    fetch(api + '?resolve=1&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.matched) {
+          setNote((j && j.message) || 'No Kenyan ward matches these coordinates. Type the county, sub-county and ward manually.', 'neutral');
+          syncLocationLabel();
+          return;
+        }
+        if (countyInput && !countyInput.disabled) { countyInput.value = j.county || ''; }
+        if (countySelect) countySelect.value = j.county || '';
+        if (subInput) subInput.value = j.sub_county || '';
+        if (wardInput) wardInput.value = j.ward || '';
+        ids.county.value = j.county_unit_id || '';
+        ids.sub.value = j.sub_county_unit_id || '';
+        ids.ward.value = j.ward_unit_id || '';
+        if (ids.county.value) load('sub_county', ids.county.value, subList);
+        if (ids.sub.value) load('ward', ids.sub.value, wardList);
+        var where = [j.ward, j.sub_county, j.county].filter(Boolean).join(', ');
+        setNote('Matched from your location: ' + where + '. Tap a field to adjust.', 'success');
+        syncLocationLabel();
+        refreshPreview();
+      })
+      .catch(function () { /* offline: manual entry keeps working */ });
+  }
+
+  function onFixEvent(lat, lon) {
+    if (resolveBusy) return;
+    resolveBusy = true;
+    setTimeout(function () { resolveBusy = false; }, 300);
+    resolveFix(lat, lon);
+  }
+  window.addEventListener('vayuma:location-fix', function (e) {
+    var d = (e && e.detail) || {};
+    onFixEvent(d.lat, d.lon);
+  });
+  ['latitude', 'longitude'].forEach(function (n) {
+    var el = chain.querySelector('input[name="' + n + '"]');
+    if (el) el.addEventListener('change', function () {
+      var lat = chain.querySelector('input[name="latitude"]').value;
+      var lon = chain.querySelector('input[name="longitude"]').value;
+      onFixEvent(lat, lon);
+    });
   });
 
   // Initial state: seed datalists for whatever is already typed.

@@ -147,7 +147,7 @@ test('asset versions bumped; service worker cache rotates', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.includes('assets/css/farmer-dashboard.css?v=19'));
   assert.ok(dash.includes('assets/js/quick-drawers.js?v=3'));
-  assert.ok(read('includes/pwa.php').includes('frontend/css/pwa-install.css?v=install-6'));
-  assert.ok(read('includes/pwa.php').includes('frontend/js/pwa.js?v=install-9')); // 2026-12-12 T23: install entries for v2 shell menus
+  assert.ok(read('includes/pwa.php').includes('frontend/css/pwa-install.css?v=install-7')); // 2026-12-12 T26: installed-state CTA style (relabel instead of hide)
+  assert.ok(read('includes/pwa.php').includes('frontend/js/pwa.js?v=install-10')); // 2026-12-12 T26: install CTAs relabel instead of hiding (welcome buttons stay visible)
   assert.match(read('sw.js'), /const CACHE = 'vayuma-public-v52'/);
 });

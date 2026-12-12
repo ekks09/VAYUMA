@@ -684,7 +684,7 @@ $todayIso = date('Y-m-d');
 </main>
 
 <script src="frontend/js/farm-setup.js?v=4" defer></script>
-<?php if ($step === 'location'): ?><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="frontend/js/farm-map-pin.js?v=2" defer></script><?php endif; ?>
+<?php if ($step === 'location'): ?><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="frontend/js/farm-map-pin.js?v=5" defer></script><?php endif; ?>
 <script src="assets/js/vayuma-language.js" defer></script>
 </body>
 </html>

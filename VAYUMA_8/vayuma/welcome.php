@@ -24,7 +24,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
     <meta property="og:description" content="One platform for farm management, agricultural services, market access and intelligent farming support in Kenya.">
     <meta property="og:type" content="website">
     <title>Welcome | VAYUMA TRIX AGRITECH INNOVATIONS KENYA</title>
-    <link rel="stylesheet" href="assets/css/landing.css?v=4">
+    <link rel="stylesheet" href="assets/css/landing.css?v=5">
 <link rel="stylesheet" href="assets/css/flow.css?v=1">
 </head>
 
@@ -102,6 +102,32 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                     </picture>
                     <span class="ld-hero-caption">Built for Kenyan farms and agribusiness</span>
                 </div>
+            </div>
+        </section>
+
+        <!-- GET THE APP: always-visible PWA download band (2026-12-12). The
+             install buttons stay on screen in every browser state so nobody
+             has to hunt for the download. -->
+        <section class="ld-section ld-download" id="get-the-app" aria-labelledby="ldDownloadTitle">
+            <div class="ld-wrap">
+                <div class="ld-head">
+                    <p class="ld-eyebrow">GET THE APP</p>
+                    <h2 id="ldDownloadTitle">Install VAYUMA TRIX on your phone</h2>
+                    <p>Download once and keep your farm records, weather and market prices one tap away — built to work on low bandwidth.</p>
+                </div>
+                <div class="ld-download-grid">
+                    <article class="ld-download-card">
+                        <h3>Android phone</h3>
+                        <p>Tap <strong>Install app</strong> and accept the prompt. If no prompt appears, open your browser menu and choose <strong>Add to Home screen</strong>.</p>
+                        <button class="ld-btn ld-btn--primary" type="button" data-pwa-install aria-label="Install VAYUMA TRIX app"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg><span>Install app</span></button>
+                    </article>
+                    <article class="ld-download-card">
+                        <h3>iPhone or iPad</h3>
+                        <p>Open this page in <strong>Safari</strong>, tap the <strong>Share</strong> button, then choose <strong>Add to Home Screen</strong>.</p>
+                        <button class="ld-btn ld-btn--outline" type="button" data-pwa-install aria-label="Show VAYUMA TRIX install steps"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4"/><path d="M5 14v5h14v-5"/></svg><span>Show install steps</span></button>
+                    </article>
+                </div>
+                <p class="ld-download-note">Already installed? Open VAYUMA TRIX from your home screen — you are all set.</p>
             </div>
         </section>
 
