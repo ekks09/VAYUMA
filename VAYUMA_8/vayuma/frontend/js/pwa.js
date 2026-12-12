@@ -56,11 +56,19 @@
   }
   function markInstalled(entry) {
     if (!entry) return;
-    entry.hidden = true;
+    /* 2026-12-12: page-level install buttons (welcome download band, nav)
+       never silently vanish — they flip to a visible "Installed" state.
+       Injected chrome (install entries, floating launcher) still hides. */
+    const persistentCta = entry.matches && entry.matches('[data-pwa-install]');
+    if (!persistentCta) entry.hidden = true;
     entry.setAttribute('aria-label', text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa'));
     entry.title = text('VAYUMA TRIX is installed', 'VAYUMA TRIX imesakinishwa');
     const label = qsa(entry, 'span').find(node => !(node.classList && node.classList.contains('va-install-entry__icon')));
     if (label) label.textContent = text('App installed', 'Programu imesakinishwa');
+    if (persistentCta) {
+      entry.disabled = true;
+      entry.classList.add('is-installed');
+    }
   }
 
   function closeDialog() {

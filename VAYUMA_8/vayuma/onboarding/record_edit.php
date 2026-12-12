@@ -60,7 +60,7 @@ $actionLabels = [
     'create' => $tr('Record created', 'Rekodi imeundwa'),
     'claim' => $tr('Account claimed', 'Akaunti imeunganishwa'),
 ];
-?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/../includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title><?= $h($tr('Record preview', 'Hakiki rekodi')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="../frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="../frontend/css/onboarding.css?v=18"><link rel="stylesheet" href="../frontend/css/staff-workspace.css?v=1"></head><body>
+?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/../includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title><?= $h($tr('Record preview', 'Hakiki rekodi')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="../frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="../frontend/css/onboarding.css?v=19"><link rel="stylesheet" href="../frontend/css/staff-workspace.css?v=1"></head><body>
 <?php vayuma_language_selector(); ?>
 <main class="onboard vy-acc">
 <header class="onboard-header onboard-header--workspace"><div><span class="onboard-eyebrow">VAYUMA TRIX · STAFF ACCESS</span><h1><?= $h($tr('Record preview', 'Hakiki rekodi')) ?></h1><p><?= $h($tr('Everything captured for this person, with a full edit and audit trail.', 'Kilichonaswa kwa mhusika huyu, pamoja na uhariri kamili na historia ya mabadiliko.')) ?></p></div></header>
@@ -98,17 +98,20 @@ $actionLabels = [
 <label><?= $h($tr('National ID number', 'Nambari ya kitambulisho')) ?><input name="farmer_id" type="text" inputmode="numeric" minlength="5" maxlength="30" autocomplete="off" value="<?= $h($idValue) ?>"><small><?= $h($tr('Spaces and dashes are okay.', 'Nafasi na vistari vinakubalika.')) ?></small></label>
 </div>
 <div class="onboard-loc-chain" data-loc-chain>
+<div class="onboard-loc-mode" role="group" aria-label="<?= $h($tr('How to set the farm location', 'Jinsi ya kuweka eneo la shamba')) ?>"><button type="button" class="onboard-loc-mode-btn is-active" data-loc-mode-choice="manual" aria-pressed="true"><?= $h($tr('Enter manually', 'Ingiza kwa mkono')) ?></button><button type="button" class="onboard-loc-mode-btn" data-loc-mode-choice="map" aria-pressed="false"><?= $h($tr('Use location', 'Tumia eneo')) ?></button></div>
 <label for="onboarding-sub-county"><?= $h($tr('Sub-county', 'Wilaya ndogo')) ?></label>
 <input id="onboarding-sub-county" name="sub_county" list="sub-county-options" maxlength="120" autocomplete="off" value="<?= $h($record['sub_county'] ?? '') ?>"><datalist id="sub-county-options"></datalist>
 <input type="hidden" name="county_unit_id" value="<?= (int)($record['county_unit_id'] ?? 0) ?>"><input type="hidden" name="sub_county_unit_id" value="<?= (int)($record['sub_county_unit_id'] ?? 0) ?>">
 <label for="onboarding-ward"><?= $h($tr('Ward', 'Wadi')) ?></label>
 <input id="onboarding-ward" name="ward" list="ward-options" maxlength="120" autocomplete="off" value="<?= $h($record['ward'] ?? '') ?>"><datalist id="ward-options"></datalist>
 <input type="hidden" name="ward_unit_id" value="<?= (int)($record['ward_unit_id'] ?? 0) ?>">
+<div class="onboard-loc-map" data-loc-mode-panel="map" hidden>
 <div class="onboard-gps-row"><button type="button" class="onboard-gps" data-gps-capture><?= $h($tr('Capture GPS on the farm', 'Pata GPS shambani')) ?></button><input type="hidden" name="latitude" value="<?= $h($record['latitude'] ?? '') ?>"><input type="hidden" name="longitude" value="<?= $h($record['longitude'] ?? '') ?>"><small data-gps-note><?= $h($tr('Optional. GPS beats ward coordinates for weather.', 'Hiari. GPS ni sahihi zaidi ya wadi kwa hali ya hewa.')) ?></small></div><div id="farmMapPin" style="width:100%;height:220px;border-radius:14px;overflow:hidden;border:1px solid #DCE8DD;background:#EAF1EA;margin-top:10px;"></div>
+</div>
 <p class="onboard-loc-preview" data-loc-preview hidden></p>
 </div>
 <div class="onboard-grid">
-<label><?= $h($tr('Village or farm location', 'Kijiji au eneo la shamba')) ?><input name="farmer_location" maxlength="255" value="<?= $h($record['farmer_location'] ?? '') ?>"></label>
+<input type="hidden" name="farmer_location" value="<?= $h($record['farmer_location'] ?? '') ?>">
 <label><?= $h($tr('Primary crops or livestock', 'Mazao au mifugo mikuu')) ?><input name="activity" maxlength="255" value="<?= $h($record['activity'] ?? '') ?>"></label>
 <label><?= $h($tr('Farm size', 'Ukubwa wa shamba')) ?><input name="farm_size" inputmode="decimal" type="number" min="0.01" max="1000000" step="0.01" value="<?= $h($record['farm_size'] ?? '') ?>"></label>
 <label><?= $h($tr('Size unit', 'Kipimo cha ukubwa')) ?><select name="farm_size_unit"><option value=""><?= $h($tr('Select unit', 'Chagua kipimo')) ?></option><option value="acres" <?= ($record['farm_size_unit'] ?? '') === 'acres' ? 'selected' : '' ?>>Acres</option><option value="hectares" <?= ($record['farm_size_unit'] ?? '') === 'hectares' ? 'selected' : '' ?>>Hectares</option></select></label>
@@ -124,5 +127,5 @@ $actionLabels = [
 <ul class="vy-events"><?php foreach ($events as $event): ?><li><time><?= $h($event['created_at']) ?></time><strong><?= $h($actionLabels[$event['action']] ?? $event['action']) ?></strong> — <?= $h($event['actor_name'] ?: $tr('Staff member', 'Mfanyakazi')) ?><?php if (!empty($event['detail'])): ?>: <?= $h($event['detail']) ?><?php endif; ?></li><?php endforeach; ?></ul>
 </section>
 </main>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="../frontend/js/farm-map-pin.js?v=4" defer></script><script src="../assets/js/onboarding-location.js?v=2" defer></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="../frontend/js/farm-map-pin.js?v=5" defer></script><script src="../assets/js/onboarding-location.js?v=3" defer></script>
 </body></html>

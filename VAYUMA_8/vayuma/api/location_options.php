@@ -2,9 +2,67 @@
 // GET /api/location_options.php?type=county
 // GET /api/location_options.php?type=sub_county&parent_id=...
 // GET /api/location_options.php?type=ward&parent_id=...
+// GET /api/location_options.php?resolve=1&lat=...&lon=...
+//   -> nearest Kenyan ward/sub-county/county for captured farm coordinates.
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../lib/admin_units_seed.php';
+require_once __DIR__ . '/../includes/onboarding_location.php';
+
+// Smart Kenyan coordinate recognition (2026-12-12): recorded coordinates map
+// to the nearest known ward (then sub-county, then county) so the Maps choice
+// can populate the admin fields. Manual entry stays as the fallback.
+if (($_GET['resolve'] ?? '') === '1') {
+    $latRaw = is_string($_GET['lat'] ?? null) ? trim($_GET['lat']) : '';
+    $lonRaw = is_string($_GET['lon'] ?? null) ? trim($_GET['lon']) : '';
+    if (!vayuma_onboarding_gps_valid($latRaw, $lonRaw)) {
+        echo json_encode(['success' => true, 'matched' => false, 'message' => 'Outside Kenya. Type the county, sub-county and ward manually.']);
+        exit;
+    }
+    vayuma_admin_units_ensure($conn);
+    vayuma_admin_units_backfill_coords($conn);
+    $lat = (float)$latRaw; $lon = (float)$lonRaw;
+    $rows = [];
+    $res = $conn->query("SELECT id, name, unit_type, parent_id, latitude, longitude FROM administrative_units WHERE is_active=1 AND latitude IS NOT NULL AND longitude IS NOT NULL AND unit_type IN ('ward','sub_county','county')");
+    if ($res) { while ($r = $res->fetch_assoc()) $rows[] = $r; }
+    // Squared degree distance is accurate enough within Kenya (cos ~1 near the
+    // equator); weight longitude lightly by the mean latitude cosine.
+    $cos = max(0.8, cos(deg2rad($lat)));
+    $best = ['score' => null, 'row' => null];
+    foreach ($rows as $r) {
+        $dLat = ((float)$r['latitude']) - $lat;
+        $dLon = (((float)$r['longitude']) - $lon) * $cos;
+        $score = $dLat * $dLat + $dLon * $dLon;
+        $rank = $r['unit_type'] === 'ward' ? 0 : ($r['unit_type'] === 'sub_county' ? 1 : 2);
+        if ($best['score'] === null || $score < $best['score'] || ($score == $best['score'] && $rank < $best['rank'])) {
+            $best = ['score' => $score, 'row' => $r, 'rank' => $rank];
+        }
+    }
+    // ~0.35 degrees (~35 km): beyond that there is no meaningful ward match.
+    if ($best['row'] === null || $best['score'] > 0.1225) {
+        echo json_encode(['success' => true, 'matched' => false, 'message' => 'No Kenyan ward matches these coordinates. Type the county, sub-county and ward manually.']);
+        exit;
+    }
+    $byId = [];
+    foreach ($rows as $r) $byId[(int)$r['id']] = $r;
+    $node = $best['row'];
+    $ward = $node['unit_type'] === 'ward' ? $node : null;
+    $sub = $node['unit_type'] === 'sub_county' ? $node : ($ward ? ($byId[(int)$ward['parent_id']] ?? null) : null);
+    if ($sub && ($sub['unit_type'] ?? '') !== 'sub_county') $sub = null;
+    $county = $node['unit_type'] === 'county' ? $node : (($sub ? ($byId[(int)$sub['parent_id']] ?? null) : ($ward ? ($byId[(int)$ward['parent_id']] ?? null) : null)));
+    if ($county && ($county['unit_type'] ?? '') !== 'county') $county = null;
+    echo json_encode([
+        'success' => true,
+        'matched' => true,
+        'county' => $county['name'] ?? '',
+        'county_unit_id' => $county ? (int)$county['id'] : 0,
+        'sub_county' => $sub['name'] ?? '',
+        'sub_county_unit_id' => $sub ? (int)$sub['id'] : 0,
+        'ward' => $ward['name'] ?? '',
+        'ward_unit_id' => $ward ? (int)$ward['id'] : 0,
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $type = $_GET['type'] ?? '';
 $parentId = isset($_GET['parent_id']) ? (int)$_GET['parent_id'] : 0;

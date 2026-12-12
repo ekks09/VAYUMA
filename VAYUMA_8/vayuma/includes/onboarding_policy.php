@@ -68,6 +68,27 @@ function vayuma_onboarding_validate(array $input, array $counties, bool $farmerI
     $language = $get('preferred_language');
     $role = $get('role');
     $location = $get('farmer_location');
+    require_once __DIR__ . '/onboarding_location.php';
+    if ($location === '' && $role === 'farmer') {
+        // 2026-12-12 staff rework: the recorded location IS the farm location.
+        // The redundant free-text "Village or farm location" field is gone, so
+        // derive the label from the recorded location: ward/sub-county names
+        // first, then the captured GPS point (beats a bare county), then the
+        // county. Manual entry still works when maps fail.
+        $chain = [];
+        foreach (['ward', 'sub_county'] as $chainKey) {
+            $piece = $get($chainKey);
+            if ($piece !== '' && !in_array($piece, $chain, true)) $chain[] = $piece;
+        }
+        if (count($chain) > 0) {
+            $location = implode(', ', $chain);
+        } elseif (vayuma_onboarding_gps_valid($get('latitude'), $get('longitude'))) {
+            $location = 'GPS ' . $get('latitude') . ', ' . $get('longitude');
+        } elseif ($get('county') !== '') {
+            $location = $get('county');
+        }
+    }
+    if (mb_strlen($location, 'UTF-8') > 255) $location = mb_substr($location, 0, 255, 'UTF-8');
     require_once __DIR__ . '/farmer_identity.php';
     $farmerId = function_exists('vayuma_farmer_id_normalize')
         ? vayuma_farmer_id_normalize($get('farmer_id'))

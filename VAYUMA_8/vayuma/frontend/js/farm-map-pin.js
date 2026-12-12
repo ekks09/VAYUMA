@@ -94,6 +94,14 @@
     marker = L.marker([startLat, startLon], { draggable: true }).addTo(map);
   }
 
+  /* Every recorded fix announces itself so the onboarding cascade can resolve
+     coordinates -> Kenyan ward/sub-county/county (2026-12-12 staff rework). */
+  function notifyFix(lat, lon) {
+    try {
+      window.dispatchEvent(new CustomEvent('vayuma:location-fix', { detail: { lat: String(lat), lon: String(lon) } }));
+    } catch (e) { /* older browsers: manual fields still work */ }
+  }
+
   function applyFix(lat, lon) {
     var la = parseFloat(lat), lo = parseFloat(lon);
     if (isNaN(la) || isNaN(lo)) return;
@@ -105,6 +113,7 @@
     map.setView([la, lo], 16);
     if (latIn) latIn.value = la.toFixed(6);
     if (lonIn) lonIn.value = lo.toFixed(6);
+    notifyFix(la.toFixed(6), lo.toFixed(6));
   }
 
   map.on('click', function (e) {
@@ -117,6 +126,7 @@
       var p = marker.getLatLng();
       if (latIn) latIn.value = p.lat.toFixed(6);
       if (lonIn) lonIn.value = p.lng.toFixed(6);
+      notifyFix(p.lat.toFixed(6), p.lng.toFixed(6));
     });
   }
 

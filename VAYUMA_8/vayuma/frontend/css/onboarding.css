@@ -159,3 +159,14 @@ body:has(.onboard) .va-language-selector a.active { background: #205732; border-
 .onboard-identity__who, .onboard-identity__ward {
   border-color: #a9d3bb; background: #e4f2e9; color: #123524;
 }
+
+/* Staff location rework (2026-12-12): optional "Use location" vs "Enter
+   manually" segmented toggle. Choosing Use location reveals the Maps panel
+   (map + GPS capture) which fills the county/sub-county/ward fields from
+   recorded coordinates; manual typing is the offline fallback. */
+.onboard-loc-mode{display:inline-flex;gap:4px;padding:4px;border:1px solid #cfe4d5;border-radius:12px;background:#f2f8f4;margin:2px 0 10px}
+.onboard-loc-mode-btn{appearance:none;border:0;background:transparent;color:#2f4a3a;font:600 .88rem/1.2 inherit;padding:9px 16px;min-height:40px;border-radius:9px;cursor:pointer}
+.onboard-loc-mode-btn.is-active{background:#087d42;color:#fff}
+.onboard-loc-mode-btn:focus-visible{outline:2px solid #087d42;outline-offset:2px}
+.onboard-loc-map{margin-top:10px}
+.onboard-loc-map[hidden]{display:none}
