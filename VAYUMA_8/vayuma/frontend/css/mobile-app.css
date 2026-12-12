@@ -236,5 +236,5 @@ details.m-sheet[open] > summary::before { content: ""; position: fixed; inset: 0
 
 /* Elevated centre quick-action (+ Log FAB) in the floating dock. */
 .m-nav a.vy-dock__center { position: relative; }
-.vy-dock__center-fab { position: relative; flex: none; width: 48px; height: 48px; margin-top: -20px; border-radius: 50%; background: var(--va-primary, #087D42); box-shadow: 0 6px 16px rgb(8 125 66 / .35); display: grid; place-items: center; }
+.vy-dock__center-fab { position: relative; flex: none; width: 34px; height: 34px; margin-top: 0; border-radius: 10px; background: var(--accent-emerald, #1F6B42); display: grid; place-items: center; box-shadow: none; }
 .vy-dock__center-fab .va-icon { width: 26px; height: 26px; color: #fff; }

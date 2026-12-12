@@ -1,0 +1,267 @@
+/*
+ * VAYUMA — Smart Farm Log hub (2026-12-11).
+ * Compact, farmer-first cards: season path, one-tap prompts, quick-log
+ * flows (2-3 fields), KALRO window advice, spend analysis. Mobile-first —
+ * small controls, tabular money, no walls of inputs.
+ */
+.fl-strip {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid #B7D8C2;
+  border-radius: 12px;
+  background: #EAF4EC;
+}
+.fl-strip__line {
+  margin: 0 0 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #1d3a2a;
+}
+.fl-strip__line:last-child { margin-bottom: 0; }
+
+.fl-card {
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--va-border, #DDE7E0);
+  border-radius: 12px;
+  background: #fff;
+}
+.fl-card__title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.fl-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--va-muted, #5A6B60);
+}
+
+/* season path */
+.fl-path__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #E4EFE7;
+  overflow: hidden;
+}
+.fl-path__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #1F6B42;
+}
+.fl-path__now {
+  margin: 6px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1F6B42;
+}
+.fl-path__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-path__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--va-muted, #5A6B60);
+}
+.fl-path__list li.is-done { color: var(--va-ink, #13271C); }
+.fl-path__list li.is-done strong::before {
+  content: '✓ ';
+  color: #1F6B42;
+}
+
+/* smart prompts */
+.fl-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fl-prompt {
+  padding: 8px 12px;
+  border: 1px solid #B7D8C2;
+  border-radius: 999px;
+  background: #EAF4EC;
+  color: #1F6B42;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* quick-log tabs + form */
+.fl-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+.fl-tabs::-webkit-scrollbar { display: none; }
+.fl-tab {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--va-border, #DDE7E0);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--va-ink, #13271C);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.fl-tab.is-active {
+  background: #0F2B1D;
+  border-color: #0F2B1D;
+  color: #fff;
+}
+.fl-form__row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.fl-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.fl-field span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--va-muted, #5A6B60);
+}
+.fl-field input,
+.fl-field select,
+.fl-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--va-border, #DDE7E0);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+}
+.fl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.fl-chip {
+  padding: 6px 10px;
+  border: 1px solid var(--va-border, #DDE7E0);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fl-chip input { display: none; }
+.fl-chip:has(input:checked) {
+  background: #1F6B42;
+  border-color: #1F6B42;
+  color: #fff;
+}
+.fl-submit {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* KALRO advice */
+.fl-advice {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.fl-advice--in_window { background: #EAF4EC; color: #14532d; }
+.fl-advice--early,
+.fl-advice--late { background: #FDF3E3; color: #7a5c2e; }
+.fl-advice--off_season { background: #FBECEC; color: #8a2f2f; }
+.fl-advice__variety {
+  display: block;
+  margin-top: 4px;
+  font-weight: 700;
+}
+
+/* spend analysis */
+.tnum { font-variant-numeric: tabular-nums; }
+.fl-stats {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.fl-stat {
+  flex: 1;
+  padding: 8px;
+  border: 1px solid var(--va-border, #DDE7E0);
+  border-radius: 8px;
+  text-align: center;
+}
+.fl-stat span {
+  display: block;
+  font-size: 10px;
+  color: var(--va-muted, #5A6B60);
+}
+.fl-stat strong {
+  font-size: 13px;
+}
+.fl-breakdown {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-breakdown li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+  font-size: 11px;
+}
+.fl-breakdown__bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: #E4EFE7;
+  overflow: hidden;
+}
+.fl-breakdown__bar span {
+  display: block;
+  height: 100%;
+  background: #1F6B42;
+}
+
+/* recent entries */
+.fl-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-entries li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--va-border, #DDE7E0);
+  font-size: 12px;
+}
+.fl-entries li:last-child { border-bottom: 0; }
+.fl-entry__type {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #EAF4EC;
+  color: #1F6B42;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.fl-entry__title { flex: 1; min-width: 0; }
+.fl-entry__date { color: var(--va-muted, #5A6B60); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fl-path__bar span, .fl-breakdown__bar span { transition: none !important; }
+}

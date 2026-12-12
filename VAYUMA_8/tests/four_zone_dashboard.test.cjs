@@ -121,10 +121,13 @@ test('direct-access overview removes accordions and duplicate action bars', () =
 });
 
 test('dock centre + opens the 4-action Log sheet', () => {
+  // 2026-12-11 user override: the floating/elevated + is now the flat third
+  // dock button and its actions open the smart farm-log flows.
   const dock = read('includes/components/floating_nav.php');
-  for (const act of ['Log Activity', 'Record Expense', 'List Produce', 'Crop Scouting']) {
+  for (const act of ['Log Activity', 'Log Money', 'Log Harvest', 'List Produce']) {
     assert.ok(dock.includes(`'${act}'`), act);
   }
+  assert.ok(dock.includes('farm_log.php?type=money'), 'money logging reachable');
   assert.ok(dock.includes('vy-dock__logsheet'), 'log sheet class');
   assert.ok(dock.includes('m-sheet--panel'), 'sheet panel');
 });

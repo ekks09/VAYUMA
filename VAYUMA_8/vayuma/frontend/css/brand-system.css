@@ -296,9 +296,10 @@ html body .m-nav span { color: inherit; max-width: 100%; overflow-wrap: anywhere
    long words (Enterprises/Community) never wrap mid-word at 360px. The
    spans stay in the DOM; each link/summary carries aria-label + title. */
 html body .m-nav .m-nav__label { display: none; }
-/* Elevated centre action: identical on every page (mirrors mobile-app.css
+/* Flat centre + (2026-12-11): the third dock button fits the panel
+   dimensions — no floating elevation, no overflow. Mirrors mobile-app.css
    so shells that never load that file still render the same +Log FAB). */
-html body .m-nav .vy-dock__center-fab { position: relative; flex: none; width: 40px; height: 40px; margin-top: -12px; border-radius: 50%; background: var(--va-primary, #087D42); box-shadow: 0 6px 16px rgb(8 125 66 / .35); display: grid; place-items: center; }
+html body .m-nav .vy-dock__center-fab { position: relative; flex: none; width: 34px; height: 34px; margin-top: 0; border-radius: 10px; background: var(--accent-emerald, #1F6B42); display: grid; place-items: center; box-shadow: none; }
 html body .m-nav .vy-dock__center-fab .va-icon { width: 20px; height: 20px; color: #fff; }
 html body .m-nav .va-icon { width: 22px; height: 22px; color: currentColor; }
 html body .m-nav > a.is-active,

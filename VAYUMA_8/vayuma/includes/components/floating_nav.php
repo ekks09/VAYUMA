@@ -96,16 +96,15 @@ if (!function_exists('vayuma_floating_nav')) {
             if ($dockIndex === 2 && !empty($nav['center']) && is_array($nav['center'])) {
                 [$cLabel, $cHref, $cDrawer] = array_pad(array_values($nav['center']), 3, '');
                 $cA11y = $h($label((string)$cLabel));
-                // 4-zone spec: the elevated centre + opens a 4-action Log
-                // sheet (Log Activity, Record Expense, List Produce, Crop
-                // Scouting). On Overview the actions open the quick drawers;
-                // everywhere else they deep-link to the full pages. No-JS
-                // still lands on the Log href, so the control never dies.
+                // 2026-12-11 smart farm log: the centre + is the flat third
+                // dock button; its 4 actions open the compact smart flows on
+                // farm_log.php (activity, money, harvest, note). No-JS still
+                // lands on the hub, so the control never dies.
                 $logActions = [
-                    ['Log Activity', 'calendar.php#fc-add-h', $cDrawer !== '' ? $cDrawer : '', 'calendar-days'],
-                    ['Record Expense', 'expenses.php', 'money', 'money'],
+                    ['Log Activity', 'farm_log.php?type=activity', 'activity', 'calendar-days'],
+                    ['Log Money', 'farm_log.php?type=money', 'money', 'money'],
+                    ['Log Harvest', 'farm_log.php?type=harvest', 'harvest', 'crops'],
                     ['List Produce', 'add_produce.php', 'produce', 'produce'],
-                    ['Crop Scouting', 'crop_health.php#ch-scout', 'scout', 'search'],
                 ];
                 $out .= '<details class="m-sheet vy-dock__logsheet">';
                 $out .= '<summary class="vy-dock__center" aria-label="' . $cA11y . '" title="' . $cA11y . '">'

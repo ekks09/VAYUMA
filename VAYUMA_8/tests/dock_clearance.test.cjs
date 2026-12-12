@@ -23,7 +23,9 @@ test('dock is icon-only: labels hidden, every slot has aria-label + title', () =
   assert.ok(brand.includes('html body .m-nav > a.is-active'), 'active pill kept');
   assert.ok(brand.includes('html body .m-nav > .m-sheet.is-active > summary'), 'overflow destination keeps an active indicator');
   assert.ok(dock.includes('$moreCurrent'), 'current overflow route is computed server-side');
-  assert.ok(dock.includes("['Record Expense', 'expenses.php', 'money', 'money']"), 'log sheet actions carry scannable icons');
+  // 2026-12-11 user override: the log sheet now opens the smart farm-log
+  // flows (money logging is a first-class action).
+  assert.ok(dock.includes("['Log Money', 'farm_log.php?type=money', 'money', 'money']"), 'log sheet actions carry scannable icons');
   assert.ok(read('assets/css/farmer-dashboard.css').includes('.m-nav > a, html body .m-nav > .m-sheet > summary { min-height: 48px; }'), '48px targets');
   // More-sheet list labels stay visible (only direct dock slots hide text).
   assert.ok(dock.includes("'<li><a href="), 'more list still renders text links');
@@ -45,11 +47,13 @@ test('home uses a house glyph and the centre action is compact', () => {
   const dock = read('includes/components/floating_nav.php');
   assert.ok(dock.includes("'home' => '<path d=\"m3 10 9-7 9 7\"/>"), 'house SVG shape');
   const brand = read('frontend/css/brand-system.css');
-  assert.ok(brand.includes('.vy-dock__center-fab { position: relative; flex: none; width: 40px; height: 40px; margin-top: -12px;'), 'compact centre action');
+  // 2026-12-11 user override: the floating/elevated + is now a flat third
+  // dock button sized to fit the panel.
+  assert.ok(brand.includes('.vy-dock__center-fab { position: relative; flex: none; width: 34px; height: 34px; margin-top: 0;'), 'flat centre action fits the panel');
   assert.ok(brand.includes('.vy-dock__center-fab .va-icon { width: 20px; height: 20px;'), 'compact centre icon');
   const overview = read('assets/css/farmer-dashboard-redesign.css');
-  assert.ok(overview.includes('vy-dock__center-fab { display: grid; place-items: center; width: 40px; height: 40px;'), 'farmer dock override matches');
-  assert.ok(overview.includes('vy-dock__center-fab { width: 38px; height: 38px; min-height: 38px; }'), 'small-screen action stays compact');
+  assert.ok(overview.includes('vy-dock__center-fab { display: grid; place-items: center; width: 34px; height: 34px;'), 'farmer dock override matches');
+  assert.ok(overview.includes('vy-dock__center-fab { width: 34px; height: 34px; min-height: 34px; }'), 'small-screen action stays compact');
 });
 
 test('page containers reserve the full dock footprint (>=88px + safe area)', () => {
