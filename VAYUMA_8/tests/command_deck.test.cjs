@@ -60,7 +60,8 @@ test('deck: crop tiles, playbooks, digest, tasks, quick entry, FAB', () => {
 
 test('dashboard.css pins the master-spec tokens and collision fixes', () => {
   const css = read('vayuma/assets/css/dashboard.css');
-  for (const token of ['#071710', '#0D281D', '#34D399', '#FBBF24', "'Inter'"]) assert.ok(css.includes(token), token);
+  // 2026-12-12 master-spec D04 override: one family via var(--font).
+  for (const token of ['#071710', '#0D281D', '#34D399', '#FBBF24', 'var(--font']) assert.ok(css.includes(token), token);
   assert.ok(css.includes('padding-bottom: 104px'), 'scroll padding keeps content above the nav');
   assert.ok(!/\.dck-fab\s*\{/.test(css), 'no .dck-fab rule (D01, 2026-12-12 master-spec override)');
 

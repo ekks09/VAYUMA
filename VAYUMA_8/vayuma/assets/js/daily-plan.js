@@ -10,7 +10,44 @@
 
   function status(mod, text) {
     var el = mod && mod.querySelector('[data-plan-status]');
-    if (el) el.textContent = text || '';
+    if (!el) return;
+    el.textContent = text || '';
+    // D24: updates fade after 3s instead of sitting on screen permanently.
+    clearTimeout(el._vyFade);
+    if (text) el._vyFade = setTimeout(function () { el.textContent = ''; }, 3000);
+  }
+
+  // D23: snackbar with Undo (5s). Bottom sits above the dock (spec §10).
+  function undoSnack(text, actionLabel, onUndo, onCommit) {
+    var old = document.querySelector('.snackbar');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var bar = document.createElement('div');
+    bar.className = 'snackbar';
+    bar.setAttribute('role', 'status');
+    var span = document.createElement('span');
+    span.textContent = text;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn--tonal';
+    btn.style.minHeight = '36px';
+    btn.textContent = actionLabel;
+    var done = false;
+    btn.addEventListener('click', function () {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+      onUndo();
+    });
+    var timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+      onCommit();
+    }, 5000);
+    bar.appendChild(span);
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
   }
 
   function post(mod, data) {
@@ -118,14 +155,26 @@
   }
 
   function remove(mod, li) {
+    var itemId = li.getAttribute('data-item');
+    var committed = false;
     li.classList.add('is-leaving');
-    post(mod, { action: 'remove', item_id: li.getAttribute('data-item') })
-      .then(function (j) {
-        if (j.ok) { swap(mod, j.html); return; }
-        li.classList.remove('is-leaving');
-        status(mod, j.error || mod.getAttribute('data-msg-fail'));
-      })
-      .catch(function () { li.classList.remove('is-leaving'); status(mod, mod.getAttribute('data-msg-fail')); });
+    var commit = function () {
+      if (committed) return;
+      committed = true;
+      post(mod, { action: 'remove', item_id: itemId })
+        .then(function (j) {
+          if (j.ok) { swap(mod, j.html); return; }
+          li.classList.remove('is-leaving');
+          status(mod, j.error || mod.getAttribute('data-msg-fail'));
+        })
+        .catch(function () { li.classList.remove('is-leaving'); status(mod, mod.getAttribute('data-msg-fail')); });
+    };
+    undoSnack(
+      mod.getAttribute('data-msg-deleted') || 'Task deleted',
+      mod.getAttribute('data-msg-undo') || 'Undo',
+      function () { if (!committed) li.classList.remove('is-leaving'); },
+      commit
+    );
   }
 
   function refresh(mod, auto) {

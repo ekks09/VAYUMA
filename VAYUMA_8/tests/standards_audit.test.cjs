@@ -23,7 +23,7 @@ const exists = (rel) => fs.existsSync(path.join(root, rel));
 const TOKEN_FINGERPRINTS = {
   // 2026-12-12 master-spec D04 (deliberate token change): --font-sans and
   // --font-mono now alias the single UI family (Inter stack).
-  'assets/css/vayuma-tokens.css': ['b6669ae0c4c97bcc27b017026939f5b547f46ac2182222723cb48b70b089da89', 127],
+  'assets/css/vayuma-tokens.css': ['cfcd41400e55a9cbc9abca5c51d4ce1235b19cbb35b8a25d69b30a389cde0990', 127],
   'assets/css/farmer-dashboard.css': ['302470caf265ffdd57f7ac07a5d2efcf96a90a63828d8d22f83a24397bc186ae', 52],
   'frontend/css/mobile-app.css': ['2a6182cd2f156d73881f4eadc5d3938c9940b2e89d1a54a19d96c4265fdaf586', 6],
   'assets/css/today-hub.css': ['479e30acd29f2a10e80867498324cd4730100db291062e7fe6e9b5e4293803c4', 20],

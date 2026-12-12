@@ -21,5 +21,5 @@
   /* sizing */
   --tap:44px; --tap-lg:48px; --nav-h:64px; --nav-gap:12px; --header-h:56px;
   /* type */
-  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;
+  --font:"Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }

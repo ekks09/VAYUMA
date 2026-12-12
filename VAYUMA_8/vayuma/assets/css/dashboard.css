@@ -9,7 +9,7 @@ html body .va-page-main.fd-bento-page,
 html body .fd-dash { padding-bottom: 104px; }
 
 .dck {
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font, system-ui, sans-serif);
   display: grid;
   gap: 12px;
   margin: 12px 0;

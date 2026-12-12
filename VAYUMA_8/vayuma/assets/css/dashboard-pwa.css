@@ -183,3 +183,19 @@ body[data-no-ai-fab] .dck-fab { display: none !important; }
   font: 600 15px/20px var(--font); text-align: left;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+
+/* ---- D35: tip footer buttons equal width ---- */
+.fd-zone-tip__actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2, 8px); }
+
+/* ---- D36: activity rows date right, never wraps ---- */
+.fd-activity__list li {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center; gap: var(--s2, 8px); min-height: 44px;
+}
+.fd-activity__list time, .fd-activity__row time { white-space: nowrap; }
+
+/* ---- D38: interactive targets on the dashboard stay >= 44px ---- */
+.fd-zone-focus__calendar, .fd-zone-wx__open, .fd-zone-cash__section-link,
+.fd-export-row a, .fd-zone-focus__coming summary, .fd-zone-focus__coming a {
+  min-height: var(--tap, 44px); display: inline-flex; align-items: center;
+}

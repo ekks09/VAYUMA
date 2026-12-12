@@ -1160,7 +1160,7 @@ unset($_SESSION['livestock_flash']);
               <?php endif; ?>
             </div>
             <?php if ($fdZoneOutlook): ?>
-              <div class="fd-zone-wx__outlook" aria-label="<?= $h(vayuma_fd_tr('fd_weather_outlook', $fdLang)) ?>">
+              <div class="fd-zone-wx__outlook forecast" aria-label="<?= $h(vayuma_fd_tr('fd_weather_outlook', $fdLang)) ?>">
                 <?php foreach ($fdZoneOutlook as $fdZoneOutlookDay): ?>
                   <div class="fd-zone-wx__outlook-day<?= !empty($fdZoneOutlookDay['is_today']) ? ' is-today' : '' ?>">
                     <span class="fd-zone-wx__outlook-label"><?= $fdZoneMetricIcon('rain') ?><?= $h($fdZoneOutlookDay['label']) ?><small><?= $h($fdZoneOutlookDay['date']) ?></small></span>
@@ -1275,7 +1275,7 @@ unset($_SESSION['livestock_flash']);
                 ];
             }
             ?>
-            <section class="vy-bento-card fd-zone-crop" id="dash-enterprises" aria-labelledby="fd-zone-crop-title">
+            <section class="vy-bento-card fd-zone-crop" data-crop-card id="dash-enterprises" aria-labelledby="fd-zone-crop-title">
               <header class="vy-card-header">
                 <div>
                   <h2 class="vy-card-title" id="fd-zone-crop-title"><?= $h(vayuma_fd_tr('fd_zone_crop_progress', $fdLang)) ?></h2>
