@@ -173,6 +173,8 @@
     });
     var input = $('[data-entry-type-input]');
     if (input) input.value = entryType;
+    var idInput = $('[data-entry-id]');
+    if (idInput && entryType !== idInput.getAttribute('data-keep')) idInput.value = '';
     var saleOnly = $('[data-entry-sale-only]');
     if (saleOnly) saleOnly.hidden = entryType !== 'sale';
     var save = $('[data-entry-save]');
@@ -269,6 +271,7 @@
         payment_method: fd.get('payment_method') || '',
         note: fd.get('note') || '',
         client_uuid: fd.get('client_uuid') || uuid(),
+        id: parseInt(fd.get('entry_id') || '0', 10) || undefined,
         csrf_token: form.getAttribute('data-csrf') || ''
       };
       if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = saveBtn.getAttribute('data-saving') || 'Saving…'; }
@@ -303,7 +306,7 @@
       };
 
       fetch('api/ledger/entry.php', {
-        method: 'POST', credentials: 'same-origin',
+        method: payload.id ? 'PATCH' : 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       }).then(function (r) { return r.json(); }).then(function (j) {
@@ -330,7 +333,24 @@
     }
   });
 
-  window.VayumaLedger = { refresh: refreshSummary, render: renderAll, summary: function () { return lastSum; } };
+  function openEntry(type, data) {
+    presetType(type || 'expense');
+    var idInput = $('[data-entry-id]');
+    if (idInput) idInput.value = (data && data.id) ? String(data.id) : '';
+    var a = $('[data-entry-amount]'); if (a && data && data.amount) a.value = data.amount;
+    if (data && data.category) {
+      var cat = $('[data-entry-cat-input]');
+      if (cat) cat.value = data.category;
+      $all('[data-cat]').forEach(function (c) { c.classList.toggle('is-on', c.getAttribute('data-cat') === data.category); });
+    }
+    var crop = $('[name="crop_id"]');
+    if (crop && data && data.crop_id) crop.value = String(data.crop_id);
+    var note = $('[name="note"]'); if (note && data && data.note) note.value = data.note;
+    var date = $('[name="occurred_on"]'); if (date && data && data.occurred_on) date.value = data.occurred_on;
+    var sv = $('[data-entry-save]'); if (sv) sv.disabled = false;
+    openSheet('ledger-entry');
+  }
+  window.VayumaLedger = { refresh: refreshSummary, render: renderAll, openEntry: openEntry, summary: function () { return lastSum; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refreshSummary);
   else refreshSummary();
 })();

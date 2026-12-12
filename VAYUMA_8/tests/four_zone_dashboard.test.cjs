@@ -106,8 +106,9 @@ test('Zone 2: finance actions expose record counts, cashflow formula and ledger 
   assert.ok(lang.includes('All-time · %d expense records'), 'ledger period is explicit');
   assert.ok(php.includes("'—'"), 'missing summary displays unavailable rather than zero');
   assert.ok(php.includes('expenses.php?farm='), 'cashflow links to farm-scoped full ledger');
-  assert.ok(ledger.includes("$_GET['crop']"), 'full ledger accepts a crop preselection');
-  assert.ok(ledger.includes("$selectedCropId === (int)$c['id'] ? 'selected' : ''"), 'fallback selects the requested crop');
+  // 2026-12-12 money UI spec override: the ledger page filters by crop_id.
+  assert.ok(ledger.includes("$_GET['crop_id']"), 'full ledger accepts a crop preselection');
+  assert.ok(ledger.includes("$filter['crop_id'] === (int)($crop['crop_id'] ?? 0) ? ' selected' : ''"), 'filter preselects the requested crop');
   assert.ok(summary.includes("'available' => false") && summary.includes("$summary['available'] = true"), 'summary distinguishes a query failure from real zero totals');
   // 2026-12-11 user override: the duplicate secondary cashflow card was
   // removed; the availability guard lives on the consolidated money report.

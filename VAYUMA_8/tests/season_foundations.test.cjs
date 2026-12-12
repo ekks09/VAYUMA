@@ -63,14 +63,14 @@ test('harvest logger guards itself and returns to the crops page', () => {
 });
 
 test('ledger records sales beside expenses', () => {
+  // 2026-12-12 money UI spec override: one entry sheet records both sides,
+  // saved through the idempotent api/ledger/entry.php (soft delete + restore).
   const ex = read('expenses.php');
-  assert.ok(ex.includes('id="saleForm"'));
-  assert.ok(ex.includes("$_POST['sale_action'] === 'add'"));
-  assert.ok(ex.includes("$_POST['sale_action'] === 'delete'"));
-  assert.ok(ex.includes('name="sale_name"') && ex.includes('name="sale_category"') && ex.includes('name="sale_date"'));
-  assert.ok(ex.includes('id="sales"'));
-  assert.equal(count(ex, 'name="notes"'), 2, 'expense + sale notes fields');
-  assert.ok(!ex.includes('name="expense_notes"'), 'orphaned expense notes name');
+  assert.ok(ex.includes('data-entry-open="sale"'), 'sales entry reachable');
+  assert.ok(ex.includes('data-entry-open="expense"'), 'expense entry reachable');
+  assert.ok(ex.includes('api/ledger/entry.php'), 'entries save through the ledger API');
+  assert.ok(ex.includes('vayuma_ledger_entries('), 'list merges sales and expenses');
+  assert.ok(ex.includes('vayuma_ledger_summary('), 'summary counts both sides');
 });
 
 test('cashflow labels say recorded sales in both languages', () => {

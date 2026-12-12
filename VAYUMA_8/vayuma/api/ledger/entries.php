@@ -30,6 +30,20 @@ $filters = [
 ];
 $cursor = (string)($_GET['cursor'] ?? '');
 $limit = (int)($_GET['limit'] ?? 30);
+// CSV export (ledger Export sheet)
+if (($_GET['format'] ?? '') === 'csv') {
+    $all = vayuma_ledger_entries($conn, $userId, $farmId, $filters, null, 5000);
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="ledger-' . date('Y-m-d') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['date', 'type', 'label', 'category', 'amount', 'note']);
+    foreach ($all['items'] as $row) {
+        fputcsv($out, [$row['occurred_on'], $row['type'], $row['label'], $row['category'], number_format(((int)$row['amount_cents']) / 100, 2, '.', ''), (string)$row['note']]);
+    }
+    fclose($out);
+    exit;
+}
+
 $page = vayuma_ledger_entries($conn, $userId, $farmId, $filters, $cursor !== '' ? $cursor : null, $limit);
 $totals = vayuma_ledger_filtered_totals($conn, $userId, $farmId, $filters);
 echo json_encode([

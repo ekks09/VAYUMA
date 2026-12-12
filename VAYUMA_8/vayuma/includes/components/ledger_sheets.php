@@ -95,6 +95,7 @@ if (!function_exists('vayuma_ledger_sheets_html')) {
             . '<button type="button" class="seg-control__btn is-on" data-entry-type="expense" aria-pressed="true">' . $h($tr('fd_money_expense', 'Expense')) . '</button>'
             . '<button type="button" class="seg-control__btn" data-entry-type="sale" aria-pressed="false">' . $h($tr('fd_money_sale', 'Sale')) . '</button></div>'
             . '<input type="hidden" name="type" value="expense" data-entry-type-input>'
+            . '<input type="hidden" name="entry_id" data-entry-id value="">'
             . '<label class="field"><span class="field__label">' . $h($tr('fd_money_farm', 'Farm')) . '</span>'
             . '<select name="farm_id" data-entry-farm>' . $farmOpts . '</select></label>'
             . '<input type="hidden" name="client_uuid" value="" data-entry-uuid>'
