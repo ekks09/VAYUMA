@@ -307,7 +307,7 @@
 
       fetch('api/ledger/entry.php', {
         method: payload.id ? 'PATCH' : 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': payload.client_uuid },
         body: JSON.stringify(payload)
       }).then(function (r) { return r.json(); }).then(function (j) {
         if (j && j.ok) done(j.summary, false);

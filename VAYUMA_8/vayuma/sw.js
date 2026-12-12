@@ -161,6 +161,8 @@ self.addEventListener('fetch', event => {
   // read it live so a versioned manifest refresh lands immediately.
   if (/\/manifest\.json$/.test(url.pathname)) return;
   if (request.mode === 'navigate') {
+    // Privacy pin (2026-12-12): offline navigations return the STATIC offline
+    // document only — never a cached account page (shared-device safety).
     event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match(OFFLINE) || Response.error()));
     return;
   }

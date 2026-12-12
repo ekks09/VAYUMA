@@ -21,6 +21,7 @@ require_once __DIR__ . '/../../lib/ledger.php';
 $userId = (int)$_SESSION['user_id'];
 $farmId = isset($_GET['farm_id']) && (int)$_GET['farm_id'] > 0 ? (int)$_GET['farm_id'] : null;
 $filters = [
+        'payment' => in_array($_GET['payment'] ?? '', ['cash', 'mpesa', 'bank', 'other'], true) ? (string)$_GET['payment'] : '',
     'type' => (string)($_GET['type'] ?? ''),
     'category' => (string)($_GET['category'] ?? ''),
     'crop_id' => (int)($_GET['crop_id'] ?? 0),

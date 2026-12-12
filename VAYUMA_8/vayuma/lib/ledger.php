@@ -403,6 +403,7 @@ if (!function_exists('vayuma_ledger_gauge_markup')) {
             $stateWord, number_format(abs($netC) / 100, 0, '.', ',')
         );
         $title = $lang === 'sw' ? 'Fedha zilizoingia na zilizotoka' : 'Money in and out';
+        $sizeClass = $size !== 132 ? ' gauge--' . (int)$size : '';
         $svg = '<svg viewBox="0 0 140 140" width="' . (int)$size . '" height="' . (int)$size . '" role="img" aria-labelledby="gauge-title gauge-desc" focusable="false">'
             . '<title id="gauge-title">' . $h($title) . '</title>'
             . '<desc id="gauge-desc">' . $h($desc) . '</desc>'
@@ -413,10 +414,10 @@ if (!function_exists('vayuma_ledger_gauge_markup')) {
             . '<span class="gauge__net tabs ' . vayuma_ledger_centre_class($netC) . '" data-net style="color:' . $netColor . '">' . $h($netText) . '</span>'
             . '<span class="gauge__state" data-state>' . $h($stateWord) . '</span></span>';
         if ($asButton) {
-            return '<button type="button" class="gauge gauge--btn" data-money-gauge aria-haspopup="dialog" aria-controls="money-breakdown" aria-describedby="gauge-desc">'
+            return '<button type="button" class="gauge gauge--btn' . $sizeClass . '" data-money-gauge aria-haspopup="dialog" aria-controls="money-breakdown" aria-describedby="gauge-desc">'
                 . $svg . $centre . '</button>';
         }
-        return '<div class="gauge" data-money-gauge-static>' . $svg . $centre . '</div>';
+        return '<div class="gauge' . $sizeClass . '" data-money-gauge-static>' . $svg . $centre . '</div>';
     }
 }
 
