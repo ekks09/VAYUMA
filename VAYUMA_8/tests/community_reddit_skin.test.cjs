@@ -10,9 +10,12 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 
-test('new community skin: design tokens + class contract (spec §3/§13.1)', () => {
+test('new community skin: design tokens + class contract (spec §4/§13.1)', () => {
+  // 2026-12-12 user order: the community must follow the VAYUMA CSS system —
+  // tokens derive from vayuma-tokens.css (brand surfaces/font/radii), the spec
+  // §3 raw hex palette is superseded; spec geometry (52/44/44) is kept.
   const css = read('vayuma/assets/css/community.css');
-  for (const token of ['--bg:#05110B', '--surface:#0B1F17', '--accent:#10B981', '--hdr-h:52px', '--strip-h:44px', '--font:system-ui']) {
+  for (const token of ['--bg:var(--bg-base)', '--surface:var(--bg-surface)', '--accent:var(--accent-emerald)', '--hdr-h:52px', '--strip-h:44px', '--font:var(--font-sans)']) {
     assert.ok(css.includes(token), 'token ' + token);
   }
   for (const cls of ['.cm-header', '.cm-strip', '.cm-pill', '.cm-toolbar', '.cm-card', '.cm-actions', '.cm-vote', '.cm-sheet', '.cm-skeleton', '.cm-fab-hidden']) {

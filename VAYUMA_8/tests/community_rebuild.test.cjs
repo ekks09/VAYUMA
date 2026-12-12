@@ -27,6 +27,18 @@ test('SQL pack: editor-ready and re-runnable (user: "some tables already exist")
   }
 });
 
+test('community UI follows the VAYUMA CSS system (2026-12-12 user order)', () => {
+  const page = read('vayuma/community.php');
+  assert.ok(page.includes('assets/css/vayuma-tokens.css?v=5'), 'vayuma-tokens loaded');
+  assert.ok(page.includes('frontend/css/brand-system.css?v=14'), 'brand-system loaded');
+  const css = read('vayuma/assets/css/community.css');
+  assert.ok(css.includes('--bg:var(--bg-base)'), 'brand base surfaces');
+  assert.ok(css.includes('--font:var(--font-sans)'), 'brand font (Plus Jakarta Sans)');
+  assert.ok(css.includes('--radius-inner') && css.includes('--radius-outer'), 'brand radii');
+  assert.ok(css.includes('--accent-emerald'), 'brand accent');
+  assert.ok(css.includes('--bg-glass'), 'brand glass header');
+});
+
 test('SQL pack: legacy teardown drops children before parents', () => {
   const sql = read('staging/sql/20_community_rebuild_ALL_IN_ONE.sql');
   const dropIdx = (t) => sql.indexOf('DROP TABLE IF EXISTS ' + t);

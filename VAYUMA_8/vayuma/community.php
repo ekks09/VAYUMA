@@ -81,7 +81,9 @@ $boot = [
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05110B">
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
-<link rel="stylesheet" href="assets/css/community.css?v=community-1">
+<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
+<link rel="stylesheet" href="assets/css/community.css?v=community-2">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
