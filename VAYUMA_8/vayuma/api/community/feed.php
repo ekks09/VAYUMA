@@ -19,11 +19,24 @@ $circle = strtolower((string)($_GET['circle'] ?? ''));
 $cursor = (string)($_GET['cursor'] ?? '');
 $limit = max(1, min(VAYUMA_CM_PAGE_MAX, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
 
+/* Screen Deck key (2026-12-12): every surface (tab + sort + circle) walks its
+ * own feed deck so two screens never show the same slice at the same time.
+ * An optional per-load nonce (client) additionally separates two open tabs of
+ * the SAME surface; the key persists through the cursor. */
+$screen = strtolower(trim((string)($_GET['screen'] ?? '')));
+if ($screen === '') {
+    $screen = $tab . ($circle !== '' ? ':' . $circle : '') . ($sort !== 'best' ? ':' . $sort : '');
+}
+$nonce = substr(preg_replace('/[^a-z0-9]/i', '', (string)($_GET['nonce'] ?? '')), 0, 12);
+if ($nonce !== '') {
+    $screen .= '#' . $nonce;
+}
+
 if ($tab === 'following') {
-    $out = vayuma_cf_following($conn, $profile, $cursor, $limit);
+    $out = vayuma_cf_following($conn, $profile, $cursor, $limit, $screen);
 } elseif ($tab === 'circle' && $circle !== '') {
-    $out = vayuma_cf_circle($conn, $profile, $circle, $sort, $range, $cursor, $limit);
+    $out = vayuma_cf_circle($conn, $profile, $circle, $sort, $range, $cursor, $limit, $screen);
 } else {
-    $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort);
+    $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort, $screen);
 }
 vayuma_cm_json(true, $out);

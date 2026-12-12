@@ -1,16 +1,52 @@
 <?php
 /**
  * VAYUMA community content loader (spec §9.10).
- *   php scripts/seed_vc_posts.php --file=storage/seed_ready.jsonl --wave=1 --batch=500 [--dry-run]
+ *   php scripts/seed_vc_posts.php --file=storage/seed_ready.jsonl.gz --wave=1 --batch=500
+ *   php scripts/seed_vc_posts.php --file=storage/seed_ready.jsonl.gz --validate
  * Dev/ops machine only — never on the Render web service. Idempotent via
  * seed_key / content_hash. NEVER sets fake votes, comments or timestamps.
+ * Plain .jsonl and gzip .jsonl.gz inputs are both accepted (2026-12-12).
  */
 if (PHP_SAPI !== 'cli') { fwrite(STDERR, "CLI only\n"); exit(1); }
-$opts = getopt('', ['file:', 'wave::', 'batch::', 'dry-run', 'shuffle-seed::']);
+$opts = getopt('', ['file:', 'wave::', 'batch::', 'dry-run', 'validate', 'shuffle-seed::']);
 $file = (string)($opts['file'] ?? '');
 $batch = max(1, (int)($opts['batch'] ?? 500));
 $dry = isset($opts['dry-run']);
-if ($file === '' || !is_file($file)) { fwrite(STDERR, "--file=storage/seed_ready.jsonl required\n"); exit(1); }
+$validate = isset($opts['validate']);
+if ($file === '' || !is_file($file)) { fwrite(STDERR, "--file=storage/seed_ready.jsonl[.gz] required\n"); exit(1); }
+
+$lines = [];
+if (str_ends_with($file, '.gz')) {
+    $fh = gzopen($file, 'rb');
+    if (!$fh) { fwrite(STDERR, "cannot open {$file}\n"); exit(1); }
+    while (($line = gzgets($fh)) !== false) { $line = trim($line); if ($line !== '') $lines[] = $line; }
+    gzclose($fh);
+} else {
+    $lines = array_values(array_filter(array_map('trim', file($file) ?: [])));
+}
+
+if ($validate) {
+    // Preflight: no database needed. Verifies schema, hash and seed_key
+    // uniqueness so the load run cannot be surprised halfway.
+    $hashes = []; $seedKeys = []; $bad = 0; $tiers = []; $withImg = 0;
+    foreach ($lines as $i => $line) {
+        $p = json_decode($line, true);
+        if (!is_array($p) || empty($p['title']) || empty($p['body']) || empty($p['circle']) || empty($p['flair'])) {
+            fwrite(STDERR, "line " . ($i + 1) . ": missing required fields\n"); $bad++; continue;
+        }
+        $norm = mb_strtolower(preg_replace('/[^a-z0-9\s]/i', '', $p['title'] . ' ' . $p['body']));
+        $hash = sha1($norm);
+        if (isset($hashes[$hash])) { fwrite(STDERR, "line " . ($i + 1) . ": duplicate content_hash\n"); $bad++; continue; }
+        $hashes[$hash] = 1;
+        $sk = (string)($p['seed_key'] ?? '');
+        if ($sk === '' || isset($seedKeys[$sk])) { fwrite(STDERR, "line " . ($i + 1) . ": duplicate/missing seed_key\n"); $bad++; continue; }
+        $seedKeys[$sk] = 1;
+        $t = (string)($p['risk_tier'] ?? 'A'); $tiers[$t] = ($tiers[$t] ?? 0) + 1;
+        if (!empty($p['image_url'])) $withImg++;
+    }
+    echo "validate: lines=" . count($lines) . " bad={$bad} with_image={$withImg} tiers=" . json_encode($tiers) . "\n";
+    exit($bad === 0 ? 0 : 1);
+}
 
 require_once __DIR__ . '/../vayuma/config/db.php';
 $conn->set_charset('utf8mb4');
@@ -20,7 +56,6 @@ $row = $res ? $res->fetch_assoc() : null;
 $vcId = (int)($row['id'] ?? 0);
 if ($vcId < 1) { fwrite(STDERR, "Run migrations/community/002_seed.sql first (official profile missing)\n"); exit(1); }
 
-$lines = array_values(array_filter(array_map('trim', file($file) ?: [])));
 mt_srand((int)($opts['shuffle-seed'] ?? 20261212));
 shuffle($lines);   // globally shuffled insert order (spec §9.10.2)
 

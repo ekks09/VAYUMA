@@ -1,0 +1,650 @@
+{
+ "avocado-01.jpg": {
+  "h": 667,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-avocado-tree-fruit-far-1.jpg",
+  "source_url": "https://www.pexels.com/photo/37113091-avocado-branch",
+  "topic": "avocado",
+  "w": 500
+ },
+ "avocado-02.jpg": {
+  "h": 334,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-avocado-tree-fruit-far-2.jpg",
+  "source_url": "https://www.pexels.com/photo/14023214-avocado-tree",
+  "topic": "avocado",
+  "w": 500
+ },
+ "avocado-03.jpg": {
+  "h": 667,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-avocado-tree-fruit-far-3.jpg",
+  "source_url": "https://www.pexels.com/photo/3687927-avocado-fruits",
+  "topic": "avocado",
+  "w": 500
+ },
+ "avocado-04.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-avocado-tree-fruit-far-5.jpg",
+  "source_url": "https://www.pexels.com/photo/34203032-ripe-avocados",
+  "topic": "avocado",
+  "w": 500
+ },
+ "banana-01.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-banana-plantation-tree-1.jpg",
+  "source_url": "https://www.pexels.com/photo/214158-banana-tree",
+  "topic": "banana",
+  "w": 500
+ },
+ "banana-02.jpg": {
+  "h": 749,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-banana-plantation-tree-2.jpg",
+  "source_url": "https://www.pexels.com/photo/7457038-banana-bunch",
+  "topic": "banana",
+  "w": 500
+ },
+ "banana-03.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-banana-plantation-tree-3.jpg",
+  "source_url": "https://www.pexels.com/photo/13192299-banana-cluster",
+  "topic": "banana",
+  "w": 500
+ },
+ "banana-04.jpg": {
+  "h": 800,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-banana-plantation-tree-4.jpg",
+  "source_url": "https://www.pexels.com/photo/28656798-green-bananas",
+  "topic": "banana",
+  "w": 450
+ },
+ "banana-05.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-banana-plantation-tree-5.jpg",
+  "source_url": "https://www.pexels.com/photo/2168838-banana-ripe",
+  "topic": "banana",
+  "w": 500
+ },
+ "beans-01.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-beans-pods-green-legum-1.jpg",
+  "source_url": "https://www.pexels.com/photo/17949473-green-pods",
+  "topic": "beans",
+  "w": 500
+ },
+ "beans-02.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-beans-pods-green-legum-3.jpg",
+  "source_url": "https://www.pexels.com/photo/6181525-seed-pods",
+  "topic": "beans",
+  "w": 500
+ },
+ "beans-03.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-beans-pods-green-legum-4.jpg",
+  "source_url": "https://www.pexels.com/photo/23531561-bean-pods",
+  "topic": "beans",
+  "w": 500
+ },
+ "beans-04.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-beans-pods-green-legum-5.jpg",
+  "source_url": "https://www.pexels.com/photo/18202177-aponogeton-leaves",
+  "topic": "beans",
+  "w": 500
+ },
+ "bees-01.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-beehive-honey-bees-far-1.jpg",
+  "source_url": "https://www.pexels.com/photo/34063094-honeycomb-bees",
+  "topic": "bees",
+  "w": 500
+ },
+ "bees-02.jpg": {
+  "h": 281,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-beehive-honey-bees-far-2.jpg",
+  "source_url": "https://www.pexels.com/photo/56876-honey-making",
+  "topic": "bees",
+  "w": 500
+ },
+ "bees-03.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-beehive-honey-bees-far-3.jpg",
+  "source_url": "https://www.pexels.com/photo/5336243-hive-swarm",
+  "topic": "bees",
+  "w": 500
+ },
+ "bees-04.jpg": {
+  "h": 800,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-beehive-honey-bees-far-5.jpg",
+  "source_url": "https://www.pexels.com/photo/18231103-hive-frame",
+  "topic": "bees",
+  "w": 450
+ },
+ "coffee-01.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-coffee-cherries-planta-1.jpg",
+  "source_url": "https://www.pexels.com/photo/7125689-coffee-picking",
+  "topic": "coffee",
+  "w": 500
+ },
+ "coffee-02.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-coffee-cherries-planta-2.jpg",
+  "source_url": "https://www.pexels.com/photo/13802102-coffee-harvest",
+  "topic": "coffee",
+  "w": 500
+ },
+ "coffee-03.jpg": {
+  "h": 533,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-coffee-cherries-planta-3.jpg",
+  "source_url": "https://www.pexels.com/photo/7125453-arabica-berries",
+  "topic": "coffee",
+  "w": 800
+ },
+ "coffee-04.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-coffee-cherries-planta-4.jpg",
+  "source_url": "https://www.pexels.com/photo/7125691-coffee-farmer",
+  "topic": "coffee",
+  "w": 500
+ },
+ "coffee-05.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-coffee-cherries-planta-5.jpg",
+  "source_url": "https://www.pexels.com/photo/7125695-coffee-basket",
+  "topic": "coffee",
+  "w": 500
+ },
+ "compost-01.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-compost-soil-hands-ear-1.jpg",
+  "source_url": "https://www.pexels.com/photo/33534747-soil-earthworm",
+  "topic": "compost",
+  "w": 500
+ },
+ "compost-02.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-compost-soil-hands-ear-3.jpg",
+  "source_url": "https://www.pexels.com/photo/33534747-hand-soil",
+  "topic": "compost",
+  "w": 563
+ },
+ "dairy-01.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dairy-cow-cattle-farm--1.jpg",
+  "source_url": "https://www.pexels.com/photo/254178-cow-grazing",
+  "topic": "dairy",
+  "w": 500
+ },
+ "dairy-02.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dairy-cow-cattle-farm--2.jpg",
+  "source_url": "https://www.pexels.com/photo/8637749-dairy-cattle",
+  "topic": "dairy",
+  "w": 500
+ },
+ "dairy-03.jpg": {
+  "h": 667,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dairy-cow-cattle-farm--3.jpg",
+  "source_url": "https://www.pexels.com/photo/31458840-holstein-pasture",
+  "topic": "dairy",
+  "w": 500
+ },
+ "dairy-04.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dairy-cow-cattle-farm--4.jpg",
+  "source_url": "https://www.pexels.com/photo/18624617-cows-pasture",
+  "topic": "dairy",
+  "w": 500
+ },
+ "dairy-05.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dairy-cow-cattle-farm--5.jpg",
+  "source_url": "https://www.pexels.com/photo/8633332-herd-grazing",
+  "topic": "dairy",
+  "w": 500
+ },
+ "fish-01.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-fish-pond-aquaculture--1.jpg",
+  "source_url": "https://www.pexels.com/photo/5806533-fish-ponds",
+  "topic": "fish",
+  "w": 500
+ },
+ "fish-02.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-fish-pond-aquaculture--2.jpg",
+  "source_url": "https://www.pexels.com/photo/4220575-aquaculture-aerial",
+  "topic": "fish",
+  "w": 500
+ },
+ "fish-03.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-fish-pond-aquaculture--3.jpg",
+  "source_url": "https://www.pexels.com/photo/5774415-ponds-top",
+  "topic": "fish",
+  "w": 500
+ },
+ "fish-04.jpg": {
+  "h": 281,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-fish-pond-aquaculture--4.jpg",
+  "source_url": "https://www.pexels.com/photo/19145549-fish-farm-lake",
+  "topic": "fish",
+  "w": 500
+ },
+ "fish-05.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-fish-pond-aquaculture--5.jpg",
+  "source_url": "https://www.pexels.com/photo/9210283-ponds-malaysia",
+  "topic": "fish",
+  "w": 500
+ },
+ "grain-01.jpg": {
+  "h": 667,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dried-maize-cobs-grain-1.jpg",
+  "source_url": "https://www.pexels.com/photo/3739642-dry-corn-cobs",
+  "topic": "grain",
+  "w": 500
+ },
+ "grain-02.jpg": {
+  "h": 375,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dried-maize-cobs-grain-4.jpg",
+  "source_url": "https://www.pexels.com/photo/8080077-dried-corn-wall",
+  "topic": "grain",
+  "w": 500
+ },
+ "grain-03.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dried-maize-cobs-grain-5.jpg",
+  "source_url": "https://www.pexels.com/photo/3739642-corn-pile",
+  "topic": "grain",
+  "w": 563
+ },
+ "irrigation-01.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-drip-irrigation-wateri-2.jpg",
+  "source_url": "https://www.pexels.com/photo/40650630-irrigated-field",
+  "topic": "irrigation",
+  "w": 500
+ },
+ "irrigation-02.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-drip-irrigation-wateri-3.jpg",
+  "source_url": "https://www.pexels.com/photo/40650630-sprinkler-field",
+  "topic": "irrigation",
+  "w": 500
+ },
+ "irrigation-03.jpg": {
+  "h": 375,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-drip-irrigation-wateri-4.jpg",
+  "source_url": "https://www.pexels.com/photo/26903736-irrigation-pivot",
+  "topic": "irrigation",
+  "w": 500
+ },
+ "irrigation-04.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-drip-irrigation-wateri-5.jpg",
+  "source_url": "https://www.pexels.com/photo/17765487-sprinkler-sunset",
+  "topic": "irrigation",
+  "w": 500
+ },
+ "kale-01.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-kale-sukuma-green-vege-1.jpg",
+  "source_url": "https://www.pexels.com/photo/12363206-kale-leaves",
+  "topic": "kale",
+  "w": 500
+ },
+ "kale-02.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-kale-sukuma-green-vege-2.jpg",
+  "source_url": "https://www.pexels.com/photo/12363216-kale-tray",
+  "topic": "kale",
+  "w": 500
+ },
+ "kale-03.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-kale-sukuma-green-vege-3.jpg",
+  "source_url": "https://www.pexels.com/photo/5755904-kale-purple",
+  "topic": "kale",
+  "w": 500
+ },
+ "kale-04.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-kale-sukuma-green-vege-5.jpg",
+  "source_url": "https://www.pexels.com/photo/2280567-green-vegetables",
+  "topic": "kale",
+  "w": 500
+ },
+ "maize-01.jpg": {
+  "h": 667,
+  "license": "Wikimedia Commons",
+  "query_file": "wikimedia-commons-maize-field-farmer-ken-2.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Maize_farming_in_Kenya.jpg",
+  "topic": "maize",
+  "w": 500
+ },
+ "mango-01.jpg": {
+  "h": 375,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-mango-fruit-tree-tropi-1.jpg",
+  "source_url": "https://www.pexels.com/photo/8523870-mango-leaves",
+  "topic": "mango",
+  "w": 500
+ },
+ "mango-02.jpg": {
+  "h": 667,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-mango-fruit-tree-tropi-2.jpg",
+  "source_url": "https://www.pexels.com/photo/16977471-green-mango",
+  "topic": "mango",
+  "w": 500
+ },
+ "mango-03.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-mango-fruit-tree-tropi-3.jpg",
+  "source_url": "https://www.pexels.com/photo/2667738-mangoes-hanging",
+  "topic": "mango",
+  "w": 500
+ },
+ "mango-04.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-mango-fruit-tree-tropi-4.jpg",
+  "source_url": "https://www.pexels.com/photo/29782357-ripe-mangoes",
+  "topic": "mango",
+  "w": 500
+ },
+ "mango-05.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-mango-fruit-tree-tropi-5.jpg",
+  "source_url": "https://www.pexels.com/photo/22212145-mango-branch",
+  "topic": "mango",
+  "w": 500
+ },
+ "market-01.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-vegetable-market-stall-1.jpg",
+  "source_url": "https://www.pexels.com/photo/15279910-pepper-crates",
+  "topic": "market",
+  "w": 500
+ },
+ "market-02.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-vegetable-market-stall-2.jpg",
+  "source_url": "https://www.pexels.com/photo/15279907-market-vegetables",
+  "topic": "market",
+  "w": 500
+ },
+ "market-03.jpg": {
+  "h": 664,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-vegetable-market-stall-3.jpg",
+  "source_url": "https://www.pexels.com/photo/14914417-pepper-display",
+  "topic": "market",
+  "w": 500
+ },
+ "market-04.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-vegetable-market-stall-4.jpg",
+  "source_url": "https://www.pexels.com/photo/32027597-peppers-market",
+  "topic": "market",
+  "w": 500
+ },
+ "market-05.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-vegetable-market-stall-5.jpg",
+  "source_url": "https://www.pexels.com/photo/7267055-red-peppers-box",
+  "topic": "market",
+  "w": 500
+ },
+ "onion-01.jpg": {
+  "h": 750,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-onion-harvest-farm-soi-2.jpg",
+  "source_url": "https://www.pexels.com/photo/13834327-onion-farmer",
+  "topic": "onion",
+  "w": 500
+ },
+ "poultry-01.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-poultry-chickens-farm--1.jpg",
+  "source_url": "https://www.pexels.com/photo/4566557-farm-chickens",
+  "topic": "poultry",
+  "w": 500
+ },
+ "poultry-02.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-poultry-chickens-farm--2.jpg",
+  "source_url": "https://www.pexels.com/photo/4270954-free-range-chicken",
+  "topic": "poultry",
+  "w": 500
+ },
+ "poultry-03.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-poultry-chickens-farm--3.jpg",
+  "source_url": "https://www.pexels.com/photo/28625922-chickens-pen",
+  "topic": "poultry",
+  "w": 500
+ },
+ "poultry-04.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-poultry-chickens-farm--4.jpg",
+  "source_url": "https://www.pexels.com/photo/18474428-hen-fence",
+  "topic": "poultry",
+  "w": 500
+ },
+ "poultry-05.jpg": {
+  "h": 571,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-poultry-chickens-farm--5.jpg",
+  "source_url": "https://www.pexels.com/photo/2446695-brood-hen",
+  "topic": "poultry",
+  "w": 800
+ },
+ "roots-01.jpg": {
+  "h": 450,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-cassava-sweet-potato-t-1.jpg",
+  "source_url": "https://www.pexels.com/photo/9798994-sweet-potato-harvest",
+  "topic": "roots",
+  "w": 800
+ },
+ "roots-02.jpg": {
+  "h": 350,
+  "license": "Vecteezy Free License",
+  "query_file": "pexels-free-photo-cassava-sweet-potato-t-2.jpg",
+  "source_url": "https://vecteezy.com/free-photos/sweet-cassava",
+  "topic": "roots",
+  "w": 622
+ },
+ "roots-03.jpg": {
+  "h": 281,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-cassava-sweet-potato-t-3.jpg",
+  "source_url": "https://www.pexels.com/photo/9798971-sweet-potato-crates",
+  "topic": "roots",
+  "w": 500
+ },
+ "roots-04.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-cassava-sweet-potato-t-4.jpg",
+  "source_url": "https://www.pexels.com/photo/7543155-cassava-roots",
+  "topic": "roots",
+  "w": 500
+ },
+ "roots-05.jpg": {
+  "h": 350,
+  "license": "Vecteezy Free License",
+  "query_file": "pexels-free-photo-cassava-sweet-potato-t-5.jpg",
+  "source_url": "https://www.vecteezy.com/free-photos/cassava-tubers",
+  "topic": "roots",
+  "w": 622
+ },
+ "tea-01.jpg": {
+  "h": 375,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tea-plantation-green-f-1.jpg",
+  "source_url": "https://www.pexels.com/photo/32262523-tea-fields-aerial",
+  "topic": "tea",
+  "w": 500
+ },
+ "tea-02.jpg": {
+  "h": 564,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tea-plantation-green-f-2.jpg",
+  "source_url": "https://www.pexels.com/photo/5663388-tea-plantation",
+  "topic": "tea",
+  "w": 500
+ },
+ "tea-03.jpg": {
+  "h": 259,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tea-plantation-green-f-3.jpg",
+  "source_url": "https://www.pexels.com/photo/5672693-tea-hills",
+  "topic": "tea",
+  "w": 500
+ },
+ "tea-04.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tea-plantation-green-f-4.jpg",
+  "source_url": "https://www.pexels.com/photo/33718279-tea-terraces",
+  "topic": "tea",
+  "w": 500
+ },
+ "tea-05.jpg": {
+  "h": 333,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tea-plantation-green-f-5.jpg",
+  "source_url": "https://www.pexels.com/photo/11669957-tea-road",
+  "topic": "tea",
+  "w": 500
+ },
+ "tomato-01.jpg": {
+  "h": 667,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tomato-harvest-farm-1.jpg",
+  "source_url": "https://www.pexels.com/photo/41507319-freshly-harvested-tomatoes",
+  "topic": "tomato",
+  "w": 500
+ },
+ "tomato-02.jpg": {
+  "h": 667,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tomato-harvest-farm-3.jpg",
+  "source_url": "https://www.pexels.com/photo/33273097-hand-picking-tomatoes",
+  "topic": "tomato",
+  "w": 500
+ },
+ "tomato-03.jpg": {
+  "h": 668,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tomato-harvest-farm-4.jpg",
+  "source_url": "https://www.pexels.com/photo/20801524-cherry-tomatoes",
+  "topic": "tomato",
+  "w": 500
+ },
+ "tomato-04.jpg": {
+  "h": 800,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-tomato-harvest-farm-5.jpg",
+  "source_url": "https://www.pexels.com/photo/32381164-heirloom-tomatoes",
+  "topic": "tomato",
+  "w": 450
+ },
+ "weather-01.jpg": {
+  "h": 450,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dramatic-sky-rain-clou-1.jpg",
+  "source_url": "https://www.pexels.com/photo/15171911-rain-clouds-field",
+  "topic": "weather",
+  "w": 800
+ },
+ "weather-02.jpg": {
+  "h": 375,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dramatic-sky-rain-clou-2.jpg",
+  "source_url": "https://www.pexels.com/photo/38010049-storm-wheat",
+  "topic": "weather",
+  "w": 500
+ },
+ "weather-03.jpg": {
+  "h": 281,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dramatic-sky-rain-clou-3.jpg",
+  "source_url": "https://www.pexels.com/photo/17437555-storm-farmland",
+  "topic": "weather",
+  "w": 500
+ },
+ "weather-04.jpg": {
+  "h": 281,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dramatic-sky-rain-clou-4.jpg",
+  "source_url": "https://www.pexels.com/photo/15211444-storm-cloud",
+  "topic": "weather",
+  "w": 500
+ },
+ "weather-05.jpg": {
+  "h": 375,
+  "license": "Pexels License",
+  "query_file": "pexels-free-photo-dramatic-sky-rain-clou-5.jpg",
+  "source_url": "https://www.pexels.com/photo/37535605-storm-swiss",
+  "topic": "weather",
+  "w": 500
+ }
+}

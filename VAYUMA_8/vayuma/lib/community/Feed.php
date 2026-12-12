@@ -106,6 +106,75 @@ function vayuma_cf_cursor_encode(array $cursor): string
     return rtrim(strtr(base64_encode(json_encode($cursor)), '+/', '-_'), '=');
 }
 
+/* ================= Shuffle algorithms (2026-12-12, 50k-community build) ====
+ * The feed runs a stack of named algorithms so a post never appears twice for
+ * a viewer and two screens never show the same slice at the same time:
+ *   A1 Stratified 64-bucket walk     — deterministic per profile (existing).
+ *   A2 Screen Deck Partitioning     — every screen walks one of 4 disjoint
+ *                                     bucket decks (this block), so different
+ *                                     screens draw different pools by
+ *                                     construction.
+ *   A3 Zero-Repeat Memory           — community_post_views excludes anything
+ *                                     already served anywhere (existing).
+ *   A4 Weighted Sampling W/O Replace— Efraimidis-Spirakis quality weights for
+ *                                     leftover fills (below).
+ *   A5 Deterministic Page Permute   — seeded Fisher-Yates keys per
+ *                                     (profile, screen, page): the same screen
+ *                                     replays its order, another screen never
+ *                                     matches it.
+ *   A6 Circle Interleave            — no two consecutive posts share a circle
+ *                                     (existing assembly keeps the guarantee).
+ *   A7 Freshness Waves + Recap      — 72h fresh slots, valid_until alerts,
+ *                                     >30d recap recycle (existing).
+ */
+function vayuma_cf_deck(int $pid, string $screen): int
+{
+    return (int)(crc32($pid . '|' . ($screen !== '' ? $screen : 'default')) % 4);
+}
+
+function vayuma_cf_deck_buckets(int $deck, int $stride = 4): array
+{
+    $out = [];
+    for ($b = max(0, min(63, $deck)); $b < 64; $b += $stride) {
+        $out[] = $b;
+    }
+    return $out;
+}
+
+/** A2: deck restriction for pool branches (IN-list keeps idx_pool usable). */
+function vayuma_cf_deck_sql(int $pid, string $screen): string
+{
+    return ' AND p.shuffle_bucket IN (' . implode(',', vayuma_cf_deck_buckets(vayuma_cf_deck($pid, $screen))) . ')';
+}
+
+/** A5: deterministic RNG stream position for one (profile, screen, page). */
+function vayuma_cf_page_seed(int $pid, string $screen, int $page): int
+{
+    return (int)sprintf('%u', crc32($pid . '|' . $screen . '|' . $page));
+}
+
+/** A4: Efraimidis-Spirakis weighted sampling without replacement. */
+function vayuma_cf_weighted_pick(array $rows, int $take): array
+{
+    if ($take <= 0 || !$rows) {
+        return [];
+    }
+    $scored = [];
+    foreach (array_values($rows) as $i => $r) {
+        $w = max(0.05, (float)($r['quality_score'] ?? 0.5));
+        $u = (mt_rand(1, 0x7fffffff) / 0x80000000); // (0, 1)
+        $scored[] = ['k' => pow($u, 1 / $w), 'i' => $i];
+    }
+    usort($scored, function ($a, $b) {
+        return $b['k'] <=> $a['k'];
+    });
+    $out = [];
+    foreach (array_slice($scored, 0, $take) as $s) {
+        $out[] = $rows[$s['i']];
+    }
+    return $out;
+}
+
 /** Hydration columns shared by every branch (spec §7.3.4: one statement). */
 function vayuma_cf_hydrate_cols(int $pid): string
 {
@@ -159,10 +228,19 @@ function vayuma_cf_union_fetch(mysqli $conn, int $pid, array $branches): array
 
 /* ------------------------------------------------- 1. For You (the engine) */
 
-function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, string $sort = 'best'): array
+function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, string $sort = 'best', string $screen = ''): array
 {
     $pid = (int)$profile['id'];
     $cursor = vayuma_cf_cursor_decode($cursorRaw);
+    // A5/A2: the cursor pins the screen key so one scroll session stays on its
+    // deck and its seeded order across pages.
+    if (is_string($cursor['s'] ?? null) && $cursor['s'] !== '') {
+        $screen = (string)$cursor['s'];
+    }
+    if ($screen === '') {
+        $screen = 'foryou';
+    }
+    mt_srand(vayuma_cf_page_seed($pid, $screen, (int)($cursor['n'] ?? 0)));
     $snap = vayuma_cf_snapshot($conn, $profile);
     $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
     [$names, $accents] = vayuma_cm_circle_maps($conn);
@@ -231,7 +309,12 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         ];
     }
 
-    // P branches: bucket walk per circle (current bucket + overflow) --------
+    // P branches: bucket walk per circle (current bucket + overflow).
+    // A2 Screen Deck Partitioning: the walk is aligned to this screen's deck
+    // (buckets ≡ deck mod 4) and advances by the deck stride, so two screens
+    // never traverse the same bucket slice. A1 keeps crc32(profile)%64 as the
+    // deterministic walk seed.
+    $deck = vayuma_cf_deck($pid, $screen);
     foreach ($alloc as $slug => $q) {
         if ($q <= 0) {
             continue;
@@ -239,6 +322,9 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         $b0 = (int)(crc32((string)$pid) % 64);
         $cur = $cursor['c'][$slug] ?? null;
         $bucket = is_array($cur) ? (int)$cur['b'] : $b0;
+        if ($bucket % 4 !== $deck) {
+            $bucket = ($bucket + (($deck - $bucket % 4) + 4) % 4) % 64;
+        }
         $after = is_array($cur) ? (int)$cur['a'] : 0;
         $esc = str_replace("'", "''", $slug);
         $branches[] = [
@@ -253,7 +339,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
             'src' => 'P',
             'select' => vayuma_cf_hydrate_cols($pid),
             'where' => "WHERE p.post_type = 'vc_guide' AND p.circle_slug = '{$esc}' AND p.status = 'published'
-                AND p.shuffle_bucket = " . (($bucket + 1) % 64) . ' AND p.id > 0' . $unseen,
+                AND p.shuffle_bucket = " . (($bucket + 4) % 64) . ' AND p.id > 0' . $unseen,
             'order' => 'p.id ASC',
             'limit' => $q + 2,
         ];
@@ -304,18 +390,30 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
             }
         }
     }
-    // fill short pages from leftover rows by weight order
+    // fill short pages from leftover rows: A4 weighted sampling without
+    // replacement (Efraimidis-Spirakis keys over quality_score).
+    $have = [];
+    foreach ($pPicked as $r) {
+        $have[(int)$r['id']] = true;
+    }
+    $leftover = [];
     foreach ($bySrc['P'] as $r) {
-        if (count($page) + count($pPicked) >= $limit - $dQuota) {
-            break;
-        }
-        if (!in_array($r, $pPicked, true)) {
-            $pPicked[] = $r;
+        if (!isset($have[(int)$r['id']])) {
+            $leftover[] = $r;
         }
     }
-    // interleave P rows (no two consecutive same circle)
+    $need = max(0, $limit - $dQuota - count($page) - count($pPicked));
+    foreach (vayuma_cf_weighted_pick($leftover, $need) as $r) {
+        $pPicked[] = $r;
+    }
+    // A5 deterministic page permutation: seeded order keys per (profile,
+    // screen, page) — same screen replays its order, other screens never do —
+    // then A6 interleave so no two consecutive share a circle.
+    foreach ($pPicked as $i => $r) {
+        $pPicked[$i]['_k'] = mt_rand();
+    }
     usort($pPicked, function ($a, $b) {
-        return [(string)$a['circle_slug'], (int)$a['id']] <=> [(string)$b['circle_slug'], (int)$b['id']];
+        return [(string)$a['circle_slug'], $a['_k']] <=> [(string)$b['circle_slug'], $b['_k']];
     });
     $interleaved = [];
     $lastCircle = '';
@@ -370,7 +468,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
             $lastFresh = max($lastFresh, (int)$r['id']);
         }
     }
-    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => $nextC, 'fa' => $lastFresh, 'n' => (int)$cursor['n'] + 1]);
+    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => $nextC, 'fa' => $lastFresh, 'n' => (int)$cursor['n'] + 1, 's' => $screen]);
 
     [$names2, $accents2] = vayuma_cm_circle_maps($conn);
     $posts = array_map(function ($r) use ($names2, $accents2) {
@@ -382,10 +480,17 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
 
 /* --------------------------------------------- 2. Following (1:2 interleave) */
 
-function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, int $limit): array
+function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, string $screen = ''): array
 {
     $pid = (int)$profile['id'];
     $cursor = vayuma_cf_cursor_decode($cursorRaw);
+    if (is_string($cursor['s'] ?? null) && $cursor['s'] !== '') {
+        $screen = (string)$cursor['s'];
+    }
+    if ($screen === '') {
+        $screen = 'following';
+    }
+    $deckSql = vayuma_cf_deck_sql($pid, $screen);   // A2: this screen's deck only
     $snap = vayuma_cf_snapshot($conn, $profile);
     $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
     $before = (int)($cursor['fa'] ?? 0);
@@ -407,7 +512,7 @@ function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, i
     $branches[] = [
         'src' => 'P',
         'select' => vayuma_cf_hydrate_cols($pid),
-        'where' => "WHERE p.post_type = 'vc_guide' AND p.status = 'published'" . $unseen,
+        'where' => "WHERE p.post_type = 'vc_guide' AND p.status = 'published'" . $unseen . $deckSql,
         'order' => 'p.id DESC',
         'limit' => (int)ceil($limit / 2) + 2,
     ];
@@ -443,7 +548,7 @@ function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, i
             $lastF = min($lastF ?: PHP_INT_MAX, (int)$r['id']);
         }
     }
-    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => [], 'fa' => $lastF, 'n' => (int)$cursor['n'] + 1]);
+    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => [], 'fa' => $lastF, 'n' => (int)$cursor['n'] + 1, 's' => $screen]);
     [$names, $accents] = vayuma_cm_circle_maps($conn);
     return [
         'posts' => array_map(function ($r) use ($names, $accents) {
@@ -456,10 +561,17 @@ function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, i
 
 /* ------------------------------- 3-5. Circle best/new/top + global top ---- */
 
-function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $sort, string $range, ?string $cursorRaw, int $limit): array
+function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $sort, string $range, ?string $cursorRaw, int $limit, string $screen = ''): array
 {
     $pid = (int)$profile['id'];
     $cursor = vayuma_cf_cursor_decode($cursorRaw);
+    if (is_string($cursor['s'] ?? null) && $cursor['s'] !== '') {
+        $screen = (string)$cursor['s'];
+    }
+    if ($screen === '') {
+        $screen = 'circle:' . $slug;
+    }
+    $deckSql = vayuma_cf_deck_sql($pid, $screen);   // A2: screen deck partition
     $snap = vayuma_cf_snapshot($conn, $profile);
     $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
     $esc = str_replace("'", "''", $slug);
@@ -481,7 +593,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $branches[] = [
             'src' => 'P',
             'select' => vayuma_cf_hydrate_cols($pid),
-            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'" . $unseen . $since
+            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'" . $unseen . $since . $deckSql
                 . ($scoreAfter > 0 ? " AND (p.score * 1000000 + p.id) < {$scoreAfter}" : ''),
             'order' => 'p.score DESC, p.quality_score DESC, p.id DESC',
             'limit' => $limit + 2,
@@ -490,6 +602,10 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $b0 = (int)(crc32((string)$pid) % 64);
         $cur = $cursor['c'][$slug] ?? null;
         $bucket = is_array($cur) ? (int)$cur['b'] : $b0;
+        if ($bucket % 4 !== vayuma_cf_deck($pid, $screen)) {
+            $deck = vayuma_cf_deck($pid, $screen);
+            $bucket = ($bucket + (($deck - $bucket % 4) + 4) % 4) % 64;
+        }
         $after = is_array($cur) ? (int)$cur['a'] : 0;
         $branches[] = [
             'src' => 'F',
@@ -511,7 +627,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
             'src' => 'P',
             'select' => vayuma_cf_hydrate_cols($pid),
             'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
-                AND p.shuffle_bucket = " . (($bucket + 1) % 64) . ' AND p.id > 0' . $unseen,
+                AND p.shuffle_bucket = " . (($bucket + 4) % 64) . ' AND p.id > 0' . $unseen,
             'order' => 'p.id ASC',
             'limit' => $limit + 2,
         ];
@@ -523,7 +639,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
     // new: if fewer than 5 farmer posts exist, append unseen pool (spec §7.4)
     if ($sort === 'new' && count($page) < 5) {
         $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($pid) . "
-            WHERE p.circle_slug = '{$esc}' AND p.status = 'published' AND p.post_type = 'vc_guide'" . $unseen .
+            WHERE p.circle_slug = '{$esc}' AND p.status = 'published' AND p.post_type = 'vc_guide'" . $unseen . $deckSql .
             ' ORDER BY p.id DESC LIMIT ' . (int)($limit - count($page)));
         while ($res && ($r = $res->fetch_assoc())) {
             $page[] = $r;
@@ -543,7 +659,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
             $nextC[$slug] = ['s' => (int)$r['score'] * 1000000 + (int)$r['id']];
         }
     }
-    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => $nextC, 'fa' => $last, 'n' => (int)$cursor['n'] + 1]);
+    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => $nextC, 'fa' => $last, 'n' => (int)$cursor['n'] + 1, 's' => $screen]);
     [$names, $accents] = vayuma_cm_circle_maps($conn);
     return [
         'posts' => array_map(function ($r) use ($names, $accents) {

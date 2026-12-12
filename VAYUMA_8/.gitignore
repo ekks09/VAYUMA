@@ -27,3 +27,7 @@
 *.generated.txt
 Thumbs.db
 .DS_Store
+
+# Seed corpus working files (payload gz IS committed)
+/storage/seed_ready.jsonl
+/storage/corpus/_raw/
