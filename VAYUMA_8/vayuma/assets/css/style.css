@@ -3031,3 +3031,6 @@ body {
 .login-success { margin: 0 0 1rem; padding: .85rem 1rem; border: 1px solid #b7ddc1; border-radius: .6rem; background: #edf8f0; color: #185b32; line-height: 1.5; }
 /* Claim access sits within the auth card instead of crowding the header. */
 .auth-claim-link { display:inline-flex; align-items:center; min-height:44px; padding:8px 0; font-size:1rem; }
+
+/* 2026-12-12 (user spec): recovery submit is the one-tap green CTA. */
+.login-button.recovery-submit { background: #10B981; color: #052E16; font-weight: 700; }
