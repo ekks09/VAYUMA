@@ -105,7 +105,9 @@ test('Zone 2: finance actions expose record counts, cashflow formula and ledger 
   assert.ok(ledger.includes("$_GET['crop']"), 'full ledger accepts a crop preselection');
   assert.ok(ledger.includes("$selectedCropId === (int)$c['id'] ? 'selected' : ''"), 'fallback selects the requested crop');
   assert.ok(summary.includes("'available' => false") && summary.includes("$summary['available'] = true"), 'summary distinguishes a query failure from real zero totals');
-  assert.ok(pulse.includes("array_key_exists('available', $summary)"), 'secondary cashflow view respects summary availability');
+  // 2026-12-11 user override: the duplicate secondary cashflow card was
+  // removed; the availability guard lives on the consolidated money report.
+  assert.ok(read('lib/farm_season_engine.php').includes("array_key_exists('available', $summary)"), 'secondary cashflow view respects summary availability');
 });
 
 test('direct-access overview removes accordions and duplicate action bars', () => {

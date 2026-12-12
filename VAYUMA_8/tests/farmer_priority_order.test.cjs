@@ -35,7 +35,10 @@ test('quick bar carries the four daily field tasks only', () => {
   const lib = read('lib/farmer_dashboard.php');
   assert.ok(lib.includes('function vayuma_fd_render_quick_bar('));
   assert.doesNotMatch(lib, /function vayuma_fd_render_quick_bento/);
-  const body = lib.slice(lib.indexOf('function vayuma_fd_render_quick_bar('), lib.indexOf('function vayuma_fd_render_cashflow('));
+  // 2026-12-11 user override: the duplicate money components
+  // (render_pulse/render_cashflow) were removed; the slice ends at the
+  // next remaining function.
+  const body = lib.slice(lib.indexOf('function vayuma_fd_render_quick_bar('), lib.indexOf('function vayuma_fd_render_field_verdict('));
   for (const href of ['calendar.php#fc-add-h', 'expenses.php', 'add_produce.php', 'crop_health.php']) assert.ok(body.includes(href), href);
   assert.doesNotMatch(body, /schemes\.php|help_support\.php/);
   assert.ok(body.includes(`data-fd-quick="' . count($actions)`));

@@ -173,6 +173,15 @@ if ($pathCrop !== null) {
 }
 $prompts = vayuma_se_next_actions($path, $summary, date('Y-m-d'));
 $profileLines = vayuma_se_personal_profile($summary, $spend, $path);
+// 2026-12-11: the farmer's OWN experience — their zone, their crops'
+// stages (KALRO calendar), their money style, their name.
+$experience = null;
+try {
+    $experience = vayuma_se_experience($conn, $userId, $farmId, $county, $crops, $fdLang, $_SESSION['full_name'] ?? $_SESSION['name'] ?? null);
+} catch (Throwable $e) {
+    $experience = null;
+}
+$experienceLines = is_array($experience) ? array_merge($experience['lines'], $profileLines) : $profileLines;
 
 // KALRO picker advisory (seeded from ?kalro_crop=).
 $kalroPick = (string)($_GET['kalro_crop'] ?? 'Maize');
@@ -198,10 +207,27 @@ require_once __DIR__ . '/includes/ui_simple.php';
       </header>
 
       <!-- personal strip (farmer-aware profile) -->
-      <?php if ($profileLines): ?>
+      <?php if ($experienceLines): ?>
       <section class="fl-strip" aria-label="<?= $h($fdLang === 'sw' ? 'Muhtasari wako' : 'Your profile') ?>">
-        <?php foreach ($profileLines as $line): ?>
+        <?php foreach ($experienceLines as $line): ?>
           <p class="fl-strip__line"><?= $h($line) ?></p>
+        <?php endforeach; ?>
+      </section>
+      <?php endif; ?>
+
+      <!-- my crops: stage + KALRO window, one card each -->
+      <?php if (!empty($experience['crops'])): ?>
+      <section class="fl-croprow" aria-label="<?= $h($fdLang === 'sw' ? 'Mazao yangu' : 'My crops') ?>">
+        <?php foreach ($experience['crops'] as $card): ?>
+          <article class="fl-cropcard">
+            <h3><?= $h($card['name']) ?><?= $card['variety'] !== '' ? ' <small>' . $h($card['variety']) . '</small>' : '' ?></h3>
+            <?php if ($card['stage'] !== ''): ?>
+              <p class="fl-cropcard__stage"><?= $h($card['stage']) ?><?= isset($card['progress']) ? ' · ' . (int)$card['progress'] . '%' : '' ?></p>
+            <?php endif; ?>
+            <?php if (!empty($card['window']) && ($card['window']['advice'] ?? '') !== ''): ?>
+              <p class="fl-cropcard__window fl-advice--<?= $h((string)$card['window']['status']) ?>"><?= $h((string)$card['window']['advice']) ?></p>
+            <?php endif; ?>
+          </article>
         <?php endforeach; ?>
       </section>
       <?php endif; ?>
@@ -359,6 +385,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <?php if (!empty($spend['anomalies'])): ?>
           <p class="fl-hint"><?= $h($fdLang === 'sw' ? 'Baadhi ya matumizi ni ya kawaida — angalia kwenye orodha.' : 'Some expenses look unusual versus your pattern — review them.') ?></p>
         <?php endif; ?>
+        <a class="fl-prompt" href="farm_analysis.php<?= $farmId > 0 ? '?farm_id=' . $farmId : '' ?>"><?= $h($fdLang === 'sw' ? 'Uchambuzi kamili wa fedha →' : 'Full money analysis →') ?></a>
       </section>
 
       <!-- recent journal -->

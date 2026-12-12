@@ -307,3 +307,282 @@ if (!function_exists('vayuma_se_personal_profile')) {
         return $lines;
     }
 }
+
+/* =====================================================================
+ * 2026-12-11 — Consolidated money intelligence + per-farmer experience.
+ * ===================================================================== */
+
+/**
+ * ONE money report across ALL expenditure sources: the real expense
+ * ledger (farm_expenses) + the smart log journal (farm_log_entries) +
+ * recorded sales. Backed by the data-analysis model: breakdown, monthly
+ * series, trend, forecast, anomalies, per-acre, and decision insights.
+ * Fail-soft: missing tables degrade to zeroed facts, never fatal.
+ */
+function vayuma_se_money_report(mysqli $conn, int $userId, int $farmId = 0, ?float $acres = null, ?string $lang = null): array
+{
+    require_once __DIR__ . '/farm_data_analysis.php';
+    require_once __DIR__ . '/farm_expenses.php';
+
+    $expenseRows = [];   // [date, amount, category, title, source]
+    $incomeRows = [];
+    try {
+        $summary = vayuma_expense_season_summary($conn, $userId, $farmId > 0 ? $farmId : null);
+    } catch (Throwable $e) {
+        $summary = null;
+    }
+    try {
+        $sql = 'SELECT e.expense_date AS d, e.amount AS a, e.expense_category AS c, e.expense_name AS t
+                FROM farm_expenses e
+                WHERE e.user_id = ?' . ($farmId > 0 ? ' AND e.farm_id = ?' : '') . '
+                ORDER BY e.expense_date ASC';
+        $stmt = $conn->prepare($sql);
+        if ($stmt) {
+            if ($farmId > 0) {
+                $stmt->bind_param('ii', $userId, $farmId);
+            } else {
+                $stmt->bind_param('i', $userId);
+            }
+            $stmt->execute();
+            $result = $stmt->get_result();
+            while ($result && ($row = $result->fetch_assoc())) {
+                $expenseRows[] = ['d' => (string)$row['d'], 'a' => (float)$row['a'], 'c' => (string)($row['c'] ?? 'other'), 't' => (string)($row['t'] ?? ''), 'src' => 'ledger'];
+            }
+            $stmt->close();
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA money report ledger skipped.');
+    }
+    try {
+        $sql = 'SELECT happened_on AS d, amount_kes AS a, category AS c, title AS t, entry_type
+                FROM farm_log_entries
+                WHERE user_id = ? AND entry_type IN (\'expense\',\'income\',\'harvest\')' . ($farmId > 0 ? ' AND farm_id = ?' : '') . '
+                ORDER BY happened_on ASC';
+        $stmt = $conn->prepare($sql);
+        if ($stmt) {
+            if ($farmId > 0) {
+                $stmt->bind_param('ii', $userId, $farmId);
+            } else {
+                $stmt->bind_param('i', $userId);
+            }
+            $stmt->execute();
+            $result = $stmt->get_result();
+            while ($result && ($row = $result->fetch_assoc())) {
+                $entry = ['d' => (string)$row['d'], 'a' => (float)($row['a'] ?? 0), 'c' => (string)($row['c'] ?? 'other'), 't' => (string)($row['t'] ?? ''), 'src' => 'journal'];
+                if ((string)$row['entry_type'] === 'income') {
+                    $incomeRows[] = $entry;
+                } elseif ((string)$row['entry_type'] === 'expense') {
+                    // Journal expense only counts when the amount is not
+                    // already mirrored in the ledger (dedupe same-day+amount+title).
+                    $dup = false;
+                    foreach ($expenseRows as $er) {
+                        if ($er['d'] === $entry['d'] && abs($er['a'] - $entry['a']) < 0.01 && $er['t'] === $entry['t']) {
+                            $dup = true;
+                            break;
+                        }
+                    }
+                    if (!$dup) {
+                        $expenseRows[] = $entry;
+                    }
+                } elseif ($entry['a'] > 0) {
+                    $incomeRows[] = $entry; // harvest with a money value counts as income
+                }
+            }
+            $stmt->close();
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA money report journal skipped.');
+    }
+    // The secondary cashflow view respects the ledger's explicit
+    // availability flag (a query failure is not a real zero).
+    $ledgerAvailable = is_array($summary) && array_key_exists('available', $summary) ? (bool)$summary['available'] : is_array($summary);
+    // Recorded sales from the ledger summary (income side).
+    $ledgerIncome = $ledgerAvailable && isset($summary['total_revenue']) ? (float)$summary['total_revenue'] : 0.0;
+    $journalIncome = array_sum(array_column($incomeRows, 'a'));
+    $income = $ledgerIncome + $journalIncome;
+
+    $expense = array_sum(array_column($expenseRows, 'a'));
+    if (is_array($summary) && isset($summary['total_expenses']) && count($expenseRows) === 0) {
+        $expense = (float)$summary['total_expenses'];
+    }
+    $byCategory = [];
+    $byMonth = [];
+    foreach ($expenseRows as $row) {
+        $cat = $row['c'] !== '' ? $row['c'] : 'other';
+        $byCategory[$cat] = ($byCategory[$cat] ?? 0) + $row['a'];
+        $month = substr($row['d'], 0, 7);
+        if (preg_match('/^\d{4}-\d{2}$/', $month)) {
+            $byMonth[$month] = ($byMonth[$month] ?? 0) + $row['a'];
+        }
+    }
+    krsort($byCategory);
+    arsort($byCategory);
+    ksort($byMonth);
+    $monthly = $byMonth;
+    $series = array_values($monthly);
+    $fc = vayuma_da_forecast($series, 1);
+    $anoms = vayuma_da_anomaly_flags($expenseRows ? array_map(static fn($r) => ['date' => $r['d'], 'amount' => $r['a'], 'category' => $r['c']], $expenseRows) : []);
+    $topCategory = $byCategory ? array_key_first($byCategory) : null;
+    $total = $expense > 0 ? $expense : 1.0;
+    $topShare = $topCategory !== null ? round($byCategory[$topCategory] / $total * 100, 1) : 0.0;
+
+    $path = [];
+    $progress = null;
+    $daysToHarvest = null;
+    $cropName = null;
+    try {
+        $stmt = $conn->prepare('SELECT crop_name, planting_date, days_to_maturity FROM farm_crops WHERE user_id = ?' . ($farmId > 0 ? ' AND farm_id = ?' : '') . ' AND (planting_date IS NOT NULL AND planting_date <> "") ORDER BY id ASC LIMIT 1');
+        if ($stmt) {
+            if ($farmId > 0) {
+                $stmt->bind_param('ii', $userId, $farmId);
+            } else {
+                $stmt->bind_param('i', $userId);
+            }
+            $stmt->execute();
+            $result = $stmt->get_result();
+            if ($result && ($row = $result->fetch_assoc())) {
+                $cropName = (string)$row['crop_name'];
+                $path = vayuma_se_season_path((string)$row['planting_date'], (int)$row['days_to_maturity'], date('Y-m-d'));
+                $progress = $path['progress'] ?? null;
+                foreach (($path['milestones'] ?? []) as $milestone) {
+                    if (($milestone['key'] ?? '') === 'harvest' && ($milestone['date'] ?? '') !== '') {
+                        $daysToHarvest = max(0, (int)floor((strtotime($milestone['date']) - time()) / 86400));
+                    }
+                }
+            }
+            $stmt->close();
+        }
+    } catch (Throwable $e) {
+        // season link optional
+    }
+
+    $perAcre = $acres !== null && $acres > 0 ? round($expense / $acres, 2) : null;
+    $insights = vayuma_da_insights([
+        'spend_total' => $expense,
+        'spend_trend' => $fc['slope'],
+        'top_category' => $topCategory,
+        'top_share' => $topShare,
+        'anomalies' => $anoms,
+        'net' => $income - $expense,
+        'income' => $income,
+        'forecast_next' => $fc['forecast'][0] ?? null,
+        'season_progress' => $progress,
+        'per_acre' => $perAcre,
+        'days_to_harvest' => $daysToHarvest,
+        'crop_name' => $cropName,
+    ], $lang);
+
+    return [
+        'income' => $income,
+        'expense' => $expense,
+        'net' => $income - $expense,
+        'by_category' => $byCategory,
+        'monthly' => $monthly,
+        'trend_slope' => $fc['slope'],
+        'forecast_next' => $fc['forecast'][0] ?? null,
+        'r2' => $fc['r2'],
+        'anomalies' => $anoms,
+        'per_acre' => $perAcre,
+        'top_category' => $topCategory,
+        'top_share' => $topShare,
+        'insights' => $insights,
+        'season_progress' => $progress,
+        'days_to_harvest' => $daysToHarvest,
+        'recent' => array_slice(array_merge($expenseRows, $incomeRows), -8),
+    ];
+}
+
+/**
+ * The farmer's own farming experience: one personalized digest built
+ * from THEIR farm (county zone + Kenyan advisory), THEIR crops (KALRO
+ * calendar stages), their money style, and their next best actions.
+ */
+function vayuma_se_experience(mysqli $conn, int $userId, int $farmId, ?string $county, array $crops, ?string $lang = null, ?string $farmerName = null): array
+{
+    require_once __DIR__ . '/farm_data_analysis.php';
+    $sw = $lang === 'sw';
+    $zone = vayuma_se_aez_for_county($county ?? '');
+    $lines = [];
+    $who = $farmerName !== null && trim($farmerName) !== '' ? trim($farmerName) : ($sw ? 'Mkulima' : 'Farmer');
+    $month = (int)date('n');
+    $zoneLabel = [
+        'highland' => $sw ? 'maeneo ya juu' : 'highland',
+        'highland-transitional' => $sw ? 'mpaka wa juu' : 'highland transitional',
+        'semi-arid' => $sw ? 'nusu kame' : 'semi-arid',
+        'midland' => $sw ? 'kati' : 'midland',
+        'coastal' => $sw ? 'pwani' : 'coastal',
+    ][$zone] ?? $zone;
+    $lines[] = $sw
+        ? $who . ', shamba lako liko kwenye eneo la ' . $zoneLabel . ($county !== null && trim($county) !== '' ? ' (' . trim($county) . ')' : '') . '.'
+        : $who . ', your farm sits in the ' . $zoneLabel . ' zone' . ($county !== null && trim($county) !== '' ? ' (' . trim($county) . ')' : '') . '.';
+
+    // Kenyan rains advisory for the current month.
+    $advisory = '';
+    if (in_array($month, [3, 4, 5], true)) {
+        $advisory = $sw ? 'Msimu wa masika: wakati wa kupanda.' : 'Long rains season: prime planting time.';
+    } elseif (in_array($month, [7, 8, 9], true)) {
+        $advisory = $sw ? 'Msimu wa mavuno wa masika.' : 'Long-rains harvest window.';
+    } elseif (in_array($month, [10, 11, 12], true)) {
+        $advisory = $sw ? 'Msimu wa vuli: panda mapema.' : 'Short rains season: plant early in the window.';
+    } else {
+        $advisory = $sw ? 'Msimu kavu: panda mbegu za muda mfupi.' : 'Dry season: favour short-maturity varieties.';
+    }
+    $lines[] = $advisory;
+
+    // Crop stage cards from THEIR crops + the KALRO catalog.
+    $catalog = [];
+    try {
+        foreach (vayuma_se_catalog($conn) as $row) {
+            $catalog[(string)$row['crop_name']][] = $row;
+        }
+    } catch (Throwable $e) {
+        $catalog = [];
+    }
+    $cropCards = [];
+    foreach ($crops as $crop) {
+        $name = (string)($crop['crop_name'] ?? $crop['name'] ?? '');
+        if ($name === '') {
+            continue;
+        }
+        $planted = (string)($crop['planting_date'] ?? $crop['planted_on'] ?? '');
+        $days = 120;
+        foreach ($catalog[$name] ?? [] as $row) {
+            $days = (int)$row['days_to_maturity'];
+            break;
+        }
+        $card = [
+            'name' => $name,
+            'variety' => (string)($crop['variety'] ?? ''),
+            'planted' => $planted,
+            'stage' => '',
+            'window' => null,
+        ];
+        if ($planted !== '') {
+            $path = vayuma_se_season_path($planted, $days, date('Y-m-d'));
+            $card['stage'] = (string)($path['current']['label'] ?? '');
+            $card['progress'] = $path['progress'] ?? 0;
+        }
+        foreach ($catalog[$name] ?? [] as $row) {
+            $card['window'] = vayuma_se_window_fit($row, $zone, date('Y-m-d'));
+            break;
+        }
+        $cropCards[] = $card;
+    }
+
+    // Money style from the consolidated report.
+    $money = vayuma_se_money_report($conn, $userId, $farmId, null, $lang);
+    if (!empty($money['top_category'])) {
+        $lines[] = $sw
+            ? 'Mtindo wako wa matumizi: ' . ucfirst((string)$money['top_category']) . ' ni kikubwa zaidi (' . (float)$money['top_share'] . '% ya matumizi).'
+            : 'Your money style: ' . ucfirst((string)$money['top_category']) . ' dominates your spend (' . (float)$money['top_share'] . '%).';
+    }
+
+    return [
+        'zone' => $zone,
+        'zone_label' => $zoneLabel,
+        'county' => (string)($county ?? ''),
+        'lines' => $lines,
+        'crops' => $cropCards,
+        'money' => $money,
+    ];
+}

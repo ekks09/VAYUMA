@@ -348,6 +348,21 @@ if (!$dbFailed && $farmId > 0) {
     }
 }
 
+/* 2026-12-11: ONE consolidated money intelligence report across ALL
+   expenditure (expense ledger + smart-log journal + recorded sales),
+   powered by the data-analysis model. Feeds the single money card. */
+$fdMoneyReport = null;
+if (!$dbFailed && $farmId > 0) {
+    try {
+        require_once __DIR__ . '/lib/farm_data_analysis.php';
+        require_once __DIR__ . '/lib/farm_season_engine.php';
+        $fdMoneyReport = vayuma_se_money_report($conn, $userId, $farmId, null, $fdLang ?? null);
+    } catch (Throwable $e) {
+        error_log('VAYUMA dashboard money report skipped: ' . get_class($e));
+        $fdMoneyReport = null;
+    }
+}
+
 /* Calendar priorities, unread count & pending recommendations. Every dashboard
    date anchors to Africa/Nairobi (EAT) — never the server zone. */
 require_once __DIR__ . '/lib/agronomy_scheduler.php';
@@ -716,20 +731,6 @@ $fdZoneCashCategories = [
     'irrigation' => 'fd_cash_category_irrigation',
     'other' => 'fd_cash_category_other',
 ];
-$fdZoneExpenseBreakdown = [];
-if ($fdZoneCashAvailable) {
-    foreach ((array)($fdZoneCash['by_category'] ?? []) as $fdZoneCategoryKey => $fdZoneCategoryTotal) {
-        if (!is_numeric($fdZoneCategoryTotal) || (float)$fdZoneCategoryTotal <= 0) continue;
-        $fdZoneExpenseBreakdown[] = [
-            'key' => (string)$fdZoneCategoryKey,
-            'label' => vayuma_fd_tr($fdZoneCashCategories[(string)$fdZoneCategoryKey] ?? 'fd_cash_category_other', $fdLang),
-            'total' => (float)$fdZoneCategoryTotal,
-        ];
-    }
-    usort($fdZoneExpenseBreakdown, static fn(array $a, array $b): int => $b['total'] <=> $a['total']);
-    $fdZoneExpenseBreakdown = array_slice($fdZoneExpenseBreakdown, 0, 4);
-}
-$fdZoneExpenseBreakdownMax = $fdZoneExpenseBreakdown ? (float)$fdZoneExpenseBreakdown[0]['total'] : 0.0;
 $fdZoneMetricIcon = static function (string $name): string {
     $paths = [
         'rain' => '<path d="M12 3.5S6.5 10 6.5 14a5.5 5.5 0 0 0 11 0C17.5 10 12 3.5 12 3.5Z"/>',
@@ -1015,7 +1016,7 @@ unset($_SESSION['livestock_flash']);
                 <h2 id="fd-zone-cash-title"><?= $h(vayuma_fd_tr('fd_cash_title', $fdLang)) ?></h2>
                 <p class="fd-zone-cash__section-sub"><?= $h(vayuma_fd_tr('fd_cash_sub', $fdLang)) ?></p>
               </div>
-              <a class="fd-zone-cash__section-link" href="<?= $h($fdZoneLedgerHref) ?>"><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?><?= $fdZoneArrowIcon ?></a>
+              <a class="fd-zone-cash__section-link" href="farm_analysis.php<?= $farmId > 0 ? '?farm_id=' . (int)$farmId : '' ?>"><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?><?= $fdZoneArrowIcon ?></a>
             </header>
             <article class="fd-zone-cash__cell">
               <div class="fd-zone-cash__heading">
@@ -1036,6 +1037,12 @@ unset($_SESSION['livestock_flash']);
               <p class="fd-zone-cash__value tnum"><?= $h($fdZoneFmt($fdZoneNet)) ?></p>
               <p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_zone_cashflow_formula', $fdLang)) ?></p>
             </article>
+            <?php if (is_array($fdMoneyReport ?? null) && !empty($fdMoneyReport['insights'])): ?>
+            <p class="fd-zone-cash__insight">
+              <?= $fdZoneMoneyIcon('target') ?>
+              <span><?= $h((string)$fdMoneyReport['insights'][0]) ?></span>
+            </p>
+            <?php endif; ?>
           </section>
 
       <?php require __DIR__ . '/includes/dashboard_command.php'; ?>

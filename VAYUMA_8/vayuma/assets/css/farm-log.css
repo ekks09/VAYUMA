@@ -265,3 +265,56 @@
 @media (prefers-reduced-motion: reduce) {
   .fl-path__bar span, .fl-breakdown__bar span { transition: none !important; }
 }
+
+/* my-crops experience row (2026-12-11 personalization) */
+.fl-croprow {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 0 10px;
+  scrollbar-width: none;
+}
+.fl-croprow::-webkit-scrollbar { display: none; }
+.fl-cropcard {
+  flex: 0 0 200px;
+  padding: 10px 12px;
+  border: 1px solid var(--va-border, #DDE7E0);
+  border-radius: 12px;
+  background: #fff;
+}
+.fl-cropcard h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.fl-cropcard h3 small {
+  color: var(--va-muted, #5A6B60);
+  font-weight: 500;
+}
+.fl-cropcard__stage {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1F6B42;
+}
+.fl-cropcard__window {
+  margin: 0;
+  padding: 5px 7px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+/* dashboard single money card insight line */
+.fd-zone-cash__insight {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #B7D8C2;
+  border-radius: 10px;
+  background: #EAF4EC;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #14532d;
+}

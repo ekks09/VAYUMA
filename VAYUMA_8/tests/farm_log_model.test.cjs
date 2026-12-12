@@ -80,3 +80,47 @@ test('dock: flat third + button, no floating elevation, smart actions', () => {
   assert.ok(!brand.includes('.vy-dock__center-fab { position: relative; flex: none; width: 40px; height: 40px; margin-top: -12px'), 'floating elevation removed');
   assert.ok(brand.includes('width: 34px; height: 34px; margin-top: 0'), 'fits the panel dimensions');
 });
+
+test('enhanced analysis model: forecast, economics, correlation, insights', () => {
+  const da = read('lib/farm_data_analysis.php');
+  for (const fn of ['vayuma_da_forecast', 'vayuma_da_compare', 'vayuma_da_rolling_mean',
+    'vayuma_da_cost_per_unit', 'vayuma_da_net_series', 'vayuma_da_correlation', 'vayuma_da_insights']) {
+    assert.ok(da.includes('function ' + fn + '('), fn);
+  }
+  assert.ok(da.includes("'r2'"), 'forecast reports confidence');
+  assert.ok(da.includes('break_even_price'), 'production economics');
+  assert.ok(da.includes('Pearson') || da.includes('pearson'), 'correlation documented');
+});
+
+test('consolidated money report spans every expenditure source', () => {
+  const se = read('lib/farm_season_engine.php');
+  assert.ok(se.includes('function vayuma_se_money_report('), 'money report');
+  assert.ok(se.includes('farm_expenses'), 'reads the real ledger');
+  assert.ok(se.includes('farm_log_entries'), 'reads the smart journal');
+  assert.ok(se.includes('vayuma_da_forecast('), 'trend + forecast');
+  assert.ok(se.includes('vayuma_da_insights('), 'decision insights');
+  assert.ok(se.includes('function vayuma_se_experience('), 'per-farmer experience');
+  assert.ok(se.includes('vayuma_se_window_fit('), 'crop window in experience');
+});
+
+test('dashboard keeps ONE money card that links to the full analysis', () => {
+  const dash = read('farmer_dashboard.php');
+  assert.ok(dash.includes('vayuma_se_money_report('), 'single card backed by the report');
+  assert.ok(dash.includes('farm_analysis.php'), 'links to the full analysis');
+  assert.strictEqual((dash.match(/fd-zone-cash__section-head/g) || []).length, 1, 'one money card');
+  assert.ok(!dash.includes('$fdZoneExpenseBreakdown'), 'duplicate category builder removed');
+  const lib = read('lib/farmer_dashboard.php');
+  assert.ok(!lib.includes('function vayuma_fd_render_pulse('), 'duplicate pulse money card removed');
+  assert.ok(!lib.includes('function vayuma_fd_render_cashflow('), 'duplicate cashflow money card removed');
+});
+
+test('farm analysis page: full money + production reporting', () => {
+  const page = read('farm_analysis.php');
+  assert.ok(page.includes('vayuma_se_money_report('), 'consolidated report');
+  assert.ok(page.includes('by_category'), 'category breakdown');
+  assert.ok(page.includes('forecast'), 'trend + forecast');
+  assert.ok(page.includes('anomalies'), 'watch list');
+  assert.ok(page.includes('fa-insights'), 'decision insights');
+  assert.ok(page.includes('window.print()'), 'print/PDF reporting');
+  assert.ok(page.includes('Per acre') || page.includes('Kwa ekari'), 'per-acre economics');
+});

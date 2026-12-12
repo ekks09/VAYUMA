@@ -104,10 +104,12 @@ test('spec sidebar labels: Tasks & Spray / Cashbook / Local Pulse (EN+SW)', () =
 });
 
 test('pulse Tier 4 actions: List Produce + Record Expense/Sale', () => {
-  const lib = read('lib/farmer_dashboard.php');
-  assert.ok(lib.includes('fd_pulse_list'), 'list key used');
-  assert.ok(lib.includes('fd_pulse_record'), 'record key used');
-  assert.ok(lib.includes('href="add_produce.php"'), 'list href');
+  // 2026-12-11 user override: the duplicate pulse money card was removed;
+  // Tier-4 actions live in the smart dock log sheet (List Produce stays one
+  // tap away; money logging is the Log Money flow).
+  const dock = read('includes/components/floating_nav.php');
+  assert.ok(dock.includes("'List Produce'") && dock.includes('add_produce.php'), 'list action reachable');
+  assert.ok(dock.includes("'Log Money'") && dock.includes('farm_log.php?type=money'), 'record money action reachable');
   const lang = read('includes/lang_dashboard.php');
   assert.ok(lang.includes("'fd_pulse_list' => 'List Produce'"), 'EN list');
   assert.ok(lang.includes("'fd_pulse_record' => 'Rekodi Gharama / Mauzo'"), 'SW record');
