@@ -2,6 +2,8 @@
 -- and inspect the schema and status values first. DDL commits independently.
 -- IF NOT EXISTS does not check or repair a conflicting existing definition.
 -- Payment acceptance remains disabled.
+USE vayuma_db;
+
 ALTER TABLE user_subscriptions MODIFY COLUMN status ENUM('active','trialing','payment_due','expired','free_account','negotiated_plan') NOT NULL DEFAULT 'payment_due';
 ALTER TABLE user_subscriptions ADD COLUMN IF NOT EXISTS has_used_trial TINYINT(1) NOT NULL DEFAULT 0;
 ALTER TABLE user_subscriptions ADD COLUMN IF NOT EXISTS trial_started_at DATETIME NULL;

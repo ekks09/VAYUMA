@@ -6,6 +6,8 @@
 -- so manual application is optional.)
 
 -- farm_crops.variety — seed/breed variety name.
+USE vayuma_db;
+
 SET @i := (SELECT COUNT(*) FROM information_schema.COLUMNS
            WHERE table_schema = DATABASE() AND table_name = 'farm_crops' AND column_name = 'variety');
 SET @s := IF(@i = 0, 'ALTER TABLE farm_crops ADD COLUMN variety VARCHAR(120) NULL', 'SELECT "variety exists"');

@@ -1,4 +1,6 @@
 -- VAYUMA stakeholder profile foundation. Run once in vayuma_db.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS stakeholder_profiles (
  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
  user_id INT NOT NULL,

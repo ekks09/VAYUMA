@@ -426,3 +426,18 @@
 /* ===== Safe-area + async discipline (PWA build rules) ===== */
 html body .vc-composer-foot { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 html body .vc-profile-dialog__body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+/* Composer progressive disclosure + horizontal action bar (2026-12-10 UX
+   audit): quick questions stay one textarea; optional fields fold away and
+   the hub actions share one row instead of stacking. */
+.vc-more { margin: 10px 0 0; border: 1px solid #d9e9dd; border-radius: 12px; padding: 0 12px; }
+.vc-more > summary {
+  cursor: pointer; list-style: none; min-height: 44px; display: flex; align-items: center;
+  font-weight: 700; font-size: .9rem; color: #2c4b39;
+}
+.vc-more > summary::-webkit-details-marker { display: none; }
+.vc-more > summary::after { content: '\203A'; margin-left: auto; transform: rotate(90deg); color: #5b7264; font-size: 1.15rem; }
+.vc-more[open] > summary::after { transform: rotate(-90deg); }
+.vc-more > *:not(summary) { margin-bottom: 10px; }
+.comm-hub-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.comm-hub-actions .va-btn { flex: 1 1 140px; justify-content: center; text-align: center; }

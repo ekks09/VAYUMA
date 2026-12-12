@@ -89,7 +89,7 @@ test('staff location capture never fails silently', () => {
     const s = read(p);
     assert.ok(s.includes('data-gps-note'), p + ' has a visible note slot');
     assert.ok(s.includes('id="farmMapPin"'), p + ' has the map');
-    assert.ok(s.includes('frontend/js/farm-map-pin.js?v=3'), p + ' loads the pin map');
+    assert.ok(s.includes('frontend/js/farm-map-pin.js?v=4'), p + ' loads the pin map');
     assert.ok(s.includes('assets/js/onboarding-location.js?v=2'), p + ' loads the capture script');
   }
 });
@@ -104,17 +104,18 @@ test('farm map pin degrades loudly and triggers real location requests', () => {
   assert.ok(js.includes('Map preview unavailable'), 'CDN-failure fallback message');
   assert.ok(js.includes('Location permission denied'), 'permission message');
   const fe = read('farm_edit.php');
-  assert.ok(fe.includes('frontend/js/farm-map-pin.js?v=3'), 'farm edit loads hardened map');
+  assert.ok(fe.includes('frontend/js/farm-map-pin.js?v=4'), 'farm edit loads hardened map');
 });
 
 test('community feed keeps one topic toolbar and card polish', () => {
   const fc = read('farmer_community.php');
   assert.equal(count(fc, 'class="vc-forums"'), 1, 'exactly one sub-forum toolbar');
   assert.ok(fc.includes('vc-sort-tabs'), 'sort tabs kept');
-  assert.ok(fc.includes('comm_action" value="vote"'), 'voting kept');
+  // 2026-12-10 user override: the vote form renders from lib/community_reddit.php.
+  assert.ok(read('lib/community_reddit.php').includes('comm_action\" value=\"vote\"'), 'voting kept');
   const css = read('assets/css/community-feed.css');
   assert.ok(css.includes('.vc-forums__tab'), 'topic tab styles');
-  assert.ok(css.includes('.vc-feed-grid .comm-post'), 'post card polish');
+  assert.ok(css.includes('.vc-post {'), 'post card polish');
   const store = read('assets/css/community-social.css');
   assert.ok(store.includes('comm-circle__emblem'), 'social store emblems pinned');
 });

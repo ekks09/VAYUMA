@@ -84,7 +84,7 @@
       if (heading) {
         var dateValue = new Date(date + 'T12:00:00');
         var locale = calendarCard.getAttribute('data-calendar-locale') || 'en-KE';
-        var dateLabel = isNaN(dateValue.getTime()) ? date : dateValue.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+        var dateLabel = isNaN(dateValue.getTime()) ? date : dateValue.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
         var countPattern = calendarCard.getAttribute('data-count-pattern') || '%d scheduled';
         heading.textContent = dateLabel + ' · ' + countPattern.replace('%d', String(tasks.length));
       }

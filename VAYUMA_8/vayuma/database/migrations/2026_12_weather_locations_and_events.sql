@@ -15,6 +15,8 @@
 -- weather and the date strip; adding locations or events shows a clear
 -- "needs a database update" message.
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS user_weather_locations (

@@ -12,14 +12,18 @@ const dash = () => read('farmer_dashboard.php');
 const lang = () => read('includes/lang_dashboard.php');
 
 test('order: header -> cash grid -> weather bar -> focus -> crop progress', () => {
+  // 2026-12-12 user override (mobile PWA card order): header -> weather ->
+  // focus -> active crops -> AI & digest deck -> one Cashflow card ->
+  // reference & history at the bottom.
   const php = dash();
   const header = php.indexOf('vy-workspace-bar');
   const wx = php.indexOf('fd-zone-wx');
   const cash = php.indexOf('fd-zone-cash');
   const focus = php.indexOf('fd-zone-focus');
   const crop = php.indexOf('fd-zone-crop');
+  // 2026-12-12 master-spec §7 override: money zone leads the field zones (money -> weather -> today -> crops).
   assert.ok(header !== -1 && cash > header && wx > cash && focus > wx && crop > focus,
-    `zone order header=${header} wx=${wx} cash=${cash} focus=${focus} crop=${crop}`);
+    `zone order header=${header} cash=${cash} wx=${wx} focus=${focus} crop=${crop}`);
 });
 
 test('Weather and farm location use the scoped VAYUMA forest-glass skin', () => {
@@ -96,14 +100,19 @@ test('Zone 2: finance actions expose record counts, cashflow formula and ledger 
   assert.ok(php.includes('fd_zone_expense_records'), 'expense record count');
   assert.ok(php.includes('fd_zone_sale_records'), 'sales record count');
   assert.ok(php.includes('fd_zone_cashflow_formula'), 'cashflow formula');
-  assert.ok(lang.includes("'fd_zone_expenses' => 'Farm Expenses'"), 'totals are not mislabeled as seasonal');
+  // 2026-12-10 user mandate: column label is the compact row's "Expenses"
+  // (still totals, never "seasonal" — the guarded intent of this pin).
+  assert.ok(lang.includes("'fd_zone_expenses' => 'Expenses'"), 'totals are not mislabeled as seasonal');
   assert.ok(lang.includes('All-time · %d expense records'), 'ledger period is explicit');
   assert.ok(php.includes("'—'"), 'missing summary displays unavailable rather than zero');
   assert.ok(php.includes('expenses.php?farm='), 'cashflow links to farm-scoped full ledger');
-  assert.ok(ledger.includes("$_GET['crop']"), 'full ledger accepts a crop preselection');
-  assert.ok(ledger.includes("$selectedCropId === (int)$c['id'] ? 'selected' : ''"), 'fallback selects the requested crop');
+  // 2026-12-12 money UI spec override: the ledger page filters by crop_id.
+  assert.ok(ledger.includes("$_GET['crop_id']"), 'full ledger accepts a crop preselection');
+  assert.ok(ledger.includes("$filter['crop_id'] === (int)($crop['crop_id'] ?? 0) ? ' selected' : ''"), 'filter preselects the requested crop');
   assert.ok(summary.includes("'available' => false") && summary.includes("$summary['available'] = true"), 'summary distinguishes a query failure from real zero totals');
-  assert.ok(pulse.includes("array_key_exists('available', $summary)"), 'secondary cashflow view respects summary availability');
+  // 2026-12-11 user override: the duplicate secondary cashflow card was
+  // removed; the availability guard lives on the consolidated money report.
+  assert.ok(read('lib/farm_season_engine.php').includes("array_key_exists('available', $summary)"), 'secondary cashflow view respects summary availability');
 });
 
 test('direct-access overview removes accordions and duplicate action bars', () => {
@@ -112,15 +121,21 @@ test('direct-access overview removes accordions and duplicate action bars', () =
   assert.doesNotMatch(php, /vayuma_fd_render_quick_bar\(\$farmId/, 'quick bar gone from Overview');
   assert.doesNotMatch(php, /fd-zone-more|fd-zone-schedule|fd-zone-objectives/, 'accordion sections removed');
   assert.ok(php.includes('fd-zone-focus') && php.includes('fd-zone-crop'), 'four primary zones remain');
-  assert.ok(comm.includes('vayuma_fh_render_focus'), 'tailored cards on Community tab');
+  // 2026-12-10 user override: "Selected for your farm" cards were removed
+  // from the Community tab by the Reddit-style feed rebuild.
+  assert.doesNotMatch(comm, /vayuma_fh_render_focus/, 'no tailored cards on Community tab');
   assert.doesNotMatch(php, /fd_fh_focus_title/, 'no tailored strip on Overview');
 });
 
-test('dock centre + opens the 4-action Log sheet', () => {
+test('dock centre + opens the quick-add sheet', () => {
+  // 2026-12-11 user override: the floating/elevated + is now the flat third
+  // dock button and its actions open the smart farm-log flows.
   const dock = read('includes/components/floating_nav.php');
-  for (const act of ['Log Activity', 'Record Expense', 'List Produce', 'Crop Scouting']) {
+  // 2026-12-12 master-spec §8.4 override: quick-add rows.
+  for (const act of ['Log activity', 'Record expense', 'Record sale', 'Add task', 'List Produce']) {
     assert.ok(dock.includes(`'${act}'`), act);
   }
+  assert.ok(dock.includes('farm_log.php?type=money'), 'money logging reachable');
   assert.ok(dock.includes('vy-dock__logsheet'), 'log sheet class');
   assert.ok(dock.includes('m-sheet--panel'), 'sheet panel');
 });

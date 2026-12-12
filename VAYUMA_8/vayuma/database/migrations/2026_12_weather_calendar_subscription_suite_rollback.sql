@@ -6,6 +6,8 @@
 --          those belong to VAYUMA's core commercial billing engine.
 -- =============================================================================
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 DROP TABLE IF EXISTS farm_activity_recommendations;

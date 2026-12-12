@@ -22,6 +22,8 @@
 -- ---------------------------------------------------------------------------
 -- 1. Farmer Experience & Intelligence Preferences
 -- ---------------------------------------------------------------------------
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS farmer_intelligence_profiles (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,

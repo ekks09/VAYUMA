@@ -14,6 +14,8 @@
 -- never overwrites them. Idempotent: safe to re-run.
 -- ============================================================================
 
+USE vayuma_db;
+
 INSERT IGNORE INTO agro_knowledge_records
   (slug, title, category, crop_name, crop_category, growth_stage, agroecological_context,
    content, recommendation, prerequisites, warnings, source_institution, source_document,
@@ -41,7 +43,7 @@ VALUES
  'Conservation agriculture (CA), promoted in Kenya through KALRO and partner programmes, rests on three linked practices: minimum soil disturbance (rip or plant into previous stubble instead of repeated ploughing), permanent organic soil cover (residue mulch or cover crops), and crop rotation with legumes. On smallholder farms CA reduces erosion and runoff, builds organic matter, and buffers crops in dry spells because mulched soil loses far less moisture. Benefits build over several seasons rather than one.',
  'Start with one plot: plant into rip-lines, leave 30%+ residue cover, and rotate cereals with a legume each season.',
  'A ripping tool or planting hoe; agreement with livestock owners if crop residues are normally grazed (plan an alternative fodder source).',
- 'Minimum tillage with poor weed control in the first season can raise weed pressure; plan a weeding round soon after planting.',
+ 'Minimum tillage with poor weed control in the first season can raise weed pressure; plan a weeding round soon.',
  'KALRO', 'KALRO conservation agriculture extension guidance (KALRO-CA programme)',
  'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 
@@ -63,7 +65,7 @@ VALUES
  'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 
 ('weed-management-timing', 'Weed management timing (all crops)', 'practice', NULL, NULL, NULL, 'All Kenyan cultivations',
- 'Weeds compete hardest while crops are young: the first 3-6 weeks after emergence decide most of the yield loss from weeds. Plan at least one clean weeding round in that window (hand-hoe, ox-plough, or herbicide label-cleared for the crop), and a second before canopy closure. Weeding after rain, while soil is moist, pulls roots out completely; weeding dry soil leaves regrowth. Keep field edges and bunds clean — they seed the whole plot.',
+ 'Weeds compete hardest while crops are young: the first 3-6 weeks decide most of the yield loss from weeds. Plan at least one clean weeding round in that window (hand-hoe, ox-plough, or herbicide label-cleared for the crop), and a second before canopy closure. Weeding, while soil is moist, pulls roots out completely; weeding dry soil leaves regrowth. Keep field edges and bunds clean — they seed the whole plot.',
  'Schedule the first weeding within 2-3 weeks of emergence and a second before the crop closes; weed edges with the field.',
  'Labour or equipment planned in advance for the critical window; a sharp hoe or cleared herbicide with its label.',
  'Never spray herbicide in wind or without a shield near young crops; follow the product label exactly.',
@@ -74,7 +76,7 @@ VALUES
  'Safe, effective spraying follows routine: spray in the cool early morning or late evening when winds are calm (below about 15 km/h) and bees are less active; never spray before expected rain; calibrate the knapsack (know litres per plot at walking speed); mix only what you need; wear gloves, mask and long sleeves; keep a buffer strip from water points and homesteads; observe the pre-harvest interval on the label before harvest; and lock chemicals away from children and food. Spray records should note date, product, plot, pest and rate.',
  'Before every spray: check the wind, the rain forecast (use the VAYUMA spray weather check), the label rate, and your protective clothing; record the spray afterwards.',
  'A calibrated sprayer, protective clothing, the product label, and the VAYUMA weather check for the spray window.',
- 'Pesticide poisoning is a real risk: never eat, drink or smoke while spraying; wash thoroughly afterwards; seek medical help immediately if anyone feels dizzy or nauseous after spraying.',
+ 'Pesticide poisoning is a real risk: never eat, drink or smoke while spraying; wash thoroughly afterwards; seek medical help immediately if anyone feels dizzy or nauseous.',
  'KALRO-cited Kenyan extension guidance', 'KALRO/FAO pesticide safety and IPM guidance (extends VAYUMA chemical-safety-general)',
  'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 
@@ -87,7 +89,7 @@ VALUES
  'https://www.kalro.org/', NULL, 'vayuma_authored', 1),
 
 ('postharvest-hygiene', 'Postharvest hygiene and handling (all produce)', 'practice', NULL, NULL, NULL, 'All Kenyan cultivations',
- 'Much of a season''s income is lost after harvest. Universal rules: harvest into clean, dry containers (never onto bare soil), handle produce gently to avoid bruises that rot, sort out damaged items immediately, dry grains and pulses thoroughly before storage (maize to about 13% moisture), and store on pallets or shelves against a dry, ventilated wall — not on the floor. Keep stores clean, inspect them weekly, and rotate old stock out first. For fresh produce, harvest in the cool morning and market the same day where possible.',
+ 'Much of a season''s income is lost. Universal rules: harvest into clean, dry containers (never onto bare soil), handle produce gently to avoid bruises that rot, sort out damaged items immediately, dry grains and pulses thoroughly before storage (maize to about 13% moisture), and store on pallets or shelves against a dry, ventilated wall — not on the floor. Keep stores clean, inspect them weekly, and rotate old stock out first. For fresh produce, harvest in the cool morning and market the same day where possible.',
  'Adopt a clean-container rule and a drying-to-target step for every harvest; inspect stores weekly.',
  'Dry storage space, clean crates or sacks, and a moisture checker or proven drying practice for grain.',
  'Damp grain stored even for a few days can develop aflatoxin, which is a serious health hazard and may be rejected at market.',
@@ -96,7 +98,7 @@ VALUES
 
 ('farm-records-review', 'Farm records and the season review routine', 'practice', NULL, NULL, NULL, 'All Kenyan cultivations',
  'Record-keeping is farm intelligence that compounds: note each operation (date, plot, activity, input, cost), each sale (buyer, quantity, price), and each rainfall or irrigation event. At the end of every season, review three questions with the records: which plot gave the best margin, which input or timing made the difference, and what will I change next season. Simple notebooks work; VAYUMA keeps expenses, sales and activities for you.',
- 'Update your records weekly (activities, inputs, sales) and hold one season-review hour after each harvest.',
+ 'Update your records weekly (activities, inputs, sales) and hold one season-review hour harvest.',
  'A notebook or VAYUMA account; ten honest minutes a week.',
  'Estimating from memory at season end consistently misleads; record at the moment it happens.',
  'VAYUMA', 'VAYUMA farm management guidance',
@@ -112,7 +114,7 @@ VALUES
  'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 
 ('poultry-biosecurity', 'Poultry biosecurity daily routine (Kenya)', 'livestock', NULL, 'livestock', NULL, 'Kenya poultry keepers',
- 'Poultry flocks are protected by daily routine, not by medicine after an outbreak: keep houses clean and dry with litter changed regularly, control visitors and footbaths at the house entrance, isolate any sick or new bird for at least two weeks before joining the flock, vaccinate against Newcastle disease on schedule (the vaccine is cheap and widely available in Kenya), provide clean water and feed off the ground, and dispose of dead birds by deep burial — never in the open. Wash hands and change clothes/shoes after visiting other flocks or markets.',
+ 'Poultry flocks are protected by daily routine, not by medicine outbreak: keep houses clean and dry with litter changed regularly, control visitors and footbaths at the house entrance, isolate any sick or new bird for at least two weeks before joining the flock, vaccinate against Newcastle disease on schedule (the vaccine is cheap and widely available in Kenya), provide clean water and feed off the ground, and dispose of dead birds by deep burial — never in the open. Wash hands and change clothes/shoes other flocks or markets.',
  'Run the daily check (feed, water, droppings, bird behaviour), isolate new or sick birds immediately, and keep the vaccination schedule current.',
  'A separate isolation pen, foot dip or dedicated shoes for the house, and a vaccination calendar.',
  'Newcastle disease can kill a whole flock within days; vaccinate before the risky seasons and never sell or move sick birds.',

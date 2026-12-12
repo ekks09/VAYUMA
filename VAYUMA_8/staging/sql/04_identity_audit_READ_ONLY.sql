@@ -1,5 +1,7 @@
 -- READ-ONLY. Run on the intended database only after verifying DATABASE().
 -- Duplicate groups expose user IDs rather than personal details. Do not commit results.
+USE vayuma_db;
+
 SELECT DATABASE() AS selected_database, VERSION() AS server_version;
 SELECT COUNT(*) AS missing_or_blank_phone FROM users WHERE phone IS NULL OR TRIM(phone) = '';
 SELECT COUNT(*) AS blank_email_to_review FROM users WHERE email IS NOT NULL AND TRIM(email) = '';

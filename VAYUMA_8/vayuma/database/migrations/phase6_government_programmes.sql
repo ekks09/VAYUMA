@@ -1,5 +1,7 @@
 -- VAYUMA Phase 6: Government agricultural programmes and public events
 -- Additive migration. Does not modify existing marketplace/payment/profile tables.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS government_programmes (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   created_by INT NOT NULL,

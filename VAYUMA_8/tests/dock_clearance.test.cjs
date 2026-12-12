@@ -7,7 +7,7 @@ const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '../vayuma');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('dock is icon-only: labels hidden, every slot has aria-label + title', () => {
+test('dock labels visible (D02), every slot has aria-label + title', () => {
   const dock = read('includes/components/floating_nav.php');
   // Primary links, centre action and More summary all carry translated
   // aria-label AND title; visible text spans carry the hide-me class.
@@ -16,14 +16,18 @@ test('dock is icon-only: labels hidden, every slot has aria-label + title', () =
   assert.ok(dock.includes('\'" title="\' . $h($tr(\'dock_more\', \'More\'))'), 'more title');
   assert.strictEqual((dock.match(/class="m-nav__label"/g) || []).length, 3, 'label spans: primary, centre, more');
   const brand = read('frontend/css/brand-system.css');
-  assert.ok(brand.includes('html body .m-nav .m-nav__label { display: none; }'), 'brand hides labels');
+  // 2026-12-12 master-spec D02 override: nav labels are shown (11px), not hidden.
+  assert.ok(brand.includes('html body .m-nav .m-nav__label { display: block;'), 'brand shows nav labels');
   const mob = read('frontend/css/mobile-app.css');
-  assert.ok(mob.includes('.m-nav .m-nav__label { display: none; }'), 'mobile-app fallback hides labels');
+  assert.ok(mob.includes('.m-nav .m-nav__label { display: block;'), 'mobile-app shows nav labels');
   // Dock tap targets stay >= 44px and the active pill survives icon-only.
   assert.ok(brand.includes('html body .m-nav > a.is-active'), 'active pill kept');
   assert.ok(brand.includes('html body .m-nav > .m-sheet.is-active > summary'), 'overflow destination keeps an active indicator');
   assert.ok(dock.includes('$moreCurrent'), 'current overflow route is computed server-side');
-  assert.ok(dock.includes("['Record Expense', 'expenses.php', 'money', 'money']"), 'log sheet actions carry scannable icons');
+  // 2026-12-11 user override: the log sheet now opens the smart farm-log
+  // flows (money logging is a first-class action).
+  // 2026-12-12 master-spec §8.4 override: quick-add rows.
+  assert.ok(dock.includes("['Record expense', 'farm_log.php?type=money', 'money', 'money']"), 'log sheet actions carry scannable icons');
   assert.ok(read('assets/css/farmer-dashboard.css').includes('.m-nav > a, html body .m-nav > .m-sheet > summary { min-height: 48px; }'), '48px targets');
   // More-sheet list labels stay visible (only direct dock slots hide text).
   assert.ok(dock.includes("'<li><a href="), 'more list still renders text links');
@@ -45,11 +49,13 @@ test('home uses a house glyph and the centre action is compact', () => {
   const dock = read('includes/components/floating_nav.php');
   assert.ok(dock.includes("'home' => '<path d=\"m3 10 9-7 9 7\"/>"), 'house SVG shape');
   const brand = read('frontend/css/brand-system.css');
-  assert.ok(brand.includes('.vy-dock__center-fab { position: relative; flex: none; width: 40px; height: 40px; margin-top: -12px;'), 'compact centre action');
+  // 2026-12-11 user override: the floating/elevated + is now a flat third
+  // dock button sized to fit the panel.
+  assert.ok(brand.includes('.vy-dock__center-fab { position: relative; flex: none; width: 34px; height: 34px; margin-top: 0;'), 'flat centre action fits the panel');
   assert.ok(brand.includes('.vy-dock__center-fab .va-icon { width: 20px; height: 20px;'), 'compact centre icon');
   const overview = read('assets/css/farmer-dashboard-redesign.css');
-  assert.ok(overview.includes('vy-dock__center-fab { display: grid; place-items: center; width: 40px; height: 40px;'), 'farmer dock override matches');
-  assert.ok(overview.includes('vy-dock__center-fab { width: 38px; height: 38px; min-height: 38px; }'), 'small-screen action stays compact');
+  assert.ok(overview.includes('vy-dock__center-fab { display: grid; place-items: center; width: 34px; height: 34px;'), 'farmer dock override matches');
+  assert.ok(overview.includes('vy-dock__center-fab { width: 34px; height: 34px; min-height: 34px; }'), 'small-screen action stays compact');
 });
 
 test('page containers reserve the full dock footprint (>=88px + safe area)', () => {
@@ -76,21 +82,22 @@ test('drawers and sheets clear the dock so submit buttons stay reachable', () =>
 
 test('floating shield FAB parks clear of the dock top edge (no collision)', () => {
   const brand = read('frontend/css/brand-system.css');
-  assert.ok(brand.includes('html body:has(.m-nav) .vayuma-ai-fab { bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 12px + var(--safe-bottom));'), 'brand FAB offset');
+  // 2026-12-12 user spec: the AI FAB is flat bottom 84px / right 16px.
+  assert.ok(brand.includes('html body:has(.m-nav) .vayuma-ai-fab { bottom: 84px;'), 'brand FAB offset');
   const chat = read('frontend/css/ai-chat.css');
-  assert.ok(chat.includes('.vayuma-ai-fab { right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); }'), 'ai-chat FAB offset');
+  assert.ok(chat.includes('.vayuma-ai-fab { right: 16px; bottom: 84px; }'), 'chat FAB offset');
   assert.ok(!chat.includes('bottom: calc(env(safe-area-inset-bottom, 0px) + 84px)'), 'old 84px near-touch removed');
   const mob = read('frontend/css/mobile-app.css');
   assert.ok(mob.includes('.m-fab-slot { position: fixed; right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px));'), 'fab-slot offset');
 });
 
 test('asset versions and SW cache bumped so phones fetch the fix', () => {
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v50'"), 'sw v41');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v52'"), 'sw v52');
   const pwa = read('includes/pwa.php');
   assert.ok(pwa.includes('brand-system.css?v=12'), 'brand v12');
   assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');
-  assert.ok(pwa.includes('ai-chat.css?v=16'), 'ai-chat v15');
-  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=17'), 'farmer css v15');
+  assert.ok(pwa.includes('ai-chat.css?v=18'), 'ai-chat v15');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=19'), 'farmer css v15');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard-redesign.css?v=10'), 'overview css v10');
   assert.ok(read('includes/components/floating_nav.php').includes('icons.svg?v=20261203'), 'sprite v20261203');
 });

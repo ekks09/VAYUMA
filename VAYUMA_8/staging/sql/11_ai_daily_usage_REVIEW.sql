@@ -1,5 +1,7 @@
 -- MANUAL REVIEW ONLY. Back up and check users.id type and table absence before applying.
 -- A request counter only: no questions, answers, API keys or farm data are stored.
+USE vayuma_db;
+
 CREATE TABLE ai_daily_usage (
     user_id INT NOT NULL,
     usage_date DATE NOT NULL,

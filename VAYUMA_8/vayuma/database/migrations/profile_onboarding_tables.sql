@@ -1,6 +1,8 @@
 -- Profile tables used by the active stakeholder onboarding forms.
 -- Safe to apply to an existing VAYUMA account database.
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS farmer_profiles (
   id INT NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,

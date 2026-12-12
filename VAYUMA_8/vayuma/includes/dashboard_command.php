@@ -113,26 +113,6 @@ try {
 ?>
 <section class="dck" id="dck-deck" data-dck data-csrf-token="<?= $dckH($dckCsrf) ?>" data-dck-cadence="<?= $dckH($dckCadence) ?>">
 
-  <!-- ============================ 1. Bold active crop selector tiles -->
-  <div class="dck-tiles" role="tablist" aria-label="<?= $dckH($dckTr('Active crops', 'Mazao hai')) ?>">
-    <?php foreach ($dckCrops as $dckCrop): $dckKey = strtolower(trim($dckCrop['name'])); $dckPrice = $dckPrices[$dckKey] ?? null; ?>
-      <button type="button" class="dck-tile<?= ($dckSelectedCrop === $dckCrop['id'] && $dckSelectedCrop > 0) ? ' is-active' : '' ?>" role="tab"
-              data-dck-crop="<?= (int)$dckCrop['id'] ?>" data-dck-crop-name="<?= $dckH($dckCrop['name']) ?>"
-              aria-selected="<?= ($dckSelectedCrop === $dckCrop['id'] && $dckSelectedCrop > 0) ? 'true' : 'false' ?>">
-        <span class="dck-tile__name"><?= $dckH(ucfirst($dckCrop['name'])) ?></span>
-        <span class="dck-tile__meta"><?= $dckCrop['area'] !== null ? $dckH(rtrim(rtrim(number_format($dckCrop['area'], 2, '.', ''), '0'), '.') . ' ' . $dckCrop['unit']) : $dckH(ucfirst($dckCrop['category'])) ?><?= $dckCrop['stage'] !== '' ? ' · ' . $dckH($dckCrop['stage']) : '' ?></span>
-        <span class="dck-tile__price tnum"><?= $dckPrice ? 'KES ' . $dckH((string)$dckPrice['avg_price']) . '/' . $dckH((string)($dckPrice['unit'] ?? 'kg')) . ' ' . vayuma_svg_glyph('trend-up') : $dckH($dckTr('No price yet', 'Bei bado')) ?></span>
-        <span class="dck-tile__row">
-          <span class="dck-pill dck-pill--sell" data-dck-sell="<?= $dckH($dckCrop['name']) ?>"><?= $dckH($dckTr('Sell', 'Uza')) ?></span>
-          <span class="dck-pill dck-pill--play"><?= $dckH($dckTr('Playbook', 'Mwongozo')) ?></span>
-        </span>
-      </button>
-    <?php endforeach; ?>
-    <?php if (!$dckCrops): ?>
-      <p class="dck-empty"><?= $dckH($dckTr('Add a crop on your farm to unlock playbooks and quick logging.', 'Ongeza shamba ili kupata mwongozo na kuingiza kazi haraka.')) ?></p>
-    <?php endif; ?>
-  </div>
-
   <!-- ============================ 2. Quick-Start Playbook drawer -->
   <div class="dck-playbook" data-dck-playbook hidden>
     <div class="dck-playbook__head">
@@ -148,55 +128,6 @@ try {
     <script type="application/json" data-dck-playbooks><?= json_encode(array_map(static fn($dckC) => ['id' => $dckC['id'], 'name' => $dckC['name'], 'steps' => $dckPlaybookFor($dckC['name'], $dckC['category'])], $dckCrops), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
   </div>
 
-  <!-- ============================ 3. Smart Daily Digest -->
-  <section class="dck-card dck-digest" aria-labelledby="dck-digest-title">
-    <div class="dck-card__head">
-      <h2 id="dck-digest-title" class="dck-card__title"><?= $dckH($dckTr('Smart Daily Digest', 'Muhtasari wa Leo')) ?></h2>
-      <div class="dck-cadence" role="group" aria-label="<?= $dckH($dckTr('Notification cadence', 'Ratiba ya arifa')) ?>">
-        <button type="button" class="dck-chip<?= $dckCadence === 'all' ? ' is-on' : '' ?>" data-dck-cadence-set="all" aria-pressed="<?= $dckCadence === 'all' ? 'true' : 'false' ?>"><?= $dckH($dckTr('All Tasks', 'Kazi Zote')) ?></button>
-        <button type="button" class="dck-chip<?= $dckCadence === 'high_only' ? ' is-on' : '' ?>" data-dck-cadence-set="high_only" aria-pressed="<?= $dckCadence === 'high_only' ? 'true' : 'false' ?>"><?= $dckH($dckTr('High-Priority Only', 'Muhimu Pekee')) ?></button>
-      </div>
-    </div>
-    <ul class="dck-digest__list">
-      <?php /* Next-Action Analyzer: deterministic interval rules over recent logs. */ ?>
-      <?php try { require_once __DIR__ . '/agronomy_rules.php'; if (isset($conn, $userId)) { $dckNextActions = vayuma_agro_next_actions($conn, (int)$userId, 1); if (!empty($dckNextActions)) { $dckNa = $dckNextActions[0]; ?>
-      <li><strong><?= $dckH($dckTr('Next best action', 'Hatua inayofuata')) ?>:</strong> <?= $dckH((string)$dckNa['note']) ?> <a class="dck-link" href="calendar.php#fc-add-h"><?= $dckH($dckTr('Schedule it', 'Panga')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></li>
-      <?php } } } catch (Throwable $dckNaErr) { error_log('VAYUMA next-action chip skipped.'); } ?>
-      <li><?= $dckH($dckTr('Weather and spray-window checks run with your farm forecast.', 'Hali ya hewa na dirisha la dawa hukaguliwa na utabiri wa shamba lako.')) ?></li>
-      <li><?= $dckH($dckTr('Pest risk advisories arrive here first, before they hit the feed.', 'Tahadhari za wadudu hufika hapa kwanza.')) ?></li>
-      <li><?= $dckH($dckTr('Local price shifts for your crops are bundled once a day.', 'Mabadiliko ya bei ya mazao yako hukusanywa mara moja kwa siku.')) ?></li>
-    </ul>
-    <a class="dck-link" href="market_connect.php"><?= $dckH($dckTr('View market prices', 'Angalia bei za soko')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
-  </section>
-
-  <!-- ============================ 4. Next high-priority tasks -->
-  <section class="dck-card dck-feed" aria-labelledby="dck-feed-title">
-    <div class="dck-card__head">
-      <h2 id="dck-feed-title" class="dck-card__title"><?= $dckH($dckTr('Next Field Actions', 'Zinazofuata Shambani')) ?></h2>
-      <span class="dck-note" data-dck-feed-note></span>
-    </div>
-    <div data-dck-feed>
-      <?php if (!$dckTasks): ?>
-        <p class="dck-empty"><?= $dckH($dckTr('No tasks in the next two weeks. Log an activity to build your plan.', 'Hakuna kazi wiki mbili zijazo. Andika shughuli kujenga mpango.')) ?></p>
-      <?php endif; ?>
-      <?php foreach ($dckTasks as $dckTask): ?>
-        <article class="dck-task" data-dck-task="<?= (int)$dckTask['id'] ?>" data-dck-priority="<?= $dckH((string)$dckTask['priority']) ?>">
-          <div class="dck-task__top">
-            <h3 class="dck-task__title"><?= $dckH((string)$dckTask['title']) ?></h3>
-            <span class="dck-badge dck-badge--<?= $dckH((string)$dckTask['priority']) ?>"><?= $dckH(ucfirst((string)$dckTask['priority'])) ?></span>
-          </div>
-          <p class="dck-task__due tnum"><?= $dckH($dckTr('Due', 'Mwisho')) ?> <?= $dckH((string)$dckTask['task_date']) ?></p>
-          <?php if (!empty($dckTask['guidance_note'])): ?><p class="dck-task__tip"><?= $dckH((string)$dckTask['guidance_note']) ?></p><?php endif; ?>
-          <div class="dck-task__actions">
-            <button type="button" class="dck-btn dck-btn--ghost" data-dck-remind="<?= (int)$dckTask['id'] ?>" aria-pressed="<?= !empty($dckTask['remind_24h']) ? 'true' : 'false' ?>"><?= $dckH($dckTr('Remind me', 'Nikumbushe')) ?></button>
-            <button type="button" class="dck-btn dck-btn--go" data-dck-done="<?= (int)$dckTask['id'] ?>"><?= $dckH($dckTr('Done', 'Imekamilika')) ?></button>
-          </div>
-        </article>
-      <?php endforeach; ?>
-    </div>
-  </section>
-
-  <!-- ============================ 5. AI pattern suggestion -->
   <?php if ($dckAiSuggestion !== null): ?>
     <section class="dck-card dck-ai" aria-live="polite">
       <div class="dck-ai__mark" aria-hidden="true"><?= vayuma_svg_glyph('ai') ?></div>
@@ -208,20 +139,26 @@ try {
     </section>
   <?php endif; ?>
 
-  <!-- ============================ 6. Season summary export -->
-  <div class="dck-export">
-    <a class="dck-btn dck-btn--ghost" href="season_report.php?format=csv"><?= $dckH($dckTr('My Season Summary (CSV)', 'Muhtasari wa Msimu (CSV)')) ?></a>
-    <a class="dck-btn dck-btn--ghost" href="season_report.php?format=print" target="_blank" rel="noopener"><?= $dckH($dckTr('My Season Summary (PDF)', 'Muhtasari wa Msimu (PDF)')) ?></a>
-    <a class="dck-link" href="crop_calendar.php"><?= $dckH($dckTr('View all farms & fields', 'Angalia mashamba yote')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
-  </div>
+  <!-- ============================ 3. Smart Daily Digest -->
+  <section class="dck-card dck-digest" aria-labelledby="dck-digest-title">
+    <div class="dck-card__head">
+      <h2 id="dck-digest-title" class="dck-card__title"><?= $dckH($dckTr('Smart Daily Digest', 'Muhtasari wa Leo')) ?></h2>
+      <ul class="dck-digest__list">
+      <?php /* Next-Action Analyzer: deterministic interval rules over recent logs. */ ?>
+      <?php try { require_once __DIR__ . '/agronomy_rules.php'; if (isset($conn, $userId)) { $dckNextActions = vayuma_agro_next_actions($conn, (int)$userId, 1); if (!empty($dckNextActions)) { $dckNa = $dckNextActions[0]; ?>
+      <li><strong><?= $dckH($dckTr('Next best action', 'Hatua inayofuata')) ?>:</strong> <?= $dckH((string)$dckNa['note']) ?> <a class="dck-link" href="calendar.php#fc-add-h"><?= $dckH($dckTr('Schedule it', 'Panga')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></li>
+      <?php } } } catch (Throwable $dckNaErr) { error_log('VAYUMA next-action chip skipped.'); } ?>
+    </ul>
+    <a class="dck-link" href="market_connect.php"><?= $dckH($dckTr('View market prices', 'Angalia bei za soko')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
+  </section>
+
+  <!-- ============================ 5. AI pattern suggestion -->
+
 </section>
 
-<!-- ============================ 7. One-Tap Entry FAB + bottom sheet -->
-<button type="button" class="dck-fab" data-dck-open-modal aria-label="<?= $dckH($dckTr('Log activity', 'Andika shughuli')) ?>">
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-</button>
+<!-- =+ 7. Quick-entry sheet (D01: the FAB is gone; the dock + opens quick-add) -->
 
-<div class="dck-modal" data-dck-modal hidden>
+<div class="dck-modal" data-dck-modal data-dck-open-modal hidden>
   <div class="dck-modal__scrim" data-dck-close-modal></div>
   <form class="dck-sheet" data-dck-quick-form enctype="multipart/form-data">
     <div class="dck-sheet__grab" aria-hidden="true"></div>

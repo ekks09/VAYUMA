@@ -11,6 +11,8 @@
 
 -- 1) farms: setup state + last-known GPS snapshot (source of truth stays
 --    farm_locations; these columns are the fast "is setup done?" checks).
+USE vayuma_db;
+
 ALTER TABLE farms ADD COLUMN IF NOT EXISTS setup_status VARCHAR(20) NOT NULL DEFAULT 'incomplete';
 ALTER TABLE farms ADD COLUMN IF NOT EXISTS gps_lat DECIMAL(10,7) NULL;
 ALTER TABLE farms ADD COLUMN IF NOT EXISTS gps_lng DECIMAL(10,7) NULL;

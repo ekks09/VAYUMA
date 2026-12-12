@@ -34,207 +34,37 @@ $arrowSvg = '<svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fi
 
 // Handle POST: add expense
 $flash = '';
-$flashType = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['expense_action']) && $_POST['expense_action'] === 'add') {
-    if (!vayuma_csrf_valid()) {
-        $_SESSION['expense_error'] = $sw ? 'Kipindi chako kimeisha.' : 'Your session expired.';
-        header('Location: expenses.php');
-        exit;
-    }
-    $out = vayuma_expense_save($conn, $userId, [
-        'farm_id' => (int)($_POST['farm_id'] ?? 0),
-        'expense_name' => trim((string)($_POST['expense_name'] ?? '')),
-        'expense_category' => (string)($_POST['expense_category'] ?? 'other'),
-        'amount' => $_POST['amount'] ?? null,
-        'currency' => (string)($_POST['currency'] ?? 'KES'),
-        'expense_date' => (string)($_POST['expense_date'] ?? ''),
-        'notes' => trim((string)($_POST['notes'] ?? '')),
-        'crop_id' => $_POST['crop_id'] ?? null,
-        'plot_id' => $_POST['plot_id'] ?? null,
-    ]);
-    $expAddReturn = (string)($_POST['return_to'] ?? '');
-    $expAddBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $expAddReturn) ? $expAddReturn : null;
-    if ($out['ok']) {
-        $_SESSION[$expAddBack ? 'drawer_flash' : 'expense_success'] = $sw ? 'Gharama imehifadhiwa.' : 'Expense saved.';
-    } else {
-        $_SESSION[$expAddBack ? 'drawer_error' : 'expense_error'] = $out['error'];
-    }
-    if ($expAddBack) {
-        header('Location: ' . $expAddBack);
-        exit;
-    }
-    $redirectFarm = (int)($_POST['farm_id'] ?? 0);
-    header('Location: expenses.php' . ($redirectFarm > 0 ? '?farm=' . $redirectFarm : ''));
-    exit;
-}
 
-// Handle POST: delete expense
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['expense_action']) && $_POST['expense_action'] === 'delete') {
-    if (!vayuma_csrf_valid()) {
-        $_SESSION['expense_error'] = $sw ? 'Kipindi chako kimeisha.' : 'Your session expired.';
-        header('Location: expenses.php');
-        exit;
-    }
-    $expenseId = (int)($_POST['expense_id'] ?? 0);
-    $refFarm = (int)($_POST['ref_farm_id'] ?? 0);
-    $expDelReturn = (string)($_POST['return_to'] ?? '');
-    $expDelBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $expDelReturn) ? $expDelReturn : null;
-    if ($expenseId > 0 && vayuma_expense_delete($conn, $expenseId, $userId)) {
-        $_SESSION[$expDelBack ? 'drawer_flash' : 'expense_success'] = $sw ? 'Gharama imeyondolewa.' : 'Expense deleted.';
-    } else {
-        $_SESSION[$expDelBack ? 'drawer_error' : 'expense_error'] = $sw ? 'Hawezi kondoolea gharama.' : 'Could not delete expense.';
-    }
-    if ($expDelBack) {
-        header('Location: ' . $expDelBack);
-        exit;
-    }
-    header('Location: expenses.php' . ($refFarm > 0 ? '?farm=' . $refFarm : ''));
-    exit;
-}
+require_once __DIR__ . '/includes/svg_glyphs.php';
+require_once __DIR__ . '/lib/ledger.php';
+require_once __DIR__ . '/includes/components/ledger_sheets.php';
 
-// Handle POST: add sale
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sale_action']) && $_POST['sale_action'] === 'add') {
-    if (!vayuma_csrf_valid()) {
-        $_SESSION['expense_error'] = $sw ? 'Kipindi chako kimeisha.' : 'Your session expired.';
-        header('Location: expenses.php');
-        exit;
-    }
-    $out = vayuma_sale_save($conn, $userId, [
-        'farm_id' => (int)($_POST['farm_id'] ?? 0),
-        'sale_name' => trim((string)($_POST['sale_name'] ?? '')),
-        'sale_category' => (string)($_POST['sale_category'] ?? 'produce'),
-        'amount' => $_POST['amount'] ?? null,
-        'currency' => 'KES',
-        'quantity' => $_POST['quantity'] ?? null,
-        'quantity_unit' => (string)($_POST['quantity_unit'] ?? ''),
-        'sale_date' => (string)($_POST['sale_date'] ?? ''),
-        'notes' => trim((string)($_POST['notes'] ?? '')),
-        'crop_id' => $_POST['crop_id'] ?? null,
-        'plot_id' => $_POST['plot_id'] ?? null,
-    ]);
-    $saleAddReturn = (string)($_POST['return_to'] ?? '');
-    $saleAddBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $saleAddReturn) ? $saleAddReturn : null;
-    if ($out['ok']) {
-        $_SESSION[$saleAddBack ? 'drawer_flash' : 'expense_success'] = $sw ? 'Mauzo yamehifadhiwa.' : 'Sale saved.';
-    } else {
-        $_SESSION[$saleAddBack ? 'drawer_error' : 'expense_error'] = $out['error'];
-    }
-    if ($saleAddBack) {
-        header('Location: ' . $saleAddBack);
-        exit;
-    }
-    $redirectFarm = (int)($_POST['farm_id'] ?? 0);
-    header('Location: expenses.php' . ($redirectFarm > 0 ? '?farm=' . $redirectFarm : '') . '#sales');
-    exit;
-}
+$tr = static fn(string $en, string $sw): string => $sw ? $sw : $en;
+$isSW = $sw;
 
-// Handle POST: delete sale
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sale_action']) && $_POST['sale_action'] === 'delete') {
-    if (!vayuma_csrf_valid()) {
-        $_SESSION['expense_error'] = $sw ? 'Kipindi chako kimeisha.' : 'Your session expired.';
-        header('Location: expenses.php');
-        exit;
-    }
-    $saleId = (int)($_POST['sale_id'] ?? 0);
-    $refFarm = (int)($_POST['ref_farm_id'] ?? 0);
-    $saleDelReturn = (string)($_POST['return_to'] ?? '');
-    $saleDelBack = preg_match('/^[a-zA-Z0-9._-]+\.php$/', $saleDelReturn) ? $saleDelReturn : null;
-    if ($saleId > 0 && vayuma_sale_delete($conn, $saleId, $userId)) {
-        $_SESSION[$saleDelBack ? 'drawer_flash' : 'expense_success'] = $sw ? 'Mauzo yameondolewa.' : 'Sale deleted.';
-    } else {
-        $_SESSION[$saleDelBack ? 'drawer_error' : 'expense_error'] = $sw ? 'Haikuweza kufuta mauzo.' : 'Could not delete sale.';
-    }
-    if ($saleDelBack) {
-        header('Location: ' . $saleDelBack);
-        exit;
-    }
-    header('Location: expenses.php' . ($refFarm > 0 ? '?farm=' . $refFarm : '') . '#sales');
-    exit;
+/* ---- ledger VM (2026-12-12 money UI spec §6) ---- */
+$farmId = (int)($_GET['farm'] ?? $_SESSION['fw_farm_id'] ?? 0);
+if ($farmId > 0) {
+    $ownedFarms = array_values(array_filter($farms, static fn($f): bool => (int)($f['farm_id'] ?? 0) === $farmId));
+    if (!$ownedFarms) $farmId = 0;
 }
-
-$flashMsg = (string)($_SESSION['expense_success'] ?? '');
-$flashType = 'success';
-if ((string)($_SESSION['expense_error'] ?? '') !== '') {
-    $flashMsg = (string)$_SESSION['expense_error'];
-    $flashType = 'error';
-}
-unset($_SESSION['expense_success'], $_SESSION['expense_error']);
-
-// Load farms + selected farm's expenses + crops + plots
-$farms = [];
-try {
-    $stmt = $conn->prepare('SELECT id, farm_name FROM farms WHERE user_id=? AND status="active" ORDER BY updated_at DESC LIMIT 20');
-    if ($stmt) {
-        $stmt->bind_param('i', $userId);
-        $stmt->execute();
-        $res = $stmt->get_result();
-        while ($row = $res->fetch_assoc()) $farms[] = $row;
-        $stmt->close();
-    }
-} catch (Throwable $e) {
-    error_log('VAYUMA expense farm list unavailable: ' . $e->getMessage());
-}
-
-$selectedFarmId = (int)($_GET['farm'] ?? 0);
-if ($selectedFarmId < 1 && count($farms) > 0) $selectedFarmId = (int)$farms[0]['id'];
-
-$expenses = vayuma_expense_list($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
-$sales = vayuma_sale_list($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
-$summary = vayuma_expense_season_summary($conn, $userId, $selectedFarmId > 0 ? $selectedFarmId : null);
-$summaryAvailable = !array_key_exists('available', $summary) || !empty($summary['available']);
-$farm = null;
-$crops = [];
-$plots = [];
-if ($selectedFarmId > 0) {
-    try {
-        $stmt = $conn->prepare('SELECT id, farm_name FROM farms WHERE id=? AND user_id=? AND status="active" LIMIT 1');
-        if ($stmt) {
-            $stmt->bind_param('ii', $selectedFarmId, $userId);
-            $stmt->execute();
-            $farm = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-        }
-    } catch (Throwable $e) { error_log('VAYUMA expense farm load unavailable: ' . $e->getMessage()); }
-    if ($farm) {
-        try {
-            $stmt = $conn->prepare('SELECT id, crop_name FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC');
-            if ($stmt) {
-                $stmt->bind_param('i', $selectedFarmId);
-                $stmt->execute();
-                $res = $stmt->get_result();
-                while ($row = $res->fetch_assoc()) $crops[] = $row;
-                $stmt->close();
-            }
-        } catch (Throwable $e) { error_log('VAYUMA expense crop list unavailable: ' . $e->getMessage()); }
-        try {
-            $plots = vayuma_plot_list($conn, $selectedFarmId, $userId);
-        } catch (Throwable $e) { error_log('VAYUMA expense plot list unavailable: ' . $e->getMessage()); }
-    }
-}
-$requestedCropId = (int)($_GET['crop'] ?? 0);
-$selectedCropId = 0;
-foreach ($crops as $cropOption) {
-    if ((int)($cropOption['id'] ?? 0) === $requestedCropId) {
-        $selectedCropId = $requestedCropId;
-        break;
-    }
-}
-
-$categoryLabels = [
-    'seed' => $sw ? 'Mbegu' : 'Seed',
-    'fertilizer' => $sw ? 'Mbolea' : 'Fertiliser',
-    'pesticide' => $sw ? 'Dawa za shambamba' : 'Pesticide',
-    'labor' => $sw ? 'Uajiri' : 'Labour',
-    'fuel' => $sw ? 'Maafo' : 'Fuel',
-    'equipment' => $sw ? 'Vifaa' : 'Equipment',
-    'irrigation' => $sw ? 'Mchangaji' : 'Irrigation',
-    'other' => $sw ? 'Nyingine' : 'Other',
+$period = in_array($_GET['period'] ?? '', ['season', 'month', 'all'], true) ? (string)$_GET['period'] : 'season';
+$filter = [
+    'type' => in_array($_GET['type'] ?? '', ['sale', 'expense'], true) ? (string)$_GET['type'] : null,
+    'category' => trim((string)($_GET['category'] ?? '')),
+    'crop_id' => (int)($_GET['crop_id'] ?? 0),
+    'q' => trim((string)($_GET['q'] ?? '')),
+    'from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['from'] ?? '')) ? (string)$_GET['from'] : '',
+    'to' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['to'] ?? '')) ? (string)$_GET['to'] : '',
+    'payment' => in_array($_GET['payment'] ?? '', ['cash', 'mpesa', 'bank', 'other'], true) ? (string)$_GET['payment'] : '',
 ];
-$saleCategoryLabels = [
-    'produce' => t('sale_category_produce'),
-    'livestock' => t('sale_category_livestock'),
-    'other' => t('sale_category_other'),
-];
+$sum = vayuma_ledger_summary($conn, $userId, $farmId, $period === 'all' ? 'all' : ($period === 'month' ? 'month' : 'season'));
+$entriesRes = vayuma_ledger_entries($conn, $userId, $farmId, $filter, (string)($_GET['cursor'] ?? '') ?: null, 30);
+$filteredTotals = vayuma_ledger_filtered_totals($conn, $userId, $farmId, $filter);
+$csrfToken = (string)($_SESSION['vayuma_csrf_token'] ?? '');
+
+$expenseCategoryLabels = ['seed' => $isSW ? 'Mbegu' : 'Seeds', 'fertilizer' => $isSW ? 'Mbolea' : 'Fertiliser', 'labor' => $isSW ? 'Kazi' : 'Labour', 'pesticide' => $isSW ? 'Dawa' : 'Chemicals', 'fuel' => $isSW ? 'Mafuta' : 'Fuel', 'equipment' => $isSW ? 'Vifaa' : 'Equipment', 'irrigation' => $isSW ? 'Umwagiliaji' : 'Irrigation', 'transport' => $isSW ? 'Usafiri' : 'Transport', 'veterinary' => $isSW ? 'Ufugaji' : 'Veterinary', 'other' => $isSW ? 'Nyingine' : 'Other'];
+$saleCategoryLabels = ['produce' => t('sale_category_produce'), 'livestock' => t('sale_category_livestock'), 'other' => t('sale_category_other')];
 $seasonUnits = vayuma_season_units();
 
 ?>
@@ -243,299 +73,261 @@ $seasonUnits = vayuma_season_units();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-    <title><?= $h(t('expense_title', 'Expense Tracker')) ?> | VAYUMA TRIX</title>
+    <title><?= $h($tr('Ledger', 'Leja')) ?> | VAYUMA TRIX</title>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
+    <link rel="stylesheet" href="assets/css/ledger.css?v=1">
 </head>
 <body class="va-page">
     <div class="ch-page">
-        <header class="ch-header">
-            <a class="ch-brand" href="farmer_dashboard.php">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
-                <span>VAYUMA TRIX</span>
-            </a>
-            <a class="ch-exit" href="farmer_dashboard.php"><?= $h(t('dashboard', 'Dashboard')) ?> <?= $arrowSvg ?></a>
+    <div class="ledger-page">
+        <header class="ch-header" style="min-height:56px;">
+            <a class="ch-back" href="farm_dashboard.php<?= $farmId > 0 ? '?farm=' . $farmId : '' ?>" aria-label="<?= $h($tr('Back', 'Rudi')) ?>">&larr;</a>
+            <h1 style="font-size:20px;margin:0;"><?= $h($tr('Ledger', 'Leja')) ?></h1>
+            <button type="button" class="btn btn--tonal" data-sheet-open="ledger-export" style="margin-left:auto;min-height:44px;"><?= $h($tr('Export', 'Hamisha')) ?></button>
         </header>
 
-        <?php if ($flashMsg !== ''): ?>
-        <p class="ch-success <?= $flashType === 'error' ? 'ch-error' : '' ?>" role="<?= $flashType === 'error' ? 'alert' : 'status' ?>" style="background: <?= $flashType === 'error' ? 'rgba(239,68,68,0.14)' : 'rgba(16,185,129,0.14)' ?>; border: 1px solid <?= $flashType === 'error' ? 'rgba(239,68,68,0.35)' : 'rgba(16,185,129,0.35)' ?>; color: <?= $flashType === 'error' ? '#ef4444' : '#10b981' ?>;">
-            <?= $h($flashMsg) ?>
-        </p>
-        <?php endif; ?>
-
-        <?php if ($selectedFarmId > 0 && $farm): ?>
-        <section class="ch-card">
-            <h1><?= $h(t('expense_heading', 'Farm Expenses')) ?></h1>
-            <p class="ch-lead"><?= $h(t('expense_lead', 'Log input costs and sales income by farm, plot and crop. Farm cashflow is all recorded sales minus all recorded expenses.')) ?></p>
-
-            <!-- Farm ledger totals -->
-            <?php if (!$summaryAvailable): ?>
-            <p class="ch-lead" role="status"><?= $h(t('expense_summary_unavailable', 'Farm totals are temporarily unavailable. Your recorded transactions are unchanged.')) ?></p>
-            <?php endif; ?>
-            <div class="vy-expense-summary">
-                <div class="vy-expense-summary__card">
-                    <div>
-                        <div class="vy-expense-summary__label"><?= $h(t('expense_total_expenses', 'Total expenses')) ?></div>
-                        <div class="vy-expense-summary__value tnum"><?= $summaryAvailable ? $h(t('expense_currency', 'KES')) . ' ' . number_format($summary['total_expenses'], 2) : '—' ?></div>
-                    </div>
-                    <div class="vy-expense-summary__value<?= $summaryAvailable ? ' vy-expense-summary__value--' . ($summary['profit'] >= 0 ? 'profit' : 'loss') : '' ?>">
-                        <?= $summaryAvailable ? $h(t('expense_profit', 'Profit')) . ': ' . $h(t('expense_currency', 'KES')) . ' ' . number_format(abs($summary['profit']), 2) : '—' ?>
-                    </div>
-                </div>
-                <div class="vy-expense-summary__card">
-                    <div>
-                        <div class="vy-expense-summary__label"><?= $h(t('expense_revenue', 'Recorded sales')) ?></div>
-                        <div class="vy-expense-summary__value tnum"><?= $summaryAvailable ? $h(t('expense_currency', 'KES')) . ' ' . number_format($summary['total_revenue'], 2) : '—' ?></div>
-                    </div>
-                    <div>
-                        <div class="vy-expense-summary__label"><?= $h(t('expense_count', 'Items logged')) ?></div>
-                        <div class="vy-expense-summary__value"><?= $summaryAvailable ? (int)$summary['expense_count'] : '—' ?></div>
-                    </div>
-                </div>
+        <!-- summary block (§6): one gauge, legend rows are filters -->
+        <section class="ch-card" aria-label="<?= $h($tr('Summary', 'Muhtasari')) ?>">
+            <div class="ledger-gauge-wrap">
+                <?= vayuma_ledger_gauge_markup($sum, 168, true, ['fd_money_state_profit' => $tr('Profit', 'Faida'), 'fd_money_state_loss' => $tr('Loss', 'Hasara'), 'fd_money_state_even' => $tr('Even', 'Sawa'), 'fd_money_state_none' => $tr('No records yet', 'Hakuna rekodi')]) ?>
             </div>
-
-            <!-- Add expense form -->
-            <form method="POST" action="expenses.php" id="expenseForm" novalidate>
-                <?= vayuma_csrf_field() ?>
-                <input type="hidden" name="expense_action" value="add">
-                <input type="hidden" name="farm_id" value="<?= (int)$selectedFarmId ?>">
-
-                <div class="vy-expense-form">
-                    <div class="vy-expense-form__row">
-                        <div class="vy-expense-form__field">
-                            <label for="expenseName"><?= $h(t('expense_name', 'Expense name')) ?> <span class="vy-req">*</span></label>
-                            <input id="expenseName" name="expense_name" type="text" maxlength="120" required
-                                   placeholder="<?= $h(t('expense_name_placeholder', 'e.g. DAP fertiliser')) ?>">
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="expenseCategory"><?= $h(t('expense_category', 'Category')) ?> <span class="vy-req">*</span></label>
-                            <select id="expenseCategory" name="expense_category" required>
-                                <?php foreach ($categoryLabels as $cat => $label): ?>
-                                <option value="<?= $h($cat) ?>"><?= $h($label) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="expenseAmount"><?= $h(t('expense_amount', 'Amount')) ?> <span class="vy-req">*</span></label>
-                            <input id="expenseAmount" name="amount" type="number" step="0.01" min="0" required
-                                   placeholder="0.00">
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="expenseDate"><?= $h(t('expense_date', 'Date')) ?> <span class="vy-req">*</span></label>
-                            <input id="expenseDate" name="expense_date" type="date" required
-                                   value="<?= date('Y-m-d') ?>">
-                        </div>
-                    </div>
-                    <div class="vy-expense-form__row">
-                        <div class="vy-expense-form__field">
-                            <label for="expenseCrop"><?= $h(t('expense_crop', 'Crop (optional)')) ?></label>
-                            <select id="expenseCrop" name="crop_id">
-                                <option value=""><?= $h(t('expense_no_crop', 'None')) ?></option>
-                                <?php foreach ($crops as $c): ?>
-                                <option value="<?= (int)$c['id'] ?>" <?= $selectedCropId === (int)$c['id'] ? 'selected' : '' ?>><?= $h($c['crop_name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="expensePlot"><?= $h(t('expense_plot', 'Plot (optional)')) ?></label>
-                            <select id="expensePlot" name="plot_id">
-                                <option value=""><?= $h(t('expense_no_plot', 'None')) ?></option>
-                                <?php foreach ($plots as $p): ?>
-                                <option value="<?= (int)$p['id'] ?>"><?= $h($p['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="vy-expense-form__field" style="grid-column: 1 / -1;">
-                            <label for="expenseNotes"><?= $h(t('expense_notes', 'Notes')) ?></label>
-                            <textarea id="expenseNotes" name="notes" maxlength="500" placeholder="<?= $h(t('expense_notes_placeholder', 'Supplier, quantity, purpose…')) ?>"></textarea>
-                        </div>
-                    </div>
-                    <div class="ch-actions">
-                        <a class="ch-btn-back" href="expenses.php"><?= $h(t('expense_cancel', 'Cancel')) ?></a>
-                        <button type="submit" class="ch-btn-next"><?= $h(t('expense_add', 'Add expense')) ?> <?= $arrowSvg ?></button>
-                    </div>
-                </div>
-            </form>
-
-            <!-- Expense list -->
-            <?php if (count($expenses) > 0): ?>
-            <div class="vy-expense-list">
-                <?php foreach ($expenses as $exp): ?>
-                <div class="vy-expense-item">
-                    <div class="vy-expense-item__info">
-                        <div class="vy-expense-item__name"><?= $h($exp['expense_name']) ?></div>
-                        <div class="vy-expense-item__meta">
-                            <?= $h($categoryLabels[$exp['expense_category']] ?? $exp['expense_category']) ?>
-                            <?php if ($exp['crop_name']): ?> · <?= $h($exp['crop_name']) ?><?php endif; ?>
-                            · <?= $h(date('d M Y', strtotime((string)$exp['expense_date']))) ?>
-                        </div>
-                    </div>
-                    <div class="vy-expense-item__amount tnum"><?= $h(t('expense_currency', 'KES')) ?> <?= number_format((float)$exp['amount'], 2) ?></div>
-                    <div class="vy-expense-item__actions">
-                        <form method="POST" action="expenses.php" style="margin:0;" onsubmit="return confirm('<?= $h(t('expense_delete_confirm', 'Delete this expense?')) ?>');">
-                            <?= vayuma_csrf_field() ?>
-                            <input type="hidden" name="expense_action" value="delete">
-                            <input type="hidden" name="expense_id" value="<?= (int)$exp['id'] ?>">
-                            <input type="hidden" name="ref_farm_id" value="<?= (int)$selectedFarmId ?>">
-                            <button type="submit" class="ch-btn-back" style="font-size:0.75rem;padding:4px 10px;color:#ef4444;border-color:rgba(239,68,68,0.35);"><?= $h(t('expense_delete', 'Delete')) ?></button>
-                        </form>
-                    </div>
-                </div>
-                <?php endforeach; ?>
-            </div>
-            <?php else: ?>
-            <div class="vy-empty vy-empty--compact" role="status">
-                <span class="vy-empty--icon" aria-hidden="true">💰</span>
-                <h2 class="vy-empty--title"><?= $h(t('expense_no_expenses', 'No expenses yet')) ?></h2>
-                <p class="vy-empty--body"><?= $h(t('expense_no_expenses_body', 'Log your first input cost to start tracking recorded farm expenses and cashflow.')) ?></p>
-            </div>
-            <?php endif; ?>
-
-            <!-- Recorded sales -->
-            <div id="sales" style="margin-top:28px;">
-            <h2><?= $h(t('sale_heading')) ?></h2>
-            <p class="ch-lead"><?= $h(t('sale_lead')) ?></p>
-
-            <div class="vy-expense-summary">
-                <div class="vy-expense-summary__card">
-                    <div>
-                        <div class="vy-expense-summary__label"><?= $h(t('sale_total')) ?></div>
-                        <div class="vy-expense-summary__value"><?= $summaryAvailable ? $h(t('expense_currency')) . ' ' . number_format($summary['total_revenue'], 2) : '—' ?></div>
-                    </div>
-                    <div>
-                        <div class="vy-expense-summary__label"><?= $h(t('sale_count')) ?></div>
-                        <div class="vy-expense-summary__value"><?= $summaryAvailable ? (int)($summary['sale_count'] ?? 0) : '—' ?></div>
-                    </div>
-                </div>
-            </div>
-
-            <form method="POST" action="expenses.php" id="saleForm" novalidate>
-                <?= vayuma_csrf_field() ?>
-                <input type="hidden" name="sale_action" value="add">
-                <input type="hidden" name="farm_id" value="<?= (int)$selectedFarmId ?>">
-
-                <div class="vy-expense-form">
-                    <div class="vy-expense-form__row">
-                        <div class="vy-expense-form__field">
-                            <label for="saleName"><?= $h(t('sale_name')) ?> <span class="vy-req">*</span></label>
-                            <input id="saleName" name="sale_name" type="text" maxlength="120" required
-                                   placeholder="<?= $h(t('sale_name_placeholder')) ?>">
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="saleCategory"><?= $h(t('sale_category')) ?> <span class="vy-req">*</span></label>
-                            <select id="saleCategory" name="sale_category" required>
-                                <?php foreach ($saleCategoryLabels as $cat => $label): ?>
-                                <option value="<?= $h($cat) ?>"><?= $h($label) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="saleAmount"><?= $h(t('sale_amount')) ?> <span class="vy-req">*</span></label>
-                            <input id="saleAmount" name="amount" type="number" step="0.01" min="0" required
-                                   placeholder="0.00">
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="saleDate"><?= $h(t('sale_date')) ?> <span class="vy-req">*</span></label>
-                            <input id="saleDate" name="sale_date" type="date" required
-                                   value="<?= date('Y-m-d') ?>">
-                        </div>
-                    </div>
-                    <div class="vy-expense-form__row">
-                        <div class="vy-expense-form__field">
-                            <label for="saleQuantity"><?= $h(t('sale_quantity')) ?></label>
-                            <input id="saleQuantity" name="quantity" type="number" step="0.01" min="0"
-                                   placeholder="0.00">
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="saleUnit"><?= $h(t('sale_unit')) ?></label>
-                            <select id="saleUnit" name="quantity_unit">
-                                <option value=""><?= $h(t('sale_unit_none')) ?></option>
-                                <?php foreach ($seasonUnits as $u): ?>
-                                <option value="<?= $h($u) ?>"><?= $h($u) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="saleCrop"><?= $h(t('sale_crop')) ?></label>
-                            <select id="saleCrop" name="crop_id">
-                                <option value=""><?= $h(t('sale_no_crop')) ?></option>
-                                <?php foreach ($crops as $c): ?>
-                                <option value="<?= (int)$c['id'] ?>" <?= $selectedCropId === (int)$c['id'] ? 'selected' : '' ?>><?= $h($c['crop_name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="vy-expense-form__field">
-                            <label for="salePlot"><?= $h(t('sale_plot')) ?></label>
-                            <select id="salePlot" name="plot_id">
-                                <option value=""><?= $h(t('sale_no_plot')) ?></option>
-                                <?php foreach ($plots as $p): ?>
-                                <option value="<?= (int)$p['id'] ?>"><?= $h($p['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="vy-expense-form__field" style="grid-column: 1 / -1;">
-                            <label for="saleNotes"><?= $h(t('sale_notes')) ?></label>
-                            <textarea id="saleNotes" name="notes" maxlength="500" placeholder="<?= $h(t('sale_notes_placeholder')) ?>"></textarea>
-                        </div>
-                    </div>
-                    <div class="ch-actions">
-                        <a class="ch-btn-back" href="expenses.php?farm=<?= (int)$selectedFarmId ?>#sales"><?= $h(t('expense_cancel')) ?></a>
-                        <button type="submit" class="ch-btn-next"><?= $h(t('sale_add')) ?> <?= $arrowSvg ?></button>
-                    </div>
-                </div>
-            </form>
-
-            <?php if (count($sales) > 0): ?>
-            <div class="vy-expense-list">
-                <?php foreach ($sales as $s): ?>
-                <div class="vy-expense-item">
-                    <div class="vy-expense-item__info">
-                        <div class="vy-expense-item__name"><?= $h($s['sale_name']) ?></div>
-                        <div class="vy-expense-item__meta">
-                            <?= $h($saleCategoryLabels[$s['sale_category']] ?? $s['sale_category']) ?>
-                            <?php if (!empty($s['crop_name'])): ?> · <?= $h($s['crop_name']) ?><?php endif; ?>
-                            <?php if (!empty($s['quantity'])): ?> · <?= $h(rtrim(rtrim((string)(float)$s['quantity'], '0'), '.')) ?> <?= $h((string)($s['quantity_unit'] ?? '')) ?><?php endif; ?>
-                            · <?= $h(date('d M Y', strtotime((string)$s['sale_date']))) ?>
-                        </div>
-                    </div>
-                    <div class="vy-expense-item__amount"><?= $h(t('expense_currency')) ?> <?= number_format((float)$s['amount'], 2) ?></div>
-                    <div class="vy-expense-item__actions">
-                        <form method="POST" action="expenses.php" style="margin:0;" onsubmit="return confirm('<?= $h(t('sale_delete_confirm')) ?>');">
-                            <?= vayuma_csrf_field() ?>
-                            <input type="hidden" name="sale_action" value="delete">
-                            <input type="hidden" name="sale_id" value="<?= (int)$s['id'] ?>">
-                            <input type="hidden" name="ref_farm_id" value="<?= (int)$selectedFarmId ?>">
-                            <button type="submit" class="ch-btn-back" style="font-size:0.75rem;padding:4px 10px;color:#ef4444;border-color:rgba(239,68,68,0.35);"><?= $h(t('sale_delete')) ?></button>
-                        </form>
-                    </div>
-                </div>
-                <?php endforeach; ?>
-            </div>
-            <?php else: ?>
-            <div class="vy-empty vy-empty--compact" role="status">
-                <span class="vy-empty--icon" aria-hidden="true">🧾</span>
-                <h2 class="vy-empty--title"><?= $h(t('sale_no_sales')) ?></h2>
-                <p class="vy-empty--body"><?= $h(t('sale_no_sales_body')) ?></p>
-            </div>
-            <?php endif; ?>
+            <p class="ledger-totals-line tnum" style="text-align:center;font-weight:600;"><?= $h($tr('Net: ', 'Bilansi: ')) ?><?= $h(vayuma_ledger_kes((int)$sum['net_cents'], true)) ?> &middot; <?= $h(['profit' => $tr('Profit', 'Faida'), 'loss' => $tr('Loss', 'Hasara'), 'even' => $tr('Even', 'Sawa'), 'none' => $tr('No records yet', 'Hakuna rekodi')][vayuma_ledger_net_state((int)$sum['sales']['cents'], (int)$sum['expenses']['cents'])]) ?></p>
+            <a class="ledger-row" href="?<?= $h(http_build_query(array_merge($_GET, ['type' => 'sale']))) ?>">
+                <span><?= $h($tr('Sales', 'Mauzo')) ?></span>
+                <span class="ledger-row__val tnum"><?= $h(vayuma_ledger_kes((int)$sum['sales']['cents'], true)) ?></span>
+                <span class="ledger-row__meta"><?= (int)$sum['sales']['count'] ?><?= $h($tr(' rec', ' rek')) ?></span>
+            </a>
+            <a class="ledger-row" href="?<?= $h(http_build_query(array_merge($_GET, ['type' => 'expense']))) ?>">
+                <span><?= $h($tr('Expenses', 'Gharama')) ?></span>
+                <span class="ledger-row__val tnum"><?= $h(vayuma_ledger_kes((int)$sum['expenses']['cents'], true)) ?></span>
+                <span class="ledger-row__meta"><?= (int)$sum['expenses']['count'] ?><?= $h($tr(' rec', ' rek')) ?></span>
+            </a>
+            <div class="ledger-row is-static">
+                <span><?= $h($tr('Net', 'Bilansi')) ?></span>
+                <span class="ledger-row__val tnum"><?= $h(vayuma_ledger_kes((int)$sum['net_cents'], true)) ?></span>
+                <span></span>
             </div>
         </section>
-        <?php else: ?>
-        <section class="ch-card">
-            <h1><?= $h(t('expense_heading', 'Farm Expenses')) ?></h1>
-            <p class="ch-lead"><?= $h(t('expense_select_farm', 'Select a farm to log and track expenses.')) ?></p>
-            <div class="ch-field" style="margin:0;">
-                <label><?= $h(t('expense_select_farm_label', 'Select your farm')) ?></label>
-                <select onchange="if(this.value)location.href='expenses.php?farm='+this.value">
-                    <option value=""><?= $h(t('expense_select_farm', 'Select your farm')) ?></option>
-                    <?php foreach ($farms as $f): ?>
-                    <option value="<?= (int)$f['id'] ?>"><?= $h($f['farm_name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-        </section>
+
+        <!-- period + filters (§6) -->
+        <nav class="ch-tabs" aria-label="<?= $h($tr('Period', 'Kipindi')) ?>">
+            <a class="ch-tab<?= $period === 'season' ? ' is-active' : '' ?>" href="?<?= $h(http_build_query(array_merge($_GET, ['period' => 'season']))) ?>"><?= $h($tr('This season', 'Msimu huu')) ?></a>
+            <a class="ch-tab<?= $period === 'month' ? ' is-active' : '' ?>" href="?<?= $h(http_build_query(array_merge($_GET, ['period' => 'month']))) ?>"><?= $h($tr('This month', 'Mwezi huu')) ?></a>
+            <a class="ch-tab<?= $period === 'all' ? ' is-active' : '' ?>" href="?<?= $h(http_build_query(array_merge($_GET, ['period' => 'all']))) ?>"><?= $h($tr('All time', 'Mara zote')) ?></a>
+        </nav>
+        <form method="get" class="ledger-filterbar" id="ledgerFilters">
+            <input type="hidden" name="farm" value="<?= $h((string)$farmId) ?>">
+            <input type="hidden" name="period" value="<?= $h($period) ?>">
+            <select name="type" class="chip" aria-label="<?= $h($tr('Type', 'Aina')) ?>">
+                <option value=""><?= $h($tr('Type: All', 'Aina: Zote')) ?></option>
+                <option value="sale"<?= $filter['type'] === 'sale' ? ' selected' : '' ?>><?= $h($tr('Type: Sales', 'Aina: Mauzo')) ?></option>
+                <option value="expense"<?= $filter['type'] === 'expense' ? ' selected' : '' ?>><?= $h($tr('Type: Expenses', 'Aina: Gharama')) ?></option>
+            </select>
+            <select name="category" class="chip" aria-label="<?= $h($tr('Category', 'Aina')) ?>">
+                <option value=""><?= $h($tr('Category: All', 'Aina: Zote')) ?></option>
+                <?php foreach ($expenseCategoryLabels as $ck => $cl): ?><option value="<?= $h((string)$ck) ?>"<?= $filter['category'] === (string)$ck ? ' selected' : '' ?>><?= $h((string)$cl) ?></option><?php endforeach; ?>
+                <?php foreach ($saleCategoryLabels as $ck => $cl): ?><option value="<?= $h((string)$ck) ?>"<?= $filter['category'] === (string)$ck ? ' selected' : '' ?>><?= $h((string)$cl) ?></option><?php endforeach; ?>
+            </select>
+            <select name="crop_id" class="chip" aria-label="<?= $h($tr('Crop', 'Zao')) ?>">
+                <option value=""><?= $h($tr('Crop: All', 'Zao: Zote')) ?></option>
+                <?php foreach ($crops as $crop): ?><option value="<?= (int)($crop['crop_id'] ?? 0) ?>"<?= $filter['crop_id'] === (int)($crop['crop_id'] ?? 0) ? ' selected' : '' ?>><?= $h((string)($crop['crop_name'] ?? $crop['crop'] ?? '')) ?></option><?php endforeach; ?>
+            </select>
+            <select name="payment" class="chip" aria-label="<?= $h($tr('Payment', 'Malipo')) ?>">
+                <option value=""><?= $h($tr('Payment: All', 'Malipo: Yote')) ?></option>
+                <option value="cash"<?= $filter['payment'] === 'cash' ? ' selected' : '' ?>><?= $h($tr('Cash', 'Taslimu')) ?></option>
+                <option value="mpesa"<?= $filter['payment'] === 'mpesa' ? ' selected' : '' ?>>M-Pesa</option>
+                <option value="bank"<?= $filter['payment'] === 'bank' ? ' selected' : '' ?>><?= $h($tr('Bank', 'Benki')) ?></option>
+            </select>
+            <input type="date" name="from" class="chip" value="<?= $h($filter['from']) ?>" aria-label="<?= $h($tr('From', 'Toka')) ?>">
+            <input type="date" name="to" class="chip" value="<?= $h($filter['to']) ?>" aria-label="<?= $h($tr('To', 'Hadi')) ?>">
+            <button type="submit" class="chip"><?= $h($tr('Apply', 'Tumia')) ?></button>
+        </form>
+        <div class="ledger-filters-active">
+            <?php foreach (['type' => $filter['type'], 'category' => $filter['category'], 'crop_id' => $filter['crop_id'] ?: null, 'payment' => $filter['payment'], 'from' => $filter['from'], 'to' => $filter['to'], 'q' => $filter['q']] as $fk => $fv):
+                if ($fv === null || $fv === '' || $fv === 0) continue;
+                $clean = array_filter($_GET + ['type' => null, 'category' => null, 'crop_id' => null, 'payment' => null, 'from' => null, 'to' => null, 'q' => null], static fn($k) => $k !== $fk, ARRAY_FILTER_USE_KEY); ?>
+                <a class="chip is-on" href="?<?= $h(http_build_query($clean)) ?>"><?= $h((string)$fv) ?> &times;</a>
+            <?php endforeach; ?>
+            <?php if ($filter['type'] || $filter['category'] || $filter['crop_id'] || $filter['payment'] || $filter['from'] || $filter['to'] || $filter['q']): ?>
+                <a class="ledger-clear" href="?farm=<?= $h((string)$farmId) ?>"><?= $h($tr('Clear all', 'Futa zote')) ?></a>
+            <?php endif; ?>
+        </div>
+        <p class="ledger-totals-line tnum"><?= $h($tr('Showing', 'Inaonyesha')) ?> <?= (int)$filteredTotals['count'] ?><?= $h($tr(' entries &middot; ', ' rekodi &middot; ')) ?><?= $h(vayuma_ledger_kes((int)$filteredTotals['sales_cents'], true)) ?> / <?= $h(vayuma_ledger_kes((int)$filteredTotals['expenses_cents'], true)) ?></p>
+
+        <!-- entry list (§6) -->
+        <div id="ledgerList">
+        <?php $prevDay = ''; $daySales = 0; $dayExp = 0; $todayIso = (new DateTimeImmutable('today', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d'); $yIso = (new DateTimeImmutable('yesterday', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d'); ?>
+        <?php foreach ($entriesRes['items'] as $i => $row):
+            $iso = (string)$row['occurred_on'];
+            if ($iso !== $prevDay):
+                if ($prevDay !== ''): ?>
+                    <p class="ledger-daygroup__head"><span></span><span class="tnum"><?= $h(vayuma_ledger_kes($daySales, true)) ?> / <?= $h(vayuma_ledger_kes($dayExp, true)) ?></span></p>
+                <?php endif; $prevDay = $iso; $daySales = 0; $dayExp = 0;
+                $dt = new DateTimeImmutable($iso, new DateTimeZone('Africa/Nairobi'));
+                $label = $iso === $todayIso ? $tr('Today', 'Leo') : ($iso === $yIso ? $tr('Yesterday', 'Jana') : $dt->format('D, j M')); ?>
+                <div class="ledger-daygroup"><h2 class="ledger-daygroup__head"><?= $h((string)$label) ?><span class="tnum" data-day-total></span></h2>
+            <?php endif;
+            if ($row['type'] === 'sale') $daySales += (int)$row['amount_cents']; else $dayExp += (int)$row['amount_cents'];
+            $isSale = $row['type'] === 'sale';
+            $cats = $isSale ? $saleCategoryLabels : $expenseCategoryLabels;
+            $catLabel = (string)($cats[(string)$row['category']] ?? $tr('Other', 'Nyingine'));
+            $tileIcon = ['seed' => 'sprout', 'fertilizer' => 'flask-conical', 'labor' => 'users', 'pesticide' => 'spray-can', 'transport' => 'truck', 'produce' => 'banknote', 'livestock' => 'cattle'][(string)$row['category']] ?? ($isSale ? 'banknote' : 'money'); ?>
+            <button type="button" class="ledger-entry<?= $i < 3 ? ' is-new' : '' ?>" style="content-visibility:auto;contain-intrinsic-size:auto 64px;"
+                data-entry-row
+                data-type="<?= $h((string)$row['type']) ?>" data-id="<?= (int)$row['id'] ?>"
+                data-amount="<?= $h(number_format(((int)$row['amount_cents']) / 100, 2, '.', '')) ?>"
+                data-category="<?= $h((string)$row['category']) ?>" data-crop="<?= (int)($row['crop_id'] ?? 0) ?>"
+                data-note="<?= $h((string)$row['note']) ?>" data-date="<?= $h($iso) ?>"
+                data-label="<?= $h((string)$row['label']) ?>">
+                <span class="ledger-entry__tile" aria-hidden="true"><?= vayuma_svg_glyph($tileIcon) ?></span>
+                <span>
+                    <span class="ledger-entry__title"><?= $h((string)$row['label']) ?></span>
+                    <span class="ledger-entry__sub"><?= $h($catLabel) ?><?= !empty($row['crop_name']) ? ' &middot; ' . $h((string)$row['crop_name']) : '' ?><?= !empty($row['note']) ? ' &middot; ' . $h((string)$row['note']) : '' ?></span>
+                </span>
+                <span>
+                    <span class="ledger-entry__amt <?= $isSale ? 'is-in' : 'is-out' ?>"><?= $h(vayuma_ledger_kes((int)$row['amount_cents'], true)) ?></span>
+                    <span class="ledger-entry__time"><?= $h(!empty($row['pending']) ? $tr('Waiting', 'Inasubiri') : ($row['created_at'] ? date('H:i', strtotime((string)$row['created_at'])) : '')) ?></span>
+                </span>
+            </button>
+        <?php endforeach; ?>
+        <?php if ($prevDay !== ''): ?>
+                    <p class="ledger-daygroup__head"><span></span><span class="tnum"><?= $h(vayuma_ledger_kes($daySales, true)) ?> / <?= $h(vayuma_ledger_kes($dayExp, true)) ?></span></p></div>
         <?php endif; ?>
+        </div>
+        <?php if (!$entriesRes['items'] && ($filter['type'] || $filter['category'] || $filter['crop_id'] || $filter['payment'] || $filter['from'] || $filter['to'] || $filter['q'])): ?>
+            <p class="ledger-empty"><?= $h($tr('No entries match these filters.', 'Hakuna rekodi zinazolingana na vichujio hivi.')) ?></p>
+        <?php elseif (!$entriesRes['items']): ?>
+            <p class="ledger-empty"><?= $h($tr('No entries yet. Record your first sale or expense.', 'Hakuna rekodi bado. Rekodi mauzo au gharama yako ya kwanza.')) ?></p>
+        <?php endif; ?>
+        <?php if ($entriesRes['next_cursor']): ?>
+            <p style="text-align:center;"><a class="btn btn--tonal" href="?<?= $h(http_build_query(array_merge($_GET, ['cursor' => $entriesRes['next_cursor']]))); ?>"><?= $h($tr('Show 30 more', 'Onyesha 30 zaidi')) ?></a></p>
+        <?php endif; ?>
+
+        <!-- fixed actions (§6): two buttons, not a FAB -->
+        <div class="fd-money__actions" style="position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg-canvas,#07110C);">
+            <button type="button" class="btn btn--tonal" data-entry-open="expense" style="min-height:48px;">&minus; <?= $h($tr('Expense', 'Gharama')) ?></button>
+            <button type="button" class="btn btn--gold" data-entry-open="sale" style="min-height:48px;">+ <?= $h($tr('Sale', 'Mauzo')) ?></button>
+        </div>
+
+        <!-- export sheet -->
+        <dialog class="sheet" id="ledger-export" aria-label="<?= $h($tr('Export', 'Hamisha')) ?>">
+            <div class="sheet__handle" aria-hidden="true"></div>
+            <h2 class="sheet__title"><?= $h($tr('Export ledger', 'Hamisha leja')) ?></h2>
+            <a class="btn btn--primary" style="min-height:48px;margin-bottom:8px;" href="farm_season_report_pdf.php<?= $farmId > 0 ? '?farm_id=' . $farmId : '' ?>" target="_blank" rel="noopener"><?= $h($tr('PDF (season report)', 'PDF (ripoti ya msimu)')) ?></a>
+            <a class="btn btn--tonal" style="min-height:48px;" href="api/ledger/entries.php?format=csv&farm_id=<?= $h((string)$farmId) ?>"><?= $h($tr('CSV', 'CSV')) ?></a>
+            <button type="button" class="btn btn--tonal" data-sheet-close style="min-height:48px;margin-top:8px;"><?= $h($tr('Close', 'Funga')) ?></button>
+        </dialog>
+
+        <!-- detail sheet -->
+        <dialog class="sheet" id="ledger-detail" aria-label="<?= $h($tr('Entry', 'Rekodi')) ?>">
+            <div class="sheet__handle" aria-hidden="true"></div>
+            <h2 class="sheet__title" id="detailTitle"></h2>
+            <p class="ledger-totals-line tnum" id="detailSub"></p>
+            <div class="ledger-sheet-actions">
+                <button type="button" class="btn btn--primary" id="detailEdit" style="min-height:48px;"><?= $h($tr('Edit', 'Hariri')) ?></button>
+                <button type="button" class="btn btn--tonal" id="detailDup" style="min-height:48px;"><?= $h($tr('Duplicate', 'Nakili')) ?></button>
+                <button type="button" class="btn btn--tonal" id="detailDelete" style="min-height:48px;color:#FCA5A5;"><?= $h($tr('Delete', 'Futa')) ?></button>
+                <button type="button" class="btn btn--tonal" data-sheet-close style="min-height:48px;"><?= $h($tr('Close', 'Funga')) ?></button>
+            </div>
+        </dialog>
+
+        <?php echo vayuma_ledger_sheets_html($sum, [
+            'lang' => ['fd_money_new_entry' => $tr('New entry', 'Rekodi mpya'), 'fd_money_type' => $tr('Type', 'Aina'), 'fd_money_expense' => $tr('Expense', 'Gharama'), 'fd_money_sale' => $tr('Sale', 'Mauzo'), 'fd_money_farm' => $tr('Farm', 'Shamba'), 'fd_money_amount' => $tr('Amount', 'Kiasi'), 'fd_money_category' => $tr('Category', 'Aina'), 'fd_money_crop' => $tr('Crop', 'Zao'), 'fd_money_crop_none' => $tr('No crop', 'Hakuna zao'), 'fd_money_optional' => $tr('optional', 'hiari'), 'fd_money_quantity' => $tr('Quantity', 'Idadi'), 'fd_money_unit' => $tr('Unit', 'Kipimo'), 'fd_money_date' => $tr('Date', 'Tarehe'), 'fd_money_payment' => $tr('Payment', 'Malipo'), 'fd_money_none' => $tr('None', 'Hakuna'), 'fd_money_pay_cash' => $tr('Cash', 'Taslimu'), 'fd_money_pay_mpesa' => 'M-Pesa', 'fd_money_pay_bank' => $tr('Bank', 'Benki'), 'fd_money_note' => $tr('Note', 'Maelezo'), 'fd_money_save_expense' => $tr('Save expense', 'Hifadhi gharama'), 'fd_money_save_sale' => $tr('Save sale', 'Hifadhi mauzo'), 'fd_money_cat_seed' => $tr('Seeds', 'Mbegu'), 'fd_money_cat_fertilizer' => $tr('Fertiliser', 'Mbolea'), 'fd_money_cat_labor' => $tr('Labour', 'Kazi'), 'fd_money_cat_chemicals' => $tr('Chemicals', 'Dawa'), 'fd_money_cat_transport' => $tr('Transport', 'Usafiri'), 'fd_money_other' => $tr('Other', 'Nyingine'), 'fd_money_close' => $tr('Close', 'Funga'), 'fd_money_where' => $tr('Where expenses went', 'Gharama zilienda wapi'), 'fd_money_no_expenses' => $tr('No expenses yet', 'Hakuna gharama bado'), 'fd_money_breakdown' => $tr('Money breakdown', 'Mchanganuo wa fedha'), 'fd_zone_cashflow_view' => $tr('Open full ledger', 'Fungua leja kamili'), 'fd_money_open_analysis' => $tr('Financial analysis', 'Uchambuzi wa kifedha'), 'fd_zone_sales' => $tr('Sales', 'Mauzo'), 'fd_zone_expenses' => $tr('Expenses', 'Gharama'), 'fd_zone_net' => $tr('Net', 'Bilansi'), 'fd_zone_sale_records' => '%d records', 'fd_zone_expense_records' => '%d records'],
+            'csrf' => $csrfToken,
+            'ledger_href' => 'expenses.php' . ($farmId > 0 ? '?farm=' . $farmId : ''),
+            'analysis_href' => 'farm_analysis.php' . ($farmId > 0 ? '?farm_id=' . $farmId : ''),
+            'farms' => $farms,
+            'crops' => $crops,
+        ]); ?>
     </div>
-<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
+    <script>window.VAYUMA_FARM_ID = <?= (int)$farmId ?>;</script>
+    <script src="assets/js/ledger-live.js?v=1" defer></script>
+    <script>
+    (function () {
+      'use strict';
+      var detail = document.getElementById('ledger-detail');
+      var lastRow = null;
+      function openDetail(row) {
+        lastRow = row;
+        document.getElementById('detailTitle').textContent = row.getAttribute('data-label') || '';
+        document.getElementById('detailSub').textContent = row.getAttribute('data-type') + ' · ' + row.getAttribute('data-amount') + ' · ' + row.getAttribute('data-date');
+        if (detail && detail.showModal) detail.showModal();
+      }
+      document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!(t instanceof Element)) return;
+        var opener = t.closest('[data-sheet-open]');
+        if (opener) { ev.preventDefault(); var d = document.getElementById(opener.getAttribute('data-sheet-open')); if (d && d.showModal) d.showModal(); return; }
+        var row = t.closest('[data-entry-row]');
+        if (row) { ev.preventDefault(); openDetail(row); }
+      });
+      var csrf = '<?= $h($csrfToken) ?>';
+      function call(method, body, done) {
+        fetch('api/ledger/entry.php', { method: method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: csrf, farm_id: <?= (int)$farmId ?> }, body)) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (j && j.ok) { if (j.summary && window.VayumaLedger) window.VayumaLedger.render(j.summary); done(j); } })
+          .catch(function () {});
+      }
+      var editBtn = document.getElementById('detailEdit');
+      if (editBtn) editBtn.addEventListener('click', function () {
+        if (!lastRow) return;
+        if (window.VayumaLedger && VayumaLedger.openEntry) {
+          VayumaLedger.openEntry(lastRow.getAttribute('data-type'), {
+            id: parseInt(lastRow.getAttribute('data-id') || '0', 10),
+            amount: lastRow.getAttribute('data-amount'), category: lastRow.getAttribute('data-category'),
+            crop_id: lastRow.getAttribute('data-crop'), note: lastRow.getAttribute('data-note'), occurred_on: lastRow.getAttribute('data-date')
+          });
+        }
+        if (detail) detail.close();
+      });
+      var dupBtn = document.getElementById('detailDup');
+      if (dupBtn) dupBtn.addEventListener('click', function () {
+        if (!lastRow) return;
+        call('POST', {
+          type: lastRow.getAttribute('data-type'), amount: lastRow.getAttribute('data-amount'),
+          category: lastRow.getAttribute('data-category'), crop_id: parseInt(lastRow.getAttribute('data-crop') || '0', 10),
+          note: lastRow.getAttribute('data-note'), occurred_on: new Date().toISOString().slice(0, 10),
+          client_uuid: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())
+        }, function () { if (detail) detail.close(); if (window.VayumaLedger) VayumaLedger.refresh(); });
+      });
+      var delBtn = document.getElementById('detailDelete');
+      if (delBtn) delBtn.addEventListener('click', function () {
+        if (!lastRow) return;
+        var row = lastRow;
+        call('DELETE', { type: row.getAttribute('data-type'), id: parseInt(row.getAttribute('data-id') || '0', 10) }, function () {
+          if (detail) detail.close();
+          if (window.VayumaLedger) VayumaLedger.refresh();
+          var bar = document.createElement('div');
+          bar.className = 'snackbar'; bar.setAttribute('role', 'status');
+          var span = document.createElement('span'); span.textContent = '<?= $h($tr('Entry deleted', 'Rekodi imefutwa')) ?>';
+          bar.appendChild(span);
+          var undo = document.createElement('button');
+          undo.type = 'button'; undo.className = 'btn btn--tonal'; undo.style.minHeight = '36px'; undo.textContent = '<?= $h($tr('Undo', 'Tengua')) ?>';
+          undo.addEventListener('click', function () {
+            call('POST', { restore: 1, type: row.getAttribute('data-type'), id: parseInt(row.getAttribute('data-id') || '0', 10) }, function () {
+              if (window.VayumaLedger) VayumaLedger.refresh();
+            });
+            if (bar.parentNode) bar.parentNode.removeChild(bar);
+          });
+          bar.appendChild(undo);
+          document.body.appendChild(bar);
+          setTimeout(function () { if (bar.parentNode) bar.parentNode.removeChild(bar); }, 5000);
+        });
+      });
+      // §8.9: ?new=expense|sale opens the entry sheet
+      var params = new URLSearchParams(location.search);
+      if (params.get('new') === 'expense' || params.get('new') === 'sale') {
+        document.addEventListener('DOMContentLoaded', function () {
+          var btn = document.createElement('button');
+          btn.setAttribute('data-entry-open', params.get('new'));
+          btn.style.display = 'none';
+          document.body.appendChild(btn);
+          btn.click();
+        });
+      }
+    })();
+    </script>
+    <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

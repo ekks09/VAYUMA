@@ -26,11 +26,13 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 test('dashboard source is balanced and four zones render in the intended order', () => {
   const dash = read('farmer_dashboard.php');
   assert.doesNotMatch(dash, /<\?php\s*<\?php/, 'no duplicated <?php open tag');
+  // 2026-12-12 user override (mobile PWA card order).
+  // 2026-12-12 master-spec §7 override: money zone leads the field zones: money -> weather -> today -> crops.
   const zones = ['class="fd-zone-cash', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus',
     'class="vy-bento-card fd-zone-crop'].map(token => dash.indexOf(token));
   assert.ok(zones.every(position => position >= 0), 'all four zone sections are present');
   assert.ok(zones.every((position, index) => index === 0 || position > zones[index - 1]),
-    'cash, weather, Focus, and crop progress are ordered');
+    'cash, weather, Focus, then crop progress are ordered');
   assert.ok(dash.includes('WeatherService.php'), 'weather service is wired before the weather bar');
   assert.doesNotMatch(dash, /wx_verdict|fdVerdictHtml/, 'legacy duplicate weather verdict removed');
 });
@@ -107,17 +109,21 @@ test('verified-gate copy exists in EN and SW', () => {
 });
 
 test('storefront: prominent KES price, three card actions intact', () => {
+  // 2026-12-11 user override: cards render from lib/market_store.php (compact
+  // store card — bold tabular price + three small actions), KES formatting
+  // delegates to the storefront helper.
   const market = read('market_connect.php');
-  assert.ok(market.includes('va-font-bold va-text-lg va-text-primary tnum'), 'price is large/bold/tabular');
-  assert.ok(market.includes('vayuma_market_kes($product[\'price_per_unit\'])'), 'price uses KES helper');
-  assert.ok(market.includes("t('mkt_view_details')"), 'explicit details action kept for keyboard users');
-  assert.ok(market.includes("t('mkt_order_reserve')") && market.includes("t('mkt_message_seller')"), 'order + message actions remain');
+  const storeLib = read('lib/market_store.php');
+  assert.ok(storeLib.includes('mkt-product-card__price tnum'), 'price is bold/tabular (compact store card)');
+  assert.ok(storeLib.includes('vayuma_ms_kes($price)') && storeLib.includes('vayuma_market_kes('), 'price uses the KES helper');
+  assert.ok(storeLib.includes("t('mkt_view_details')"), 'explicit details action kept for keyboard users');
+  assert.ok(storeLib.includes("t('mkt_order_reserve')") && storeLib.includes("t('mkt_message_seller')"), 'order + message actions remain');
   assert.ok(market.includes("verification_status = 'verified'"), 'verified-sellers filter intact');
 });
 
 test('floating AI launcher ships on the dashboard shell', () => {
   const pwa = read('includes/pwa.php');
-  assert.ok(pwa.includes('frontend/css/ai-chat.css?v=16'), 'ai-chat CSS loaded for signed-in members');
+  assert.ok(pwa.includes('frontend/css/ai-chat.css?v=18'), 'ai-chat CSS loaded for signed-in members');
   assert.ok(pwa.includes('frontend/js/ai-chat.js?v=18'), 'ai-chat JS loaded for signed-in members');
   assert.ok(read('farmer_dashboard.php').includes("require_once __DIR__ . '/includes/ui_simple.php'"), 'dashboard rides ui_simple -> pwa.php');
   assert.ok(read('frontend/js/ai-chat.js').includes('vayuma-ai-fab'), 'launcher element created by ai-chat.js');

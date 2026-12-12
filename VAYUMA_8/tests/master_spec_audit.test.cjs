@@ -30,7 +30,8 @@ test('Tier 0 header: localized EAT date + Staff Access', () => {
   assert.ok(dash.includes("$fdEatToday->format('N')"), 'weekday formatted in EAT');
   assert.ok(dash.includes('fd-eat-date'), 'date element');
   assert.doesNotMatch(read('assets/css/farmer-dashboard-redesign.css'), /\.fd-eat-date\s*\{[^}]*display:\s*none/, 'date stays visible');
-  assert.match(dash, /\$hideNonStaffTopbarEntry\s*=\s*false;/, 'farmer header keeps Staff Access visible');
+  // 2026-12-12 master-spec D08 override: Staff Access is staff/admin only.
+  assert.match(read('includes/header_user_menu.php'), /\$vyShowStaffTopbar = \$vyIsStaff;/, 'Staff Access gated to staff roles');
   assert.match(read('includes/header_user_menu.php'), /class="vy-staff-entry" href="onboarding\.php"/, 'shared header shows Staff Access');
 });
 
@@ -63,12 +64,14 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   assert.ok(pwa.includes('Sasisho jipya liko tayari'), 'SW toast');
   assert.ok(pwa.includes('beforeinstallprompt'), 'install prompt kept');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v50'"), 'cache v38');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v52'"), 'cache v38');
   assert.ok(sw.includes('fd-setup-strip.js'), 'strip script precached');
   assert.ok(sw.includes('field-actions.js'), 'field actions precached');
   const php = read('includes/pwa.php');
-  assert.ok(php.includes('pwa.js?v=install-7'), 'pwa.js bumped');
-  assert.ok(php.includes('pwa-install.css?v=install-5'), 'install css bumped');
+  // Cache-bust literals track the install-CTA fix shipped 2026-12-10 (vy-workspace-bar
+  // entry + installed confirmation toast); bump pwa.js/pwa-install.css/sw together.
+  assert.ok(php.includes('pwa.js?v=install-8'), 'pwa.js bumped');
+  assert.ok(php.includes('pwa-install.css?v=install-6'), 'install css bumped');
   assert.ok(read('frontend/css/pwa-install.css').includes('.va-update-toast'), 'toast styles');
 });
 
@@ -101,11 +104,13 @@ test('spec sidebar labels: Tasks & Spray / Cashbook / Local Pulse (EN+SW)', () =
   }
 });
 
-test('pulse Tier 4 actions: List Produce + Record Expense/Sale', () => {
-  const lib = read('lib/farmer_dashboard.php');
-  assert.ok(lib.includes('fd_pulse_list'), 'list key used');
-  assert.ok(lib.includes('fd_pulse_record'), 'record key used');
-  assert.ok(lib.includes('href="add_produce.php"'), 'list href');
+test('quick-add Tier 4 actions: List Produce + Record Expense/Sale', () => {
+  // 2026-12-11 user override: the duplicate pulse money card was removed.
+  // 2026-12-12 master-spec §8.4: the dock sheet is the quick-add sheet.
+  const dock = read('includes/components/floating_nav.php');
+  assert.ok(dock.includes("'List Produce'") && dock.includes('add_produce.php'), 'list action reachable');
+  // 2026-12-12 master-spec §8.4 override: quick-add rows renamed.
+  assert.ok(dock.includes("'Record expense'") && dock.includes('farm_log.php?type=money'), 'record money action reachable');
   const lang = read('includes/lang_dashboard.php');
   assert.ok(lang.includes("'fd_pulse_list' => 'List Produce'"), 'EN list');
   assert.ok(lang.includes("'fd_pulse_record' => 'Rekodi Gharama / Mauzo'"), 'SW record');
@@ -135,20 +140,25 @@ test('offline field-action endpoint covers stage, livestock, follow, comment, in
   assert.ok(read('lib/value_chain_community.php').includes('data-field-action="community_follow"'), 'follow form');
   assert.ok(read('lib/value_chain_community.php').includes('data-vc-follow-toggle'), 'follow flip');
   const page = read('farmer_community.php');
-  assert.ok(page.includes('data-field-action="community_comment"'), 'comment forms');
-  assert.ok(page.includes('data-field-action="community_inquiry"'), 'inquiry forms');
+  // 2026-12-10 user override: the feed rebuild owns its comment thread via
+  // api/community/comments.php (drawer + nested replies); trade inquiries and
+  // the field-actions.js wiring left with the old widgets.
+  assert.ok(page.includes('data-vc-comment-form'), 'comment drawer form');
+  assert.ok(page.includes('name="parent_comment_id"'), 'nested replies');
   assert.ok(page.includes('vayuma-offline-queue.js'), 'queue loaded');
-  assert.ok(page.includes('field-actions.js'), 'actions loaded');
+  assert.ok(page.includes('community-reddit.js'), 'feed actions loaded');
 });
 
-test('community role chips: scroll-snap bar driving the feed role filter', () => {
+test('community pill bar: sub-topic pills replace the role chip bar', () => {
+  // 2026-12-10 user override: sub-topics are All/Hot/New/r/Maize/r/Dairy/
+  // r/Pests/r/Weather pills; role filter chips were removed with the old UI.
   const page = read('farmer_community.php');
-  assert.ok(page.includes('vc-role-chips'), 'chip bar');
-  assert.ok(page.includes('vc-chip'), 'chips');
-  assert.ok(page.includes("['role' => $chipRole]"), 'role param links');
-  const css = read('assets/css/farmer-dashboard.css');
-  assert.ok(css.includes('scroll-snap-type: x mandatory'), 'snap scroll');
-  assert.ok(css.includes('.vc-chip.is-active'), 'active chip');
+  assert.ok(page.includes('class="vc-forums"'), 'sub-topic pill bar');
+  assert.ok(page.includes('vc-sort-tabs'), 'Hot/New sort pills');
+  for (const pill of ['All</a>', 'Hot</a>', 'New</a>', 'r/Maize', 'r/Dairy', 'r/Pests', 'r/Weather']) {
+    assert.ok(page.includes(pill), pill);
+  }
+  assert.doesNotMatch(page, /vc-role-chips|vc-chip\b/, 'role chips removed');
 });
 
 test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout', () => {
@@ -174,6 +184,6 @@ test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout
   assert.ok(nc.includes('overscroll-behavior: contain'), 'notification list containment');
   const sub = read('assets/css/components-subscribe.css');
   assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v50'"), 'sw v40 for precached css');
-  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=17'), 'dashboard css v14');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v52'"), 'sw v40 for precached css');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=19'), 'dashboard css v14');
 });

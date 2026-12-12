@@ -13,6 +13,8 @@
 --   community_inquiries             role-appropriate direct inquiry/request
 -- =============================================================================
 
+USE vayuma_db;
+
 SET @i := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
            WHERE table_schema = DATABASE() AND table_name = 'farmer_circle_posts' AND column_name = 'category');
 SET @s := IF(@i = 0, 'ALTER TABLE farmer_circle_posts ADD COLUMN category VARCHAR(32) NOT NULL DEFAULT ''field_reports''', 'SELECT "category exists"');

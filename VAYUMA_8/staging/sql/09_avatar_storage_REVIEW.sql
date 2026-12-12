@@ -1,6 +1,8 @@
 -- MANUAL, REVIEW FIRST: compressed profile photos only; do not rerun blindly.
 -- Confirm this table does not already exist and back up the target database.
 -- The application stores only JPEG thumbnails of at most 81920 bytes.
+USE vayuma_db;
+
 CREATE TABLE user_avatars (
     user_id INT NOT NULL PRIMARY KEY,
     jpeg_bytes MEDIUMBLOB NOT NULL,

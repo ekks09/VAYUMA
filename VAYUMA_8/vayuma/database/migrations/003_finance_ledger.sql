@@ -7,6 +7,8 @@
 -- Idempotent: safe to re-run (IF NOT EXISTS + information_schema guard).
 -- ============================================================================
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS farm_expenses (
   id INT NOT NULL AUTO_INCREMENT,
   farm_id INT NOT NULL,

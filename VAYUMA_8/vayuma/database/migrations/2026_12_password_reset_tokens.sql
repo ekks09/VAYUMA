@@ -15,6 +15,8 @@
 -- =============================================================================
 
 -- 1) Replace the legacy table only if it exists AND lacks used_at.
+USE vayuma_db;
+
 SET @legacy := (SELECT COUNT(*) FROM information_schema.TABLES
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'password_reset_tokens');
 SET @modern := (SELECT COUNT(*) FROM information_schema.COLUMNS

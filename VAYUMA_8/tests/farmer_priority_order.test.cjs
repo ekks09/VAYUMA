@@ -9,11 +9,14 @@ const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g
 
 test('farmer dashboard follows the four-zone Kenyan farmer workflow', () => {
   const php = read('farmer_dashboard.php');
-  const positions = ['vy-workspace-bar', 'fd-zone-cash', 'fd-setup-pin', 'fd-zone-wx',
-    'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
+  // 2026-12-12 user override (mobile PWA card order): the Cashflow card
+  // moved below Active Crops; setup stays above the field zones.
+  // 2026-12-12 master-spec §7 override: money zone leads the field zones: money -> weather -> today -> crops.
+  const positions = ['vy-workspace-bar', 'fd-setup-pin', 'fd-zone-cash',
+    'fd-zone-wx', 'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
   assert.ok(positions.every(position => position >= 0), 'all four zones and setup strip exist');
   assert.ok(positions.every((position, index) => index === 0 || position > positions[index - 1]),
-    'header, money block, setup and field zones render in priority order');
+    'header, setup, money and field zones render in priority order');
   assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-objectives"|fd-zone-more/,
     'overview has no dropdown or accordion workflow');
   assert.match(php, /'Marketplace' => 'market_connect\.php'/, 'marketplace remains in the sidebar');
@@ -35,7 +38,10 @@ test('quick bar carries the four daily field tasks only', () => {
   const lib = read('lib/farmer_dashboard.php');
   assert.ok(lib.includes('function vayuma_fd_render_quick_bar('));
   assert.doesNotMatch(lib, /function vayuma_fd_render_quick_bento/);
-  const body = lib.slice(lib.indexOf('function vayuma_fd_render_quick_bar('), lib.indexOf('function vayuma_fd_render_cashflow('));
+  // 2026-12-11 user override: the duplicate money components
+  // (render_pulse/render_cashflow) were removed; the slice ends at the
+  // next remaining function.
+  const body = lib.slice(lib.indexOf('function vayuma_fd_render_quick_bar('), lib.indexOf('function vayuma_fd_render_field_verdict('));
   for (const href of ['calendar.php#fc-add-h', 'expenses.php', 'add_produce.php', 'crop_health.php']) assert.ok(body.includes(href), href);
   assert.doesNotMatch(body, /schemes\.php|help_support\.php/);
   assert.ok(body.includes(`data-fd-quick="' . count($actions)`));
@@ -117,5 +123,5 @@ test('reorder styles stack safely and stay brace-balanced', () => {
   assert.ok(css.includes('.fd-cash__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;'));
   assert.ok(css.includes('.vy-ent-card__since { margin: 6px 0 0;'));
   assert.ok(balanced(css));
-  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=17'));
+  assert.ok(read('farmer_dashboard.php').includes('assets/css/farmer-dashboard.css?v=19'));
 });

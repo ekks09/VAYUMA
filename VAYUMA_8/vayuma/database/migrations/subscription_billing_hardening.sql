@@ -3,11 +3,13 @@
 -- Adds a durable Paystack reference and an explicit manual approval state for
 -- negotiated memberships without changing existing M-Pesa payment records.
 
+USE vayuma_db;
+
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments'
      AND COLUMN_NAME='paystack_reference')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN paystack_reference VARCHAR(100) NULL AFTER transaction_reference',
+  'ALTER TABLE subscription_payments ADD COLUMN paystack_reference VARCHAR(100) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -23,7 +25,7 @@ SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments'
      AND COLUMN_NAME='billing_interval')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN billing_interval VARCHAR(20) NOT NULL DEFAULT \'monthly\' AFTER payment_method',
+  'ALTER TABLE subscription_payments ADD COLUMN billing_interval VARCHAR(20) NOT NULL DEFAULT \'monthly\'',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -32,7 +34,7 @@ SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments'
      AND COLUMN_NAME='paystack_authorization_url')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN paystack_authorization_url VARCHAR(500) NULL AFTER paystack_reference',
+  'ALTER TABLE subscription_payments ADD COLUMN paystack_authorization_url VARCHAR(500) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -41,7 +43,7 @@ SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments'
      AND COLUMN_NAME='subscription_expires_at')=0,
-  'ALTER TABLE subscription_payments ADD COLUMN subscription_expires_at DATETIME NULL AFTER paid_at',
+  'ALTER TABLE subscription_payments ADD COLUMN subscription_expires_at DATETIME NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -59,7 +61,7 @@ SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions'
      AND COLUMN_NAME='negotiated_approved')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN negotiated_approved TINYINT(1) NOT NULL DEFAULT 0 AFTER auto_renew',
+  'ALTER TABLE user_subscriptions ADD COLUMN negotiated_approved TINYINT(1) NOT NULL DEFAULT 0',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -68,7 +70,7 @@ SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions'
      AND COLUMN_NAME='negotiated_approved_by')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN negotiated_approved_by INT NULL AFTER negotiated_approved',
+  'ALTER TABLE user_subscriptions ADD COLUMN negotiated_approved_by INT NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -77,7 +79,7 @@ SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_subscriptions'
      AND COLUMN_NAME='negotiated_approved_at')=0,
-  'ALTER TABLE user_subscriptions ADD COLUMN negotiated_approved_at DATETIME NULL AFTER negotiated_approved_by',
+  'ALTER TABLE user_subscriptions ADD COLUMN negotiated_approved_at DATETIME NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

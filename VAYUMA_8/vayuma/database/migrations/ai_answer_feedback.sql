@@ -5,6 +5,8 @@
 -- response identifier, the rating, and which member gave it (for abuse
 -- accounting). Rollback: DROP TABLE ai_answer_feedback;
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS ai_answer_feedback (
   id BIGINT NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,

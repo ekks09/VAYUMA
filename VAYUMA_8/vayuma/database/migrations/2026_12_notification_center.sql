@@ -30,13 +30,15 @@
 --   (Leave the ENUM as is — removing members would fail on existing rows.)
 -- =============================================================================
 
+USE vayuma_db;
+
 SET @c := (SELECT COUNT(*) FROM information_schema.TABLES
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_notifications');
 
 -- 1. dismissed_at ------------------------------------------------------------
 SET @d := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_notifications' AND COLUMN_NAME='dismissed_at');
-SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_notifications ADD COLUMN dismissed_at DATETIME NULL DEFAULT NULL AFTER read_at', 'SELECT 1');
+SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_notifications ADD COLUMN dismissed_at DATETIME NULL DEFAULT NULL', 'SELECT 1');
 PREPARE vayuma_stmt FROM @s; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 -- 2. Inbox index for the header badge ----------------------------------------

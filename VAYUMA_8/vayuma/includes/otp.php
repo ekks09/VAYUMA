@@ -20,7 +20,9 @@ const VAYUMA_OTP_CODE_LENGTH = 6;
 /** OTP settings, or null when OTP is unavailable (fails closed). */
 function vayuma_otp_config(): ?array
 {
-    if (getenv('VAYUMA_OTP_ENABLED') !== '1') return null;
+    // Active at all times once Brevo is configured (2026-12-10); setting the
+    // legacy VAYUMA_OTP_ENABLED flag to exactly '0' is an emergency stop.
+    if (getenv('VAYUMA_OTP_ENABLED') === '0') return null;
     $key = trim((string)getenv('BREVO_API_KEY'));
     $sender = trim((string)(getenv('BREVO_SENDER_EMAIL') ?: getenv('BREVO_FROM_EMAIL')));
     $senderName = trim((string)(getenv('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));

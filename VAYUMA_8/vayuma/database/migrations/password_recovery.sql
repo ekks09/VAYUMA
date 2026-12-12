@@ -11,6 +11,8 @@
 -- Superseded by 2026_12_password_reset_tokens.sql (step 28), which also
 -- replaces the earlier one-row-per-user shape. Kept in the same shape here so
 -- running either file gives the same table.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,

@@ -11,6 +11,8 @@
 --    payload_md5) — publishers include a date/nonce in the payload when a
 --    recurrence of the same logical event is legal.
 -- ---------------------------------------------------------------------------
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS ai_platform_events (
   id BIGINT NOT NULL AUTO_INCREMENT,
   event_type VARCHAR(60) NOT NULL,
@@ -72,35 +74,35 @@ PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_s
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_recommendations' AND COLUMN_NAME='scope');
 SET @stmt := IF(@col_exists=0,
-  'ALTER TABLE farm_recommendations ADD COLUMN scope ENUM(''farm'',''account'',''platform'') NOT NULL DEFAULT ''farm'' AFTER crop_id',
+  'ALTER TABLE farm_recommendations ADD COLUMN scope ENUM(''farm'',''account'',''platform'') NOT NULL DEFAULT ''farm''',
   'SELECT 1');
 PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_recommendations' AND COLUMN_NAME='role_key');
 SET @stmt := IF(@col_exists=0,
-  'ALTER TABLE farm_recommendations ADD COLUMN role_key VARCHAR(40) NULL AFTER scope',
+  'ALTER TABLE farm_recommendations ADD COLUMN role_key VARCHAR(40) NULL',
   'SELECT 1');
 PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_recommendations' AND COLUMN_NAME='priority');
 SET @stmt := IF(@col_exists=0,
-  'ALTER TABLE farm_recommendations ADD COLUMN priority ENUM(''low'',''normal'',''high'',''urgent'') NOT NULL DEFAULT ''normal'' AFTER status',
+  'ALTER TABLE farm_recommendations ADD COLUMN priority ENUM(''low'',''normal'',''high'',''urgent'') NOT NULL DEFAULT ''normal''',
   'SELECT 1');
 PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_recommendations' AND COLUMN_NAME='snoozed_until');
 SET @stmt := IF(@col_exists=0,
-  'ALTER TABLE farm_recommendations ADD COLUMN snoozed_until DATETIME NULL AFTER priority',
+  'ALTER TABLE farm_recommendations ADD COLUMN snoozed_until DATETIME NULL',
   'SELECT 1');
 PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_recommendations' AND COLUMN_NAME='expires_at');
 SET @stmt := IF(@col_exists=0,
-  'ALTER TABLE farm_recommendations ADD COLUMN expires_at DATETIME NULL AFTER snoozed_until',
+  'ALTER TABLE farm_recommendations ADD COLUMN expires_at DATETIME NULL',
   'SELECT 1');
 PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
@@ -149,14 +151,14 @@ CREATE TABLE IF NOT EXISTS ai_notification_prefs (
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_notifications' AND COLUMN_NAME='priority');
 SET @stmt := IF(@col_exists=0,
-  'ALTER TABLE farm_notifications ADD COLUMN priority ENUM(''normal'',''low'',''high'',''urgent'') NOT NULL DEFAULT ''normal'' AFTER type',
+  'ALTER TABLE farm_notifications ADD COLUMN priority ENUM(''normal'',''low'',''high'',''urgent'') NOT NULL DEFAULT ''normal''',
   'SELECT 1');
 PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_notifications' AND COLUMN_NAME='expires_at');
 SET @stmt := IF(@col_exists=0,
-  'ALTER TABLE farm_notifications ADD COLUMN expires_at DATETIME NULL AFTER priority',
+  'ALTER TABLE farm_notifications ADD COLUMN expires_at DATETIME NULL',
   'SELECT 1');
 PREPARE vayuma_stmt FROM @stmt; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 

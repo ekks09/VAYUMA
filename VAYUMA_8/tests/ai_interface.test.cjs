@@ -7,7 +7,7 @@ test('AI page and global launcher share the compact chat component',()=>{
  assert.match(page,/data-ai-page/);assert.match(page,/ai-chat\.js/);assert.match(page,/ai-chat\.css/);assert.doesNotMatch(page,/YOUR TOOLKIT|Guidance you can check|externalConsent/);
  assert.match(pwa,/\$_SESSION\['logged_in'\]/);assert.match(pwa,/ai-chat\.js/);assert.match(pwa,/vayuma-ai-csrf/);
  for(const pattern of [/role="log"/,/role','dialog'/,/AbortController/,/requestId/,/Shift|shiftKey/,/external AI service/])assert.match(script,pattern);
- assert.match(css,/z-index:9999/);assert.match(css,/width:min\(400px,100%\)/);assert.match(css,/prefers-reduced-motion/);
+ assert.match(css,/z-index: 40/);assert.match(css,/width:min\(400px,100%\)/);assert.match(css,/prefers-reduced-motion/);
  assert.doesNotMatch(script,/externalConsent|rule_based/);
 });
 test('NVIDIA gets curated guidance, not live account access',()=>{const guide=read('includes/ai_platform_guide.php');assert.match(guide,/role-specific dashboard/);assert.match(guide,/cannot see current listings/);assert.match(guide,/Payment processing is currently unavailable/);assert.match(read('includes/nvidia_advisor.php'),/vayuma_ai_guide\(\$question, \$language, true\)/);});

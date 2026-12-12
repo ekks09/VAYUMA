@@ -41,25 +41,31 @@ test('hero: compact 2-column header with gold chip, slim alert, 3-column actions
 
 test('deck: crop tiles, playbooks, digest, tasks, quick entry, FAB', () => {
   const deck = read('vayuma/includes/dashboard_command.php');
-  assert.ok(deck.includes('data-dck-crop'), 'crop tiles');
-  assert.ok(deck.includes('data-dck-sell'), 'Sell quick action');
+  // 2026-12-12 master-spec D27 override: crop chip tiles duplicated the crop cards.
+  assert.ok(!deck.includes('data-dck-crop'), 'no duplicated crop tiles (D27)');
+  assert.ok(!deck.includes('data-dck-sell'), 'no duplicate Sell tile action (D27 override 2026-12-12)');
   assert.ok(deck.includes('data-dck-playbook'), 'Quick-Start Playbook drawer');
   assert.ok(deck.includes('Seed rate 25–30 kg/acre'), 'beans playbook content');
   assert.ok(deck.includes('Smart Daily Digest'), 'digest card');
-  assert.ok(deck.includes("data-dck-cadence-set=\"high_only\""), 'High-Priority Only cadence');
-  assert.ok(deck.includes('data-dck-remind') && deck.includes('data-dck-done'), 'Remind me + Done');
+  // 2026-12-12 master-spec D26 override: digest keeps only real items.
+  assert.ok(!deck.includes('data-dck-cadence-set'), 'no digest filter chips (D26)');
+  assert.ok(!deck.includes('data-dck-remind'), 'next-actions folded into Today (D20 override 2026-12-12)');
   assert.ok(deck.includes('data-dck-quick-form'), 'quick-entry sheet');
-  assert.ok(deck.includes('data-dck-open-modal'), 'One-Tap Entry FAB');
+  // 2026-12-12 master-spec D01 override: the FAB is deleted; the quick-entry
+  // sheet survives (opened from the dock + quick-add sheet).
+  assert.ok(deck.includes('data-dck-open-modal'), 'quick-entry sheet trigger kept');
+  assert.ok(!deck.includes('class="dck-fab"'), 'no One-Tap Entry FAB (D01)');
   assert.ok(deck.includes('data-csrf-token'), 'CSRF for deck fetches');
 });
 
 test('dashboard.css pins the master-spec tokens and collision fixes', () => {
   const css = read('vayuma/assets/css/dashboard.css');
-  for (const token of ['#071710', '#0D281D', '#34D399', '#FBBF24', "'Inter'"]) assert.ok(css.includes(token), token);
+  // 2026-12-12 master-spec D04 override: one family via var(--font).
+  for (const token of ['#071710', '#0D281D', '#34D399', '#FBBF24', 'var(--font']) assert.ok(css.includes(token), token);
   assert.ok(css.includes('padding-bottom: 104px'), 'scroll padding keeps content above the nav');
-  assert.match(css, /\.dck-fab\s*\{[^}]*bottom:\s*84px;\s*right:\s*16px/s, 'FAB placement');
-  assert.match(css, /\.dck-fab\s*\{[^}]*width:\s*48px;\s*height:\s*48px/s, 'FAB size');
-  assert.match(css, /\.dck-fab\s*\{[^}]*z-index:\s*40/s, 'FAB layer');
+  assert.ok(!/\.dck-fab\s*\{/.test(css), 'no .dck-fab rule (D01, 2026-12-12 master-spec override)');
+
+
   assert.ok(css.includes('rgba(251, 191, 36, 0.12)') && css.includes('rgba(251, 191, 36, 0.3)'), 'gold chip spec colors');
   assert.ok(css.includes('rgba(239, 68, 68, 0.12)') && css.includes('rgba(239, 68, 68, 0.35)'), 'alert strip spec colors');
 });
@@ -88,15 +94,18 @@ test('marketplace: Sell deep link prefill and in-app quote accept flow', () => {
   assert.ok(add.includes("WHERE f.user_id = ? AND fc.crop_name = ?"), 'crop-name prefill from own crops');
 });
 
-test('community: sub-forums, karma, advisor badge, moderation flag', () => {
+test('community: topic pills, vote karma, moderation endpoint (2026-12-10 user override)', () => {
+  // The user explicitly ordered the old community UI deleted (sub-forum
+  // loops, advisor badge, in-page karma schema, post flag controls) and a
+  // Reddit-style feed built instead; these pins follow the shipped spec.
   const comm = read('vayuma/farmer_community.php');
-  assert.ok(comm.includes('vc-forums__tab'), 'sub-forum tabs');
-  for (const f of ['forum=<?= $h($vcFKey) ?>']) assert.ok(comm.includes(f), f);
-  assert.ok(comm.includes('Commun'.concat('ity Advisor')), 'advisor badge');
-  assert.ok(comm.includes('user_karma (user_id, karma_points)'), 'karma accrual on votes');
-  assert.ok(comm.includes('comm_action" value="flag"'), 'flag control');
-  assert.ok(comm.includes('flag_reason'), 'flag storage');
-  assert.ok(comm.includes('data-forum='), 'per-post forum tags');
+  assert.ok(comm.includes('vc-forums__tab'), 'sub-topic pills');
+  assert.ok(comm.includes('topic=r%2FMaize'), 'topic filter links');
+  assert.ok(comm.includes('community-reddit.js'), 'feed js');
+  const lib = read('vayuma/lib/community_reddit.php');
+  assert.ok(lib.includes('community_votes'), 'vote karma store');
+  assert.ok(lib.includes('data-vc-vote="1"'), 'upvote');
+  assert.ok(read('vayuma/api/community/moderate.php').includes("'flag'"), 'flag control in moderation API');
   assert.ok(read('vayuma/assets/css/community-social.css').includes('.vc-advisor'), 'advisor styles');
 });
 

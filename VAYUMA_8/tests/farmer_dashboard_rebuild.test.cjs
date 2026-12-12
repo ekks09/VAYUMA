@@ -22,8 +22,8 @@ function balanced(source) {
 }
 
 test('scoped farmer glass skin follows the shared foundations without replacing global tokens', () => {
-  const base = dash.indexOf('assets/css/farmer-dashboard.css?v=17');
-  const zone = dash.indexOf('assets/css/four-zone-overview.css?v=4');
+  const base = dash.indexOf('assets/css/farmer-dashboard.css?v=19');
+  const zone = dash.indexOf('assets/css/four-zone-overview.css?v=5');
   const rebuild = dash.indexOf('assets/css/farmer-dashboard-redesign.css?v=10');
   assert.ok(base > -1 && zone > base && rebuild > zone);
   assert.equal((dash.match(/frontend\/css\/elevate\.css/g) || []).length, 0, 'elevate is already loaded by the shared head');
@@ -34,7 +34,9 @@ test('scoped farmer glass skin follows the shared foundations without replacing 
 });
 
 test('rebuilt overview keeps the four-zone order and server-backed interactions', () => {
-  const markers = ['fd-overview-hero', 'class="fd-zone-cash"', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus"', 'class="vy-bento-card fd-zone-crop"'];
+  // 2026-12-12 master-spec §7 override: hero -> money -> weather ->
+  // today -> crops -> calendar -> tip -> activity -> reports.
+  const markers = ['fd-overview-hero', 'class="fd-zone-cash', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus"', 'class="vy-bento-card fd-zone-crop"', 'fd-calendar__grid', 'fd-activity__head'];
   let previous = -1;
   for (const marker of markers) {
     const at = dash.indexOf(marker);
@@ -62,8 +64,9 @@ test('weather shows real readings and an honest unavailable state', () => {
   assert.ok(dash.includes('vayuma_livewx_spray_hourly'));
   assert.ok(dash.includes('(new \\Vayuma\\Services\\WeatherService($conn))->getWeatherForFarm($farmId, $userId)'));
   assert.ok(dash.includes('fd-zone-wx__status'), 'live/saved/unavailable weather status is explicit');
-  assert.ok(dash.includes('fd-zone-wx__outlook'), 'five-day outlook reuses the normalized service payload');
-  assert.ok(dash.includes("array_slice((array)($fdZoneWx['daily'] ?? []), 0, 5)"));
+  assert.ok(dash.includes('fd-zone-wx__outlook'), 'outlook reuses the normalized service payload');
+  // 2026-12-12 master-spec D15 override: date-keyed 3-day outlook, past days dropped.
+  assert.ok(dash.includes('count($fdZoneOutlook) >= 3') && dash.includes('$fdZoneDayDate < $fdZoneTodayIso'));
   assert.ok(dash.includes('$fdZoneFeelsLikeText') && dash.includes('$fdZoneDewPointText'));
   assert.ok(dash.includes('$fdZoneSoilMoistureText') && dash.includes('fd_weather_soil_note'));
 });
@@ -92,12 +95,16 @@ test('bottom dock actions and sheet close controls use inline SVG icons', () => 
 
 test('cash grid has three honest all-time cells and no obsolete listing state', () => {
   assert.ok(dash.includes("array_key_exists('available', $fdZoneCash)"));
-  assert.ok(dash.includes("$fdZoneFmt($fdZoneExp)"));
-  assert.ok(dash.includes("$fdZoneFmt($fdZoneRev)"));
-  assert.ok(dash.includes("$fdZoneFmt($fdZoneNet)"));
+  // 2026-12-12 money UI spec override: figures render through kes(cents).
+  assert.ok(dash.includes('vayuma_ledger_kes('));
   assert.ok(dash.includes("vayuma_fd_tr('fd_cash_all_time'"));
-  assert.ok(dash.includes('fd-zone-cash__breakdown'), 'real expense-category detail is rendered');
-  assert.equal((dash.match(/class="fd-zone-cash__cell/g) || []).length, 3, 'expenses, sales and net only');
+  assert.ok(!dash.includes('fd-zone-cash__breakdown'), 'compact cash row only — category detail lives in the full ledger (2026-12-10 user mandate)');
+  // 2026-12-12 money UI spec override: the rows card became the live gauge card — one gauge + legend, every figure from vayuma_ledger_summary().
+  assert.ok(dash.includes('vayuma_ledger_gauge_markup('), 'gauge is the one money component');
+  assert.ok(dash.includes('vayuma_ledger_gauge_markup($fdLedgerSum, 132, true'), 'gauge opens the breakdown sheet');
+  assert.ok(read('lib/ledger.php').includes('data-money-gauge'), 'renderer wires the sheet opener');
+  assert.equal((dash.match(/data-ledger-filter=/g) || []).length, 2, 'sales and expenses legend rows');
+  assert.ok(!dash.includes('class="fd-cash-row'), 'no leftover cash rows');
   assert.doesNotMatch(dash, /fd-zone-cash__cell--listings|fd-zone-listings/);
   assert.doesNotMatch(dash, /\$totalListings|\$categoryStats|\$marketSummary|\$recentNotifications/);
   assert.doesNotMatch(dash, /produce_listings/, 'removed overview sections no longer query marketplace listings');

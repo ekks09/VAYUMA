@@ -1,4 +1,6 @@
 -- Run once in the vayuma_db database.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS stakeholder_offers (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     provider_id INT(11) NOT NULL,

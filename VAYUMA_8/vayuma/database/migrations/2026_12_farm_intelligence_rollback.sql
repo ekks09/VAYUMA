@@ -4,6 +4,8 @@
 -- php run_migration.php database/migrations/2026_12_farm_intelligence_rollback.sql
 -- ============================================================================
 
+USE vayuma_db;
+
 DROP TABLE IF EXISTS intelligence_feedback_events;
 DROP TABLE IF EXISTS intelligence_nudges;
 DROP TABLE IF EXISTS daily_farm_todos;

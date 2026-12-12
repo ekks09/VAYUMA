@@ -87,7 +87,8 @@ test('community moderation is RBAC-gated and allowlisted alongside vote', () => 
     assert.ok(m.includes(lit), lit);
   }
   const ht = read('api/community/.htaccess');
-  assert.ok(/upload_media\|presence\|reaction\|vote\|moderate/.test(ht), 'vote + moderate reachable (403 fixed)');
+  // 2026-12-10 user override: feed/comments replaced upload_media/presence/reaction.
+  assert.ok(/feed\|comments\|vote\|moderate/.test(ht), 'vote + moderate reachable (403 fixed)');
 });
 
 test('next-action endpoint is live and allowlisted', () => {

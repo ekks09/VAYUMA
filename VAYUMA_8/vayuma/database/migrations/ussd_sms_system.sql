@@ -1,5 +1,7 @@
 -- VAYUMA USSD and SMS support tables. Run once in phpMyAdmin against vayuma_db.
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS sms_messages (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     phone_number VARCHAR(20) NOT NULL,

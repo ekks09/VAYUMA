@@ -1,4 +1,6 @@
 -- VAYUMA delivery workflow foundation.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS delivery_requests (
  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
  order_id INT NOT NULL,

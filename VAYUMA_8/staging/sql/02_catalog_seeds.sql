@@ -2,6 +2,8 @@
 -- Existing plan pricing and categories are not overwritten. Role definitions live in PHP.
 -- Only counties are provided; verified sub-counties and wards must be supplied separately.
 
+USE vayuma_db;
+
 INSERT INTO subscription_plans (role_key, stakeholder_name, monthly_price, plan_type) VALUES
 ('farmer','Farmer',299,'paid'),('consumer','Consumer',199,'paid'),('buyer','Buyer',499,'paid'),('transport_provider','Transport Provider',399,'paid'),('input_supplier','Input Supplier',999,'paid'),('manufacturer','Manufacturer',999,'paid'),('warehouse_provider','Warehouse Provider',799,'paid'),('retailer','Retailer',499,'paid'),('agribusiness','Agribusiness / Trader',699,'paid'),('cooperative','Cooperative',999,'paid'),('researcher','Researcher / Research Institution',999,'paid'),('extension_officer','Agricultural Extension Officer',NULL,'free'),('veterinary_officer','Veterinary Officer',499,'paid'),('financial_institution','Financial Institution',2999,'paid'),('insurance_provider','Insurance Provider',1999,'paid'),('government_officer','Government Officer',NULL,'free'),('ngo_partner','NGO / Development Partner',1499,'paid'),('agricultural_service_provider','Agricultural Service Provider',799,'paid'),('strategic_partner','Strategic Partner',NULL,'negotiated')
 ON DUPLICATE KEY UPDATE id=id;

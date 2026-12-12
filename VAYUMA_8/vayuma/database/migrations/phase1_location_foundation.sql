@@ -1,5 +1,7 @@
 -- VAYUMA Phase 1: common stakeholder location foundation
 -- Compatible with MariaDB 10.4 / MySQL 8. Take a DB backup before running.
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS administrative_units (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   parent_id INT UNSIGNED DEFAULT NULL,

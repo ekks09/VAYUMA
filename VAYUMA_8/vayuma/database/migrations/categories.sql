@@ -3,6 +3,8 @@
 -- Safe additive migration: preserves existing produce listings and free-text category data.
 -- Run once in phpMyAdmin or via PHP against vayuma_db.
 
+USE vayuma_db;
+
 CREATE TABLE IF NOT EXISTS produce_categories (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(100) NOT NULL,
@@ -34,7 +36,7 @@ ON DUPLICATE KEY UPDATE name=VALUES(name), description=VALUES(description), colo
 -- Add category_id FK to produce_listings (safe additive change)
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='produce_listings' AND COLUMN_NAME='category_id')=0,
-  'ALTER TABLE produce_listings ADD COLUMN category_id INT UNSIGNED NULL AFTER category',
+  'ALTER TABLE produce_listings ADD COLUMN category_id INT UNSIGNED NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

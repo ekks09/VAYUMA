@@ -21,7 +21,9 @@ const exists = (rel) => fs.existsSync(path.join(root, rel));
 // declarations in the file (duplicates included). Computed 2026-12-07 from
 // the shipped base stylesheets; verified identical to base commit c7e7554.
 const TOKEN_FINGERPRINTS = {
-  'assets/css/vayuma-tokens.css': ['14ea995bbbb5d3b4713945ca18d13491dfb979cd8db6f9eeda99a568f35e6d31', 127],
+  // 2026-12-12 master-spec D04 (deliberate token change): --font-sans and
+  // --font-mono now alias the single UI family (Inter stack).
+  'assets/css/vayuma-tokens.css': ['cfcd41400e55a9cbc9abca5c51d4ce1235b19cbb35b8a25d69b30a389cde0990', 127],
   'assets/css/farmer-dashboard.css': ['302470caf265ffdd57f7ac07a5d2efcf96a90a63828d8d22f83a24397bc186ae', 52],
   'frontend/css/mobile-app.css': ['2a6182cd2f156d73881f4eadc5d3938c9940b2e89d1a54a19d96c4265fdaf586', 6],
   'assets/css/today-hub.css': ['479e30acd29f2a10e80867498324cd4730100db291062e7fe6e9b5e4293803c4', 20],
@@ -131,7 +133,7 @@ test('Standard 3b: zone data is computed BEFORE the markup that prints it', () =
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.indexOf("$liveWxPayload = ['wx'") < dash.indexOf('class="fd-zone-wx'),
     'live weather fetched before the Zone 1 bar renders');
-  assert.ok(dash.indexOf('$cashSummary = vayuma_expense_season_summary') < dash.indexOf('class="fd-zone-cash"'),
+  assert.ok(dash.indexOf('$cashSummary = vayuma_expense_season_summary') < dash.indexOf('class="fd-zone-cash"') && dash.indexOf('$fdLedgerSum = vayuma_ledger_summary') < dash.indexOf('class="fd-zone-cash"'),
     'cash summary computed before the Zone 2 grid renders');
 });
 
@@ -155,7 +157,7 @@ test('Standard 4: manifest valid, icons real PNGs at declared sizes', () => {
 
 test('Standard 4: service worker caches public shell only, never authenticated HTML', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'vayuma-public-v50'/, 'cache rotated to v44');
+  assert.match(sw, /const CACHE = 'vayuma-public-v52'/, 'cache rotated to v44');
   const filesBlock = sw.slice(sw.indexOf('PUBLIC_FILES'), sw.indexOf('self.addEventListener(\'install\''));
   assert.doesNotMatch(filesBlock, /\.php/, 'no PHP pages in the precache list');
   assert.ok(filesBlock.includes('assets/css/farmer-dashboard.css'), 'dashboard CSS precached');

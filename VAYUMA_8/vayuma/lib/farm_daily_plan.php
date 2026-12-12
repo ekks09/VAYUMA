@@ -829,6 +829,8 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
         . ' data-msg-refreshing="' . $h(vayuma_dp_tr('plan_refreshing')) . '"'
         . ' data-msg-done-all="' . $h(vayuma_dp_tr('plan_done_all')) . '"'
         . ' data-msg-progress="' . $h(vayuma_dp_tr('plan_progress')) . '"'
+        . ' data-msg-deleted="' . $h(vayuma_dp_tr('plan_deleted')) . '"'
+        . ' data-msg-undo="' . $h(vayuma_dp_tr('plan_undo')) . '"'
         . ' data-plan-default-expanded="' . ($dashboardExpanded ? '1' : '0') . '"';
     $html = '<section' . $attrs . ' aria-labelledby="vy-plan-title">';
     $html .= '<header class="vy-plan__head"><div><h3 id="vy-plan-title">' . $h(vayuma_dp_tr('plan_title')) . '</h3>'
@@ -838,7 +840,7 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     }
     $html .= '</header>';
     $html .= '<div class="vy-plan__progress"><div class="vy-plan__bar" role="progressbar" aria-valuemin="0" aria-valuemax="' . $total . '" aria-valuenow="' . $done . '" aria-label="' . $h(vayuma_dp_tr('plan_title')) . '"><span style="transform:scaleX(' . ($total > 0 ? round($done / $total, 3) : 0) . ')"></span></div>'
-        . '<span class="vy-plan__count" data-plan-count>' . $h($total > 0 && $done === $total ? vayuma_dp_tr('plan_done_all') : vayuma_dp_tr('plan_progress', null, $done, $total)) . '</span></div>';
+        . '<span class="vy-plan__count" data-plan-count data-task-counter>' . $h($total > 0 && $done === $total ? vayuma_dp_tr('plan_done_all') : vayuma_dp_tr('plan_progress', null, $done, $total)) . '</span></div>';
     $html .= '<p class="vy-plan__status" role="status" aria-live="polite" data-plan-status></p>';
     // Collapsed summary: open-count badge + first open item title (1-line
     // clamp) + expand. The list stays hidden until the member expands it.

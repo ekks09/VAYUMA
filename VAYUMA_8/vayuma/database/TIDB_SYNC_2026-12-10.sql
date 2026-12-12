@@ -16,6 +16,8 @@
 -- subscriptions) already exist from the main install.
 -- ============================================================================
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 -- ==========================================================================
@@ -378,8 +380,8 @@ VALUES
  'Seed touching concentrated basal fertiliser can germinate poorly; always mix fertiliser with soil first.',
  'KALRO-cited Kenyan extension guidance', 'Kenya maize production extension guidance', 'https://aiap.or.ke/index.php/2023/05/17/expert-guide-to-maize-farming-in-kenya/', '2023-05-17', 'reviewed_extension', 1),
 ('maize-topdressing', 'Maize top-dressing timing (Kenya)', 'fertilisation', 'Maize', 'crop',
- 'Top-dressing with CAN (Calcium Ammonium Nitrate) is commonly recommended when the crop is about knee high, roughly 4-6 weeks after planting, placed 10-15 cm away from the stem. In high-rainfall areas a second split is often applied before tasseling (about 8-10 weeks after planting). Growth-stage timing matters more than calendar dates because varieties grow at different speeds.',
- 'Plan one CAN top-dress when maize is knee high (about 4-6 weeks after planting) and, where rainfall is good, a second before tasseling. Follow current product and soil-test guidance for rates.',
+ 'Top-dressing with CAN (Calcium Ammonium Nitrate) is commonly recommended when the crop is about knee high, roughly 4-6 weeks, placed 10-15 cm away from the stem. In high-rainfall areas a second split is often applied before tasseling (about 8-10 weeks). Growth-stage timing matters more than calendar dates because varieties grow at different speeds.',
+ 'Plan one CAN top-dress when maize is knee high (about 4-6 weeks) and, where rainfall is good, a second before tasseling. Follow current product and soil-test guidance for rates.',
  'Do not apply fertiliser rates from a calendar without considering soil test results, variety and rainfall; consult your local extension office for rates.',
  'KALRO-cited Kenyan extension guidance', 'Kenya maize production extension guidance', 'https://aiap.or.ke/index.php/2023/05/17/expert-guide-to-maize-farming-in-kenya/', '2023-05-17', 'reviewed_extension', 1),
 ('maize-harvest-storage', 'Maize harvest and aflatoxin-safe storage', 'post_harvest', 'Maize', 'crop',
@@ -418,8 +420,8 @@ VALUES
  'Over-planking or extended rounds reduce quality and yield; consult your factory or extension officer for your zone''s schedule.',
  'Kenyan tea extension guidance (reviewed)', 'Kenya extension ecosystem guidance', 'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 ('coffee-pruning-cycle', 'Coffee pruning and maintenance cycle', 'pruning_maintenance', 'Coffee', 'crop',
- 'Coffee is a long-lived perennial with an annual maintenance cycle: pruning is commonly done after the main harvest, removing old or exhausted branches, suckers and low-hanging growth to keep the bush open and productive. Coffee also needs recurring nutrition, mulching and pest/disease monitoring (including coffee berry disease and leaf rust watches in suitable seasons). Exact local timing varies by region and variety.',
- 'Plan an annual pruning round after your main harvest and monitor for pests and disease through the year; confirm local timing with your county extension office or factory agronomist.',
+ 'Coffee is a long-lived perennial with an annual maintenance cycle: pruning is commonly done main harvest, removing old or exhausted branches, suckers and low-hanging growth to keep the bush open and productive. Coffee also needs recurring nutrition, mulching and pest/disease monitoring (including coffee berry disease and leaf rust watches in suitable seasons). Exact local timing varies by region and variety.',
+ 'Plan an annual pruning round main harvest and monitor for pests and disease through the year; confirm local timing with your county extension office or factory agronomist.',
  'Pruning with contaminated tools can spread disease; do not guess local timing — verify with local extension guidance.',
  'Kenyan coffee extension guidance (reviewed)', 'Kenya extension ecosystem guidance', 'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 ('kenya-seasons-context', 'Kenya growing seasons (context, not a schedule)', 'general', NULL, NULL,
@@ -454,14 +456,14 @@ VALUES
  'Prepare the seedbed for planting', 'Clear weeds and prepare a seedbed so planting can start with the rains; ensure drainage.', 'anchor_offset', -14, 3, 4, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'normal',
  (SELECT id FROM agro_knowledge_records WHERE slug='maize-crop-profile'), 'Plant at rain onset; prepare beforehand.', 1, 1),
 ('maize-gap-filling', 'Maize: check germination and fill gaps', 'Maize', 'crop', 'annual', 'establishment', 'establishment', 'establishment',
- 'Check germination and fill gaps', 'Walk the field about a week after planting; where germination failed, refill gaps promptly with the same variety.', 'anchor_offset', 7, 0, 7, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'normal',
+ 'Check germination and fill gaps', 'Walk the field about a week; where germination failed, refill gaps promptly with the same variety.', 'anchor_offset', 7, 0, 7, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'normal',
  (SELECT id FROM agro_knowledge_records WHERE slug='maize-crop-profile'), 'Early establishment check.', 1, 1),
 ('maize-weeding-rounds', 'Maize: weed control rounds', 'Maize', 'crop', 'annual', 'vegetative', 'weed_control', 'weed_management',
  'Weed the maize field (round #n)', 'Keep the crop weed-free, especially in the first six weeks; avoid damaging roots.', 'recurring_interval', NULL, 2, 3, 21, 21, 63, 3, NULL, NULL, 0, 'high',
  (SELECT id FROM agro_knowledge_records WHERE slug='maize-crop-profile'), 'Critical early weed control window.', 1, 1),
 ('maize-topdress-1', 'Maize: first top-dressing (knee height)', 'Maize', 'crop', 'annual', 'vegetative', 'fertiliser_application', 'fertilisation',
  'Top-dress maize (first CAN round)', 'Maize is around knee height now: apply the first CAN top-dress about 10-15 cm from stems. Confirm the rate for your soils with your extension office or soil test.', 'anchor_offset', 32, 7, 10, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'high',
- (SELECT id FROM agro_knowledge_records WHERE slug='maize-topdressing'), 'CAN at knee height, about 4-6 weeks after planting.', 1, 1),
+ (SELECT id FROM agro_knowledge_records WHERE slug='maize-topdressing'), 'CAN at knee height, about 4-6 weeks.', 1, 1),
 ('maize-topdress-2', 'Maize: optional second top-dressing (pre-tasseling)', 'Maize', 'crop', 'annual', 'vegetative', 'fertiliser_application', 'fertilisation',
  'Optional second top-dress before tasseling', 'In high-rainfall areas a second CAN split is often applied before tasseling. Skip if the crop looks oversupplied or rains are poor; confirm locally.', 'anchor_offset', 63, 7, 7, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'normal',
  (SELECT id FROM agro_knowledge_records WHERE slug='maize-topdressing'), 'Second split 8-10 weeks where rainfall allows.', 1, 1),
@@ -469,7 +471,7 @@ VALUES
  'Scout maize for pests (e.g. fall armyworm)', 'Inspect leaves and whorls for fall armyworm and other pests; act early using label-approved options and record what you find.', 'recurring_interval', NULL, 1, 2, 14, 7, 91, 12, NULL, NULL, 0, 'normal',
  (SELECT id FROM agro_knowledge_records WHERE slug='maize-crop-profile'), 'Regular scouting is standard extension advice.', 1, 1),
 ('maize-harvest-window', 'Maize: harvest window opens', 'Maize', 'crop', 'annual', 'maturation', 'harvest', 'harvest',
- 'Maize harvest window (variety-dependent)', 'Early varieties may be ready from about 4 months after planting; late highland varieties take up to about 5 months. Judge readiness on the crop (dry husks, hard grain) and dry grain properly before storage.', 'anchor_offset', 140, 20, 40, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'high',
+ 'Maize harvest window (variety-dependent)', 'Early varieties may be ready from about 4 months; late highland varieties take up to about 5 months. Judge readiness on the crop (dry husks, hard grain) and dry grain properly before storage.', 'anchor_offset', 140, 20, 40, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'high',
  (SELECT id FROM agro_knowledge_records WHERE slug='maize-harvest-storage'), 'Maturity varies 3-5 months by variety; window reflects that range.', 1, 1),
 -- Beans (annual)
 ('beans-weeding', 'Beans: early weed control', 'Beans', 'crop', 'annual', 'vegetative', 'weed_control', 'weed_management',
@@ -486,7 +488,7 @@ VALUES
  'Scout tomatoes for pests and disease', 'Inspect leaves, stems and fruit for leaf spots, wilting and insects; address early per label and local advice.', 'recurring_interval', NULL, 1, 2, 14, 7, 84, 10, NULL, NULL, 0, 'normal',
  (SELECT id FROM agro_knowledge_records WHERE slug='tomato-crop-profile'), 'Frequent inspection is core tomato advice.', 1, 1),
 ('tomato-harvest-window', 'Tomato: harvest window opens', 'Tomato', 'crop', 'annual', 'fruiting', 'harvest', 'harvest',
- 'Tomato harvest begins (variety-dependent)', 'Fruit typically starts ripening about 2-4 months after transplanting depending on variety; pick at appropriate maturity and handle carefully.', 'anchor_offset', 75, 15, 45, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'normal',
+ 'Tomato harvest begins (variety-dependent)', 'Fruit typically starts ripening about 2-4 months depending on variety; pick at appropriate maturity and handle carefully.', 'anchor_offset', 75, 15, 45, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'normal',
  (SELECT id FROM agro_knowledge_records WHERE slug='tomato-crop-profile'), '3-5 month range to productive harvest.', 1, 1),
 -- Irish Potato (annual)
 ('potato-earthing-up', 'Irish potato: earthing up', 'Irish Potato', 'crop', 'annual', 'vegetative', 'crop_maintenance', 'pruning_maintenance',
@@ -512,7 +514,7 @@ VALUES
  'Monitor bananas for wilt symptoms', 'Check stools for wilt signs (yellowing, wilting leaves, discoloured fruit bunches). Uproot and bury affected mats; disinfect tools.', 'recurring_interval', NULL, 2, 5, 30, 30, 360, 12, NULL, NULL, 0, 'high',
  (SELECT id FROM agro_knowledge_records WHERE slug='banana-wilt-hygiene'), 'KALRO factsheet: close monitoring is a key cultural measure.', 1, 1),
 ('coffee-pruning-annual', 'Coffee: annual pruning round', 'Coffee', 'crop', 'perennial', NULL, 'crop_maintenance', 'pruning_maintenance',
- 'Coffee pruning round', 'Prune after the main harvest: remove exhausted branches and suckers and keep the bush open. Confirm local timing with your extension office or factory agronomist.', 'seasonal_date', NULL, 20, 40, NULL, NULL, NULL, NULL, 2, 15, 0, 'normal',
+ 'Coffee pruning round', 'Prune main harvest: remove exhausted branches and suckers and keep the bush open. Confirm local timing with your extension office or factory agronomist.', 'seasonal_date', NULL, 20, 40, NULL, NULL, NULL, NULL, 2, 15, 0, 'normal',
  (SELECT id FROM agro_knowledge_records WHERE slug='coffee-pruning-cycle'), 'Annual post-harvest pruning cycle; local timing varies.', 1, 1),
 ('coffee-monitoring', 'Coffee: pest and disease monitoring', 'Coffee', 'crop', 'perennial', NULL, 'pest_disease_scouting', 'pest_disease',
  'Monitor coffee for pests and disease', 'Regularly inspect for coffee berry disease, leaf rust and pests, especially in suitable weather for disease; follow label and local guidance.', 'recurring_interval', NULL, 2, 5, 30, 30, 360, 12, NULL, NULL, 0, 'normal',
@@ -534,11 +536,11 @@ VALUES
  'Forecast model estimate, not a guaranteed outcome; verify local conditions before spraying.', 'high', 1),
 ('spray-rain-caution', 'pest_disease', NULL, 'precipitation_probability', 'gte', 60, 2,
  'Rain may wash off sprays',
- 'Rain probability of {value}% is forecast in the next {window} day(s). Rain soon after spraying can wash products off before they work. If you must spray, check the label rain guidance and re-check the forecast.',
+ 'Rain probability of {value}% is forecast in the next {window} day(s). Rain soon can wash products off before they work. If you must spray, check the label rain guidance and re-check the forecast.',
  'Forecast model estimate; local showers can differ.', 'normal', 1),
 ('fertiliser-rain-flag', 'fertilisation', NULL, 'precipitation_sum', 'gte', 20, 2,
  'Heavy rain forecast around a fertiliser activity',
- 'About {value} mm of rain is forecast in the next {window} day(s). Heavy rain soon after fertiliser application can wash nutrients away. Where practical, time top-dressing so it is not immediately followed by the heaviest rain.',
+ 'About {value} mm of rain is forecast in the next {window} day(s). Heavy rain soon application can wash nutrients away. Where practical, time top-dressing so it is not immediately followed by the heaviest rain.',
  'Forecast model estimate; verify with local observations.', 'normal', 1),
 ('planting-rain-flag', 'planting', NULL, 'precipitation_probability', 'gte', 70, 2,
  'Rain expected around a planting activity',
@@ -661,7 +663,7 @@ SET @c := (SELECT COUNT(*) FROM information_schema.TABLES
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_locations');
 SET @d := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_locations' AND COLUMN_NAME='region_code');
-SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_locations ADD COLUMN region_code VARCHAR(40) NULL AFTER longitude', 'SELECT 1');
+SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_locations ADD COLUMN region_code VARCHAR(40) NULL', 'SELECT 1');
 PREPARE vayuma_stmt FROM @s; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 SET @d := (SELECT COUNT(*) FROM information_schema.STATISTICS
@@ -676,17 +678,17 @@ SET @c := (SELECT COUNT(*) FROM information_schema.TABLES
 
 SET @d := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_notifications' AND COLUMN_NAME='priority');
-SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_notifications ADD COLUMN priority ENUM(''normal'',''low'',''high'',''urgent'') NOT NULL DEFAULT ''normal'' AFTER type', 'SELECT 1');
+SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_notifications ADD COLUMN priority ENUM(''normal'',''low'',''high'',''urgent'') NOT NULL DEFAULT ''normal''', 'SELECT 1');
 PREPARE vayuma_stmt FROM @s; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 SET @d := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_notifications' AND COLUMN_NAME='expires_at');
-SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_notifications ADD COLUMN expires_at DATETIME NULL AFTER priority', 'SELECT 1');
+SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_notifications ADD COLUMN expires_at DATETIME NULL', 'SELECT 1');
 PREPARE vayuma_stmt FROM @s; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 SET @d := (SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='farm_notifications' AND COLUMN_NAME='action_url');
-SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_notifications ADD COLUMN action_url VARCHAR(255) NULL AFTER body', 'SELECT 1');
+SET @s := IF(@c>0 AND @d=0, 'ALTER TABLE farm_notifications ADD COLUMN action_url VARCHAR(255) NULL', 'SELECT 1');
 PREPARE vayuma_stmt FROM @s; EXECUTE vayuma_stmt; DEALLOCATE PREPARE vayuma_stmt;
 
 -- Append 'ai_alert' to the type ENUM (appending members is an online,
@@ -1087,7 +1089,7 @@ VALUES
  'Conservation agriculture (CA), promoted in Kenya through KALRO and partner programmes, rests on three linked practices: minimum soil disturbance (rip or plant into previous stubble instead of repeated ploughing), permanent organic soil cover (residue mulch or cover crops), and crop rotation with legumes. On smallholder farms CA reduces erosion and runoff, builds organic matter, and buffers crops in dry spells because mulched soil loses far less moisture. Benefits build over several seasons rather than one.',
  'Start with one plot: plant into rip-lines, leave 30%+ residue cover, and rotate cereals with a legume each season.',
  'A ripping tool or planting hoe; agreement with livestock owners if crop residues are normally grazed (plan an alternative fodder source).',
- 'Minimum tillage with poor weed control in the first season can raise weed pressure; plan a weeding round soon after planting.',
+ 'Minimum tillage with poor weed control in the first season can raise weed pressure; plan a weeding round soon.',
  'KALRO', 'KALRO conservation agriculture extension guidance (KALRO-CA programme)',
  'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 
@@ -1109,7 +1111,7 @@ VALUES
  'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 
 ('weed-management-timing', 'Weed management timing (all crops)', 'practice', NULL, NULL, NULL, 'All Kenyan cultivations',
- 'Weeds compete hardest while crops are young: the first 3-6 weeks after emergence decide most of the yield loss from weeds. Plan at least one clean weeding round in that window (hand-hoe, ox-plough, or herbicide label-cleared for the crop), and a second before canopy closure. Weeding after rain, while soil is moist, pulls roots out completely; weeding dry soil leaves regrowth. Keep field edges and bunds clean — they seed the whole plot.',
+ 'Weeds compete hardest while crops are young: the first 3-6 weeks decide most of the yield loss from weeds. Plan at least one clean weeding round in that window (hand-hoe, ox-plough, or herbicide label-cleared for the crop), and a second before canopy closure. Weeding, while soil is moist, pulls roots out completely; weeding dry soil leaves regrowth. Keep field edges and bunds clean — they seed the whole plot.',
  'Schedule the first weeding within 2-3 weeks of emergence and a second before the crop closes; weed edges with the field.',
  'Labour or equipment planned in advance for the critical window; a sharp hoe or cleared herbicide with its label.',
  'Never spray herbicide in wind or without a shield near young crops; follow the product label exactly.',
@@ -1120,7 +1122,7 @@ VALUES
  'Safe, effective spraying follows routine: spray in the cool early morning or late evening when winds are calm (below about 15 km/h) and bees are less active; never spray before expected rain; calibrate the knapsack (know litres per plot at walking speed); mix only what you need; wear gloves, mask and long sleeves; keep a buffer strip from water points and homesteads; observe the pre-harvest interval on the label before harvest; and lock chemicals away from children and food. Spray records should note date, product, plot, pest and rate.',
  'Before every spray: check the wind, the rain forecast (use the VAYUMA spray weather check), the label rate, and your protective clothing; record the spray afterwards.',
  'A calibrated sprayer, protective clothing, the product label, and the VAYUMA weather check for the spray window.',
- 'Pesticide poisoning is a real risk: never eat, drink or smoke while spraying; wash thoroughly afterwards; seek medical help immediately if anyone feels dizzy or nauseous after spraying.',
+ 'Pesticide poisoning is a real risk: never eat, drink or smoke while spraying; wash thoroughly afterwards; seek medical help immediately if anyone feels dizzy or nauseous.',
  'KALRO-cited Kenyan extension guidance', 'KALRO/FAO pesticide safety and IPM guidance (extends VAYUMA chemical-safety-general)',
  'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 
@@ -1133,7 +1135,7 @@ VALUES
  'https://www.kalro.org/', NULL, 'vayuma_authored', 1),
 
 ('postharvest-hygiene', 'Postharvest hygiene and handling (all produce)', 'practice', NULL, NULL, NULL, 'All Kenyan cultivations',
- 'Much of a season''s income is lost after harvest. Universal rules: harvest into clean, dry containers (never onto bare soil), handle produce gently to avoid bruises that rot, sort out damaged items immediately, dry grains and pulses thoroughly before storage (maize to about 13% moisture), and store on pallets or shelves against a dry, ventilated wall — not on the floor. Keep stores clean, inspect them weekly, and rotate old stock out first. For fresh produce, harvest in the cool morning and market the same day where possible.',
+ 'Much of a season''s income is lost. Universal rules: harvest into clean, dry containers (never onto bare soil), handle produce gently to avoid bruises that rot, sort out damaged items immediately, dry grains and pulses thoroughly before storage (maize to about 13% moisture), and store on pallets or shelves against a dry, ventilated wall — not on the floor. Keep stores clean, inspect them weekly, and rotate old stock out first. For fresh produce, harvest in the cool morning and market the same day where possible.',
  'Adopt a clean-container rule and a drying-to-target step for every harvest; inspect stores weekly.',
  'Dry storage space, clean crates or sacks, and a moisture checker or proven drying practice for grain.',
  'Damp grain stored even for a few days can develop aflatoxin, which is a serious health hazard and may be rejected at market.',
@@ -1142,7 +1144,7 @@ VALUES
 
 ('farm-records-review', 'Farm records and the season review routine', 'practice', NULL, NULL, NULL, 'All Kenyan cultivations',
  'Record-keeping is farm intelligence that compounds: note each operation (date, plot, activity, input, cost), each sale (buyer, quantity, price), and each rainfall or irrigation event. At the end of every season, review three questions with the records: which plot gave the best margin, which input or timing made the difference, and what will I change next season. Simple notebooks work; VAYUMA keeps expenses, sales and activities for you.',
- 'Update your records weekly (activities, inputs, sales) and hold one season-review hour after each harvest.',
+ 'Update your records weekly (activities, inputs, sales) and hold one season-review hour harvest.',
  'A notebook or VAYUMA account; ten honest minutes a week.',
  'Estimating from memory at season end consistently misleads; record at the moment it happens.',
  'VAYUMA', 'VAYUMA farm management guidance',
@@ -1158,7 +1160,7 @@ VALUES
  'https://www.kalro.org/', NULL, 'reviewed_extension', 1),
 
 ('poultry-biosecurity', 'Poultry biosecurity daily routine (Kenya)', 'livestock', NULL, 'livestock', NULL, 'Kenya poultry keepers',
- 'Poultry flocks are protected by daily routine, not by medicine after an outbreak: keep houses clean and dry with litter changed regularly, control visitors and footbaths at the house entrance, isolate any sick or new bird for at least two weeks before joining the flock, vaccinate against Newcastle disease on schedule (the vaccine is cheap and widely available in Kenya), provide clean water and feed off the ground, and dispose of dead birds by deep burial — never in the open. Wash hands and change clothes/shoes after visiting other flocks or markets.',
+ 'Poultry flocks are protected by daily routine, not by medicine outbreak: keep houses clean and dry with litter changed regularly, control visitors and footbaths at the house entrance, isolate any sick or new bird for at least two weeks before joining the flock, vaccinate against Newcastle disease on schedule (the vaccine is cheap and widely available in Kenya), provide clean water and feed off the ground, and dispose of dead birds by deep burial — never in the open. Wash hands and change clothes/shoes other flocks or markets.',
  'Run the daily check (feed, water, droppings, bird behaviour), isolate new or sick birds immediately, and keep the vaccination schedule current.',
  'A separate isolation pen, foot dip or dedicated shoes for the house, and a vaccination calendar.',
  'Newcastle disease can kill a whole flock within days; vaccinate before the risky seasons and never sell or move sick birds.',

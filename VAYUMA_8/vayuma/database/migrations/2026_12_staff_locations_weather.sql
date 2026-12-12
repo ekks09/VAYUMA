@@ -7,6 +7,8 @@
 -- 3) onboarding_record_events records who changed what on a record.
 -- Idempotent: guarded ALTERs, re-running changes nothing.
 
+USE vayuma_db;
+
 SET NAMES utf8mb4;
 
 -- 1. Centroid coordinates on the official catalogue ---------------------------

@@ -116,7 +116,7 @@ $tr = static fn($en,$kiswahili) => $sw ? $kiswahili : $en;
 <link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
 <link rel="stylesheet" href="assets/css/style.css?v=login-2">
 <link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
-<link rel="stylesheet" href="frontend/css/onboarding.css?v=16">
+<link rel="stylesheet" href="frontend/css/onboarding.css?v=17">
 <link rel="stylesheet" href="assets/css/flow.css?v=1">
 <?php require __DIR__ . '/includes/pwa.php'; ?>
 </head>

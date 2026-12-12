@@ -1,40 +1,42 @@
 -- VAYUMA bank-transfer payment migration.
 -- Safe to run against an existing payments table.
 
+USE vayuma_db;
+
 ALTER TABLE payments
 MODIFY COLUMN payment_method ENUM('demo','mpesa','bank','paystack') NOT NULL DEFAULT 'demo';
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='bank_name')=0,
-  'ALTER TABLE payments ADD COLUMN bank_name VARCHAR(120) NULL AFTER phone_number',
+  'ALTER TABLE payments ADD COLUMN bank_name VARCHAR(120) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='bank_reference')=0,
-  'ALTER TABLE payments ADD COLUMN bank_reference VARCHAR(120) NULL AFTER bank_name',
+  'ALTER TABLE payments ADD COLUMN bank_reference VARCHAR(120) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='proof_path')=0,
-  'ALTER TABLE payments ADD COLUMN proof_path VARCHAR(255) NULL AFTER bank_reference',
+  'ALTER TABLE payments ADD COLUMN proof_path VARCHAR(255) NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='verified_by')=0,
-  'ALTER TABLE payments ADD COLUMN verified_by INT NULL AFTER proof_path',
+  'ALTER TABLE payments ADD COLUMN verified_by INT NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payments' AND COLUMN_NAME='verified_at')=0,
-  'ALTER TABLE payments ADD COLUMN verified_at TIMESTAMP NULL AFTER verified_by',
+  'ALTER TABLE payments ADD COLUMN verified_at TIMESTAMP NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

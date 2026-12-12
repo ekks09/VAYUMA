@@ -77,7 +77,11 @@ body.vy-chat-viewport {
 
 /* ---------- Drawer + launcher (every other signed-in page) ---------- */
 .vayuma-ai-fab {
-  position: fixed; right: 24px; bottom: 24px; z-index:9999;
+  /* 2026-12-10 spec order: bottom 84px clears the 64px bottom navigation bar
+     and right 16px anchors it inside the viewport; z-index 40 keeps it below
+     modals (z-index 50+) so it can never overlap the fatal-error card's
+     Dashboard button. Dock-page overrides below only raise it further. */
+  position: fixed; bottom: 84px; right: 16px; z-index: 40;
   /* Same rounded-square tile family as the brand mark and the icon set
      (was a circle holding a square icon). */
   width: 54px; height: 54px; padding: 0; display: grid; place-items: center;
@@ -96,6 +100,9 @@ body.vy-chat-viewport {
   object-fit: cover; object-view-box: none; background: transparent;
 }
 .vayuma-ai-fab:focus-visible { outline: 3px solid var(--chat-emerald); outline-offset: 3px; }
+/* A page that died half-way cannot run the assistant; keep the launcher clear
+   of the fatal card so its Reload/Dashboard buttons are never obstructed. */
+body:has(#vy-page-fatal) .vayuma-ai-fab { display: none; }
 .vy-fab-tip {
   position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%);
   padding: 6px 10px; border-radius: 8px; border: 1px solid var(--chat-border);
@@ -116,7 +123,7 @@ body.va-sidebar-open .vayuma-ai-fab { z-index: 999; }
   /* The floating dock (66px tall, 14px off the bottom edge + safe area)
      owns the bottom edge, so the launcher parks clear above its top edge
      (dock-height + 2*gap + 12px breathing room) and never touches it. */
-  .vayuma-ai-fab { right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); }
+  .vayuma-ai-fab { right: 16px; bottom: 84px; }
   /* Never block form fields, tips or the dock edge on small screens: while
      any text field/select/contenteditable has focus — or a modal drawer is
      open — the shield collapses away entirely (JS class is the fallback
