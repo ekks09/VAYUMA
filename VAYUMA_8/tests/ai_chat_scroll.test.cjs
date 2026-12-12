@@ -67,10 +67,48 @@ test('dashboard fixes: export row on dark canvas, balanced duo, drawer saves res
 test('2026-12-12 redo: programmatic scrolls never animate, follow is frame-throttled', () => {
   const css = read('frontend/css/ai-chat.css');
   const streamRule = css.match(/\.vy-chat-shell \.vy-chat-stream \{[^}]*\}/);
-  assert.ok(streamRule && !/scroll-behavior\s*:/.test(streamRule[0]), 'no CSS smooth scroll on the stream');
+  // 2026-12-12 T21 r2: the stream now ENFORCES `scroll-behavior: auto !important`
+  // (instant jumps, immune to later stylesheets). Only `smooth` is forbidden.
+  assert.ok(streamRule && !/scroll-behavior:\s*smooth/.test(streamRule[0]), 'no CSS smooth scroll on the stream');
+  assert.ok(/scroll-behavior:\s*auto\s*!important/.test(streamRule[0]), 'instant scroll enforced');
   const js = read('frontend/js/ai-chat.js');
   assert.ok(js.includes('function scheduleFollow()'), 'frame-throttled follow exists');
   assert.ok(js.includes('followQueued'), 'follow coalesces to one per frame');
   const pin = js.match(/function pinTurn[\s\S]{0,900}?\n  \}/);
   assert.ok(pin && !/behavior:\s*'smooth'/.test(pin[0]) && !/behavior: reducedMotion\(\) \? 'auto' : 'smooth'/.test(pin[0]), 'pinTurn jumps instantly');
+});
+
+test('T21 r2: widget collapse root cause stays fixed (user char-stacking defect)', () => {
+  const redesign = read('assets/css/farmer-dashboard-redesign.css');
+  // overflow-wrap:anywhere collapses min-content to 1 char -> 20px slivers and
+  // one-letter-per-line text (user screenshots 2026-12-12). break-word only.
+  assert.ok(!/fd-overview\s+:is\(h1[^}]*overflow-wrap:\s*anywhere/.test(redesign),
+    'no anywhere on fd-overview text (min-content collapse)');
+  assert.ok(/fd-overview\s+:is\(h1[^}]*overflow-wrap:\s*break-word/.test(redesign),
+    'word-safe wrapping on dashboard text');
+  // Every .fd-overview-stream child spans the 12-col grid (deck + export row
+  // used to auto-place into one ~25px column).
+  assert.ok(/fd-overview-stream\s*>\s*\*\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/.test(redesign),
+    'all stream children full-span');
+  const dash = read('assets/css/dashboard.css');
+  assert.ok(/\.dck-ai__line \{[^}]*min-width:\s*0/.test(dash) && /\.dck-ai__line \{[^}]*word-break:\s*normal/.test(dash),
+    'AI sentence wraps by word, never letter');
+  const zones = read('assets/css/four-zone-overview.css');
+  assert.ok(/\.fd-export-row \{[^}]*flex-direction:\s*row/.test(zones) && /\.fd-export-row__actions \{[^}]*flex-shrink:\s*0/.test(zones),
+    'season summary is one horizontal row with a fixed button pair');
+});
+
+test('T21 r2: answer pinning + scroll hardening + launcher wiring', () => {
+  const js = read('frontend/js/ai-chat.js');
+  assert.ok(js.includes('if (!isUserScrolledUp) pinTurn(turn); else onStreamScroll();'),
+    'finalize pins the answer turn (live + previous sessions)');
+  const css = read('frontend/css/ai-chat.css');
+  assert.ok(/\.vy-chat-stream \{[\s\S]*?touch-action:\s*pan-y/.test(css), 'native touch scrolling on the stream');
+  assert.ok(/scroll-behavior:\s*auto\s*!important/.test(css), 'programmatic jumps always instant');
+  assert.ok(/body:has\(\.vy-plan__add\) \.vayuma-ai-fab \{[^}]*bottom:\s*170px/.test(css),
+    'launcher rides above the plan quick-add row');
+  const dash = read('farmer_dashboard.php');
+  assert.ok(!dash.includes("document.body.dataset.noAiFab"), 'dashboard keeps the floating launcher');
+  const header = read('includes/header_user_menu.php');
+  assert.ok(!header.includes('vy-ai-entry'), 'no AI button in the header (launcher-only entry)');
 });

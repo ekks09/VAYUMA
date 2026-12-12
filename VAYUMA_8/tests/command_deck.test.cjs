@@ -36,7 +36,9 @@ test('hero: compact 2-column header with gold chip, slim alert, 3-column actions
   assert.ok(dash.includes('My Season Summary (PDF/CSV)'), 'season export link');
   assert.ok(dash.includes('fd-greet-2line') && dash.includes('fd-eat-date') && dash.includes('fd-farm-badge'), 'pinned hero literals kept');
   assert.ok(dash.includes("require __DIR__ . '/includes/dashboard_command.php'"), 'deck loaded');
-  assert.ok(dash.includes('assets/css/dashboard.css?v=2') && dash.includes('assets/js/dashboard.js?v=1'), 'deck assets');
+  // 2026-12-12 T21: dashboard.css v2→v3 — duo/ai/digest alignment rework.
+  // 2026-12-12 T21 r2: dashboard.css v3→v4 — widget anti-collapse spec rework.
+  assert.ok(dash.includes('assets/css/dashboard.css?v=4') && dash.includes('assets/js/dashboard.js?v=1'), 'deck assets');
 });
 
 test('deck: crop tiles, playbooks, digest, tasks, quick entry, FAB', () => {
@@ -47,6 +49,16 @@ test('deck: crop tiles, playbooks, digest, tasks, quick entry, FAB', () => {
   assert.ok(deck.includes('data-dck-playbook'), 'Quick-Start Playbook drawer');
   assert.ok(deck.includes('Seed rate 25–30 kg/acre'), 'beans playbook content');
   assert.ok(deck.includes('Smart Daily Digest'), 'digest card');
+  // 2026-12-12 T21 r2: 'View market prices' lives in the head row (title
+  // left, link right) — the aligned header the user specified.
+  const dckMarket = deck.indexOf('View market prices');
+  assert.ok(dckMarket > deck.indexOf('dck-card__head') && dckMarket < deck.indexOf('dck-digest__list'),
+    'market link sits in the digest head row');
+  // 2026-12-12 T21: the digest head must close before the list — an unclosed
+  // dck-card__head flex-wrapped the list beside the title ("not horizontally aligned").
+  const dckHead = deck.indexOf('dck-card__head');
+  const dckList = deck.indexOf('dck-digest__list');
+  assert.ok(dckHead > -1 && dckList > dckHead && deck.lastIndexOf('</div>', dckList) > dckHead, 'digest head closes before list');
   // 2026-12-12 master-spec D26 override: digest keeps only real items.
   assert.ok(!deck.includes('data-dck-cadence-set'), 'no digest filter chips (D26)');
   assert.ok(!deck.includes('data-dck-remind'), 'next-actions folded into Today (D20 override 2026-12-12)');

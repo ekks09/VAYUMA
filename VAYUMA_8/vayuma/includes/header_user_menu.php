@@ -50,7 +50,6 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
 <?php endif; ?>
 <?php if ($vyShowStaffTopbar): ?><a class="vy-staff-entry" href="onboarding.php">Staff Access</a><?php endif; ?>
 <?php if (!empty($vyIsAdmin)): ?><a class="vy-staff-entry" href="admin_dashboard.php">Admin</a><?php endif; ?>
-<button type="button" class="vy-ai-entry" data-ai-open aria-label="Ask AI"><?= vayuma_svg_glyph('ai') ?></button>
 <?php require __DIR__ . '/notification_bell.php'; ?>
 <details class="vy-user-menu<?= $vyProfilePill ? ' vy-user-menu--pill' : '' ?>">
   <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">

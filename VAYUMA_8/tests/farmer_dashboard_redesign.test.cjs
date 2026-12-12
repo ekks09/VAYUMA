@@ -34,7 +34,7 @@ test('farmer overview removes duplicate header actions and keeps a compact setup
 test('mobile weather card keeps its content in a single column', () => {
   const dash = read('farmer_dashboard.php');
   const css = read('assets/css/farmer-dashboard-redesign.css');
-  assert.match(dash, /farmer-dashboard-redesign\.css\?v=10/);
+  assert.match(dash, /farmer-dashboard-redesign\.css\?v=11/); // 2026-12-12 T21 r2: overflow-wrap root-cause fix cache-bust
   const weatherGridRules = [...css.matchAll(/fd-zone-wx \{ grid-template-columns: ([^;]+); \}/g)];
   assert.ok(weatherGridRules.length >= 2, 'both tablet layers define the mobile weather grid');
   assert.ok(weatherGridRules.every((rule) => rule[1] === 'minmax(0, 1fr)'),

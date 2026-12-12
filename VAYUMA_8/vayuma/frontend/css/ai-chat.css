@@ -118,6 +118,10 @@ body:has(.td-sheet:not([hidden])) .vayuma-ai-fab { z-index: 1100; }
    mobile dock's "More" sheet (backdrop 78 / panel 80) and the sidebar drawer
    (overlay 1000 / panel 1001) instead of floating above them. */
 body:has(details.m-sheet[open]) .vayuma-ai-fab { z-index: 60; }
+/* 2026-12-12 user order: the launcher must never sit ON the bottom panel.
+   The plan quick-add row is sticky at bottom:84px (72px tall), so on pages
+   that contain it the launcher rides above that row entirely. */
+body:has(.vy-plan__add) .vayuma-ai-fab { bottom: 170px; }
 body.va-sidebar-open .vayuma-ai-fab { z-index: 999; }
 @media (max-width: 767px) {
   /* The floating dock (66px tall, 14px off the bottom edge + safe area)
@@ -208,6 +212,12 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+  /* 2026-12-12 scroll hardening (user: "completely not scrolling"): pan-y keeps
+     touch scrolling native on every engine; auto !important makes every
+     programmatic jump INSTANT forever — no stylesheet can ever reintroduce
+     smooth animation that locks the stream against the finger. */
+  touch-action: pan-y;
+  scroll-behavior: auto !important;
   padding: 16px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;

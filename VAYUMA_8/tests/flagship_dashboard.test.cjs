@@ -158,6 +158,8 @@ test('dashboard has four direct zones and responsive farm progress', () => {
   assert.ok(php.includes('fd-zone-focus'));
   assert.ok(php.includes('fd-zone-crop'));
   assert.ok(php.includes('farmer-dashboard.css?v=19'));
-  assert.ok(php.includes('four-zone-overview.css?v=5'));
-  assert.ok(php.includes('farmer-dashboard-redesign.css?v=10'));
+  // 2026-12-12 T21: v5→v6 — Season Summary alignment polish.
+  // 2026-12-12 T21 r2: v6→v7 — Season Summary row spec rework.
+  assert.ok(php.includes('four-zone-overview.css?v=7'));
+  assert.ok(php.includes('farmer-dashboard-redesign.css?v=11')); // 2026-12-12 T21 r2: root-cause css fix cache-bust
 });

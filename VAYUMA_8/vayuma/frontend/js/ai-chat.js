@@ -797,7 +797,13 @@
     if (state === 'answer') actions.appendChild(copyButton(content));
     actions.appendChild(regenerateButton(state === 'error' ? w.retry : w.regenerate));
     turn.appendChild(actions);
-    scheduleFollow();
+    /* 2026-12-12 scroll fix (user: "completely not scrolling ... same for
+       previous chat responses"): followLatest() only scrolls DOWN toward the
+       pinned question, so once the wait-room reservation collapses at finalize
+       the view could strand above the answer. Pin the ANSWER turn itself
+       (instant, one frame) whenever the member has not scrolled away; when
+       they have, just refresh the jump pill. Every session and state. */
+    if (!isUserScrolledUp) pinTurn(turn); else onStreamScroll();
   }
   /* Regenerate exists on the newest answer only. */
   function dropOlderRegenerate() {
@@ -953,7 +959,12 @@
     stream.scrollTop = stream.scrollHeight;
     stream.style.scrollBehavior = prevBehavior;
     isUserScrolledUp = false; jumpBtn.hidden = true;
-    requestAnimationFrame(() => { programmaticScroll = false; });
+    requestAnimationFrame(() => {
+      /* Layout settles a frame later (images/reveals/metrics): re-measure so
+         the newest turn truly lands at the bottom of every restored session. */
+      stream.scrollTop = stream.scrollHeight;
+      requestAnimationFrame(() => { programmaticScroll = false; });
+    });
   }
 
   /* ---------- Settings sheet ---------- */
