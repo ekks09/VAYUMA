@@ -189,7 +189,7 @@ test('cache-busting versions bump only what changed', () => {
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=5'));
   assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=10'));
   assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));
-  assert.ok(php.includes('assets/css/daily-plan.css?v=3'));
+  assert.ok(php.includes('assets/css/daily-plan.css?v=4'));
   assert.ok(php.includes('assets/js/daily-plan.js?v=2'));
   assert.doesNotMatch(php, /assets\/css\/today-hub\.css|assets\/js\/(today-hub|farm-intelligence)\.js/);
   assert.ok(php.includes('frontend/css/farm-workspace.css?v=5'));

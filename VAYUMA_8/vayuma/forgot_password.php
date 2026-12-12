@@ -233,7 +233,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
                 <p><?= $h($sw ? 'Tuma ombi la kiungo cha kurejesha nenosiri.' : 'Request a link to choose a new password.') ?></p>
             </div>
             <?php if ($config === null && $otpConfig === null): ?>
-                <div class="login-error" role="status"><?= $h($sw ? 'Urejeshaji wa nenosiri haupatikani kwa sasa.' : 'Password recovery is not available yet.') ?></div>
+                <div class="login-error" role="status"><?= $h($sw ? 'Urejeshaji wa nenosiri haupatikani kwa sasa.' : 'Password recovery is not available yet. The server mail service is not configured — the admin must set BREVO_API_KEY (see config/env.example.php).') ?></div>
             <?php elseif ($sent): ?>
                 <div class="login-success" role="status"><?= $h($sw ? 'Ikiwa akaunti inayostahili inapatikana, utapokea kiungo kwa barua pepe ndani ya dakika chache. Kinatumika mara moja na kinaisha baada ya dakika 45. Angalia pia spam.' : 'If an account matches those details, a reset link has been sent to the registered email. It works once and expires after 45 minutes. Check your spam folder too.') ?></div>
             <?php elseif ($otpSent && $otpEmail !== ''): ?>

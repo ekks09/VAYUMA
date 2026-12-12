@@ -211,7 +211,10 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
   padding: 16px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  scroll-behavior: smooth;
+  /* 2026-12-12 (user order, redo): NO scroll-behavior here. CSS smooth
+     animates every programmatic scrollTop write; the streaming follow wrote
+     on each token, so the stream kept fighting the finger and "could never
+     scroll down". Smooth is used only for explicit jump-button scrolls. */
 }
 .vy-chat-shell .vy-chat-stream-inner {
   width: 100%; max-width: 720px; margin: 0 auto;

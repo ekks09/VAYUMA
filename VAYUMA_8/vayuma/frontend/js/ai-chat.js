@@ -494,10 +494,12 @@
     const run = () => {
       sizeLatestTurn();
       /* Scroll the message stream only — scrollIntoView() here also drags the
-         host page behind the drawer and corrupts page scrolling. */
+         host page behind the drawer and corrupts page scrolling. Instant on
+         purpose (2026-12-12 redo): smooth scrolls pile up behind the token
+         stream and lock low-end phones out of manual scrolling. */
       const top = Math.max(0, turnEl.getBoundingClientRect().top - stream.getBoundingClientRect().top + stream.scrollTop - 12);
       if (top > stream.scrollTop || turnEl.getBoundingClientRect().top < stream.getBoundingClientRect().top) {
-        stream.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' });
+        stream.scrollTop = top;
       }
     };
     if (window.requestAnimationFrame) requestAnimationFrame(run); else run();
@@ -510,6 +512,15 @@
     const target = Math.min(stream.scrollHeight - stream.clientHeight, limit);
     if (target > stream.scrollTop) stream.scrollTop = target;
     onStreamScroll();
+  }
+  /* 2026-12-12 redo: at most one follow per frame. Per-token follows kept the
+     stream mid-animation on slow phones, blocking manual scrolling. */
+  let followQueued = false;
+  function scheduleFollow() {
+    if (followQueued) return;
+    followQueued = true;
+    var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+    raf(function () { followQueued = false; followLatest(); });
   }
 
   /* ---------- Markdown (safe subset, DOM nodes only) ---------- */
@@ -786,7 +797,7 @@
     if (state === 'answer') actions.appendChild(copyButton(content));
     actions.appendChild(regenerateButton(state === 'error' ? w.retry : w.regenerate));
     turn.appendChild(actions);
-    followLatest();
+    scheduleFollow();
   }
   /* Regenerate exists on the newest answer only. */
   function dropOlderRegenerate() {

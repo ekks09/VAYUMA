@@ -1,151 +1,161 @@
-/* =====================================================================
-   VAYUMA — Today's checklist (farmer dashboard)
-   Markup: lib/farm_daily_plan.php · Behaviour: assets/js/daily-plan.js
-   Reads only the global tokens (assets/css/vayuma-tokens.css). Solid
-   scrolling surface; motion is transform/opacity only; honours reduced
-   motion. Rules are scoped under #vy-plan so global form styles never win.
-   ===================================================================== */
+/* ============================================================
+   Today's Checklist — custom format (2026-12-12 user order).
+   Readable rows: full wrapping titles, aligned hints under them,
+   22px circle check for one-tap completion, subtle delete.
+   No accordions, no clamped titles, no heavy boxes.
+   ============================================================ */
+#vy-plan { display: grid; gap: 10px; min-width: 0; padding-bottom: 110px; }
 
-#vy-plan.vy-plan {
-  display: grid; gap: 12px; margin: 0 0 20px; padding: 16px;
-  min-width: 0;
-  background: var(--bg-surface);
-  border: 1px solid var(--edge);
-  border-top-color: var(--edge-top);
-  border-left-color: var(--edge-left);
-  border-radius: var(--radius-outer);
-  color: var(--text-primary);
+#vy-plan .vy-plan__head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 10px; min-width: 0;
 }
-#vy-plan[aria-busy="true"] .vy-plan__list { opacity: 0.72; }
-
-#vy-plan .vy-plan__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-#vy-plan .vy-plan__head h2, #vy-plan .vy-plan__head h3 { margin: 0; font-size: 1.125rem; font-weight: 800; letter-spacing: -0.01em; color: var(--text-primary); }
-#vy-plan .vy-plan__sub { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--text-secondary); }
-
+#vy-plan .vy-plan__head h3 {
+  margin: 0; font-family: var(--font); font-size: 17px; font-weight: 700;
+  line-height: 1.3; color: var(--text-primary);
+}
+#vy-plan .vy-plan__sub {
+  margin: 2px 0 0; font-family: var(--font); font-size: 12px; line-height: 1.4;
+  color: var(--text-secondary);
+}
 #vy-plan .vy-plan__refresh {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
-  min-height: 40px; padding: 0 12px; margin: 0;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  background: var(--accent-gold-soft); color: var(--accent-gold);
-  font: inherit; font-size: 0.8125rem; font-weight: 700; cursor: pointer;
-  transition: transform var(--dur-tap) var(--ease-spring), opacity var(--dur-tap) ease;
+  min-height: 36px; padding: 6px 12px; border: 1px solid var(--edge);
+  border-radius: 999px; background: var(--bg-surface-elevated);
+  color: var(--text-secondary); font-family: var(--font); font-size: 12px;
+  font-weight: 700; cursor: pointer; white-space: nowrap;
 }
-#vy-plan .vy-plan__refresh:active { transform: scale(0.96); }
-#vy-plan .vy-plan__refresh:disabled { opacity: 0.6; cursor: default; }
-#vy-plan .vy-plan__refresh.is-busy svg { animation: vy-plan-spin 1.1s linear infinite; }
-@media (max-width: 420px) { #vy-plan .vy-plan__refresh span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } #vy-plan .vy-plan__refresh { width: 40px; padding: 0; justify-content: center; } }
+#vy-plan .vy-plan__refresh:hover { color: var(--text-primary); border-color: var(--edge-strong); }
+#vy-plan .vy-plan__refresh.is-busy svg { animation: vy-plan-spin 900ms linear infinite; }
 
-#vy-plan .vy-plan__progress { display: flex; align-items: center; gap: 10px; }
-#vy-plan .vy-plan__bar { position: relative; flex: 1 1 auto; height: 6px; border-radius: var(--radius-pill); background: var(--bg-surface-sunken); overflow: hidden; }
+#vy-plan .vy-plan__progress { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#vy-plan .vy-plan__bar {
+  position: relative; flex: 1 1 auto; height: 6px; border-radius: var(--radius-pill);
+  background: var(--bg-surface-sunken); overflow: hidden;
+}
 #vy-plan .vy-plan__bar span {
   position: absolute; inset: 0; transform-origin: left center;
   background: var(--accent-emerald); border-radius: inherit;
   transition: transform var(--dur-reveal) var(--ease-spring);
 }
-#vy-plan .vy-plan__count { flex: 0 0 auto; font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--text-secondary); }
-#vy-plan .vy-plan__status { margin: 0; min-height: 0; font-size: 0.8125rem; color: var(--accent-gold); }
+#vy-plan .vy-plan__count {
+  flex: 0 0 auto; display: inline-flex; align-items: center;
+  background: #10B981; color: #052E16;
+  padding: 4px 12px; border-radius: 999px;
+  font-family: var(--font); font-variant-numeric: tabular-nums;
+  font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+}
+#vy-plan .vy-plan__status { margin: 0; min-height: 0; font-family: var(--font); font-size: 0.8125rem; color: var(--accent-gold); }
 #vy-plan .vy-plan__status:empty { display: none; }
 
-/* Collapsed summary: open-count badge + first-open title (1 line) + expand.
-   The list hides until the member expands it (aria-expanded on the button,
-   hidden on the body); the choice persists per farm for the session. */
-#vy-plan .vy-plan__toggle {
-  display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%;
-  min-height: 44px; padding: 8px 10px; margin: 0;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--edge);
-  background: var(--bg-surface-elevated); color: var(--text-primary);
-  font: inherit; text-align: left; cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-#vy-plan .vy-plan__toggle:hover { border-color: var(--edge-strong); }
-#vy-plan .vy-plan__toggle svg { flex: none; color: var(--text-secondary); transition: transform 0.2s ease; }
-#vy-plan .vy-plan__toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-#vy-plan .vy-plan__toggle-badge {
-  flex: none; display: inline-grid; place-items: center;
-  min-width: 28px; height: 28px; padding: 0 8px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-emerald-soft); color: var(--accent-emerald);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  font-size: 0.8125rem; font-weight: 800;
-}
-#vy-plan .vy-plan__toggle-title {
-  flex: 1 1 auto; min-width: 0;
-  font-size: 0.875rem; font-weight: 700; line-height: 1.35;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  overflow-wrap: break-word; word-break: normal;
-}
 #vy-plan .vy-plan__body-wrap { display: grid; gap: 10px; min-width: 0; }
 #vy-plan .vy-plan__body-wrap[hidden] { display: none; }
-#vy-plan .vy-plan__toggle:focus-visible { outline: 2px solid var(--accent-emerald); outline-offset: 2px; }
-#vy-plan .vy-plan__empty { margin: 0; padding: 12px; border-radius: var(--radius-inner); background: var(--bg-surface-sunken); color: var(--text-secondary); font-size: 0.875rem; }
-#vy-plan .vy-plan__sibling { margin: 0; font-size: 0.8125rem; }
+#vy-plan .vy-plan__empty {
+  margin: 0; padding: 12px; border-radius: var(--radius-inner);
+  background: var(--bg-surface-sunken); color: var(--text-secondary);
+  font-family: var(--font); font-size: 0.875rem;
+}
+#vy-plan .vy-plan__sibling { margin: 0; font-family: var(--font); font-size: 0.8125rem; }
 #vy-plan .vy-plan__sibling a { color: var(--accent-emerald); font-weight: 700; text-decoration: none; }
 #vy-plan .vy-plan__sibling a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-#vy-plan .vy-plan__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; transition: opacity var(--dur-tap) ease; }
+/* ---- Rows: flat, hairline-separated, aligned columns ---- */
+#vy-plan .vy-plan__list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
 #vy-plan .vy-plan__item {
   position: relative; display: flex; align-items: flex-start; gap: 12px;
-  padding: 10px 8px 10px 10px; min-width: 0;
-  border-radius: var(--radius-inner);
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--edge);
+  padding: 12px 14px; min-width: 0;
+  background: #0B1F17;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   transition: opacity var(--dur-reveal) ease, transform var(--dur-reveal) var(--ease-spring);
 }
 #vy-plan .vy-plan__item.is-leaving { opacity: 0; transform: translateX(16px); }
 #vy-plan .vy-plan__item.is-saving .vy-plan__check { opacity: 0.6; }
 
+/* Circle checkbox: 44px tap target wrapping a 22px ring. */
 #vy-plan .vy-plan__check {
   flex: 0 0 auto; display: grid; place-items: center;
-  width: 44px; height: 44px; margin: -8px -6px -8px -8px; padding: 0;
+  width: 44px; height: 44px; margin: -8px -8px -8px -10px; padding: 0;
   background: none; border: 0; color: transparent; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 #vy-plan .vy-plan__check svg {
-  box-sizing: border-box; width: 18px; height: 18px; padding: 2px;
-  border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 6px;
-  background: var(--bg-surface);
+  box-sizing: border-box; width: 22px; height: 22px; padding: 0;
+  border: 2px solid #10B981; border-radius: 50%;
+  background: transparent;
   transition: transform var(--dur-tap) var(--ease-spring);
 }
 #vy-plan .vy-plan__check:active svg { transform: scale(0.88); }
 #vy-plan .vy-plan__item.is-done .vy-plan__check { color: var(--accent-emerald-ink); }
-#vy-plan .vy-plan__item.is-done .vy-plan__check svg { background: var(--accent-emerald); border-color: var(--accent-emerald); animation: vy-plan-pop 260ms var(--ease-spring); }
+#vy-plan .vy-plan__item.is-done .vy-plan__check svg {
+  background: #10B981; border-color: #10B981;
+  animation: vy-plan-pop 260ms var(--ease-spring);
+}
 #vy-plan .vy-plan__check:focus-visible svg,
 #vy-plan .vy-plan__remove:focus-visible,
 #vy-plan .vy-plan__refresh:focus-visible,
 #vy-plan .vy-plan__add input:focus-visible,
 #vy-plan .vy-plan__add button:focus-visible { outline: 2px solid var(--accent-emerald); outline-offset: 2px; }
 
-#vy-plan .vy-plan__body { display: grid; gap: 3px; min-width: 0; flex: 1 1 auto; }
-#vy-plan .vy-plan__title { font-size: 0.9375rem; font-weight: 700; line-height: 1.3; color: var(--text-primary); overflow-wrap: anywhere; }
-#vy-plan .vy-plan__detail { font-size: 0.8125rem; line-height: 1.4; color: var(--text-secondary); overflow-wrap: anywhere; }
-#vy-plan .vy-plan__item.is-done .vy-plan__title { color: var(--text-muted); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.3); }
-#vy-plan .vy-plan__item.is-done .vy-plan__detail { opacity: 0.7; }
-#vy-plan .vy-plan__link { justify-self: start; margin-top: 2px; font-size: 0.8125rem; font-weight: 700; color: var(--accent-emerald); text-decoration: none; }
-#vy-plan .vy-plan__link:hover { text-decoration: underline; }
-
+/* Content column: badges, full title, hint, link — all left-aligned. */
+#vy-plan .vy-plan__content {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; flex-direction: column; gap: 4px;
+}
+#vy-plan .vy-plan__badges { display: flex; flex-wrap: wrap; gap: 6px; }
 #vy-plan .vy-plan__badge {
-  white-space: nowrap;
-  justify-self: start; display: inline-flex; align-items: center;
-  padding: 2px 8px; border-radius: var(--radius-pill);
-  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.02em;
+  display: inline-flex; align-items: center;
+  padding: 2px 10px; border-radius: var(--radius-pill);
+  font-family: var(--font); font-size: 11px; font-weight: 700;
+  letter-spacing: 0.02em; white-space: nowrap;
   background: var(--accent-emerald-soft); color: #6EE7B7;
 }
-#vy-plan .vy-plan__badge.is-wx { background: var(--accent-info-soft); color: var(--accent-info); }
-/* AI-suggested items render badge-free (see lib/farm_daily_plan.php). */
-#vy-plan .vy-plan__badge.is-own { background: rgba(255, 255, 255, 0.08); color: var(--text-primary); }
-#vy-plan .vy-plan__badge.is-habit { background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
+#vy-plan .vy-plan__badge.is-crop,
+#vy-plan .vy-plan__badge.is-cal { background: #064E3B; color: #34D399; }
+#vy-plan .vy-plan__badge.is-habit { background: #451A03; color: #FBBF24; }
+#vy-plan .vy-plan__badge.is-own,
+#vy-plan .vy-plan__badge.is-wx { background: rgba(255, 255, 255, 0.08); color: rgba(249, 250, 251, 0.72); }
 
+/* Title: NEVER truncated — wraps to as many lines as it needs. */
+#vy-plan .vy-plan__title {
+  margin: 0; font-family: var(--font); font-size: 14px; font-weight: 600;
+  line-height: 1.4; color: #F9FAFB;
+  white-space: normal; overflow-wrap: anywhere; word-break: normal;
+}
+#vy-plan .vy-plan__item.is-done .vy-plan__title {
+  color: var(--text-muted); text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+}
+#vy-plan .vy-plan__detail {
+  margin: 0; font-family: var(--font); font-size: 12px; line-height: 1.45;
+  color: rgba(249, 250, 251, 0.62); overflow-wrap: anywhere;
+}
+#vy-plan .vy-plan__item.is-done .vy-plan__detail { opacity: 0.7; }
+#vy-plan .vy-plan__link {
+  align-self: flex-start; margin-top: 2px;
+  font-family: var(--font); font-size: 12px; font-weight: 700;
+  color: var(--accent-emerald); text-decoration: none;
+}
+#vy-plan .vy-plan__link:hover { text-decoration: underline; }
+
+/* Subtle delete. */
 #vy-plan .vy-plan__remove {
   flex: 0 0 auto; display: grid; place-items: center;
-  width: 36px; height: 36px; margin: -6px -2px -6px 0; padding: 0;
+  width: 30px; height: 30px; margin: -4px -6px -4px 0; padding: 0;
   border: 0; border-radius: var(--radius-control);
-  background: none; color: var(--text-muted); cursor: pointer;
+  background: none; color: #6B7280; cursor: pointer;
 }
-#vy-plan .vy-plan__remove:hover { color: var(--text-primary); }
+#vy-plan .vy-plan__remove:hover { color: #EF4444; }
 
-#vy-plan .vy-plan__add { display: flex; gap: 8px; margin: 0; }
+/* ---- Quick-add: sticks above the bottom nav ---- */
+#vy-plan .vy-plan__add {
+  position: sticky; bottom: 84px; z-index: 5;
+  display: flex; gap: 8px; margin: 0; padding: 8px 0;
+  background: #0B1F17;
+}
 #vy-plan .vy-plan__add input {
   flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; margin: 0;
   border-radius: var(--radius-control);
@@ -158,117 +168,21 @@
   flex: 0 0 auto; min-height: 44px; min-width: 0; width: auto; padding: 0 16px; margin: 0;
   border: 0; border-radius: var(--radius-control);
   background: var(--accent-emerald); color: var(--text-on-accent);
-  font: inherit; font-size: 0.875rem; font-weight: 800; cursor: pointer; box-shadow: none;
-  transition: transform var(--dur-tap) var(--ease-spring), opacity var(--dur-tap) ease;
+  font-family: var(--font); font-size: 0.9375rem; font-weight: 700; cursor: pointer;
 }
-#vy-plan .vy-plan__add button[type="submit"]:active { transform: scale(0.96); }
-#vy-plan .vy-plan__add button[type="submit"]:disabled { opacity: 0.6; }
-#vy-plan .vy-plan__basis { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
 
-/* Checklist footer: honesty basis + "Generate full crop plan" deep-link CTA. */
-#vy-plan .vy-plan__footer {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 6px 12px; margin: 10px 0 0; padding-top: 10px;
-  border-top: 1px solid var(--edge, rgba(255, 255, 255, .08));
-}
-#vy-plan .vy-plan__footer .vy-plan__basis { flex: 1 1 160px; }
+#vy-plan .vy-plan__footer { display: grid; gap: 6px; justify-items: start; }
+#vy-plan .vy-plan__basis { margin: 0; font-family: var(--font); font-size: 11px; line-height: 1.45; color: var(--text-muted); }
 #vy-plan .vy-plan__cta {
-  display: inline-flex; align-items: center; gap: 6px; flex: none;
-  min-height: 36px; font-size: 0.8125rem; font-weight: 800; white-space: nowrap;
-  color: var(--accent-emerald, #10B981); text-decoration: none;
+  font-family: var(--font); font-size: 0.875rem; font-weight: 700;
+  color: var(--accent-emerald); text-decoration: none;
+  white-space: normal;
 }
 #vy-plan .vy-plan__cta:hover { text-decoration: underline; text-underline-offset: 3px; }
-#vy-plan .vy-plan__cta:focus-visible { outline: 2px solid var(--accent-emerald, #10B981); outline-offset: 2px; border-radius: 6px; }
-
-/* Setup-complete banner + dashboard group headings */
-.vy-setup-done {
-  display: flex; align-items: flex-start; gap: 12px; margin: 0 0 16px; padding: 14px 16px;
-  border-radius: var(--radius-inner);
-  background: var(--accent-emerald-soft); border: 1px solid rgba(16, 185, 129, 0.35);
-  color: var(--text-primary);
-}
-.vy-setup-done svg { flex: 0 0 auto; color: var(--accent-emerald); margin-top: 2px; }
-.vy-setup-done strong { display: block; font-size: 0.9375rem; }
-.vy-setup-done p { margin: 2px 0 0; font-size: 0.8125rem; color: var(--text-secondary); }
-.vy-dash-group { scroll-margin-top: 72px; }
-.vy-dash-group__title {
-  display: flex; align-items: center; gap: 8px; margin: 22px 0 10px;
-  font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--text-secondary);
-}
-.vy-dash-group__title::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--edge); }
 
 @keyframes vy-plan-pop { 0% { transform: scale(0.7); } 100% { transform: scale(1); } }
 @keyframes vy-plan-spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
   #vy-plan *, #vy-plan *::before, #vy-plan *::after { animation: none !important; transition: none !important; }
-}
-
-/* Per-row disclosure: collapsed badge + 1-line title + chevron; the
-   instruction, link and Mark Done reveal in the detail box. */
-#vy-plan .vy-plan__rowmain { flex: 1 1 auto; min-width: 0; }
-#vy-plan .vy-plan__rowhead { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 0; background: none; border: 0; cursor: pointer; text-align: left; min-width: 0; color: inherit; font: inherit; }
-#vy-plan .vy-plan__rowhead .vy-plan__title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#vy-plan .vy-plan__chev { flex-shrink: 0; display: inline-flex; opacity: .65; }
-#vy-plan .vy-plan__chev svg { transition: transform .15s ease; }
-#vy-plan .vy-plan__rowhead[aria-expanded="true"] .vy-plan__chev svg { transform: rotate(180deg); }
-#vy-plan .vy-plan__detailbox { display: grid; gap: 8px; justify-items: start; padding: 8px 0 4px; }
-#vy-plan .vy-plan__detailbox[hidden] { display: none; }
-#vy-plan .vy-plan__detailbox .vy-plan__detail { margin: 0; }
-#vy-plan .vy-plan__done { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--va-primary, #1d7a4f); color: var(--va-primary, #1d7a4f); background: transparent; cursor: pointer; }
-
-/* 2026-12-12 Today's Checklist re-skin (user spec): compact task rows with
-   full un-truncated titles, 22px circle check, micro-pill badges, subtle ✕,
-   N/M Done pill, quick-add clearance above the bottom nav. */
-#vy-plan { padding-bottom: 110px; }
-#vy-plan .vy-plan__head h3 { font-size: 17px; font-weight: 700; }
-#vy-plan .vy-plan__count {
-  background: #10B981; color: #052E16;
-  padding: 4px 12px; border-radius: 999px;
-  font-size: 0.75rem; font-weight: 700;
-}
-#vy-plan .vy-plan__toggle { border: 0; background: transparent; padding: 6px 2px; }
-#vy-plan .vy-plan__list { gap: 0; }
-#vy-plan .vy-plan__item {
-  padding: 12px 14px;
-  background: #0B1F17;
-  border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0;
-}
-#vy-plan .vy-plan__check { width: 30px; height: 30px; margin: -2px -4px -2px -6px; }
-#vy-plan .vy-plan__check svg {
-  width: 22px; height: 22px; padding: 0;
-  border: 2px solid #10B981; border-radius: 50%;
-  background: transparent;
-}
-#vy-plan .vy-plan__item.is-done .vy-plan__check svg {
-  background: #10B981; border-color: #10B981;
-}
-#vy-plan .vy-plan__rowhead { align-items: flex-start; }
-#vy-plan .vy-plan__rowhead .vy-plan__title {
-  white-space: normal; overflow: visible; text-overflow: clip;
-}
-#vy-plan .vy-plan__title {
-  font-size: 14px; font-weight: 600; line-height: 1.35; color: #F9FAFB;
-  white-space: normal;
-}
-#vy-plan .vy-plan__detail {
-  font-size: 12px; line-height: 1.45; color: rgba(249, 250, 251, 0.62);
-}
-#vy-plan .vy-plan__badge { padding: 2px 10px; font-size: 11px; }
-#vy-plan .vy-plan__badge.is-crop,
-#vy-plan .vy-plan__badge.is-cal { background: #064E3B; color: #34D399; }
-#vy-plan .vy-plan__badge.is-habit { background: #451A03; color: #FBBF24; }
-#vy-plan .vy-plan__badge.is-own,
-#vy-plan .vy-plan__badge.is-wx { background: rgba(255, 255, 255, 0.08); color: rgba(249, 250, 251, 0.72); }
-#vy-plan .vy-plan__remove {
-  width: 30px; height: 30px; margin: -4px -6px -4px 0;
-  color: #6B7280;
-}
-#vy-plan .vy-plan__remove:hover { color: #EF4444; }
-#vy-plan .vy-plan__add {
-  position: sticky; bottom: 84px; z-index: 5;
-  padding: 8px 0; background: #0B1F17;
 }

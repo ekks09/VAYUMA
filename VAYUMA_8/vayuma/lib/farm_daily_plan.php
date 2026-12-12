@@ -842,19 +842,10 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
     $html .= '<div class="vy-plan__progress"><div class="vy-plan__bar" role="progressbar" aria-valuemin="0" aria-valuemax="' . $total . '" aria-valuenow="' . $done . '" aria-label="' . $h(vayuma_dp_tr('plan_title')) . '"><span style="transform:scaleX(' . ($total > 0 ? round($done / $total, 3) : 0) . ')"></span></div>'
         . '<span class="vy-plan__count" data-plan-count data-task-counter>' . $h($total > 0 && $done === $total ? vayuma_dp_tr('plan_done_all') : vayuma_dp_tr('plan_progress', null, $done, $total)) . '</span></div>';
     $html .= '<p class="vy-plan__status" role="status" aria-live="polite" data-plan-status></p>';
-    // Collapsed summary: open-count badge + first open item title (1-line
-    // clamp) + expand. The list stays hidden until the member expands it.
-    $planOpen = $total - $done;
-    $firstOpenTitle = '';
-    foreach ($items as $peek) {
-        if (empty($peek['done'])) { $firstOpenTitle = vayuma_dp_item_title($peek); break; }
-    }
-    if ($firstOpenTitle === '') $firstOpenTitle = $total > 0 ? vayuma_dp_tr('plan_done_all') : vayuma_dp_tr('plan_empty');
-    $chevron = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>';
-    $html .= '<button type="button" class="vy-plan__toggle" data-plan-expand aria-expanded="' . ($dashboardExpanded ? 'true' : 'false') . '" aria-controls="vy-plan-body">'
-        . '<span class="vy-plan__toggle-badge tnum" data-plan-open-count>' . $h($planOpen) . '</span>'
-        . '<span class="vy-plan__toggle-title">' . $h($firstOpenTitle) . '</span>' . $chevron . '</button>';
-    $html .= '<div class="vy-plan__body-wrap" id="vy-plan-body" data-plan-body' . ($dashboardExpanded ? '' : ' hidden') . '>';
+    // 2026-12-12 user order: custom checklist format — always open, readable
+    // and one-tap checkable. No collapsed accordion (its 1-line clamped title
+    // was the "header name is cut off" defect) and no per-row disclosure.
+    $html .= '<div class="vy-plan__body-wrap" id="vy-plan-body" data-plan-body>';
     $siblingOpen = max(0, (int)($options['sibling_open'] ?? 0));
     if ($siblingOpen > 0 && ($total - $done) === 0) {
         $html .= '<p class="vy-plan__sibling"><a href="#vy-intel">' . $h(vayuma_dp_tr('plan_sibling_open', null, $siblingOpen)) . '</a></p>';
@@ -864,7 +855,6 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
         $html .= '<p class="vy-plan__empty">' . $h(vayuma_dp_tr('plan_empty')) . '</p>';
     } else {
         $html .= '<ul class="vy-plan__list">';
-        $rowIdx = 0;
         foreach ($items as $item) {
             [$badgeKey, $badgeClass] = vayuma_dp_badge((string)$item['source']);
             $isDone = !empty($item['done']);
@@ -872,28 +862,20 @@ function vayuma_daily_plan_render(array $state, array $options = []): string
             $detail = vayuma_dp_item_detail($item);
             $link = vayuma_dp_item_link($item, $farmId);
             $id = (int)$item['id'];
-            $rowIdx++;
-            // Per-row disclosure: badge + 1-line title + chevron; the
-            // instruction, link and Mark Done reveal on expand.
-            $boxId = 'vy-plan-detail-' . $id . '-' . $rowIdx;
+            // Row = [circle check] [badges + full title + hint + link] [x].
+            // The title never truncates; the hint sits directly under it.
             $html .= '<li class="vy-plan__item' . ($isDone ? ' is-done' : '') . '" data-item="' . $id . '">';
             $html .= '<button type="button" class="vy-plan__check" data-plan-toggle aria-pressed="' . ($isDone ? 'true' : 'false') . '" aria-label="' . $h($title) . '">' . $check . '</button>';
-            $html .= '<div class="vy-plan__rowmain">';
-            // AI-suggested tasks carry no badge: the gold "AI suggested"
-            // banner pill was removed — AI items sit in the checklist like
-            // any other task (title + detail stay fully visible on expand).
+            $html .= '<div class="vy-plan__content">';
+            // AI-suggested tasks carry no badge (existing rule).
             $badgeHtml = (string)$item['source'] === 'ai'
                 ? ''
                 : '<span class="vy-plan__badge ' . $badgeClass . '">' . $h(vayuma_dp_tr($badgeKey)) . '</span>';
-            $html .= '<button type="button" class="vy-plan__rowhead" data-plan-row aria-expanded="false" aria-controls="' . $boxId . '">'
-                . $badgeHtml
-                . '<strong class="vy-plan__title">' . $h($title) . '</strong>'
-                . '<span class="vy-plan__chev" aria-hidden="true">' . $chevron . '</span></button>';
-            $html .= '<div class="vy-plan__detailbox" id="' . $boxId . '" data-plan-rowbody hidden>';
+            if ($badgeHtml !== '') $html .= '<div class="vy-plan__badges">' . $badgeHtml . '</div>';
+            $html .= '<div class="vy-plan__title">' . $h($title) . '</div>';
             if ($detail !== '') $html .= '<p class="vy-plan__detail">' . $h($detail) . '</p>';
             if ($link) $html .= '<a class="vy-plan__link" href="' . $h($link['href']) . '">' . $h(vayuma_dp_tr($link['label'])) . vayuma_agro_arrow() . '</a>';
-            if (!$isDone) $html .= '<button type="button" class="vy-plan__done" data-plan-toggle>' . $check . '<span>' . $h(vayuma_dp_tr('plan_mark_done')) . '</span></button>';
-            $html .= '</div></div>';
+            $html .= '</div>';
             if ($item['source'] !== 'calendar') {
                 $html .= '<button type="button" class="vy-plan__remove" data-plan-remove aria-label="' . $h(vayuma_dp_tr('plan_remove') . ': ' . $title) . '">' . $close . '</button>';
             }

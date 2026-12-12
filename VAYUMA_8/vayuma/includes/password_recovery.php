@@ -1,4 +1,11 @@
 <?php
+if (is_file(__DIR__ . '/env_loader.php')) require_once __DIR__ . '/env_loader.php';
+if (!function_exists('vayuma_env')) {
+    function vayuma_env(string $key) {
+        $v = getenv($key);
+        return ($v !== false && trim((string)$v) !== '') ? (string)$v : false;
+    }
+}
 /**
  * Email password reset via Brevo (transactional template, default ID 2, which
  * uses {{ params.reset_url }}).
@@ -27,13 +34,13 @@ function vayuma_recovery_config(): ?array {
     // Recovery is active at all times once Brevo is configured (2026-12-10):
     // the legacy opt-in flag left fresh deployments with recovery silently
     // off. Setting it to exactly '0' remains an explicit emergency stop.
-    if (getenv('VAYUMA_PASSWORD_RESET_ENABLED') === '0' || !defined('VAYUMA_SESSION_GUARD_ACTIVE')) return null;
-    $key = trim((string)getenv('BREVO_API_KEY'));
-    $sender = trim((string)(getenv('BREVO_SENDER_EMAIL') ?: getenv('BREVO_FROM_EMAIL')));
-    $senderName = trim((string)(getenv('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
-    $templateRaw = getenv('BREVO_RESET_TEMPLATE_ID');
+    if (vayuma_env('VAYUMA_PASSWORD_RESET_ENABLED') === '0' || !defined('VAYUMA_SESSION_GUARD_ACTIVE')) return null;
+    $key = trim((string)vayuma_env('BREVO_API_KEY'));
+    $sender = trim((string)(vayuma_env('BREVO_SENDER_EMAIL') ?: vayuma_env('BREVO_FROM_EMAIL')));
+    $senderName = trim((string)(vayuma_env('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
+    $templateRaw = vayuma_env('BREVO_RESET_TEMPLATE_ID');
     $templateId = ($templateRaw === false || trim((string)$templateRaw) === '') ? '2' : trim((string)$templateRaw);
-    $url = rtrim(trim((string)(getenv('VAYUMA_PUBLIC_URL') ?: getenv('RENDER_EXTERNAL_URL'))), '/');
+    $url = rtrim(trim((string)(vayuma_env('VAYUMA_PUBLIC_URL') ?: vayuma_env('RENDER_EXTERNAL_URL'))), '/');
     $parsed = parse_url($url);
     if (strlen($key) < 10 || preg_match('/[\r\n]/', $key) || ($sender !== '' && (!filter_var($sender, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $sender))) || strlen($senderName) > 100 || preg_match('/[\r\n]/', $senderName) || !preg_match('/^[1-9][0-9]{0,8}$/D', $templateId)) return null;
     if (!is_array($parsed) || !filter_var($url, FILTER_VALIDATE_URL) || strtolower($parsed['scheme'] ?? '') !== 'https' || empty($parsed['host']) || isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['query']) || isset($parsed['fragment']) || (isset($parsed['port']) && $parsed['port'] !== 443) || !empty($parsed['path'])) return null;

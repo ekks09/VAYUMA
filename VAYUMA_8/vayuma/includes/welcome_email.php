@@ -1,4 +1,11 @@
 <?php
+if (is_file(__DIR__ . '/env_loader.php')) require_once __DIR__ . '/env_loader.php';
+if (!function_exists('vayuma_env')) {
+    function vayuma_env(string $key) {
+        $v = getenv($key);
+        return ($v !== false && trim((string)$v) !== '') ? (string)$v : false;
+    }
+}
 /** VAYUMA — Welcome email via Brevo (same provider as password reset).
  *
  * Sends a welcome message after a new account is created or claimed.
@@ -16,13 +23,13 @@ function vayuma_welcome_config(): ?array
 {
     // Active at all times once Brevo is configured (2026-12-10); setting the
     // legacy VAYUMA_WELCOME_EMAIL_ENABLED flag to exactly '0' is an emergency stop.
-    if (getenv('VAYUMA_WELCOME_EMAIL_ENABLED') === '0') {
+    if (vayuma_env('VAYUMA_WELCOME_EMAIL_ENABLED') === '0') {
         return null;
     }
-    $key = trim((string)getenv('BREVO_API_KEY'));
-    $sender = trim((string)(getenv('BREVO_SENDER_EMAIL') ?: getenv('BREVO_FROM_EMAIL')));
-    $senderName = trim((string)(getenv('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
-    $url = rtrim(trim((string)(getenv('VAYUMA_PUBLIC_URL') ?: getenv('RENDER_EXTERNAL_URL'))), '/');
+    $key = trim((string)vayuma_env('BREVO_API_KEY'));
+    $sender = trim((string)(vayuma_env('BREVO_SENDER_EMAIL') ?: vayuma_env('BREVO_FROM_EMAIL')));
+    $senderName = trim((string)(vayuma_env('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
+    $url = rtrim(trim((string)(vayuma_env('VAYUMA_PUBLIC_URL') ?: vayuma_env('RENDER_EXTERNAL_URL'))), '/');
     $parsed = parse_url($url);
     if (strlen($key) < 10
         || preg_match('/[\r\n]/', $key)

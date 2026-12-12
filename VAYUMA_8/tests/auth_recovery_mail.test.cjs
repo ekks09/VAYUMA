@@ -104,3 +104,17 @@ test('session guard loads before session_start on every OTP/recovery entry point
     assert.ok(guard >= 0 && start >= 0 && guard < start, f + ' must require the guard before session_start (guard closes its own session)');
   }
 });
+
+test('mail config loads from the environment, config/env.php or .env (2026-12-12)', () => {
+  const loader = read('vayuma/includes/env_loader.php');
+  assert.ok(loader.includes('function vayuma_env('), 'shared loader exists');
+  assert.ok(loader.includes('getenv($key)'), 'real environment wins');
+  assert.ok(loader.includes('config/env.php') && loader.includes('.env'), 'file fallbacks for hosts that drop env vars');
+  for (const f of ['vayuma/includes/password_recovery.php', 'vayuma/includes/otp.php', 'vayuma/includes/welcome_email.php']) {
+    const src = read(f);
+    assert.ok(src.includes('env_loader.php'), f + ' uses vayuma_env');
+    assert.doesNotMatch(src, /getenv\('[A-Z]/, f + ' no direct getenv left');
+  }
+  assert.ok(read('vayuma/config/env.example.php').includes('BREVO_API_KEY'), 'deployer example ships');
+  assert.ok(read('vayuma/forgot_password.php').includes('not available yet'), 'pinned unavailable copy kept');
+});

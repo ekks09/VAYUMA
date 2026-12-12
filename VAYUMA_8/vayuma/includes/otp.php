@@ -1,4 +1,11 @@
 <?php
+if (is_file(__DIR__ . '/env_loader.php')) require_once __DIR__ . '/env_loader.php';
+if (!function_exists('vayuma_env')) {
+    function vayuma_env(string $key) {
+        $v = getenv($key);
+        return ($v !== false && trim((string)$v) !== '') ? (string)$v : false;
+    }
+}
 /** VAYUMA — Email OTP (one-time password) for password reset and email-verified actions.
  *
  * Sends a 6-digit numeric code by email (Brevo, same provider as password reset).
@@ -25,14 +32,14 @@ function vayuma_otp_config(): ?array
 {
     // Active at all times once Brevo is configured (2026-12-10); setting the
     // legacy VAYUMA_OTP_ENABLED flag to exactly '0' is an emergency stop.
-    if (getenv('VAYUMA_OTP_ENABLED') === '0') return null;
-    $key = trim((string)getenv('BREVO_API_KEY'));
-    $sender = trim((string)(getenv('BREVO_SENDER_EMAIL') ?: getenv('BREVO_FROM_EMAIL')));
-    $senderName = trim((string)(getenv('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
-    $templateRaw = getenv('BREVO_OTP_TEMPLATE_ID');
+    if (vayuma_env('VAYUMA_OTP_ENABLED') === '0') return null;
+    $key = trim((string)vayuma_env('BREVO_API_KEY'));
+    $sender = trim((string)(vayuma_env('BREVO_SENDER_EMAIL') ?: vayuma_env('BREVO_FROM_EMAIL')));
+    $senderName = trim((string)(vayuma_env('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
+    $templateRaw = vayuma_env('BREVO_OTP_TEMPLATE_ID');
     $templateId = ($templateRaw === false || trim((string)$templateRaw) === '') ? null : trim((string)$templateRaw);
-    $url = rtrim(trim((string)(getenv('VAYUMA_PUBLIC_URL') ?: getenv('RENDER_EXTERNAL_URL'))), '/');
-    $ttl = (int)(getenv('VAYUMA_OTP_TTL_MINUTES') ?: VAYUMA_OTP_TTL_MINUTES_DEFAULT);
+    $url = rtrim(trim((string)(vayuma_env('VAYUMA_PUBLIC_URL') ?: vayuma_env('RENDER_EXTERNAL_URL'))), '/');
+    $ttl = (int)(vayuma_env('VAYUMA_OTP_TTL_MINUTES') ?: VAYUMA_OTP_TTL_MINUTES_DEFAULT);
     if ($ttl < 2 || $ttl > 1440) $ttl = VAYUMA_OTP_TTL_MINUTES_DEFAULT;
     $parsed = parse_url($url);
     if (strlen($key) < 10 || preg_match('/[\r\n]/', $key)
