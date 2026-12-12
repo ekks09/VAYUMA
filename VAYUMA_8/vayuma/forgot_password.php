@@ -1,14 +1,16 @@
 <?php
+// 2026-12-12 (user order): recovery must enable wherever Brevo is configured.
+// vayuma_recovery_config() is fail-closed on the auto-prepend session guard;
+// requiring the guard FIRST — exactly where auto-prepend would — keeps that
+// contract on hosts where ops/php-production.ini is not loaded. First-line
+// placement matters: the guard closes its own session before this page opens
+// one, so the sent-banner / verify-panel session state survives redirects.
+require_once __DIR__ . '/includes/auth_session_guard.php';
 session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/password_recovery.php';
 require_once __DIR__ . '/includes/otp.php';
-// 2026-12-12 (user order): recovery must enable wherever Brevo is configured.
-// vayuma_recovery_config() is fail-closed on the auto-prepend session guard;
-// requiring the guard here keeps that contract while fixing hosts where
-// ops/php-production.ini is not loaded (the "not available yet" dead box).
-require_once __DIR__ . '/includes/auth_session_guard.php';
 require_once __DIR__ . '/includes/farmer_identity.php';
 header('Cache-Control: no-store');
 $sw = vayuma_lang_is_sw();

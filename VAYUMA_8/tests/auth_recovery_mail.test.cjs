@@ -21,6 +21,7 @@ test('TiDB sync creates the password recovery tables the app needs', () => {
     const sql = read(f);
     assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS password_reset_tokens'), f + ' tokens');
     assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS password_reset_limits'), f + ' limits');
+    assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS otp_codes'), f + ' otp_codes');
     assert.ok(sql.includes('used_at DATETIME NULL'), f + ' single-use column');
     assert.ok(sql.includes('token_hash CHAR(64)'), f + ' hashed tokens');
     assert.ok(sql.includes('ON DELETE CASCADE'), f + ' user FK');
@@ -64,4 +65,42 @@ test('join perk badges are gold-on-charcoal with matching border and tint', () =
   assert.ok(join.includes('.jn-perks svg { color: #F5B700; }'), 'gold checkmarks');
   assert.ok(join.includes('padding: 0 4px 24px;'), 'fineprint bottom spacing');
   assert.ok(join.includes('calc(env(safe-area-inset-top) + 10px)'), 'status-bar clearance');
+});
+
+// 2026-12-12 (user order): the backend must generate OTP codes for every
+// onboarding / recovery email validation — including hosts without
+// ops/php-production.ini and without VAYUMA_PUBLIC_URL (Brevo-only).
+test('OTP codes generate whenever Brevo is configured (2026-12-12 onboarding order)', () => {
+  const { spawnSync } = require('node:child_process');
+  const php = process.env.VAYUMA_PHP || 'php';
+  const otpFile = path.join(ROOT, 'vayuma/includes/otp.php');
+  const cfgCode = `require ${JSON.stringify(otpFile)}; echo json_encode(vayuma_otp_config());`;
+  const genCode = `require ${JSON.stringify(otpFile)}; echo vayuma_otp_generate_code();`;
+  const run = (code, env) => {
+    const r = spawnSync(php, ['-d', 'display_errors=0', '-r', code],
+      { encoding: 'utf8', env: { ...process.env, BREVO_SENDER_EMAIL: '', BREVO_FROM_EMAIL: '', BREVO_SENDER_NAME: '', BREVO_OTP_TEMPLATE_ID: '', VAYUMA_PUBLIC_URL: '', RENDER_EXTERNAL_URL: '', VAYUMA_OTP_ENABLED: '', ...env } });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  const base = { BREVO_API_KEY: 'fake-key-not-real' };
+  // Brevo key alone is enough: onboarding email validation must not go dark.
+  const cfg = JSON.parse(run(cfgCode, base));
+  assert.ok(cfg && cfg.key === 'fake-key-not-real' && cfg.url === '', 'codes generate without a public URL');
+  assert.match(run(genCode, base), /^[0-9]{6}$/, '6-digit numeric code');
+  // Emergency stop and a configured-but-invalid URL still fail closed.
+  assert.equal(JSON.parse(run(cfgCode, { ...base, VAYUMA_OTP_ENABLED: '0' })), null, 'kill switch');
+  assert.equal(JSON.parse(run(cfgCode, { ...base, VAYUMA_PUBLIC_URL: 'https://evil.invalid/?x=y' })), null, 'poisoned URL fails closed');
+  // The plain fallback keeps delivering the code with no verify link.
+  const otp = read('vayuma/includes/otp.php');
+  assert.ok(otp.includes("It expires in"), 'fallback keeps the expiry line');
+  assert.ok(otp.includes("$config['template_id'] !== null && $config['url'] !== ''"), 'template only with a trusted URL');
+});
+
+test('session guard loads before session_start on every OTP/recovery entry point', () => {
+  for (const f of ['vayuma/forgot_password.php', 'vayuma/verify_otp.php', 'vayuma/auth/register_process.php']) {
+    const src = read(f);
+    const guard = src.indexOf('auth_session_guard.php');
+    const start = src.indexOf('session_start()');
+    assert.ok(guard >= 0 && start >= 0 && guard < start, f + ' must require the guard before session_start (guard closes its own session)');
+  }
 });
