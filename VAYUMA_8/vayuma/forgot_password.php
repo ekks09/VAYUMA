@@ -234,6 +234,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
             </div>
             <?php if ($config === null && $otpConfig === null): ?>
                 <div class="login-error" role="status"><?= $h($sw ? 'Urejeshaji wa nenosiri haupatikani kwa sasa.' : 'Password recovery is not available yet. The server mail service is not configured — the admin must set BREVO_API_KEY (see config/env.example.php).') ?></div>
+                <?php /* Presence-only diagnostics (never values): shows where PHP actually looked,
+                       so a set-but-misplaced secret is visible at a glance (2026-12-12). */ ?>
+                <p class="login-help" style="font-size: 12px; line-height: 1.6; opacity: 0.85;">
+                <?php foreach ((function_exists('vayuma_env_presence_report') ? vayuma_env_presence_report(array('BREVO_API_KEY', 'VAYUMA_PASSWORD_RESET_ENABLED', 'VAYUMA_PUBLIC_URL', 'RENDER_EXTERNAL_URL')) : array()) as $diagKey => $diagSource): ?>
+                    <br><?= $h($diagKey) ?>: <?= $h($diagSource === 'missing' ? 'not found in server environment, config/env.php or .env' : $diagSource) ?>
+                <?php endforeach; ?>
+                </p>
             <?php elseif ($sent): ?>
                 <div class="login-success" role="status"><?= $h($sw ? 'Ikiwa akaunti inayostahili inapatikana, utapokea kiungo kwa barua pepe ndani ya dakika chache. Kinatumika mara moja na kinaisha baada ya dakika 45. Angalia pia spam.' : 'If an account matches those details, a reset link has been sent to the registered email. It works once and expires after 45 minutes. Check your spam folder too.') ?></div>
             <?php elseif ($otpSent && $otpEmail !== ''): ?>

@@ -152,4 +152,6 @@ html body .m-sheet--panel { max-height: min(70dvh, 560px); }
   color: var(--text-1, #F3F7F5);
 }
 .fd-export-row__label { flex: 1 1 150px; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--text-1, #F3F7F5); }
-.fd-export-row .va-btn { min-height: 44px; flex: none; }
+/* 2026-12-12 redo: the PDF/CSV pair keeps a shared fixed width and centers
+   its labels so the row reads as one aligned line at 360px too. */
+.fd-export-row .va-btn { min-height: 44px; min-width: 72px; flex: none; justify-content: center; }

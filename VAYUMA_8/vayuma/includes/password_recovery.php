@@ -36,6 +36,11 @@ function vayuma_recovery_config(): ?array {
     // off. Setting it to exactly '0' remains an explicit emergency stop.
     if (vayuma_env('VAYUMA_PASSWORD_RESET_ENABLED') === '0' || !defined('VAYUMA_SESSION_GUARD_ACTIVE')) return null;
     $key = trim((string)vayuma_env('BREVO_API_KEY'));
+    // 2026-12-12: Render dashboard keys arrive pasted with quotes,
+    // "Bearer " prefixes or whitespace (config/ai.php lesson) — strip them
+    // before the length gate so a set-but-messy key still enables recovery.
+    $key = (string)preg_replace('/^(?:Authorization:\s*)?Bearer\s+/i', '', $key);
+    $key = (string)preg_replace('/\s+/', '', $key);
     $sender = trim((string)(vayuma_env('BREVO_SENDER_EMAIL') ?: vayuma_env('BREVO_FROM_EMAIL')));
     $senderName = trim((string)(vayuma_env('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
     $templateRaw = vayuma_env('BREVO_RESET_TEMPLATE_ID');

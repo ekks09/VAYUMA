@@ -929,10 +929,10 @@ unset($_SESSION['livestock_flash']);
     <div class="va-main--content fd-dash fd-overview">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=5">
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=19">
-      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=5">
+      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=6">
       <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=10">
       <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-4">
-      <link rel="stylesheet" href="assets/css/dashboard.css?v=2">
+      <link rel="stylesheet" href="assets/css/dashboard.css?v=3">
       <link rel="stylesheet" href="assets/css/tokens.css?v=1">
       <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">
       <link rel="stylesheet" href="assets/css/ledger.css?v=1">

@@ -131,8 +131,9 @@ try {
   <div class="dck-duo">
   <?php if ($dckAiSuggestion !== null): ?>
     <section class="dck-card dck-ai" aria-live="polite">
-      <div class="dck-ai__mark" aria-hidden="true"><?= vayuma_svg_glyph('ai') ?></div>
       <div>
+        <div class="dck-ai__head">
+        <div class="dck-ai__mark" aria-hidden="true"><?= vayuma_svg_glyph('ai') ?></div>
         <h2 class="dck-card__title"><?= $dckH($dckTr('VAYUMA suggests', 'VAYUMA inapendekeza')) ?></h2>
         <p class="dck-ai__line"><?= $dckH($dckAiSuggestion['title']) ?></p>
         <button type="button" class="dck-btn dck-btn--go" data-dck-schedule="<?= $dckH($dckAiSuggestion['next_date']) ?>"><?= $dckH($dckTr('Schedule', 'Panga')) ?></button>
@@ -144,6 +145,7 @@ try {
   <section class="dck-card dck-digest" aria-labelledby="dck-digest-title">
     <div class="dck-card__head">
       <h2 id="dck-digest-title" class="dck-card__title"><?= $dckH($dckTr('Smart Daily Digest', 'Muhtasari wa Leo')) ?></h2>
+    </div>
       <ul class="dck-digest__list">
       <?php /* Next-Action Analyzer: deterministic interval rules over recent logs. */ ?>
       <?php try { require_once __DIR__ . '/agronomy_rules.php'; if (isset($conn, $userId)) { $dckNextActions = vayuma_agro_next_actions($conn, (int)$userId, 1); if (!empty($dckNextActions)) { $dckNa = $dckNextActions[0]; ?>
