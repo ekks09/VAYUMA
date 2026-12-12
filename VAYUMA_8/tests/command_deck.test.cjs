@@ -36,7 +36,7 @@ test('hero: compact 2-column header with gold chip, slim alert, 3-column actions
   assert.ok(dash.includes('My Season Summary (PDF/CSV)'), 'season export link');
   assert.ok(dash.includes('fd-greet-2line') && dash.includes('fd-eat-date') && dash.includes('fd-farm-badge'), 'pinned hero literals kept');
   assert.ok(dash.includes("require __DIR__ . '/includes/dashboard_command.php'"), 'deck loaded');
-  assert.ok(dash.includes('assets/css/dashboard.css?v=1') && dash.includes('assets/js/dashboard.js?v=1'), 'deck assets');
+  assert.ok(dash.includes('assets/css/dashboard.css?v=2') && dash.includes('assets/js/dashboard.js?v=1'), 'deck assets');
 });
 
 test('deck: crop tiles, playbooks, digest, tasks, quick entry, FAB', () => {

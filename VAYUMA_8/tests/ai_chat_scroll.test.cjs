@@ -63,3 +63,14 @@ test('dashboard fixes: export row on dark canvas, balanced duo, drawer saves res
   assert.ok(ex.includes("isset(\$_POST['expense_action'])") && ex.includes("isset(\$_POST['sale_action'])"), 'dock money drawer saves land in the ledger report');
   assert.ok(ex.includes('vayuma_expense_save(') && ex.includes('vayuma_sale_save('), 'saved through the existing libs');
 });
+
+test('2026-12-12 redo: programmatic scrolls never animate, follow is frame-throttled', () => {
+  const css = read('frontend/css/ai-chat.css');
+  const streamRule = css.match(/\.vy-chat-shell \.vy-chat-stream \{[^}]*\}/);
+  assert.ok(streamRule && !/scroll-behavior\s*:/.test(streamRule[0]), 'no CSS smooth scroll on the stream');
+  const js = read('frontend/js/ai-chat.js');
+  assert.ok(js.includes('function scheduleFollow()'), 'frame-throttled follow exists');
+  assert.ok(js.includes('followQueued'), 'follow coalesces to one per frame');
+  const pin = js.match(/function pinTurn[\s\S]{0,900}?\n  \}/);
+  assert.ok(pin && !/behavior:\s*'smooth'/.test(pin[0]) && !/behavior: reducedMotion\(\) \? 'auto' : 'smooth'/.test(pin[0]), 'pinTurn jumps instantly');
+});
