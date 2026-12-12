@@ -1,36 +1,29 @@
 <?php
-/**
- * VAYUMA — community feed pagination (AJAX).
- *
- * GET ?sort=hot|new &topic=all|r/... &offset=N  ->  JSON
- *   { ok, html, hasMore } — one page of 15 rendered feed cards, used by the
- *   endless scroll (next 15 posts fetched near the bottom of the page).
- */
+/** VAYUMA Community rebuild — feed (spec §8). Envelope: {ok,data|error}. */
 session_start();
-require_once __DIR__ . '/../../config/db.php';
-require_once __DIR__ . '/../../includes/csrf.php';
-require_once __DIR__ . '/../../includes/svg_glyphs.php';
-require_once __DIR__ . '/../../lib/community_reddit.php';
+require_once __DIR__ . '/../../lib/community/core.php';
+require_once __DIR__ . '/../../lib/community/Feed.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: private, no-store, max-age=0');
-header('X-Content-Type-Options: nosniff');
-
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
-    header('Allow: GET');
-    http_response_code(405);
-    echo json_encode(['ok' => false, 'error' => 'Method not allowed.']);
-    exit;
+vayuma_cm_method('GET');
+$conn->set_charset('utf8mb4');
+$uid = vayuma_cm_user_id();
+$profile = vayuma_cm_profile($conn);
+if (!$profile) {
+    // Guest / no handle yet: serve the VC pool (read-only is allowed).
+    $profile = ['id' => 0, 'county' => null];
 }
+$tab = (string)($_GET['tab'] ?? 'foryou');
+$sort = (string)($_GET['sort'] ?? 'best');
+$range = (string)($_GET['range'] ?? 'all');
+$circle = strtolower((string)($_GET['circle'] ?? ''));
+$cursor = (string)($_GET['cursor'] ?? '');
+$limit = max(1, min(VAYUMA_CM_PAGE_MAX, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
 
-$sort = vayuma_cr_sort_key((string)($_GET['sort'] ?? ''));
-$topic = vayuma_cr_topic_key((string)($_GET['topic'] ?? ''));
-$offset = max(0, (int)($_GET['offset'] ?? 0));
-$limit = VAYUMA_CR_PAGE_LIMIT;
-
-$rows = vayuma_cr_fetch_posts($conn, $sort, $topic, $offset, $limit);
-echo json_encode([
-    'ok' => true,
-    'html' => vayuma_cr_render_feed($rows, 'en'),
-    'hasMore' => count($rows) === $limit,
-], JSON_UNESCAPED_UNICODE);
+if ($tab === 'following') {
+    $out = vayuma_cf_following($conn, $profile, $cursor, $limit);
+} elseif ($tab === 'circle' && $circle !== '') {
+    $out = vayuma_cf_circle($conn, $profile, $circle, $sort, $range, $cursor, $limit);
+} else {
+    $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort);
+}
+vayuma_cm_json(true, $out);

@@ -1,71 +1,45 @@
 <?php
-/**
- * VAYUMA — community comment thread (AJAX).
- *
- * GET  ?post_id=N          -> JSON { ok, html, count } — nested thread.
- * POST csrf_token + post_id + parent_comment_id + body
- *                          -> JSON { ok, html, count } — adds one comment
- *                             (parent_comment_id creates a nested reply).
- */
+/** VAYUMA Community rebuild — comments (spec §8). Envelope: {ok,data|error}. */
 session_start();
-require_once __DIR__ . '/../../config/db.php';
-require_once __DIR__ . '/../../includes/csrf.php';
-require_once __DIR__ . '/../../includes/svg_glyphs.php';
-require_once __DIR__ . '/../../lib/community_reddit.php';
+require_once __DIR__ . '/../../lib/community/core.php';
+require_once __DIR__ . '/../../lib/community/Feed.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: private, no-store, max-age=0');
-header('X-Content-Type-Options: nosniff');
-
-function vayuma_cr_comment_json(int $code, array $payload): void
-{
-    http_response_code($code);
-    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
-    exit;
+vayuma_cm_method('GET');
+$conn->set_charset('utf8mb4');
+$postId = (int)($_GET['post_id'] ?? 0);
+$sort = (string)($_GET['sort'] ?? 'best');
+$parentFilter = isset($_GET['parent_id']) ? (int)$_GET['parent_id'] : null;
+$limit = 20;
+$profile = vayuma_cm_profile($conn);
+$pid = (int)($profile['id'] ?? 0);
+$order = $sort === 'new' ? 'c.id DESC' : ($sort === 'top' ? 'c.score DESC, c.id DESC' : 'c.score DESC, c.id ASC');
+$where = "c.post_id = {$postId} AND c.status = 'published'";
+if ($parentFilter !== null) {
+    $where .= ' AND c.parent_id = ' . $parentFilter;
+} else {
+    $where .= ' AND c.parent_id IS NULL';
 }
-
-$method = $_SERVER['REQUEST_METHOD'] ?? '';
-$postId = (int)($_REQUEST['post_id'] ?? 0);
-if ($postId < 1) {
-    vayuma_cr_comment_json(400, ['ok' => false, 'error' => 'Missing post_id.']);
+$res = $conn->query("SELECT c.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
+    COALESCE(v.vote,0) AS my_vote
+  FROM community_comments c
+  JOIN community_profiles a ON a.id = c.author_id
+  LEFT JOIN community_votes v ON v.profile_id = {$pid} AND v.target_type = 'comment' AND v.target_id = c.id
+  WHERE {$where} ORDER BY {$order} LIMIT {$limit}");
+$tops = [];
+while ($res && ($r = $res->fetch_assoc())) { $tops[] = $r; }
+$items = [];
+foreach ($tops as $t) {
+    $kids = [];
+    $res2 = $conn->query("SELECT c.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
+        COALESCE(v.vote,0) AS my_vote
+      FROM community_comments c
+      JOIN community_profiles a ON a.id = c.author_id
+      LEFT JOIN community_votes v ON v.profile_id = {$pid} AND v.target_type = 'comment' AND v.target_id = c.id
+      WHERE c.post_id = {$postId} AND c.parent_id = " . (int)$t['id'] . " AND c.status = 'published'
+      ORDER BY c.id ASC LIMIT 2");
+    while ($res2 && ($k = $res2->fetch_assoc())) { $kids[] = vayuma_cm_comment_object($k); }
+    $obj = vayuma_cm_comment_object($t);
+    $obj['children'] = $kids;
+    $items[] = $obj;
 }
-
-if ($method === 'GET') {
-    $comments = vayuma_cr_fetch_comments($conn, $postId);
-    vayuma_cr_comment_json(200, [
-        'ok' => true,
-        'html' => vayuma_cr_render_thread($comments, 'en'),
-        'count' => count($comments),
-    ]);
-}
-
-if ($method !== 'POST') {
-    header('Allow: GET, POST');
-    vayuma_cr_comment_json(405, ['ok' => false, 'error' => 'Method not allowed.']);
-}
-
-if (!vayuma_csrf_valid()) {
-    vayuma_cr_comment_json(403, ['ok' => false, 'error' => 'Invalid security token.']);
-}
-if (empty($_SESSION['user_id'])) {
-    vayuma_cr_comment_json(401, ['ok' => false, 'error' => 'Sign in to comment.']);
-}
-
-$body = mb_substr(trim((string)($_POST['body'] ?? '')), 0, 2000);
-if ($body === '') {
-    vayuma_cr_comment_json(422, ['ok' => false, 'error' => 'Write a comment first.']);
-}
-$parent = isset($_POST['parent_comment_id']) && (int)$_POST['parent_comment_id'] > 0
-    ? (int)$_POST['parent_comment_id']
-    : null;
-
-if (vayuma_cr_insert_comment($conn, $postId, (int)$_SESSION['user_id'], $parent, $body) < 1) {
-    vayuma_cr_comment_json(500, ['ok' => false, 'error' => 'Comment could not be saved.']);
-}
-
-$comments = vayuma_cr_fetch_comments($conn, $postId);
-vayuma_cr_comment_json(200, [
-    'ok' => true,
-    'html' => vayuma_cr_render_thread($comments, 'en'),
-    'count' => count($comments),
-]);
+vayuma_cm_json(true, ['comments' => $items, 'next_cursor' => null]);

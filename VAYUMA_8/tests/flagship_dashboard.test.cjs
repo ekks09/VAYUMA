@@ -29,7 +29,7 @@ test('grouped nav IA: farmer dock is Overview/Crops & Livestock/Market + grouped
   const market = nav.indexOf("'Market' => ['market_connect.php'");
   assert.ok(overview !== -1 && enterprises > overview && market > enterprises, 'dock order');
   for (const g of ["'Farm' =>", "'Market & Finance' =>", "'Community & Advisory' =>"]) assert.ok(nav.includes(g), g);
-  for (const link of ["'Tasks & Spray' => ['calendar.php'", "'Cashbook' => ['expenses.php'", "'Local Pulse' => ['farmer_community.php'", "'Gov Schemes' => ['schemes.php'"]) {
+  for (const link of ["'Tasks & Spray' => ['calendar.php'", "'Cashbook' => ['expenses.php'", "'Local Pulse' => ['community.php'", "'Gov Schemes' => ['schemes.php'"]) {
     assert.ok(nav.includes(link), link);
   }
   const dock = read('includes/components/floating_nav.php');
@@ -41,7 +41,7 @@ test('dashboard sidebar carries the flagship groups in EN/SW', () => {
   const php = read('farmer_dashboard.php');
   for (const label of ["'Overview' => 'farmer_dashboard.php'", "'Crops & Livestock' => 'crops_enterprises.php'",
     "'Tasks & Spray' => 'calendar.php'", "'Marketplace' => 'market_connect.php'", "'Cashbook' => 'expenses.php'",
-    "'Local Pulse' => 'farmer_community.php'", "'Gov Schemes' => 'schemes.php'"]) {
+    "'Local Pulse' => 'community.php'", "'Gov Schemes' => 'schemes.php'"]) {
     assert.ok(php.includes(label), label);
   }
   for (const sw of ['Muhtasari', 'Mazao na Mifugo', 'Kazi na Dawa', 'Leja ya Fedha', 'Taarifa za Karibu', 'Miradi ya Serikali']) {

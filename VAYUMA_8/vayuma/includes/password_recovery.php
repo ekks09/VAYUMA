@@ -26,7 +26,20 @@ if (!function_exists('vayuma_env')) {
  *      VAYUMA_PASSWORD_RESET_ENABLED=1 to switch the feature on.
  */
 
-const VAYUMA_RESET_TTL_MINUTES = 45;
+// 2026-12-12 security hardening (user: "strengthen link timeout"): reset
+// links live 15 minutes (was 45). Env VAYUMA_RESET_TTL_MINUTES may TIGHTEN or
+// set within 5-30 minutes only — long-lived reset links are refused.
+const VAYUMA_RESET_TTL_MINUTES = 15;
+const VAYUMA_RESET_TTL_MIN = 5;
+const VAYUMA_RESET_TTL_MAX = 30;
+
+function vayuma_reset_ttl_minutes(): int {
+    $env = vayuma_env('VAYUMA_RESET_TTL_MINUTES');
+    $ttl = ($env === false || trim((string)$env) === '') ? VAYUMA_RESET_TTL_MINUTES : (int)trim((string)$env);
+    if ($ttl < VAYUMA_RESET_TTL_MIN) $ttl = VAYUMA_RESET_TTL_MIN;
+    if ($ttl > VAYUMA_RESET_TTL_MAX) $ttl = VAYUMA_RESET_TTL_MAX;
+    return $ttl;
+}
 const VAYUMA_RESET_DISABLED_PREFIX = '!vayuma-disabled:';
 
 /** Server-side recovery settings, or null when reset is unavailable (fails closed). */

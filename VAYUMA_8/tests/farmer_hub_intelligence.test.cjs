@@ -89,7 +89,7 @@ test('dashboard order: setup strip and four direct-access zones', () => {
 
 test('sidebar labels shortened and header pill unclipped', () => {
   const php = read('farmer_dashboard.php');
-  for (const label of ["'Crops & Livestock' => 'crops_enterprises.php'", "'Cashbook' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Local Pulse' => 'farmer_community.php'", "'Tasks & Spray' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
+  for (const label of ["'Crops & Livestock' => 'crops_enterprises.php'", "'Cashbook' => 'expenses.php'", "'Gov Schemes' => 'schemes.php'", "'Local Pulse' => 'community.php'", "'Tasks & Spray' => 'calendar.php'", "'Overview' => 'farmer_dashboard.php'"]) {
     assert.ok(php.includes(label), label);
   }
   assert.doesNotMatch(php, /'Crops & Enterprises' =>|'Expenses & Ledger' =>|'Government Schemes' =>/);
@@ -134,27 +134,18 @@ test('farm edit explains location verification and weather links to setup', () =
   assert.match(edit, /extension officer verifies your title, lease or co-operative ID/);
 });
 
-test('community page: Reddit-style feed with topic pills, posts, comments, votes', () => {
-  // 2026-12-10 user override: circles, group buys, pinned advisories and
-  // membership gating were removed — the page is a pure text+image feed.
-  const page = read('farmer_community.php');
-  const lib = read('lib/community_reddit.php');
-  assert.match(page, /vayuma_csrf_valid\(\)/);
-  assert.match(page, /community_reddit\.php/);
-  assert.match(page, /name="comm_action" value="post"/);
-  assert.match(page, /name="comm_action" value="comment"/);
-  assert.match(page, /sub_topic/);
-  assert.doesNotMatch(page, /farmer_circle|groupbuy|is_pinned|isMember\(/, 'legacy widgets removed');
-  assert.match(lib, /name="comm_action" value="vote"/);
-  assert.match(lib, /data-vc-vote="1"/);
-  assert.match(lib, /data-vc-vote="-1"/);
-  const fh = read('lib/farmer_hub_intelligence.php');
-  assert.match(fh, /function vayuma_fh_circle_defs\(/);
-  assert.match(fh, /function vayuma_fh_ensure_circles\(/);
-  assert.match(fh, /INSERT INTO farmer_circles/);
+test('community: new feed-first service wiring (2026-12-12 rebuild)', () => {
+  // 2026-12-12 user order: the old screen and its farmer_circles world are
+  // DROPPED; community.php is the new feed-first service and the sidebar links
+  // it. Legacy pins (community_reddit.php markup, INSERT INTO farmer_circles)
+  // retired together with the dropped design.
+  const page = read('community.php');
+  assert.match(page, /lib\/community\/Feed\.php/);
+  assert.match(page, /class="cm-header"/);
+  assert.match(page, /id="cm-feed"/);
   const dash = read('farmer_dashboard.php');
   assert.match(dash, /dashboard_sidebar\.php/);
-  assert.match(dash, /'Local Pulse' => 'farmer_community\.php'/);
+  assert.match(dash, /'Local Pulse' => 'community\.php'/);
 });
 
 test('marketplace: real price ticker, buyer matches, Offer Produce', () => {

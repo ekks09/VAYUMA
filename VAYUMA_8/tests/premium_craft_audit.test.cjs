@@ -55,7 +55,7 @@ test('craft sheet: single source in pwa.php, direct links only where pwa is abse
   assert.ok(pwa.indexOf('premium-craft.css') > pwa.indexOf('brand-system.css'), 'craft loads after brand-system');
   assert.ok(read('includes/ui_simple.php').includes("require __DIR__ . '/pwa.php'"), 'ui_simple consumers covered via pwa.php');
   // Pages reached through pwa.php/ui_simple.php must NOT double-link it.
-  for (const p of ['farmer_dashboard.php', 'farmer_community.php', 'market_connect.php',
+  for (const p of ['farmer_dashboard.php', 'community.php', 'market_connect.php',
                    'produce_details.php', 'add_produce.php', 'my_produce.php',
                    'my_orders.php', 'deliveries.php', 'seller_orders.php']) {
     assert.ok(!read(p).includes('premium-craft.css'), p + ' relies on pwa.php (no duplicate link)');
@@ -71,7 +71,7 @@ test('dock gaps closed on the three pages that lacked it', () => {
     assert.ok(read(p).includes("includes/mobile_bottom_nav.php"), p + ' includes the dock');
   }
   // Pages that already had the dock keep it.
-  for (const p of ['farmer_dashboard.php', 'farmer_community.php', 'market_connect.php',
+  for (const p of ['farmer_dashboard.php', 'community.php', 'market_connect.php',
                    'add_produce.php', 'my_orders.php', 'deliveries.php', 'expenses.php']) {
     assert.ok(read(p).includes('mobile_bottom_nav'), p + ' still includes the dock');
   }

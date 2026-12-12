@@ -49,15 +49,15 @@ test('floating AI shield collapses over focused fields and open modals on mobile
   assert.ok(js.includes("window.innerWidth < 768"), 'mobile-only suppression');
 });
 
-test('community hub: quick composer and the Reddit feed (2026-12-10 user override)', () => {
-  // Circle directory, join/leave and create-circle persistence were removed
-  // by the user's feed rebuild order; lib/lang helpers stay for other pages.
-  const page = read('farmer_community.php');
-  assert.ok(page.includes('id="vc-composer"'), 'composer anchored');
-  assert.ok(page.includes('Ask farmers or share a field photo...'), 'quick composer trigger');
-  assert.ok(page.includes('id="vc-feed"'), 'feed container');
-  assert.ok(page.includes('data-vc-composer-open'), 'composer opens');
-  assert.doesNotMatch(page, /data-open-circle-form|vc-circles|create_circle/, 'circle hub removed');
+test('community hub: new feed-first service (2026-12-12 rebuild)', () => {
+  // Pin rewrite 2026-12-12: the old Reddit-page composer was dropped with the
+  // community redesign; the new service anchors its composer and feed mounts
+  // and the lib helpers stay for admin/other surfaces.
+  const page = read('community.php');
+  assert.ok(page.includes('id="cmComposer"'), 'composer anchored');
+  assert.ok(page.includes('Ask or share a farm photo…'), 'quick composer trigger');
+  assert.ok(page.includes('id="cm-feed"'), 'feed container');
+  assert.ok(page.includes('id="cmComposerTrigger"'), 'composer opens');
   const lib = read('lib/value_chain_community.php');
   assert.ok(lib.includes('function vayuma_vc_all_circles'), 'lib directory fn kept for admin');
   assert.ok(lib.includes('function vayuma_vc_create_circle'), 'lib create fn kept for admin');

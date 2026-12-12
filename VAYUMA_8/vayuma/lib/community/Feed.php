@@ -1,0 +1,586 @@
+<?php
+/**
+ * VAYUMA Community rebuild — the feed engine (spec §7).
+ *
+ * "Feed-first service with multiple feed-managing algorithms":
+ *   1. For You      — slot plan A(alert)/F(fresh farmers)/D(discovery)/P(pool)
+ *                     + deterministic 64-bucket walk per profile (zero-repeat)
+ *   2. Following    — followed farmers keyset, interleaved 1:2 with unseen VC pool
+ *   3. Circle best  — the engine restricted to one circle
+ *   4. Circle new   — farmer posts id DESC, pool top-up
+ *   5. Top (circle/global, day|week|month|all) — score/quality keyset
+ *   6. Recap recycle — seen >30 days ago when the unseen pool runs dry
+ *   7. Search       — search_text LIKE (see api/community/search.php)
+ *
+ * Index range scans only: no random ordering, no per-request full sorts.
+ * <= 3 DB round trips per request: snapshot (session-cached 5 min),
+ * one UNION ALL fetch, at most one recycle fill.
+ */
+
+require_once __DIR__ . '/core.php';
+
+/** Largest-remainder allocation of $slots across $weights (spec §7.3.3). */
+function vayuma_cf_allocate(int $slots, array $weights): array
+{
+    $total = 0.0;
+    foreach ($weights as $w) {
+        $total += $w;
+    }
+    if ($total <= 0 || $slots <= 0) {
+        return array_fill_keys(array_keys($weights), 0);
+    }
+    $out = [];
+    $remainders = [];
+    $assigned = 0;
+    foreach ($weights as $k => $w) {
+        $exact = $slots * ($w / $total);
+        $floor = (int)floor($exact);
+        $out[$k] = min($floor, 4);           // cap 4 posts per circle per page
+        $assigned += $out[$k];
+        $remainders[$k] = $exact - $floor;
+    }
+    arsort($remainders);
+    foreach ($remainders as $k => $r) {
+        if ($assigned >= $slots) {
+            break;
+        }
+        if ($out[$k] < 4) {
+            $out[$k]++;
+            $assigned++;
+        }
+    }
+    return $out;
+}
+
+/** Session-cached snapshot: county, joined+weights, follows, blocks, muted. */
+function vayuma_cf_snapshot(mysqli $conn, array $profile): array
+{
+    $pid = (int)$profile['id'];
+    $snap = $_SESSION['cm_snap'][$pid] ?? null;
+    if (is_array($snap) && (time() - (int)($snap['ts'] ?? 0)) < 300) {
+        return $snap;
+    }
+    $joined = [];
+    $muted = [];
+    $res = $conn->query('SELECT circle_slug, muted FROM community_circle_members WHERE profile_id = ' . $pid);
+    while ($res && ($r = $res->fetch_assoc())) {
+        $joined[(string)$r['circle_slug']] = true;
+        if ((int)$r['muted'] === 1) {
+            $muted[(string)$r['circle_slug']] = true;
+        }
+    }
+    $following = [];
+    $res = $conn->query('SELECT following_id FROM community_follows WHERE follower_id = ' . $pid);
+    while ($res && ($r = $res->fetch_assoc())) {
+        $following[(int)$r['following_id']] = true;
+    }
+    $blocked = [];
+    $res = $conn->query('SELECT blocked_id FROM community_blocks WHERE blocker_id = ' . $pid);
+    while ($res && ($r = $res->fetch_assoc())) {
+        $blocked[(int)$r['blocked_id']] = true;
+    }
+    $snap = [
+        'ts' => time(),
+        'county' => (string)($profile['county'] ?? ''),
+        'joined' => $joined,
+        'muted' => $muted,
+        'following' => $following,
+        'blocked' => $blocked,
+    ];
+    $_SESSION['cm_snap'][$pid] = $snap;
+    return $snap;
+}
+
+function vayuma_cf_cursor_decode(?string $raw): array
+{
+    if ($raw === null || $raw === '') {
+        return ['v' => 1, 'c' => [], 'fa' => 0, 'n' => 0];
+    }
+    $j = json_decode(base64_decode(strtr((string)$raw, '-_', '+/'), true) ?: '', true);
+    return is_array($j) ? ['v' => 1, 'c' => $j['c'] ?? [], 'fa' => (int)($j['fa'] ?? 0), 'n' => (int)($j['n'] ?? 0)]
+        : ['v' => 1, 'c' => [], 'fa' => 0, 'n' => 0];
+}
+
+function vayuma_cf_cursor_encode(array $cursor): string
+{
+    return rtrim(strtr(base64_encode(json_encode($cursor)), '+/', '-_'), '=');
+}
+
+/** Hydration columns shared by every branch (spec §7.3.4: one statement). */
+function vayuma_cf_hydrate_cols(int $pid): string
+{
+    $p = (int)$pid;
+    return "p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
+      COALESCE(v.vote, 0) AS my_vote, CASE WHEN bm.post_id IS NULL THEN 0 ELSE 1 END AS i_saved,
+      CASE WHEN f.following_id IS NULL THEN 0 ELSE 1 END AS i_follow
+    FROM community_posts p
+    JOIN community_profiles a ON a.id = p.author_id
+    LEFT JOIN community_votes v ON v.profile_id = {$p} AND v.target_type = 'post' AND v.target_id = p.id
+    LEFT JOIN community_bookmarks bm ON bm.profile_id = {$p} AND bm.post_id = p.id
+    LEFT JOIN community_follows f ON f.follower_id = {$p} AND f.following_id = p.author_id";
+}
+
+function vayuma_cf_unseen_filter(int $pid, int $blockCount): string
+{
+    $p = (int)$pid;
+    $blockedSql = '';
+    if ($blockCount > 0) {
+        $blockedSql = " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$p})";
+    }
+    return " AND NOT EXISTS (SELECT 1 FROM community_post_views x WHERE x.profile_id = {$p} AND x.post_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM community_hidden_posts h WHERE h.profile_id = {$p} AND h.post_id = p.id)" . $blockedSql;
+}
+
+/**
+ * One UNION ALL query, one round trip. Each branch: (src, rows…) tagged
+ * A|F|D|P with LIMIT quota+2 (spec §7.3.4).
+ */
+function vayuma_cf_union_fetch(mysqli $conn, int $pid, array $branches): array
+{
+    if (!$branches) {
+        return [];
+    }
+    $sql = '';
+    $first = true;
+    foreach ($branches as $b) {
+        if (!$first) {
+            $sql .= ' UNION ALL ';
+        }
+        $first = false;
+        $sql .= "(SELECT '{$b['src']}' AS src, " . $b['select'] . ' ' . $b['where'] . ' ORDER BY ' . $b['order'] . ' LIMIT ' . (int)$b['limit'] . ')';
+    }
+    $res = $conn->query($sql);
+    $rows = [];
+    while ($res && ($r = $res->fetch_assoc())) {
+        $rows[] = $r;
+    }
+    return $rows;
+}
+
+/* ------------------------------------------------- 1. For You (the engine) */
+
+function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, string $sort = 'best'): array
+{
+    $pid = (int)$profile['id'];
+    $cursor = vayuma_cf_cursor_decode($cursorRaw);
+    $snap = vayuma_cf_snapshot($conn, $profile);
+    $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
+    [$names, $accents] = vayuma_cm_circle_maps($conn);
+
+    // ---- slot plan -------------------------------------------------------
+    $aQuota = ($cursor['n'] === 0) ? 1 : 0;              // A: active alert/market, page 1
+    $fQuota = min(3, $limit);                            // F: fresh farmer posts (72h)
+    $dQuota = 1;                                         // D: discovery post
+    $pQuota = max(0, $limit - $aQuota - $fQuota - $dQuota);
+
+    // ---- P allocation across circles (largest remainder + 2 county seats) --
+    $weights = [];
+    foreach ($names as $slug => $n) {
+        if (isset($snap['muted'][$slug])) {
+            continue;
+        }
+        $weights[$slug] = isset($snap['joined'][$slug]) ? 4 : 1;
+    }
+    $alloc = vayuma_cf_allocate($pQuota, $weights);
+    $countySeats = ($snap['county'] !== '' && $pQuota >= 4) ? 2 : 0;
+
+    $branches = [];
+
+    // A branch -------------------------------------------------------------
+    if ($aQuota > 0) {
+        $branches[] = [
+            'src' => 'A',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.post_type IN ('vc_alert','vc_market') AND p.status = 'published'
+                AND (p.valid_until IS NULL OR p.valid_until >= CURDATE())" . $unseen,
+            'order' => 'p.id DESC',
+            'limit' => 2,
+        ];
+    }
+
+    // F branch: fresh farmer posts, followed authors first -----------------
+    if ($fQuota > 0) {
+        $followOrder = $snap['following']
+            ? 'CASE WHEN f.following_id IS NULL THEN 1 ELSE 0 END,'
+            : '';
+        $branches[] = [
+            'src' => 'F',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.post_type = 'farmer_live' AND p.status = 'published'
+                AND p.created_at >= NOW() - INTERVAL 72 HOUR" . $unseen,
+            'order' => $followOrder . ' p.created_at DESC',
+            'limit' => $fQuota + 2,
+        ];
+    }
+
+    // D branch: discovery from an unjoined circle --------------------------
+    if ($dQuota > 0) {
+        $joinedList = array_keys($snap['joined']);
+        $notIn = $joinedList
+            ? ' AND p.circle_slug NOT IN (' . implode(',', array_map(function ($s) {
+                return "'" . str_replace("'", "''", $s) . "'";
+            }, $joinedList)) . ')'
+            : '';
+        $branches[] = [
+            'src' => 'D',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.post_type = 'vc_guide' AND p.status = 'published'
+                AND p.quality_score >= 0.85" . $unseen . $notIn,
+            'order' => 'p.quality_score DESC, p.id DESC',
+            'limit' => 2,
+        ];
+    }
+
+    // P branches: bucket walk per circle (current bucket + overflow) --------
+    foreach ($alloc as $slug => $q) {
+        if ($q <= 0) {
+            continue;
+        }
+        $b0 = (int)(crc32((string)$pid) % 64);
+        $cur = $cursor['c'][$slug] ?? null;
+        $bucket = is_array($cur) ? (int)$cur['b'] : $b0;
+        $after = is_array($cur) ? (int)$cur['a'] : 0;
+        $esc = str_replace("'", "''", $slug);
+        $branches[] = [
+            'src' => 'P',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.post_type = 'vc_guide' AND p.circle_slug = '{$esc}' AND p.status = 'published'
+                AND p.shuffle_bucket = {$bucket} AND p.id > {$after}" . $unseen,
+            'order' => 'p.id ASC',
+            'limit' => $q + 2,
+        ];
+        $branches[] = [
+            'src' => 'P',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.post_type = 'vc_guide' AND p.circle_slug = '{$esc}' AND p.status = 'published'
+                AND p.shuffle_bucket = " . (($bucket + 1) % 64) . ' AND p.id > 0' . $unseen,
+            'order' => 'p.id ASC',
+            'limit' => $q + 2,
+        ];
+    }
+
+    // County-reserved P seats ---------------------------------------------
+    for ($i = 0; $i < $countySeats; $i++) {
+        $escCounty = str_replace("'", "''", $snap['county']);
+        $branches[] = [
+            'src' => 'P',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.post_type = 'vc_guide' AND p.status = 'published'
+                AND p.county_tag = '{$escCounty}'" . $unseen,
+            'order' => 'p.id DESC',
+            'limit' => 3,
+        ];
+    }
+
+    $rows = vayuma_cf_union_fetch($conn, $pid, $branches);
+
+    // ---- assemble in PHP -------------------------------------------------
+    $bySrc = ['A' => [], 'F' => [], 'D' => [], 'P' => []];
+    foreach ($rows as $r) {
+        $bySrc[$r['src']][] = $r;
+    }
+
+    $page = [];
+    if ($bySrc['A']) {
+        $page[] = array_shift($bySrc['A']);
+    }
+    foreach ($bySrc['F'] as $r) {
+        if (count($page) < 1 + $fQuota) {
+            $page[] = $r;
+        }
+    }
+
+    // P: quota per circle, then interleave so no two consecutive share a circle.
+    $pPicked = [];
+    foreach ($alloc as $slug => $q) {
+        $take = 0;
+        foreach ($bySrc['P'] as $r) {
+            if ($take >= $q) {
+                break;
+            }
+            if ((string)$r['circle_slug'] === (string)$slug && $r['src'] === 'P') {
+                $pPicked[] = $r;
+                $take++;
+            }
+        }
+    }
+    // fill short pages from leftover rows by weight order
+    foreach ($bySrc['P'] as $r) {
+        if (count($page) + count($pPicked) >= $limit - $dQuota) {
+            break;
+        }
+        if (!in_array($r, $pPicked, true)) {
+            $pPicked[] = $r;
+        }
+    }
+    // interleave P rows (no two consecutive same circle)
+    usort($pPicked, function ($a, $b) {
+        return [(string)$a['circle_slug'], (int)$a['id']] <=> [(string)$b['circle_slug'], (int)$b['id']];
+    });
+    $interleaved = [];
+    $lastCircle = '';
+    $stash = $pPicked;
+    while ($stash) {
+        $foundIdx = null;
+        foreach ($stash as $i => $r) {
+            if ((string)$r['circle_slug'] !== $lastCircle) {
+                $foundIdx = $i;
+                break;
+            }
+        }
+        if ($foundIdx === null) {
+            $foundIdx = 0;
+        }
+        $pick = array_splice($stash, $foundIdx, 1)[0];
+        $interleaved[] = $pick;
+        $lastCircle = (string)$pick['circle_slug'];
+    }
+    // D at position 9 (index 8)
+    $dRow = $bySrc['D'][0] ?? null;
+    $pageBody = $interleaved;
+    if ($dRow !== null) {
+        array_splice($pageBody, min(8, count($pageBody)), 0, [$dRow]);
+    }
+    foreach ($pageBody as $r) {
+        if (count($page) >= $limit) {
+            break;
+        }
+        $page[] = $r;
+    }
+
+    // ---- short page → recycle (6th algorithm) ----------------------------
+    if (count($page) < min(12, $limit)) {
+        $recaps = vayuma_cf_recycle($conn, $pid, $limit - count($page));
+        foreach ($recaps as $r) {
+            $r['is_recap'] = 1;
+            $page[] = $r;
+        }
+    }
+
+    // ---- cursor out ------------------------------------------------------
+    $nextC = $cursor['c'];
+    $lastFresh = (int)$cursor['fa'];
+    foreach ($page as $r) {
+        if ($r['src'] === 'P') {
+            $slug = (string)$r['circle_slug'];
+            $prev = $nextC[$slug] ?? ['b' => (int)(crc32((string)$pid) % 64), 'a' => 0];
+            $nextC[$slug] = ['b' => (int)($r['shuffle_bucket'] ?? $prev['b']), 'a' => (int)$r['id']];
+        }
+        if ($r['src'] === 'F') {
+            $lastFresh = max($lastFresh, (int)$r['id']);
+        }
+    }
+    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => $nextC, 'fa' => $lastFresh, 'n' => (int)$cursor['n'] + 1]);
+
+    [$names2, $accents2] = vayuma_cm_circle_maps($conn);
+    $posts = array_map(function ($r) use ($names2, $accents2) {
+        return vayuma_cm_post_object($r, $names2, $accents2);
+    }, array_slice($page, 0, $limit));
+
+    return ['posts' => $posts, 'next_cursor' => $next, 'tab' => 'foryou'];
+}
+
+/* --------------------------------------------- 2. Following (1:2 interleave) */
+
+function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, int $limit): array
+{
+    $pid = (int)$profile['id'];
+    $cursor = vayuma_cf_cursor_decode($cursorRaw);
+    $snap = vayuma_cf_snapshot($conn, $profile);
+    $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
+    $before = (int)($cursor['fa'] ?? 0);
+
+    $followed = array_keys($snap['following']);
+    $branches = [];
+    if ($followed) {
+        $in = implode(',', array_map('intval', $followed));
+        $branches[] = [
+            'src' => 'F',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.post_type = 'farmer_live' AND p.status = 'published'
+                AND p.author_id IN ({$in})" . ($before > 0 ? " AND p.id < {$before}" : ''),
+            'order' => 'p.id DESC',
+            'limit' => $limit + 4,
+        ];
+    }
+    // VC pool posts interleaved 1:2 so the tab is never empty (spec §7.4)
+    $branches[] = [
+        'src' => 'P',
+        'select' => vayuma_cf_hydrate_cols($pid),
+        'where' => "WHERE p.post_type = 'vc_guide' AND p.status = 'published'" . $unseen,
+        'order' => 'p.id DESC',
+        'limit' => (int)ceil($limit / 2) + 2,
+    ];
+
+    $rows = vayuma_cf_union_fetch($conn, $pid, $branches);
+    $fRows = [];
+    $pRows = [];
+    foreach ($rows as $r) {
+        if ($r['src'] === 'F') {
+            $fRows[] = $r;
+        } else {
+            $pRows[] = $r;
+        }
+    }
+    $page = [];
+    $pi = 0;
+    foreach ($fRows as $i => $r) {
+        if (count($page) >= $limit) {
+            break;
+        }
+        $page[] = $r;
+        if (($i + 1) % 2 === 0 && isset($pRows[$pi])) {
+            $page[] = $pRows[$pi++];
+        }
+    }
+    while (count($page) < $limit && isset($pRows[$pi])) {
+        $page[] = $pRows[$pi++];
+    }
+
+    $lastF = $before;
+    foreach ($page as $r) {
+        if ($r['src'] === 'F') {
+            $lastF = min($lastF ?: PHP_INT_MAX, (int)$r['id']);
+        }
+    }
+    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => [], 'fa' => $lastF, 'n' => (int)$cursor['n'] + 1]);
+    [$names, $accents] = vayuma_cm_circle_maps($conn);
+    return [
+        'posts' => array_map(function ($r) use ($names, $accents) {
+            return vayuma_cm_post_object($r, $names, $accents);
+        }, array_slice($page, 0, $limit)),
+        'next_cursor' => $next,
+        'tab' => 'following',
+    ];
+}
+
+/* ------------------------------- 3-5. Circle best/new/top + global top ---- */
+
+function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $sort, string $range, ?string $cursorRaw, int $limit): array
+{
+    $pid = (int)$profile['id'];
+    $cursor = vayuma_cf_cursor_decode($cursorRaw);
+    $snap = vayuma_cf_snapshot($conn, $profile);
+    $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
+    $esc = str_replace("'", "''", $slug);
+    $branches = [];
+
+    if ($sort === 'new') {
+        $before = (int)($cursor['fa'] ?? 0);
+        $branches[] = [
+            'src' => 'F',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
+                AND p.post_type = 'farmer_live'" . ($before > 0 ? " AND p.id < {$before}" : ''),
+            'order' => 'p.id DESC',
+            'limit' => $limit + 2,
+        ];
+    } elseif ($sort === 'top') {
+        $since = vayuma_cf_range_sql($range);
+        $scoreAfter = (int)($cursor['c'][$slug]['s'] ?? 0);
+        $branches[] = [
+            'src' => 'P',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'" . $unseen . $since
+                . ($scoreAfter > 0 ? " AND (p.score * 1000000 + p.id) < {$scoreAfter}" : ''),
+            'order' => 'p.score DESC, p.quality_score DESC, p.id DESC',
+            'limit' => $limit + 2,
+        ];
+    } else { // best: the engine restricted to this circle (fresh first, then bucket walk)
+        $b0 = (int)(crc32((string)$pid) % 64);
+        $cur = $cursor['c'][$slug] ?? null;
+        $bucket = is_array($cur) ? (int)$cur['b'] : $b0;
+        $after = is_array($cur) ? (int)$cur['a'] : 0;
+        $branches[] = [
+            'src' => 'F',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
+                AND p.post_type = 'farmer_live' AND p.created_at >= NOW() - INTERVAL 72 HOUR" . $unseen,
+            'order' => 'p.created_at DESC',
+            'limit' => 3,
+        ];
+        $branches[] = [
+            'src' => 'P',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
+                AND p.shuffle_bucket = {$bucket} AND p.id > {$after}" . $unseen,
+            'order' => 'p.id ASC',
+            'limit' => $limit + 2,
+        ];
+        $branches[] = [
+            'src' => 'P',
+            'select' => vayuma_cf_hydrate_cols($pid),
+            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
+                AND p.shuffle_bucket = " . (($bucket + 1) % 64) . ' AND p.id > 0' . $unseen,
+            'order' => 'p.id ASC',
+            'limit' => $limit + 2,
+        ];
+    }
+
+    $rows = vayuma_cf_union_fetch($conn, $pid, $branches);
+    $page = array_slice($rows, 0, $limit);
+
+    // new: if fewer than 5 farmer posts exist, append unseen pool (spec §7.4)
+    if ($sort === 'new' && count($page) < 5) {
+        $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($pid) . "
+            WHERE p.circle_slug = '{$esc}' AND p.status = 'published' AND p.post_type = 'vc_guide'" . $unseen .
+            ' ORDER BY p.id DESC LIMIT ' . (int)($limit - count($page)));
+        while ($res && ($r = $res->fetch_assoc())) {
+            $page[] = $r;
+        }
+    }
+
+    $nextC = $cursor['c'];
+    $last = (int)($cursor['fa'] ?? 0);
+    foreach ($page as $r) {
+        if ($sort === 'best' && $r['src'] === 'P') {
+            $nextC[$slug] = ['b' => (int)($r['shuffle_bucket'] ?? 0), 'a' => (int)$r['id']];
+        }
+        if ($sort === 'new') {
+            $last = min($last ?: PHP_INT_MAX, (int)$r['id']);
+        }
+        if ($sort === 'top') {
+            $nextC[$slug] = ['s' => (int)$r['score'] * 1000000 + (int)$r['id']];
+        }
+    }
+    $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => $nextC, 'fa' => $last, 'n' => (int)$cursor['n'] + 1]);
+    [$names, $accents] = vayuma_cm_circle_maps($conn);
+    return [
+        'posts' => array_map(function ($r) use ($names, $accents) {
+            return vayuma_cm_post_object($r, $names, $accents);
+        }, $page),
+        'next_cursor' => $next,
+        'tab' => 'circle',
+    ];
+}
+
+function vayuma_cf_range_sql(string $range): string
+{
+    switch ($range) {
+        case 'day':
+            return ' AND p.created_at >= NOW() - INTERVAL 1 DAY';
+        case 'week':
+            return ' AND p.created_at >= NOW() - INTERVAL 7 DAY';
+        case 'month':
+            return ' AND p.created_at >= NOW() - INTERVAL 30 DAY';
+        default:
+            return '';
+    }
+}
+
+/* -------------------------------------- 6. Recap recycle (pool exhausted) -- */
+
+function vayuma_cf_recycle(mysqli $conn, int $pid, int $limit): array
+{
+    $p = (int)$pid;
+    $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($p) . "
+        JOIN community_post_views rv ON rv.profile_id = {$p} AND rv.post_id = p.id
+        WHERE p.status = 'published' AND p.quality_score >= 0.6
+          AND rv.viewed_at < NOW() - INTERVAL 30 DAY
+        ORDER BY rv.viewed_at ASC LIMIT " . (int)$limit);
+    $rows = [];
+    while ($res && ($r = $res->fetch_assoc())) {
+        $rows[] = $r;
+    }
+    return $rows;
+}

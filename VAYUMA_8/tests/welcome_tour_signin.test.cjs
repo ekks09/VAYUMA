@@ -41,7 +41,7 @@ test('help_support.php keeps the tour in the help section', () => {
   const h = read('help_support.php');
   assert.match(h, /<h2>Getting started<\/h2>[\s\S]*welcome_trailer\.mp4/, 'tour sits in Getting started');
   assert.match(h, /vy-help-links/, 'quick links to backend strengths');
-  for (const p of ['climate.php', 'calendar.php', 'farmer_community.php', 'category.php', 'ai_advisor.php', 'budget_planner.php']) {
+  for (const p of ['climate.php', 'calendar.php', 'community.php', 'category.php', 'ai_advisor.php', 'budget_planner.php']) {
     assert.ok(h.includes(`href="${p}"`), `help links to ${p}`);
   }
 });

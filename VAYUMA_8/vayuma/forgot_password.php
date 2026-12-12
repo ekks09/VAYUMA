@@ -172,7 +172,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
                                 $stmt=$conn->prepare('UPDATE password_reset_tokens SET used_at=UTC_TIMESTAMP() WHERE user_id=? AND used_at IS NULL');
                                 if (!$stmt) throw new RuntimeException('Token storage unavailable');
                                 $stmt->bind_param('i',$id); if (!$stmt->execute()) throw new RuntimeException('Token storage unavailable'); $stmt->close();
-                                $stmt=$conn->prepare('INSERT INTO password_reset_tokens (user_id,email_snapshot,token_hash,expires_at,request_ip) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL ' . VAYUMA_RESET_TTL_MINUTES . ' MINUTE),?)');
+                                $stmt=$conn->prepare('INSERT INTO password_reset_tokens (user_id,email_snapshot,token_hash,expires_at,request_ip) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL ' . vayuma_reset_ttl_minutes() . ' MINUTE),?)');
                                 if (!$stmt) throw new RuntimeException('Token storage unavailable');
                                 $stmt->bind_param('isss',$id,$email,$hash,$ipValue); if (!$stmt->execute()) throw new RuntimeException('Token storage unavailable'); $stmt->close();
                                 if (!$conn->commit()) throw new RuntimeException('Token storage unavailable');

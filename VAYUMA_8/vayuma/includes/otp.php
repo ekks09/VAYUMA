@@ -23,7 +23,8 @@ if (!function_exists('vayuma_env')) {
  * fails closed, and the request Host is never trusted.
  */
 
-const VAYUMA_OTP_TTL_MINUTES_DEFAULT = 10;
+// 2026-12-12 security hardening: 5-minute codes (was 10).
+const VAYUMA_OTP_TTL_MINUTES_DEFAULT = 5;
 const VAYUMA_OTP_MAX_ATTEMPTS_PER_HOUR = 5;
 const VAYUMA_OTP_CODE_LENGTH = 6;
 
@@ -61,7 +62,7 @@ function vayuma_otp_config(): ?array
     }
 
     $ttl = (int)(vayuma_env('VAYUMA_OTP_TTL_MINUTES') ?: VAYUMA_OTP_TTL_MINUTES_DEFAULT);
-    if ($ttl < 2 || $ttl > 1440) $ttl = VAYUMA_OTP_TTL_MINUTES_DEFAULT;
+    if ($ttl < 2 || $ttl > 15) $ttl = VAYUMA_OTP_TTL_MINUTES_DEFAULT;  // hard cap 15 min
     $parsed = parse_url($url);
     if (strlen($key) < 10 || preg_match('/[\r\n]/', $key)
         || ($sender !== '' && (!filter_var($sender, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $sender)))
@@ -179,7 +180,13 @@ function vayuma_otp_verify($conn, string $email, string $code, string $purpose, 
         if ($stmt) { $stmt->bind_param('i', (int)$row['id']); $stmt->execute(); $stmt->close(); }
         throw new DomainException('Code has expired. Request a new one.');
     }
-    if (!hash_equals($row['code_hash'], $codeHash)) throw new DomainException('Invalid code.');
+    if (!hash_equals($row['code_hash'], $codeHash)) {
+        // 2026-12-12 hardening: one wrong guess consumes the code (6-digit
+        // codes must not be brute-forceable). The user simply requests a new one.
+        $stmt = $conn->prepare('UPDATE otp_codes SET used_at = UTC_TIMESTAMP() WHERE id=?');
+        if ($stmt) { $stmt->bind_param('i', (int)$row['id']); $stmt->execute(); $stmt->close(); }
+        throw new DomainException('Invalid code. Request a new one.');
+    }
     $stmt = $conn->prepare('UPDATE otp_codes SET used_at = UTC_TIMESTAMP() WHERE id=?');
     if (!$stmt) throw new RuntimeException('OTP verify unavailable');
     $stmt->bind_param('i', (int)$row['id']);

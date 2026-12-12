@@ -43,7 +43,7 @@ function vayuma_workspace_nav(string $role): array
                     'Overview' => ['farmer_dashboard.php', 'home'],
                     'Crops & Livestock' => ['crops_enterprises.php', 'crops'],
                     'Market' => ['market_connect.php', 'marketplace'],
-                    'Community' => ['farmer_community.php', 'globe'],
+                    'Community' => ['community.php', 'globe'],
                 ],
                 'center' => ['+ Log', 'calendar.php#fc-add-h', 'activity'],
                 'groups' => [
@@ -59,7 +59,7 @@ function vayuma_workspace_nav(string $role): array
                         'List Produce' => ['add_produce.php', 'marketplace'],
                     ],
                     'Community & Advisory' => [
-                        'Local Pulse' => ['farmer_community.php', 'globe'],
+                        'Local Pulse' => ['community.php', 'globe'],
                         'Inbox' => ['community_inbox.php', 'bell'],
                         'Gov Schemes' => ['schemes.php', 'target'],
                     ],

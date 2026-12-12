@@ -61,8 +61,10 @@ test('async busy locks on every quote action', () => {
     assert.ok(market.includes(`value="${v}" data-busy-label=`), v + ' locked');
   }
   assert.ok(read('lib/market_store.php').includes('data-busy-label="Sending…"'), 'request-quote locked');
-  const comm = read('farmer_community.php');
-  assert.ok(comm.includes('data-busy-label="Posting…"'), 'comment submits locked');
+  // 2026-12-12 community rebuild: submit busy state lives in the new feed
+  // client (composer + comment send show "Posting…").
+  const comm = read('assets/js/community.js');
+  assert.ok(comm.includes("'Posting…'"), 'comment submits locked');
 });
 
 test('build rules: z-hierarchy, safe areas, numerals, motion', () => {

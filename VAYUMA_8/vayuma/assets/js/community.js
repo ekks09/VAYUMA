@@ -1,0 +1,1124 @@
+/**
+ * VAYUMA Community — feed-first client (docs/COMMUNITY_SPEC.md §4/§5).
+ * Vanilla ES module. Class contract (§13.1): .cm-header .cm-strip .cm-pill
+ * .cm-toolbar .cm-card .cm-actions .cm-vote .cm-sheet .cm-skeleton .cm-fab-hidden.
+ * Feed-managing algorithms live server-side (lib/community/Feed.php); this
+ * module renders them, tracks views, and owns the interaction contracts.
+ */
+const boot = JSON.parse(document.getElementById('boot').textContent || '{}');
+const API = 'api/community/';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+const esc = (s) => String(s == null ? '' : s);
+const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidden="true"><use href="assets/icons.svg#i-${name}"></use></svg>`;
+
+/* --------------------------------------------------------------- i18n §4.19 */
+const I18N = {
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "You're offline. Showing saved posts.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Huna mtandao. Unaonyesha machapisho yaliyohifadhiwa.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako' },
+};
+let L = I18N[boot.lang] || I18N.en;
+const t = (k) => L[k] || I18N.en[k] || k;
+
+const state = {
+  tab: 'foryou', sort: 'best', range: 'all', circle: null,
+  cursor: null, loading: false, ended: false,
+  scrollPos: {}, rendered: new Set(), seen: new Set(), seenTimer: null,
+  currentPost: null, handleDismissals: (boot.profile && boot.profile.handle_dismissals) || 0,
+  dataSaver: !!(boot.profile && boot.profile.data_saver),
+};
+
+/* -------------------------------------------------------- icons into shell */
+$('#cmBack').innerHTML = ic('arrow-left');
+$('#cmSearchBtn').innerHTML = ic('search');
+$('#cmBellBtn').insertAdjacentHTML('afterbegin', ic('bell'));
+$('#cmPostBtn .cm-postbtn-plus').innerHTML = ic('plus', 16);
+$('#cmComposerClose').innerHTML = ic('x');
+$('#cmDetailBack').innerHTML = ic('arrow-left');
+$('#cmDetailMenu').innerHTML = ic('more-horizontal');
+$('#cmSearchBack').innerHTML = ic('arrow-left');
+$('#cmLightboxX').innerHTML = ic('x');
+$('#cmCommentSend').innerHTML = ic('send');
+$('#cmComposerCamera').innerHTML = ic('camera');
+$('#cmComposerGallery').innerHTML = ic('image');
+$('#cmComposerPreviewX').innerHTML = ic('x');
+$('.cm-fakeinput-cam').innerHTML = ic('camera', 18);
+$('#cmOffline').innerHTML = ic('wifi-off', 16) + `<span>${t('offline')}</span>`;
+
+/* --------------------------------------------------------- nav height (§4.12) */
+const navEl = document.querySelector('.m-nav') || document.querySelector('.bottom-nav') || document.querySelector('nav');
+if (navEl && window.ResizeObserver) {
+  new ResizeObserver(() => document.documentElement.style.setProperty('--bottom-nav-h', navEl.offsetHeight + 'px')).observe(navEl);
+}
+
+/* ------------------------------------------------------------- avatar (§3.5) */
+function avatarNode(handle, official, size) {
+  const span = el('span', `cm-avatar cm-avatar--${size}`);
+  if (official) { span.classList.add('is-vc'); span.innerHTML = ic('badge-check', size === 56 ? 28 : 16); return span; }
+  const name = esc(handle || 'farmer');
+  const hue = Math.abs([...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0)) % 360;
+  span.style.background = `hsl(${hue} 45% 28%)`;
+  span.textContent = name.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'FA';
+  return span;
+}
+
+/* --------------------------------------------------------------- history §5.1 */
+function pushOverlay(id) { history.pushState({ overlay: id }, ''); }
+window.addEventListener('popstate', () => { closeTopOverlay(); });
+
+function closeTopOverlay() {
+  const open = ['#cmLightbox', '#cmDetail', '#cmComposer', '#cmSearch', '#cmHandleSheet', '#cmMeSheet', '#cmPostMenu', '#cmSortSheet']
+    .map((s) => $(s)).find((n) => n && !n.hidden);
+  if (open) { open.hidden = true; return true; }
+  return false;
+}
+function openOverlay(sel) {
+  const node = $(sel);
+  node.hidden = false;
+  pushOverlay(sel);
+  return node;
+}
+
+/* ---------------------------------------------------------------- toasts §4.18 */
+let toastTimer = null;
+function toast(msg, actionLabel, action) {
+  const node = $('#cmToast');
+  node.hidden = false;
+  node.textContent = msg;
+  if (actionLabel) {
+    const b = el('button', 'cm-more', actionLabel);
+    b.onclick = () => { node.hidden = true; action && action(); };
+    node.appendChild(b);
+  }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 3000);
+}
+
+/* ------------------------------------------------------------------- API */
+function csrf() { return boot.csrf || ''; }
+async function api(path, body, method = 'GET') {
+  const opts = method === 'GET' ? { credentials: 'same-origin' } : {
+    method, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+    body: JSON.stringify(body || {}),
+  };
+  const url = path.includes('?') || method === 'GET'
+    ? API + path + (method === 'GET' && body ? '?' + new URLSearchParams(body) : '')
+    : API + path;
+  const res = await fetch(url, opts);
+  if (res.status === 204) return { ok: true, data: {} };
+  const j = await res.json().catch(() => ({ ok: false, error: { code: 'server', message: 'Network error' } }));
+  return j;
+}
+
+/* ------------------------------------------------------- offline outbox §5.4 */
+const outboxKey = 'cm_outbox';
+function outboxPush(item) {
+  const q = JSON.parse(localStorage.getItem(outboxKey) || '[]');
+  q.push(item);
+  localStorage.setItem(outboxKey, JSON.stringify(q));
+  toast('Waiting for network');
+}
+async function outboxFlush() {
+  const q = JSON.parse(localStorage.getItem(outboxKey) || '[]');
+  if (!q.length) return;
+  localStorage.setItem(outboxKey, '[]');
+  for (const item of q) {
+    try { await api(item.endpoint, item.body, 'POST'); } catch (e) { outboxPush(item); }
+  }
+}
+window.addEventListener('online', () => { $('#cmOffline').hidden = true; outboxFlush(); });
+window.addEventListener('offline', () => { $('#cmOffline').hidden = false; });
+if (!navigator.onLine) $('#cmOffline').hidden = false;
+
+/* ----------------------------------------------------- seen tracking §5.5 */
+function trackSeen(id, node) {
+  if (state.seen.has(id)) return;
+  state.seen.add(id);
+  if (!state.seenTimer) {
+    state.seenTimer = setInterval(flushSeen, 4000);
+  }
+  state.pendingSeen = state.pendingSeen || [];
+  state.pendingSeen.push(id);
+}
+function flushSeen(recap) {
+  const ids = state.pendingSeen || [];
+  if (!ids.length) return;
+  state.pendingSeen = [];
+  const body = JSON.stringify({ ids, csrf: csrf(), recap: !!recap });
+  try {
+    if (navigator.sendBeacon) navigator.sendBeacon(API + 'mark_seen.php', new Blob([body], { type: 'application/json' }));
+    else api('mark_seen.php', { ids }, 'POST');
+  } catch (e) { /* beacon best effort */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSeen(); });
+window.addEventListener('pagehide', () => flushSeen());
+
+/* --------------------------------------------------------- card rendering §4.5 */
+function fmtCount(n) {
+  n = Number(n) || 0;
+  if (n >= 1000) return (n / 1000).toFixed(1).replace('.0', '') + 'k';
+  return String(n);
+}
+function buildCard(post) {
+  const card = el('article', 'cm-card');
+  card.dataset.id = post.id;
+
+  // meta row
+  const meta = el('div', 'cm-meta');
+  const circleLink = el('a', 'cm-circle-link', 'r/' + post.circle.name);
+  circleLink.href = '#';
+  circleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openCircle(post.circle.slug); };
+  meta.appendChild(circleLink);
+  meta.appendChild(el('span', null, '·'));
+  const handleLink = el('a', 'cm-handle-link', '@' + post.author.handle);
+  handleLink.href = '#';
+  handleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openProfile(post.author.handle); };
+  meta.appendChild(handleLink);
+  if (post.author.is_official) {
+    const badge = el('span', 'cm-badge-vc');
+    badge.innerHTML = ic('badge-check', 16);
+    badge.setAttribute('aria-label', 'Verified Vayuma agronomy account');
+    meta.appendChild(badge);
+  }
+  meta.appendChild(el('span', null, '·'));
+  meta.appendChild(el('span', 'cm-time', post.display_time || t('field_guide')));
+  if (!post.author.is_official && !post.author.is_following && post.type === 'farmer_live') {
+    const followBtn = el('button', 'cm-follow', t('follow'));
+    followBtn.onclick = (e) => { e.stopPropagation(); toggleFollow(post.author, followBtn); };
+    meta.appendChild(followBtn);
+  }
+  const moreBtn = el('button', 'cm-iconbtn');
+  moreBtn.style.cssText = 'margin-left:auto;width:40px;height:40px;min-width:40px';
+  moreBtn.innerHTML = ic('more-horizontal');
+  moreBtn.setAttribute('aria-label', 'Post menu');
+  moreBtn.onclick = (e) => { e.stopPropagation(); openPostMenu(post); };
+  meta.appendChild(moreBtn);
+  card.appendChild(meta);
+
+  // chips
+  const chips = el('div', 'cm-chips');
+  if (post.flair) {
+    const chip = el('span', `cm-chip cm-chip--${post.flair}`, post.flair === 'tip' ? 'Farmer tip, not verified' : t(post.flair) || post.flair);
+    chips.appendChild(chip);
+  }
+  if (post.county) {
+    const c = el('span', 'cm-county');
+    c.innerHTML = ic('map-pin', 12) + '<span>' + esc(post.county) + '</span>';
+    chips.appendChild(c);
+  }
+  if ((post.badges || []).includes('recap')) {
+    const r = el('span', 'cm-chip cm-chip--recap');
+    r.innerHTML = ic('refresh-cw', 12) + '<span>' + t('seasonal_recap') + '</span>';
+    chips.appendChild(r);
+  }
+  if ((post.badges || []).includes('pending_review')) {
+    chips.appendChild(el('span', 'cm-chip cm-chip--alert', 'Under review'));
+  }
+  if (chips.children.length) card.appendChild(chips);
+
+  // title + body
+  const title = el('h2', 'cm-card-title', post.title);
+  title.tabIndex = 0;
+  card.appendChild(title);
+  if (post.body) {
+    const body = el('div', 'cm-card-body', post.body);
+    card.appendChild(body);
+    const more = el('button', 'cm-more', '…more');
+    more.onclick = (e) => { e.stopPropagation(); body.classList.add('is-open'); more.remove(); };
+    if (post.body.length > 160) card.appendChild(more);
+  }
+
+  // image frame §4.5
+  if (post.image && post.image.url) {
+    if (state.dataSaver) {
+      const ds = el('div', 'cm-datasaver');
+      ds.innerHTML = ic('image', 24) + '<span>Tap to load photo (about 50 KB)</span>';
+      ds.onclick = (e) => { e.stopPropagation(); state.dataSaver = false; renderFeed(); };
+      card.appendChild(ds);
+    } else {
+      const frame = el('div', 'cm-imgframe');
+      frame.style.background = post.image.color || 'var(--surface-2)';
+      const img = el('img');
+      img.src = post.image.url;
+      img.alt = post.title;
+      img.width = post.image.w || 640;
+      img.height = post.image.h || 400;
+      img.loading = $$('.cm-card img').length === 0 ? 'eager' : 'lazy';
+      if (img.loading === 'eager') img.fetchPriority = 'high';
+      img.decoding = 'async';
+      img.onerror = () => { frame.replaceWith(imgLoadError(card)); };
+      img.onclick = (e) => { e.stopPropagation(); openLightbox(post); };
+      frame.appendChild(img);
+      if (post.image.credit) {
+        const credit = el('button', 'cm-credit', post.image.credit);
+        credit.onclick = (e) => { e.stopPropagation(); openCreditSheet(post); };
+        frame.appendChild(credit);
+      }
+      card.appendChild(frame);
+    }
+  }
+
+  // action bar §4.6
+  const actions = el('div', 'cm-actions');
+  const vote = buildVote(post, () => renderFeed());
+  actions.appendChild(vote);
+  const cmt = el('button', 'cm-cmt-pill');
+  cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
+  cmt.onclick = (e) => { e.stopPropagation(); openDetail(post.id, true); };
+  actions.appendChild(cmt);
+  const right = el('div', 'cm-right');
+  const saveBtn = el('button');
+  saveBtn.innerHTML = ic(post.saved ? 'bookmark-check' : 'bookmark');
+  if (post.saved) saveBtn.classList.add('is-saved');
+  saveBtn.setAttribute('aria-label', t('save'));
+  saveBtn.onclick = (e) => { e.stopPropagation(); toggleSave(post, saveBtn); };
+  const shareBtn = el('button');
+  shareBtn.innerHTML = ic('share-2');
+  shareBtn.setAttribute('aria-label', t('share'));
+  shareBtn.onclick = (e) => { e.stopPropagation(); sharePost(post); };
+  right.appendChild(saveBtn);
+  right.appendChild(shareBtn);
+  actions.appendChild(right);
+  card.appendChild(actions);
+
+  card.addEventListener('click', () => openDetail(post.id));
+  return card;
+}
+
+function imgLoadError(card) {
+  const d = el('div', 'cm-datasaver');
+  d.innerHTML = ic('image', 24) + '<span>Photo failed to load</span>';
+  return d;
+}
+
+function buildVote(post, rerender) {
+  const wrap = el('div', 'cm-vote');
+  if (post.my_vote === 1) wrap.classList.add('is-upvoted');
+  if (post.my_vote === -1) wrap.classList.add('is-downvoted');
+  const up = el('button');
+  up.innerHTML = ic('arrow-big-up');
+  up.setAttribute('aria-label', 'Upvote');
+  if (post.my_vote === 1) up.classList.add('is-up');
+  const score = el('span', 'cm-score', post.score === 0 ? 'Vote' : fmtCount(post.score));
+  const down = el('button');
+  down.innerHTML = ic('arrow-big-down');
+  down.setAttribute('aria-label', 'Downvote');
+  if (post.my_vote === -1) down.classList.add('is-down');
+  const doVote = (v) => {
+    if (!boot.profile || !boot.profile.handle) { openHandleSheet(); return; }
+    const next = post.my_vote === v ? 0 : v;
+    post.score += next - post.my_vote;
+    post.my_vote = next;
+    up.classList.toggle('is-up', next === 1);
+    down.classList.toggle('is-down', next === -1);
+    wrap.classList.toggle('is-upvoted', next === 1);
+    wrap.classList.toggle('is-downvoted', next === -1);
+    score.textContent = post.score === 0 ? 'Vote' : fmtCount(post.score);
+    (v === 1 ? up : down).classList.add('pulse');
+    setTimeout(() => (v === 1 ? up : down).classList.remove('pulse'), 140);
+    api('vote.php', { target_type: 'post', target_id: post.id, vote: next }, 'POST')
+      .then((j) => {
+        if (!j.ok) {
+          post.score -= next - post.my_vote;
+          post.my_vote = v === 1 ? 0 : 1;
+          toast("Couldn't save your vote");
+          rerender();
+        } else { score.textContent = j.data.score === 0 ? 'Vote' : fmtCount(j.data.score); }
+      })
+      .catch(() => {
+        outboxPush({ endpoint: 'vote.php', body: { target_type: 'post', target_id: post.id, vote: next }, ts: Date.now() });
+      });
+  };
+  up.onclick = (e) => { e.stopPropagation(); doVote(1); };
+  down.onclick = (e) => { e.stopPropagation(); doVote(-1); };
+  wrap.appendChild(up); wrap.appendChild(score); wrap.appendChild(down);
+  return wrap;
+}
+
+/* ------------------------------------------------------------ feed loading §5.3 */
+function skeleton() {
+  const s = el('div', 'cm-skeleton');
+  s.innerHTML = '<div class="sk" style="width:55%;height:14px;margin-bottom:10px"></div><div class="sk" style="height:18px;margin-bottom:8px"></div><div class="sk" style="height:18px;width:80%;margin-bottom:12px"></div><div class="sk" style="aspect-ratio:16/10;border-radius:12px;margin-bottom:12px"></div><div class="sk" style="width:60%;height:16px"></div>';
+  return s;
+}
+
+async function renderFeed(append = false) {
+  if (state.loading) return;
+  state.loading = true;
+  const mount = $('#cmFeed');
+  if (!append) {
+    mount.textContent = '';
+    const sk = el('div');
+    for (let i = 0; i < 4; i++) sk.appendChild(skeleton());
+    mount.appendChild(sk);
+    state.ended = false;
+  }
+  const params = {
+    tab: state.tab, sort: state.sort, range: state.range,
+    cursor: append ? state.cursor || '' : '',
+    limit: 15,
+    circle: state.circle || '',
+  };
+  let j;
+  if (!append && state.tab === 'foryou' && state.sort === 'best' && boot.feed && boot.feed.posts) {
+    j = { ok: true, data: boot.feed };   // paint the embedded first page (§11.1)
+    boot.feed = null;
+  } else {
+    j = await api('feed.php', params, 'GET').catch(() => ({ ok: false }));
+  }
+  if (!append) mount.textContent = '';
+  if (!j.ok) {
+    const err = el('div', 'cm-errcard');
+    err.innerHTML = "<div>Couldn't load posts</div>";
+    const retry = el('button', null, 'Try again');
+    retry.onclick = () => renderFeed(false);
+    err.appendChild(retry);
+    mount.appendChild(err);
+    state.loading = false;
+    return;
+  }
+  const posts = (j.data && j.data.posts) || [];
+  if (!posts.length && !append && state.tab === 'circle') {
+    const invite = el('div', 'cm-empty-invite');
+    invite.textContent = `Be the first to share from your shamba in r/${state.circle || ''}`;
+    const b = el('button', 'cm-primary', '+ Post');
+    b.onclick = () => openComposer();
+    invite.appendChild(b);
+    mount.appendChild(invite);
+  }
+  let painted = 0;
+  for (const post of posts) {
+    if (state.rendered.has(post.id)) continue;
+    state.rendered.add(post.id);
+    mount.appendChild(buildCard(post));
+    painted++;
+    observeCard(post.id, mount.lastElementChild);
+  }
+  state.cursor = j.data && j.data.next_cursor;
+  if (!posts.length || painted === 0) {
+    state.ended = true;
+    $('#cmEndNote').hidden = false;
+    $('#cmEndNote').textContent = 'You are all caught up — older guides return as Seasonal recaps.';
+  }
+  state.loading = false;
+}
+
+function observeCard(id, node) {
+  if (!window.IntersectionObserver) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) {
+      if (en.isIntersecting && en.intersectionRatio >= 0.65) {
+        setTimeout(() => {
+          if (en.intersectionRatio >= 0.65) trackSeen(id, node);
+        }, 1200);
+        io.disconnect();
+      }
+    }
+  }, { threshold: 0.65 });
+  io.observe(node);
+}
+
+const sentinel = $('#cmSentinel');
+if (window.IntersectionObserver) {
+  new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting) && !state.ended && !state.loading && state.cursor) {
+      renderFeed(true);
+    }
+  }, { rootMargin: '600px' }).observe(sentinel);
+}
+
+/* --------------------------------------------------------- pull-to-refresh §4.18 */
+let pullStart = null;
+$('#cm-feed').addEventListener('touchstart', (e) => {
+  if (window.scrollY === 0) pullStart = e.touches[0].clientY;
+}, { passive: true });
+$('#cm-feed').addEventListener('touchmove', (e) => {
+  if (pullStart !== null && e.touches[0].clientY - pullStart > 70) {
+    pullStart = null;
+    state.rendered.clear();
+    renderFeed(false);
+  }
+}, { passive: true });
+
+/* ------------------------------------------------------ auto-hide header §4.1 */
+let lastY = 0;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY;
+  const header = $('#cmHeader');
+  const strip = $('#cmStrip');
+  const sheetOpen = $$('.cm-sheet, .cm-full').some((n) => !n.hidden);
+  if (sheetOpen || y < 80) { header.classList.remove('is-hidden'); strip.classList.remove('is-hidden'); }
+  else if (y - lastY > 24) { header.classList.add('is-hidden'); strip.classList.add('is-hidden'); }
+  else if (lastY - y > 8) { header.classList.remove('is-hidden'); strip.classList.remove('is-hidden'); }
+  lastY = y;
+}, { passive: true });
+
+/* ---------------------------------------------------------------- strip §4.2 */
+function buildStrip() {
+  const strip = $('#cmStrip');
+  strip.textContent = '';
+  const addPill = (label, active, onClick, aria) => {
+    const p = el('button', 'cm-pill' + (active ? ' is-active' : ''), label);
+    p.setAttribute('aria-label', aria || label);
+    p.onclick = onClick;
+    strip.appendChild(p);
+  };
+  addPill(t('for_you'), state.tab === 'foryou', () => switchTab('foryou'));
+  addPill(t('following'), state.tab === 'following', () => switchTab('following'));
+  const joined = (boot.joined || []).slice().sort();
+  const rest = (boot.circles || []).map((c) => c.slug).filter((s) => !joined.includes(s));
+  for (const slug of [...joined, ...rest]) {
+    const c = (boot.circles || []).find((x) => x.slug === slug);
+    if (!c) continue;
+    addPill(c.name, state.tab === 'circle' && state.circle === slug, () => switchTab('circle', slug), c.name);
+  }
+  addPill(t('circles') + ' ›', false, () => openCircles(), t('circles'));
+}
+
+function switchTab(tab, circle) {
+  state.scrollPos[state.tab + (state.circle || '')] = window.scrollY;
+  state.tab = tab;
+  state.circle = circle || null;
+  state.cursor = null;
+  state.rendered.clear();
+  buildStrip();
+  const key = tab + (circle || '');
+  renderFeed(false).then(() => window.scrollTo(0, state.scrollPos[key] || 0));
+}
+
+/* ------------------------------------------------------------ sort sheet §4.3 */
+$('#cmSortBtn').onclick = () => {
+  const rows = $('#cmSortRows');
+  rows.textContent = '';
+  const opts = [['best', t('best')], ['new', t('new')], ['top', t('top')]];
+  for (const [key, label] of opts) {
+    const r = el('button', 'cm-row', (state.sort === key ? '● ' : '○ ') + label);
+    r.onclick = () => {
+      state.sort = key;
+      $('#cmSortLabel').textContent = label;
+      $('#cmSortSheet').hidden = true;
+      state.cursor = null;
+      state.rendered.clear();
+      renderFeed(false);
+    };
+    rows.appendChild(r);
+    if (key === 'top') {
+      for (const rng of ['day', 'week', 'month', 'all']) {
+        const rr = el('button', 'cm-row', `   ${rng}`);
+        rr.onclick = () => {
+          state.sort = 'top'; state.range = rng;
+          $('#cmSortLabel').textContent = `${t('top')} · ${rng}`;
+          $('#cmSortSheet').hidden = true;
+          state.cursor = null; state.rendered.clear();
+          renderFeed(false);
+        };
+        rows.appendChild(rr);
+      }
+    }
+  }
+  openOverlay('#cmSortSheet');
+};
+
+/* --------------------------------------------------------------- me sheet §4.4 */
+$('#cmMeBtn').onclick = () => {
+  const p = boot.profile;
+  $('#cmMeAvatar').replaceWith(Object.assign(avatarNode(p && p.handle, p && p.is_official, 56), { id: 'cmMeAvatar' }));
+  $('#cmMeName').textContent = (p && p.display_name) || '';
+  $('#cmMeHandle').textContent = p && p.handle ? '@' + p.handle : 'Choose your handle';
+  const rows = $('#cmMeRows');
+  rows.textContent = '';
+  const row = (label, fn, danger) => {
+    const b = el('button', 'cm-row' + (danger ? ' cm-row--danger' : ''), label);
+    b.onclick = fn;
+    rows.appendChild(b);
+  };
+  row('My profile', () => { $('#cmMeSheet').hidden = true; openProfile(p && p.handle); });
+  row('Saved posts (Playbook)', () => { $('#cmMeSheet').hidden = true; openProfile(p && p.handle, 'saved'); });
+  row('My circles', () => { $('#cmMeSheet').hidden = true; openCircles(); });
+  row('Language: ' + (boot.lang === 'sw' ? 'Kiswahili' : 'English'), () => {
+    boot.lang = boot.lang === 'sw' ? 'en' : 'sw';
+    L = I18N[boot.lang];
+    api('profile_update.php', { lang: boot.lang }, 'POST');
+    buildStrip();
+    $('#cmMeSheet').hidden = true;
+    toast(boot.lang === 'sw' ? 'Limebadilishwa' : 'Language changed');
+  });
+  const dsRow = el('button', 'cm-row', 'Data saver: ' + (state.dataSaver ? 'On' : 'Off'));
+  dsRow.onclick = () => {
+    state.dataSaver = !state.dataSaver;
+    dsRow.textContent = 'Data saver: ' + (state.dataSaver ? 'On' : 'Off');
+    api('profile_update.php', { data_saver: state.dataSaver }, 'POST');
+    state.rendered.clear();
+    renderFeed(false);
+  };
+  rows.appendChild(dsRow);
+  row('Community rules', () => toast('1 Be respectful · 2 Share what you tried · 3 Read the label · 4 No selling · 5 Ask permission for photos'));
+  row('Help', () => toast('Ask Vayuma AI from any post menu'));
+  openOverlay('#cmMeSheet');
+};
+
+/* ------------------------------------------------------------ post menu §4.7 */
+function openPostMenu(post) {
+  const rows = $('#cmPostMenuRows');
+  rows.textContent = '';
+  const row = (label, fn, danger) => {
+    const b = el('button', 'cm-row' + (danger ? ' cm-row--danger' : ''), label);
+    b.onclick = () => { $('#cmPostMenu').hidden = true; fn(); };
+    rows.appendChild(b);
+  };
+  row(post.saved ? 'Unsave' : 'Save', () => toggleSave(post, null));
+  row('Share', () => sharePost(post));
+  row('Copy link', () => {
+    navigator.clipboard && navigator.clipboard.writeText(location.origin + '/community.php?view=post&id=' + post.id);
+    toast('Link copied');
+  });
+  if (!post.author.is_official) {
+    row((post.author.is_following ? 'Unfollow @' : 'Follow @') + post.author.handle, () => toggleFollow(post.author, null));
+    row('Mute r/' + post.circle.name, () => muteCircle(post.circle.slug));
+  }
+  row('Hide this post', () => {
+    api('hide_post.php', { post_id: post.id, hide: true }, 'POST');
+    const node = $(`.cm-card[data-id="${post.id}"]`);
+    if (node) node.remove();
+    toast('Post hidden', 'Undo', () => { api('hide_post.php', { post_id: post.id, hide: false }, 'POST'); state.rendered.clear(); renderFeed(false); });
+  });
+  row(t('report'), () => reportFlow(post), true);
+  if (!post.author.is_official) row('Block @' + post.author.handle, () => {
+    api('block.php', { handle: post.author.handle, block: true }, 'POST');
+    toast('Blocked');
+  }, true);
+  row('Ask Vayuma AI about this', () => {
+    location.href = 'ai_advisor.php?ctx=' + encodeURIComponent(post.title + ' ' + (post.body || '').slice(0, 300));
+  });
+  openOverlay('#cmPostMenu');
+}
+
+function reportFlow(post) {
+  const reasons = ['spam', 'scam', 'harmful_advice', 'abuse', 'wrong_info', 'other'];
+  const rows = $('#cmPostMenuRows');
+  rows.textContent = '';
+  for (const r of reasons) {
+    const b = el('button', 'cm-row cm-row--danger', r);
+    b.onclick = () => {
+      $('#cmPostMenu').hidden = true;
+      api('report.php', { target_type: 'post', target_id: post.id, reason: r }, 'POST').then(() => toast('Reported. Thank you.'));
+    };
+    rows.appendChild(b);
+  }
+  $('#cmPostMenu').hidden = false;
+}
+
+function openCreditSheet(post) {
+  const rows = $('#cmPostMenuRows');
+  rows.textContent = '';
+  rows.appendChild(el('div', 'cm-sheet__title', post.image.credit || ''));
+  rows.appendChild(el('p', 'cm-sheet__sub', 'Licence: ' + (post.image.license || (post.source && post.source.license) || 'see source')));
+  if (post.source && post.source.url) {
+    const a = el('a', 'cm-row', 'Read the original');
+    a.href = post.source.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    rows.appendChild(a);
+  }
+  $('#cmPostMenu').hidden = false;
+  pushOverlay('#cmPostMenu');
+}
+
+/* ---------------------------------------------------- optimistic actions */
+function toggleSave(post, btn) {
+  const next = !post.saved;
+  post.saved = next;
+  if (btn) {
+    btn.innerHTML = ic(next ? 'bookmark-check' : 'bookmark');
+    btn.classList.toggle('is-saved', next);
+  }
+  api('bookmark.php', { post_id: post.id, saved: next }, 'POST').catch(() =>
+    outboxPush({ endpoint: 'bookmark.php', body: { post_id: post.id, saved: next }, ts: Date.now() }));
+  toast(next ? 'Saved to your Playbook' : 'Removed from Playbook');
+}
+
+function toggleFollow(author, btn) {
+  const next = !author.is_following;
+  author.is_following = next;
+  if (btn) btn.textContent = next ? t('following_btn') : t('follow');
+  api('follow.php', { handle: author.handle, follow: next }, 'POST').catch(() =>
+    outboxPush({ endpoint: 'follow.php', body: { handle: author.handle, follow: next }, ts: Date.now() }));
+}
+
+function muteCircle(slug) {
+  api('circle_join.php', { slug, action: 'mute' }, 'POST').then(() => {
+    toast('Muted r/' + slug);
+    state.rendered.clear();
+    renderFeed(false);
+  });
+}
+
+function sharePost(post) {
+  const url = location.origin + '/community.php?view=post&id=' + post.id;
+  if (navigator.share) {
+    navigator.share({ title: post.title, text: post.title + ' on Vayuma', url }).catch(() => {});
+  } else {
+    location.href = 'https://wa.me/?text=' + encodeURIComponent(post.title + ' ' + url);
+  }
+}
+
+/* ---------------------------------------------------------- handle sheet §4.8 */
+function openHandleSheet(force) {
+  if (!boot.profile && !force && state.handleDismissals >= 3) return;
+  const sheet = openOverlay('#cmHandleSheet');
+  const input = $('#cmHandleInput');
+  const hint = $('#cmHandleHint');
+  const p = boot.profile;
+  const suggest = (p && (p.display_name || p.county))
+    ? String(p.display_name || 'farmer').toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 12) + (p.county ? '_' + String(p.county).toLowerCase().replace(/[^a-z0-9]/g, '') : '')
+    : 'farmer_' + String(1000 + Math.floor(Math.random() * 9000));
+  input.value = suggest;
+  // county select (§Appendix A)
+  const counties = ['Baringo','Bomet','Bungoma','Busia','Elgeyo-Marakwet','Embu','Garissa','Homa Bay','Isiolo','Kajiado','Kakamega','Kericho','Kiambu','Kilifi','Kirinyaga','Kisii','Kisumu','Kitui','Kwale','Laikipia','Lamu','Machakos','Makueni','Mandera','Marsabit','Meru','Migori','Mombasa',"Murang'a",'Nairobi','Nakuru','Nandi','Narok','Nyamira','Nyandarua','Nyeri','Samburu','Siaya','Taita-Taveta','Tana River','Tharaka-Nithi','Trans Nzoia','Turkana','Uasin Gishu','Vihiga','Wajir','West Pokot'];
+  const countySel = $('#cmCounty');
+  countySel.textContent = '';
+  for (const c of counties) countySel.appendChild(el('option', null, c));
+  if (p && p.county) countySel.value = p.county;
+  // farm pills
+  const pills = $('#cmFarmPills');
+  pills.textContent = '';
+  const chosen = new Set();
+  for (const c of (boot.circles || [])) {
+    const b = el('button', 'cm-pill', c.name);
+    b.onclick = () => {
+      if (chosen.has(c.slug)) { chosen.delete(c.slug); b.classList.remove('is-active'); }
+      else { chosen.add(c.slug); b.classList.add('is-active'); }
+    };
+    pills.appendChild(b);
+  }
+  let checkTimer = null;
+  input.oninput = () => {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => {
+      api('check_handle.php', { h: input.value }, 'GET').then((j) => {
+        const ok = j.ok && j.data.available;
+        hint.textContent = ok ? '✓ Available' : (j.data && j.data.reason) || 'Taken';
+        hint.className = 'cm-hint ' + (ok ? 'is-ok' : 'is-bad');
+        $('#cmHandleSave').disabled = !ok;
+      });
+    }, 350);
+  };
+  $('#cmHandleNotNow').onclick = () => {
+    sheet.hidden = true;
+    state.handleDismissals++;
+  };
+  $('#cmHandleSave').onclick = () => {
+    api('set_handle.php', { handle: input.value, county: countySel.value, circles: [...chosen] }, 'POST').then((j) => {
+      if (!j.ok) { hint.textContent = (j.error && j.error.message) || 'Could not save'; hint.className = 'cm-hint is-bad'; return; }
+      boot.profile = Object.assign(boot.profile || {}, j.data.profile, { handle: j.data.profile.handle });
+      sheet.hidden = true;
+      toast(j.data.welcome || 'Welcome');
+      renderFeed(false);
+    });
+  };
+  $('#cmHandleInput').dispatchEvent(new Event('input'));
+}
+
+// auto-open 1.5s after first entry when no handle (§4.8)
+if (!boot.profile || !boot.profile.handle) {
+  setTimeout(() => {
+    if ((!boot.profile || !boot.profile.handle) && state.handleDismissals < 3) openHandleSheet();
+  }, 1500);
+}
+
+/* ------------------------------------------------------------- composer §4.9 */
+const composerDraftKey = 'cm_draft';
+function openComposer() {
+  if (!boot.profile || !boot.profile.handle) { openHandleSheet(true); return; }
+  const full = openOverlay('#cmComposer');
+  const draft = JSON.parse(localStorage.getItem(composerDraftKey) || '{}');
+  $('#cmComposerTitle').value = draft.title || '';
+  $('#cmComposerBody').value = draft.body || '';
+  const circles = $('#cmComposerCircles');
+  circles.textContent = '';
+  let chosenCircle = draft.circle || null;
+  for (const c of (boot.circles || []).slice(0, 10)) {
+    const b = el('button', 'cm-pill' + (chosenCircle === c.slug ? ' is-active' : ''), c.name);
+    b.onclick = () => { chosenCircle = c.slug; $$('#cmComposerCircles .cm-pill').forEach((x) => x.classList.remove('is-active')); b.classList.add('is-active'); validate(); };
+    circles.appendChild(b);
+  }
+  const types = $('#cmComposerTypes');
+  types.textContent = '';
+  let chosenType = draft.type || null;
+  for (const [key, label] of [['question', t('question')], ['photo', 'Photo update'], ['tip', 'Tip'], ['success', 'Success']]) {
+    const b = el('button', 'cm-pill' + (chosenType === key ? ' is-active' : ''), label);
+    b.onclick = () => { chosenType = key; $$('#cmComposerTypes .cm-pill').forEach((x) => x.classList.remove('is-active')); b.classList.add('is-active'); validate(); };
+    types.appendChild(b);
+  }
+  const flairFor = { question: 'question', photo: 'question', tip: 'tip', success: 'success' };
+  const title = $('#cmComposerTitle');
+  const body = $('#cmComposerBody');
+  const saveDraft = () => localStorage.setItem(composerDraftKey, JSON.stringify({ title: title.value, body: body.value, circle: chosenCircle, type: chosenType }));
+  setInterval(() => { if (!$('#cmComposer').hidden) saveDraft(); }, 2000);
+  function validate() {
+    $('#cmComposerTitleCount').textContent = title.value.length >= 150 ? title.value.length + '/180' : '';
+    $('#cmComposerBodyCount').textContent = body.value.length >= 1350 ? body.value.length + '/1500' : '';
+    const ok = chosenCircle && title.value.trim().length >= 10 && (!['photo', 'success'].includes(chosenType) || compressedBlob);
+    $('#cmComposerPost').disabled = !ok;
+    $('#cmComposerSafety').hidden = !/\b\d+(\.\d+)?\s*(ml|l|kg|g|mg|%)|dose|dilut|pesticid|vaccin/i.test(title.value + ' ' + body.value);
+    $('#cmComposerMarket').hidden = chosenType !== 'photo' && !/\bmarket\b/i.test(title.value);
+  }
+  title.oninput = validate;
+  body.oninput = validate;
+
+  // photo capture + client compression (mandatory §4.9)
+  let compressedBlob = null;
+  $('#cmComposerCamera').onclick = () => $('#cmFileCamera').click();
+  $('#cmComposerGallery').onclick = () => $('#cmFileGallery').click();
+  $('#cmComposerPreviewX').onclick = () => { compressedBlob = null; $('#cmComposerPreview').hidden = true; validate(); };
+  for (const inputId of ['#cmFileCamera', '#cmFileGallery']) {
+    $(inputId).onchange = async () => {
+      const file = $(inputId).files && $(inputId).files[0];
+      if (!file) return;
+      compressedBlob = await compressImage(file);
+      $('#cmComposerPreviewImg').src = URL.createObjectURL(compressedBlob);
+      $('#cmComposerPreviewSize').textContent = (compressedBlob.size / 1024).toFixed(0) + ' KB';
+      $('#cmComposerPreview').hidden = false;
+      validate();
+    };
+  }
+  async function compressImage(file) {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const long = Math.max(bitmap.width, bitmap.height);
+      const scale = long > 1000 ? 1000 / long : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return await new Promise((res) => canvas.toBlob((b) => res(b), 'image/webp', 0.78));
+    } catch (e) {
+      return file; // fallback: server re-encodes and strips EXIF
+    }
+  }
+
+  $('#cmComposerPost').onclick = () => {
+    const fd = new FormData();
+    fd.append('csrf', csrf());
+    fd.append('circle', chosenCircle);
+    fd.append('flair', flairFor[chosenType] || 'question');
+    fd.append('title', title.value.trim());
+    fd.append('body', body.value.trim());
+    fd.append('county', (boot.profile && boot.profile.county) || '');
+    fd.append('request_id', Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6));
+    if (compressedBlob) fd.append('image', compressedBlob, 'photo.webp');
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', API + 'create_post.php');
+    xhr.setRequestHeader('X-CSRF-Token', csrf());
+    xhr.upload.onprogress = () => { $('#cmComposerPost').textContent = 'Posting…'; };
+    xhr.onload = () => {
+      localStorage.removeItem(composerDraftKey);
+      $('#cmComposer').hidden = true;
+      let j = {};
+      try { j = JSON.parse(xhr.responseText); } catch (e) {}
+      if (j.ok && j.data && j.data.post) {
+        state.rendered.delete(j.data.post.id);
+        $('#cmFeed').prepend(buildCard(j.data.post));
+        toast(j.data.notice || 'Posted');
+      } else {
+        toast((j.error && j.error.message) || 'Post failed — draft kept');
+      }
+    };
+    xhr.onerror = () => {
+      outboxPush({ endpoint: 'create_post.php', body: { title: title.value, body: body.value, circle: chosenCircle }, ts: Date.now() });
+    };
+    xhr.send(fd);
+  };
+  validate();
+}
+$('#cmComposerTrigger').onclick = openComposer;
+$('#cmPostBtn').onclick = openComposer;
+$('#cmComposerClose').onclick = () => { $('#cmComposer').hidden = true; };
+
+/* ------------------------------------------------------------ post detail §4.11 */
+function openDetail(id, toComments) {
+  api('post.php', { id }, 'GET').then((j) => {
+    if (!j.ok) { toast('Post not found'); return; }
+    const post = j.data.post;
+    state.currentPost = post;
+    $('#cmDetailTitle').textContent = 'r/' + post.circle.name;
+    const body = $('#cmDetailBody');
+    body.textContent = '';
+    const meta = el('div', 'cm-meta');
+    meta.appendChild(el('span', 'cm-handle-link', '@' + post.author.handle));
+    if (post.author.is_official) { const b = el('span', 'cm-badge-vc'); b.innerHTML = ic('badge-check', 16); meta.appendChild(b); }
+    meta.appendChild(el('span', 'cm-time', post.display_time));
+    body.appendChild(meta);
+    body.appendChild(el('h1', 'cm-detail-title', post.title));
+    body.appendChild(el('div', 'cm-detail-body', post.body));
+    if (post.image && post.image.url) {
+      const frame = el('div', 'cm-imgframe');
+      const img = el('img');
+      img.src = post.image.url; img.alt = post.title;
+      img.width = post.image.w || 640; img.height = post.image.h || 400;
+      img.onclick = () => openLightbox(post);
+      frame.appendChild(img);
+      body.appendChild(frame);
+    }
+    if (post.source && post.source.name) {
+      body.appendChild(el('div', 'cm-source-row', `Adapted from ${post.source.name}${post.source.year ? ', ' + post.source.year : ''}. Licence: ${post.source.license || '—'}.`));
+    }
+    if (post.risk_tier === 'B') {
+      body.appendChild(el('div', 'cm-risk-box', 'Check the product label and use only PCPB-registered products. When unsure, ask your county extension officer.'));
+    }
+    const actions = el('div', 'cm-actions');
+    actions.appendChild(buildVote(post, () => openDetail(id)));
+    const cmt = el('button', 'cm-cmt-pill');
+    cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
+    actions.appendChild(cmt);
+    body.appendChild(actions);
+    body.appendChild(el('div', 'cm-comments-head', `Comments (${post.comment_count})`));
+    const tree = el('div', 'cm-commenttree');
+    tree.id = 'cmCommentTree';
+    body.appendChild(tree);
+    loadComments(post.id, tree);
+    const askAi = el('button', 'cm-outline', 'Ask Vayuma AI about this post');
+    askAi.style.margin = '14px 0';
+    askAi.onclick = () => { location.href = 'ai_advisor.php?ctx=' + encodeURIComponent(post.title); };
+    body.appendChild(askAi);
+    body.appendChild(el('div', null, ' ')).style.height = '80px';
+    openOverlay('#cmDetail');
+    if (toComments) setTimeout(() => tree.scrollIntoView({ behavior: 'smooth' }), 120);
+    if (toComments === undefined) history.replaceState({ overlay: '#cmDetail' }, '');
+  });
+}
+
+function loadComments(postId, tree) {
+  api('comments.php', { post_id: postId, sort: 'best' }, 'GET').then((j) => {
+    tree.textContent = '';
+    const items = (j.data && j.data.comments) || [];
+    const render = (c) => {
+      const node = el('div', 'cm-comment');
+      node.dataset.depth = Math.min(6, c.depth || 0);
+      const meta = el('div', 'cm-comment-meta');
+      const av = avatarNode(c.author.handle, c.author.is_official, 20);
+      meta.appendChild(av);
+      meta.appendChild(el('span', null, '@' + c.author.handle));
+      if (c.author.is_official || (state.currentPost && state.currentPost.author.handle === c.author.handle)) {
+        meta.appendChild(el('span', 'cm-tag-author', c.author.is_official ? 'VC' : 'Author'));
+      }
+      meta.appendChild(el('span', null, '· ' + (c.display_time || '')));
+      node.appendChild(meta);
+      node.appendChild(el('div', 'cm-comment-body', c.status === 'deleted' ? '[deleted]' : c.body));
+      const acts = el('div', 'cm-comment-actions');
+      const voteMini = el('div', 'cm-vote');
+      const upB = el('button'); upB.innerHTML = ic('arrow-big-up', 16);
+      const sc = el('span', 'cm-score', c.score === 0 ? 'Vote' : fmtCount(c.score));
+      const dnB = el('button'); dnB.innerHTML = ic('arrow-big-down', 16);
+      voteMini.appendChild(upB); voteMini.appendChild(sc); voteMini.appendChild(dnB);
+      acts.appendChild(voteMini);
+      const replyB = el('button', 'cm-more', t('reply'));
+      replyB.style.cssText = 'min-height:32px;padding:0 8px';
+      replyB.onclick = () => {
+        $('#cmCommentInput').dataset.parent = c.id;
+        $('#cmCommentInput').focus();
+      };
+      acts.appendChild(replyB);
+      node.appendChild(acts);
+      (c.children || []).forEach((k) => node.appendChild(render(k)));
+      return node;
+    };
+    items.forEach((c) => tree.appendChild(render(c)));
+  });
+}
+
+$('#cmDetailBack').onclick = () => history.back();
+$('#cmDetailMenu').onclick = () => state.currentPost && openPostMenu(state.currentPost);
+$('#cmCommentSend').onclick = () => {
+  const input = $('#cmCommentInput');
+  const bodyText = input.value.trim();
+  if (!bodyText || !state.currentPost) return;
+  api('comment_create.php', {
+    post_id: state.currentPost.id,
+    parent_id: input.dataset.parent ? Number(input.dataset.parent) : null,
+    body: bodyText,
+    request_id: Math.random().toString(36).slice(2, 20),
+  }, 'POST').then((j) => {
+    if (j.ok) {
+      input.value = '';
+      delete input.dataset.parent;
+      loadComments(state.currentPost.id, $('#cmCommentTree'));
+    } else {
+      toast((j.error && j.error.message) || 'Comment failed');
+    }
+  }).catch(() => outboxPush({ endpoint: 'comment_create.php', body: { post_id: state.currentPost.id, body: bodyText }, ts: Date.now() }));
+};
+
+/* --------------------------------------------------------------- lightbox §4.10 */
+function openLightbox(post) {
+  const lb = openOverlay('#cmLightbox');
+  const img = $('#cmLightboxImg');
+  img.src = post.image.url;
+  img.alt = post.title;
+  $('#cmLightboxCap').textContent = post.title + (post.image.credit ? ' · ' + post.image.credit : '');
+  let scale = 1;
+  img.style.transform = 'scale(1)';
+  let lastTap = 0;
+  img.onclick = () => {
+    const now = Date.now();
+    if (now - lastTap < 300) { scale = scale > 1 ? 1 : 2.5; img.style.transform = `scale(${scale})`; }
+    lastTap = now;
+  };
+  let startY = null;
+  lb.ontouchstart = (e) => { startY = e.touches[0].clientY; };
+  lb.ontouchmove = (e) => {
+    if (startY !== null && scale === 1 && e.touches[0].clientY - startY > 80) {
+      startY = null;
+      history.back();
+    }
+  };
+}
+$('#cmLightboxX').onclick = () => history.back();
+
+/* ------------------------------------------------------------ profile §4.15 */
+function openProfile(handle, tab = 'posts') {
+  api('profile.php', { handle, tab }, 'GET').then((j) => {
+    if (!j.ok) { toast('Farmer not found'); return; }
+    const p = j.data.profile;
+    const view = $('#cmView');
+    view.textContent = '';
+    const head = el('div', 'cm-profile-head');
+    head.appendChild(avatarNode(p.handle, p.is_official, 56));
+    const info = el('div');
+    info.appendChild(el('div', 'cm-me-name', p.display_name));
+    info.appendChild(el('div', 'cm-me-handle', '@' + p.handle + (p.county ? ' · ' + p.county : '')));
+    head.appendChild(info);
+    view.appendChild(head);
+    if (p.bio) view.appendChild(el('p', 'cm-sheet__sub', p.bio));
+    const stats = el('div', 'cm-stats');
+    const stat = (label, value) => { const s = el('span'); s.appendChild(el('b', null, String(value))); s.appendChild(document.createTextNode(label)); return s; };
+    stats.appendChild(stat('Karma', p.post_karma + p.comment_karma));
+    stats.appendChild(stat('Followers', p.followers_count));
+    stats.appendChild(stat('Following', p.following_count));
+    view.appendChild(stats);
+    const btn = el('button', 'cm-outline', p.is_me ? 'Edit profile' : (p.is_following ? t('following_btn') : t('follow')));
+    btn.onclick = () => {
+      if (p.is_me) { toast('Edit profile in the Me sheet'); return; }
+      toggleFollow({ handle: p.handle, is_following: p.is_following }, btn);
+    };
+    view.appendChild(btn);
+    for (const item of (j.data.items || [])) {
+      view.appendChild(item.title ? buildCard(item) : el('div', 'cm-comment', item.body || ''));
+    }
+    view.hidden = false;
+    $('#cmTitle').textContent = '@' + p.handle;
+    window.scrollTo(0, 0);
+  });
+}
+
+/* --------------------------------------------------------------- circles §4.14 */
+function openCircles() {
+  api('circles.php', {}, 'GET').then((j) => {
+    const view = $('#cmView');
+    view.textContent = '';
+    $('#cmTitle').textContent = t('circles');
+    for (const c of (j.data.circles || [])) {
+      const row = el('div', 'cm-circlerow');
+      const icon = el('span', 'cm-circle-icon', c.name.slice(0, 2).toUpperCase());
+      const accent = c.accent || '#34D399';
+      icon.style.background = accent + '2E';
+      icon.style.color = accent;
+      row.appendChild(icon);
+      const mid = el('div');
+      mid.appendChild(el('div', 'cm-me-name', 'r/' + c.name));
+      mid.appendChild(el('div', 'cm-hint', c.description + ' · ' + c.members + ' members'));
+      row.appendChild(mid);
+      const joinBtn = el('button', 'cm-outline', c.joined ? t('joined') : t('join'));
+      joinBtn.style.marginLeft = 'auto';
+      joinBtn.onclick = () => {
+        api('circle_join.php', { slug: c.slug, action: c.joined ? 'leave' : 'join' }, 'POST').then(() => openCircles());
+      };
+      row.appendChild(joinBtn);
+      row.addEventListener('click', (e) => { if (e.target === row || e.target === mid) switchTab('circle', c.slug); });
+      view.appendChild(row);
+    }
+    view.hidden = false;
+    window.scrollTo(0, 0);
+  });
+}
+
+/* --------------------------------------------------------------- inbox §4.16 */
+$('#cmBellBtn').onclick = () => {
+  api('notifications.php', {}, 'GET').then((j) => {
+    const view = $('#cmView');
+    view.textContent = '';
+    $('#cmTitle').textContent = t('notifications');
+    const markAll = el('button', 'cm-outline', 'Mark all read');
+    markAll.style.margin = '8px 0';
+    markAll.onclick = () => api('notifications_read.php', { all: true }, 'POST').then(() => $('#cmBellBtn').click());
+    view.appendChild(markAll);
+    for (const n of (j.data.items || [])) {
+      const row = el('div', 'cm-inbox-row' + (n.is_read ? '' : ' is-unread'));
+      row.appendChild(avatarNode(n.actor || 'v', false, 32));
+      const label = n.type === 'follow' ? `@${n.actor} followed you`
+        : n.type === 'reply_post' ? `@${n.actor} replied to your post`
+        : n.type === 'reply_comment' ? `@${n.actor} replied to your comment`
+        : n.type === 'milestone' ? `Your post reached ${n.meta || 'a milestone'}`
+        : n.meta || 'Moderator action';
+      row.appendChild(el('div', null, label));
+      row.onclick = () => {
+        if (n.post_id) openDetail(n.post_id);
+        api('notifications_read.php', { ids: [n.id] }, 'POST');
+      };
+      view.appendChild(row);
+    }
+    view.hidden = false;
+    window.scrollTo(0, 0);
+    $('#cmBellDot').hidden = !(j.data.unread > 0);
+    $('#cmBellDot').dataset.count = j.data.unread > 0 ? (j.data.unread > 9 ? '9+' : String(j.data.unread)) : '';
+  });
+};
+
+/* --------------------------------------------------------------- search §4.17 */
+$('#cmSearchBtn').onclick = () => {
+  const full = openOverlay('#cmSearch');
+  $('#cmSearchInput').focus();
+  const body = $('#cmSearchBody');
+  let timer = null;
+  $('#cmSearchInput').oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const q = $('#cmSearchInput').value.trim();
+      if (q.length < 2) { body.textContent = ''; return; }
+      api('search.php', { q, type: 'posts' }, 'GET').then((j) => {
+        body.textContent = '';
+        const items = (j.data && j.data.items) || [];
+        if (!items.length) {
+          const e = el('div', 'cm-errcard');
+          e.innerHTML = `<div>No matches for "${q.replace(/[<>&]/g, '')}. Try a simpler word, or ask the community.</div>`;
+          const b = el('button', 'cm-primary', 'Ask in Community');
+          b.onclick = () => { $('#cmSearch').hidden = true; openComposer(); };
+          e.appendChild(b);
+          body.appendChild(e);
+          return;
+        }
+        for (const item of items) body.appendChild(buildCard(item));
+      });
+    }, 250);
+  };
+};
+$('#cmSearchBack').onclick = () => history.back();
+
+/* ---------------------------------------------------------------- back (§5.1) */
+$('#cmBack').onclick = () => {
+  if (!history.state || !history.state.overlay) { location.href = 'farmer_dashboard.php'; return; }
+  history.back();
+};
+
+/* ------------------------------------------------------------- boot render */
+buildStrip();
+renderFeed(false);
+setInterval(() => { if (!document.hidden) api('bootstrap.php', { unread: 1 }, 'GET').then((j) => {
+  if (j.ok && j.data.unread > 0) { $('#cmBellDot').hidden = false; $('#cmBellDot').dataset.count = j.data.unread > 9 ? '9+' : String(j.data.unread); }
+}); }, 60000);
+
+// boot ?view= routing (legacy links from farmer_community.php / community_inbox.php)
+const bootView = (boot.view || 'feed');
+if (bootView === 'inbox') $('#cmBellBtn').click();

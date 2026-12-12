@@ -48,7 +48,7 @@ test('php and js helper render sprite symbols, never emoji', () => {
 test('shipped surfaces are glyph-free end to end', () => {
   const files = ['includes/ledger_strip.php', 'includes/dashboard_command.php',
     'includes/flow_steps.php', 'farmer_dashboard.php', 'farm_expenses.php',
-    'farm_sales.php', 'farmer_community.php', 'farm_edit.php', 'season_report.php',
+    'farm_sales.php', 'community.php', 'farm_edit.php', 'season_report.php',
     'login.php', 'onboarding.php', 'assets/js/dashboard.js'];
   for (const file of files) {
     const src = read(file);

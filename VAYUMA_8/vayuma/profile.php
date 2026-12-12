@@ -69,7 +69,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (in
 </head>
 <body>
 <main class="vc-public-profile">
-  <p><a href="farmer_community.php">← <?= $vcH(vayuma_fd_tr('fd_vc_feed_title', $vcLang)) ?></a></p>
+  <p><a href="community.php">← <?= $vcH(vayuma_fd_tr('fd_vc_feed_title', $vcLang)) ?></a></p>
   <div class="vc-public-profile__head">
     <?= vayuma_media_avatar_html($vcPubId, $vcPub['avatar_url'] ?? null, (string)$vcPub['display_name'], $id, 'vc-avatar vc-avatar--lg') ?>
     <div>
@@ -91,14 +91,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (in
     <span><b><?= (int)($vcCounts['posts'] ?? 0) ?></b><?= $vcH(vayuma_vc_tr('fd_vc_posts_n', $vcLang, (int)($vcCounts['posts'] ?? 0))) ?></span>
   </div>
   <div class="vc-member__actions">
-    <form method="post" action="farmer_community.php" data-field-action="community_follow">
+    <form method="post" action="community.php" data-field-action="community_follow">
       <?= vayuma_csrf_field() ?>
       <input type="hidden" name="comm_action" value="follow_toggle">
       <input type="hidden" name="target_user_id" value="<?= $vcPubId ?>">
       <button type="submit" class="va-btn <?= $vcFollowing ? 'va-btn--outline' : 'va-btn--primary' ?> va-btn--sm" data-vc-follow-toggle aria-pressed="<?= $vcFollowing ? 'true' : 'false' ?>" data-follow-alt="<?= $vcH($vcFollowing ? vayuma_vc_tr('fd_vc_follow', $vcLang) : vayuma_vc_tr('fd_vc_unfollow', $vcLang)) ?>"><?= $vcH($vcFollowing ? vayuma_vc_tr('fd_vc_unfollow', $vcLang) : vayuma_vc_tr('fd_vc_follow', $vcLang)) ?></button>
     </form>
     <details class="vc-inquiry"><summary class="va-btn va-btn--outline va-btn--sm"><?= $vcH(vayuma_role_inquiry_cta($vcPub['role'], $vcLang)) ?></summary>
-      <form method="post" action="farmer_community.php" class="comm-form" data-field-action="community_inquiry">
+      <form method="post" action="community.php" class="comm-form" data-field-action="community_inquiry">
         <?= vayuma_csrf_field() ?>
         <input type="hidden" name="comm_action" value="inquiry">
         <input type="hidden" name="target_user_id" value="<?= $vcPubId ?>">
