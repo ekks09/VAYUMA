@@ -22,6 +22,8 @@ require_once __DIR__ . '/includes/farm_workspace.php';
 require_once __DIR__ . '/includes/workspace_components.php';
 require_once __DIR__ . '/includes/weather_anim.php';
 require_once __DIR__ . '/lib/farmer_dashboard.php';
+require_once __DIR__ . '/lib/ledger.php';
+require_once __DIR__ . '/includes/components/ledger_sheets.php';
 require_once __DIR__ . '/lib/farmer_hub_intelligence.php';
 require_once __DIR__ . '/lib/notification_center.php';
 require_once __DIR__ . '/includes/dashboard_sync.php';
@@ -353,10 +355,13 @@ $activities = vayuma_recent_farm_activities($conn, $userId, 5);
 /* All-time farm ledger summary for the cashflow cards. Best-effort: every
    total renders an explicit unavailable state when the ledger cannot load. */
 $cashSummary = null;
+$fdLedgerSum = null;
 if (!$dbFailed && $farmId > 0) {
     try {
         require_once __DIR__ . '/lib/farm_expenses.php';
         $cashSummary = vayuma_expense_season_summary($conn, $userId, $farmId);
+        require_once __DIR__ . '/lib/ledger.php';
+        $fdLedgerSum = vayuma_ledger_summary($conn, $userId, $farmId, 'all');
     } catch (Throwable $e) {
         error_log('VAYUMA dashboard cashflow skipped: ' . get_class($e));
         $cashSummary = null;
@@ -930,6 +935,7 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="assets/css/dashboard.css?v=1">
       <link rel="stylesheet" href="assets/css/tokens.css?v=1">
       <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">
+      <link rel="stylesheet" href="assets/css/ledger.css?v=1">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=2">
 
       <?php $fdSaveFlash = $_SESSION['fd_save_flash'] ?? null; unset($_SESSION['fd_save_flash']); if (is_array($fdSaveFlash) && (string)($fdSaveFlash[0] ?? '') !== ''): ?>
@@ -1100,29 +1106,54 @@ unset($_SESSION['livestock_flash']);
         <?= $fdAiHtml ?>
       <?php else: ?>
         <div class="fd-overview-stream" id="dash-farms">
-          <section class="fd-zone-cash" aria-labelledby="fd-zone-cash-title">
-            <header class="fd-zone-cash__section-head">
-              <h2 id="fd-zone-cash-title"><?= $h(vayuma_fd_tr('fd_cash_title', $fdLang)) ?></h2>
-              <p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></p>
-              <a class="fd-zone-cash__section-link" href="farm_analysis.php<?= $farmId > 0 ? '?farm_id=' . (int)$farmId : '' ?>"><?= $h(vayuma_fd_tr('fd_zone_cashflow_view', $fdLang)) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
-            </header>
-            <dl class="fd-cash-rows">
-              <div class="fd-cash-row">
-                <dt><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></dt>
-                <dd class="tnum"><?= $h($fdZoneFmt($fdZoneExp)) ?></dd>
-                <p class="fd-zone-cash__meta"><?= $fdZoneExpenseCount !== null ? $h(vayuma_fd_tr('fd_zone_expense_records', $fdLang, $fdZoneExpenseCount)) : '—' ?></p>
+          <section class="fd-zone-cash" aria-labelledby="fd-zone-cash-title" data-money-card>
+            <?php $fdLedgerHas = is_array($fdLedgerSum) && ((int)($fdLedgerSum['sales']['count'] ?? 0) + (int)($fdLedgerSum['expenses']['count'] ?? 0)) > 0; ?>
+            <?php if (!$fdLedgerHas): ?>
+              <header class="fd-money__head">
+                <h2 id="fd-zone-cash-title" class="card__title"><?= $h(vayuma_fd_tr('fd_money_title', $fdLang)) ?></h2>
+              </header>
+              <p class="fd-money__empty-copy"><?= $h(vayuma_fd_tr('fd_money_empty', $fdLang)) ?></p>
+              <div class="fd-money__actions">
+                <button type="button" class="btn btn--tonal" data-entry-open="expense">&minus; <?= $h(vayuma_fd_tr('fd_money_expense', $fdLang)) ?></button>
+                <button type="button" class="btn btn--gold" data-entry-open="sale">+ <?= $h(vayuma_fd_tr('fd_money_sale', $fdLang)) ?></button>
               </div>
-              <div class="fd-cash-row">
-                <dt><?= $h(vayuma_fd_tr('fd_zone_sales', $fdLang)) ?></dt>
-                <dd class="tnum"><?= $h($fdZoneFmt($fdZoneRev)) ?></dd>
-                <p class="fd-zone-cash__meta"><?= $fdZoneSaleCount !== null ? $h(vayuma_fd_tr('fd_zone_sale_records', $fdLang, $fdZoneSaleCount)) : '—' ?></p>
+            <?php else: ?>
+              <?php
+                $fdMoneyStateWord = ['profit' => vayuma_fd_tr('fd_money_state_profit', $fdLang),
+                  'loss' => vayuma_fd_tr('fd_money_state_loss', $fdLang),
+                  'even' => vayuma_fd_tr('fd_money_state_even', $fdLang),
+                  'none' => vayuma_fd_tr('fd_money_state_none', $fdLang)][vayuma_ledger_net_state((int)$fdLedgerSum['sales']['cents'], (int)$fdLedgerSum['expenses']['cents'])];
+                $fdMoneyIcon = static fn(string $n): string => vayuma_svg_glyph($n);
+              ?>
+              <header class="fd-zone-cash__section-head fd-money__head">
+                <h2 id="fd-zone-cash-title" class="card__title"><?= $h($fdMoneyStateWord) ?></h2>
+                <span class="fd-money__badge"><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></span>
+                <a class="fd-money__ledger-link" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>" data-ledger-go><?= $h(vayuma_fd_tr('fd_ledger_go', $fdLang)) ?> &rarr;</a>
+              </header>
+              <div class="fd-money__grid">
+                <?= vayuma_ledger_gauge_markup($fdLedgerSum, 132, true, $fdLang) ?>
+                <div class="fd-money__legend">
+                  <a class="fd-money__legend-row" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId . '&' : '?' ?>type=sale" data-ledger-filter="sale">
+                    <?= $fdMoneyIcon('arrow-down-left') ?><span class="lbl"><?= $h(vayuma_fd_tr('fd_zone_sales', $fdLang)) ?></span>
+                    <span><span class="val tnum" data-money-sales-val><?= $h(vayuma_ledger_kes((int)$fdLedgerSum['sales']['cents'])) ?></span>
+                    <span class="meta tnum"><?= $h(sprintf(vayuma_fd_tr('fd_zone_sale_records', $fdLang), (int)$fdLedgerSum['sales']['count'])) ?></span></span>
+                  </a>
+                  <a class="fd-money__legend-row" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId . '&' : '?' ?>type=expense" data-ledger-filter="expense">
+                    <?= $fdMoneyIcon('arrow-up-right') ?><span class="lbl"><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></span>
+                    <span><span class="val tnum" data-money-expenses-val><?= $h(vayuma_ledger_kes((int)$fdLedgerSum['expenses']['cents'])) ?></span>
+                    <span class="meta tnum"><?= $h(sprintf(vayuma_fd_tr('fd_zone_expense_records', $fdLang), (int)$fdLedgerSum['expenses']['count'])) ?></span></span>
+                  </a>
+                  <p class="fd-money__recovery"><?= $h(vayuma_fd_tr('fd_zone_cashflow_formula', $fdLang)) ?></p>
+                  <p class="fd-money__recovery" data-money-recovery data-pattern="<?= $h(vayuma_fd_tr('fd_money_recovered', $fdLang)) ?>"><?= $h(sprintf(vayuma_fd_tr('fd_money_recovered', $fdLang), (int)$fdLedgerSum['recovery_pct'])) ?></p>
+                  <button type="button" class="fd-money__waiting" data-money-waiting hidden><?= $fdMoneyIcon('clock') ?><span data-money-waiting-count>0</span>&nbsp;<?= $h(vayuma_fd_tr('fd_money_waiting', $fdLang)) ?></button>
+                </div>
               </div>
-              <div class="fd-cash-row is-net">
-                <dt><?= $h(vayuma_fd_tr('fd_zone_net', $fdLang)) ?></dt>
-                <dd class="tnum"><?= $h($fdZoneFmt($fdZoneNet)) ?></dd>
-                <p class="fd-zone-cash__meta"><?= $h(vayuma_fd_tr('fd_zone_cashflow_formula', $fdLang)) ?></p>
+              <div class="fd-money__actions">
+                <button type="button" class="btn btn--gold" data-entry-open="sale">+ <?= $h(vayuma_fd_tr('fd_money_sale', $fdLang)) ?></button>
+                <button type="button" class="btn btn--tonal" data-entry-open="expense">&minus; <?= $h(vayuma_fd_tr('fd_money_expense', $fdLang)) ?></button>
               </div>
-            </dl>
+            <?php endif; ?>
+            <p class="sr-only" aria-live="polite" data-net-live></p>
           </section>
           <section class="fd-zone-wx <?= $fdZoneWeatherMood ?><?= $fdZoneStale ? ' is-stale' : '' ?>" aria-labelledby="fd-weather-title">
             <div class="fd-zone-wx__lead">
@@ -1513,6 +1544,57 @@ unset($_SESSION['livestock_flash']);
 <script src="assets/js/fd-setup-strip.js?v=1" defer></script>
 <script src="assets/js/field-actions.js?v=2" defer></script>
 <script src="assets/js/farmer-focus.js?v=4" defer></script>
+<script>window.VAYUMA_FARM_ID = <?= (int)$farmId ?>;</script>
+<script src="assets/js/ledger-live.js?v=1" defer></script>
 <?php $hideRecsFab = true; require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
-<?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
+<?php require_once __DIR__ . '/includes/components/ledger_sheets.php';
+$fdLedgerViewKey = 'fd_zone_cashflow_view';
+echo vayuma_ledger_sheets_html(is_array($fdLedgerSum) ? $fdLedgerSum : ['sales' => ['cents' => 0, 'count' => 0], 'expenses' => ['cents' => 0, 'count' => 0], 'net_cents' => 0, 'recovery_pct' => 0, 'by_category' => []], [
+    'lang' => $fdLang,
+    'csrf' => (string)($_SESSION['vayuma_csrf_token'] ?? ''),
+    'ledger_href' => 'expenses.php' . ($farmId > 0 ? '?farm=' . (int)$farmId : ''),
+    'analysis_href' => 'farm_analysis.php' . ($farmId > 0 ? '?farm_id=' . (int)$farmId : ''),
+    'farms' => $farms,
+    'crops' => $crops,
+    'strings' => [
+        $fdLedgerViewKey => vayuma_fd_tr($fdLedgerViewKey, $fdLang),
+        'fd_zone_sales' => vayuma_fd_tr('fd_zone_sales', $fdLang),
+        'fd_zone_expenses' => vayuma_fd_tr('fd_zone_expenses', $fdLang),
+        'fd_zone_net' => vayuma_fd_tr('fd_zone_net', $fdLang),
+        'fd_zone_sale_records' => vayuma_fd_tr('fd_zone_sale_records', $fdLang),
+        'fd_zone_expense_records' => vayuma_fd_tr('fd_zone_expense_records', $fdLang),
+        'fd_money_breakdown' => vayuma_fd_tr('fd_money_breakdown', $fdLang),
+        'fd_money_where' => vayuma_fd_tr('fd_money_where', $fdLang),
+        'fd_money_no_expenses' => vayuma_fd_tr('fd_money_no_expenses', $fdLang),
+        'fd_money_open_analysis' => vayuma_fd_tr('fd_money_open_analysis', $fdLang),
+        'fd_money_close' => vayuma_fd_tr('fd_money_close', $fdLang),
+        'fd_money_new_entry' => vayuma_fd_tr('fd_money_new_entry', $fdLang),
+        'fd_money_type' => vayuma_fd_tr('fd_money_type', $fdLang),
+        'fd_money_expense' => vayuma_fd_tr('fd_money_expense', $fdLang),
+        'fd_money_sale' => vayuma_fd_tr('fd_money_sale', $fdLang),
+        'fd_money_farm' => vayuma_fd_tr('fd_money_farm', $fdLang),
+        'fd_money_amount' => vayuma_fd_tr('fd_money_amount', $fdLang),
+        'fd_money_category' => vayuma_fd_tr('fd_money_category', $fdLang),
+        'fd_money_crop' => vayuma_fd_tr('fd_money_crop', $fdLang),
+        'fd_money_crop_none' => vayuma_fd_tr('fd_money_crop_none', $fdLang),
+        'fd_money_optional' => vayuma_fd_tr('fd_money_optional', $fdLang),
+        'fd_money_quantity' => vayuma_fd_tr('fd_money_quantity', $fdLang),
+        'fd_money_unit' => vayuma_fd_tr('fd_money_unit', $fdLang),
+        'fd_money_date' => vayuma_fd_tr('fd_money_date', $fdLang),
+        'fd_money_payment' => vayuma_fd_tr('fd_money_payment', $fdLang),
+        'fd_money_none' => vayuma_fd_tr('fd_money_none', $fdLang),
+        'fd_money_pay_cash' => vayuma_fd_tr('fd_money_pay_cash', $fdLang),
+        'fd_money_pay_mpesa' => vayuma_fd_tr('fd_money_pay_mpesa', $fdLang),
+        'fd_money_pay_bank' => vayuma_fd_tr('fd_money_pay_bank', $fdLang),
+        'fd_money_note' => vayuma_fd_tr('fd_money_note', $fdLang),
+        'fd_money_save_expense' => vayuma_fd_tr('fd_money_save_expense', $fdLang),
+        'fd_money_cat_seed' => vayuma_fd_tr('fd_money_cat_seed', $fdLang),
+        'fd_money_cat_fertilizer' => vayuma_fd_tr('fd_money_cat_fertilizer', $fdLang),
+        'fd_money_cat_labor' => vayuma_fd_tr('fd_money_cat_labor', $fdLang),
+        'fd_money_cat_chemicals' => vayuma_fd_tr('fd_money_cat_chemicals', $fdLang),
+        'fd_money_cat_transport' => vayuma_fd_tr('fd_money_cat_transport', $fdLang),
+        'fd_money_other' => vayuma_fd_tr('fd_money_other', $fdLang),
+    ],
+]);
+require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

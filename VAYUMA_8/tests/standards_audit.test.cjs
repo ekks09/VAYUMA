@@ -133,7 +133,7 @@ test('Standard 3b: zone data is computed BEFORE the markup that prints it', () =
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.indexOf("$liveWxPayload = ['wx'") < dash.indexOf('class="fd-zone-wx'),
     'live weather fetched before the Zone 1 bar renders');
-  assert.ok(dash.indexOf('$cashSummary = vayuma_expense_season_summary') < dash.indexOf('class="fd-zone-cash"'),
+  assert.ok(dash.indexOf('$cashSummary = vayuma_expense_season_summary') < dash.indexOf('class="fd-zone-cash"') && dash.indexOf('$fdLedgerSum = vayuma_ledger_summary') < dash.indexOf('class="fd-zone-cash"'),
     'cash summary computed before the Zone 2 grid renders');
 });
 

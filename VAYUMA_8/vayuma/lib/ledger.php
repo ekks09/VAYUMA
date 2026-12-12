@@ -296,6 +296,130 @@ if (!function_exists('vayuma_ledger_summary')) {
     }
 }
 
+/* ------------------------------------------------------------- filters */
+
+if (!function_exists('vayuma_ledger_filter_where')) {
+    /** Shared WHERE builder for entry lists and filtered totals (TiDB-safe). */
+    function vayuma_ledger_filter_where(string $alias, string $typeVal, array $filters, int $userId, ?int $farmId, string $deleted): array
+    {
+        $where = " {$alias}.user_id=?";
+        $types = 'i';
+        $params = [$userId];
+        if ($farmId !== null) { $where .= " AND {$alias}.farm_id=?"; $types .= 'i'; $params[] = $farmId; }
+        $type = (string)($filters['type'] ?? '');
+        $category = (string)($filters['category'] ?? '');
+        $q = trim((string)($filters['q'] ?? ''));
+        $cropId = (int)($filters['crop_id'] ?? 0);
+        $from = (string)($filters['from'] ?? '');
+        $to = (string)($filters['to'] ?? '');
+        if ($type !== '' && $type !== $typeVal) return [null, '', []];
+        if ($typeVal === 'expense' && $category !== '') {
+            $where .= " AND {$alias}.expense_category=?";
+            $types .= 's';
+            $params[] = $category;
+        }
+        if ($typeVal === 'sale' && $category !== '' && $type === 'sale') {
+            $where .= " AND {$alias}.sale_category=?";
+            $types .= 's';
+            $params[] = $category;
+        }
+        if ($cropId > 0) { $where .= " AND {$alias}.crop_id=?"; $types .= 'i'; $params[] = $cropId; }
+        $nameCol = $typeVal === 'sale' ? 'sale_name' : 'expense_name';
+        $dateCol = $typeVal === 'sale' ? 'sale_date' : 'expense_date';
+        if ($q !== '') {
+            $like = '%' . $q . '%';
+            $where .= " AND ({$alias}.{$nameCol} LIKE ? OR {$alias}.notes LIKE ?)";
+            $types .= 'ss';
+            $params[] = $like;
+            $params[] = $like;
+        }
+        if ($from !== '') { $where .= " AND {$alias}.{$dateCol} >= ?"; $types .= 's'; $params[] = $from; }
+        if ($to !== '') { $where .= " AND {$alias}.{$dateCol} <= ?"; $types .= 's'; $params[] = $to; }
+        $where .= $deleted;
+        return [$where, $types, $params];
+    }
+}
+
+if (!function_exists('vayuma_ledger_filtered_totals')) {
+    /** Totals under the active filters (spec §6.5) — one query per table. */
+    function vayuma_ledger_filtered_totals($conn, int $userId, ?int $farmId, array $filters): array
+    {
+        vayuma_ledger_ensure_columns($conn);
+        if (!function_exists('vayuma_sale_ensure_tables')) require_once __DIR__ . '/farm_sales.php';
+        vayuma_sale_ensure_tables($conn);
+        $tot = ['sales_cents' => 0, 'expenses_cents' => 0, 'count' => 0];
+        foreach ([['farm_expenses', 'e', 'expense', vayuma_ledger_deleted_filter($conn, 'e'), 'expenses_cents'],
+                  ['farm_sales', 's', 'sale', vayuma_ledger_deleted_filter($conn, 's'), 'sales_cents']] as [$table, $alias, $typeVal, $del, $key]) {
+            [$where, $types, $params] = vayuma_ledger_filter_where($alias, $typeVal, $filters, $userId, $farmId, $del);
+            if ($where === null) continue;
+            try {
+                $sql = "SELECT CAST(ROUND(COALESCE(SUM({$alias}.amount),0)*100) AS SIGNED) AS cents, COUNT({$alias}.id) AS cnt FROM {$table} {$alias} WHERE" . substr($where, 1);
+                $stmt = $conn->prepare($sql);
+                if (!$stmt) continue;
+                $stmt->bind_param($types, ...$params);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                $tot[$key] = (int)($row['cents'] ?? 0);
+                $tot['count'] += (int)($row['cnt'] ?? 0);
+            } catch (Throwable $e) {
+                // soft
+            }
+        }
+        return $tot;
+    }
+}
+
+/* --------------------------------------------------------------- gauge */
+
+if (!function_exists('vayuma_ledger_gauge_markup')) {
+    /**
+     * The one gauge renderer (spec §3.3) — dashboard card, breakdown sheet
+     * and ledger page all render through this function so they can never
+     * disagree. $asButton wraps it as the tappable breakdown opener.
+     */
+    function vayuma_ledger_gauge_markup(array $sum, int $size = 132, bool $asButton = true, string $lang = 'en'): string
+    {
+        $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+        $salesC = (int)($sum['sales']['cents'] ?? 0);
+        $expC = (int)($sum['expenses']['cents'] ?? 0);
+        $netC = (int)($sum['net_cents'] ?? ($salesC - $expC));
+        $state = vayuma_ledger_net_state($salesC, $expC);
+        $stateWord = ['none' => $lang === 'sw' ? 'Hakuna rekodi' : 'No records yet',
+            'profit' => $lang === 'sw' ? 'Faida' : 'Profit',
+            'loss' => $lang === 'sw' ? 'Hasara' : 'Loss',
+            'even' => $lang === 'sw' ? 'Sawa' : 'Even'][$state];
+        $netText = $state === 'none' ? '0' : vayuma_ledger_kes_short($netC);
+        $netColor = $state === 'loss' ? 'var(--danger-text, #FCA5A5)' : ($state === 'profit' ? 'var(--emerald, #10B981)' : ($state === 'none' ? 'var(--text-2, #9BB5AA)' : 'var(--text-1, #F3F7F5)'));
+        $arcs = vayuma_ledger_gauge_arcs($salesC, $expC);
+        $arcsHtml = '';
+        foreach ($arcs as $arc) {
+            $stroke = $arc['type'] === 'sale' ? '#10B981' : '#F59E0B';
+            $arcsHtml .= '<circle class="seg seg--' . $arc['type'] . '" cx="70" cy="70" r="52" stroke="' . $stroke . '" stroke-dasharray="' . $h($arc['dash']) . ' ' . $h($arc['rest']) . '" stroke-dashoffset="' . $h($arc['offset']) . '"/>';
+        }
+        $desc = sprintf(
+            $lang === 'sw' ? 'Mauzo KES %s. Gharama KES %s. Salio %s KES %s.' : 'Sales KES %s. Expenses KES %s. Net %s KES %s.',
+            number_format($salesC / 100, 0, '.', ','), number_format($expC / 100, 0, '.', ','),
+            $stateWord, number_format(abs($netC) / 100, 0, '.', ',')
+        );
+        $title = $lang === 'sw' ? 'Fedha zilizoingia na zilizotoka' : 'Money in and out';
+        $svg = '<svg viewBox="0 0 140 140" width="' . (int)$size . '" height="' . (int)$size . '" role="img" aria-labelledby="gauge-title gauge-desc" focusable="false">'
+            . '<title id="gauge-title">' . $h($title) . '</title>'
+            . '<desc id="gauge-desc">' . $h($desc) . '</desc>'
+            . '<circle cx="70" cy="70" r="52" fill="none" stroke="#1E4235" stroke-width="14"/>'
+            . '<g transform="rotate(-90 70 70)" fill="none" stroke-width="14" stroke-linecap="butt">' . $arcsHtml . '</g></svg>';
+        $centre = '<span class="gauge__center" aria-hidden="true">'
+            . '<span class="gauge__cur">KES</span>'
+            . '<span class="gauge__net tabs ' . vayuma_ledger_centre_class($netC) . '" data-net style="color:' . $netColor . '">' . $h($netText) . '</span>'
+            . '<span class="gauge__state" data-state>' . $h($stateWord) . '</span></span>';
+        if ($asButton) {
+            return '<button type="button" class="gauge gauge--btn" data-money-gauge aria-haspopup="dialog" aria-controls="money-breakdown" aria-describedby="gauge-desc">'
+                . $svg . $centre . '</button>';
+        }
+        return '<div class="gauge" data-money-gauge-static>' . $svg . $centre . '</div>';
+    }
+}
+
 /* ------------------------------------------------------------- entries */
 
 if (!function_exists('vayuma_ledger_entries')) {

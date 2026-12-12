@@ -18,9 +18,10 @@ test('compact cash row replaces the removed top strip (2026-12-10 user mandate)'
   // 3-column Cashflow row with a single "Open full ledger" link in the header.
   const dash = read('farmer_dashboard.php');
   assert.ok(!dash.includes('includes/ledger_strip.php'), 'mini strip no longer included');
-  // 2026-12-12 user override: the duplicate 3-column strip was deleted;
-  // ONE Cashflow card shows Expenses, Sales and Net Profit as rows.
-  assert.equal((dash.match(/class="fd-cash-row[ "]/g) || []).length, 3, 'expenses, sales and net only');
+  // 2026-12-12 money UI spec override: the rows card became the live gauge card — gauge + 2 legend rows + breakdown sheet.
+  assert.ok(dash.includes('vayuma_ledger_gauge_markup('), 'one gauge component');
+  assert.equal((dash.match(/data-ledger-filter=/g) || []).length, 2, 'legend rows filter the ledger');
+  assert.ok(!dash.includes('class="fd-cash-row'), 'rows card replaced');
   assert.equal((dash.match(/fd_zone_cashflow_view/g) || []).length, 1, 'single Open full ledger link, in the card header');
   assert.ok(!/fd-zone-cash__action/.test(dash), 'no per-cell ledger links');
   assert.ok(!/fd-zone-cash__breakdown/.test(dash), 'category breakdown lives behind the full ledger link');

@@ -95,14 +95,16 @@ test('bottom dock actions and sheet close controls use inline SVG icons', () => 
 
 test('cash grid has three honest all-time cells and no obsolete listing state', () => {
   assert.ok(dash.includes("array_key_exists('available', $fdZoneCash)"));
-  assert.ok(dash.includes("$fdZoneFmt($fdZoneExp)"));
-  assert.ok(dash.includes("$fdZoneFmt($fdZoneRev)"));
-  assert.ok(dash.includes("$fdZoneFmt($fdZoneNet)"));
+  // 2026-12-12 money UI spec override: figures render through kes(cents).
+  assert.ok(dash.includes('vayuma_ledger_kes('));
   assert.ok(dash.includes("vayuma_fd_tr('fd_cash_all_time'"));
   assert.ok(!dash.includes('fd-zone-cash__breakdown'), 'compact cash row only — category detail lives in the full ledger (2026-12-10 user mandate)');
-  // 2026-12-12 user override: the duplicate 3-column strip was deleted;
-  // ONE Cashflow card shows Expenses, Sales and Net Profit as rows.
-  assert.equal((dash.match(/class="fd-cash-row[ "]/g) || []).length, 3, 'expenses, sales and net only');
+  // 2026-12-12 money UI spec override: the rows card became the live gauge card — one gauge + legend, every figure from vayuma_ledger_summary().
+  assert.ok(dash.includes('vayuma_ledger_gauge_markup('), 'gauge is the one money component');
+  assert.ok(dash.includes('vayuma_ledger_gauge_markup($fdLedgerSum, 132, true'), 'gauge opens the breakdown sheet');
+  assert.ok(read('lib/ledger.php').includes('data-money-gauge'), 'renderer wires the sheet opener');
+  assert.equal((dash.match(/data-ledger-filter=/g) || []).length, 2, 'sales and expenses legend rows');
+  assert.ok(!dash.includes('class="fd-cash-row'), 'no leftover cash rows');
   assert.doesNotMatch(dash, /fd-zone-cash__cell--listings|fd-zone-listings/);
   assert.doesNotMatch(dash, /\$totalListings|\$categoryStats|\$marketSummary|\$recentNotifications/);
   assert.doesNotMatch(dash, /produce_listings/, 'removed overview sections no longer query marketplace listings');
