@@ -140,18 +140,20 @@ html body .m-sheet--panel { max-height: min(70dvh, 560px); }
 /* 2026-12-12: re-skinned for the dark PWA canvas — the old white row was
    unreadable (light text on white) and stacked without fitting mobile. */
 .fd-export-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin: 10px 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border-card, #1E4235);
-  border-radius: 14px;
-  background: var(--bg-card, #0F2920);
-  color: var(--text-1, #F3F7F5);
+  /* 2026-12-12 user spec: single horizontal row — label left (flex:1;
+     min-width:0, word-break: normal so it wraps by word, never letter),
+     PDF/CSV pill pair right (flex-shrink: 0, nowrap). */
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between;
+  gap: 10px; width: 100%; min-width: 0; box-sizing: border-box; margin: 10px 0;
+  padding: 12px 14px; border: 1px solid var(--border-card, #1E4235);
+  border-radius: 14px; background: var(--bg-card, #0D281D); color: var(--text-1, #F3F7F5);
 }
-.fd-export-row__label { flex: 1 1 150px; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--text-1, #F3F7F5); }
-/* 2026-12-12 redo: the PDF/CSV pair keeps a shared fixed width and centers
-   its labels so the row reads as one aligned line at 360px too. */
+.fd-export-row__label {
+  flex: 1 1 auto; min-width: 0; margin-right: auto; font-size: 14px; font-weight: 700;
+  line-height: 1.35; color: var(--text-1, #F9FAFB);
+  word-break: normal; overflow-wrap: break-word; white-space: normal;
+}
+.fd-export-row__actions {
+  display: flex; flex-direction: row; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap;
+}
 .fd-export-row .va-btn { min-height: 44px; min-width: 72px; flex: none; justify-content: center; }

@@ -35,12 +35,16 @@ test('D04: dashboard CSS declares exactly one font family', () => {
   assert.ok(!/JetBrains Mono/.test(tok), 'mono family removed');
 });
 
-test('D01: no floating action buttons on the farmer dashboard', () => {
+test('D01 (2026-12-12 reversal): AI launcher returns, One-Tap FAB stays gone', () => {
+  // USER ORDER 2026-12-12: "remove AI button from the header, return it as a
+  // floating button on the right bottom side" — the D01 no-ai-fab opt-out is
+  // reversed for the AI launcher; the header entry is deleted instead. The
+  // One-Tap Entry FAB (dck-fab) remains banned.
   const dash = read('farmer_dashboard.php');
-  assert.ok(/noAiFab/.test(dash), 'dashboard opts out of the AI launcher');
+  assert.ok(!/noAiFab/.test(dash), 'dashboard keeps the AI launcher (opt-out removed)');
   assert.ok(!/class="dck-fab"/.test(dash), 'no One-Tap Entry FAB');
   const js = read('frontend/js/ai-chat.js');
-  assert.ok(/noAiFab/.test(js), 'ai-chat honours the opt-out');
+  assert.ok(/noAiFab/.test(js), 'ai-chat still honours the opt-out for pages that need it');
   const css = read('assets/css/dashboard-pwa.css');
   assert.ok(/body\[data-no-ai-fab\]/.test(css), 'css fallback hides stray launchers');
 });

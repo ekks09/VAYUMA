@@ -281,7 +281,8 @@ $showTopbarProfilePill = true;
 $fdShell = true;
 $GLOBALS['vayumaNcSetupPush'] = false;
 require_once __DIR__ . '/includes/ui_simple.php';
-echo "<script>document.body.dataset.noAiFab = '1';</script>";
+// 2026-12-12 user order: the AI launcher returns as the floating button
+// (bottom-right, clear of the bottom panel); the header entry is gone.
 
 /* Verification status for the farmer's stakeholder profile. */
 $verificationStatus = null;
@@ -929,10 +930,10 @@ unset($_SESSION['livestock_flash']);
     <div class="va-main--content fd-dash fd-overview">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=5">
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=19">
-      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=6">
-      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=10">
+      <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=7">
+      <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=11">
       <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-4">
-      <link rel="stylesheet" href="assets/css/dashboard.css?v=3">
+      <link rel="stylesheet" href="assets/css/dashboard.css?v=4">
       <link rel="stylesheet" href="assets/css/tokens.css?v=1">
       <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">
       <link rel="stylesheet" href="assets/css/ledger.css?v=1">
@@ -1479,8 +1480,10 @@ unset($_SESSION['livestock_flash']);
 
           <section class="fd-export-row" aria-label="<?= $h($fdLang === 'sw' ? 'Muhtasari wa Msimu (PDF/CSV)' : 'My Season Summary (PDF/CSV)') ?>">
             <span class="fd-export-row__label"><?= $h($fdLang === 'sw' ? 'Muhtasari wa Msimu (PDF/CSV)' : 'My Season Summary (PDF/CSV)') ?></span>
-            <a class="va-btn va-btn--outline va-btn--sm" href="season_report.php?format=print" target="_blank" rel="noopener">PDF</a>
-            <a class="va-btn va-btn--outline va-btn--sm" href="season_report.php?format=csv">CSV</a>
+            <div class="fd-export-row__actions">
+              <a class="va-btn va-btn--outline va-btn--sm" href="season_report.php?format=print" target="_blank" rel="noopener">PDF</a>
+              <a class="va-btn va-btn--outline va-btn--sm" href="season_report.php?format=csv">CSV</a>
+            </div>
           </section>
 
           <?php

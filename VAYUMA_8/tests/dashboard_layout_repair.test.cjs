@@ -187,8 +187,10 @@ test('cache-busting versions bump only what changed', () => {
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes('assets/css/farmer-dashboard.css?v=19'));
   // 2026-12-12 T21: v5→v6 — Season Summary (fd-export-row) alignment polish.
-  assert.ok(php.includes('assets/css/four-zone-overview.css?v=6'));
-  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=10'));
+  // 2026-12-12 T21 r2: four-zone v6→v7 (Season Summary row spec),
+  // redesign v10→v11 (overflow-wrap:anywhere root-cause fix + stream full-span).
+  assert.ok(php.includes('assets/css/four-zone-overview.css?v=7'));
+  assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=11'));
   assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));
   assert.ok(php.includes('assets/css/daily-plan.css?v=4'));
   assert.ok(php.includes('assets/js/daily-plan.js?v=2'));

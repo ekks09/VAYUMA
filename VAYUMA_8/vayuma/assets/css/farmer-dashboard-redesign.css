@@ -32,7 +32,13 @@ html body .fd-overview-stream {
   min-width: 0;
 }
 html body .fd-overview :is(a, button, input, select, textarea, summary) { -webkit-tap-highlight-color: transparent; }
-html body .fd-overview :is(h1, h2, h3, p, li, span, strong) { overflow-wrap: anywhere; }
+/* 2026-12-12 (user root-cause analysis): was overflow-wrap: anywhere.
+   'anywhere' collapses a text node's min-content size to ~1 character, so
+   flex/grid parents could squeeze the widget cards into 20px slivers and
+   the text stacked one letter per line. break-word wraps only when needed
+   and keeps honest min-content sizing; word-break: normal forbids the
+   per-character stacking outright. */
+html body .fd-overview :is(h1, h2, h3, p, li, span, strong) { overflow-wrap: break-word; word-break: normal; }
 html body .fd-overview .va-btn--sm { min-height: 44px; }
 
 /* ---------- Greeting and farm context ------------------------------------- */
@@ -997,6 +1003,11 @@ html body .fd-overview-stream > :is(.fd-zone-wx, .fd-zone-cash, .fd-overview-pri
   grid-column: 1 / -1;
   min-width: 0;
 }
+/* 2026-12-12 (user fix): stream children that missed the list above
+   (.dck command deck, .fd-export-row season summary) auto-placed into ONE
+   of the 12 columns — a ~25px sliver — stacking their text letter by
+   letter. Every child spans the full width; nothing wants side placement. */
+html body .fd-overview-stream > * { grid-column: 1 / -1; min-width: 0; width: 100%; }
 html body .fd-overview :is(.fd-zone-wx, .fd-zone-cash, .fd-zone-focus, .fd-zone-crop, .fd-calendar, .fd-field-insight, .fd-activity, .fd-setup-blueprint, .fd-overview-state) {
   background-color: rgba(16, 36, 24, .66);
   border: 1px solid rgba(255, 255, 255, .12);

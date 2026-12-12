@@ -145,6 +145,7 @@ try {
   <section class="dck-card dck-digest" aria-labelledby="dck-digest-title">
     <div class="dck-card__head">
       <h2 id="dck-digest-title" class="dck-card__title"><?= $dckH($dckTr('Smart Daily Digest', 'Muhtasari wa Leo')) ?></h2>
+      <a class="dck-link" href="market_connect.php"><?= $dckH($dckTr('View market prices', 'Angalia bei za soko')) ?> <?= vayuma_svg_glyph('arrow') ?></a>
     </div>
       <ul class="dck-digest__list">
       <?php /* Next-Action Analyzer: deterministic interval rules over recent logs. */ ?>
@@ -152,7 +153,7 @@ try {
       <li><strong><?= $dckH($dckTr('Next best action', 'Hatua inayofuata')) ?>:</strong> <?= $dckH((string)$dckNa['note']) ?> <a class="dck-link" href="calendar.php#fc-add-h"><?= $dckH($dckTr('Schedule it', 'Panga')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a></li>
       <?php } } } catch (Throwable $dckNaErr) { error_log('VAYUMA next-action chip skipped.'); } ?>
     </ul>
-    <a class="dck-link" href="market_connect.php"><?= $dckH($dckTr('View market prices', 'Angalia bei za soko')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
+    
   </section>
   </div>
 

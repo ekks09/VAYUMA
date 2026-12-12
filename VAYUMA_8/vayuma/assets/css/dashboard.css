@@ -103,18 +103,30 @@ html body .fd-overview-hero .dck-hero-foot {
 }
 
 /* ------------------------------------------------------- cards */
+/* 2026-12-12 user spec: every widget card is a full-width column block;
+   min-width:0 + word-break: normal keep text wrapping by word, never
+   by character, and flex/grid parents can no longer squeeze it. */
 .dck-card {
+  width: 100% !important; max-width: 100% !important; min-width: 0; box-sizing: border-box;
   background: #0D281D; border: 1px solid rgba(52, 211, 153, 0.16); border-radius: 20px; padding: 16px;
 }
-.dck-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.dck-card__head {
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between;
+  gap: 12px; width: 100%; min-width: 0;
+}
+.dck-card__head .dck-card__title { flex: 1 1 auto; min-width: 0; word-break: normal; overflow-wrap: break-word; }
 .dck-card__title { margin: 0; font-size: 15px; font-weight: 800; color: #FFFFFF; }
 /* 2026-12-12 redo: with the head div closed before the list (it used to wrap it
    as flex items, scattering the rows), the list is a clean block: every row
    starts on the card padding edge — the "horizontally aligned" fix. */
 .dck-digest__list { margin: 0; padding-left: 0; list-style: none; color: #C7D2CB; font-size: 13px; line-height: 1.55; width: 100%; }
-.dck-digest__list li { padding-left: 14px; position: relative; }
+.dck-digest__list li { padding-left: 14px; position: relative; min-width: 0; word-break: normal; overflow-wrap: break-word; }
 .dck-digest__list li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; border-radius: 50%; background: rgba(251, 191, 36, 0.8); }
-.dck-link { color: #34D399; font-size: 12.5px; font-weight: 700; text-decoration: none; display: inline-flex; min-height: 44px; align-items: center; }
+.dck-link {
+  color: #34D399; font-size: 13px; font-weight: 700; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px;
+  white-space: nowrap; flex-shrink: 0;
+}
 .dck-note { font-size: 11px; color: #9CA3AF; }
 .dck-empty { color: #9CA3AF; font-size: 13px; margin: 6px 0; }
 
@@ -150,7 +162,10 @@ html body .fd-overview-hero .dck-hero-foot {
 }
 .dck-btn--ghost { background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); color: #A7F3D0; }
 .dck-btn--ghost[aria-pressed="true"] { background: rgba(52, 211, 153, 0.25); color: #ECFDF5; border-color: #34D399; }
-.dck-btn--go { background: #34D399; border: 1px solid #34D399; color: #052E1B; }
+.dck-btn--go {
+  background: #34D399; border: 1px solid #34D399; color: #052E16;
+  font-weight: 700; padding: 8px 16px; border-radius: 8px; white-space: nowrap; flex-shrink: 0;
+}
 .dck-btn:disabled { opacity: .55; cursor: default; }
 
 /* ------------------------------------------------------- AI banner */
@@ -168,16 +183,22 @@ html body .fd-overview-hero .dck-hero-foot {
    one line); stacked full-width below so 360px phones read both panels
    cleanly — the earlier 2-up mini-columns were the cramped layout. */
 @media (min-width: 560px) { .dck-duo { grid-template-columns: 1fr 1fr; align-items: start; } }
-/* 2026-12-12 redo: the AI card is a block column whose .dck-ai__head row
-   (mark + title) sits at the same x-position as the digest title row, so the
-   duo reads as one aligned grid instead of two differently-indented cards. */
+/* 2026-12-12 user spec: top row = 28px sparkle (flex-shrink:0) + 14px bold
+   #34D399 title; middle = full-width 13px #F9FAFB sentence (flex:1; min-width:0,
+   word-break: normal — the char-stacking killer); bottom = right-aligned
+   Schedule button. */
 .dck-ai { display: flex; flex-direction: column; gap: 10px; border-color: rgba(251, 191, 36, 0.35); }
-.dck-ai__head { display: flex; align-items: center; gap: 10px; }
+.dck-ai__head { display: flex; flex-direction: row; align-items: center; gap: 12px; width: 100%; min-width: 0; }
+.dck-ai .dck-card__title { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; color: #34D399; word-break: normal; overflow-wrap: break-word; }
 .dck-ai__mark {
-  flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
-  background: rgba(251, 191, 36, 0.12); color: #FBBF24; font-size: 18px;
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
+  background: rgba(251, 191, 36, 0.12); color: #FBBF24; font-size: 15px;
 }
-.dck-ai__line { margin: 6px 0 10px; color: #FDE68A; font-size: 13px; line-height: 1.6; }
+.dck-ai__line {
+  flex: 1 1 auto; min-width: 0; margin: 0; color: #F9FAFB; font-size: 13px; line-height: 1.4;
+  word-break: normal; overflow-wrap: break-word; white-space: normal; width: 100%;
+}
+.dck-ai .dck-btn--go { align-self: flex-end; }
 
 /* ------------------------------------------------------- export row */
 .dck-export { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
