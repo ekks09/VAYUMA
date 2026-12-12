@@ -80,10 +80,9 @@ test('dashboard order: setup strip and four direct-access zones', () => {
   const focusAt = php.indexOf('class="vy-bento-card fd-zone-focus');
   const cropAt = php.indexOf('class="vy-bento-card fd-zone-crop');
   assert.ok(greetAt !== -1 && setupAt > greetAt, 'setup below greeting');
-  // 2026-12-12 user override (mobile PWA card order): the Cashflow card
-  // renders after Active Crops, before the reference & history tail.
-  assert.ok(setupAt < weatherAt && weatherAt < focusAt && focusAt < cropAt && cropAt < cashAt,
-    'setup, then the field zones, then the single cashflow card');
+  // 2026-12-12 master-spec §7 override: money zone leads the field zones: money -> weather -> today -> crops.
+  assert.ok(setupAt < cashAt && cashAt < weatherAt && weatherAt < focusAt && focusAt < cropAt,
+    'setup, money card, then the field zones');
   assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-actions"|fd-zone-more/,
     'no action hub or fold-away sections remain');
 });

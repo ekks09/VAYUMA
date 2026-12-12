@@ -21,8 +21,9 @@ test('order: header -> cash grid -> weather bar -> focus -> crop progress', () =
   const cash = php.indexOf('fd-zone-cash');
   const focus = php.indexOf('fd-zone-focus');
   const crop = php.indexOf('fd-zone-crop');
-  assert.ok(header !== -1 && wx > header && focus > wx && crop > focus && cash > crop,
-    `zone order header=${header} wx=${wx} focus=${focus} crop=${crop} cash=${cash}`);
+  // 2026-12-12 master-spec §7 override: money zone leads the field zones (money -> weather -> today -> crops).
+  assert.ok(header !== -1 && cash > header && wx > cash && focus > wx && crop > focus,
+    `zone order header=${header} cash=${cash} wx=${wx} focus=${focus} crop=${crop}`);
 });
 
 test('Weather and farm location use the scoped VAYUMA forest-glass skin', () => {

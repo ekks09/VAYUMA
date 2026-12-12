@@ -27,11 +27,12 @@ test('dashboard source is balanced and four zones render in the intended order',
   const dash = read('farmer_dashboard.php');
   assert.doesNotMatch(dash, /<\?php\s*<\?php/, 'no duplicated <?php open tag');
   // 2026-12-12 user override (mobile PWA card order).
-  const zones = ['class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus',
-    'class="vy-bento-card fd-zone-crop', 'class="fd-zone-cash'].map(token => dash.indexOf(token));
+  // 2026-12-12 master-spec §7 override: money zone leads the field zones: money -> weather -> today -> crops.
+  const zones = ['class="fd-zone-cash', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus',
+    'class="vy-bento-card fd-zone-crop'].map(token => dash.indexOf(token));
   assert.ok(zones.every(position => position >= 0), 'all four zone sections are present');
   assert.ok(zones.every((position, index) => index === 0 || position > zones[index - 1]),
-    'weather, Focus, crop progress, then the cash card are ordered');
+    'cash, weather, Focus, then crop progress are ordered');
   assert.ok(dash.includes('WeatherService.php'), 'weather service is wired before the weather bar');
   assert.doesNotMatch(dash, /wx_verdict|fdVerdictHtml/, 'legacy duplicate weather verdict removed');
 });

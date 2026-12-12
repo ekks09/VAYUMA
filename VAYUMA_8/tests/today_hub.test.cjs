@@ -42,7 +42,7 @@ test('dashboard uses the compact cached weather bar instead of the old Today hub
   assert.ok(dash.indexOf('WeatherService.php') < dash.indexOf('class="fd-zone-wx'));
   // 2026-12-12 user override: the weather bar leads; the cash card sits
   // after Active Crops in the mobile PWA order.
-  assert.ok(dash.indexOf('class="fd-zone-wx') < dash.indexOf('class="fd-zone-cash'), 'weather bar leads the zones');
+  assert.ok(dash.indexOf('class="fd-zone-wx') > dash.indexOf('class="fd-zone-cash'), 'cash leads the zones (§7 override 2026-12-12)');
   assert.match(dash, /vayuma_livewx_from_service_bundle\(\$weatherBundle\)/);
   assert.doesNotMatch(dash, /vayuma_td_render_hub\(/, 'the crowded Today hub is not duplicated on Overview');
   assert.doesNotMatch(dash, /m-weather--v2|Rain outlook, next three days|Use farm weather instead|Weather for planning/);

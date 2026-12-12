@@ -41,13 +41,15 @@ test('hero: compact 2-column header with gold chip, slim alert, 3-column actions
 
 test('deck: crop tiles, playbooks, digest, tasks, quick entry, FAB', () => {
   const deck = read('vayuma/includes/dashboard_command.php');
-  assert.ok(deck.includes('data-dck-crop'), 'crop tiles');
-  assert.ok(deck.includes('data-dck-sell'), 'Sell quick action');
+  // 2026-12-12 master-spec D27 override: crop chip tiles duplicated the crop cards.
+  assert.ok(!deck.includes('data-dck-crop'), 'no duplicated crop tiles (D27)');
+  assert.ok(!deck.includes('data-dck-sell'), 'no duplicate Sell tile action (D27 override 2026-12-12)');
   assert.ok(deck.includes('data-dck-playbook'), 'Quick-Start Playbook drawer');
   assert.ok(deck.includes('Seed rate 25–30 kg/acre'), 'beans playbook content');
   assert.ok(deck.includes('Smart Daily Digest'), 'digest card');
-  assert.ok(deck.includes("data-dck-cadence-set=\"high_only\""), 'High-Priority Only cadence');
-  assert.ok(deck.includes('data-dck-remind') && deck.includes('data-dck-done'), 'Remind me + Done');
+  // 2026-12-12 master-spec D26 override: digest keeps only real items.
+  assert.ok(!deck.includes('data-dck-cadence-set'), 'no digest filter chips (D26)');
+  assert.ok(!deck.includes('data-dck-remind'), 'next-actions folded into Today (D20 override 2026-12-12)');
   assert.ok(deck.includes('data-dck-quick-form'), 'quick-entry sheet');
   // 2026-12-12 master-spec D01 override: the FAB is deleted; the quick-entry
   // sheet survives (opened from the dock + quick-add sheet).

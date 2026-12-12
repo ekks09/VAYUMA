@@ -169,3 +169,17 @@ body[data-no-ai-fab] .dck-fab { display: none !important; }
   background: transparent; color: var(--text-1, #F3F7F5); cursor: pointer;
 }
 .vy-ai-entry .va-icon, .vy-ai-entry svg { width: 20px; height: 20px; }
+
+/* ---- D16: forecast = 3 equal day columns, never clipped ---- */
+.fd-zone-wx__outlook { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2, 8px); }
+/* ---- D19: soil-moisture spans the full row ---- */
+.fd-zone-wx__metric--soil { grid-column: 1 / -1; }
+/* ---- D22: badge on its own line above the title; titles clamp ---- */
+.vy-plan__rowhead { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; }
+.vy-plan__rowhead .vy-plan__badge { grid-column: 1; justify-self: start; margin-bottom: 2px; }
+.vy-plan__rowhead .vy-plan__title { grid-column: 1; }
+.vy-plan__rowhead .vy-plan__chev { grid-column: 2; grid-row: 1 / span 2; }
+.vy-plan__title {
+  font: 600 15px/20px var(--font); text-align: left;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}

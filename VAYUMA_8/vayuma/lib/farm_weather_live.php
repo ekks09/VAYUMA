@@ -1,4 +1,6 @@
 <?php
+// D15 (2026-12-12 master spec): every weather date is Africa/Nairobi.
+date_default_timezone_set('Africa/Nairobi');
 /**
  * VAYUMA — Strict live farm weather (Open-Meteo, exact specification query).
  *
@@ -41,7 +43,7 @@ function vayuma_livewx_query(float $lat, float $lon): string
         'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
         // Spray-engine hourly subset: 'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m'
         'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m,soil_moisture_0_to_1cm',
-        'timezone' => 'auto',
+        'timezone' => 'Africa/Nairobi',
         'forecast_days' => 5,
     ]);
 }

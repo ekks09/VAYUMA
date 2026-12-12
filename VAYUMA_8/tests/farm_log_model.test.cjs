@@ -73,7 +73,8 @@ test('smart log hub: compact flows incl. money, KALRO picker, analysis card', ()
 
 test('dock: flat third + button, no floating elevation, smart actions', () => {
   const dock = read('includes/components/floating_nav.php');
-  assert.ok(dock.includes('Log Activity') && dock.includes('Log Money'), 'smart actions');
+  // 2026-12-12 master-spec §8.4 override: quick-add row labels.
+  assert.ok(dock.includes('Log activity') && dock.includes('Record expense'), 'smart actions');
   assert.ok(dock.includes('farm_log.php?type=activity'), 'activity flow');
   const brand = read('frontend/css/brand-system.css');
   assert.ok(brand.includes('.vy-dock__center-fab .va-icon'), 'centre icon styles');

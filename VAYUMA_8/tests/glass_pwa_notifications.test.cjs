@@ -12,7 +12,8 @@ const balanced = s => { let d = 0; for (const c of s.replace(/\/\*[\s\S]*?\*\//g
 
 test('glass lives on elevated layers; base cards stay crisp obsidian', () => {
   const css = read('assets/css/farmer-dashboard.css');
-  for (const tok of ['blur(16px) saturate(140%)', '-webkit-backdrop-filter',
+  // 2026-12-12 master-spec D07/D40 override: no GPU blur on low-end phones.
+  for (const tok of ['backdrop-filter: none', '-webkit-backdrop-filter',
       'rgba(10, 22, 17, 0.76)', 'rgba(10, 22, 17, 0.74)',
       'rgba(12, 24, 19, 0.90)', 'rgba(16, 185, 129, 0.18)',
       'rgba(16, 185, 129, 0.24)', '.fd-shell .va-topbar']) assert.ok(css.includes(tok), tok);
@@ -69,8 +70,9 @@ test('install click runs the native prompt or the glass fallback modal', () => {
   assert.match(js, /Tap Share, then choose Add to Home Screen/);
   assert.match(js, /Browser Menu|browser menu.*Install app/);
   const css = read('frontend/css/pwa-install.css');
-  for (const tok of ['.va-install-dialog', 'blur(16px) saturate(140%)',
+  for (const tok of ['.va-install-dialog',
     'rgba(10,22,17,.78)', 'min-height:44px']) assert.ok(css.includes(tok), tok);
+  assert.match(css, /backdrop-filter:\s*none/, 'install modal has no GPU blur (D07 override 2026-12-12)');
   assert.ok(balanced(css));
 });
 
@@ -120,7 +122,7 @@ test('bell panel renders actions and 44px dismiss with offline fallback', () => 
     "post('dismiss'", 'beaconRead(item.id)', 'closePanel()']) assert.ok(js.includes(tok), tok);
   const css = read('assets/css/notification-center.css');
   for (const tok of ['.vy-nc-panel {', 'rgba(10, 22, 17, 0.74)',
-    'blur(16px) saturate(140%)', '@media (max-width: 639px)',
+    'backdrop-filter: none', '@media (max-width: 639px)',
     '.vy-nc-panel__dismiss']) assert.ok(css.includes(tok), tok);
   assert.ok(balanced(css));
 });

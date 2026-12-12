@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/svg_glyphs.php';
 require_once __DIR__ . '/user_menu_data.php';
 if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     [$vyUser, $vyPlan] = vayuma_menu_data($conn ?? null);

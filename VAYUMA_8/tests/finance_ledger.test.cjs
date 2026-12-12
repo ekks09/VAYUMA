@@ -26,8 +26,8 @@ test('compact cash row replaces the removed top strip (2026-12-10 user mandate)'
   assert.ok(!/fd-zone-cash__breakdown/.test(dash), 'category breakdown lives behind the full ledger link');
   // 2026-12-12 user override (mobile PWA card order): the Cashflow card
   // sits after the AI & digest deck and after the weather bar.
-  assert.ok(dash.indexOf('includes/dashboard_command.php') < dash.indexOf('class="fd-zone-cash"'), 'cash row below the system deck');
-  assert.ok(dash.indexOf('class="fd-zone-wx') < dash.indexOf('class="fd-zone-cash"'), 'weather before cash');
+  assert.ok(dash.indexOf('includes/dashboard_command.php') > dash.indexOf('class="fd-zone-cash"'), 'cash row above the system deck (§7 override 2026-12-12)');
+  assert.ok(dash.indexOf('class="fd-zone-wx') > dash.indexOf('class="fd-zone-cash"'), 'cash before weather (§7 override 2026-12-12)');
 });
 
 test('hero quick fixes: one status chip, one farms link, no raw entities', () => {
@@ -49,8 +49,8 @@ test('hero quick fixes: one status chip, one farms link, no raw entities', () =>
 test('money block leads the dashboard and overflow discipline is system-wide', () => {
   const dash = read('farmer_dashboard.php');
   // 2026-12-12 user override (mobile PWA card order).
-  assert.ok(dash.indexOf('class="fd-zone-wx') < dash.indexOf('class="fd-zone-cash"'), 'weather before cash');
-  assert.ok(dash.indexOf('includes/dashboard_command.php') < dash.indexOf('class="fd-zone-cash"'), 'money below the system deck');
+  assert.ok(dash.indexOf('class="fd-zone-wx') > dash.indexOf('class="fd-zone-cash"'), 'cash before weather (§7 override 2026-12-12)');
+  assert.ok(dash.indexOf('includes/dashboard_command.php') > dash.indexOf('class="fd-zone-cash"'), 'money above the system deck (§7 override 2026-12-12)');
   const css = read('assets/css/dashboard.css');
   assert.ok(css.includes('html body .fd-overview > .fd-zone-cash'), 'money block spacing');
   assert.ok(css.includes('min-width: 0;') && css.includes('overflow-wrap: break-word'), 'overflow guards');

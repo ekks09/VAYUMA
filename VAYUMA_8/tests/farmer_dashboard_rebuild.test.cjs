@@ -34,9 +34,9 @@ test('scoped farmer glass skin follows the shared foundations without replacing 
 });
 
 test('rebuilt overview keeps the four-zone order and server-backed interactions', () => {
-  // 2026-12-12 user override (mobile PWA order): header -> weather ->
-  // focus -> active crops -> AI & digest -> one Cashflow card -> bottom.
-  const markers = ['fd-overview-hero', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus"', 'class="vy-bento-card fd-zone-crop"', 'class="fd-zone-cash"'];
+  // 2026-12-12 master-spec §7 override: hero -> money -> weather ->
+  // today -> crops -> calendar -> tip -> activity -> reports.
+  const markers = ['fd-overview-hero', 'class="fd-zone-cash', 'class="fd-zone-wx', 'class="vy-bento-card fd-zone-focus"', 'class="vy-bento-card fd-zone-crop"', 'fd-calendar__grid', 'fd-activity__head'];
   let previous = -1;
   for (const marker of markers) {
     const at = dash.indexOf(marker);
@@ -64,8 +64,9 @@ test('weather shows real readings and an honest unavailable state', () => {
   assert.ok(dash.includes('vayuma_livewx_spray_hourly'));
   assert.ok(dash.includes('(new \\Vayuma\\Services\\WeatherService($conn))->getWeatherForFarm($farmId, $userId)'));
   assert.ok(dash.includes('fd-zone-wx__status'), 'live/saved/unavailable weather status is explicit');
-  assert.ok(dash.includes('fd-zone-wx__outlook'), 'five-day outlook reuses the normalized service payload');
-  assert.ok(dash.includes("array_slice((array)($fdZoneWx['daily'] ?? []), 0, 5)"));
+  assert.ok(dash.includes('fd-zone-wx__outlook'), 'outlook reuses the normalized service payload');
+  // 2026-12-12 master-spec D15 override: date-keyed 3-day outlook, past days dropped.
+  assert.ok(dash.includes('count($fdZoneOutlook) >= 3') && dash.includes('$fdZoneDayDate < $fdZoneTodayIso'));
   assert.ok(dash.includes('$fdZoneFeelsLikeText') && dash.includes('$fdZoneDewPointText'));
   assert.ok(dash.includes('$fdZoneSoilMoistureText') && dash.includes('fd_weather_soil_note'));
 });

@@ -63,7 +63,8 @@ test('(c) live fetch requests the five-day dashboard weather fields', () => {
   const live = read('lib/farm_weather_live.php');
   assert.ok(live.includes("'current' => 'temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m'"));
   assert.ok(live.includes("'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'"));
-  assert.ok(live.includes("'timezone' => 'auto'"));
+  // 2026-12-12 master-spec D15 override: the fetch is pinned to Nairobi time.
+  assert.ok(live.includes("'timezone' => 'Africa/Nairobi'") && live.includes('date_default_timezone_set'));
   assert.ok(live.includes("'forecast_days' => 5"));
   assert.ok(live.includes("'hourly' => 'temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m,soil_moisture_0_to_1cm'"), 'hourly fields for the dashboard and spray engine');
   assert.ok(live.includes('function vayuma_livewx_spray_hourly('));
