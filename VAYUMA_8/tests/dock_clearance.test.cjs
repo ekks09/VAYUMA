@@ -96,7 +96,8 @@ test('asset versions and SW cache bumped so phones fetch the fix', () => {
   const pwa = read('includes/pwa.php');
   assert.ok(pwa.includes('brand-system.css?v=12'), 'brand v12');
   assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');
-  assert.ok(pwa.includes('ai-chat.css?v=18'), 'ai-chat v15');
+  // 2026-12-12 scroll-fix cache bust (user order: the fix must reach every phone)
+  assert.ok(pwa.includes('ai-chat.css?v=19'), 'ai-chat v19');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=19'), 'farmer css v15');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard-redesign.css?v=10'), 'overview css v10');
   assert.ok(read('includes/components/floating_nav.php').includes('icons.svg?v=20261203'), 'sprite v20261203');

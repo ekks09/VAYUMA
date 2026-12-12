@@ -128,6 +128,7 @@ try {
     <script type="application/json" data-dck-playbooks><?= json_encode(array_map(static fn($dckC) => ['id' => $dckC['id'], 'name' => $dckC['name'], 'steps' => $dckPlaybookFor($dckC['name'], $dckC['category'])], $dckCrops), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
   </div>
 
+  <div class="dck-duo">
   <?php if ($dckAiSuggestion !== null): ?>
     <section class="dck-card dck-ai" aria-live="polite">
       <div class="dck-ai__mark" aria-hidden="true"><?= vayuma_svg_glyph('ai') ?></div>
@@ -151,6 +152,7 @@ try {
     </ul>
     <a class="dck-link" href="market_connect.php"><?= $dckH($dckTr('View market prices', 'Angalia bei za soko')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
   </section>
+  </div>
 
   <!-- ============================ 5. AI pattern suggestion -->
 

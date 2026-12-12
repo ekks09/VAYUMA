@@ -197,11 +197,14 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 .vy-chat-shell--drawer .vy-chat-model-short { display: inline; }
 
 /* ---------- Conversation stream ---------- */
-.vy-chat-stream {
+/* Scroll contract (2026-12-12): compound selectors + !important on the two
+   declarations that let a flex child scroll, so no later stylesheet — on any
+   page or mount — can silently break scrolling again. */
+.vy-chat-shell .vy-chat-stream {
   position: relative;
   flex: 1 1 auto;
-  min-height: 0; /* lets the flex child scroll */
-  overflow-y: auto;
+  min-height: 0 !important; /* lets the flex child scroll */
+  overflow-y: auto !important;
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
@@ -210,7 +213,7 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
   flex-direction: column;
   scroll-behavior: smooth;
 }
-.vy-chat-stream-inner {
+.vy-chat-shell .vy-chat-stream-inner {
   width: 100%; max-width: 720px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 22px; flex: 1 0 auto;
 }
@@ -516,7 +519,7 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 .vy-sheet-handle { width: 40px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); margin: 8px auto 0; flex: none; }
 .vy-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px 6px 18px; flex: none; }
 .vy-sheet-head h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--chat-text); }
-.vy-sheet-body { min-height: 0; /* lets the flex child scroll — same fix as the chat stream */
+.vy-sheet .vy-sheet-body { min-height: 0 !important; overflow-y: auto !important; /* same scroll contract as the chat stream */
   overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   padding: 4px 18px 18px; }
 .vy-sheet-section { padding: 12px 0; border-top: 1px solid var(--chat-border); }
@@ -530,7 +533,7 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 .vy-segment button[aria-pressed="true"] { background: var(--chat-emerald); color: var(--chat-emerald-ink); }
 .vy-sheet-hint { margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--chat-text-faint); }
 .vy-sheet-disclosure { padding-top: 12px; border-top: 1px solid var(--chat-border); }
-.vy-history-list { display: flex; flex-direction: column; gap: 6px; min-height: 0; max-height: 42dvh;
+.vy-sheet .vy-history-list { display: flex; flex-direction: column; gap: 6px; min-height: 0 !important; max-height: 42dvh; overflow-y: auto !important;
   overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .vy-history-row { display: flex; align-items: center; gap: 6px; }
 .vy-history-item {
