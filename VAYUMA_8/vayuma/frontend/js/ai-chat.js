@@ -1057,7 +1057,10 @@
     launcher.innerHTML = '<img src="assets/images/brand/app-icon-192.png" alt=""><span class="vy-fab-tip">VAYUMA TRIX AI</span>';
     overlay = document.createElement('div'); overlay.className = 'vy-chat-overlay'; overlay.hidden = true; overlay.innerHTML = '<div class="vy-chat-backdrop"></div>';
     shell.setAttribute('role','dialog'); shell.setAttribute('aria-modal', 'true'); shell.setAttribute('tabindex', '-1');
-    overlay.appendChild(shell); document.body.append(launcher, overlay);
+    overlay.appendChild(shell); document.body.append(overlay);
+    // D01: pages set data-no-ai-fab (farmer dashboard) keep the chat via
+    // data-ai-open buttons but never get a floating launcher.
+    if (document.body.dataset.noAiFab !== '1') document.body.append(launcher);
     // Mobile: the shield must never sit over a focused text field, select or
     // helper tip — collapse it while any field has focus (<768px only).
     const FIELD_SEL = 'input, textarea, select, [contenteditable]';

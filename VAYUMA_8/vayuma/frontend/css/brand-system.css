@@ -295,7 +295,7 @@ html body .m-nav span { color: inherit; max-width: 100%; overflow-wrap: anywhere
 /* Icon-only dock: visible labels hidden at every dock width (<=1024px) so
    long words (Enterprises/Community) never wrap mid-word at 360px. The
    spans stay in the DOM; each link/summary carries aria-label + title. */
-html body .m-nav .m-nav__label { display: none; }
+html body .m-nav .m-nav__label { display: block; font: 600 11px/14px var(--font, system-ui, sans-serif); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 /* Flat centre + (2026-12-11): the third dock button fits the panel
    dimensions — no floating elevation, no overflow. Mirrors mobile-app.css
    so shells that never load that file still render the same +Log FAB). */

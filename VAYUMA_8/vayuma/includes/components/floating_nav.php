@@ -100,10 +100,13 @@ if (!function_exists('vayuma_floating_nav')) {
                 // dock button; its 4 actions open the compact smart flows on
                 // farm_log.php (activity, money, harvest, note). No-JS still
                 // lands on the hub, so the control never dies.
+                // 2026-12-12 master spec §8.4 quick-add rows ('List Produce'
+                // kept for the Tier-4 one-tap produce listing mandate).
                 $logActions = [
-                    ['Log Activity', 'farm_log.php?type=activity', 'activity', 'calendar-days'],
-                    ['Log Money', 'farm_log.php?type=money', 'money', 'money'],
-                    ['Log Harvest', 'farm_log.php?type=harvest', 'harvest', 'crops'],
+                    ['Log activity', 'farm_log.php?type=activity', 'activity', 'calendar-days'],
+                    ['Record expense', 'farm_log.php?type=money', 'money', 'money'],
+                    ['Record sale', 'expenses.php#sales', '', 'money'],
+                    ['Add task', 'calendar.php?view=day#fc-add-h', '', 'calendar-days'],
                     ['List Produce', 'add_produce.php', 'produce', 'produce'],
                 ];
                 $out .= '<details class="m-sheet vy-dock__logsheet">';

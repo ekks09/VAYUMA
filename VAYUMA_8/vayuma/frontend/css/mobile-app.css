@@ -147,7 +147,7 @@ details.m-sheet[open] > summary::before { content: ""; position: fixed; inset: 0
 /* ---------------- FAB above the bottom nav ---------------- */
 .m-fab-slot { position: fixed; right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); z-index: 65; }
 /* Icon-only dock (canonical rule lives in brand-system.css §6). */
-.m-nav .m-nav__label { display: none; }
+.m-nav .m-nav__label { display: block; font: 600 11px/14px var(--font, system-ui, sans-serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------------- Bottom nav with More sheet (Step 5) ---------------- */
 .m-nav--six { grid-template-columns: repeat(6, 1fr); }

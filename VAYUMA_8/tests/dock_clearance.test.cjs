@@ -7,7 +7,7 @@ const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '../vayuma');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('dock is icon-only: labels hidden, every slot has aria-label + title', () => {
+test('dock labels visible (D02), every slot has aria-label + title', () => {
   const dock = read('includes/components/floating_nav.php');
   // Primary links, centre action and More summary all carry translated
   // aria-label AND title; visible text spans carry the hide-me class.
@@ -16,16 +16,18 @@ test('dock is icon-only: labels hidden, every slot has aria-label + title', () =
   assert.ok(dock.includes('\'" title="\' . $h($tr(\'dock_more\', \'More\'))'), 'more title');
   assert.strictEqual((dock.match(/class="m-nav__label"/g) || []).length, 3, 'label spans: primary, centre, more');
   const brand = read('frontend/css/brand-system.css');
-  assert.ok(brand.includes('html body .m-nav .m-nav__label { display: none; }'), 'brand hides labels');
+  // 2026-12-12 master-spec D02 override: nav labels are shown (11px), not hidden.
+  assert.ok(brand.includes('html body .m-nav .m-nav__label { display: block;'), 'brand shows nav labels');
   const mob = read('frontend/css/mobile-app.css');
-  assert.ok(mob.includes('.m-nav .m-nav__label { display: none; }'), 'mobile-app fallback hides labels');
+  assert.ok(mob.includes('.m-nav .m-nav__label { display: block;'), 'mobile-app shows nav labels');
   // Dock tap targets stay >= 44px and the active pill survives icon-only.
   assert.ok(brand.includes('html body .m-nav > a.is-active'), 'active pill kept');
   assert.ok(brand.includes('html body .m-nav > .m-sheet.is-active > summary'), 'overflow destination keeps an active indicator');
   assert.ok(dock.includes('$moreCurrent'), 'current overflow route is computed server-side');
   // 2026-12-11 user override: the log sheet now opens the smart farm-log
   // flows (money logging is a first-class action).
-  assert.ok(dock.includes("['Log Money', 'farm_log.php?type=money', 'money', 'money']"), 'log sheet actions carry scannable icons');
+  // 2026-12-12 master-spec §8.4 override: quick-add rows.
+  assert.ok(dock.includes("['Record expense', 'farm_log.php?type=money', 'money', 'money']"), 'log sheet actions carry scannable icons');
   assert.ok(read('assets/css/farmer-dashboard.css').includes('.m-nav > a, html body .m-nav > .m-sheet > summary { min-height: 48px; }'), '48px targets');
   // More-sheet list labels stay visible (only direct dock slots hide text).
   assert.ok(dock.includes("'<li><a href="), 'more list still renders text links');

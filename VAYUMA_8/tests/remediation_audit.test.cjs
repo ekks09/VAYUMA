@@ -18,7 +18,8 @@ test('dock renders on Marketplace, Add Produce and standalone authenticated page
   // Centre FAB styled in brand-system too (pages without mobile-app.css).
   assert.ok(read('frontend/css/brand-system.css').includes('.vy-dock__center-fab .va-icon'), 'brand centre-fab styles');
   // Icon-only below tablet widths with pill + aria kept (see dock_clearance).
-  assert.ok(read('frontend/css/brand-system.css').includes('.m-nav .m-nav__label { display: none; }'), 'labels hidden');
+  // 2026-12-12 master-spec D02 override: labels visible.
+  assert.ok(read('frontend/css/brand-system.css').includes('html body .m-nav .m-nav__label { display: block;'), 'labels visible');
 });
 
 test('no raw translation keys on Add Produce / offline banner (EN + natural SW)', () => {

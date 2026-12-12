@@ -33,7 +33,9 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
         || ($vyStaffPhones !== '' && ($conn ?? null) instanceof mysqli && vayuma_onboarding_authorized($conn, $vyUserIdInt, $vyStaffPhones));
     $vyIsAdmin = function_exists('vayuma_account_is_site_admin') && vayuma_account_is_site_admin($vyUserIdInt);
     $vyIsStaffUnlocked = function_exists('vayuma_staff_unlocked') && vayuma_staff_unlocked($vyUserIdInt);
-    $vyShowStaffTopbar = empty($hideNonStaffTopbarEntry) || $vyIsStaff;
+    // D08 (2026-12-12 master spec): Staff Access topbar entry is staff/admin
+    // only; the avatar menu keeps the link (multi-staff identities included).
+    $vyShowStaffTopbar = $vyIsStaff;
     $vyProfilePill = !empty($showTopbarProfilePill);
     $vyShortName = trim((string)(explode(' ', $vyName)[0] ?? $vyName));
     $vyH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
@@ -47,6 +49,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
 <?php endif; ?>
 <?php if ($vyShowStaffTopbar): ?><a class="vy-staff-entry" href="onboarding.php">Staff Access</a><?php endif; ?>
 <?php if (!empty($vyIsAdmin)): ?><a class="vy-staff-entry" href="admin_dashboard.php">Admin</a><?php endif; ?>
+<button type="button" class="vy-ai-entry" data-ai-open aria-label="Ask AI"><?= vayuma_svg_glyph('ai') ?></button>
 <?php require __DIR__ . '/notification_bell.php'; ?>
 <details class="vy-user-menu<?= $vyProfilePill ? ' vy-user-menu--pill' : '' ?>">
   <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">

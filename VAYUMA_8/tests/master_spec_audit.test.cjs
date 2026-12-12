@@ -30,7 +30,8 @@ test('Tier 0 header: localized EAT date + Staff Access', () => {
   assert.ok(dash.includes("$fdEatToday->format('N')"), 'weekday formatted in EAT');
   assert.ok(dash.includes('fd-eat-date'), 'date element');
   assert.doesNotMatch(read('assets/css/farmer-dashboard-redesign.css'), /\.fd-eat-date\s*\{[^}]*display:\s*none/, 'date stays visible');
-  assert.match(dash, /\$hideNonStaffTopbarEntry\s*=\s*false;/, 'farmer header keeps Staff Access visible');
+  // 2026-12-12 master-spec D08 override: Staff Access is staff/admin only.
+  assert.match(read('includes/header_user_menu.php'), /\$vyShowStaffTopbar = \$vyIsStaff;/, 'Staff Access gated to staff roles');
   assert.match(read('includes/header_user_menu.php'), /class="vy-staff-entry" href="onboarding\.php"/, 'shared header shows Staff Access');
 });
 
@@ -103,13 +104,13 @@ test('spec sidebar labels: Tasks & Spray / Cashbook / Local Pulse (EN+SW)', () =
   }
 });
 
-test('pulse Tier 4 actions: List Produce + Record Expense/Sale', () => {
-  // 2026-12-11 user override: the duplicate pulse money card was removed;
-  // Tier-4 actions live in the smart dock log sheet (List Produce stays one
-  // tap away; money logging is the Log Money flow).
+test('quick-add Tier 4 actions: List Produce + Record Expense/Sale', () => {
+  // 2026-12-11 user override: the duplicate pulse money card was removed.
+  // 2026-12-12 master-spec §8.4: the dock sheet is the quick-add sheet.
   const dock = read('includes/components/floating_nav.php');
   assert.ok(dock.includes("'List Produce'") && dock.includes('add_produce.php'), 'list action reachable');
-  assert.ok(dock.includes("'Log Money'") && dock.includes('farm_log.php?type=money'), 'record money action reachable');
+  // 2026-12-12 master-spec §8.4 override: quick-add rows renamed.
+  assert.ok(dock.includes("'Record expense'") && dock.includes('farm_log.php?type=money'), 'record money action reachable');
   const lang = read('includes/lang_dashboard.php');
   assert.ok(lang.includes("'fd_pulse_list' => 'List Produce'"), 'EN list');
   assert.ok(lang.includes("'fd_pulse_record' => 'Rekodi Gharama / Mauzo'"), 'SW record');

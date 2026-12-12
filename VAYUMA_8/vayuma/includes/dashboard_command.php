@@ -211,12 +211,9 @@ try {
 
 </section>
 
-<!-- ============================ 7. One-Tap Entry FAB + bottom sheet -->
-<button type="button" class="dck-fab" data-dck-open-modal aria-label="<?= $dckH($dckTr('Log activity', 'Andika shughuli')) ?>">
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-</button>
+<!-- =+ 7. Quick-entry sheet (D01: the FAB is gone; the dock + opens quick-add) -->
 
-<div class="dck-modal" data-dck-modal hidden>
+<div class="dck-modal" data-dck-modal data-dck-open-modal hidden>
   <div class="dck-modal__scrim" data-dck-close-modal></div>
   <form class="dck-sheet" data-dck-quick-form enctype="multipart/form-data">
     <div class="dck-sheet__grab" aria-hidden="true"></div>

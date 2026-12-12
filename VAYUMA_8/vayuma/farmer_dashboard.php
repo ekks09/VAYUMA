@@ -102,6 +102,7 @@ $dbFailed = $farms === null;
 $farms = $farms ?? [];
 $ownedIds = array_map(static fn($f) => (int)($f['id'] ?? 0), $farms);
 
+<script>document.body.dataset.noAiFab = '1';</script>
 $farmId = (int)($_GET['farm_id'] ?? 0);
 if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = (int)($_SESSION['fw_farm_id'] ?? 0);
 if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = $ownedIds[0] ?? 0;

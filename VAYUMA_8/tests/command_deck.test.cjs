@@ -49,7 +49,10 @@ test('deck: crop tiles, playbooks, digest, tasks, quick entry, FAB', () => {
   assert.ok(deck.includes("data-dck-cadence-set=\"high_only\""), 'High-Priority Only cadence');
   assert.ok(deck.includes('data-dck-remind') && deck.includes('data-dck-done'), 'Remind me + Done');
   assert.ok(deck.includes('data-dck-quick-form'), 'quick-entry sheet');
-  assert.ok(deck.includes('data-dck-open-modal'), 'One-Tap Entry FAB');
+  // 2026-12-12 master-spec D01 override: the FAB is deleted; the quick-entry
+  // sheet survives (opened from the dock + quick-add sheet).
+  assert.ok(deck.includes('data-dck-open-modal'), 'quick-entry sheet trigger kept');
+  assert.ok(!deck.includes('class="dck-fab"'), 'no One-Tap Entry FAB (D01)');
   assert.ok(deck.includes('data-csrf-token'), 'CSRF for deck fetches');
 });
 
@@ -57,9 +60,9 @@ test('dashboard.css pins the master-spec tokens and collision fixes', () => {
   const css = read('vayuma/assets/css/dashboard.css');
   for (const token of ['#071710', '#0D281D', '#34D399', '#FBBF24', "'Inter'"]) assert.ok(css.includes(token), token);
   assert.ok(css.includes('padding-bottom: 104px'), 'scroll padding keeps content above the nav');
-  assert.match(css, /\.dck-fab\s*\{[^}]*bottom:\s*84px;\s*right:\s*16px/s, 'FAB placement');
-  assert.match(css, /\.dck-fab\s*\{[^}]*width:\s*48px;\s*height:\s*48px/s, 'FAB size');
-  assert.match(css, /\.dck-fab\s*\{[^}]*z-index:\s*40/s, 'FAB layer');
+  assert.ok(!/\.dck-fab\s*\{/.test(css), 'no .dck-fab rule (D01, 2026-12-12 master-spec override)');
+
+
   assert.ok(css.includes('rgba(251, 191, 36, 0.12)') && css.includes('rgba(251, 191, 36, 0.3)'), 'gold chip spec colors');
   assert.ok(css.includes('rgba(239, 68, 68, 0.12)') && css.includes('rgba(239, 68, 68, 0.35)'), 'alert strip spec colors');
 });

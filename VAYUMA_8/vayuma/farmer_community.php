@@ -111,7 +111,7 @@ unset($_SESSION['comm_flash']);
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=18">
+<link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=19">
 <link rel="stylesheet" href="assets/css/community-feed.css?v=3">
 <link rel="stylesheet" href="assets/css/community-social.css?v=5">
 

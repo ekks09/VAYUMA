@@ -125,11 +125,12 @@ test('direct-access overview removes accordions and duplicate action bars', () =
   assert.doesNotMatch(php, /fd_fh_focus_title/, 'no tailored strip on Overview');
 });
 
-test('dock centre + opens the 4-action Log sheet', () => {
+test('dock centre + opens the quick-add sheet', () => {
   // 2026-12-11 user override: the floating/elevated + is now the flat third
   // dock button and its actions open the smart farm-log flows.
   const dock = read('includes/components/floating_nav.php');
-  for (const act of ['Log Activity', 'Log Money', 'Log Harvest', 'List Produce']) {
+  // 2026-12-12 master-spec §8.4 override: quick-add rows.
+  for (const act of ['Log activity', 'Record expense', 'Record sale', 'Add task', 'List Produce']) {
     assert.ok(dock.includes(`'${act}'`), act);
   }
   assert.ok(dock.includes('farm_log.php?type=money'), 'money logging reachable');

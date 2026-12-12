@@ -157,3 +157,15 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .6); }
 @media (prefers-reduced-motion: reduce) {
   .btn, .dp-skeleton, * { transition: none !important; animation: none !important; }
 }
+
+/* ---- D01: no floating buttons on the dashboard ---- */
+body[data-no-ai-fab] .vayuma-ai-fab,
+body[data-no-ai-fab] .dck-fab { display: none !important; }
+
+/* ---- header Ask AI entry (§8.1) ---- */
+.vy-ai-entry {
+  width: var(--tap, 44px); height: var(--tap, 44px); display: inline-flex;
+  align-items: center; justify-content: center; border: 0; border-radius: 12px;
+  background: transparent; color: var(--text-1, #F3F7F5); cursor: pointer;
+}
+.vy-ai-entry .va-icon, .vy-ai-entry svg { width: 20px; height: 20px; }
