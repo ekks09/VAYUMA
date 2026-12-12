@@ -82,7 +82,7 @@ $navGroups = [
         $fdNavSw ? 'Tangaza Mazao Sokoni' : 'List Produce' => 'add_produce.php',
     ],
     $fdNavSw ? 'Jamii na Ushauri' : 'Community & Advisory' => [
-        $fdNavSw ? 'Taarifa za Karibu' : 'Local Pulse' => 'farmer_community.php',
+        $fdNavSw ? 'Taarifa za Karibu' : 'Local Pulse' => 'community.php',
         $fdNavSw ? 'Miradi ya Serikali' : 'Gov Schemes' => 'schemes.php',
     ],
     $fdNavSw ? 'Akaunti na Zana' : 'Account & Tools' => [

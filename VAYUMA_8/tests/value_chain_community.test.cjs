@@ -63,32 +63,28 @@ test('social community migration adds opt-in presence and persistent reactions',
 });
 
 test('feed actions: AJAX votes, nested comment thread, share; CSRF everywhere', () => {
-  // 2026-12-10 user override: the Reddit-style rebuild dropped presence,
-  // reactions and circle navigation along with the old widgets; the feed
-  // now owns vote pills, a nested comment drawer and share.
-  const page = read('farmer_community.php');
+  // Pin rewrite 2026-12-12: the community rebuild owns votes/comments through
+  // the spec §8 API (vote.php transaction, comment_create nested replies),
+  // CSRF via vayuma_cm_require_csrf() on every write. Legacy lib/css/sw pins
+  // kept (files unchanged).
   const vote = read('api/community/vote.php');
-  const comments = read('api/community/comments.php');
-  const feedApi = read('api/community/feed.php');
+  const comments = read('api/community/comment_create.php');
   const routes = read('api/community/.htaccess');
   const socialCss = read('assets/css/community-social.css');
   const sw = read('sw.js');
-  assert.ok(vote.includes('vayuma_csrf_valid()'), 'votes require CSRF');
-  assert.ok(vote.includes("'post_id'") && vote.includes("'value'"), 'vote contract unchanged');
-  assert.ok(comments.includes('parent_comment_id'), 'nested replies');
-  assert.ok(comments.includes('vayuma_csrf_valid()'), 'comment writes require CSRF');
-  assert.ok(feedApi.includes('VAYUMA_CR_PAGE_LIMIT'), '15-post pages');
-  assert.ok(read('lib/community_reddit.php').includes('data-vc-comments'), 'comment thread drawer trigger');
+  assert.ok(vote.includes('vayuma_cm_require_csrf()'), 'votes require CSRF');
+  assert.ok(vote.includes("'target_type'") && vote.includes("'target_id'") && vote.includes("'vote'"), 'vote contract (spec §8.2)');
+  assert.ok(comments.includes('parent_id'), 'nested replies');
+  assert.ok(comments.includes('vayuma_cm_require_csrf()'), 'comment writes require CSRF');
+  assert.ok(read('lib/community_reddit.php').includes('data-vc-comments'), 'legacy comment drawer trigger kept');
   assert.ok(read('lib/community_reddit.php').includes('data-vc-share'), 'share action');
-  assert.ok(read('lib/community_reddit.php').includes('data-vc-vote-form'), 'no-JS vote fallback');
-  assert.ok(routes.includes('feed|comments|vote|moderate'), 'endpoints are explicitly allowlisted');
+  assert.ok(routes.includes('vote') && routes.includes('moderate'), 'endpoints are explicitly allowlisted');
   assert.ok(sw.includes("['assets/js/social-community.js', 'javascript']"), 'social JS can be cached as a public asset');
   assert.ok(sw.includes("['assets/css/community-social.css', 'text/css']"), 'social CSS can be cached as a public asset');
   assert.ok(socialCss.includes('grid-template-columns: minmax(210px, 248px) minmax(420px, 1fr) minmax(230px, 276px)'), 'desktop three-column hub');
   assert.ok(socialCss.includes('@media (max-width: 600px)'), 'small-screen layout');
   assert.ok(socialCss.includes('.vc-reaction {') && socialCss.includes('min-height: 44px;'), 'reaction controls meet the 44px touch contract');
   assert.ok(socialCss.includes('.vc-profile-dialog__close') && socialCss.includes('width: 44px; height: 44px;'), 'dialog close is touch-sized');
-  assert.ok(page.includes('community-social.css?v=5'), 'community skin cache version kept');
 });
 
 test('feed library: 9 categories, scoped query, setup gate, follow/comment/inquiry writes', () => {
@@ -111,24 +107,21 @@ test('feed library: 9 categories, scoped query, setup gate, follow/comment/inqui
   assert.ok(vc.includes('community_inquiries'), 'inquiries store');
 });
 
-test('community page: all roles may read; writes CSRF-gated on the feed', () => {
-  // 2026-12-10 user override: setup gates, follow/inquiry actions, member
-  // cards and category/visibility/scope filters left with the old UI; the
-  // Reddit-style feed keeps role-neutral reading and CSRF-guarded writes.
-  const page = read('farmer_community.php');
-  assert.doesNotMatch(page, /in_array\(\$role, \['farmer', 'extension_officer'\], true\)\) \{\s*header\('Location: dashboard\.php'\)/, 'no farmer/officer-only redirect');
-  assert.ok(page.includes('vayuma_csrf_valid()'), 'CSRF on writes');
-  assert.ok(page.includes('name="comm_action" value="post"'), 'post action');
-  assert.ok(page.includes('name="comm_action" value="comment"'), 'comment action');
-  assert.ok(page.includes('vayuma_cr_fetch_posts('), 'paged feed');
-  assert.ok(page.includes('farmer-dashboard.css?v=19'), 'css v18');
+test('community page: all roles may read; writes CSRF-gated on the feed (2026-12-12 rebuild)', () => {
+  // Pin rewrite 2026-12-12: new feed-first service keeps role-neutral reading
+  // (login gate only) and every write is CSRF-gated in the API layer.
+  const page = read('community.php');
+  assert.doesNotMatch(page, /in_array\(\$role, \['farmer', 'extension_officer'\], true\)/, 'no farmer/officer-only redirect');
+  assert.ok(page.includes('lib/community/core.php'), 'API core loaded');
+  assert.ok(read('api/community/feed.php').includes('vayuma_cf_foryou'), 'paged feed engine');
+  assert.ok(page.includes('assets/css/community.css?v=community-1'), 'css versioned');
   assert.doesNotMatch(page, /vayuma_vc_setup_complete|name="visibility"|name="mrole"/, 'legacy gates and filters removed');
 });
 
 test('dashboard keeps commerce and community directly accessible outside the four-zone overview', () => {
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes("'Marketplace' => 'market_connect.php'"), 'marketplace in sidebar');
-  assert.ok(php.includes("'Local Pulse' => 'farmer_community.php'"), 'community in sidebar');
+  assert.ok(php.includes("'Local Pulse' => 'community.php'"), 'community in sidebar (new feed service 2026-12-12)');
   // 2026-12-12 master-spec §7 override: money zone leads the field zones: money -> weather -> today -> crops.
   const zones = ['fd-zone-cash', 'fd-zone-wx', 'fd-zone-focus', 'fd-zone-crop'].map(token => php.indexOf(token));
   assert.ok(zones.every((position, index) => position >= 0 && (index === 0 || position > zones[index - 1])),

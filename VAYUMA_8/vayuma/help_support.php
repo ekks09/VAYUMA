@@ -65,7 +65,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <ul>
             <li><a href="climate.php">Weather &amp; climate</a> — hourly and 7-day forecasts for your farm, plus climate guidance.</li>
             <li><a href="calendar.php">Smart calendar</a> — planting, spraying and harvest activities with reminders.</li>
-            <li><a href="farmer_community.php">Community</a> — farm updates, photos and upvotes from farmers near you.</li>
+            <li><a href="community.php">Community</a> — farm updates, photos and upvotes from farmers near you.</li>
             <li><a href="category.php">Marketplace</a> — list produce, find buyers and compare prices.</li>
             <li><a href="ai_advisor.php">VAYUMA TRIX AI</a> — ask anything about farming or your business, in English or Kiswahili.</li>
             <li><a href="budget_planner.php">Budget planner</a> — plan input costs against expected returns.</li>

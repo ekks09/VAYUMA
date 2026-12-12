@@ -20,7 +20,7 @@ test('farmer dashboard follows the four-zone Kenyan farmer workflow', () => {
   assert.doesNotMatch(php, /id="dash-action-hub"|id="dash-objectives"|fd-zone-more/,
     'overview has no dropdown or accordion workflow');
   assert.match(php, /'Marketplace' => 'market_connect\.php'/, 'marketplace remains in the sidebar');
-  assert.match(php, /'Local Pulse' => 'farmer_community\.php'/, 'community remains in the sidebar');
+  assert.match(php, /'Local Pulse' => 'community\.php'/, 'community remains in the sidebar');
 });
 
 test('secondary tools left the dashboard body for the sidebar', () => {
@@ -88,7 +88,7 @@ test('setup pin remains localized and community stays in the navigation', () => 
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes('<?php if ($fdSetupShown): ?>') && php.includes('<?= vayuma_fd_render_setup($fdSetup, $fdLang) ?>'));
   assert.ok(php.indexOf('fd-setup-pin') < php.indexOf('fd-zone-wx'), 'setup renders before the four zones');
-  assert.ok(php.includes("'Local Pulse' => 'farmer_community.php'"));
+  assert.ok(php.includes("'Local Pulse' => 'community.php'"));
   assert.doesNotMatch(php, /vayuma_fh_render_community_preview\(/, 'community feed is not duplicated on the overview');
 });
 

@@ -106,19 +106,20 @@ test('marketplace: Sell deep link prefill and in-app quote accept flow', () => {
   assert.ok(add.includes("WHERE f.user_id = ? AND fc.crop_name = ?"), 'crop-name prefill from own crops');
 });
 
-test('community: topic pills, vote karma, moderation endpoint (2026-12-10 user override)', () => {
-  // The user explicitly ordered the old community UI deleted (sub-forum
-  // loops, advisor badge, in-page karma schema, post flag controls) and a
-  // Reddit-style feed built instead; these pins follow the shipped spec.
-  const comm = read('vayuma/farmer_community.php');
-  assert.ok(comm.includes('vc-forums__tab'), 'sub-topic pills');
-  assert.ok(comm.includes('topic=r%2FMaize'), 'topic filter links');
-  assert.ok(comm.includes('community-reddit.js'), 'feed js');
-  const lib = read('vayuma/lib/community_reddit.php');
-  assert.ok(lib.includes('community_votes'), 'vote karma store');
-  assert.ok(lib.includes('data-vc-vote="1"'), 'upvote');
-  assert.ok(read('vayuma/api/community/moderate.php').includes("'flag'"), 'flag control in moderation API');
-  assert.ok(read('vayuma/assets/css/community-social.css').includes('.vc-advisor'), 'advisor styles');
+test('community: feed-first service replaces the old screen (2026-12-12 order)', () => {
+  // 2026-12-12 user order supersedes the 2026-12-10 pin: drop the existing
+  // design entirely and build a new Community (Social) Feed-first service
+  // with multiple feed-managing algorithms (docs/COMMUNITY_SPEC.md).
+  const comm = read('vayuma/community.php');
+  assert.ok(comm.includes('assets/js/community.js'), 'new feed client');
+  assert.ok(comm.includes('cm-strip'), 'circle strip');
+  assert.ok(comm.includes('id="boot"'), 'embedded first feed page');
+  const feed = read('vayuma/lib/community/Feed.php');
+  assert.ok(feed.includes('vayuma_cf_foryou'), 'For You algorithm');
+  assert.ok(feed.includes('vayuma_cf_following'), 'Following algorithm');
+  assert.ok(feed.includes('vayuma_cf_recycle'), 'recap recycle algorithm');
+  assert.ok(read('vayuma/api/community/moderate.php').includes("'remove'"), 'moderation actions');
+  assert.ok(read('vayuma/assets/css/community.css').includes('.cm-card'), 'card contract');
 });
 
 test('season summary exports CSV and a printable PDF view', () => {

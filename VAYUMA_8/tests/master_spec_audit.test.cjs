@@ -78,7 +78,7 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
 test('dock: Overview / Crops & Livestock / +Log FAB / Market / Community / More', () => {
   const nav = read('includes/workspace_nav.php');
   assert.ok(nav.includes("'center' => ['+ Log', 'calendar.php#fc-add-h', 'activity']"), 'center def');
-  assert.ok(nav.includes("'Community' => ['farmer_community.php', 'globe']"), 'community slot');
+  assert.ok(nav.includes("'Community' => ['community.php', 'globe']"), 'community slot (new feed-first service 2026-12-12)');
   const dock = read('includes/components/floating_nav.php');
   assert.ok(dock.includes('vy-dock__center'), 'center rendered');
   assert.ok(dock.includes("data-drawer="), 'drawer hook');
@@ -139,26 +139,30 @@ test('offline field-action endpoint covers stage, livestock, follow, comment, in
   assert.ok(read('includes/quick_drawers.php').includes('data-field-action="log_livestock"'), 'livestock form');
   assert.ok(read('lib/value_chain_community.php').includes('data-field-action="community_follow"'), 'follow form');
   assert.ok(read('lib/value_chain_community.php').includes('data-vc-follow-toggle'), 'follow flip');
-  const page = read('farmer_community.php');
-  // 2026-12-10 user override: the feed rebuild owns its comment thread via
-  // api/community/comments.php (drawer + nested replies); trade inquiries and
-  // the field-actions.js wiring left with the old widgets.
-  assert.ok(page.includes('data-vc-comment-form'), 'comment drawer form');
-  assert.ok(page.includes('name="parent_comment_id"'), 'nested replies');
-  assert.ok(page.includes('vayuma-offline-queue.js'), 'queue loaded');
-  assert.ok(page.includes('community-reddit.js'), 'feed actions loaded');
+  // 2026-12-12 community rebuild: the page is dropped; the new feed service
+  // owns comments (api/community/comment_create.php, nested via parent_id) and
+  // carries its own offline outbox in community.js.
+  const page = read('community.php');
+  assert.ok(page.includes('assets/js/community.js'), 'feed actions loaded');
+  const cj = read('assets/js/community.js');
+  assert.ok(cj.includes('outbox'), 'offline outbox');
+  assert.ok(cj.includes("'parent_id'") || cj.includes('parent_id'), 'nested replies');
+  assert.ok(read('api/community/comment_create.php').includes('parent_id'), 'comment endpoint nested');
 });
 
-test('community pill bar: sub-topic pills replace the role chip bar', () => {
-  // 2026-12-10 user override: sub-topics are All/Hot/New/r/Maize/r/Dairy/
-  // r/Pests/r/Weather pills; role filter chips were removed with the old UI.
-  const page = read('farmer_community.php');
-  assert.ok(page.includes('class="vc-forums"'), 'sub-topic pill bar');
-  assert.ok(page.includes('vc-sort-tabs'), 'Hot/New sort pills');
-  for (const pill of ['All</a>', 'Hot</a>', 'New</a>', 'r/Maize', 'r/Dairy', 'r/Pests', 'r/Weather']) {
-    assert.ok(page.includes(pill), pill);
-  }
-  assert.doesNotMatch(page, /vc-role-chips|vc-chip\b/, 'role chips removed');
+test('community pill bar: feed tabs + circle strip (2026-12-12 rebuild)', () => {
+  // Pin rewrite 2026-12-12: the old sub-topic pill screen was dropped with the
+  // community redesign; the new feed-first service strips For You / Following /
+  // the 15 circles (spec §4.2 .cm-strip/.cm-pill, never wraps or stacks — D1).
+  const page = read('community.php');
+  assert.ok(page.includes('class="cm-strip"'), 'circle strip');
+  assert.ok(page.includes('id="cmStrip"'), 'strip mount');
+  const js = read('assets/js/community.js');
+  assert.ok(js.includes("t('for_you')") && js.includes("t('following')"), 'feed tabs');
+  assert.ok(js.includes("addPill(c.name"), 'circle pills');
+  const css = read('assets/css/community.css');
+  assert.ok(css.includes('flex-wrap:nowrap'), 'pills never wrap (D1)');
+  assert.ok(css.includes('overflow-x:auto'), 'strip scrolls horizontally');
 });
 
 test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout', () => {

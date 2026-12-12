@@ -65,7 +65,7 @@
     {
       "name": "Community",
       "short_name": "Community",
-      "url": "./farmer_community.php"
+      "url": "./community.php"
     }
   ]
 }

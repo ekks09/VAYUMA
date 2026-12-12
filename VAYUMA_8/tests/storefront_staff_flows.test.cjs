@@ -21,7 +21,9 @@ test('enterprise rename: Crops & Livestock label everywhere, file/DB names untou
   const nav = read('includes/workspace_nav.php');
   assert.ok(nav.includes("'Crops & Livestock' => ['crops_enterprises.php', 'crops']"), 'workspace dock label');
   assert.ok(!nav.includes("'Enterprises' =>"), 'old label gone from workspace nav');
-  for (const p of ['farmer_dashboard.php', 'farmer_community.php']) {
+  // 2026-12-12: farmer_community.php is a redirect stub (community rebuilt);
+  // the sidebar label lives in the dashboard shell.
+  for (const p of ['farmer_dashboard.php']) {
     const s = read(p);
     assert.ok(s.includes("'Crops & Livestock' => 'crops_enterprises.php'"), p + ' sidebar label');
   }
@@ -107,12 +109,14 @@ test('farm map pin degrades loudly and triggers real location requests', () => {
   assert.ok(fe.includes('frontend/js/farm-map-pin.js?v=4'), 'farm edit loads hardened map');
 });
 
-test('community feed keeps one topic toolbar and card polish', () => {
-  const fc = read('farmer_community.php');
-  assert.equal(count(fc, 'class="vc-forums"'), 1, 'exactly one sub-forum toolbar');
-  assert.ok(fc.includes('vc-sort-tabs'), 'sort tabs kept');
-  // 2026-12-10 user override: the vote form renders from lib/community_reddit.php.
-  assert.ok(read('lib/community_reddit.php').includes('comm_action\" value=\"vote\"'), 'voting kept');
+test('community feed keeps one strip toolbar and card polish (2026-12-12 rebuild)', () => {
+  // Pin rewrite 2026-12-12: sub-forum toolbar dropped with the redesign; the
+  // new service keeps exactly one .cm-strip toolbar (spec §4.2) and card
+  // polish in community.css. Legacy css/lib pins kept (files unchanged).
+  const page = read('community.php');
+  assert.equal(count(page, 'class="cm-strip"'), 1, 'exactly one circle strip toolbar');
+  assert.ok(read('assets/js/community.js').includes('cmSortBtn'), 'sort tabs kept');
+  assert.ok(read('lib/community_reddit.php').includes('comm_action\" value=\"vote\"'), 'legacy voting lib kept');
   const css = read('assets/css/community-feed.css');
   assert.ok(css.includes('.vc-forums__tab'), 'topic tab styles');
   assert.ok(css.includes('.vc-post {'), 'post card polish');

@@ -1,77 +1,63 @@
 <?php
-/**
- * VAYUMA — community moderation (RBAC: community_advisor, extension_officer,
- * admin). Toggles pin/flag on a circle post or marks the accepted answer on a
- * Q&A thread. State lives in farmer_circle_posts; every action is audited.
- */
+/** VAYUMA Community rebuild — moderation actions (spec §10.4, admin only). */
 session_start();
-header('Content-Type: application/json');
-require_once __DIR__ . '/../../includes/csrf.php';
-require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../lib/community/core.php';
 
-function fdj(string $msg): void
-{
-    echo json_encode(['ok' => false, 'status' => 'error', 'message' => $msg, 'retryable' => false, 'error' => $msg]);
-    exit;
+vayuma_cm_method('POST');
+vayuma_cm_require_csrf();
+$conn->set_charset('utf8mb4');
+
+$isAdmin = (int)($_SESSION['role_id'] ?? 0) === 1 || !empty($_SESSION['is_admin']);
+if (!$isAdmin) {
+    vayuma_cm_fail('auth_required', 'Moderators only.', 403);
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fdj('method');
-if ((int)($_SESSION['user_id'] ?? 0) < 1 || ($_SESSION['logged_in'] ?? false) !== true) fdj('auth');
-if (!vayuma_csrf_valid()) fdj('csrf');
-
-$role = (string)($_SESSION['role'] ?? '');
-$isAdvisor = !empty($_SESSION['is_community_advisor']) || (string)($_SESSION['advisor_badge'] ?? '') === 'community_advisor';
-if (!in_array($role, ['extension_officer', 'admin'], true) && !$isAdvisor) {
-    http_response_code(403);
-    fdj('moderation is limited to advisors, extension officers and admins');
+$in = array_merge($_POST, vayuma_cm_body_json());
+$action = vayuma_cm_str($in, 'action', 16);
+$targetType = vayuma_cm_str($in, 'target_type', 12);
+$targetId = (int)($in['target_id'] ?? 0);
+$reason = vayuma_cm_str($in, 'reason', 120);
+if ($targetId < 1 || !in_array($targetType, ['post','comment','profile'], true)) {
+    vayuma_cm_fail('validation', 'Bad payload.', 422);
 }
 
-$userId = (int)$_SESSION['user_id'];
-$postId = (int)($_POST['post_id'] ?? 0);
-$action = (string)($_POST['mod_action'] ?? '');
-if ($postId < 1) fdj('post required');
-
-$st = $conn->prepare('SELECT id, is_pinned, flagged_at, accepted_comment_id FROM farmer_circle_posts WHERE id = ? LIMIT 1');
-if (!$st) fdj('community store unavailable');
-$st->bind_param('i', $postId);
-$st->execute();
-$post = $st->get_result()->fetch_assoc();
-$st->close();
-if (!$post) {
-    http_response_code(404);
-    fdj('post not found');
+switch ($action) {
+    case 'approve':
+    case 'hide':
+    case 'remove':
+        if ($targetType === 'profile') {
+            vayuma_cm_fail('validation', 'Use ban for profiles.', 422);
+        }
+        $table = $targetType === 'post' ? 'community_posts' : 'community_comments';
+        $status = $action === 'approve' ? 'published' : ($action === 'hide' ? 'hidden' : 'removed');
+        $conn->query("UPDATE {$table} SET status = '{$status}' WHERE id = {$targetId}");
+        break;
+    case 'ban':
+        $conn->query('UPDATE community_profiles SET is_banned = 1 WHERE id = ' . $targetId);
+        break;
+    case 'dismiss':
+        $conn->query("UPDATE community_reports SET status = 'dismissed' WHERE target_id = {$targetId}");
+        break;
+    default:
+        vayuma_cm_fail('validation', 'Unknown action.', 422);
 }
 
-if ($action === 'pin') {
-    $on = (int)!empty($post['is_pinned']) ? 0 : 1;
-    $st = $conn->prepare('UPDATE farmer_circle_posts SET is_pinned = ? WHERE id = ?');
-    if (!$st) fdj('community store unavailable');
-    $st->bind_param('ii', $on, $postId);
-    if (!$st->execute()) { $st->close(); fdj('could not update pin'); }
-    $st->close();
-} elseif ($action === 'flag') {
-    $reason = mb_substr(trim((string)($_POST['reason'] ?? 'flagged by moderator')), 0, 120);
-    $st = $conn->prepare('UPDATE farmer_circle_posts SET flagged_at = NOW(), flagged_by = ?, flag_reason = ? WHERE id = ?');
-    if (!$st) fdj('community store unavailable');
-    $st->bind_param('isi', $userId, $reason, $postId);
-    if (!$st->execute()) { $st->close(); fdj('could not flag post'); }
-    $st->close();
-} elseif ($action === 'unflag') {
-    $st = $conn->prepare('UPDATE farmer_circle_posts SET flagged_at = NULL, flagged_by = NULL, flag_reason = NULL WHERE id = ?');
-    if (!$st) fdj('community store unavailable');
-    $st->bind_param('i', $postId);
-    if (!$st->execute()) { $st->close(); fdj('could not clear flag'); }
-    $st->close();
-} elseif ($action === 'accept') {
-    $commentId = (int)($_POST['comment_id'] ?? 0);
-    if ($commentId < 1) fdj('comment required');
-    $st = $conn->prepare('UPDATE farmer_circle_posts SET accepted_comment_id = ? WHERE id = ?');
-    if (!$st) fdj('community store unavailable');
-    $st->bind_param('ii', $commentId, $postId);
-    if (!$st->execute()) { $st->close(); fdj('could not accept answer'); }
-    $st->close();
-} else {
-    fdj('unknown moderation action');
+// Author notification with the reason (spec §10.4).
+$authorId = 0;
+if ($targetType === 'post') {
+    $res = $conn->query('SELECT author_id FROM community_posts WHERE id = ' . $targetId . ' LIMIT 1');
+    $row = $res ? $res->fetch_assoc() : null;
+    $authorId = (int)($row['author_id'] ?? 0);
+} elseif ($targetType === 'comment') {
+    $res = $conn->query('SELECT author_id FROM community_comments WHERE id = ' . $targetId . ' LIMIT 1');
+    $row = $res ? $res->fetch_assoc() : null;
+    $authorId = (int)($row['author_id'] ?? 0);
 }
-
-echo json_encode(['ok' => true, 'status' => 'success', 'message' => 'Moderation applied.', 'retryable' => false, 'action' => $action]);
+if ($authorId > 0 && $action !== 'dismiss') {
+    $meta = mb_substr(ucfirst($action) . ($reason !== '' ? ': ' . $reason : ''), 0, 255);
+    $stmt = $conn->prepare("INSERT INTO community_notifications (profile_id, type, meta) VALUES (?, 'mod_action', ?)");
+    $stmt->bind_param('is', $authorId, $meta);
+    $stmt->execute();
+    $stmt->close();
+}
+vayuma_cm_json(true, ['ok' => true]);

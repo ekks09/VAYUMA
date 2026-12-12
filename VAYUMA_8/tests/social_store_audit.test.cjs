@@ -26,22 +26,22 @@ test('§1.2 community cards: flat Reddit-style feed cards (2026-12-10 user overr
   assert.doesNotMatch(page, /comm-circle__emblem|fd_vc_host|fd_vc_joined/, 'circle cards removed');
 });
 
-test('§2 post flow persists topic/title/body/image into community_posts (2026-12-10 user override)', () => {
-  // Circle creation (name/county/focus/scope/mode) is gone; posts persist to
-  // the specified community_posts table with a nullable title and one photo.
-  const page = read('farmer_community.php');
-  const lib = read('lib/community_reddit.php');
-  for (const field of ['sub_topic', 'title', 'body', 'photo']) {
-    assert.ok(page.includes(`name="${field}"`) || page.includes(`\$_FILES['${field}']`) || page.includes(`\$_POST['${field}']`), `field ${field}`);
+test('§2 post flow persists circle/title/body/image into community_posts (2026-12-12 rebuild)', () => {
+  // Pin rewrite 2026-12-12: the community was rebuilt from scratch; the new
+  // composer posts circle/flair/title/body/photo through
+  // api/community/create_post.php into the spec §6 community_posts schema.
+  const api = read('api/community/create_post.php');
+  for (const field of ['circle', 'title', 'body', 'county']) {
+    assert.ok(api.includes("$in['" + field + "']") || api.includes("'" + field + "'"), 'field ' + field);
   }
-  assert.ok(lib.includes('INSERT INTO community_posts (user_id, sub_topic, title, body, image_url)'), 'spec columns');
-  assert.ok(lib.includes('vayuma_cr_insert_comment('), 'comment write');
-  assert.ok(lib.includes('parent_comment_id'), 'nested reply support');
-  const migration = read('database/migrations/2026_12_community_reddit_feed.sql');
+  assert.ok(api.includes("$_FILES['image']"), 'photo upload');
+  assert.ok(api.includes('INSERT INTO community_posts'), 'spec columns');
+  const cm = read('api/community/comment_create.php');
+  assert.ok(cm.includes('parent_id'), 'nested reply support');
+  const migration = read('database/migrations/community/001_core.sql');
   assert.ok(migration.includes('CREATE TABLE IF NOT EXISTS community_posts'), 'posts table');
-  assert.ok(migration.includes('UNIQUE KEY uniq_community_vote (user_id, post_id)'), 'one vote per member');
-  assert.ok(migration.includes('DROP TABLE IF EXISTS farmer_circles'), 'legacy circles dropped');
-  assert.doesNotMatch(page, /circle_name|circle_county|circle_focus/, 'circle form gone');
+  assert.ok(migration.includes('PRIMARY KEY (profile_id, target_type, target_id)'), 'one vote per member');
+  assert.ok(read('database/migrations/community/000_drop_legacy.sql').includes('DROP TABLE IF EXISTS farmer_circles'), 'legacy circles dropped');
 });
 
 test('§1.1/§3 follow graph: profile counts and idempotent API (community header follow removed)', () => {
@@ -159,8 +159,7 @@ test('Preservation: owner management + filters + order flow untouched', () => {
   const market = read('market_connect.php');
   assert.ok(market.includes('method="GET"'), 'filter form still GET (shareable URLs)');
   assert.ok(market.includes('name="search"') && market.includes('name="category_id"'), 'search + category filters intact');
-  const comm = read('farmer_community.php');
-  assert.ok(comm.includes('id="vc-composer"'), 'composer intact');
-  // 2026-12-10 user override: circle creation was removed with the old UI.
-  assert.doesNotMatch(comm, /id="vc-create-circle"/, 'create circle section removed');
+  // 2026-12-12: the community composer lives in the new feed service now.
+  const comm = read('community.php');
+  assert.ok(comm.includes('id="cmComposer"'), 'composer intact');
 });

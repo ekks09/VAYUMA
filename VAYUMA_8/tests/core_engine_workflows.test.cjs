@@ -81,14 +81,19 @@ test('quote state machine settles the listing and notifies in-app', () => {
   assert.ok(!q.includes('KSh'), 'no KSh');
 });
 
-test('community moderation is RBAC-gated and allowlisted alongside vote', () => {
+test('community moderation is admin-gated (2026-12-12 rebuild, spec §10.4)', () => {
+  // Pin rewrite 2026-12-12: the community was rebuilt from scratch on user
+  // order; moderation is now admin-only with approve/hide/remove/ban/dismiss
+  // actions (spec §10.4) — the old pin/flag/accept + role-allowlist pins
+  // retired with the dropped design.
   const m = read('api/community/moderate.php');
-  for (const lit of ['extension_officer', 'community_advisor', "'pin'", "'flag'", "'accept'", 'accepted_comment_id', 'is_pinned', 'vayuma_csrf_valid']) {
+  for (const lit of ["'approve'", "'hide'", "'remove'", "'ban'", "'dismiss'", 'vayuma_cm_require_csrf', "'mod_action'"]) {
     assert.ok(m.includes(lit), lit);
   }
+  assert.ok(m.includes('is_admin'), 'admin gate');
   const ht = read('api/community/.htaccess');
-  // 2026-12-10 user override: feed/comments replaced upload_media/presence/reaction.
-  assert.ok(/feed\|comments\|vote\|moderate/.test(ht), 'vote + moderate reachable (403 fixed)');
+  assert.ok(/bootstrap\|feed/.test(ht) && /\|vote\|/.test(ht) && /moderate/.test(ht), 'feed service endpoints reachable');
+  assert.ok(/mark_seen/.test(ht) && /set_handle/.test(ht) && /report/.test(ht) && /block/.test(ht), 'write endpoints reachable');
 });
 
 test('next-action endpoint is live and allowlisted', () => {

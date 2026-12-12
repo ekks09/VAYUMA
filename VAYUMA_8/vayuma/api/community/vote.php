@@ -1,45 +1,67 @@
 <?php
-/**
- * VAYUMA — community post vote (AJAX).
- *
- * POST csrf_token + post_id + value (1 = upvote, -1 = downvote).
- * One vote per member per post — voting again replaces the previous vote.
- * No page reload: the feed widget posts here with fetch() and updates the
- * score pill in place. -> JSON { ok, score, up, down } or { ok:false, error }.
- */
+/** VAYUMA Community rebuild — vote (spec §8). Envelope: {ok,data|error}. */
 session_start();
-require_once __DIR__ . '/../../config/db.php';
-require_once __DIR__ . '/../../includes/csrf.php';
-require_once __DIR__ . '/../../includes/svg_glyphs.php';
-require_once __DIR__ . '/../../lib/community_reddit.php';
+require_once __DIR__ . '/../../lib/community/core.php';
+require_once __DIR__ . '/../../lib/community/Feed.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: private, no-store, max-age=0');
-header('X-Content-Type-Options: nosniff');
-
-function vayuma_vote_json(int $code, array $payload): void
-{
-    http_response_code($code);
-    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
-    exit;
+vayuma_cm_method('POST');
+vayuma_cm_require_csrf();
+$conn->set_charset('utf8mb4');
+$profile = vayuma_cm_profile($conn, true);
+$pid = (int)$profile['id'];
+if ((int)$profile['is_banned'] === 1) { vayuma_cm_fail('banned', 'This account is banned.', 403); }
+vayuma_cm_rate_or_fail($conn, $pid, 'vote', 300, 3600);
+$in = array_merge($_POST, vayuma_cm_body_json());
+$targetType = (string)($in['target_type'] ?? 'post');
+$targetId = (int)($in['target_id'] ?? 0);
+$vote = (int)($in['vote'] ?? 0);
+if (!in_array($targetType, ['post','comment'], true) || $targetId < 1 || !in_array($vote, [-1, 0, 1], true)) {
+    vayuma_cm_fail('validation', 'Bad vote payload.', 422);
 }
-
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    header('Allow: POST');
-    vayuma_vote_json(405, ['ok' => false, 'error' => 'Method not allowed.']);
+$table = $targetType === 'post' ? 'community_posts' : 'community_comments';
+$conn->begin_transaction();
+try {
+    $stmt = $conn->prepare('SELECT vote FROM community_votes WHERE profile_id = ? AND target_type = ? AND target_id = ? FOR UPDATE');
+    $stmt->bind_param('isi', $pid, $targetType, $targetId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    $old = (int)($row['vote'] ?? 0);
+    if ($old === $vote) {
+        $conn->commit();
+        $res = $conn->query("SELECT score FROM {$table} WHERE id = {$targetId} LIMIT 1");
+        $r = $res ? $res->fetch_assoc() : null;
+        vayuma_cm_json(true, ['score' => (int)($r['score'] ?? 0), 'my_vote' => $vote]);
+    }
+    if ($vote === 0) {
+        $stmt = $conn->prepare('DELETE FROM community_votes WHERE profile_id = ? AND target_type = ? AND target_id = ?');
+        $stmt->bind_param('isi', $pid, $targetType, $targetId);
+        $stmt->execute();
+        $stmt->close();
+    } else {
+        $stmt = $conn->prepare('INSERT INTO community_votes (profile_id, target_type, target_id, vote) VALUES (?,?,?,?)
+          ON DUPLICATE KEY UPDATE vote = VALUES(vote)');
+        $stmt->bind_param('isii', $pid, $targetType, $targetId, $vote);
+        $stmt->execute();
+        $stmt->close();
+    }
+    $dUp = ($vote === 1 ? 1 : 0) - ($old === 1 ? 1 : 0);
+    $dDown = ($vote === -1 ? 1 : 0) - ($old === -1 ? 1 : 0);
+    $dNet = ($vote - $old);
+    $sql = "UPDATE {$table} SET upvotes = upvotes + {$dUp}, downvotes = downvotes + {$dDown}, score = score + {$dNet} WHERE id = {$targetId}";
+    $conn->query($sql);
+    // author karma (spec §8.3): net score change; official profile excluded
+    $authorCol = 'author_id';
+    $karmaCol = $targetType === 'post' ? 'post_karma' : 'comment_karma';
+    $conn->query("UPDATE community_profiles p
+      JOIN {$table} t ON t.id = {$targetId} AND p.id = t.{$authorCol}
+      SET p.{$karmaCol} = p.{$karmaCol} + {$dNet}
+      WHERE p.is_official = 0");
+    $conn->commit();
+} catch (Throwable $e) {
+    $conn->rollback();
+    vayuma_cm_fail('server', "Couldn't save your vote.", 500);
 }
-if (!vayuma_csrf_valid()) {
-    vayuma_vote_json(403, ['ok' => false, 'error' => 'Invalid security token.']);
-}
-if (empty($_SESSION['user_id'])) {
-    vayuma_vote_json(401, ['ok' => false, 'error' => 'Sign in to vote.']);
-}
-
-$postId = (int)($_POST['post_id'] ?? 0);
-$value = (int)($_POST['value'] ?? 0);
-if ($postId < 1 || !in_array($value, [-1, 1], true)) {
-    vayuma_vote_json(422, ['ok' => false, 'error' => 'A valid post_id and value are required.']);
-}
-
-$score = vayuma_cr_set_vote($conn, (int)$_SESSION['user_id'], $postId, $value);
-vayuma_vote_json(200, ['ok' => true] + $score);
+$res = $conn->query("SELECT score FROM {$table} WHERE id = {$targetId} LIMIT 1");
+$r = $res ? $res->fetch_assoc() : null;
+vayuma_cm_json(true, ['score' => (int)($r['score'] ?? 0), 'my_vote' => $vote]);

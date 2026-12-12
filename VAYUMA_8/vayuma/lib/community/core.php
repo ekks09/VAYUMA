@@ -1,0 +1,367 @@
+<?php
+/**
+ * VAYUMA Community rebuild — shared core (spec §6/§8/§10).
+ *
+ * Plumbing follows this repo: mysqli prepared statements over $conn from
+ * config/db.php (the spec asks for PDO; rule 3 says follow the repo plumbing —
+ * prepared statements are used everywhere, never string interpolation).
+ * Never touches `users`. Community identity lives in community_profiles.
+ */
+
+require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/csrf.php';
+
+const VAYUMA_CM_PAGE_DEFAULT = 15;
+const VAYUMA_CM_PAGE_MAX = 20;
+const VAYUMA_CM_VC_HANDLE = 'vayuma_vc';
+
+/* ---------------------------------------------------------------- envelope */
+
+/** @param array|string $dataOrError */
+function vayuma_cm_json(bool $ok, $dataOrError, int $status = 200): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: private, no-store, max-age=0');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    if ($ok) {
+        echo json_encode(['ok' => true, 'data' => $dataOrError], JSON_UNESCAPED_UNICODE);
+    } else {
+        if (is_string($dataOrError)) {
+            $dataOrError = ['code' => 'server', 'message' => $dataOrError];
+        }
+        echo json_encode(['ok' => false, 'error' => $dataOrError], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
+function vayuma_cm_fail(string $code, string $message, int $status, array $extra = []): void
+{
+    vayuma_cm_json(false, array_merge(['code' => $code, 'message' => $message], $extra), $status);
+}
+
+function vayuma_cm_method(string $method): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== $method) {
+        header('Allow: ' . $method);
+        vayuma_cm_fail('validation', 'Method not allowed.', 405);
+    }
+}
+
+/** CSRF for POST: X-CSRF-Token header, or `csrf` body key (sendBeacon). */
+function vayuma_cm_require_csrf(): void
+{
+    $token = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if ($token !== '' && hash_equals((string)($_SESSION['vayuma_csrf'] ?? ''), $token)) {
+        return;
+    }
+    if (!empty($_POST['csrf']) && is_string($_POST['csrf'])
+        && hash_equals((string)($_SESSION['vayuma_csrf'] ?? ''), $_POST['csrf'])) {
+        return;
+    }
+    // includes/csrf.php contract (session token via its own key)
+    if (function_exists('vayuma_csrf_valid') && vayuma_csrf_valid()) {
+        return;
+    }
+    vayuma_cm_fail('auth_required', 'Invalid CSRF token.', 401);
+}
+
+function vayuma_cm_csrf_token(): string
+{
+    if (empty($_SESSION['vayuma_csrf'])) {
+        $_SESSION['vayuma_csrf'] = bin2hex(random_bytes(16));
+    }
+    return (string)$_SESSION['vayuma_csrf'];
+}
+
+/* ------------------------------------------------------------------- auth */
+
+/** Logged-in Vayuma user id (0 when guest). */
+function vayuma_cm_user_id(): int
+{
+    return (int)($_SESSION['user_id'] ?? 0);
+}
+
+function vayuma_cm_require_user(): int
+{
+    $uid = vayuma_cm_user_id();
+    if ($uid < 1 || (($_SESSION['logged_in'] ?? false) !== true)) {
+        vayuma_cm_fail('auth_required', 'Sign in first.', 401);
+    }
+    return $uid;
+}
+
+/**
+ * The caller's community profile row (or null when no handle yet).
+ * Server-side only: derived from the session, never from the request body.
+ */
+function vayuma_cm_profile(mysqli $conn, bool $require = false): ?array
+{
+    static $cache = false;
+    if ($cache !== false) {
+        return $cache;
+    }
+    $uid = vayuma_cm_user_id();
+    if ($uid < 1) {
+        $cache = null;
+    } else {
+        $stmt = $conn->prepare('SELECT * FROM community_profiles WHERE user_id = ? LIMIT 1');
+        $stmt->bind_param('i', $uid);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        $cache = $res ? ($res->fetch_assoc() ?: null) : null;
+        $stmt->close();
+    }
+    if ($require && $cache === null) {
+        vayuma_cm_fail('handle_required', 'Choose your community name first.', 403);
+    }
+    return $cache;
+}
+
+/** Official @Vayuma_VC profile id — looked up, never hard-coded (spec §6). */
+function vayuma_cm_vc_profile_id(mysqli $conn): int
+{
+    static $vc = 0;
+    if ($vc > 0) {
+        return $vc;
+    }
+    $stmt = $conn->prepare("SELECT id FROM community_profiles WHERE handle_lc = 'vayuma_vc' LIMIT 1");
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $row = $res ? $res->fetch_assoc() : null;
+    $stmt->close();
+    $vc = (int)($row['id'] ?? 0);
+    return $vc;
+}
+
+/* ---------------------------------------------------------- rate limiting */
+
+/** Spec §10.2 limits. Returns null when allowed, ['retry_after'=>s] when not. */
+function vayuma_cm_rate(mysqli $conn, int $profileId, string $action, int $max, int $windowSeconds): ?array
+{
+    $windowStart = (int)(floor(time() / $windowSeconds) * $windowSeconds);
+    $stmt = $conn->prepare(
+        'SELECT n FROM community_rate WHERE profile_id = ? AND action = ? AND window_start = ? LIMIT 1'
+    );
+    $stmt->bind_param('isi', $profileId, $action, $windowStart);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $row = $res ? $res->fetch_assoc() : null;
+    $stmt->close();
+    $n = (int)($row['n'] ?? 0);
+    if ($n >= $max) {
+        return ['retry_after' => max(1, ($windowStart + $windowSeconds) - time())];
+    }
+    $stmt = $conn->prepare(
+        'INSERT INTO community_rate (profile_id, action, window_start, n) VALUES (?,?,?,1)
+         ON DUPLICATE KEY UPDATE n = n + 1'
+    );
+    $stmt->bind_param('isi', $profileId, $action, $windowStart);
+    $stmt->execute();
+    $stmt->close();
+    return null;
+}
+
+function vayuma_cm_rate_or_fail(mysqli $conn, int $profileId, string $action, int $max, int $windowSeconds): void
+{
+    $r = vayuma_cm_rate($conn, $profileId, $action, $max, $windowSeconds);
+    if ($r !== null) {
+        vayuma_cm_fail('rate_limited', 'Too many requests. Try again shortly.', 429, $r);
+    }
+}
+
+/* ---------------------------------------------------------------- handles */
+
+const VAYUMA_CM_RESERVED = [
+    'admin', 'administrator', 'vayuma', 'vayuma_vc', 'official', 'support', 'help',
+    'moderator', 'mod', 'staff', 'team', 'kalro', 'ilri', 'cimmyt', 'kephis',
+    'pcpb', 'govt', 'government', 'ministry', 'null', 'undefined', 'root', 'system',
+];
+
+/** Spec §10.6: ^[a-z][a-z0-9_]{2,19}$, no __, not reserved. */
+function vayuma_cm_handle_validate(string $h): ?string
+{
+    $h = strtolower(trim($h));
+    if ($h === '') {
+        return 'Enter a name.';
+    }
+    if (!preg_match('/^[a-z][a-z0-9_]{2,19}$/', $h)) {
+        return 'Use 3-20 chars: a-z, 0-9, _ — start with a letter.';
+    }
+    if (strpos($h, '__') !== false) {
+        return 'No double underscores.';
+    }
+    if (in_array($h, VAYUMA_CM_RESERVED, true)) {
+        return 'That name is reserved.';
+    }
+    return null;
+}
+
+/* ------------------------------------------------------- canonical object */
+
+/** Spec §8.1 Post object. $row = community_posts.* + hydration columns. */
+function vayuma_cm_post_object(array $row, array $circleNames, array $accents): array
+{
+    $handle = (string)($row['author_handle'] ?? '');
+    $isOfficial = ((int)($row['is_official'] ?? 0)) === 1;
+    $type = (string)($row['post_type'] ?? 'vc_guide');
+    return [
+        'id' => (int)$row['id'],
+        'type' => $type,
+        'flair' => (string)$row['flair'],
+        'circle' => [
+            'slug' => (string)$row['circle_slug'],
+            'name' => $circleNames[(string)$row['circle_slug']] ?? ucfirst((string)$row['circle_slug']),
+            'accent' => $accents[(string)$row['circle_slug']] ?? '#34D399',
+        ],
+        'author' => [
+            'id' => (int)$row['author_id'],
+            'handle' => $handle,
+            'display_name' => (string)($row['author_display'] ?? $handle),
+            'is_official' => $isOfficial,
+            'is_following' => ((int)($row['i_follow'] ?? 0)) === 1,
+        ],
+        'county' => ($row['county_tag'] ?? null) === 'All Kenya' ? null : ($row['county_tag'] ?? null),
+        'title' => (string)$row['title'],
+        'body' => (string)$row['body'],
+        'image' => (($row['image_url'] ?? null) === null || ($row['image_url'] ?? '') === '') ? null : [
+            'url' => (string)$row['image_url'],
+            'w' => $row['image_w'] !== null ? (int)$row['image_w'] : null,
+            'h' => $row['image_h'] !== null ? (int)$row['image_h'] : null,
+            'color' => $row['image_color'] ?? null,
+            'kind' => $row['image_kind'] ?? null,
+            'credit' => $row['image_credit'] ?? null,
+        ],
+        'source' => (($row['source_name'] ?? null) === null) ? null : [
+            'name' => (string)$row['source_name'],
+            'title' => $row['source_title'] ?? null,
+            'url' => $row['source_url'] ?? null,
+            'license' => $row['source_license'] ?? null,
+            'year' => $row['source_year'] !== null ? (int)$row['source_year'] : null,
+        ],
+        'score' => (int)$row['score'],
+        'my_vote' => (int)($row['my_vote'] ?? 0),
+        'comment_count' => (int)$row['comment_count'],
+        'saved' => ((int)($row['i_saved'] ?? 0)) === 1,
+        'display_time' => vayuma_cm_display_time($type, (string)$row['created_at']),
+        'created_at' => (string)$row['created_at'],
+        'risk_tier' => (string)$row['risk_tier'],
+        'badges' => array_values(array_filter([
+            !empty($row['is_recap']) ? 'recap' : null,
+            (string)($row['status'] ?? '') === 'pending_review' ? 'pending_review' : null,
+        ])),
+    ];
+}
+
+/**
+ * Never fabricated social proof: seeded posts show 'Field Guide' instead of a
+ * time (spec §0.6). Alerts/market cards show 'Alert'/'Prices'.
+ */
+function vayuma_cm_display_time(string $type, string $createdAt): string
+{
+    if ($type === 'vc_guide') {
+        return 'Field Guide';
+    }
+    if ($type === 'vc_alert') {
+        return 'Alert';
+    }
+    if ($type === 'vc_market') {
+        return 'Prices';
+    }
+    $ts = strtotime($createdAt) ?: 0;
+    $d = time() - $ts;
+    if ($d < 60) {
+        return 'just now';
+    }
+    if ($d < 3600) {
+        return (int)floor($d / 60) . 'm';
+    }
+    if ($d < 86400) {
+        return (int)floor($d / 3600) . 'h';
+    }
+    if ($d < 172800) {
+        return '1d';
+    }
+    if ($d < 172800 * 2) {
+        return '2d';
+    }
+    return gmdate('j M', $ts);
+}
+
+/** Hydrate circle lookup maps (1 query, cached per request). */
+function vayuma_cm_circle_maps(mysqli $conn): array
+{
+    static $maps = null;
+    if ($maps !== null) {
+        return $maps;
+    }
+    $names = [];
+    $accents = [];
+    $res = $conn->query('SELECT slug, name, accent FROM community_circles');
+    while ($res && ($r = $res->fetch_assoc())) {
+        $names[(string)$r['slug']] = (string)$r['name'];
+        $accents[(string)$r['slug']] = (string)$r['accent'];
+    }
+    $maps = [$names, $accents];
+    return $maps;
+}
+
+/* ------------------------------------------------------- comment object */
+
+/** Spec §8.2 comment shape (depth<=6 enforced on write). */
+function vayuma_cm_comment_object(array $row): array
+{
+    return [
+        'id' => (int)($row['id'] ?? 0),
+        'author' => [
+            'id' => (int)($row['author_id'] ?? 0),
+            'handle' => (string)($row['author_handle'] ?? ''),
+            'display_name' => (string)($row['author_display'] ?? ($row['author_handle'] ?? '')),
+            'is_official' => ((int)($row['is_official'] ?? 0)) === 1,
+        ],
+        'body' => (string)($row['body'] ?? ''),
+        'score' => (int)($row['score'] ?? 0),
+        'my_vote' => (int)($row['my_vote'] ?? 0),
+        'depth' => (int)($row['depth'] ?? 0),
+        'reply_count' => (int)($row['reply_count'] ?? 0),
+        'status' => (string)($row['status'] ?? 'published'),
+        'post_title' => $row['post_title'] ?? null,
+        'created_at' => (string)($row['created_at'] ?? ''),
+        'display_time' => vayuma_cm_display_time('farmer_live', (string)($row['created_at'] ?? '')),
+    ];
+}
+
+/* ---------------------------------------------------------------- helpers */
+
+function vayuma_cm_body_json(): array
+{
+    $raw = file_get_contents('php://input') ?: '';
+    $j = json_decode($raw, true);
+    return is_array($j) ? $j : [];
+}
+
+function vayuma_cm_str(array $in, string $key, int $maxLen): string
+{
+    $v = (string)($in[$key] ?? '');
+    $v = trim(str_replace("\0", '', $v));
+    return mb_strlen($v) > $maxLen ? mb_substr($v, 0, $maxLen) : $v;
+}
+
+/** No links/phones for accounts younger than 3 days (spec §4.9/§10.4). */
+function vayuma_cm_link_guard(mysqli $conn, int $profileId, string $text): ?string
+{
+    $stmt = $conn->prepare('SELECT created_at FROM community_profiles WHERE id = ? LIMIT 1');
+    $stmt->bind_param('i', $profileId);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $row = $res ? $res->fetch_assoc() : null;
+    $stmt->close();
+    $created = strtotime((string)($row['created_at'] ?? 'now')) ?: time();
+    if ((time() - $created) < 3 * 86400) {
+        if (preg_match('/https?:\/\/|www\.|\b\d{9,}\b/i', $text)) {
+            return 'For safety, links and phone numbers unlock after 3 days.';
+        }
+    }
+    return null;
+}
