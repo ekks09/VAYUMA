@@ -141,7 +141,9 @@ body.va-sidebar-open .vayuma-ai-fab { z-index: 999; }
   body:has(dialog[open]) .vayuma-ai-fab { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(10px) scale(.92); }
 }
 body:has(.va-install-backdrop) .va-install-backdrop { z-index: 10001; }
-body.vy-chat-open { overflow: hidden; }
+/* 2026-12-12 T23: !important + html prefix so the dock-page body rule
+   (overflow-y: auto !important) can never scroll the page behind the drawer. */
+html body.vy-chat-open { overflow: hidden !important; }
 
 .vy-chat-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; justify-content: flex-end; align-items: stretch; }
 .vy-chat-backdrop { position: absolute; inset: 0; background: rgba(3, 7, 5, 0.62); animation: vyFade 180ms ease-out; }
@@ -201,6 +203,11 @@ a.vy-chat-icon-btn, a.vy-chat-icon-btn:visited { color: var(--chat-text); }
 .vy-chat-shell--drawer .vy-chat-model-short { display: inline; }
 
 /* ---------- Conversation stream ---------- */
+/* 2026-12-12 T23 root-cause guard: ID selectors (1,0,0) outrank every
+   class-based rule in the app, so the scroll contract is immune to global
+   wrapper stylesheets (brand-system's :is(main, ...) rule used to force
+   overflow: visible !important onto this bare <main> and kill scrolling). */
+#vy-chat-stream { min-height: 0; overflow-y: auto; overflow-x: hidden; }
 /* Scroll contract (2026-12-12): compound selectors + !important on the two
    declarations that let a flex child scroll, so no later stylesheet — on any
    page or mount — can silently break scrolling again. */

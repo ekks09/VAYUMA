@@ -45,7 +45,23 @@ function vayuma_recovery_config(): ?array {
     $senderName = trim((string)(vayuma_env('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
     $templateRaw = vayuma_env('BREVO_RESET_TEMPLATE_ID');
     $templateId = ($templateRaw === false || trim((string)$templateRaw) === '') ? '2' : trim((string)$templateRaw);
-    $url = rtrim(trim((string)(vayuma_env('VAYUMA_PUBLIC_URL') ?: vayuma_env('RENDER_EXTERNAL_URL'))), '/');
+    // 2026-12-12 T23: a non-empty but invalid VAYUMA_PUBLIC_URL (e.g. pasted
+    // markdown "[https://x](https://x)") used to shadow the valid
+    // RENDER_EXTERNAL_URL via `?:` and killed every mail link. First VALID
+    // https URL wins; set-but-invalid with no valid fallback still fails closed.
+    $url = '';
+    foreach (array(vayuma_env('VAYUMA_PUBLIC_URL'), vayuma_env('RENDER_EXTERNAL_URL')) as $urlCandidate) {
+        $urlCandidate = rtrim(trim((string)$urlCandidate), '/');
+        if ($urlCandidate === '') continue;
+        $urlParsed = parse_url($urlCandidate);
+        if (is_array($urlParsed) && filter_var($urlCandidate, FILTER_VALIDATE_URL)
+            && strtolower($urlParsed['scheme'] ?? '') === 'https' && !empty($urlParsed['host'])) {
+            $url = $urlCandidate;
+            break;
+        }
+        if ($url === '') $url = $urlCandidate;
+    }
+
     $parsed = parse_url($url);
     if (strlen($key) < 10 || preg_match('/[\r\n]/', $key) || ($sender !== '' && (!filter_var($sender, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $sender))) || strlen($senderName) > 100 || preg_match('/[\r\n]/', $senderName) || !preg_match('/^[1-9][0-9]{0,8}$/D', $templateId)) return null;
     if (!is_array($parsed) || !filter_var($url, FILTER_VALIDATE_URL) || strtolower($parsed['scheme'] ?? '') !== 'https' || empty($parsed['host']) || isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['query']) || isset($parsed['fragment']) || (isset($parsed['port']) && $parsed['port'] !== 443) || !empty($parsed['path'])) return null;

@@ -237,6 +237,9 @@ $vayumaDashStrings = [
   'fd_account_unverified' => 'Account not approved',
   'fd_farm_location_verified' => 'Farm setup complete',
   'fd_farm_location_pending' => 'Setup pending',
+  // 2026-12-12 T23: a captured GPS pin must read as progress, not flat
+  // 'pending' — the badge tells the member exactly what still verifies it.
+  'fd_farm_location_gps_pinned' => 'GPS pinned — add ward to verify',
   'fd_overview_kicker' => 'Farm overview',
   'fd_weather_title' => 'Farm weather',
   'fd_weather_now' => 'Now',
@@ -811,6 +814,7 @@ $vayumaDashStrings = [
   'fd_account_unverified' => 'Akaunti haijaidhinishwa',
   'fd_farm_location_verified' => 'Usanidi wa shamba umekamilika',
   'fd_farm_location_pending' => 'Usanidi unasubiri',
+  'fd_farm_location_gps_pinned' => 'GPS imepindishwa — ongeza wadi kuthibitisha',
   'fd_overview_kicker' => 'Muhtasari wa shamba',
   'fd_weather_title' => 'Hali ya hewa ya shamba',
   'fd_weather_now' => 'Sasa',

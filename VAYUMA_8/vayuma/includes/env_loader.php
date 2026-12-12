@@ -90,6 +90,12 @@ if (!function_exists('vayuma_env')) {
         for ($i = 0; $i < 2 && strlen($v) >= 2 && ($v[0] === '"' || $v[0] === "'") && substr($v, -1) === $v[0]; $i++) {
             $v = trim(substr($v, 1, -1));
         }
+        // 2026-12-12 T23: markdown-link pastes ("[https://x](https://x)") from
+        // dashboard copy/paste rendered as literal values and broke every URL
+        // gate (recovery + OTP email links). Unwrap to the target URL.
+        if (preg_match('/^\[[^\]]*\]\(([^)]+)\)$/', $v, $m)) {
+            $v = trim($m[1]);
+        }
         return $v;
     }
 

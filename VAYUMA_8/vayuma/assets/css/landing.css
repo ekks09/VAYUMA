@@ -49,8 +49,11 @@
 .ld-hero p { font-size: clamp(15px, 1.5vw, 18px); line-height: 1.65; color: #69786E; margin: 0 0 26px; max-width: 54ch; }
 .ld-hero-ctas { display: flex; gap: 14px; flex-wrap: wrap; }
 .ld-btn--lg { padding: 15px 28px; font-size: 16px; border-radius: 14px; }
-.ld-hero-media { position: relative; }
-.ld-hero-media img { width: 100%; height: clamp(280px, 34vw, 460px); object-fit: cover; border-radius: 22px; display: block; box-shadow: 0 24px 60px rgba(23, 61, 42, .16); }
+/* 2026-12-12 T23 (user: first image not centered on mobile): the media box
+   is a centered flex box and the image keeps a centered crop at every width. */
+.ld-hero-media { position: relative; display: flex; justify-content: center; }
+.ld-hero-media picture { display: block; width: 100%; }
+.ld-hero-media img { width: 100%; max-width: 100%; margin: 0 auto; height: clamp(280px, 34vw, 460px); object-fit: cover; object-position: center; border-radius: 22px; display: block; box-shadow: 0 24px 60px rgba(23, 61, 42, .16); }
 .ld-hero-caption { position: absolute; left: 18px; bottom: 18px; background: rgba(15, 81, 50, .85); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 700; backdrop-filter: blur(4px); }
 @media (max-width: 900px) {
     .ld-hero-inner { grid-template-columns: 1fr; gap: 22px; padding: 24px 0 28px; }

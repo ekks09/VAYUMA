@@ -652,7 +652,11 @@ html body .vy-staff-entry:hover, html body .vy-staff-entry:focus-visible { backg
      resizing must not turn the content wrapper into a clipped inner window. */
   html:has(.m-nav),
   html:has(.m-nav) body { min-height: 100%; height: auto !important; overflow-y: auto !important; }
-  html body:has(.m-nav) :is(main, .va-page-main, .va-main--content, .ch-page, main.container) {
+  /* 2026-12-12 T23: :not(.vy-chat-stream) — the chat stream is a <main> inside
+   the shell; this wrapper rule outranked .vy-chat-shell .vy-chat-stream and
+   forced overflow: visible !important on it, so the stream could NEVER
+   scroll on dock pages (every app screen on phones). */
+html body:has(.m-nav) :is(main, .va-page-main, .va-main--content, .ch-page, main.container):not(.vy-chat-stream) {
     height: auto !important; min-height: 0; max-height: none !important; overflow: visible !important;
     scroll-margin-block-end: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   }

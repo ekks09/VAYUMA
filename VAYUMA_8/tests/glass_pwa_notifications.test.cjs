@@ -148,6 +148,6 @@ test('asset versions bumped; service worker cache rotates', () => {
   assert.ok(dash.includes('assets/css/farmer-dashboard.css?v=19'));
   assert.ok(dash.includes('assets/js/quick-drawers.js?v=3'));
   assert.ok(read('includes/pwa.php').includes('frontend/css/pwa-install.css?v=install-6'));
-  assert.ok(read('includes/pwa.php').includes('frontend/js/pwa.js?v=install-8'));
+  assert.ok(read('includes/pwa.php').includes('frontend/js/pwa.js?v=install-9')); // 2026-12-12 T23: install entries for v2 shell menus
   assert.match(read('sw.js'), /const CACHE = 'vayuma-public-v52'/);
 });

@@ -43,7 +43,23 @@ function vayuma_otp_config(): ?array
     $senderName = trim((string)(vayuma_env('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
     $templateRaw = vayuma_env('BREVO_OTP_TEMPLATE_ID');
     $templateId = ($templateRaw === false || trim((string)$templateRaw) === '') ? null : trim((string)$templateRaw);
-    $url = rtrim(trim((string)(vayuma_env('VAYUMA_PUBLIC_URL') ?: vayuma_env('RENDER_EXTERNAL_URL'))), '/');
+    // 2026-12-12 T23: a non-empty but invalid VAYUMA_PUBLIC_URL (e.g. pasted
+    // markdown "[https://x](https://x)") used to shadow the valid
+    // RENDER_EXTERNAL_URL via `?:` and killed every mail link. First VALID
+    // https URL wins; set-but-invalid with no valid fallback still fails closed.
+    $url = '';
+    foreach (array(vayuma_env('VAYUMA_PUBLIC_URL'), vayuma_env('RENDER_EXTERNAL_URL')) as $urlCandidate) {
+        $urlCandidate = rtrim(trim((string)$urlCandidate), '/');
+        if ($urlCandidate === '') continue;
+        $urlParsed = parse_url($urlCandidate);
+        if (is_array($urlParsed) && filter_var($urlCandidate, FILTER_VALIDATE_URL)
+            && strtolower($urlParsed['scheme'] ?? '') === 'https' && !empty($urlParsed['host'])) {
+            $url = $urlCandidate;
+            break;
+        }
+        if ($url === '') $url = $urlCandidate;
+    }
+
     $ttl = (int)(vayuma_env('VAYUMA_OTP_TTL_MINUTES') ?: VAYUMA_OTP_TTL_MINUTES_DEFAULT);
     if ($ttl < 2 || $ttl > 1440) $ttl = VAYUMA_OTP_TTL_MINUTES_DEFAULT;
     $parsed = parse_url($url);

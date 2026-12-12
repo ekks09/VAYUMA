@@ -202,9 +202,9 @@
     </button>
     <button type="button" class="vy-chat-icon-btn vy-chat-new" data-aria="newChat">${svg('compose', 19)}</button>
   </header>
-  <main id="vy-chat-stream" class="vy-chat-stream" role="log" aria-live="polite" aria-relevant="additions">
+  <section id="vy-chat-stream" class="vy-chat-stream" role="log" aria-live="polite" aria-relevant="additions">
     <div id="vy-chat-stream-inner" class="vy-chat-stream-inner"><div id="vy-scroll-anchor" aria-hidden="true"></div></div>
-  </main>
+  </section>
   <button type="button" id="vy-jump-bottom" class="vy-jump-bottom" hidden>${svg('arrowDown', 15)}<span data-text="jump"></span></button>
   <footer class="vy-composer-dock">
     <p class="vy-composer-status" role="status" aria-live="polite"></p>
