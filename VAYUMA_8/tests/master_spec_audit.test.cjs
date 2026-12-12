@@ -70,7 +70,7 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   const php = read('includes/pwa.php');
   // Cache-bust literals track the install-CTA fix shipped 2026-12-10 (vy-workspace-bar
   // entry + installed confirmation toast); bump pwa.js/pwa-install.css/sw together.
-  assert.ok(php.includes('pwa.js?v=install-8'), 'pwa.js bumped');
+  assert.ok(php.includes('pwa.js?v=install-9'), 'pwa.js bumped'); // 2026-12-12 T23
   assert.ok(php.includes('pwa-install.css?v=install-6'), 'install css bumped');
   assert.ok(read('frontend/css/pwa-install.css').includes('.va-update-toast'), 'toast styles');
 });

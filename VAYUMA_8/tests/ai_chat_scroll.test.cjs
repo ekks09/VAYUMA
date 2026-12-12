@@ -112,3 +112,42 @@ test('T21 r2: answer pinning + scroll hardening + launcher wiring', () => {
   const header = read('includes/header_user_menu.php');
   assert.ok(!header.includes('vy-ai-entry'), 'no AI button in the header (launcher-only entry)');
 });
+
+test('T23: stream scroll root cause sealed (global main-wrapper rule + tag)', () => {
+  const brand = read('frontend/css/brand-system.css');
+  // The dock-page content wrapper rule must exclude the chat stream: it is a
+  // class-list :is(main, ...) rule and used to force overflow: visible !important
+  // onto the stream, killing scrolling on every phone screen.
+  assert.ok(/:is\(main[^)]*\):not\(\.vy-chat-stream\)/.test(brand), 'wrapper rule excludes the chat stream');
+  const js = read('frontend/js/ai-chat.js');
+  assert.ok(js.includes('<section id="vy-chat-stream"'), 'stream is a section, never a bare main');
+  assert.ok(!js.includes('<main id="vy-chat-stream"'), 'no bare main stream');
+  const css = read('frontend/css/ai-chat.css');
+  assert.ok(/#vy-chat-stream \{[^}]*overflow-y:\s*auto/.test(css), 'ID-level scroll contract');
+  assert.ok(/html body\.vy-chat-open \{[^}]*overflow:\s*hidden\s*!important/.test(css), 'body lock beats dock-page body rule');
+});
+
+test('T23: env URL fallback + markdown unwrap (recovery/email killer)', () => {
+  const loader = read('includes/env_loader.php');
+  assert.ok(loader.includes('preg_match'), 'markdown-link values are unwrapped at the loader');
+  for (const f of ['includes/password_recovery.php', 'includes/otp.php']) {
+    const s = read(f);
+    assert.ok(s.includes('RENDER_EXTERNAL_URL'), f + ' keeps the fallback');
+    assert.ok(!/VAYUMA_PUBLIC_URL'\) \?: vayuma_env\('RENDER_EXTERNAL_URL/.test(s),
+      f + ' no longer lets a broken VAYUMA_PUBLIC_URL shadow the fallback');
+    assert.ok(s.includes('FILTER_VALIDATE_URL'), f + ' validates each URL candidate');
+  }
+});
+
+test('T23: install entries reach v2-shell menus; login scrolls to inputs; location feedback', () => {
+  const pwa = read('frontend/js/pwa.js');
+  assert.ok(pwa.includes('details.vy-user-menu'), 'install entry into the farmer account menu');
+  assert.ok(pwa.includes('moreSheetTarget'), 'install entry into the dock More sheet');
+  const login = read('login.php');
+  assert.ok(login.includes('scrollToInputs'), 'sign-in scrolls onto the identifier input');
+  assert.ok(login.includes("addEventListener('load', scrollToInputs"), 're-checks after full load');
+  const dash = read('farmer_dashboard.php');
+  assert.ok(dash.includes('fd_farm_location_gps_pinned'), 'GPS-pinned tier on the farm badge');
+  const lang = read('includes/lang_dashboard.php');
+  assert.ok(lang.includes('fd_farm_location_gps_pinned'), 'gps_pinned strings present');
+});

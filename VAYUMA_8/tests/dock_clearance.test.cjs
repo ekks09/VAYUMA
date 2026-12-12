@@ -94,10 +94,10 @@ test('floating shield FAB parks clear of the dock top edge (no collision)', () =
 test('asset versions and SW cache bumped so phones fetch the fix', () => {
   assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v52'"), 'sw v52');
   const pwa = read('includes/pwa.php');
-  assert.ok(pwa.includes('brand-system.css?v=13'), 'brand v13' /* 2026-12-12 staff-portal autofill/focus fix (user spec) */);
+  assert.ok(pwa.includes('brand-system.css?v=14'), 'brand v14' /* 2026-12-12 staff-portal autofill/focus fix (user spec) */);
   assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');
   // 2026-12-12 scroll-fix cache bust (user order: the fix must reach every phone)
-  assert.ok(pwa.includes('ai-chat.css?v=21'), 'ai-chat v21' /* 2026-12-12 T21 r2: scroll fix + launcher restore cache-bust */);
+  assert.ok(pwa.includes('ai-chat.css?v=22'), 'ai-chat v22' /* 2026-12-12 T23: stream <section> + wrapper-rule root-cause fix */);
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=19'), 'farmer css v15');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard-redesign.css?v=11'), 'overview css v11 (T21 r2)');
   assert.ok(read('includes/components/floating_nav.php').includes('icons.svg?v=20261203'), 'sprite v20261203');

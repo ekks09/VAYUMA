@@ -63,7 +63,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
 <link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
 <link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-6">
-<script src="frontend/js/pwa.js?v=install-8" defer></script>
+<script src="frontend/js/pwa.js?v=install-9" defer></script>
 <script src="frontend/js/shell-feedback.js?v=1" defer></script>
 <script src="frontend/js/offline-queue.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
@@ -72,7 +72,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
 <script src="frontend/js/dashboard-sidebar-icons.js?v=3" defer></script>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=13">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
 <link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
 <link rel="stylesheet" href="assets/css/components-steps.css?v=phase-1">
 <link rel="stylesheet" href="assets/css/components-crops.css?v=phase-1">
@@ -94,6 +94,6 @@ if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) &&
 ?>
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 <meta name="vayuma-ui-lang" content="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="frontend/css/ai-chat.css?v=21">
-<script src="frontend/js/ai-chat.js?v=21" defer></script>
+<link rel="stylesheet" href="frontend/css/ai-chat.css?v=22">
+<script src="frontend/js/ai-chat.js?v=22" defer></script>
 <?php endif; ?>

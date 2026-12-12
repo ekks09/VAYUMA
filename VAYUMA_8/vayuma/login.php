@@ -217,10 +217,19 @@ document.addEventListener('DOMContentLoaded', function () {
     if (card) {
         // Never centre-scroll: it clips the welcome header on short screens.
         // Only scroll when the card starts below the fold.
-        var top = card.getBoundingClientRect().top;
-        if (top > window.innerHeight * 0.85) {
-            window.scrollTo({ top: Math.max(0, window.scrollY + top - 12), behavior: 'auto' });
-        }
+        // 2026-12-12 T23 (user: inputs were below the fold with no auto-scroll):
+        // trigger whenever the identifier input sits below 55% of the fold (the
+        // old 85% card threshold missed the common case), and re-check after
+        // full load so late layout shifts cannot strand the form off-screen.
+        var scrollToInputs = function () {
+            var target = document.getElementById('loginIdentifier') || card;
+            var top = target.getBoundingClientRect().top;
+            if (top > window.innerHeight * 0.55) {
+                window.scrollTo({ top: Math.max(0, window.scrollY + top - 12), behavior: 'auto' });
+            }
+        };
+        scrollToInputs();
+        window.addEventListener('load', scrollToInputs, { once: true });
     }
     if (id && !id.value) {
         try { id.focus({ preventScroll: true }); } catch (e) { id.focus(); }

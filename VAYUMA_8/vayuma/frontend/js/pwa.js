@@ -103,7 +103,13 @@
   function addEntry() {
     const sidebar = document.querySelector('aside.va-sidebar, aside.va-dash-sidebar');
     const sidebarTarget = sidebar && (sidebar.querySelector('.va-sidebar--bottom') || sidebar);
-    const accountTarget = document.querySelector('.vy-user-menu__popover');
+    // 2026-12-12 T23: the v2 farmer shell has NO .vy-user-menu__popover — its
+    // account menu is details.vy-user-menu (and mobile keeps nav in the dock's
+    // More sheet). Match both so "Install" is reachable on phones, where the
+    // sidebar is off-canvas.
+    const accountTarget = document.querySelector('.vy-user-menu__popover')
+      || document.querySelector('details.vy-user-menu');
+    const moreSheetTarget = document.querySelector('details.m-sheet .m-sheet__panel, details.m-sheet');
     const topbarTarget = document.querySelector('.va-topbar--user')
       || document.querySelector('.va-topbar--actions')
       || document.querySelector('header.va-topbar')
@@ -114,11 +120,11 @@
       || document.querySelector('header.vy-workspace-bar');
     // Keep a visible topbar action in addition to the convenient sidebar and
     // account-menu entries. Dismissing the reminder must never hide install.
-    const targets = [sidebarTarget, accountTarget, topbarTarget].filter(Boolean);
+    const targets = [sidebarTarget, accountTarget, moreSheetTarget, topbarTarget].filter(Boolean);
     targets.forEach(target => {
       if (target.querySelector('.va-install-entry')) return;
       const entry = document.createElement('button'); entry.type = 'button';
-      entry.className = 'va-install-entry' + (target === accountTarget ? ' va-install-entry--account' : (target === sidebarTarget ? '' : ' va-install-entry--top'));
+      entry.className = 'va-install-entry' + ((target === accountTarget || target === moreSheetTarget) ? ' va-install-entry--account' : (target === sidebarTarget ? '' : ' va-install-entry--top'));
       entry.setAttribute('aria-label', text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX'));
       entry.title = text('Install VAYUMA TRIX', 'Sakinisha VAYUMA TRIX');
       const icon = document.createElement('span'); icon.className = 'va-install-entry__icon'; icon.setAttribute('aria-hidden', 'true');
