@@ -64,7 +64,7 @@ if ($lst) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title><?= $h($shopName) ?> | <?= $h($tr('Soko', 'Soko')) ?> · VAYUMA</title>
 <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
-<link rel="stylesheet" href="assets/css/storefront.css?v=1">
+<link rel="stylesheet" href="assets/css/storefront.css?v=4">
 </head>
 <body class="mkt-page">
 <header class="mkt-topbar">

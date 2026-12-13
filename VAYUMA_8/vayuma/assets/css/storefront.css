@@ -587,3 +587,66 @@
 @media (min-width: 480px) {
   .vayuma-store .mkt-cats { grid-template-columns: repeat(8, 1fr); }
 }
+
+/* 2026-12-13 online-store build (user order: Kilimall/Jumia store): cart badge,
+   product buy row, and the My Cart + checkout page — all scoped under
+   .vayuma-store. .vayuma-store--light resets the dark canvas when the store
+   components sit on light surfaces (product detail page). */
+.vayuma-store--light { background: transparent; color: inherit; min-height: 0; padding-bottom: 0; }
+.vayuma-store .mkt-store-head__cart {
+  position: relative; flex: 0 0 36px; width: 36px; height: 36px; display: inline-flex;
+  align-items: center; justify-content: center; background: #16211C; color: #E8F3EE;
+  border: 1px solid #24352C; border-radius: 12px; text-decoration: none;
+}
+.vayuma-store .mkt-cart-badge {
+  position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px;
+  background: #10B981; color: #04120C; font: 700 10px/17px var(--font-sans);
+  border-radius: 9999px; text-align: center;
+}
+.vayuma-store .mkt-buyrow {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 12px 0;
+}
+.vayuma-store--light .mkt-buyrow { margin: 12px 0; }
+.vayuma-store .mkt-buyrow__qty { display: flex; flex-direction: column; gap: 4px; }
+.vayuma-store .mkt-buyrow__qty > span { font: 600 12px/16px var(--font-sans); color: var(--text-secondary); }
+.vayuma-store--light .mkt-buyrow__qty > span { color: #6B7F76; }
+.vayuma-store .mkt-buyrow__qtyin {
+  width: 96px; height: 38px; border-radius: 10px; border: 1px solid #24352C;
+  background: #16211C; color: #E8F3EE; padding: 0 10px; font-size: 14px;
+}
+.vayuma-store--light .mkt-buyrow__qtyin { background: #FFFFFF; color: #0B1210; border-color: #D6DEDA; }
+.vayuma-store .mkt-buyrow__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.vayuma-store .mkt-buyrow__cart { background: #FFFFFF; color: #065F46; border: 1.5px solid #10B981; }
+.vayuma-store--light .mkt-buyrow__cart { background: #FFFFFF; color: #065F46; }
+.vayuma-store .mkt-buyrow .mkt-card-order { height: 38px; padding: 0 16px; width: auto; }
+.vayuma-store .mkt-cart-title { flex: 1; min-width: 0; font: 700 16px/22px var(--font-sans); color: #E8F3EE; margin: 0; }
+.vayuma-store .mkt-cart-rows { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.vayuma-store .mkt-cart-row {
+  display: flex; gap: 10px; background: #FFFFFF; color: #0B1210; border: 1px solid #E6EDE9;
+  border-radius: 14px; padding: 10px;
+}
+.vayuma-store .mkt-cart-row img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: 0 0 64px; }
+.vayuma-store .mkt-cart-row__ph { width: 64px; height: 64px; border-radius: 10px; background: #E6EDE9; flex: 0 0 64px; }
+.vayuma-store .mkt-cart-row__body { flex: 1; min-width: 0; }
+.vayuma-store .mkt-cart-row__name { font: 600 13px/18px var(--font-sans); color: #0B1210; text-decoration: none; }
+.vayuma-store .mkt-cart-row__meta { font: 400 12px/16px var(--font-sans); color: #6B7F76; margin-top: 2px; }
+.vayuma-store .mkt-cart-row__qty { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.vayuma-store .mkt-cart-row__qty .mkt-mini-btn { min-height: 28px; }
+.vayuma-store .mkt-cart-row__qtyin {
+  width: 68px; height: 30px; border-radius: 8px; border: 1px solid #D6DEDA;
+  padding: 0 6px; font-size: 13px; text-align: center; color: #0B1210;
+}
+.vayuma-store .mkt-cart-checkout, .vayuma-store .mkt-cart-success { margin: 0 12px 16px; background: #FFFFFF; color: #0B1210; border-radius: 14px; padding: 14px; }
+.vayuma-store .mkt-cart-h2 { font: 700 15px/20px var(--font-sans); margin: 0 0 10px; }
+.vayuma-store .mkt-cart-total-row { display: flex; justify-content: space-between; align-items: center; font: 600 14px/20px var(--font-sans); margin-bottom: 10px; }
+.vayuma-store .mkt-cart-total-row strong { font-size: 18px; color: #065F46; }
+.vayuma-store .mkt-cart-fset { border: 0; padding: 0; margin: 0 0 10px; }
+.vayuma-store .mkt-cart-fset legend { font: 600 12px/16px var(--font-sans); color: #6B7F76; margin-bottom: 6px; }
+.vayuma-store .mkt-cart-radio { display: flex; align-items: center; gap: 8px; font: 500 13px/18px var(--font-sans); margin: 6px 0; }
+.vayuma-store .mkt-cart-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font: 600 12px/16px var(--font-sans); color: #6B7F76; }
+.vayuma-store .mkt-cart-field input { height: 40px; border-radius: 10px; border: 1px solid #D6DEDA; padding: 0 10px; font-size: 13px; color: #0B1210; }
+.vayuma-store .mkt-cart-pay { font: 400 12px/17px var(--font-sans); color: #6B7F76; margin: 8px 0 12px; }
+.vayuma-store .mkt-cart-codero { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #E6EDE9; font: 500 13px/18px var(--font-sans); }
+.vayuma-store .mkt-cart-codero strong { color: #065F46; }
+.vayuma-store .mkt-cart-signin { font: 500 13px/18px var(--font-sans); color: #6B7F76; margin-top: 8px; }
+.vayuma-store .mkt-cart-signin a { color: #065F46; font-weight: 700; }

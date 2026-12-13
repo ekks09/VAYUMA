@@ -106,7 +106,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 ?>
 
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="assets/css/storefront.css?v=1">
+<link rel="stylesheet" href="assets/css/storefront.css?v=4">
 <main class="va-page-main" id="va-main-content">
   <div class="va-container">
     <?php $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; ?>
@@ -199,6 +199,22 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
             <div class="va-font-semibold va-text-sm"><?= h($produce['harvest_date']) ?></div>
           </div>
         </div>
+
+        <!-- 2026-12-13 online-store build: quantity + Add to Cart / Buy Now (Kilimall-style) -->
+        <?php if (($produce['status'] ?? '') === 'available' && (int)($produce['farmer_id'] ?? 0) !== $currentUserId): ?>
+        <div class="vayuma-store vayuma-store--light">
+          <div class="mkt-buyrow">
+            <label class="mkt-buyrow__qty" for="pdQty">
+              <span>Quantity (<?= h($produce['unit']) ?>)</span>
+              <input id="pdQty" class="mkt-buyrow__qtyin tnum" type="number" min="0.01" max="<?= h($produce['quantity']) ?>" step="0.01" value="1" inputmode="decimal">
+            </label>
+            <div class="mkt-buyrow__actions">
+              <button type="button" class="mkt-card-order mkt-buyrow__cart" data-cart-add="<?= (int)$produce_id ?>" data-cart-qty="pdQty">Add to Cart</button>
+              <button type="button" class="mkt-card-order" data-cart-add="<?= (int)$produce_id ?>" data-cart-qty="pdQty" data-cart-buy="1">Buy Now</button>
+            </div>
+          </div>
+        </div>
+        <?php endif; ?>
 
         <div class="va-divider va-mb-4"></div>
 
@@ -382,6 +398,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
     </div>
   </div>
 </div>
+<script src="assets/js/store-cart.js" defer></script>
 <script src="assets/js/market-orders.js" defer></script>
 
 <!-- Related Produce -->

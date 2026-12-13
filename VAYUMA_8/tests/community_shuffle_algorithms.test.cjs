@@ -51,7 +51,8 @@ test('every surface derives its own screen deck key', () => {
   // 2026-12-13 second pass (feed resilience + refresh + pill alignment) = v=community-5.
     // PIN OVERRIDE (2026-12-13 composer strip-down + feed fixes): the client
   // bundle changed, so the cache pin moves to community-6.
-  assert.ok(read('community.php').includes('community.js?v=community-6'), 'cache-busted client');
+  // 2026-12-13: avatar-first X/Reddit feed bundle changed, pin moves to community-7.
+  assert.ok(read('community.php').includes('community.js?v=community-7'), 'cache-busted client');
 });
 
 test('seed loader accepts gz payloads and validates without a database', () => {

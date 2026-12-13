@@ -118,7 +118,8 @@ test('community page: all roles may read; writes CSRF-gated on the feed (2026-12
   // offline retry, ghost button styling, feed resilience + pill alignment)
   // ship as v=community-4 then v=community-5.
     // PIN OVERRIDE (2026-12-13 composer/inline-comments styles shipped):
-  assert.ok(page.includes('assets/css/community.css?v=community-6'), 'css versioned');
+  // 2026-12-13: avatar-first feed CSS changed, pin moves to community-7.
+  assert.ok(page.includes('assets/css/community.css?v=community-7'), 'css versioned');
   assert.doesNotMatch(page, /vayuma_vc_setup_complete|name="visibility"|name="mrole"/, 'legacy gates and filters removed');
 });
 
