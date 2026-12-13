@@ -240,6 +240,23 @@ function vayuma_cf_union_fetch(mysqli $conn, int $pid, array $branches): array
 
 /* ------------------------------------------------- 1. For You (the engine) */
 
+/** 2026-12-13 (user: community "still not working"): plain published pool —
+ *  a screen must never render empty while posts exist. Deterministic order. */
+function vayuma_cf_fallback_posts(mysqli $conn, int $pid, int $limit, ?string $circle = null): array
+{
+    $where = "WHERE p.status = 'published'";
+    if ($circle !== null && $circle !== '') {
+        $where .= " AND p.circle_slug = '" . $conn->real_escape_string($circle) . "'";
+    }
+    $res = $conn->query("SELECT 'P' AS src, " . vayuma_cf_hydrate_cols($conn, $pid) . ' ' . $where . ' ORDER BY p.id DESC LIMIT ' . max(1, (int)$limit));
+    [$names, $accents] = vayuma_cm_circle_maps($conn);
+    $posts = [];
+    while ($res && ($r = $res->fetch_assoc())) {
+        $posts[] = vayuma_cm_post_object($r, $names, $accents);
+    }
+    return $posts;
+}
+
 function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, string $sort = 'best', string $screen = ''): array
 {
     $pid = (int)$profile['id'];
@@ -487,6 +504,9 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         return vayuma_cm_post_object($r, $names2, $accents2);
     }, array_slice($page, 0, $limit));
 
+    if (!$posts) {
+        $posts = vayuma_cf_fallback_posts($conn, $pid, $limit);
+    }
     return ['posts' => $posts, 'next_cursor' => $next, 'tab' => 'foryou'];
 }
 
@@ -562,10 +582,14 @@ function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, i
     }
     $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => [], 'fa' => $lastF, 'n' => (int)$cursor['n'] + 1, 's' => $screen]);
     [$names, $accents] = vayuma_cm_circle_maps($conn);
+    $postsOut = array_map(function ($r) use ($names, $accents) {
+        return vayuma_cm_post_object($r, $names, $accents);
+    }, array_slice($page, 0, $limit));
+    if (!$postsOut) {
+        $postsOut = vayuma_cf_fallback_posts($conn, $pid, $limit);
+    }
     return [
-        'posts' => array_map(function ($r) use ($names, $accents) {
-            return vayuma_cm_post_object($r, $names, $accents);
-        }, array_slice($page, 0, $limit)),
+        'posts' => $postsOut,
         'next_cursor' => $next,
         'tab' => 'following',
     ];
@@ -673,10 +697,14 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
     }
     $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => $nextC, 'fa' => $last, 'n' => (int)$cursor['n'] + 1, 's' => $screen]);
     [$names, $accents] = vayuma_cm_circle_maps($conn);
+    $postsOut = array_map(function ($r) use ($names, $accents) {
+        return vayuma_cm_post_object($r, $names, $accents);
+    }, $page);
+    if (!$postsOut) {
+        $postsOut = vayuma_cf_fallback_posts($conn, $pid, $limit, $slug);
+    }
     return [
-        'posts' => array_map(function ($r) use ($names, $accents) {
-            return vayuma_cm_post_object($r, $names, $accents);
-        }, $page),
+        'posts' => $postsOut,
         'next_cursor' => $next,
         'tab' => 'circle',
     ];

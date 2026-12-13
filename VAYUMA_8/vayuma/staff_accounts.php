@@ -64,6 +64,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $searchQuery = mb_substr(trim(is_string($_POST['q'] ?? null) ? $_POST['q'] : ''), 0, 120);
         $pageText = is_string($_POST['page'] ?? null) ? $_POST['page'] : '1';
         $searchPage = ctype_digit($pageText) ? max(1, min((int)$pageText, 100000)) : 1;
+    } elseif (in_array($action, ['ac_listing_state', 'ac_post_moderate', 'ac_community_import', 'ac_feed_probe'], true)) {
+        /* 2026-12-13 (user: "redefine my Admin controlls ... Market control
+           and Community"): inline Admin Portal actions — admin-gated and
+           audited, statuses match the LIVE schema enums. */
+        require_once __DIR__ . '/includes/admin_console.php';
+        if (!vayuma_staff_admin_active($staffId)) {
+            http_response_code(403);
+            $error = $tr('Unlock admin tools first.', 'Fungua zana za msimamizi kwanza.');
+        } else {
+            try {
+                if ($action === 'ac_listing_state') {
+                    $res = vayuma_ac_listing_set_status($conn, $staffId, (int)($_POST['listing_id'] ?? 0), (string)($_POST['listing_status'] ?? ''));
+                    $flash($res['message'], $self);
+                } elseif ($action === 'ac_post_moderate') {
+                    $res = vayuma_ac_moderate_post($conn, $staffId, (int)($_POST['post_id'] ?? 0), (string)($_POST['mod_action'] ?? ''));
+                    $flash($res['message'], $self);
+                } elseif ($action === 'ac_community_import') {
+                    $res = vayuma_ac_import_posts($conn, 700);
+                    $flash('Community posts loaded: ' . $res['have'] . ($res['error'] !== '' ? ' — ' . $res['error'] : ''), $self);
+                } else {
+                    $_SESSION['ac_probe'] = vayuma_ac_feed_probe($conn);
+                    $flash($tr('Feed check complete.', 'Ukaguzi wa mtiririko umekamilika.'), $self);
+                }
+            } catch (Throwable $acActionError) {
+                error_log('VAYUMA admin console action unavailable.');
+                http_response_code(503);
+                $error = $tr('That action is temporarily unavailable.', 'Kitendo hicho hakipatikani kwa sasa.');
+            }
+        }
     } elseif ($action === 'admin_lock') {
         vayuma_staff_admin_clear();
         $flash($tr('Admin tools locked.', 'Zana za msimamizi zimefungwa.'), $self);
@@ -364,6 +393,111 @@ $badges = static function (array $row) use ($tr, $h): string {
 <section class="onboard-card" id="admin-portal" aria-labelledby="admin-portal-title">
   <h2 id="admin-portal-title"><?= $h($tr('Admin Portal', 'Lango la Msimamizi')) ?></h2>
   <p><?= $h($tr('Full administration, unlocked with your passphrase. These open the admin consoles directly.', 'Usimamizi kamili, umefunguliwa kwa nenosiri lako. Hivi hufungua mipangilio ya msimamizi moja kwa moja.')) ?></p>
+  <!-- 2026-12-13 (user: "redefine my Admin controlls ... im really missing
+       out on a lot considering things like Market control and Community"):
+       the portal is a real console — overview, inline market control and
+       community control with live diagnostics, then the deep links. -->
+  <?php
+  require_once __DIR__ . '/includes/admin_console.php';
+  $acStats = ['users' => 0, 'farmers' => 0, 'buyers' => 0, 'listings_active' => 0, 'listings_removed' => 0, 'orders' => 0, 'posts' => 0, 'posts_published' => 0, 'posts_pending' => 0, 'circles' => 0];
+  $acListings = []; $acCommunity = ['total' => 0, 'published' => 0, 'pending' => 0, 'hidden' => 0, 'circles' => 0]; $acPending = [];
+  try {
+      $acStats = vayuma_ac_overview($conn);
+      $acListings = vayuma_ac_listings($conn, 8);
+      $acCommunity = vayuma_ac_community_stats($conn);
+      $acPending = vayuma_ac_pending_posts($conn, 6);
+  } catch (Throwable $acLoadError) {
+      error_log('VAYUMA admin console overview unavailable.');
+  }
+  $acProbe = $_SESSION['ac_probe'] ?? null;
+  unset($_SESSION['ac_probe']);
+  $acE = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+  ?>
+  <div class="vy-acc-stats" aria-label="<?= $h($tr('Platform totals', 'Jumla ya jukwaa')) ?>" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+    <span class="vy-acc-id"><?= (int)$acStats['farmers'] ?> <?= $h($tr('farmers', 'wakulima')) ?></span>
+    <span class="vy-acc-id"><?= (int)$acStats['buyers'] ?> <?= $h($tr('buyers', 'wanunuzi')) ?></span>
+    <span class="vy-acc-id"><?= (int)$acStats['listings_active'] ?> <?= $h($tr('live listings', 'matangazo hai')) ?></span>
+    <span class="vy-acc-id"><?= (int)$acStats['orders'] ?> <?= $h($tr('orders', 'maagizo')) ?></span>
+    <span class="vy-acc-id"><?= (int)$acStats['posts_published'] ?> <?= $h($tr('posts', 'machapisho')) ?></span>
+    <span class="vy-acc-id"><?= (int)$acStats['posts_pending'] ?> <?= $h($tr('pending review', 'yanayosubiri')) ?></span>
+  </div>
+
+  <h3 style="margin-top:14px"><?= $h($tr('Market control', 'Udhibiti wa soko')) ?></h3>
+  <div style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
+      <thead><tr style="text-align:left;border-bottom:1px solid #DCE8DD">
+        <th style="padding:6px"><?= $h($tr('Listing', 'Bidhaa')) ?></th>
+        <th style="padding:6px"><?= $h($tr('Qty', 'Idadi')) ?></th>
+        <th style="padding:6px"><?= $h($tr('Price', 'Bei')) ?></th>
+        <th style="padding:6px"><?= $h($tr('Status', 'Hali')) ?></th>
+        <th style="padding:6px"><?= $h($tr('Actions', 'Vitendo')) ?></th>
+      </tr></thead>
+      <tbody>
+      <?php foreach ($acListings as $acL): ?>
+        <tr style="border-bottom:1px solid #EDF3EE">
+          <td style="padding:6px"><?= $acE($acL['produce_name']) ?><br><small><?= $acE($acL['location']) ?></small></td>
+          <td style="padding:6px"><?= $acE($acL['quantity']) ?> <?= $acE($acL['unit']) ?></td>
+          <td style="padding:6px">KES <?= $acE($acL['price_per_unit']) ?></td>
+          <td style="padding:6px"><?= $acE($acL['status']) ?></td>
+          <td style="padding:6px;white-space:nowrap">
+            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_listing_state"><input type="hidden" name="listing_id" value="<?= (int)$acL['id'] ?>"><input type="hidden" name="listing_status" value="removed"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Remove', 'Ondoa')) ?></button></form>
+            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_listing_state"><input type="hidden" name="listing_id" value="<?= (int)$acL['id'] ?>"><input type="hidden" name="listing_status" value="available"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Restore', 'Rudisha')) ?></button></form>
+            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_listing_state"><input type="hidden" name="listing_id" value="<?= (int)$acL['id'] ?>"><input type="hidden" name="listing_status" value="sold"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Sold', 'Imeuzwa')) ?></button></form>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      <?php if (!$acListings): ?><tr><td colspan="5" style="padding:8px"><?= $h($tr('No listings yet.', 'Hakuna matangazo bado.')) ?></td></tr><?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+  <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="marketplace_orders.php"><?= $h($tr('Orders', 'Maagizo')) ?></a>
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="rfq.php"><?= $h($tr('RFQs', 'Maombi ya bei')) ?></a>
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="community_inbox.php"><?= $h($tr('Buyer inquiries', 'Maswali ya wanunuzi')) ?></a>
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="admin_categories.php"><?= $h($tr('Categories', 'Makundi')) ?></a>
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="admin_marketplace.php"><?= $h($tr('Bulletins', 'Matangazo')) ?></a>
+  </div>
+
+  <h3 style="margin-top:14px"><?= $h($tr('Community control', 'Udhibiti wa jamii')) ?></h3>
+  <p style="margin:4px 0"><?= (int)$acCommunity['total'] ?> <?= $h($tr('posts in the database', 'machapisho kwenye hifadhidata')) ?> — <?= (int)$acCommunity['published'] ?> <?= $h($tr('published', 'yaliyochapishwa')) ?>, <?= (int)$acCommunity['pending'] ?> <?= $h($tr('pending', 'yanayosubiri')) ?>, <?= (int)$acCommunity['circles'] ?> <?= $h($tr('circles', 'vikundi')) ?>.</p>
+  <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+    <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_community_import"><button type="submit" class="vy-acc-btn"><?= $h($tr('Import community posts', 'Ingiza machapisho')) ?></button></form>
+    <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_feed_probe"><button type="submit" class="vy-acc-btn"><?= $h($tr('Check the feed', 'Angalia mtiririko')) ?></button></form>
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="community.php"><?= $h($tr('Open Community', 'Fungua Jamii')) ?></a>
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="community_inbox.php"><?= $h($tr('Community inbox', 'Kisanduku cha jamii')) ?></a>
+  </div>
+  <?php if (is_array($acProbe)): ?>
+  <p style="margin:8px 0;padding:8px 10px;border:1px solid <?= $acProbe['rows'] > 0 ? '#B7E4C7' : '#F5C2C2' ?>;border-radius:10px;font-size:13px">
+    <strong><?= $h($tr('Feed check', 'Ukaguzi wa mtiririko')) ?></strong> (<?= $acE($acProbe['at']) ?>):
+    <?= $acProbe['rows'] > 0 ? $h($tr('OK — the feed returned', 'Sawa — mtiririko umerudisha')) . ' ' . (int)$acProbe['rows'] . ' ' . $h($tr('posts.', 'machapisho.')) : $h($tr('the feed returned no posts.', 'mtiririko haurudishi machapisho.')) ?>
+    <?php if (($acProbe['error'] ?? '') !== ''): ?><br><?= $acE($acProbe['error']) ?><?php endif; ?>
+  </p>
+  <?php endif; ?>
+  <?php if ($acPending): ?>
+  <div style="overflow-x:auto;margin-top:8px">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:520px">
+      <thead><tr style="text-align:left;border-bottom:1px solid #DCE8DD">
+        <th style="padding:6px"><?= $h($tr('Pending post', 'Chapisho linalosubiri')) ?></th>
+        <th style="padding:6px"><?= $h($tr('Type', 'Aina')) ?></th>
+        <th style="padding:6px"><?= $h($tr('Actions', 'Vitendo')) ?></th>
+      </tr></thead>
+      <tbody>
+      <?php foreach ($acPending as $acP): ?>
+        <tr style="border-bottom:1px solid #EDF3EE">
+          <td style="padding:6px"><?= $acE(mb_substr((string)$acP['title'], 0, 70)) ?></td>
+          <td style="padding:6px"><?= $acE($acP['post_type']) ?> · <?= $acE($acP['circle_slug']) ?></td>
+          <td style="padding:6px;white-space:nowrap">
+            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$acP['id'] ?>"><input type="hidden" name="mod_action" value="publish"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Publish', 'Chapisha')) ?></button></form>
+            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$acP['id'] ?>"><input type="hidden" name="mod_action" value="reject"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Reject', 'Kataa')) ?></button></form>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <?php endif; ?>
+
+  <h3 style="margin-top:14px"><?= $h($tr('All admin consoles', 'Konsoli zote za msimamizi')) ?></h3>
   <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
     <a class="vy-acc-btn" href="admin_dashboard.php"><?= $h($tr('Admin dashboard', 'Dashibodi ya msimamizi')) ?></a>
     <a class="vy-acc-btn" href="admin_verification.php"><?= $h($tr('Verification centre', 'Kituo cha uthibitisho')) ?></a>

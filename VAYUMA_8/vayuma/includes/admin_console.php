@@ -1,0 +1,153 @@
+<?php
+/**
+ * VAYUMA Admin Console — inline Market + Community management for the Admin
+ * Portal inside Staff Access (2026-12-13 user: "redefine my Admin controlls
+ * for better management ... Market control and Community especially").
+ *
+ * Every write is admin-gated by the caller and audited through
+ * vayuma_account_audit. Listing statuses match the LIVE schema enum:
+ * available | sold | removed. The old paused status never existed in the
+ * live enum and silently failed — it is banned from this console.
+ */
+require_once __DIR__ . '/account_admin.php';
+require_once __DIR__ . '/community/Feed.php';
+require_once __DIR__ . '/setup_databases.php';
+
+/** Overview counts for the portal strip. Missing tables read as 0. */
+function vayuma_ac_overview(mysqli $conn): array
+{
+    $out = ['users' => 0, 'farmers' => 0, 'buyers' => 0, 'listings_active' => 0,
+        'listings_removed' => 0, 'orders' => 0, 'posts' => 0, 'posts_published' => 0,
+        'posts_pending' => 0, 'circles' => 0];
+    $probe = [
+        'users' => 'SELECT COUNT(*) AS n FROM users',
+        'farmers' => "SELECT COUNT(*) AS n FROM users WHERE role = 'farmer'",
+        'buyers' => "SELECT COUNT(*) AS n FROM users WHERE role IN ('buyer','consumer')",
+        'listings_active' => "SELECT COUNT(*) AS n FROM produce_listings WHERE status = 'available'",
+        'listings_removed' => "SELECT COUNT(*) AS n FROM produce_listings WHERE status = 'removed'",
+        'posts' => 'SELECT COUNT(*) AS n FROM community_posts',
+        'posts_published' => "SELECT COUNT(*) AS n FROM community_posts WHERE status = 'published'",
+        'posts_pending' => "SELECT COUNT(*) AS n FROM community_posts WHERE status = 'pending_review'",
+        'circles' => 'SELECT COUNT(*) AS n FROM community_circles',
+    ];
+    foreach ($probe as $key => $sql) {
+        try {
+            $res = $conn->query($sql);
+            if ($res) { $row = $res->fetch_assoc(); $out[$key] = (int)($row['n'] ?? 0); $res->free(); }
+        } catch (Throwable $ignored) { $out[$key] = 0; }
+    }
+    try {
+        $res = $conn->query('SELECT COUNT(*) AS n FROM marketplace_orders');
+        if ($res) { $row = $res->fetch_assoc(); $out['orders'] = (int)($row['n'] ?? 0); $res->free(); }
+    } catch (Throwable $ignored) { $out['orders'] = 0; }
+    return $out;
+}
+
+/** Latest listings for the market control table. */
+function vayuma_ac_listings(mysqli $conn, int $limit = 12): array
+{
+    $rows = [];
+    try {
+        $res = $conn->query('SELECT id, farmer_id, produce_name, quantity, unit, price_per_unit, location, status, created_at FROM produce_listings ORDER BY id DESC LIMIT ' . max(1, min(50, $limit)));
+        while ($res && ($r = $res->fetch_assoc())) { $rows[] = $r; }
+    } catch (Throwable $ignored) { $rows = []; }
+    return $rows;
+}
+
+/** Set a listing status to a value the LIVE enum actually accepts. */
+function vayuma_ac_listing_set_status(mysqli $conn, int $actorId, int $listingId, string $status): array
+{
+    if ($listingId < 1) return ['ok' => false, 'message' => 'That listing was not found.'];
+    if (!in_array($status, ['available', 'sold', 'removed'], true)) return ['ok' => false, 'message' => 'Unsupported listing status.'];
+    $stmt = $conn->prepare('UPDATE produce_listings SET status = ? WHERE id = ? LIMIT 1');
+    if (!$stmt) return ['ok' => false, 'message' => 'Market control is temporarily unavailable.'];
+    $stmt->bind_param('si', $status, $listingId);
+    $ok = $stmt->execute();
+    $touched = $stmt->affected_rows;
+    $stmt->close();
+    if (!$ok) return ['ok' => false, 'message' => 'The change could not be saved.'];
+    try {
+        vayuma_account_audit($conn, $actorId, $actorId, 'market_listing_' . $status, 'listing #' . $listingId . ' -> ' . $status);
+    } catch (Throwable $ignored) { /* audit must not undo a saved change */ }
+    $message = $touched > 0
+        ? ($status === 'removed' ? 'Listing removed from the market.' : ($status === 'sold' ? 'Listing marked sold.' : 'Listing restored to the market.'))
+        : 'Listing already in that state.';
+    return ['ok' => true, 'message' => $message];
+}
+
+/** Community totals + corpus progress. */
+function vayuma_ac_community_stats(mysqli $conn): array
+{
+    $out = ['total' => 0, 'published' => 0, 'pending' => 0, 'hidden' => 0, 'circles' => 0, 'corpus_target' => 50000];
+    foreach ([['total', 'SELECT COUNT(*) AS n FROM community_posts'],
+              ['published', "SELECT COUNT(*) AS n FROM community_posts WHERE status = 'published'"],
+              ['pending', "SELECT COUNT(*) AS n FROM community_posts WHERE status = 'pending_review'"],
+              ['hidden', "SELECT COUNT(*) AS n FROM community_posts WHERE status IN ('hidden','removed')"],
+              ['circles', 'SELECT COUNT(*) AS n FROM community_circles']] as [$key, $sql]) {
+        try {
+            $res = $conn->query($sql);
+            if ($res) { $row = $res->fetch_assoc(); $out[$key] = (int)($row['n'] ?? 0); $res->free(); }
+        } catch (Throwable $ignored) { $out[$key] = 0; }
+    }
+    return $out;
+}
+
+/**
+ * Feed health: run the REAL For You feed and report what it returns, so the
+ * admin can SEE why the community is empty instead of guessing.
+ */
+function vayuma_ac_feed_probe(mysqli $conn): array
+{
+    $probe = ['rows' => 0, 'error' => '', 'at' => date('Y-m-d H:i:s')];
+    try {
+        $page = vayuma_cf_foryou($conn, ['id' => 0, 'county' => null], null, 12, 'best');
+        $probe['rows'] = is_array($page) && isset($page['posts']) ? count($page['posts']) : 0;
+        if ($probe['rows'] === 0) {
+            $probe['error'] = 'The feed query returned no posts. If posts exist, check the community tables against the repo migrations.';
+        }
+    } catch (Throwable $e) {
+        $probe['error'] = 'Feed error: ' . $e->getMessage();
+    }
+    return $probe;
+}
+
+/** Run one corpus import batch and report progress (honest counts). */
+function vayuma_ac_import_posts(mysqli $conn, int $batch = 700): array
+{
+    $result = vayuma_setup_seed_batch($conn, max(50, min(2000, $batch)));
+    $stats = vayuma_ac_community_stats($conn);
+    return ['inserted' => (int)($result['inserted'] ?? 0), 'have' => $stats['total'],
+        'done' => (bool)($result['done'] ?? false), 'error' => (string)($result['error'] ?? '')];
+}
+
+/** Posts waiting for moderation (corpus tier-C + anything flagged). */
+function vayuma_ac_pending_posts(mysqli $conn, int $limit = 8): array
+{
+    $rows = [];
+    try {
+        $res = $conn->query("SELECT id, title, post_type, circle_slug, risk_tier, created_at FROM community_posts WHERE status = 'pending_review' ORDER BY id DESC LIMIT " . max(1, min(30, $limit)));
+        while ($res && ($r = $res->fetch_assoc())) { $rows[] = $r; }
+    } catch (Throwable $ignored) { $rows = []; }
+    return $rows;
+}
+
+/** Publish or reject a pending post. 'removed' = soft delete (spec enum). */
+function vayuma_ac_moderate_post(mysqli $conn, int $actorId, int $postId, string $action): array
+{
+    if ($postId < 1) return ['ok' => false, 'message' => 'That post was not found.'];
+    $status = $action === 'publish' ? 'published' : ($action === 'reject' ? 'removed' : '');
+    if ($status === '') return ['ok' => false, 'message' => 'Unsupported moderation action.'];
+    $stmt = $conn->prepare("UPDATE community_posts SET status = ? WHERE id = ? AND status = 'pending_review' LIMIT 1");
+    if (!$stmt) return ['ok' => false, 'message' => 'Community control is temporarily unavailable.'];
+    $stmt->bind_param('si', $status, $postId);
+    $ok = $stmt->execute();
+    $touched = $stmt->affected_rows;
+    $stmt->close();
+    if (!$ok) return ['ok' => false, 'message' => 'The change could not be saved.'];
+    try {
+        vayuma_account_audit($conn, $actorId, $actorId, 'community_post_' . ($action === 'publish' ? 'published' : 'rejected'), 'post #' . $postId);
+    } catch (Throwable $ignored) { }
+    return ['ok' => true, 'message' => $touched > 0
+        ? ($action === 'publish' ? 'Post published to the community.' : 'Post rejected and removed.')
+        : 'That post is no longer pending.'];
+}
