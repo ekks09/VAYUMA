@@ -72,12 +72,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'listing_pause' || $action === 'listing_release') {
+        // 2026-12-13: the LIVE enum is (available|sold|removed) — the old
+        // 'paused' writes silently failed, so pause = soft-delete 'removed'
+        // and release restores 'available'.
         $listingId = (int)($_POST['listing_id'] ?? 0);
         try {
             if ($action === 'listing_pause') {
-                $stmt = $conn->prepare("UPDATE produce_listings SET status = 'paused' WHERE id = ? AND status = 'available'");
+                $stmt = $conn->prepare("UPDATE produce_listings SET status = 'removed' WHERE id = ? AND status = 'available'");
             } else {
-                $stmt = $conn->prepare("UPDATE produce_listings SET status = 'available' WHERE id = ? AND status = 'paused' AND quantity > 0");
+                $stmt = $conn->prepare("UPDATE produce_listings SET status = 'available' WHERE id = ? AND status = 'removed' AND quantity > 0");
             }
             if (!$stmt) throw new RuntimeException('prepare failed');
             $stmt->bind_param('i', $listingId);
@@ -86,11 +89,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->close();
             $_SESSION[$changed ? 'market_flash' : 'market_flash_error'] = $changed
                 ? ($action === 'listing_pause'
-                    ? 'Listing paused by moderation — buyers can no longer request it. The farmer can see and reactivate it from My Produce.'
+                    ? 'Listing removed from the market — buyers can no longer request it. The farmer can see and restore it from My Produce.'
                     : 'Listing released back to the marketplace (only possible while stock remains).')
                 : ($action === 'listing_pause'
-                    ? 'Only available listings can be paused.'
-                    : 'Only paused listings with remaining stock can be released.');
+                    ? 'Only available listings can be removed.'
+                    : 'Only removed listings with remaining stock can be restored.');
         } catch (Throwable $e) {
             error_log('Listing moderation unavailable: ' . $e->getMessage());
             $_SESSION['market_flash_error'] = 'The moderation change could not be saved.';
@@ -261,7 +264,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
     <section class="fc-panel">
       <h2 class="va-section--title">Latest farmer listings</h2>
-      <p class="va-text-sm va-text-muted" style="margin:0 0 10px;">Moderation: pause an available listing or release a paused one (stock permitting). The farmer keeps full control of their listing content.</p>
+      <p class="va-text-sm va-text-muted" style="margin:0 0 10px;">Moderation: remove an available listing from the market or restore a removed one (stock permitting). The farmer keeps full control of their listing content.</p>
       <?php if (!$listings): ?>
         <p class="va-text-sm va-text-muted">No listings yet.</p>
       <?php else: ?>
@@ -282,7 +285,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     <?php if ((string)$listing['status'] === 'available'): ?>
                       <input type="hidden" name="action" value="listing_pause">
                       <button type="submit" class="va-btn va-btn--outline va-btn--sm">Pause</button>
-                    <?php elseif ((string)$listing['status'] === 'paused'): ?>
+                    <?php elseif ((string)$listing['status'] === 'removed'): ?>
                       <input type="hidden" name="action" value="listing_release">
                       <button type="submit" class="va-btn va-btn--primary va-btn--sm">Release</button>
                     <?php endif; ?>
