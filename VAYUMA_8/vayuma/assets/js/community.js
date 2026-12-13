@@ -176,36 +176,52 @@ function buildCard(post) {
   const card = el('article', 'cm-card');
   card.dataset.id = post.id;
 
-  // meta row
+  // meta row — 2026-12-13 X/Reddit avatar-first layout (user order):
+  // avatar | display name + verified badge + time + follow | r/circle + @handle
   const meta = el('div', 'cm-meta');
-  const circleLink = el('a', 'cm-circle-link', 'r/' + post.circle.name);
-  circleLink.href = '#';
-  circleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openCircle(post.circle.slug); };
-  meta.appendChild(circleLink);
-  meta.appendChild(el('span', null, '·'));
-  const handleLink = el('a', 'cm-handle-link', '@' + post.author.handle);
-  handleLink.href = '#';
-  handleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openProfile(post.author.handle); };
-  meta.appendChild(handleLink);
+  const av = avatarNode(post.author.handle, post.author.is_official, 32);
+  av.classList.add('cm-meta__avatar');
+  av.setAttribute('role', 'link');
+  av.setAttribute('aria-label', post.author.display_name || post.author.handle);
+  av.onclick = (e) => { e.stopPropagation(); openProfile(post.author.handle); };
+  meta.appendChild(av);
+  const who = el('div', 'cm-who');
+  const top = el('div', 'cm-who__top');
+  const nameSpan = el('span', 'cm-name', post.author.display_name || post.author.handle);
+  nameSpan.onclick = (e) => { e.stopPropagation(); openProfile(post.author.handle); };
+  top.appendChild(nameSpan);
   if (post.author.is_official) {
     const badge = el('span', 'cm-badge-vc');
     badge.innerHTML = ic('badge-check', 16);
     badge.setAttribute('aria-label', 'Verified Vayuma agronomy account');
-    meta.appendChild(badge);
+    top.appendChild(badge);
   }
-  meta.appendChild(el('span', null, '·'));
-  meta.appendChild(el('span', 'cm-time', post.display_time || t('field_guide')));
+  top.appendChild(el('span', 'cm-dot', '·'));
+  top.appendChild(el('span', 'cm-time', post.display_time || t('field_guide')));
   if (!post.author.is_official && !post.author.is_following && post.type === 'farmer_live') {
     const followBtn = el('button', 'cm-follow', t('follow'));
     followBtn.onclick = (e) => { e.stopPropagation(); toggleFollow(post.author, followBtn); };
-    meta.appendChild(followBtn);
+    top.appendChild(followBtn);
   }
   const moreBtn = el('button', 'cm-iconbtn');
   moreBtn.style.cssText = 'margin-left:auto;width:40px;height:40px;min-width:40px';
   moreBtn.innerHTML = ic('more-horizontal');
   moreBtn.setAttribute('aria-label', 'Post menu');
   moreBtn.onclick = (e) => { e.stopPropagation(); openPostMenu(post); };
-  meta.appendChild(moreBtn);
+  top.appendChild(moreBtn);
+  who.appendChild(top);
+  const sub = el('div', 'cm-who__sub');
+  const circleLink = el('a', 'cm-circle-link', 'r/' + post.circle.name);
+  circleLink.href = '#';
+  circleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openCircle(post.circle.slug); };
+  sub.appendChild(circleLink);
+  sub.appendChild(el('span', 'cm-dot', '·'));
+  const handleLink = el('a', 'cm-handle-link', '@' + post.author.handle);
+  handleLink.href = '#';
+  handleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openProfile(post.author.handle); };
+  sub.appendChild(handleLink);
+  who.appendChild(sub);
+  meta.appendChild(who);
   card.appendChild(meta);
 
   // chips

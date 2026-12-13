@@ -9,3 +9,14 @@
     Allow from all
   </IfModule>
 </FilesMatch>
+
+# 2026-12-13 online-store build: cart item lookup + checkout join the allowlist.
+<FilesMatch "^(checkout|items)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

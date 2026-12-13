@@ -1,0 +1,85 @@
+<?php
+/**
+ * VAYUMA Agri Store — My Cart + checkout (2026-12-13 online-store build).
+ * Kilimall/Jumia-style cart page: item rows with quantity steppers, KES
+ * totals (DECIMAL), pickup/delivery choice, and one-tap checkout that creates
+ * real mp_orders rows (VM-XXXXXX codes) through the T36 order engine.
+ * Cart lives in localStorage; the server always re-prices at checkout.
+ */
+declare(strict_types=1);
+require_once __DIR__ . '/includes/escape.php';
+require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/lib/market_store.php';
+$currentUserId = (int)($_SESSION['user_id'] ?? 0);
+$pageTitle = 'My Cart · VAYUMA Agri Store';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+<title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
+<link rel="stylesheet" href="assets/css/brand.css">
+<link rel="stylesheet" href="assets/css/storefront.css?v=4">
+</head>
+<body>
+<main class="va-page-main vayuma-store" id="va-main-content">
+  <div class="va-container">
+    <header class="mkt-store-head">
+      <button type="button" class="mkt-store-head__back" id="mktStoreBack" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+      <h1 class="mkt-cart-title">My Cart</h1>
+      <a class="mkt-store-head__sell" href="market_connect.php">+ Sell</a>
+    </header>
+
+    <div id="mktCartApp" data-user="<?= $currentUserId > 0 ? '1' : '0' ?>">
+      <!-- rows rendered by store-cart.js -->
+      <div class="mkt-cart-rows" id="mktCartRows"></div>
+
+      <div class="mkt-empty-card" id="mktCartEmpty" hidden>
+        <div class="va-empty--title">Your cart is empty</div>
+        <div class="va-empty--desc">Browse fresh produce from Kenyan farmers and add what you need.</div>
+        <a href="market_connect.php" class="va-btn va-btn--primary va-btn--sm">Browse the Store</a>
+      </div>
+
+      <!-- checkout form (≤6 fields, marketplace spec) -->
+      <section class="mkt-cart-checkout" id="mktCartCheckout" hidden aria-label="Checkout">
+        <h2 class="mkt-cart-h2">Checkout</h2>
+        <div class="mkt-cart-total-row"><span>Total (KES)</span><strong class="tnum" id="mktCartTotal">0</strong></div>
+        <fieldset class="mkt-cart-fset">
+          <legend>How will you get it?</legend>
+          <label class="mkt-cart-radio"><input type="radio" name="fulfilment" value="pickup" checked> Pickup from the farmer</label>
+          <label class="mkt-cart-radio"><input type="radio" name="fulfilment" value="delivery"> Delivery (arranged with the seller)</label>
+        </fieldset>
+        <label class="mkt-cart-field" id="mktCartAddressWrap" hidden>
+          <span>Delivery address</span>
+          <input type="text" id="mktCartAddress" maxlength="300" placeholder="Town, landmark or stage">
+        </label>
+        <label class="mkt-cart-field">
+          <span>Note for the seller (optional)</span>
+          <input type="text" id="mktCartNote" maxlength="300" placeholder="e.g. I can pick up on Saturday morning">
+        </label>
+        <p class="mkt-cart-pay">Pay on delivery / pickup — cash or M-Pesa agreed directly with the seller. No payment is taken in the app.</p>
+        <button type="button" class="mkt-card-order" id="mktCartPlace">Place Order</button>
+        <p class="mkt-cart-signin" id="mktCartSignin" hidden><a href="login.php?next=cart.php">Sign in</a> to place your order.</p>
+      </section>
+
+      <!-- success panel -->
+      <section class="mkt-cart-success" id="mktCartSuccess" hidden aria-live="polite">
+        <h2 class="mkt-cart-h2">Order placed</h2>
+        <div id="mktCartCodes"></div>
+        <p class="mkt-cart-pay">Each order is pending the seller's confirmation. Track everything under My Orders.</p>
+        <div class="mkt-product-card__subactions">
+          <a class="mkt-card-order" href="marketplace_orders.php">Track My Orders</a>
+          <a class="mkt-mini-btn" href="market_connect.php">Continue Shopping</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="assets/js/store-cart.js" defer></script>
+</body>
+</html>
