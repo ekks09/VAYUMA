@@ -64,22 +64,28 @@ PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 -- 4. Richer stakeholder profiles: commodity/service tags + explicit
 --    sub-county and ward (county already exists; location free-text stays).
 -- ---------------------------------------------------------------------------
-SET @has_tags = (SELECT COUNT(*) FROM information_schema.COLUMNS
-  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles' AND COLUMN_NAME = 'tags');
+SET @has_tags = IF((SELECT COUNT(*) FROM information_schema.TABLES
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles') = 0, 1,
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles' AND COLUMN_NAME = 'tags'));
 SET @sql = IF(@has_tags = 0,
   'ALTER TABLE stakeholder_profiles ADD COLUMN tags VARCHAR(255) NULL',
   'SELECT 1');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-SET @has_sub = (SELECT COUNT(*) FROM information_schema.COLUMNS
-  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles' AND COLUMN_NAME = 'sub_county');
+SET @has_sub = IF((SELECT COUNT(*) FROM information_schema.TABLES
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles') = 0, 1,
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles' AND COLUMN_NAME = 'sub_county'));
 SET @sql = IF(@has_sub = 0,
   'ALTER TABLE stakeholder_profiles ADD COLUMN sub_county VARCHAR(120) NULL',
   'SELECT 1');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-SET @has_ward = (SELECT COUNT(*) FROM information_schema.COLUMNS
-  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles' AND COLUMN_NAME = 'ward');
+SET @has_ward = IF((SELECT COUNT(*) FROM information_schema.TABLES
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles') = 0, 1,
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles' AND COLUMN_NAME = 'ward'));
 SET @sql = IF(@has_ward = 0,
   'ALTER TABLE stakeholder_profiles ADD COLUMN ward VARCHAR(120) NULL',
   'SELECT 1');

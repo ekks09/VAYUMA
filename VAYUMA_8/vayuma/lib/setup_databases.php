@@ -70,6 +70,33 @@ function vayuma_setup_run_file(mysqli $conn, string $relative): array
     }
 }
 
+/**
+ * On-disk seed corpus census: proves the 50,000+ community posts ship with
+ * the deploy and shows exactly how many records are waiting to be imported.
+ * Returns ['files' => [['name','label','found','records'], ...], 'total' => int].
+ */
+function vayuma_setup_corpus_status(): array
+{
+    $base = dirname(__DIR__, 2) . '/storage/';
+    $files = [];
+    $total = 0;
+    foreach ([['seed_ready.jsonl.gz', 'Wave 1'], ['seed_ready_wave2.jsonl.gz', 'Wave 2']] as [$name, $label]) {
+        $path = $base . $name;
+        $found = is_file($path);
+        $records = 0;
+        if ($found) {
+            $fh = @gzopen($path, 'rb');
+            if ($fh) {
+                while (gzgets($fh) !== false) { $records++; }
+                gzclose($fh);
+            }
+        }
+        $total += $records;
+        $files[] = ['name' => $name, 'label' => $label, 'found' => $found, 'records' => $records];
+    }
+    return ['files' => $files, 'total' => $total];
+}
+
 /** Table/count status for the setup checklist. */
 function vayuma_setup_status(mysqli $conn): array
 {
