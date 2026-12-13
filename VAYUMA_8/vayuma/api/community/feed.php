@@ -47,5 +47,9 @@ try {
     // Always answer with the JSON envelope — an HTML 500 reads as a network
     // error on the client (2026-12-13 user: community "reports offline").
     error_log('VAYUMA community feed unavailable: ' . $feedError->getMessage());
+    // Missing tables/columns are a SETUP problem — say so, with the fix path.
+    if ($feedError instanceof mysqli_sql_exception) {
+        vayuma_cm_fail('migrate', 'Community database setup is required — run Admin > Database Setup (or apply the community setup SQL), then refresh.', 503);
+    }
     vayuma_cm_fail('server', 'Feed temporarily unavailable.', 503);
 }

@@ -32,9 +32,9 @@ if (!vayuma_csrf_valid()) {
 
 require_once __DIR__ . '/../lib/farmer_verification.php';
 require_once __DIR__ . '/../includes/language.php';
-if (!vayuma_farmer_is_verified($conn, (int)$_SESSION['user_id'])) {
-    vayuma_fail_produce_listing(t('mkt_verified_required_body'));
-}
+// 2026-12-13 user order: verification must never block listing — the identity
+// wall made the marketplace unusable. Any signed-in farmer may list; the
+// Verified badge remains available through profile completion.
 
 $farmerId = (int)$_SESSION['user_id'];
 $postString = static function (string $key): string {

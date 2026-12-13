@@ -180,12 +180,15 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
     <?php endif; ?>
 
     <?php if (!$farmerVerified): ?>
+      <!-- 2026-12-13 user order: verification must NEVER block listing — the
+           marketplace was unusable when the identity wall gated this form.
+           The notice stays as an advisory; the form below always renders. -->
       <div class="va-profile-card" role="status">
         <h2><?= htmlspecialchars(t('mkt_verified_required_title'), ENT_QUOTES, 'UTF-8') ?></h2>
         <p><?= htmlspecialchars(t('mkt_verified_required_body'), ENT_QUOTES, 'UTF-8') ?></p>
         <p><a class="va-btn va-btn--primary" href="profile.php"><?= htmlspecialchars(t('mkt_verified_required_cta'), ENT_QUOTES, 'UTF-8') ?></a></p>
       </div>
-    <?php else: ?>
+    <?php endif; ?>
     <div class="va-profile-card">
         <?php vayuma_offline_banner('add_produce', 'auth/save_produce_listing.php'); ?>
 
@@ -464,7 +467,6 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
             </button>
 
         </form>
-        <?php endif; ?>
 
 
         <div class="note">

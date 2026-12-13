@@ -1,0 +1,110 @@
+<?php
+/**
+ * VAYUMA — Admin > Database Setup (2026-12-13). One-tap repair for the live
+ * TiDB: apply the repo's idempotent migrations, import the 50,000+ community
+ * seed posts in web-sized batches, and load sample produce listings so the
+ * store grid is visible immediately. Admin-only; every action is POST + CSRF
+ * and idempotent — safe to press repeatedly.
+ */
+declare(strict_types=1);
+require_once __DIR__ . '/includes/escape.php';
+require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/config/admin.php';
+require_once __DIR__ . '/lib/setup_databases.php';
+
+if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !is_vayuma_admin((int)$_SESSION['user_id'])) {
+    header('Location: login.php');
+    exit;
+}
+$adminId = (int)$_SESSION['user_id'];
+$actions = [];
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    if (!vayuma_csrf_valid()) {
+        http_response_code(403);
+        exit('Your session expired. Refresh and try again.');
+    }
+    $do = (string)($_POST['setup_action'] ?? '');
+    if ($do === 'migrate') {
+        foreach (vayuma_setup_files() as $file) {
+            $actions[] = vayuma_setup_run_file($conn, $file);
+        }
+    } elseif ($do === 'seed') {
+        set_time_limit(180);
+        $actions[] = ['file' => 'community seed batch', 'ok' => true, 'error' => json_encode(vayuma_setup_seed_batch($conn, 800))];
+    } elseif ($do === 'demo') {
+        $actions[] = ['file' => 'sample produce listings', 'ok' => true, 'error' => json_encode(vayuma_setup_demo_listings($conn, $adminId))];
+    }
+}
+$status = vayuma_setup_status($conn);
+$pageTitle = 'Database Setup · VAYUMA Admin';
+$h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><?= $h($pageTitle) ?></title>
+<link rel="stylesheet" href="assets/css/brand.css">
+<link rel="stylesheet" href="assets/css/storefront.css?v=4">
+</head>
+<body>
+<main class="va-page-main vayuma-store" id="va-main-content">
+  <div class="va-container">
+    <header class="mkt-store-head">
+      <a class="mkt-store-head__back" href="market_connect.php" aria-label="Back to store">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </a>
+      <h1 class="mkt-cart-title">Database Setup</h1>
+      <a class="mkt-store-head__sell" href="market_connect.php">Store</a>
+    </header>
+
+    <?php if ($actions): ?>
+    <section class="mkt-cart-checkout" aria-label="Action results">
+      <h2 class="mkt-cart-h2">Results</h2>
+      <?php foreach ($actions as $a): ?>
+        <div class="mkt-cart-codero">
+          <strong><?= $h($a['file']) ?></strong>
+          <span><?= $a['ok'] ? 'OK' : 'FAILED' ?><?= $a['error'] !== '' ? ' — ' . $h($a['error']) : '' ?></span>
+        </div>
+      <?php endforeach; ?>
+    </section>
+    <?php endif; ?>
+
+    <section class="mkt-cart-checkout" aria-label="Current status">
+      <h2 class="mkt-cart-h2">Current status</h2>
+      <?php foreach ($status as $row): ?>
+        <div class="mkt-cart-codero">
+          <strong><?= $h($row['table']) ?></strong>
+          <span><?= $row['exists'] ? ($row['rows'] !== null ? number_format($row['rows']) . ' rows' : 'ready') : 'MISSING' ?></span>
+        </div>
+      <?php endforeach; ?>
+    </section>
+
+    <section class="mkt-cart-checkout" aria-label="Repair actions">
+      <h2 class="mkt-cart-h2">Repair actions</h2>
+      <p class="mkt-cart-pay">Press in order. Every action is idempotent — pressing twice never duplicates data.</p>
+      <form method="post">
+        <?= vayuma_csrf_field() ?>
+        <input type="hidden" name="setup_action" value="migrate">
+        <button type="submit" class="mkt-card-order">1 · Apply Database Setup (tables + circles)</button>
+      </form>
+      <form method="post" style="margin-top:8px">
+        <?= vayuma_csrf_field() ?>
+        <input type="hidden" name="setup_action" value="seed">
+        <button type="submit" class="mkt-card-order mkt-buyrow__cart">2 · Import Community Posts (next 800)</button>
+      </form>
+      <p class="mkt-cart-pay">Press repeatedly until the post count reaches ~52,000 (waves 1 + 2). Photos arrive with the posts.</p>
+      <form method="post" style="margin-top:8px">
+        <?= vayuma_csrf_field() ?>
+        <input type="hidden" name="setup_action" value="demo">
+        <button type="submit" class="mkt-card-order mkt-buyrow__cart">3 · Load Sample Produce Listings</button>
+      </form>
+      <p class="mkt-cart-pay">Sample listings are created under your admin account — edit or remove them from My Produce.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -49,7 +49,7 @@ $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'gen
 $topbarLanguage = $topbarLanguage ?? empty($dashboardShell);
 ?>
 
-<?php require __DIR__ . '/dashboard_topbar.php'; ?>
+<?php if (empty($hideDashboardTopbar)) { require __DIR__ . '/dashboard_topbar.php'; } ?>
 
 <?php if (!$simpleShellOnly): ?>
 <main class="va-page-main" id="va-main-content">
