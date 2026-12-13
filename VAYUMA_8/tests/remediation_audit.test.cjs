@@ -55,9 +55,11 @@ test('community hub: new feed-first service (2026-12-12 rebuild)', () => {
   // and the lib helpers stay for admin/other surfaces.
   const page = read('community.php');
   assert.ok(page.includes('id="cmComposer"'), 'composer anchored');
-  assert.ok(page.includes('Ask or share a farm photo…'), 'quick composer trigger');
+  // 2026-12-13 user override: the unused quick-composer bar ("double +") node
+  // is deleted from the DOM; the Post button opens the composer.
+  assert.ok(!page.includes('cm-fakeinput'), 'quick composer bar deleted (user order)');
+  assert.ok(page.includes('cm-postbtn'), 'Post button opens the composer');
   assert.ok(page.includes('id="cm-feed"'), 'feed container');
-  assert.ok(page.includes('id="cmComposerTrigger"'), 'composer opens');
   const lib = read('lib/value_chain_community.php');
   assert.ok(lib.includes('function vayuma_vc_all_circles'), 'lib directory fn kept for admin');
   assert.ok(lib.includes('function vayuma_vc_create_circle'), 'lib create fn kept for admin');

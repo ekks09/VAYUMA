@@ -38,6 +38,26 @@ function vayuma_session_guard(): void {
         header('Cache-Control: no-store');
         header('Location: /login.php?error=session'); exit;
     }
+    // Session lifetimes (2026-12-13 security hardening): a signed-in session
+    // expires after 30 minutes of inactivity (idle timeout) and 12 hours after
+    // sign-in (absolute timeout). Expired sessions are destroyed and the user
+    // is asked to sign in again with a clear reason. Sessions that predate
+    // these stamps get a fresh 12h window from their next request.
+    $vayumaNow = time();
+    $vayumaLast = (int)($_SESSION['vayuma_last_activity'] ?? 0);
+    $vayumaBorn = (int)($_SESSION['vayuma_login_at'] ?? 0);
+    if ($vayumaBorn > 0 && ($vayumaNow - $vayumaBorn) > 43200) {
+        $_SESSION = []; session_destroy();
+        header('Cache-Control: no-store');
+        header('Location: /login.php?error=timeout'); exit;
+    }
+    if ($vayumaLast > 0 && ($vayumaNow - $vayumaLast) > 1800) {
+        $_SESSION = []; session_destroy();
+        header('Cache-Control: no-store');
+        header('Location: /login.php?error=timeout'); exit;
+    }
+    if ($vayumaBorn <= 0) { $_SESSION['vayuma_login_at'] = $vayumaNow; }
+    $_SESSION['vayuma_last_activity'] = $vayumaNow;
     session_write_close();
 }
 vayuma_session_guard();

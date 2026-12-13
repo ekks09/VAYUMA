@@ -261,10 +261,11 @@ $navLinks = [
     'Add Produce' => 'add_produce.php',
     'My Produce' => 'my_produce.php',
 ];
+$mktCounties = ['Baringo','Bomet','Bungoma','Busia','Elgeyo-Marakwet','Embu','Garissa','Homa Bay','Isiolo','Kajiado','Kakamega','Kericho','Kiambu','Kilifi','Kirinyaga','Kisii','Kisumu','Kitui','Kwale','Laikipia','Lamu','Machakos','Makueni','Mandera','Marsabit','Meru','Migori','Mombasa','Murang\'a','Nairobi','Nakuru','Nandi','Narok','Nyamira','Nyandarua','Nyeri','Samburu','Siaya','Taita-Taveta','Tana River','Tharaka-Nithi','Trans Nzoia','Turkana','Uasin Gishu','Vihiga','Wajir','West Pokot'];
 require_once __DIR__ . '/lib/market_store.php';
 ?>
 <link rel="stylesheet" href="assets/css/storefront.css?v=3">
-<main class="va-page-main" id="va-main-content">
+<main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container<?= $dashboardShell ? ' va-simple-dashboard-grid' : '' ?>">
     <?php if ($dashboardShell): ?>
       <?php $activePage = 'market_connect.php'; $dashboardIconPartial = 'dashboard_farmer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
@@ -282,6 +283,39 @@ require_once __DIR__ . '/lib/market_store.php';
           $msFeedRows[] = $msRow;
       }
       $msCats = vayuma_ms_fetch_categories($conn);
+      // 2026-12-13 Kilimall redesign (user order): the 26-tile grid is gone —
+      // one 4-col x 2-row icon grid of exactly 8 quick categories, no counters.
+      $mktQuickDefs = [
+          ['label' => 'Cereals', 'match' => ['cereals', 'maize', 'grain'], 'img' => 'assets/images/agro/crop-maize.webp', 'tint' => '#F59E0B'],
+          ['label' => 'Vegetables', 'match' => ['vegetable', 'sukuma'], 'img' => 'assets/images/agro/crop-kale.webp', 'tint' => '#4ADE80'],
+          ['label' => 'Fruits', 'match' => ['fruit'], 'img' => 'assets/images/agro/crop-banana.webp', 'tint' => '#FDA4AF'],
+          ['label' => 'Dairy & Eggs', 'match' => ['dairy', 'egg', 'poultry'], 'img' => '', 'tint' => '#60A5FA'],
+          ['label' => 'Livestock', 'match' => ['livestock', 'animal'], 'img' => '', 'tint' => '#F97316'],
+          ['label' => 'Seeds', 'match' => ['seed'], 'img' => 'assets/images/agro/crop-beans.webp', 'tint' => '#A3E635'],
+          ['label' => 'Fertilizer', 'match' => ['fertiliz', 'farm input', 'soil', 'compost'], 'img' => '', 'tint' => '#D6A67A'],
+          ['label' => 'All Items', 'match' => [], 'img' => '', 'tint' => '#10B981'],
+      ];
+      $mktQuickCats = [];
+      foreach ($mktQuickDefs as $mktQd) {
+          $mktQHref = 'market_connect.php?search=' . rawurlencode($mktQd['label']);
+          $mktQId = 0;
+          foreach ($marketCatMap as $mktCid => $mktCrow) {
+              $mktCname = mb_strtolower((string)$mktCrow['name']);
+              foreach ($mktQd['match'] as $mktToken) {
+                  if ($mktCname !== '' && str_contains($mktCname, $mktToken)) {
+                      $mktQId = (int)$mktCid;
+                      break 2;
+                  }
+              }
+          }
+          if ($mktQd['label'] === 'All Items') {
+              $mktQHref = 'market_connect.php';
+          } elseif ($mktQId > 0) {
+              $mktQHref = 'market_connect.php?category_id=' . $mktQId;
+          }
+          $mktQuickCats[] = ['label' => $mktQd['label'], 'img' => $mktQd['img'], 'tint' => $mktQd['tint'],
+              'href' => $mktQHref, 'active' => ($mktQId > 0 && $categoryId === $mktQId) || ($mktQd['label'] === 'All Items' && $categoryId === 0)];
+      }
       $marketCatMap = [];
       $mktCatCounts = [];
       foreach ($msCats as $msCat) {
@@ -289,51 +323,47 @@ require_once __DIR__ . '/lib/market_store.php';
           $mktCatCounts[(int)$msCat['id']] = (int)$msCat['listing_count'];
       }
       ?>
-      <!-- store header -->
-      <div class="va-section va-mb-2">
-        <div class="va-d-flex va-justify-between va-items-center">
-          <div>
-            <h1 class="va-section--title">VAYUMA Agri Store</h1>
-            <p class="mkt-live" role="status"><span class="mkt-live__dot" aria-hidden="true"></span>Storefront live · <?= number_format($totalListings) ?> listings · <?= number_format($totalCategories) ?> categories</p>
-          </div>
-          <?php if ($currentUserRole === 'farmer'): ?>
-            <a href="add_produce.php" class="va-btn va-btn--primary va-btn--sm">Add Produce</a>
-          <?php endif; ?>
-        </div>
-      </div>
+      <!-- 2026-12-13 Kilimall-style sticky search header (user-ordered redesign) -->
+      <header class="mkt-store-head">
+        <button type="button" class="mkt-store-head__back" id="mktStoreBack" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <form method="GET" action="market_connect.php" class="mkt-store-head__form" aria-label="Search produce">
+          <input type="hidden" name="category_id" value="<?= (int)$categoryId > 0 ? (int)$categoryId : '' ?>">
+          <input type="text" name="search" id="mktSearchInput" class="mkt-store-head__search" placeholder="Search produce, seeds, tools..." value="<?= vayuma_market_h($search) ?>" autocomplete="off">
+          <button type="submit" class="mkt-store-head__go" aria-label="Search"><?= vayuma_svg_glyph('search') ?></button>
+          <div class="mkt-suggest" id="mktSuggest" hidden></div>
+        </form>
+        <a class="mkt-store-head__sell" href="add_produce.php">+ Sell</a>
+      </header>
 
-      <!-- smart search bar: category-scoped search with live suggestions -->
-      <form method="GET" action="market_connect.php" class="mkt-bar" aria-label="Search and filter listings">
+      <!-- 2026-12-13: slim sticky filter strip (was the bulky mkt-bar row) -->
+      <form method="GET" action="market_connect.php" class="mkt-bar" aria-label="Filter listings">
+        <input type="hidden" name="category_id" value="<?= (int)$categoryId > 0 ? (int)$categoryId : '' ?>">
         <div class="mkt-bar__wrap">
           <div class="mkt-bar__row">
-            <input type="text" name="search" id="mktSearchInput" class="mkt-bar__search" placeholder="<?= vayuma_market_h(t('mkt_search_ph')) ?>" value="<?= vayuma_market_h($search) ?>" autocomplete="off">
-            <select name="category_id" class="mkt-bar__cat" aria-label="<?= vayuma_market_h(t('mkt_sort_latest')) ?>">
-              <option value="">All categories</option>
-              <?php foreach ($marketCatMap as $msCatId => $msCatRow): ?>
-                <option value="<?= (int)$msCatId ?>"<?= $categoryId === (int)$msCatId ? ' selected' : '' ?>><?= vayuma_market_h((string)$msCatRow['name']) ?></option>
+            <select name="location" class="mkt-bar__loc" aria-label="County">
+              <option value="">All Counties</option>
+              <?php foreach ($mktCounties as $mktCounty): ?>
+                <option value="<?= vayuma_market_h($mktCounty) ?>"<?= $location === $mktCounty ? ' selected' : '' ?>><?= vayuma_market_h($mktCounty) ?></option>
               <?php endforeach; ?>
             </select>
-            <select name="sort" class="mkt-bar__sort" aria-label="<?= vayuma_market_h(t('mkt_sort_latest')) ?>">
-              <option value="latest" <?= $sort === 'latest' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_latest')) ?></option>
-              <option value="price_low" <?= $sort === 'price_low' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_price_low')) ?></option>
+            <select name="sort" class="mkt-bar__sort" aria-label="Sort listings">
+              <option value="price_low" <?= $sort === 'price_low' ? 'selected' : '' ?>>Sort: Cheapest</option>
+              <option value="latest" <?= $sort === 'latest' ? 'selected' : '' ?>>Sort: Newest</option>
             </select>
-            <button type="submit" class="mkt-bar__go" aria-label="<?= vayuma_market_h(t('mkt_search_ph')) ?>"><?= vayuma_svg_glyph('search') ?></button>
-          </div>
-          <div class="mkt-suggest" id="mktSuggest" hidden></div>
-          <span class="mkt-bar__count tnum"><?= number_format($totalListings) ?> listings</span>
-          <div class="mkt-bar__chips" role="group" aria-label="Quick filters">
-            <?php if ($mktHasAvail): ?>
-              <button type="submit" name="availability" value="ready" class="mkt-chip<?= $availability === 'ready' ? ' is-active' : '' ?>">Ready</button>
-              <button type="submit" name="availability" value="preharvest" class="mkt-chip<?= $availability === 'preharvest' ? ' is-active' : '' ?>">Pre-harvest</button>
-              <button type="submit" name="availability" value="bulk" class="mkt-chip<?= $availability === 'bulk' ? ' is-active' : '' ?>">Bulk</button>
-            <?php endif; ?>
             <button type="submit" name="verified" value="1" class="mkt-chip<?= $verifiedOnly ? ' is-active' : '' ?>"><?= vayuma_svg_glyph('star') ?> Verified</button>
+            <span class="mkt-bar__count tnum"><?= number_format($totalListings) ?> listings</span>
             <a class="mkt-chip mkt-chip--clear" href="market_connect.php">Clear all</a>
           </div>
           <details class="mkt-more">
-            <summary><?= vayuma_market_h(t('mkt_location_ph')) ?> · <?= vayuma_market_h(t('mkt_min_price')) ?></summary>
+            <summary>More filters</summary>
             <div class="mkt-more__panel">
-              <input type="text" name="location" placeholder="<?= vayuma_market_h(t('mkt_location_ph')) ?>" value="<?= vayuma_market_h($location) ?>">
+              <?php if ($mktHasAvail): ?>
+                <button type="submit" name="availability" value="ready" class="mkt-chip<?= $availability === 'ready' ? ' is-active' : '' ?>">Ready</button>
+                <button type="submit" name="availability" value="preharvest" class="mkt-chip<?= $availability === 'preharvest' ? ' is-active' : '' ?>">Pre-harvest</button>
+                <button type="submit" name="availability" value="bulk" class="mkt-chip<?= $availability === 'bulk' ? ' is-active' : '' ?>">Bulk</button>
+              <?php endif; ?>
               <input type="number" name="min_price" placeholder="<?= vayuma_market_h(t('mkt_min_price')) ?>" value="<?= vayuma_market_h($minPrice) ?>">
               <input type="number" name="max_price" placeholder="<?= vayuma_market_h(t('mkt_max_price')) ?>" value="<?= vayuma_market_h($maxPrice) ?>">
               <button type="submit" class="mkt-chip is-active">Apply</button>
@@ -348,17 +378,31 @@ require_once __DIR__ . '/lib/market_store.php';
         <a class="mkt-tab<?= $mktView === 'wanted' ? ' is-active' : '' ?>" href="market_connect.php?view=wanted"><?= vayuma_svg_glyph('orders') ?> Buy requests</a>
       </nav>
 
-      <!-- category tiles: all agricultural practices -->
-      <?php if ($mktView === 'sale' && $marketCatMap): ?>
-      <section class="mkt-cats" aria-label="Browse store categories">
-        <?php foreach ($marketCatMap as $mktCatId => $mktCatRow): ?>
-        <a class="mkt-cat-tile<?= (int)$categoryId === (int)$mktCatId ? ' is-active' : '' ?>" href="market_connect.php?category_id=<?= (int)$mktCatId ?>">
-          <span class="mkt-cat-tile__dot" aria-hidden="true" style="background: <?= vayuma_market_h((string)$mktCatRow['color_hex']) ?>"></span>
-          <span class="mkt-cat-tile__name"><?= vayuma_market_h((string)$mktCatRow['name']) ?></span>
-          <span class="mkt-cat-tile__count tnum"><?= number_format($mktCatCounts[(int)$mktCatId] ?? 0) ?></span>
+      <!-- 2026-12-13: 96px emerald promo banner (was 26-tile category grid) -->
+      <?php if ($mktView === 'sale'): ?>
+      <section class="mkt-promo" aria-label="Direct farm-to-buyer market">
+        <div class="mkt-promo__copy">
+          <strong>Direct Farm-to-Buyer Market</strong>
+          <span>Zero middlemen • Compare live county prices</span>
+        </div>
+        <a class="mkt-promo__cta" href="add_produce.php">List Produce <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </section>
+
+      <!-- exactly 8 quick categories: 4 cols x 2 rows (no 0 counters — user order) -->
+      <nav class="mkt-cats" aria-label="Quick categories">
+        <?php foreach ($mktQuickCats as $mktQc): ?>
+        <a class="mkt-cat-tile<?= $mktQc['active'] ? ' is-active' : '' ?>" href="<?= vayuma_market_h($mktQc['href']) ?>">
+          <span class="mkt-cat-tile__badge" aria-hidden="true" style="background: <?= vayuma_market_h($mktQc['tint']) ?>">
+            <?php if ($mktQc['img'] !== ''): ?>
+              <img src="<?= vayuma_market_h($mktQc['img']) ?>" alt="" width="28" height="28" loading="lazy">
+            <?php else: ?>
+              <span class="mkt-cat-tile__initial"><?= vayuma_market_h(mb_strtoupper(mb_substr($mktQc['label'], 0, 1))) ?></span>
+            <?php endif; ?>
+          </span>
+          <span class="mkt-cat-tile__name"><?= vayuma_market_h($mktQc['label']) ?></span>
         </a>
         <?php endforeach; ?>
-      </section>
+      </nav>
       <?php endif; ?>
 
       <!-- feed-first product grid -->
@@ -452,23 +496,12 @@ require_once __DIR__ . '/lib/market_store.php';
       </div>
     <?php endif; endif; ?>
 
-      <!-- ready state: zero listings -->
+      <!-- ready state: zero listings — 2026-12-13 single card (no 26-tile grid) -->
       <?php if ($totalListings < 1): ?>
-            <div class="va-empty mkt-ready">
-              <p class="mkt-live" role="status"><span class="mkt-live__dot" aria-hidden="true"></span>Storefront live</p>
-              <div class="va-empty--title">The storefront is live and ready</div>
-              <div class="va-empty--desc">List your first product and buyers can find it straight away.</div>
-              <a href="add_produce.php" class="va-btn va-btn--primary va-btn--sm">Add Your First Produce</a>
-              <div class="mkt-cats mkt-cats--empty" aria-label="Browse categories">
-                <?php foreach ($marketCatMap as $mktCatId2 => $mktCatRow2): ?>
-                <a class="mkt-cat-tile" href="market_connect.php?category_id=<?= (int)$mktCatId2 ?>">
-                  <span class="mkt-cat-tile__dot" aria-hidden="true" style="background: <?= vayuma_market_h((string)($mktCatRow2['color_hex'] ?? '#087d42')) ?>"></span>
-                  <span class="mkt-cat-tile__name"><?= vayuma_market_h((string)$mktCatRow2['name']) ?></span>
-                  <span class="mkt-cat-tile__count tnum">0</span>
-                </a>
-                <?php endforeach; ?>
-              </div>
-              <p class="mkt-ready__hint">Your listing posts to this storefront instantly — set your price per unit and mark it ready, pre-harvest or bulk.</p>
+            <div class="va-empty mkt-ready mkt-empty-card">
+              <div class="va-empty--title">No produce listed in this category yet</div>
+              <div class="va-empty--desc">List your first product and buyers can find it straight away — set your price per unit and mark it ready, pre-harvest or bulk.</div>
+              <a href="add_produce.php" class="va-btn va-btn--primary va-btn--sm">Be the First to Sell</a>
             </div>
       <?php endif; ?>
     </div>

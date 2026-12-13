@@ -118,3 +118,13 @@
     io.observe(sentinel);
   }
 })();
+
+// 2026-12-13 Kilimall store: back arrow (falls back to the store root).
+(function () {
+  var back = document.getElementById('mktStoreBack');
+  if (back) {
+    back.addEventListener('click', function () {
+      if (window.history.length > 1) { window.history.back(); } else { window.location.href = 'market_connect.php'; }
+    });
+  }
+})();

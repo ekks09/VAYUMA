@@ -172,9 +172,13 @@ if (!function_exists('vayuma_ms_render_card')) {
         }
 
         $url = 'produce_details.php?id=' . $id;
-        $isSold = (($product['status'] ?? 'available') === 'sold');
+        $qty = (int)($product['quantity'] ?? 0);
+        $isSold = (($product['status'] ?? 'available') === 'sold') || ($qty <= 0 && isset($product['quantity']));
         $html = '<article class="mkt-product-card' . ($isSold ? ' is-sold' : '') . '" aria-labelledby="mkt-product-title-' . $id . '">';
         $html .= '<a class="mkt-product-card__media" href="produce_details.php?id=' . $id . '" tabindex="-1" aria-hidden="true">';
+        if ($location !== '') {
+            $html .= '<span class="mkt-product-card__county">' . $h($location) . '</span>';
+        }
         if ($isSold) {
             $html .= '<span class="mkt-soldout">' . $h($lang === 'sw' ? 'IMEUZWA' : 'SOLD OUT') . '</span>';
         }
@@ -188,12 +192,27 @@ if (!function_exists('vayuma_ms_render_card')) {
             $html .= '<button type="button" class="mkt-fav mkt-fav--card" data-fav="' . $id . '" aria-label="' . $h($lang === 'sw' ? 'Hifadhi' : 'Save') . '"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.3C.6 8.6 2.2 5 5.6 5c2 0 3.3 1.1 4.4 2.5h.1C11.2 6.1 12.5 5 14.4 5c3.4 0 5 3.6 3.6 6.7C19.5 16.4 12 21 12 21z"/></svg></button>';
         }
         $html .= '<div class="mkt-product-card__body">';
+        // 2026-12-13 Kilimall card (user order): 2-line title, bold 16px KES
+        // price + muted unit, verified/stock line, full-width Order/WhatsApp.
         $html .= '<a class="mkt-product-card__title" href="produce_details.php?id=' . $id . '" id="mkt-product-title-' . $id . '">' . $h($name) . '</a>';
         $html .= '<div class="mkt-product-card__price tnum">' . $h(vayuma_ms_kes($price));
         if ($unit !== '') {
             $html .= ' <span class="mkt-product-card__unit">/ ' . $h($unit) . '</span>';
         }
         $html .= '</div>';
+        // seller & stock line: "✓ Verified Farmer • 20 bags left"
+        $mktStockLine = '';
+        if ($verified) {
+            $mktStockLine .= '<span class="mkt-product-card__tick">' . ($lang === 'sw' ? '✓ Mkulima Aliyethibitishwa' : '✓ Verified Farmer') . '</span>';
+        } elseif ($seller !== '') {
+            $mktStockLine .= '<span>' . $h($sellerLabel) . ': ' . $h($seller) . '</span>';
+        }
+        if ($qty > 0) {
+            $mktStockLine .= '<span>' . (int)$qty . ' ' . ($unit !== '' ? $h($unit) : ($lang === 'sw' ? 'vipimo' : 'units')) . ' left</span>';
+        }
+        if ($mktStockLine !== '') {
+            $html .= '<div class="mkt-product-card__stock">' . $mktStockLine . '</div>';
+        }
         $html .= '<div class="mkt-product-card__meta">';
         if ($negotiable) {
             $html .= '<span class="mkt-pill is-negotiable">' . $h($lang === 'sw' ? 'Inaweza Kubadilishwa' : 'Negotiable') . '</span>';
@@ -202,29 +221,25 @@ if (!function_exists('vayuma_ms_render_card')) {
             $html .= '<span class="mkt-pill is-verified">' . $h($lang === 'sw' ? 'Imethibitishwa' : 'Verified') . '</span>';
         }
         $html .= '</div>';
-        if ($location !== '') {
-            $html .= '<div class="mkt-product-card__loc">' . $h($location) . '</div>';
-        }
-        if ($seller !== '') {
-            $html .= '<div class="mkt-product-card__loc">' . $h($sellerLabel) . ': ' . $h($seller) . '</div>';
-        }
+        // full-width action button + compact secondary actions
         $html .= '<div class="mkt-product-card__actions">';
+        $html .= '<a class="mkt-card-order" href="' . $url . '#request-produce">' . $h($orderLabel) . ' / WhatsApp</a>';
+        $html .= '</div><div class="mkt-product-card__subactions">';
         $html .= '<a class="mkt-mini-btn" href="' . $url . '">' . $h($detailsLabel) . '</a>';
-        $html .= '<a class="mkt-mini-btn" href="' . $url . '#request-produce">' . $h($orderLabel) . '</a>';
         $html .= '<a class="mkt-mini-btn" href="' . $url . '#message-seller">' . $h($messageLabel) . '</a>';
         if ($viewerId > 0 && $farmerId === $viewerId) {
-            $html .= '<a class="mkt-mini-btn" href="my_produce.php">' . $h($yoursLabel) . '</a>';
             $html .= '<a class="mkt-mini-btn" href="my_produce.php">' . $h($manageLabel) . '</a>';
         }
         $html .= '</div>';
         if ($canQuote && $viewerId > 0 && function_exists('vayuma_csrf_field')) {
+            $html .= '<details class="mkt-quote-fold"><summary>' . $h($lang === 'sw' ? 'Toa bei' : 'Make an offer') . '</summary>';
             $html .= '<form method="post" action="market_connect.php" class="mkt-quote-form">';
             $html .= vayuma_csrf_field();
             $html .= '<input type="hidden" name="mkt_quote" value="request">';
             $html .= '<input type="hidden" name="listing_id" value="' . $id . '">';
             $html .= '<input type="number" name="quote_price" step="0.01" min="1" required placeholder="Your price (KES)" class="mkt-quote-form__price tnum">';
             $html .= '<button type="submit" class="mkt-mini-btn" data-busy-label="Sending…">Request Quote</button>';
-            $html .= '</form>';
+            $html .= '</form></details>';
         }
         $html .= '</div></article>';
         return $html;

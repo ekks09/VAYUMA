@@ -100,7 +100,7 @@ $boot = [
   <h1 class="cm-title" id="cmTitle">Community</h1>
   <button class="cm-iconbtn cm-searchbtn" id="cmSearchBtn" aria-label="Search"></button>
   <button class="cm-iconbtn cm-bellbtn" id="cmBellBtn" aria-label="Notifications"><span class="cm-bell-dot" id="cmBellDot" hidden></span></button>
-  <button class="cm-postbtn" id="cmPostBtn"><span class="cm-postbtn-plus"></span><span class="cm-postbtn-label">+ Post</span></button>
+  <button class="cm-postbtn" id="cmPostBtn"><span class="cm-postbtn-plus"></span><span class="cm-postbtn-label">Post</span></button>
 </header>
 
 <nav class="cm-strip" id="cmStrip" aria-label="Feeds and circles"></nav>
@@ -109,7 +109,6 @@ $boot = [
 
 <section class="cm-toolbar" id="cmToolbar">
   <button class="cm-avatar cm-avatar--32" id="cmMeBtn" aria-label="Me"></button>
-  <button class="cm-fakeinput" id="cmComposerTrigger"><span class="cm-fakeinput-cam"></span><span class="cm-fakeinput-text">Ask or share a farm photo…</span></button>
   <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">Best</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg></button>
 </section>
 
