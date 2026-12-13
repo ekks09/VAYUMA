@@ -3,6 +3,8 @@
 session_start();
 require_once __DIR__ . '/../../lib/community/core.php';
 require_once __DIR__ . '/../../lib/community/Feed.php';
+vayuma_cm_require_tables($conn);
+
 
 vayuma_cm_method('POST');
 vayuma_cm_require_csrf();
@@ -163,6 +165,11 @@ $stmt = $conn->prepare('INSERT INTO community_posts
    image_url, image_w, image_h, image_color, content_hash, risk_tier, quality_score, shuffle_bucket,
    status, created_at)
   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
+if (!$stmt) {
+    // Old/absent community_posts schema (e.g. the retired reddit-era shape).
+    error_log('VAYUMA create_post prepare failed: ' . $conn->error);
+    vayuma_cm_fail('migrate', 'Community database schema is out of date — run the community setup SQL.', 503);
+}
 $type = 'farmer_live';
 $b = random_int(0, 63);
 $qs = 0.6;
@@ -175,9 +182,14 @@ if (!$stmt->execute()) {
 $newId = (int)$conn->insert_id;
 $stmt->close();
 
-$res = $conn->query('SELECT p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
+try {
+    $res = $conn->query('SELECT p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
   0 AS my_vote, 0 AS i_saved, 0 AS i_follow FROM community_posts p
   JOIN community_profiles a ON a.id = p.author_id WHERE p.id = ' . $newId . ' LIMIT 1');
+} catch (Throwable $postReadError) {
+    error_log('VAYUMA create_post read-back failed: ' . $postReadError->getMessage());
+    vayuma_cm_fail('migrate', 'Community database schema is out of date — run the community setup SQL.', 503);
+}
 $row = $res ? $res->fetch_assoc() : [];
 [$names, $accents] = vayuma_cm_circle_maps($conn);
 vayuma_cm_json(true, ['post' => vayuma_cm_post_object($row ?: [], $names, $accents),

@@ -37,10 +37,13 @@ test('For sale vs Buy requests split (Agrisoko anatomy)', () => {
 });
 
 test('category tiles are active entry points in feed AND zero state', () => {
+  // 2026-12-13 user override (Kilimall store rebuild): the 26-tile grid with
+  // per-category counts is replaced by exactly 8 quick category icons and the
+  // zero state is a single card. Pins updated: the quick grid + ready card.
   const market = read('market_connect.php');
   assert.ok(market.includes('class="mkt-cats"'), 'browse grid');
-  assert.ok(market.includes('mkt-cat-tile__count tnum'), 'per-category counts');
-  assert.ok(market.includes('mkt-cats--empty'), 'tiles reused in the ready state');
+  assert.ok(market.includes("'label' => 'All Items'"), '8 quick categories incl. All Items');
+  assert.ok(market.includes('mkt-empty-card'), 'single-card zero state');
   assert.ok(market.includes('mkt-ready'), 'ready state kept');
 });
 
@@ -52,7 +55,10 @@ test('listing cards carry the high-signal set', () => {
   assert.ok(lib.includes('is-verified'), 'verified seller badge');
   const market = read('market_connect.php');
   assert.ok(market.includes('vayuma_market_kes'), 'KES helper');
-  assert.ok(market.includes('mkt_location_ph'), 'location metadata');
+  // 2026-12-13 user override: the free-text location prompt is replaced by the
+  // "All Counties" dropdown in the sticky filter strip.
+  assert.ok(market.includes('All Counties'), 'county dropdown');
+  assert.ok(market.includes('name="location"'), 'location filter intact');
 });
 
 test('async busy locks on every quote action', () => {

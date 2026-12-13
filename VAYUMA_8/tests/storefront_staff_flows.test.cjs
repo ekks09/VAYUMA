@@ -126,10 +126,14 @@ test('community feed keeps one strip toolbar and card polish (2026-12-12 rebuild
 
 test('storefront is a ready-state marketplace at zero listings', () => {
   const market = read('market_connect.php');
-  assert.ok(market.includes('class="mkt-live"'), 'live status line');
-  assert.ok(market.includes('The storefront is live and ready'), 'ready-state empty title');
+  // 2026-12-13 user override (Kilimall store rebuild): the ready-state copy is
+  // the spec empty card — single centered card, "No produce listed in this
+  // category yet" + "Be the First to Sell". The live count line now lives in
+  // the sticky filter strip (mkt-bar__count).
+  assert.ok(market.includes('mkt-bar__count tnum'), 'live listing count in the filter strip');
+  assert.ok(market.includes('No produce listed in this category yet'), 'ready-state empty title');
   assert.ok(market.includes('mkt-ready'), 'ready-state block');
-  assert.ok(market.includes('Add Your First Produce'), 'farmer CTA');
+  assert.ok(market.includes('Be the First to Sell'), 'farmer CTA');
   assert.ok(market.includes('vayuma_market_kes'), 'KES formatter');
   assert.ok(market.includes('name="availability"'), 'availability filter');
   assert.ok(market.includes('name="verified"'), 'verified filter');

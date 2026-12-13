@@ -2,6 +2,8 @@
 /** VAYUMA Community rebuild — moderation actions (spec §10.4, admin only). */
 session_start();
 require_once __DIR__ . '/../../lib/community/core.php';
+vayuma_cm_require_tables($conn);
+
 
 vayuma_cm_method('POST');
 vayuma_cm_require_csrf();

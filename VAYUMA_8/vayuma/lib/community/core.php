@@ -122,6 +122,21 @@ function vayuma_cm_require_user(): int
  * The caller's community profile row (or null when no handle yet).
  * Server-side only: derived from the session, never from the request body.
  */
+/**
+ * Community tables present? (2026-12-13: a live DB without the community
+ * migrations used to answer HTML 500s, which the app rendered as "You're
+ * offline / Couldn't load posts"). Missing tables now answer a clean
+ * {ok:false, error:{code:'migrate'}} envelope with setup instructions.
+ */
+function vayuma_cm_require_tables(mysqli $conn, array $tables = ['community_profiles', 'community_posts', 'community_circles']): void
+{
+    foreach ($tables as $table) {
+        if (!vayuma_cm_table_exists($conn, (string)$table)) {
+            vayuma_cm_fail('migrate', 'Community database setup is required (missing table: ' . $table . '). Run the community setup SQL.', 503);
+        }
+    }
+}
+
 function vayuma_cm_profile(mysqli $conn, bool $require = false): ?array
 {
     static $cache = false;

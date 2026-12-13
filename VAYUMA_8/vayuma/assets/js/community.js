@@ -15,8 +15,8 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "You're offline — reconnect to see new posts.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', feed_error: "Couldn't load posts", feed_error_offline: "You're offline — posts will load when you reconnect.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'Your feed is warming up. Follow farmers or join circles to fill it.', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Huna mtandao — ungana tena kuona machapisho mapya.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', feed_error: 'Imeshindwa kupakia machapisho', feed_error_offline: 'Huna mtandao — machapisho yatapakia utakapoungana tena.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Lako la kula linajaa. Fuata wakulima au jiunge na vikundi.', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "You're offline — reconnect to see new posts.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "You're offline — posts will load when you reconnect.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'Your feed is warming up. Follow farmers or join circles to fill it.', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Huna mtandao — ungana tena kuona machapisho mapya.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Huna mtandao — machapisho yatapakia utakapoungana tena.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Lako la kula linajaa. Fuata wakulima au jiunge na vikundi.', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
@@ -43,7 +43,6 @@ $('#cmCommentSend').innerHTML = ic('send');
 $('#cmComposerCamera').innerHTML = ic('camera');
 $('#cmComposerGallery').innerHTML = ic('image');
 $('#cmComposerPreviewX').innerHTML = ic('x');
-$('.cm-fakeinput-cam').innerHTML = ic('camera', 18);
 $('#cmOffline').innerHTML = ic('wifi-off', 16) + `<span>${t('offline')}</span>`;
 
 /* --------------------------------------------------------- nav height (§4.12) */
@@ -423,8 +422,9 @@ async function renderFeed(append = false) {
     // 2026-12-13 (user: "reports offline and shows no posts"): say what is
     // actually wrong (offline vs server) and retry on our own a few times.
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const migrate = j && j.error && j.error.code === 'migrate';
     const err = el('div', 'cm-errcard');
-    err.innerHTML = '<div>' + (offline ? t('feed_error_offline') : t('feed_error')) + '</div>';
+    err.innerHTML = '<div>' + (migrate ? t('feed_error_migrate') : (offline ? t('feed_error_offline') : t('feed_error'))) + '</div>';
     const retry = el('button', null, t('retry'));
     retry.onclick = () => renderFeed(false);
     err.appendChild(retry);
@@ -951,7 +951,6 @@ function openComposer() {
   };
   validate();
 }
-$('#cmComposerTrigger').onclick = openComposer;
 $('#cmPostBtn').onclick = openComposer;
 $('#cmComposerClose').onclick = () => { $('#cmComposer').hidden = true; };
 
