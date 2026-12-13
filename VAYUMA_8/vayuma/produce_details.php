@@ -72,8 +72,40 @@ $navLinks = [
     'Marketplace' => 'market_connect.php',
 ];
 
+/* Marketplace store data (spec §7.4/§7.6): seller shop, listing extras,
+ * favourite state — feeds the sticky action bar and the Request-to-Buy modal. */
+$mpSellerId = (int)($produce['farmer_id'] ?? 0);
+$mpShop = null; $mpMeta = null; $mpSellerPhone = ''; $mpSellerWhatsapp = ''; $mpMinQty = 1.0; $mpIsFav = false;
+if ($mpSellerId > 0) {
+    $mpSt = $conn->prepare('SELECT shop_name, phone, whatsapp, is_verified FROM mp_seller_profiles WHERE user_id = ? LIMIT 1');
+    $mpSt->bind_param('i', $mpSellerId);
+    $mpSt->execute();
+    $mpShop = $mpSt->get_result()->fetch_assoc();
+    $mpSt->close();
+    if ($mpShop) {
+        $mpSellerPhone = (string)$mpShop['phone'];
+        $mpSellerWhatsapp = trim((string)($mpShop['whatsapp'] ?? '')) !== '' ? (string)$mpShop['whatsapp'] : $mpSellerPhone;
+    }
+    $mmSt = $conn->prepare('SELECT min_order_qty FROM mp_listing_meta WHERE listing_id = ? LIMIT 1');
+    $mmSt->bind_param('i', $produce_id);
+    $mmSt->execute();
+    $mmRow = $mmSt->get_result()->fetch_assoc();
+    $mmSt->close();
+    if ($mmRow) $mpMinQty = max(0.01, (float)$mmRow['min_order_qty']);
+}
+if ($currentUserId > 0) {
+    $fvSt = $conn->prepare('SELECT id FROM saved_items WHERE user_id = ? AND produce_listing_id = ? LIMIT 1');
+    $fvSt->bind_param('ii', $currentUserId, $produce_id);
+    $fvSt->execute();
+    $mpIsFav = (bool)$fvSt->get_result()->fetch_assoc();
+    $fvSt->close();
+}
+$mpShopName = $mpShop !== null && trim((string)$mpShop['shop_name']) !== '' ? (string)$mpShop['shop_name'] : (string)($produce['farmer_name'] ?? '');
+$mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
+
 ?>
 
+<meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <link rel="stylesheet" href="assets/css/storefront.css?v=1">
 <main class="va-page-main" id="va-main-content">
   <div class="va-container">
@@ -283,8 +315,74 @@ $navLinks = [
       </div>
     </div>
   </div>
+
+  <!-- Sticky action bar (spec §7.4/§7.5): contact + Request to Buy, one thumb away. -->
+  <div class="mkt-actionbar" role="region" aria-label="<?= h(vayuma_lang_is_sw() ? 'Vitendo vya tangazo' : 'Listing actions') ?>">
+    <button class="mkt-fav<?= $mpIsFav ? ' is-active' : '' ?>" data-fav="<?= (int)$produce['id'] ?>" aria-label="<?= h(vayuma_lang_is_sw() ? 'Hifadhi' : 'Save') ?>">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.3C.6 8.6 2.2 5 5.6 5c2 0 3.3 1.1 4.4 2.5h.1C11.2 6.1 12.5 5 14.4 5c3.4 0 5 3.6 3.6 6.7C19.5 16.4 12 21 12 21z"/></svg>
+    </button>
+    <?php if ($currentUserId > 0 && $mpSellerId !== $currentUserId && $mpSellerPhone !== ''): ?>
+      <a class="mkt-btn mkt-btn--ghost" href="tel:<?= h($mpSellerPhone) ?>">
+        <svg class="va-icon" width="18" height="18"><use href="frontend/images/icons.svg?v=20261202#va-icon-call"/></svg> <?= h(vayuma_lang_is_sw() ? 'Piga' : 'Call') ?>
+      </a>
+      <?php if ($mpSellerWhatsapp !== ''): ?>
+      <a class="mkt-btn mkt-btn--wa" target="_blank" rel="noopener" href="https://wa.me/<?= h(preg_replace('/[^0-9]/', '', $mpSellerWhatsapp)) ?>">WhatsApp</a>
+      <?php endif; ?>
+    <?php endif; ?>
+    <?php if ($currentUserId > 0 && $canPlaceOrder && $mpSellerId !== $currentUserId && ($produce['status'] ?? '') === 'available'): ?>
+      <button class="mkt-btn mkt-btn--primary mkt-btn--grow" data-open-order-modal><?= h(vayuma_lang_is_sw() ? 'Ombi la Kununua' : 'Request to Buy') ?></button>
+    <?php elseif ($currentUserId === 0): ?>
+      <a class="mkt-btn mkt-btn--primary mkt-btn--grow" href="login.php"><?= h(vayuma_lang_is_sw() ? 'Ingia kuwasiliana / kununua' : 'Sign in to contact or buy') ?></a>
+    <?php endif; ?>
+    <a class="mkt-btn mkt-btn--ghost mkt-btn--sm" href="marketplace_shop.php?id=<?= (int)$mpSellerId ?>"><?= h(vayuma_lang_is_sw() ? 'Duka' : 'Shop') ?></a>
+    <?php if ($currentUserId > 0 && $mpSellerId !== $currentUserId): ?>
+      <button class="mkt-report" data-report-listing="<?= (int)$produce['id'] ?>"><?= h(vayuma_lang_is_sw() ? 'Ripoti' : 'Report') ?></button>
+    <?php endif; ?>
+  </div>
 </main>
 
+<!-- Request-to-Buy modal (spec §7.5) -->
+<div class="mkt-modal" id="mktOrderModal" data-price="<?= h($produce['price_per_unit'] ?? '0') ?>" data-unit="<?= h($produce['unit'] ?? '') ?>" hidden>
+  <div class="mkt-modal__scrim" data-close></div>
+  <div class="mkt-modal__panel" role="dialog" aria-modal="true" aria-label="<?= h(vayuma_lang_is_sw() ? 'Ombi la Kununua' : 'Request to Buy') ?>">
+    <div class="mkt-modal__form">
+      <h2 class="mkt-modal__title"><?= h(vayuma_lang_is_sw() ? 'Ombi la Kununua' : 'Request to Buy') ?></h2>
+      <p class="mkt-modal__sub"><?= h($produce['produce_name'] ?? '') ?> · KES <?= number_format((float)($produce['price_per_unit'] ?? 0), 2) ?> / <?= h($produce['unit'] ?? '') ?></p>
+      <form>
+        <?= vayuma_csrf_field() ?>
+        <input type="hidden" name="listing_id" value="<?= (int)$produce['id'] ?>">
+        <label class="mkt-field"><?= h(vayuma_lang_is_sw() ? 'Kiasi' : 'Quantity') ?> (<?= h($produce['unit'] ?? '') ?>)
+          <input type="number" name="quantity" min="<?= h($mpMinQty) ?>" max="<?= h($produce['quantity'] ?? '') ?>" step="0.01" value="<?= h($mpMinQty) ?>" required inputmode="decimal">
+        </label>
+        <label class="mkt-field"><?= h(vayuma_lang_is_sw() ? 'Njia ya kupokea' : 'Fulfilment') ?>
+          <select name="fulfilment">
+            <option value="pickup"><?= h(vayuma_lang_is_sw() ? 'Kuchukua mwenyewe' : 'Pickup') ?></option>
+            <option value="delivery"><?= h(vayuma_lang_is_sw() ? 'Kuletewa' : 'Delivery') ?></option>
+          </select>
+        </label>
+        <div data-address-wrap hidden>
+          <label class="mkt-field"><?= h(vayuma_lang_is_sw() ? 'Anwani ya kuletewa' : 'Delivery address') ?>
+            <input type="text" name="delivery_address" maxlength="255" placeholder="<?= h(vayuma_lang_is_sw() ? 'Mtaa, mji' : 'Street, town') ?>">
+          </label>
+        </div>
+        <label class="mkt-field"><?= h(vayuma_lang_is_sw() ? 'Ujumbe (hiari)' : 'Note (optional)') ?>
+          <textarea name="buyer_note" rows="2" maxlength="300" placeholder="<?= h(vayuma_lang_is_sw() ? 'Mahitaji maalum' : 'Anything the seller should know') ?>"></textarea>
+        </label>
+        <p class="mkt-modal__total"><?= h(vayuma_lang_is_sw() ? 'Jumla' : 'Total') ?>: <strong data-order-total>KES 0.00</strong></p>
+        <p class="mkt-modal__note"><?= h(vayuma_lang_is_sw() ? 'Malipo: taslimu wakati wa kukabidhiwa. Bei imefungwa wakati muuzaji anakubali.' : 'Payment: cash on fulfilment. The price is locked when the seller accepts.') ?></p>
+        <button type="submit" class="mkt-btn mkt-btn--primary mkt-btn--grow" data-label="<?= h(vayuma_lang_is_sw() ? 'Tuma ombi' : 'Send request') ?>"><?= h(vayuma_lang_is_sw() ? 'Tuma ombi' : 'Send request') ?></button>
+        <button type="button" class="mkt-btn mkt-btn--ghost mkt-btn--grow" data-close><?= h(vayuma_lang_is_sw() ? 'Ghairi' : 'Cancel') ?></button>
+      </form>
+    </div>
+    <div class="mkt-modal__done" hidden>
+      <h2 class="mkt-modal__title"><?= h(vayuma_lang_is_sw() ? 'Ombi limetumwa' : 'Request sent') ?></h2>
+      <p class="mkt-modal__sub"><?= h(vayuma_lang_is_sw() ? 'Agizo' : 'Order') ?> <strong data-order-code>VM-XXXXXX</strong> — <?= h(vayuma_lang_is_sw() ? 'linasubiri kuthibitishwa na muuzaji.' : 'pending the seller’s confirmation.') ?></p>
+      <a class="mkt-btn mkt-btn--primary mkt-btn--grow" href="marketplace_orders.php"><?= h(vayuma_lang_is_sw() ? 'Maagizo Yangu' : 'My Orders') ?></a>
+      <button type="button" class="mkt-btn mkt-btn--ghost mkt-btn--grow" data-close><?= h(vayuma_lang_is_sw() ? 'Funga' : 'Close') ?></button>
+    </div>
+  </div>
+</div>
+<script src="assets/js/market-orders.js" defer></script>
 
 <!-- Related Produce -->
 <?php

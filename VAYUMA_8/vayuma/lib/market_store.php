@@ -172,14 +172,21 @@ if (!function_exists('vayuma_ms_render_card')) {
         }
 
         $url = 'produce_details.php?id=' . $id;
-        $html = '<article class="mkt-product-card" aria-labelledby="mkt-product-title-' . $id . '">';
+        $isSold = (($product['status'] ?? 'available') === 'sold');
+        $html = '<article class="mkt-product-card' . ($isSold ? ' is-sold' : '') . '" aria-labelledby="mkt-product-title-' . $id . '">';
         $html .= '<a class="mkt-product-card__media" href="produce_details.php?id=' . $id . '" tabindex="-1" aria-hidden="true">';
+        if ($isSold) {
+            $html .= '<span class="mkt-soldout">' . $h($lang === 'sw' ? 'IMEUZWA' : 'SOLD OUT') . '</span>';
+        }
         if ($image !== '') {
             $html .= '<img class="mkt-product-card__image" src="' . $h($image) . '" alt="" loading="lazy" decoding="async">';
         } else {
             $html .= '<span class="mkt-product-card__placeholder" aria-hidden="true"></span>';
         }
         $html .= '</a>';
+        if (!$isSold) {
+            $html .= '<button type="button" class="mkt-fav mkt-fav--card" data-fav="' . $id . '" aria-label="' . $h($lang === 'sw' ? 'Hifadhi' : 'Save') . '"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.3C.6 8.6 2.2 5 5.6 5c2 0 3.3 1.1 4.4 2.5h.1C11.2 6.1 12.5 5 14.4 5c3.4 0 5 3.6 3.6 6.7C19.5 16.4 12 21 12 21z"/></svg></button>';
+        }
         $html .= '<div class="mkt-product-card__body">';
         $html .= '<a class="mkt-product-card__title" href="produce_details.php?id=' . $id . '" id="mkt-product-title-' . $id . '">' . $h($name) . '</a>';
         $html .= '<div class="mkt-product-card__price tnum">' . $h(vayuma_ms_kes($price));
