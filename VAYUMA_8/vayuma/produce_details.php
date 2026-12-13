@@ -153,7 +153,63 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 
       <div class="va-card va-card--p va-mb-6">
         <?php if (!empty($produce['image'])): ?>
-          <img src="<?= h($produce['image']) ?>" alt="<?= h($produce['produce_name']) ?>" style="width:100%;max-height:400px;object-fit:cover;border-radius:var(--va-radius);margin-bottom:var(--va-space-4);background:#edf4ed;">
+          <?php
+          $pdGallery = [(string)$produce['image']];
+          try {
+              $gSt = $conn->prepare('SELECT image_url FROM mp_listing_images WHERE listing_id = ? ORDER BY sort_order, id LIMIT 8');
+              if ($gSt) {
+                  $gSt->bind_param('i', $produce_id);
+                  $gSt->execute();
+                  $gRes = $gSt->get_result();
+                  while ($gRes && ($gRow = $gRes->fetch_assoc())) {
+                      if (!empty($gRow['image_url'])) { $pdGallery[] = (string)$gRow['image_url']; }
+                  }
+                  $gSt->close();
+              }
+          } catch (Throwable $e) { /* gallery table optional until setup runs */ }
+          $pdGallery = array_values(array_unique($pdGallery));
+          ?>
+          <div class="mkt-gallery" data-gallery>
+            <div class="mkt-gallery__stage">
+              <img id="mktGalleryMain" src="<?= h($pdGallery[0]) ?>" alt="<?= h($produce['produce_name']) ?>" style="background:#edf4ed;">
+              <?php if (count($pdGallery) > 1): ?>
+              <span class="mkt-gallery__count" data-gallery-count>1 / <?= count($pdGallery) ?></span>
+              <button type="button" class="mkt-gallery__nav mkt-gallery__nav--prev" data-gallery-prev aria-label="Previous photo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <button type="button" class="mkt-gallery__nav mkt-gallery__nav--next" data-gallery-next aria-label="Next photo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+              <?php endif; ?>
+            </div>
+            <?php if (count($pdGallery) > 1): ?>
+            <div class="mkt-gallery__thumbs" role="tablist" aria-label="Listing photos">
+              <?php foreach ($pdGallery as $pdI => $pdUrl): ?>
+              <button type="button" class="mkt-gallery__thumb<?= $pdI === 0 ? ' is-active' : '' ?>" data-gallery-thumb data-gallery-src="<?= h($pdUrl) ?>" aria-label="Photo <?= $pdI + 1 ?>"><img src="<?= h($pdUrl) ?>" alt="" loading="lazy"></button>
+              <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+          </div>
+          <?php if (count($pdGallery) > 1): ?>
+          <script>
+          (function () {
+            var root = document.querySelector('[data-gallery]');
+            if (!root) return;
+            var main = root.querySelector('#mktGalleryMain');
+            var count = root.querySelector('[data-gallery-count]');
+            var thumbs = Array.prototype.slice.call(root.querySelectorAll('[data-gallery-thumb]'));
+            var idx = 0;
+            function show(i) {
+              idx = (i + thumbs.length) % thumbs.length;
+              var src = thumbs[idx].getAttribute('data-gallery-src');
+              if (src) main.src = src;
+              thumbs.forEach(function (t, n) { t.classList.toggle('is-active', n === idx); });
+              if (count) count.textContent = (idx + 1) + ' / ' + thumbs.length;
+            }
+            thumbs.forEach(function (t, n) { t.addEventListener('click', function () { show(n); }); });
+            var prev = root.querySelector('[data-gallery-prev]');
+            var next = root.querySelector('[data-gallery-next]');
+            if (prev) prev.addEventListener('click', function () { show(idx - 1); });
+            if (next) next.addEventListener('click', function () { show(idx + 1); });
+          })();
+          </script>
+          <?php endif; ?>
         <?php endif; ?>
 
         <div class="va-d-flex va-justify-between va-items-start va-mb-4">

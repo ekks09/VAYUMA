@@ -241,6 +241,34 @@ $spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
 
         <div class="va-profile-card">
+            <?php
+            $rowExtras = [];
+            try {
+                $reSt = $conn->prepare('SELECT id, image_url FROM mp_listing_images WHERE listing_id = ? ORDER BY sort_order, id LIMIT 8');
+                if ($reSt) {
+                    $reSt->bind_param('i', $row['id']);
+                    $reSt->execute();
+                    $reRes = $reSt->get_result();
+                    while ($reRes && ($reRow = $reRes->fetch_assoc())) { $rowExtras[] = $reRow; }
+                    $reSt->close();
+                }
+            } catch (Throwable $e) { /* gallery table optional until setup runs */ }
+            ?>
+            <?php if ($rowExtras): ?>
+            <div class="va-profile-label" style="margin-bottom:6px">EXTRA PHOTOS (<?= count($rowExtras) ?>)</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+                <?php foreach ($rowExtras as $reRow): ?>
+                <div style="text-align:center">
+                    <img src="<?= htmlspecialchars((string)$reRow['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--va-border)">
+                    <form action="auth/remove_listing_photo.php" method="POST" style="margin:2px 0 0">
+                        <?= vayuma_csrf_field() ?>
+                        <input type="hidden" name="photo_id" value="<?= (int)$reRow['id'] ?>">
+                        <button type="submit" style="font-size:11px;color:#b3261e;background:none;border:none;cursor:pointer;padding:2px 0">Remove</button>
+                    </form>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
 
             <h3>
 

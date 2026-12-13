@@ -139,6 +139,48 @@ if (isset($_FILES['image'])) {
     }
 }
 
+// Extra gallery photos (mp_listing_images, spec §7.4): up to 4, same rules
+// as the cover (JPG/PNG/WEBP, 5 MB each), stored under uploads/produce/.
+$extraPhotos = [];
+if (isset($_FILES['photos']) && is_array($_FILES['photos']) && is_array($_FILES['photos']['name'] ?? null)) {
+    $phNames = $_FILES['photos']['name'];
+    $phCount = count($phNames);
+    if ($phCount > 4) {
+        vayuma_fail_produce_listing('You can add at most 4 extra photos.');
+    }
+    $allowedExtra = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $extraDir = dirname(__DIR__) . '/uploads/produce/';
+    for ($pi = 0; $pi < $phCount; $pi++) {
+        if ((int)($_FILES['photos']['error'][$pi] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+        if ((int)($_FILES['photos']['error'][$pi] ?? -1) !== UPLOAD_ERR_OK) {
+            vayuma_fail_produce_listing('One of the extra photos could not be uploaded. Choose the files again and retry.');
+        }
+        $phTmp = (string)($_FILES['photos']['tmp_name'][$pi] ?? '');
+        $phSize = (int)($_FILES['photos']['size'][$pi] ?? 0);
+        if ($phSize <= 0 || $phSize > 5 * 1024 * 1024) {
+            vayuma_fail_produce_listing('Each extra photo must be 5 MB or smaller.');
+        }
+        if ($phTmp === '' || !is_uploaded_file($phTmp)) {
+            vayuma_fail_produce_listing('The photo upload is invalid. Choose the files again and retry.');
+        }
+        $phInfo = new finfo(FILEINFO_MIME_TYPE);
+        $phMime = (string)$phInfo->file($phTmp);
+        if (!isset($allowedExtra[$phMime])) {
+            vayuma_fail_produce_listing('Use a JPG, PNG, or WEBP image.');
+        }
+        if (!is_dir($extraDir) && !mkdir($extraDir, 0755, true) && !is_dir($extraDir)) {
+            vayuma_fail_produce_listing('The photos could not be saved right now. Please try again.');
+        }
+        $phName = 'produce_' . $farmerId . '_' . bin2hex(random_bytes(12)) . '.' . $allowedExtra[$phMime];
+        if (!move_uploaded_file($phTmp, $extraDir . $phName)) {
+            vayuma_fail_produce_listing('The photos could not be saved. Choose them again and retry.');
+        }
+        $extraPhotos[] = 'uploads/produce/' . $phName;
+    }
+}
+
 try {
     $stmt = $conn->prepare(
         "INSERT INTO produce_listings
@@ -192,7 +234,25 @@ try {
     if ($uploadedFile !== null && is_file($uploadedFile)) {
         unlink($uploadedFile);
     }
+    foreach ($extraPhotos as $extraRel) {
+        $extraAbs = dirname(__DIR__) . '/' . $extraRel;
+        if (is_file($extraAbs)) { unlink($extraAbs); }
+    }
     vayuma_fail_produce_listing('Your listing could not be saved. Please review the details and try again.');
+}
+
+if ($extraPhotos) {
+    try {
+        $giStmt = $conn->prepare('INSERT INTO mp_listing_images (listing_id, image_url, thumb_url, sort_order) VALUES (?,?,?,?)');
+        foreach ($extraPhotos as $giN => $giRel) {
+            if (!$giStmt) { break; }
+            $giStmt->bind_param('issi', $newListingId, $giRel, $giRel, $giN);
+            $giStmt->execute();
+        }
+        if ($giStmt) { $giStmt->close(); }
+    } catch (Throwable $e) {
+        error_log('VAYUMA extra listing photos not indexed: ' . $e->getMessage());
+    }
 }
 
 require_once __DIR__ . '/../lib/ai/events.php';

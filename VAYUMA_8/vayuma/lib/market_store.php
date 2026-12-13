@@ -76,9 +76,18 @@ if (!function_exists('vayuma_ms_fetch_feed')) {
         ];
         $order = $sortMap[(string)($filters['sort'] ?? '')] ?? 'pl.created_at DESC';
 
+        $msHasGallery = false;
+        try {
+            $msGt = $conn->query("SHOW TABLES LIKE 'mp_listing_images'");
+            $msHasGallery = $msGt && $msGt->num_rows > 0;
+            if ($msGt) { $msGt->close(); }
+        } catch (Throwable $e) { $msHasGallery = false; }
+        $extraSelect = $msHasGallery
+            ? ",\n                       (SELECT COUNT(*) FROM mp_listing_images li WHERE li.listing_id = pl.id) AS extra_photos"
+            : '';
         $sql = "SELECT pl.id, pl.farmer_id, pl.produce_name, pl.category, pl.quantity, pl.unit,
                        pl.price_per_unit, pl.location, pl.image, pl.status,
-                       pl.created_at,
+                       pl.created_at{$extraSelect},
                        u.full_name AS farmer_name, u.role AS farmer_role
                 FROM produce_listings pl
                 LEFT JOIN users u ON pl.farmer_id = u.id
@@ -213,6 +222,10 @@ if (!function_exists('vayuma_ms_render_card')) {
         }
         if ($qty > 0) {
             $mktStockLine .= '<span>' . (int)$qty . ' ' . ($unit !== '' ? $h($unit) : ($lang === 'sw' ? 'vipimo' : 'units')) . ' left</span>';
+        }
+        $extraN = (int)($product['extra_photos'] ?? 0);
+        if ($extraN > 0) {
+            $mktStockLine .= '<span>' . ($extraN + 1) . ($lang === 'sw' ? ' picha' : ' photos') . '</span>';
         }
         if ($mktStockLine !== '') {
             $html .= '<div class="mkt-product-card__stock">' . $mktStockLine . '</div>';

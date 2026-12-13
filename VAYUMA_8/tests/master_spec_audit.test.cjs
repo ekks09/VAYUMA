@@ -64,7 +64,9 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   assert.ok(pwa.includes('Sasisho jipya liko tayari'), 'SW toast');
   assert.ok(pwa.includes('beforeinstallprompt'), 'install prompt kept');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v52'"), 'cache v38');
+// 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
+// marketplace precache set — version pins track the current CACHE name.
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v53'"), 'cache v38');
   assert.ok(sw.includes('fd-setup-strip.js'), 'strip script precached');
   assert.ok(sw.includes('field-actions.js'), 'field actions precached');
   const php = read('includes/pwa.php');
@@ -188,6 +190,8 @@ test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout
   assert.ok(nc.includes('overscroll-behavior: contain'), 'notification list containment');
   const sub = read('assets/css/components-subscribe.css');
   assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v52'"), 'sw v40 for precached css');
+// 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
+// marketplace precache set — version pins track the current CACHE name.
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v53'"), 'sw v40 for precached css');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=19'), 'dashboard css v14');
 });

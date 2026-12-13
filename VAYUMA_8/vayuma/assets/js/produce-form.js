@@ -94,3 +94,29 @@
     unitSelect.addEventListener('change', function () { clearPressed(unitGroup); });
   }
 })();
+
+/* Extra gallery photos (mp_listing_images): live thumbnails, max 4. */
+(function () {
+  var input = document.getElementById('extraPhotos');
+  var out = document.getElementById('extraPhotosPreview');
+  if (!input || !out) return;
+  var MAX = 4;
+  function render() {
+    out.innerHTML = '';
+    var files = Array.prototype.slice.call(input.files || []);
+    if (files.length > MAX) {
+      try { input.value = ''; } catch (e) { /* ignore */ }
+      out.innerHTML = '<small style="color:#a32121;font-weight:700">Choose at most 4 extra photos.</small>';
+      return;
+    }
+    files.forEach(function (f) {
+      var img = document.createElement('img');
+      img.src = URL.createObjectURL(f);
+      img.alt = '';
+      img.style.cssText = 'width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--va-border)';
+      img.onload = function () { URL.revokeObjectURL(img.src); };
+      out.appendChild(img);
+    });
+  }
+  input.addEventListener('change', render);
+})();
