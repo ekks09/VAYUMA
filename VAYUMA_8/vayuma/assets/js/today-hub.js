@@ -486,6 +486,10 @@
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // new tab keeps the link
       e.preventDefault();
       selectPreview(a.getAttribute('data-td-date'));
+      // Pinned DOM behaviour (today_hub_dom): tapping a strip date opens the
+      // calendar drawer anchored to that date — the preview update above still
+      // paints beneath it.
+      openCalendar(a.getAttribute('data-td-date'));
     });
   });
   hub.querySelectorAll('[data-td-open-cal]').forEach(function (b) {

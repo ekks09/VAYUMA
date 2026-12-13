@@ -49,7 +49,9 @@ test('every surface derives its own screen deck key', () => {
   // T28 (2026-12-12): composer "Image + Tweet" overhaul shipped as v=community-3;
   // 2026-12-13 fix pass (dock z-index overlap + offline retry) ships as v=community-4;
   // 2026-12-13 second pass (feed resilience + refresh + pill alignment) = v=community-5.
-  assert.ok(read('community.php').includes('community.js?v=community-5'), 'cache-busted client');
+    // PIN OVERRIDE (2026-12-13 composer strip-down + feed fixes): the client
+  // bundle changed, so the cache pin moves to community-6.
+  assert.ok(read('community.php').includes('community.js?v=community-6'), 'cache-busted client');
 });
 
 test('seed loader accepts gz payloads and validates without a database', () => {
