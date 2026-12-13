@@ -109,7 +109,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <link rel="stylesheet" href="assets/css/storefront.css?v=4">
-<main class="va-page-main" id="va-main-content">
+<main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container">
 
     <?php if (empty($hideWorkspaceBack)) { $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; } ?>
