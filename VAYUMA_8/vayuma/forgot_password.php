@@ -8,6 +8,7 @@
 require_once __DIR__ . '/includes/auth_session_guard.php';
 session_start();
 require_once __DIR__ . '/includes/language.php';
+require_once __DIR__ . '/includes/onboarding_config.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/password_recovery.php';
 require_once __DIR__ . '/includes/farmer_identity.php';

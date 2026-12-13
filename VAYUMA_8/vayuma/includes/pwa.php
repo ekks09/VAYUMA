@@ -1,4 +1,5 @@
 <?php // Shared PWA metadata. Paths are relative to the application document root.
+require_once __DIR__ . '/svg_glyphs.php';
 // A fatal error later in the page shows a Reload card + searchable log ref instead of a silent dark page.
 require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="manifest" href="manifest.json?v=brand-2">
