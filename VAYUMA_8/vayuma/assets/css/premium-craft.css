@@ -137,3 +137,32 @@ html body .fd-nc-badge {
   font-weight: 800;
   line-height: 1;
 }
+
+/* --- 11. Admin console light-surface reset (admin.php, admin_dashboard.php,
+        admin_verification.php, admin_ai_dashboard.php, admin_categories.php):
+        includes/pwa.php loads brand-system.css, whose `html body` paints the
+        dark canvas (--bg-base + light text). The admin consoles were designed
+        light (tokens.css), so white cards inherited light text — white-on-white
+        (2026-12-13 user). Scope the alias tokens back to the light set on
+        .va-admin-surface: every consumer (brand-system cards, va-generic-main
+        cards, admin metric cards) resolves var() against these values, and
+        color-scheme: light keeps native controls readable. --- */
+html:has(body.va-admin-surface) {
+  color-scheme: light;
+}
+html body.va-admin-surface {
+  --bg-base: #f4f8f5;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --text-primary: #1A2E25;
+  --text-secondary: #69786e;
+  --edge: #DCE8DD;
+  --edge-top: transparent;
+  --edge-left: transparent;
+  color-scheme: light;
+  background-color: #f4f8f5;
+  color: #1A2E25;
+}
+html body.va-admin-surface :is(.va-text-muted, .muted, .va-section--sub, .hint, .description, .meta, .note, small) {
+  color: #596c60;
+}

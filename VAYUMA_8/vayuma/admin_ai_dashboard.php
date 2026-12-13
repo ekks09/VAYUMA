@@ -11,9 +11,10 @@ require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/admin.php';
+require_once __DIR__ . '/includes/account_admin.php';
 require_once __DIR__ . '/includes/csrf.php';
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !is_vayuma_admin((int)$_SESSION['user_id'])) {
+if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !(is_vayuma_admin((int)$_SESSION['user_id']) || vayuma_staff_admin_active((int)$_SESSION['user_id']))) {
     http_response_code(403);
     die('VAYUMA admin access is not enabled for this account. Set VAYUMA_ADMIN_USER_IDS in your server environment for the designated administrator.');
 }
@@ -144,7 +145,7 @@ function vayuma_ai_render_metric(string $label, ?array $row, string $key = 'n'):
 <link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
 <link rel="stylesheet" href="frontend/css/layout.css">
 <link rel="stylesheet" href="frontend/css/pages.css">
-</head><body>
+</head><body class="va-admin-surface">
 <style>
 .va-admin-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; margin: 14px 0 22px; }
 .va-admin-metric { background: #fff; border: 1px solid #DCE8DD; border-radius: 12px; padding: 14px; display: grid; gap: 4px; }
