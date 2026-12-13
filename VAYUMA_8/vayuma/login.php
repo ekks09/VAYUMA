@@ -112,13 +112,14 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                         } elseif ($error === "timeout") {
                             // 2026-12-13 session timeout (user request): say what
                             // happened and what to do next, in both languages.
+                            // 2026-12-13 user order: no second factor anywhere at sign-in.
                             echo htmlspecialchars(vayuma_lang_is_sw()
-                                ? 'Kipindi chako kimeisha kwa usalama (dakika 30 bila matumizi). Tafadhali ingia tena. Kwa usalama zaidi, tunashauri kuweka uthibitisho wa hatua mbili (2FA).'
-                                : 'Your session timed out for security (30 minutes of inactivity). Please sign in again — we sign you out automatically to protect your farm data. Setting up 2FA is recommended.', ENT_QUOTES, "UTF-8");
+                                ? 'Kipindi chako kimeisha kwa usalama (dakika 30 bila matumizi). Tafadhali ingia tena.'
+                                : 'Your session timed out for security (30 minutes of inactivity). Please sign in again — we sign you out automatically to protect your farm data.', ENT_QUOTES, "UTF-8");
                         } elseif ($error === "session") {
                             echo htmlspecialchars(vayuma_lang_is_sw()
                                 ? 'Kipindi chako kimefungwa kwa usalama (mfano: badiliko la nenosiri). Tafadhali ingia tena. Vifaa vingine vyote vilivyokuwa vimeingia vimetolewa.'
-                                : 'For your security, we signed you out (for example after a password or account change). Please sign in again — 2FA is offered again on this screen, and other devices were signed out.', ENT_QUOTES, "UTF-8");
+                                : 'For your security, we signed you out (for example after a password or account change). Please sign in again — other devices were signed out.', ENT_QUOTES, "UTF-8");
                         } else {
                             echo htmlspecialchars(t("login_failed"), ENT_QUOTES, "UTF-8");
                         }
