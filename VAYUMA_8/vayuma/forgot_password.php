@@ -210,7 +210,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
             <div class="login-header">
                 <div class="login-badge"><?= $h($sw ? 'MSAADA WA AKAUNTI' : 'ACCOUNT HELP') ?></div>
                 <h1><?= $h($sw ? 'Umesahau nenosiri?' : 'Forgot your password?') ?></h1>
-                <p><?= $h($sw ? 'Tuma ombi la kiungo cha kurejesha nenosiri.' : 'Request a link to choose a new password.') ?></p>
+                <p><?= $h($sw ? 'Weka barua pepe iliyosajiliwa kwenye akaunti yako ya VAYUMA. Viungo vya kurejesha hutumwa tu kwa barua pepe za akaunti zilizosajiliwa.' : 'Enter the email registered to your VAYUMA account. Reset links are only sent to registered account emails.') ?></p>
             </div>
             <?php if ($config === null): ?>
                 <div class="login-error" role="status"><?= $h($sw ? 'Urejeshaji wa nenosiri haupatikani kwa sasa.' : 'Password recovery is not available yet. The server mail service is not configured — the admin must set BREVO_API_KEY (see config/env.example.php).') ?></div>
@@ -222,16 +222,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
                 <?php endforeach; ?>
                 </p>
             <?php elseif ($sent): ?>
-                <div class="login-success" role="status"><?= $h($sw ? 'Ikiwa akaunti inayostahili inapatikana, utapokea kiungo kwa barua pepe ndani ya dakika chache. Kinatumika mara moja na kinaisha baada ya dakika 15. Angalia pia spam.' : 'If an account matches those details, a reset link has been sent to the registered email. It works once and expires after 15 minutes. Check your spam folder too.') ?></div>
+                <div class="login-success" role="status"><?= $h($sw ? 'Ikiwa akaunti inayostahili inapatikana, utapokea kiungo kwa barua pepe ndani ya dakika chache. Viungo vya kurejesha hutumwa tu kwa barua pepe za akaunti za VAYUMA zilizosajiliwa. Kinatumika mara moja na kinaisha baada ya dakika 15. Angalia pia spam.' : 'If an account matches those details, a reset link has been sent to the registered email. Reset links are only sent to registered VAYUMA account emails. It works once and expires after 15 minutes. Check your spam folder too.') ?></div>
             <?php else: ?>
                 <?php if (!empty($formError)): ?><div class="login-error" role="alert"><?= $h($formError) ?></div><?php endif; ?>
-                <form method="post" action="forgot_password.php"><?= vayuma_csrf_field() ?>
-                    <div class="login-field"><label for="recoveryEmail"><?= $h($sw ? 'Barua pepe' : 'Email address') ?></label><input id="recoveryEmail" name="email" type="text" autocomplete="email" maxlength="190" required placeholder="<?= $h($sw ? 'Andika barua pepe iliyosajiliwa' : 'Enter your registered email address') ?>"></div>
+                <form method="post" action="forgot_password.php" class="login-form"><?= vayuma_csrf_field() ?>
+                    <div class="login-field"><label for="recoveryEmail"><?= $h($sw ? 'Barua pepe' : 'Email address') ?></label><input id="recoveryEmail" name="email" type="text" autocomplete="email" maxlength="190" required placeholder="<?= $h($sw ? 'Andika barua pepe iliyosajiliwa' : 'Enter your registered email address') ?>"><small style="display:block;margin-top:8px;font-size:12px;line-height:1.5;opacity:.8;"><?= $h($sw ? 'Viungo vya kurejesha hutumwa tu kwa barua pepe za akaunti za VAYUMA zilizosajiliwa.' : 'Reset links are only sent to registered VAYUMA account emails.') ?></small></div>
                     <button type="submit" class="login-button recovery-submit"><?= $h($sw ? 'Tuma kiungo cha kurejesha' : 'Send Reset Link') ?></button>
                 </form>
             <?php endif; ?>
             <?php if ($showVerify !== ''): ?>
-                <form method="post" action="forgot_password.php"><?= vayuma_csrf_field() ?>
+                <form method="post" action="forgot_password.php" class="login-form"><?= vayuma_csrf_field() ?>
                     <input type="hidden" name="verify" value="1">
                     <input type="hidden" name="phone" value="<?= $h($showVerify) ?>">
                     <p class="register-prompt"><?= $h($sw ? 'Tumeipata akaunti yako lakini haina barua pepe. Thibitisha utambulisho wako na ongeza barua pepe ya kurejesha.' : 'We found your account but it has no email address linked. Please verify your identity and add a recovery email.') ?></p>

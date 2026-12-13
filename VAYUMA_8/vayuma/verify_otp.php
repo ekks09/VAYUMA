@@ -180,7 +180,7 @@ $backHref = $isRegistration ? 'register.php' : 'forgot_password.php';
 <?php else: ?>
 <?php if ($error !== ''): ?><div class="login-error" role="alert"><?= $h($error) ?></div><?php endif; ?>
 <?php if ($resent): ?><div class="login-badge" role="status" style="margin-bottom:12px;"><?= $h($tr('A fresh code is on its way to your email.', 'Msimbo mpya unaelekea kwa barua pepe yako.')) ?></div><?php endif; ?>
-<form method="post" action="verify_otp.php"><?= vayuma_csrf_field() ?>
+<form method="post" action="verify_otp.php" class="login-form"><?= vayuma_csrf_field() ?>
     <input type="hidden" name="email" value="<?= $h($email) ?>">
     <div class="login-field"><label for="otpCode"><?= $h($tr('6-digit code', 'Nambari ya tarakimu 6')) ?></label><input id="otpCode" name="code" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" minlength="6" autocomplete="one-time-code" autofocus required value="<?= $h($code) ?>"></div>
     <?php if (!$isRegistration): ?>
