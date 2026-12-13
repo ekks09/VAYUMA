@@ -707,3 +707,27 @@ body:has(.vayuma-store) .vayuma-ai-fab { display: none; }
   .vayuma-store .mkt-store-head { height: calc(52px + env(safe-area-inset-top)); padding-top: calc(8px + env(safe-area-inset-top)); }
   .vayuma-store { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
+
+/* ============ Premium market layer (2026-12-13 user: "premium design") ============
+   Additive refinement only: deeper card elevation, calmer type rhythm, tactile
+   press states. Pinned metrics (52px header, 48px badge, 4-col tiles) untouched. */
+.vayuma-store .mkt-product-card { border-radius: 18px; box-shadow: 0 10px 26px -18px rgba(15, 42, 28, .35); transition: transform .16s ease, box-shadow .16s ease; }
+.vayuma-store .mkt-product-card:hover { transform: translateY(-2px); box-shadow: 0 20px 38px -20px rgba(15, 42, 28, .45); }
+.vayuma-store .mkt-product-card:active { transform: scale(.985); }
+.vayuma-store .mkt-product-card__title { letter-spacing: -0.01em; }
+.vayuma-store .mkt-product-card__price, .vayuma-store .mkt-buyrow__price { font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
+.vayuma-store .va-section--title { letter-spacing: -0.015em; }
+.vayuma-store .mkt-cat-tile { transition: transform .14s ease, border-color .14s ease; }
+.vayuma-store .mkt-cat-tile:active { transform: scale(.96); }
+.vayuma-store .mkt-pill { font-variant-numeric: tabular-nums; }
+.vayuma-store .mkt-load-more, .vayuma-store .mkt-store-head__sell { transition: transform .14s ease, filter .14s ease; }
+.vayuma-store .mkt-load-more:active, .vayuma-store .mkt-store-head__sell:active { transform: scale(.97); }
+.vayuma-store .va-empty { border-radius: 18px; }
+
+/* One-tap farmer contact bar (produce page): fixed above the home indicator. */
+.mkt-contact-bar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1190; display: flex; gap: 8px; }
+.mkt-contact-bar__btn { flex: 1 1 0; min-width: 0; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; font: 700 14px/1.2 'Inter', system-ui, sans-serif; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 12px 28px -14px rgba(15, 42, 28, .5); }
+.mkt-contact-bar__btn--call { background: #0E7A46; color: #fff; }
+.mkt-contact-bar__btn--wa { background: #16A34A; color: #fff; }
+.mkt-contact-bar__btn--msg { background: #14261C; color: #EAF4EC; border: 1px solid #274936; }
+body:has(.mkt-contact-bar) main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }

@@ -31,6 +31,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach (vayuma_setup_files() as $file) {
             $actions[] = vayuma_setup_run_file($conn, $file);
         }
+    } elseif ($do === 'mail_test') {
+        require_once __DIR__ . '/includes/password_recovery.php';
+        $mailTo = trim((string)($_POST['mail_to'] ?? ''));
+        $recCfg = vayuma_recovery_config();
+        if ($recCfg === null) {
+            $actions[] = ['file' => 'email delivery test', 'ok' => false, 'error' => 'Recovery mail config is OFF — set BREVO_API_KEY and a https VAYUMA_PUBLIC_URL or RENDER_EXTERNAL_URL, then redeploy.'];
+        } elseif (!filter_var($mailTo, FILTER_VALIDATE_EMAIL)) {
+            $actions[] = ['file' => 'email delivery test', 'ok' => false, 'error' => 'Enter a valid recipient email address.'];
+        } else {
+            // 2026-12-13 (user: "Brevo never sends ... Password reset will work
+            // first"): a real send through the exact production path, with the
+            // provider response surfaced so failures are debuggable live.
+            $testBody = vayuma_recovery_inline_mail($recCfg, ['to' => [['email' => $mailTo]], 'params' => ['reset_url' => $recCfg['url'] . '/reset_password.php#diagnostic-test']]);
+            [$mailOk, $mailStatus, $mailSnippet] = vayuma_recovery_brevo_post_debug($recCfg, $testBody);
+            $actions[] = ['file' => 'email delivery test → ' . $mailTo, 'ok' => $mailOk,
+                'error' => 'Brevo HTTP ' . $mailStatus . ($mailSnippet !== '' ? ' · ' . $mailSnippet : '')];
+        }
     } elseif ($do === 'seed') {
         set_time_limit(180);
         $seedResult = vayuma_setup_seed_batch($conn, 3000);
@@ -121,6 +138,17 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
     </section>
     <?php endif; ?>
 
+    <section class="mkt-cart-checkout" aria-label="Email delivery">
+      <h2 class="mkt-cart-h2">Email delivery (Brevo) — password reset</h2>
+      <?php require_once __DIR__ . '/includes/password_recovery.php'; $recCfg = vayuma_recovery_config(); ?>
+      <p class="mkt-cart-pay">Status: <?= $recCfg === null ? 'NOT CONFIGURED (reset emails cannot send)' : 'configured · sender: ' . h($recCfg['sender'] !== '' ? $recCfg['sender'] : 'auto (no-reply@' . parse_url($recCfg['url'], PHP_URL_HOST) . ')') ?>. Sends a real test through the exact production path and shows Brevo's answer, so delivery problems are visible instead of silent.</p>
+      <form method="post" style="margin-top:8px">
+        <?= vayuma_csrf_field() ?>
+        <input type="hidden" name="setup_action" value="mail_test">
+        <input type="email" name="mail_to" required placeholder="Send a test to…" style="padding:10px;border:1px solid #E6EDE9;border-radius:10px;min-width:220px">
+        <button type="submit" class="mkt-card-order mkt-buyrow__cart">Send test email</button>
+      </form>
+    </section>
     <section class="mkt-cart-checkout" aria-label="Current status">
       <h2 class="mkt-cart-h2">Current status</h2>
       <div class="mkt-cart-codero">
