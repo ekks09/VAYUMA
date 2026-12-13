@@ -74,3 +74,26 @@ Feed first service with multiple feed managing algorithms" — executed against
   client History API views match the spec URL shapes where possible.
 - **C.** Icons: exact Lucide SVGs via `assets/icons.svg` sprite (built from
   `lucide-static`), not a hand-fetched bundle — same names, same licence (ISC).
+
+## Shipped follow-ups (2026-12-12)
+
+- **T27 content engine (PR #63, `fef9cb9`)** — 50,617 sourced free agricultural
+  posts generated from 3 open sources (HuggingFace agriculture QA Apache-2.0,
+  Wikipedia Agriculture in Kenya CC BY-SA, hedgerow-garden crop data CC0) with
+  licence attribution per post (`source_*` + `seed_key`); tiers A 40,764 /
+  B 9,519 (published with caution) / C 334 (pending review). Feed shuffle
+  algorithms A1-A7 documented in `docs/FEED_ALGORITHMS.md` (never-twice via
+  `community_post_views`, screen-deck partitioning, deterministic permutation).
+  Registration: `php scripts/seed_vc_posts.php --file=storage/seed_ready.jsonl.gz --wave=1 --batch=500`.
+- **T28 workflow + visuals (PR #64, `e956226`)** — composer rebuilt as
+  "Image + Tweet" (one hero text box; title optional and derived from the body;
+  any text OR any photo posts; paste/drag-drop photos; upload progress bar;
+  optional title/flair toggle). `create_post.php`: EXIF orientations 2-8 fixed,
+  `image_color` stored, risk tier B published live (only C queues), rates
+  8/hour + 30/day. Visual system: 471 generated field-note cards mixed with
+  the photo library -> 446 distinct visuals across the 50k posts (spec 9.8).
+  Feed: keep-exploring end-of-feed module, card hover lift, reduced-motion
+  support; assets cache-busted `v=community-3`.
+- **TiDB pack** — schema + seeds for the community service are idempotent in
+  `vayuma/database/migrations/community/000-002` and mirrored in
+  `staging/sql/20_community_rebuild_ALL_IN_ONE.sql`; safe to re-run.

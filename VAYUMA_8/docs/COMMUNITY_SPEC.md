@@ -300,24 +300,25 @@ Content, top to bottom:
 5. Primary button `Join the community` (full width, 48px, `--accent`). On success: create/update profile, auto-follow @Vayuma_VC, join selected circles, dismiss sheet, re-fetch the For You feed, toast `Welcome, @handle`.
 Keyboard: the sheet uses `visualViewport` to stay above the on-screen keyboard (`max-height: calc(var(--vvh) * .92)`).
 
-### 4.9 Composer (full-screen view, not a small modal)
+### 4.9 Composer — "Image + Tweet" (full-screen view, not a small modal)
 ```
 ┌──────────────────────────────────────────┐
 │ [x]   New post                  [Post]   │ 52px; Post disabled until valid
 ├──────────────────────────────────────────┤
+│ What's happening on your farm?           │
+│ [ hero text box, 0-1500 chars, 4 rows ]  │ tweet-first: any text OR any photo
+│ [ camera ] [ gallery ] paste / drop here  │ photo optional; preview 16:10 with x
+│ [ upload progress bar ]                  │ XHR progress, every post (text too)
 │ Circle  (Maize)(Dairy)(Poultry)(Pests)…→ │ required, single select
-│ Type    (Question)(Photo update)(Tip)(Success) │ sets flair
-│ Title   [______________________________] │ 10-180 chars, counter at 150+
-│         e.g. Yellow leaves on 4-week maize in Eldoret, what is this? │
-│ Details [______________________________] │ 0-1500 chars, auto-grow, counter
-│ [ camera ] [ gallery ]   (photo preview 16:10 with x) │
+│ [+ Add a title or flair (optional)]      │ toggle reveals title + flair pills
 │ County  [Uasin Gishu ▾] (defaults to profile) │
 └──────────────────────────────────────────┘
 ```
-- Photo is **optional** for farmers (a text question is valid; the card renders as `farmer-text`). Photo is required for `Photo update` and `Success`.
+- **Image + Tweet:** the title is optional and auto-derived from the first line/sentence of the text (first 120 chars, stripped from the body; `Photo update` for image-only posts). Any non-empty text OR any photo is valid — `Rain finally!` publishes. The old 10-180 title gate is gone (2026-12-12).
+- Photo is **optional** for farmers (a text question is valid; the card renders as `farmer-text`). Attach by tap (camera/gallery), **paste (Ctrl+V)**, or **drag & drop** onto the composer.
 - Camera: `<input type="file" accept="image/*" capture="environment">`; gallery: same without `capture`.
 - **Client compression (mandatory):** read with `createImageBitmap` (fallback `Image`), draw to canvas (long edge <= 1000px), `canvas.toBlob(cb,'image/webp',0.78)`; if WebP is unsupported use `image/jpeg` 0.75. Re-encoding strips EXIF/GPS. Show compressed size next to the preview.
-- Upload via `multipart/form-data` with an `XMLHttpRequest` progress bar (fetch has no upload progress). On failure keep the draft and show `Retry`.
+- Upload via `multipart/form-data` with an `XMLHttpRequest` progress bar (fetch has no upload progress), visible for text-only posts too. On failure keep the draft and show `Retry`.
 - **Draft autosave** to `localStorage` every 2s; restore on reopen; clear on success.
 - Safety hint under Details when text matches chemical/medicine words: `Always read the label. Use only products registered by PCPB. Wear protective gear.`
 - Link/phone guard: new accounts (< 3 days) cannot post URLs or phone numbers; inline message `For safety, links and phone numbers unlock after 3 days.` Always show a one-line reminder on market-flair posts: `Never send money before you see the produce.`
@@ -736,7 +737,7 @@ All endpoints live under `/api/community/`, return `application/json; charset=ut
 | GET | `bootstrap.php` | `unread=1` optional (lightweight) | `{profile, circles, joined, unread, flags, csrf}` |
 | GET | `feed.php` | `tab, circle, sort, range, cursor, limit` | `{posts:[Post], next_cursor, tab}` |
 | GET | `post.php` | `id` | `{post}` |
-| POST | `create_post.php` | multipart: `circle, flair, title, body, county, image(optional), request_id` | `{post}` |
+| POST | `create_post.php` | multipart: `circle, flair, title(optional), body, county, image(optional), request_id` — title derived from body first 120 chars when empty | `{post}` |
 | POST | `delete_post.php` | `{id}` (author or moderator) | `{ok}` |
 | GET | `comments.php` | `post_id, sort(best/new/top), parent_id?, cursor` | `{comments:[{id,author,body,score,my_vote,depth,reply_count,created_at,children:[...]}], next_cursor}` |
 | POST | `comment_create.php` | `{post_id, parent_id?, body, request_id}` | `{comment}` |
@@ -761,7 +762,7 @@ All endpoints live under `/api/community/`, return `application/json; charset=ut
 ### 8.3 Behaviour details
 - **vote.php:** one transaction: read old vote, upsert/delete the vote row, apply `delta_up/delta_down` to the target row, update `score`, update author karma (`post_karma`/`comment_karma` += change in net score; the official profile is excluded). Idempotent for repeated identical requests.
 - **comment_create.php:** depth = parent depth + 1, reject depth > 6; increment `comment_count` on the post and `reply_count` on the parent; create notification for the post author or parent comment author (not for self-replies); de-duplicate by `(author_id, request_id)`.
-- **create_post.php:** rate limit, validate, strip/limit text, run profanity and link/phone guards, decode and **re-encode** the image server-side (GD/Imagick) to WebP <= 1000px long edge (this also strips EXIF), upload to R2, compute `image_color` (average colour of a 1x1 downsample), insert with `status='published'` for trusted profiles and `status='published'` for others too unless the text hits the risk list (chemical/drug dosing) in which case `pending_review` and tell the user `Your post will appear after a quick safety check`.
+- **create_post.php:** rate limit (8/hour, 30/day), validate (any text OR any photo; title derived from body first 120 chars when empty, `Photo update` fallback), strip/limit text, run profanity and link/phone guards, **correct EXIF orientation 2-8** (mirrors + corner rotations, `imagerotate` CCW convention) then decode and **re-encode** the image server-side (GD/Imagick) to WebP <= 1000px long edge (this strips EXIF/GPS), upload to R2, compute `image_color` (average colour of a 1x1 downsample), insert with `status='published'` — including risk-tier B (chemical/drug dosing), which goes live with the always-visible caution box (9.6) — and `status='pending_review'` only for risk-tier C (poison/illness/treatment/cure health claims), telling the user `Your post will appear after a quick safety check`.
 - Feed and post endpoints must exclude `hidden/removed/pending_review` posts and posts by blocked authors, except the author's own posts (show those with a `Pending review` chip).
 
 ---
@@ -909,6 +910,8 @@ Embed fonts locally in the card template (cards are images, so no runtime cost).
 
 For every image store `image_w/h`, `image_color` (average colour via 1x1 resize), `image_kind`, `image_credit` (`Photo: {creator} / {licence}`), `image_license`.
 
+**Shipped (2026-12-12, T28) — generated field-note card art (`image_kind='card'`):** the 81-photo library alone made 50k posts look dead, so the seed now mixes real photos (~1/3) with a generated card pool (~2/3): 471 cards = 118 crops x 3 layouts + 15 circles x 4 + 19 hero topics x 3, built by `scripts/build_post_cards.py` (Pillow, 8 VAYUMA palettes, CC0 hedgerow crop icons rasterized by `scripts/rasterize_crop_icons.js`) into `vayuma/assets/images/community_seed/card-*.jpg` + `cards_manifest.json`. Card credit = `VAYUMA TRIX art` / `CC0`. Result: 446 distinct visuals across 50,617 seeded posts; crop cards preferred per post, then hero topic cards, then circle cards.
+
 ### 9.9 Waves, coverage and reporting
 - **Wave 0 (pilot): 300 posts.** The owner reviews a random 100 (Section 13.5 gives a review sheet CSV). Proceed only if >= 95% are accurate, practical, and in the right voice. Adjust prompt/gates and repeat until true.
 - **Wave 1: 3,000** across all 15 circles (minimum 100 per circle). **Wave 2: +12,000. Wave 3: +20,000. Wave 4: remainder to 50,000+.** After each wave run the coverage report.
@@ -944,7 +947,7 @@ The 50,000 posts are the library; real farmers' posts are the life of it. Build 
 ### 10.2 Rate limits (`community_rate` table; return 429 with `retry_after`)
 | Action | Limit |
 |---|---|
-| create_post | 3 per hour, 10 per day |
+| create_post | 8 per hour, 30 per day |
 | comment_create | 8 per minute, 60 per hour |
 | vote | 300 per hour |
 | follow | 100 per day |
