@@ -28,7 +28,9 @@ test('login explains timeouts and forced logins in both languages', () => {
   assert.ok(login.includes('we sign you out automatically'), 'why-logout explained EN');
   assert.ok(login.includes('Kipindi chako kimeisha kwa usalama'), 'timeout copy SW');
   assert.ok(login.includes('$error === "session"'), 'forced-logout (password/claim change) branch present');
-  assert.ok(login.includes('2FA'), '2FA is offered on any forced re-login');
+  // 2026-12-13 user order: sign-in 2FA removed entirely — it complicates the
+  // flow. The login screen must never mention 2FA.
+  assert.ok(!/2FA|two-factor|two factor|authenticator/i.test(login), 'no 2FA anywhere on the login screen');
   assert.ok(login.includes('other devices were signed out'), 'other devices invalidated is stated');
 });
 
