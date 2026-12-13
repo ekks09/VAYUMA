@@ -147,3 +147,23 @@ test('community strings EN/SW parity for vc keys', () => {
   assert.ok(lang.includes('Arifa za Wadudu na Magonjwa'), 'SW pest category');
   assert.ok(lang.includes('Miradi na Ruzuku'), 'SW schemes category');
 });
+
+// 2026-12-13 (user: "I can not have people complain about Community pages hiding
+// behind the navigation panel"): the shared bottom dock is
+// `html body .m-nav { z-index: 1200 }` in brand-system.css. Every community
+// overlay (composer, detail + comment bar, sheets, lightbox, toast) must stack
+// ABOVE it, and the detail body needs safe-area clearance above the fixed
+// comment bar. This pin keeps the T31 dock-overlap fix from regressing.
+test('community layer stack floats above the shared bottom dock', () => {
+  const css = read('assets/css/community.css');
+  const dock = read('frontend/css/brand-system.css');
+  const dockZ = Number((dock.match(/html body \.m-nav\s*\{[^}]*z-index:\s*(\d+)/s) || [])[1] || 0);
+  assert.ok(dockZ >= 1200, 'dock z-index found in brand-system (the overlap source)');
+  for (const token of ['--z-hdr', '--z-nav', '--z-scrim', '--z-sheet', '--z-full', '--z-lightbox', '--z-toast']) {
+    const m = css.match(new RegExp(token + ':(\\d+)'));
+    assert.ok(m, token + ' defined');
+    assert.ok(Number(m[1]) > dockZ, token + ' (' + m[1] + ') must exceed the dock (' + dockZ + ')');
+  }
+  assert.match(css, /#cmDetail \.cm-full__body\{padding-bottom:calc\(76px \+ var\(--safe-b\)\)\}/, 'detail body clears the fixed comment bar + safe area');
+  assert.match(css, /\.cm-ghost\{/, '.cm-ghost has a real style (endfeed buttons were naked)');
+});

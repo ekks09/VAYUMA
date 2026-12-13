@@ -212,6 +212,8 @@ function vayuma_otp_send(array $config, string $email, string $code, string $pur
     // expiry_minutes, verify_url. The template carries a verify button, so it
     // is used only when a trusted URL exists; otherwise the plain fallback
     // delivers the code itself (2026-12-12: codes always reach the farmer).
+    // 2026-12-13: the Brevo call is post-then-fallback — a broken/inactive or
+    // editor-polluted template can no longer cost a farmer their code.
     if ($config['template_id'] !== null && $config['url'] !== '') {
         $body = [
             'sender' => ['name' => $config['sender_name'], 'email' => $config['sender']],
@@ -225,7 +227,7 @@ function vayuma_otp_send(array $config, string $email, string $code, string $pur
                 'verify_url' => $verifyUrl,
             ],
         ];
-        return vayuma_otp_brevo_send($config, $body);
+        return vayuma_otp_brevo_send($config, $body, $subject);
     }
     $safeEmail = htmlspecialchars((string)$email, ENT_QUOTES, 'UTF-8');
     $safeCode = htmlspecialchars((string)$code, ENT_QUOTES, 'UTF-8');
@@ -239,10 +241,66 @@ function vayuma_otp_send(array $config, string $email, string $code, string $pur
             . '<p>It expires in <strong>' . $ttl . ' minutes</strong>.</p>'
             . '<p>If you didn’t request this, you can safely ignore this email.</p>',
     ];
-    return vayuma_otp_brevo_send($config, $body);
+    return vayuma_otp_brevo_send($config, $body, $subject);
 }
 
-function vayuma_otp_brevo_send(array $config, array $body): bool
+/**
+ * Post one Brevo payload. When a template send fails (missing template id,
+ * template inactive, Brevo rejecting editor-polluted templates, slow network),
+ * retry once with an inline HTML mail carrying the same params — the code
+ * always reaches the farmer (2026-12-13 onboarding order).
+ */
+function vayuma_otp_brevo_send(array $config, array $body, string $subject = ''): bool
+{
+    if (vayuma_otp_brevo_post($config, $body)) return true;
+    if (isset($body['templateId'])) {
+        $fallback = vayuma_otp_inline_mail($config, $body, $subject);
+        if ($fallback !== null) return vayuma_otp_brevo_post($config, $fallback);
+    }
+    return false;
+}
+
+/** Build the inline-HTML fallback mail from a template payload's params. */
+function vayuma_otp_inline_mail(array $config, array $body, string $subject): ?array
+{
+    $params = is_array($body['params'] ?? null) ? $body['params'] : [];
+    $code = (string)($params['otp'] ?? '');
+    if ($code === '') return null;
+    $action = (string)($params['action'] ?? 'verification');
+    $name = trim((string)($params['name'] ?? ''));
+    $ttl = (string)($params['expiry_minutes'] ?? '15');
+    $verifyUrl = (string)($params['verify_url'] ?? '');
+    $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    $greeting = $name !== '' ? 'Hello ' . $h($name) . ',' : 'Hello there,';
+    $cta = $verifyUrl !== ''
+        ? '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px 0;"><tr><td align="center" style="background:#10b981;border-radius:8px;"><a href="' . $h($verifyUrl) . '" style="display:inline-block;padding:11px 22px;font-size:13px;font-weight:700;color:#06110b;text-decoration:none;">Open VAYUMA TRIX</a></td></tr></table>'
+        : '';
+    $html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>'
+        . '<body style="margin:0;padding:0;background:#0b130e;font-family:Arial,Helvetica,sans-serif;color:#e5e7eb;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0b130e;padding:28px 14px;"><tr><td align="center">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background:#111c16;border:1px solid #1f3529;border-radius:12px;overflow:hidden;">'
+        . '<tr><td style="padding:24px 30px 18px;border-bottom:1px solid #1f3529;"><span style="font-size:20px;font-weight:800;letter-spacing:1.5px;color:#10b981;">VAYUMA TRIX</span><span style="display:inline-block;margin-left:8px;font-size:11px;font-weight:600;letter-spacing:0.8px;color:#fbbf24;background:#29210e;padding:3px 8px;border-radius:4px;">Security</span></td></tr>'
+        . '<tr><td style="padding:30px;">'
+        . '<p style="margin:0 0 12px;font-size:16px;line-height:24px;color:#f9fafb;font-weight:600;">' . $greeting . '</p>'
+        . '<p style="margin:0 0 22px;font-size:14px;line-height:22px;color:#9ca3af;">Use this one-time code to complete your ' . $h($action) . ' on VAYUMA TRIX. Enter it in the app to proceed.</p>'
+        . '<div style="background:#09100c;border:1.5px dashed #10b981;border-radius:10px;padding:22px 16px;margin:0 0 22px;text-align:center;">'
+        . '<div style="font:700 11px/16px Arial,Helvetica,sans-serif;letter-spacing:1.2px;color:#10b981;margin-bottom:8px;">ONE-TIME PASSCODE</div>'
+        . '<div style="font-family:\'Courier New\',Courier,monospace;font-size:30px;font-weight:700;letter-spacing:5px;color:#fbbf24;user-select:all;-webkit-user-select:all;">' . $h($code) . '</div></div>'
+        . $cta
+        . '<p style="margin:0 0 10px;font-size:13px;line-height:20px;color:#d1d5db;">This code expires in <strong style="color:#f9fafb;">' . $h($ttl) . ' minutes</strong>. For your security, do not share it with anyone.</p>'
+        . '<p style="margin:0;font-size:13px;line-height:20px;color:#6b7280;">If you did not request this code, please ignore this message. Your VAYUMA TRIX account remains secure.</p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:20px 30px;background:#09100c;border-top:1px solid #1f3529;"><p style="margin:0;font-size:12px;line-height:18px;color:#6b7280;">VAYUMA TRIX Security Notification &bull; Automated message, please do not reply.</p></td></tr>'
+        . '</table></td></tr></table></body></html>';
+    return [
+        'sender' => is_array($body['sender'] ?? null) ? $body['sender'] : ['name' => $config['sender_name'], 'email' => $config['sender']],
+        'to' => is_array($body['to'] ?? null) ? $body['to'] : [],
+        'subject' => $subject !== '' ? $subject : 'Your VAYUMA TRIX code',
+        'htmlContent' => $html,
+    ];
+}
+
+function vayuma_otp_brevo_post(array $config, array $body): bool
 {
     $ch = curl_init('https://api.brevo.com/v3/smtp/email');
     if (!$ch) {
@@ -260,8 +318,10 @@ function vayuma_otp_brevo_send(array $config, array $body): bool
             'api-key: ' . $config['key'],
         ],
         CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_TIMEOUT => 3,
+        // 2026-12-13: 2/3s timeouts were cutting template sends off mid-flight —
+        // the root cause of farmers never receiving onboarding OTP emails.
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 15,
     ]);
     $response = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
