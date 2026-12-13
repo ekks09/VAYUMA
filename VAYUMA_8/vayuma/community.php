@@ -90,7 +90,7 @@ $boot = [
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
-<link rel="stylesheet" href="assets/css/community.css?v=community-5">
+<link rel="stylesheet" href="assets/css/community.css?v=community-6">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
@@ -164,7 +164,10 @@ $boot = [
   <div class="cm-sheet__panel"><div class="cm-drag"></div><div id="cmSortRows"></div></div>
 </div>
 
-<!-- Composer (§4.9, full-screen) -->
+<!-- Composer (§4.9, full-screen) — photo + caption strip-down (2026-12-13):
+     X-style direct posting. No circle picker, no category pills, no flair,
+     no title field and no county input — the server auto-tags the feed.
+     Two clear photo tap buttons first, then the caption (user order). -->
 <div class="cm-full" id="cmComposer" role="dialog" aria-modal="true" hidden>
   <header class="cm-header cm-header--full">
     <button class="cm-iconbtn" id="cmComposerClose" aria-label="Close"></button>
@@ -172,16 +175,12 @@ $boot = [
     <button class="cm-primary cm-primary--inline" id="cmComposerPost" disabled>Post</button>
   </header>
   <div class="cm-full__body cm-composer">
-    <!-- Hero: one text box, like a tweet -->
-    <div class="cm-composer__hero">
-      <textarea class="cm-input cm-textarea cm-composer__tweet" id="cmComposerBody" maxlength="1500" rows="4" placeholder="What's happening on your farm? Ask a question, share a tip, or post a photo."></textarea>
-      <div class="cm-counter" id="cmComposerBodyCount"></div>
-    </div>
-    <!-- Photo row: tap, paste, or drop an image -->
+    <!-- Photo: two side-by-side tap targets; preview replaces them once set -->
     <div class="cm-composer-media" id="cmComposerDrop">
-      <button class="cm-iconbtn cm-cam" id="cmComposerCamera" aria-label="Camera"></button>
-      <button class="cm-iconbtn cm-gal" id="cmComposerGallery" aria-label="Gallery"></button>
-      <span class="cm-composer__drophint">Add a photo — or paste / drop one here</span>
+      <div class="cm-composer__photo-row" id="cmComposerPhotoRow">
+        <button type="button" class="cm-photo-btn" id="cmComposerCamera"><span class="cm-photo-btn-ic"></span>Take Photo</button>
+        <button type="button" class="cm-photo-btn" id="cmComposerGallery"><span class="cm-photo-btn-ic"></span>Gallery</button>
+      </div>
       <div class="cm-preview" id="cmComposerPreview" hidden>
         <img id="cmComposerPreviewImg" alt="Preview">
         <button class="cm-preview-x" id="cmComposerPreviewX" aria-label="Remove photo"></button>
@@ -189,18 +188,11 @@ $boot = [
       </div>
     </div>
     <div class="cm-preview__bar" id="cmComposerProgress" hidden><i></i></div>
-    <!-- Circles -->
-    <p class="cm-sheet__label">Circle</p>
-    <div class="cm-pillwrap" id="cmComposerCircles"></div>
-    <!-- Advanced: optional title + flair -->
-    <button class="cm-composer__more" id="cmComposerMore" type="button">Add a title or flair (optional)</button>
-    <div class="cm-composer__advanced" id="cmComposerAdvanced" hidden>
-      <input class="cm-input" id="cmComposerTitle" maxlength="180" placeholder="Title (optional — we'll write one from your text)">
-      <div class="cm-counter" id="cmComposerTitleCount"></div>
-      <p class="cm-sheet__label">Flair</p>
-      <div class="cm-pillwrap" id="cmComposerTypes"></div>
+    <!-- Caption (tweet-style, auto-expanding to 500 chars) -->
+    <div class="cm-composer__hero">
+      <textarea class="cm-input cm-textarea cm-composer__tweet" id="cmComposerBody" maxlength="500" rows="3" placeholder="Share what's happening on your farm..."></textarea>
+      <div class="cm-counter" id="cmComposerBodyCount"></div>
     </div>
-    <input class="cm-input cm-select" id="cmComposerCounty" aria-label="County">
     <p class="cm-safety" id="cmComposerSafety" hidden>Always read the label. Use only products registered by PCPB. Wear protective gear.</p>
     <p class="cm-safety cm-safety--market" id="cmComposerMarket" hidden>Never send money before you see the produce.</p>
     <p class="cm-hint" id="cmComposerError" hidden></p>
@@ -242,7 +234,7 @@ $boot = [
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<script type="module" src="assets/js/community.js?v=community-5"></script>
+<script type="module" src="assets/js/community.js?v=community-6"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

@@ -15,8 +15,8 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "You're offline. Showing saved posts.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', feed_error: "Couldn't load posts", feed_error_offline: "You're offline — posts will load when you reconnect.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'Your feed is warming up. Follow farmers or join circles to fill it.', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Huna mtandao. Unaonyesha machapisho yaliyohifadhiwa.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', feed_error: 'Imeshindwa kupakia machapisho', feed_error_offline: 'Huna mtandao — machapisho yatapakia utakapoungana tena.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Lako la kula linajaa. Fuata wakulima au jiunge na vikundi.', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "You're offline — reconnect to see new posts.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', feed_error: "Couldn't load posts", feed_error_offline: "You're offline — posts will load when you reconnect.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'Your feed is warming up. Follow farmers or join circles to fill it.', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Huna mtandao — ungana tena kuona machapisho mapya.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', feed_error: 'Imeshindwa kupakia machapisho', feed_error_offline: 'Huna mtandao — machapisho yatapakia utakapoungana tena.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Lako la kula linajaa. Fuata wakulima au jiunge na vikundi.', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
@@ -110,10 +110,11 @@ async function api(path, body, method = 'GET') {
   try {
     res = await fetch(url, opts);
   } catch (e) {
-    // Network-level failure (flaky mobile data, cold starts): show the offline
-    // strip and let callers render their retry state (2026-12-13 user report).
+    // Network-level failure. The "offline" strip is a factual state: it only
+    // appears when the device really is offline (2026-12-13 user report — the
+    // old banner claimed "showing saved posts" on any flaky fetch while online).
     const off = $('#cmOffline');
-    if (off) off.hidden = false;
+    if (off && typeof navigator !== 'undefined' && navigator.onLine === false) off.hidden = false;
     return { ok: false, error: { code: 'offline', message: 'Network error' } };
   }
   const off = $('#cmOffline');
@@ -277,7 +278,7 @@ function buildCard(post) {
   actions.appendChild(vote);
   const cmt = el('button', 'cm-cmt-pill');
   cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
-  cmt.onclick = (e) => { e.stopPropagation(); openDetail(post.id, true); };
+  cmt.onclick = (e) => { e.stopPropagation(); toggleInlineComments(post, card, cmt); };
   actions.appendChild(cmt);
   const right = el('div', 'cm-right');
   const saveBtn = el('button');
@@ -408,10 +409,13 @@ async function renderFeed(append = false) {
     nonce: screenNonce,
   };
   let j;
-  if (!append && state.tab === 'foryou' && state.sort === 'best' && boot.feed && boot.feed.posts) {
+  if (!append && state.tab === 'foryou' && state.sort === 'best' && boot.feed && boot.feed.posts && boot.feed.posts.length > 0) {
     j = { ok: true, data: boot.feed };   // paint the embedded first page (§11.1)
     boot.feed = null;
   } else {
+    // Empty/absent boot feed must never trap the user on an empty screen —
+    // fetch the first page live (2026-12-13: "opens to offline/saved posts").
+    boot.feed = null;
     j = await api('feed.php', params, 'GET').catch(() => ({ ok: false }));
   }
   if (!append) mount.textContent = '';
@@ -817,74 +821,64 @@ if (!boot.profile || !boot.profile.handle) {
   }, 1500);
 }
 
-/* ------------------------------------------------------------- composer §4.9 */
+/* ------------------------------------------------------------- composer §4.9
+ * 2026-12-13 strip-down: photo + caption only (X-style). No circle picker,
+ * no category pills, no flair, no title field — the server derives the title
+ * from the caption and auto-tags the feed. Post enables on photo OR text. */
 const composerDraftKey = 'cm_draft';
 function openComposer() {
   if (!boot.profile || !boot.profile.handle) { openHandleSheet(true); return; }
-  const full = openOverlay('#cmComposer');
-  const draft = JSON.parse(localStorage.getItem(composerDraftKey) || '{}');
-  $('#cmComposerTitle').value = draft.title || '';
-  $('#cmComposerBody').value = draft.body || '';
-  const circles = $('#cmComposerCircles');
-  circles.textContent = '';
-  let chosenCircle = draft.circle || null;
-  for (const c of (boot.circles || []).slice(0, 10)) {
-    const b = el('button', 'cm-pill' + (chosenCircle === c.slug ? ' is-active' : ''), c.name);
-    b.onclick = () => { chosenCircle = c.slug; $$('#cmComposerCircles .cm-pill').forEach((x) => x.classList.remove('is-active')); b.classList.add('is-active'); validate(); };
-    circles.appendChild(b);
-  }
-  const types = $('#cmComposerTypes');
-  types.textContent = '';
-  let chosenType = draft.type || null;
-  for (const [key, label] of [['question', t('question')], ['photo', 'Photo update'], ['tip', 'Tip'], ['success', 'Success']]) {
-    const b = el('button', 'cm-pill' + (chosenType === key ? ' is-active' : ''), label);
-    b.onclick = () => { chosenType = key; $$('#cmComposerTypes .cm-pill').forEach((x) => x.classList.remove('is-active')); b.classList.add('is-active'); validate(); };
-    types.appendChild(b);
-  }
-  const flairFor = { question: 'question', photo: 'question', tip: 'tip', success: 'success' };
-  const title = $('#cmComposerTitle');
+  openOverlay('#cmComposer');
   const body = $('#cmComposerBody');
-  const saveDraft = () => localStorage.setItem(composerDraftKey, JSON.stringify({ title: title.value, body: body.value, circle: chosenCircle, type: chosenType }));
+  const photoRow = $('#cmComposerPhotoRow');
+  const draft = JSON.parse(localStorage.getItem(composerDraftKey) || '{}');
+  body.value = draft.body || '';
+  body.style.height = 'auto';
+  const saveDraft = () => localStorage.setItem(composerDraftKey, JSON.stringify({ body: body.value }));
   setInterval(() => { if (!$('#cmComposer').hidden) saveDraft(); }, 2000);
-  $('#cmComposerMore').onclick = () => {
-    const adv = $('#cmComposerAdvanced');
-    adv.hidden = !adv.hidden;
-    $('#cmComposerMore').textContent = adv.hidden ? 'Add a title or flair (optional)' : 'Hide title & flair';
-    if (!adv.hidden) title.focus();
-  };
+
   function derivedTitle() {
     const first = (body.value.trim().split(/\n|[.!?]\s/)[0] || '').trim();
     return (first || (compressedBlob ? 'Photo update' : '')).slice(0, 120);
   }
   function validate() {
-    $('#cmComposerTitleCount').textContent = title.value.length >= 150 ? title.value.length + '/180' : '';
-    $('#cmComposerBodyCount').textContent = body.value.length >= 1200 ? body.value.length + '/1500' : '';
-    // Image + Tweet: any text OR any photo is enough — title is derived.
-    const ok = chosenCircle && (body.value.trim().length > 0 || compressedBlob);
+    $('#cmComposerBodyCount').textContent = body.value.length >= 400 ? body.value.length + '/500' : '';
+    // Image + caption: any text OR any photo is enough — no circle gate.
+    const ok = body.value.trim().length > 0 || compressedBlob;
     $('#cmComposerPost').disabled = !ok;
-    $('#cmComposerSafety').hidden = !/\b\d+(\.\d+)?\s*(ml|l|kg|g|mg|%)|dose|dilut|pesticid|vaccin/i.test(title.value + ' ' + body.value);
-    $('#cmComposerMarket').hidden = chosenType !== 'photo' && !/\bmarket\b/i.test(title.value + ' ' + body.value);
+    $('#cmComposerSafety').hidden = !/\b\d+(\.\d+)?\s*(ml|l|kg|g|mg|%)|dose|dilut|pesticid|vaccin/i.test(body.value);
+    $('#cmComposerMarket').hidden = !/\bmarket\b/i.test(body.value);
   }
-  title.oninput = validate;
-  body.oninput = validate;
+  body.oninput = () => {
+    body.style.height = 'auto';
+    body.style.height = Math.min(body.scrollHeight, 168) + 'px';
+    validate();
+  };
 
   // photo capture + client compression (mandatory §4.9)
   let compressedBlob = null;
   async function acceptImageFile(file) {
-    if (!file || !/^image\//.test(file.type || '') ) return;
+    if (!file || !/^image\//.test(file.type || '')) return;
     compressedBlob = await compressImage(file);
     $('#cmComposerPreviewImg').src = URL.createObjectURL(compressedBlob);
     $('#cmComposerPreviewSize').textContent = (compressedBlob.size / 1024).toFixed(0) + ' KB';
     $('#cmComposerPreview').hidden = false;
+    if (photoRow) photoRow.hidden = true;  // upload bar hides once an image is set
     validate();
   }
   $('#cmComposerCamera').onclick = () => $('#cmFileCamera').click();
   $('#cmComposerGallery').onclick = () => $('#cmFileGallery').click();
-  $('#cmComposerPreviewX').onclick = () => { compressedBlob = null; $('#cmComposerPreview').hidden = true; validate(); };
+  $('#cmComposerPreviewX').onclick = () => {
+    compressedBlob = null;
+    $('#cmComposerPreview').hidden = true;
+    $('#cmComposerPreviewImg').removeAttribute('src');
+    if (photoRow) photoRow.hidden = false;
+    validate();
+  };
   for (const inputId of ['#cmFileCamera', '#cmFileGallery']) {
     $(inputId).onchange = () => acceptImageFile($(inputId).files && $(inputId).files[0]);
   }
-  // Image + Tweet: paste (Ctrl+V) or drag & drop a photo anywhere on the composer.
+  // paste (Ctrl+V) or drag & drop a photo anywhere on the composer
   body.addEventListener('paste', (e) => {
     const items = (e.clipboardData || {}).items || [];
     for (const it of items) {
@@ -916,11 +910,8 @@ function openComposer() {
 
   $('#cmComposerPost').onclick = () => {
     const fd = new FormData();
-    const autoTitle = title.value.trim() || derivedTitle();
     fd.append('csrf', csrf());
-    fd.append('circle', chosenCircle);
-    fd.append('flair', flairFor[chosenType] || (/\?/.test(body.value.slice(0, 120)) ? 'question' : 'tip'));
-    fd.append('title', autoTitle);
+    fd.append('title', derivedTitle());
     fd.append('body', body.value.trim());
     fd.append('county', (boot.profile && boot.profile.county) || '');
     fd.append('request_id', Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6));
@@ -954,7 +945,7 @@ function openComposer() {
     xhr.onerror = () => {
       bar.hidden = true;
       $('#cmComposerPost').textContent = 'Post';
-      outboxPush({ endpoint: 'create_post.php', body: { title: autoTitle, body: body.value, circle: chosenCircle }, ts: Date.now() });
+      outboxPush({ endpoint: 'create_post.php', body: { title: derivedTitle(), body: body.value }, ts: Date.now() });
     };
     xhr.send(fd);
   };
@@ -1015,6 +1006,59 @@ function openDetail(id, toComments) {
     if (toComments) setTimeout(() => tree.scrollIntoView({ behavior: 'smooth' }), 120);
     if (toComments === undefined) history.replaceState({ overlay: '#cmDetail' }, '');
   });
+}
+
+/* Every post carries a comments section (2026-12-13): the Comment pill opens
+ * an inline list + input right under the card, so farmers can comment from
+ * the uploaded posts without leaving the feed. */
+function toggleInlineComments(post, card, pill) {
+  let box = card.querySelector('.cm-inline-comments');
+  if (box) {
+    box.hidden = !box.hidden;
+    if (!box.hidden) loadComments(post.id, box.querySelector('.cm-inline-tree'));
+    return;
+  }
+  box = el('div', 'cm-inline-comments');
+  const tree = el('div', 'cm-inline-tree');
+  box.appendChild(tree);
+  const formRow = el('div', 'cm-inline-form');
+  const input = el('textarea', 'cm-input cm-commentinput');
+  input.rows = 1;
+  input.maxLength = 1000;
+  input.placeholder = 'Add a comment…';
+  const send = el('button', 'cm-send');
+  send.innerHTML = ic('send', 18);
+  send.setAttribute('aria-label', 'Send');
+  const doSend = () => {
+    const text = input.value.trim();
+    if (!text) return;
+    if (!boot.profile || !boot.profile.handle) { openHandleSheet(true); return; }
+    send.disabled = true;
+    api('comment_create.php', {
+      post_id: post.id,
+      body: text,
+      request_id: Math.random().toString(36).slice(2, 20),
+    }, 'POST').then((j) => {
+      send.disabled = false;
+      if (j.ok) {
+        input.value = '';
+        post.comment_count += 1;
+        pill.innerHTML = ic('message-square', 18) + `<span>${fmtCount(post.comment_count)}</span>`;
+        loadComments(post.id, tree);
+      } else {
+        toast((j.error && j.error.message) || "Couldn't post comment");
+      }
+    }).catch(() => { send.disabled = false; toast("Couldn't post comment"); });
+  };
+  send.onclick = doSend;
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
+  });
+  formRow.appendChild(input);
+  formRow.appendChild(send);
+  box.appendChild(formRow);
+  card.appendChild(box);
+  loadComments(post.id, tree);
 }
 
 function loadComments(postId, tree) {

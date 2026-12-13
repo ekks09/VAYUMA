@@ -321,11 +321,124 @@
         var opt = document.createElement('option');
         opt.value = String(c.id);
         opt.textContent = c.crop_name;
-        if (selectedCropId != null && String(c.id) === String(selectedCropId)) {
-          opt.selected = true;
-        }
         fCrop.appendChild(opt);
       });
+      fCrop.value = selectedCropId != null && selectedCropId !== '' ? String(selectedCropId) : '';
+      renderCropPills(items);
+    }
+
+    /* Quick-entry crop chips (2026-12-13): compact scrollable pills replace the
+     * dropdown; the hidden select keeps carrying the value for the submit path. */
+    function renderCropPills(items) {
+      var wrap = document.getElementById('scCropPills');
+      var wrapOuter = document.getElementById('scCropPillsWrap');
+      if (!wrap || !wrapOuter) return;
+      wrapOuter.hidden = !items || items.length === 0;
+      wrap.innerHTML = '';
+      if (!items || items.length === 0) return;
+      var mk = function (val, label) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sc-crop-pill' + (String(fCrop.value || '') === String(val) ? ' is-active' : '');
+        b.textContent = label;
+        b.setAttribute('data-crop', String(val));
+        b.addEventListener('click', function () {
+          fCrop.value = String(val);
+          wrap.querySelectorAll('.sc-crop-pill').forEach(function (x) { x.classList.remove('is-active'); });
+          b.classList.add('is-active');
+        });
+        wrap.appendChild(b);
+      };
+      mk('', 'Whole Farm');
+      items.forEach(function (c) { mk(c.id, c.crop_name); });
+    }
+
+    /* When? quick chips: Today (default) / Tomorrow / Pick Date -> the hidden
+     * scFieldStart datetime (always all-day at 08:00 for the quick flow). */
+    function nairobiDatePlus(days) {
+      var d = new Date();
+      d.setDate(d.getDate() + (days || 0));
+      var mm = String(d.getMonth() + 1).padStart(2, '0');
+      var dd = String(d.getDate()).padStart(2, '0');
+      return d.getFullYear() + '-' + mm + '-' + dd;
+    }
+    function setWhenChip(when, dateStr) {
+      var chips = document.querySelectorAll('#scWhenChips .sc-when-chip');
+      var dateInput = document.getElementById('scFieldWhenDate');
+      var date = dateStr || (when === 'tomorrow' ? nairobiDatePlus(1) : nairobiDatePlus(0));
+      if (when === 'pick' && dateInput && dateInput.value && !dateStr) date = dateInput.value;
+      Array.prototype.forEach.call(chips, function (c) {
+        c.classList.toggle('is-active', c.getAttribute('data-when') === when);
+      });
+      if (dateInput) {
+        dateInput.hidden = when !== 'pick';
+        if (when === 'pick') dateInput.value = date;
+      }
+      if (fStart) fStart.value = date + 'T08:00';
+      if (fAllDay) fAllDay.checked = true;
+    }
+    /* Reflect an existing task's date on the chips without touching its time
+     * (edit mode: a timed task keeps its start; only a chip tap resets to 08:00). */
+    function syncWhenChips(dateStr) {
+      var chips = document.querySelectorAll('#scWhenChips .sc-when-chip');
+      var dateInput = document.getElementById('scFieldWhenDate');
+      var when = dateStr === nairobiDatePlus(0) ? 'today'
+        : (dateStr === nairobiDatePlus(1) ? 'tomorrow' : 'pick');
+      Array.prototype.forEach.call(chips, function (c) {
+        c.classList.toggle('is-active', c.getAttribute('data-when') === when);
+      });
+      if (dateInput) {
+        dateInput.hidden = when !== 'pick';
+        if (when === 'pick' && dateStr) dateInput.value = dateStr;
+      }
+    }
+    (function bindWhenChips() {
+      var chips = document.querySelectorAll('#scWhenChips .sc-when-chip');
+      Array.prototype.forEach.call(chips, function (c) {
+        c.addEventListener('click', function () { setWhenChip(c.getAttribute('data-when') || 'today'); });
+      });
+      var dateInput = document.getElementById('scFieldWhenDate');
+      if (dateInput) dateInput.addEventListener('change', function () { setWhenChip('pick', dateInput.value); });
+    })();
+
+    /* Priority pills -> hidden select (edit path keeps syncing through it). */
+    function setPriorityPills(val) {
+      var pills = document.querySelectorAll('#scPrioPills .sc-prio-pill');
+      Array.prototype.forEach.call(pills, function (p) {
+        p.classList.toggle('is-active', p.getAttribute('data-prio') === val);
+      });
+      if (fPriority) fPriority.value = val;
+    }
+    (function bindPrioPills() {
+      var pills = document.querySelectorAll('#scPrioPills .sc-prio-pill');
+      Array.prototype.forEach.call(pills, function (p) {
+        p.addEventListener('click', function () { setPriorityPills(p.getAttribute('data-prio') || 'medium'); });
+      });
+    })();
+
+    /* More-options drawer (collapsed by default). */
+    (function bindMoreToggle() {
+      var toggle = document.getElementById('scMoreToggle');
+      var more = document.getElementById('scMoreOptions');
+      if (!toggle || !more) return;
+      toggle.addEventListener('click', function () {
+        more.hidden = !more.hidden;
+        toggle.setAttribute('aria-expanded', more.hidden ? 'false' : 'true');
+        toggle.classList.toggle('is-open', !more.hidden);
+      });
+    })();
+
+    /* Reminder options -> offset minutes ("7:00 AM on due date" = 60 min before
+     * the default 08:00 all-day start). */
+    function remOptToOffset(v) {
+      if (v === 'none') return null;
+      if (v === '1d') return 1440;
+      return 60; // 'due_7am' and '1h'
+    }
+    function remOffsetToOpt(m) {
+      if (m == null) return 'none';
+      if (parseInt(m, 10) >= 1440) return '1d';
+      return 'due_7am';
     }
 
     if (fFarm) {
@@ -406,10 +519,25 @@
       var baseDate = dateStr ? String(dateStr).slice(0, 10) : nairobiToday();
       fStart.value = toDatetimeLocalValue(dateStr || baseDate, '08:00');
       fEnd.value = '';
-      fPriority.value = 'medium';
-      fReminder.value = '60';
+      setPriorityPills('medium');
+      if (fReminder) fReminder.value = 'due_7am';
+      if (fRecurrence) fRecurrence.value = 'none';
+      if (fRecUntil) fRecUntil.value = '';
       fStatus.value = 'planned';
       setCategoryRadio(activeCategory || 'planting');
+      // Quick-entry defaults: the When chip matches the date, the More-options
+      // drawer stays shut and the completion log never shows at creation.
+      var notesWrap = document.getElementById('scCompleteNotesWrap');
+      if (notesWrap) notesWrap.hidden = true;
+      var more = document.getElementById('scMoreOptions');
+      var moreToggle = document.getElementById('scMoreToggle');
+      if (more) more.hidden = true;
+      if (moreToggle) { moreToggle.setAttribute('aria-expanded', 'false'); moreToggle.classList.remove('is-open'); }
+      setWhenChip(
+        baseDate === nairobiDatePlus(0) ? 'today'
+          : (baseDate === nairobiDatePlus(1) ? 'tomorrow' : 'pick'),
+        baseDate
+      );
       openModal();
     }
 
@@ -431,13 +559,25 @@
       fStart.value = toDatetimeLocalValue(fcEvent.startStr || '', '08:00');
       fEnd.value = fcEvent.endStr ? toDatetimeLocalValue(fcEvent.endStr, '09:00') : '';
       fRecurrence.value = props.recurrence_type || 'none';
+      if (fRecurrence.value === 'custom' && !fRecurrence.querySelector('option[value="custom"]')) {
+        // Legacy custom series: the stored rule is preserved but the raw
+        // RFC 5545 syntax is never shown in the UI.
+        var customOpt = document.createElement('option');
+        customOpt.value = 'custom';
+        customOpt.textContent = 'Custom (kept)';
+        fRecurrence.appendChild(customOpt);
+        fRecurrence.value = 'custom';
+      }
       fRrule.value = props.recurrence_rule || '';
       fRecUntil.value = props.recurrence_until || '';
-      if (fRruleWrap) fRruleWrap.hidden = fRecurrence.value !== 'custom';
-      fPriority.value = props.priority || 'medium';
-      fReminder.value = props.reminder_offset_minutes != null ? String(props.reminder_offset_minutes) : 'none';
+      if (fRruleWrap) fRruleWrap.hidden = true;
+      setPriorityPills(props.priority || 'medium');
+      if (fReminder) fReminder.value = remOffsetToOpt(props.reminder_offset_minutes);
       fStatus.value = props.status || 'planned';
-      fNotes.value = props.notes || '';
+      if (fNotes) fNotes.value = props.notes || '';
+      var notesWrap = document.getElementById('scCompleteNotesWrap');
+      if (notesWrap) notesWrap.hidden = true;
+      syncWhenChips((fcEvent.startStr || '').slice(0, 10));
 
       var isSeriesItem = Boolean(props.is_recurring && String(fcEvent.id).indexOf('@') !== -1);
       if (scopeBox) scopeBox.hidden = !isSeriesItem;
@@ -474,7 +614,7 @@
       openTaskModalForCreate(String(raw.date).slice(0, 10), true);
       if (raw.title && fTitle) fTitle.value = String(raw.title).slice(0, 180);
       if (raw.cat) setCategoryRadio(String(raw.cat));
-      if (raw.reminder && fReminder) fReminder.value = String(raw.reminder);
+      if (raw.reminder && fReminder) fReminder.value = remOffsetToOpt(raw.reminder);
     }
     window.vayumaCalApplyWeatherPrefill = applyWeatherPrefill;
     if (document.getElementById('wxCalPrefill') || /wx_date=/.test(window.location.search || '')) {
@@ -547,6 +687,25 @@
     }
 
     if (form) {
+      // Blank title fallback "{Category} - {Crop or Farm Name}" (server mirrors
+      // this, so offline-queued tasks land with the same generated title).
+      function quickTitle() {
+        var checked = form.querySelector('input[name="category"]:checked');
+        var catLabel = 'Task';
+        if (checked) {
+          var lab = checked.closest('label');
+          catLabel = (lab ? lab.textContent : checked.value).replace(/\s+/g, ' ').trim() || 'Task';
+        }
+        var cropName = '';
+        if (fCrop && fCrop.value && fCrop.selectedIndex > -1) {
+          cropName = (fCrop.options[fCrop.selectedIndex].textContent || '').trim();
+        }
+        var farmName = '';
+        if (fFarm && fFarm.selectedIndex > -1) {
+          farmName = (fFarm.options[fFarm.selectedIndex].textContent || '').trim();
+        }
+        return (catLabel + ' - ' + (cropName || farmName || 'Farm task')).slice(0, 180);
+      }
       form.addEventListener('submit', function (ev) {
         ev.preventDefault();
         var isEdit = Boolean(fEventId.value);
@@ -555,7 +714,7 @@
           id: isEdit ? fEventId.value : undefined,
           occurrence_date: fOccDate.value || undefined,
           edit_scope: getSelectedScope(),
-          title: fTitle.value.trim(),
+          title: fTitle.value.trim() || quickTitle(),
           description: fDesc.value.trim(),
           category: getSelectedCategory(),
           farm_id: parseInt(fFarm.value || '0', 10),
@@ -567,9 +726,12 @@
           recurrence_rule: fRecurrence.value === 'custom' ? fRrule.value.trim() : null,
           recurrence_until: fRecUntil.value || null,
           priority: fPriority.value,
-          reminder_offset_minutes: fReminder.value === 'none' ? null : parseInt(fReminder.value, 10),
-          status: fStatus.value,
-          notes: fNotes.value.trim()
+          reminder_offset_minutes: remOptToOffset(fReminder.value),
+          // Creation is always 'planned' (status is not a creation field);
+          // on edit an absent status keeps the stored one.
+          status: isEdit ? undefined : 'planned',
+          // Completion notes only travel with the Mark Completed action.
+          notes: undefined
         };
 
         postCalendarAction(endpoint, payload, function (resData, wasQueued) {
@@ -613,14 +775,23 @@
     }
 
     if (completeBtn) {
+      var completeNotesWrap = document.getElementById('scCompleteNotesWrap');
       completeBtn.addEventListener('click', function () {
         if (!fEventId.value) return;
         var markDone = fStatus.value !== 'completed';
+        // The completion log lives only in this action (removed from creation):
+        // first tap reveals the log, second tap confirms.
+        if (markDone && completeNotesWrap && completeNotesWrap.hidden) {
+          completeNotesWrap.hidden = false;
+          completeBtn.textContent = 'Confirm Completed';
+          if (fNotes) fNotes.focus();
+          return;
+        }
         postCalendarAction('api/calendar/complete.php', {
           id: fEventId.value,
           occurrence_date: fOccDate.value || undefined,
           completed: markDone,
-          notes: fNotes.value.trim()
+          notes: fNotes ? fNotes.value.trim() : ''
         }, function () {
           closeModal();
         });

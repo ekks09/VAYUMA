@@ -908,16 +908,6 @@ final class CalendarEventRepository
             ];
         }
 
-        $title = mb_substr(trim((string)($input['title'] ?? '')), 0, 180);
-        if ($title === '') {
-            return [
-                'ok' => false,
-                'http_status' => 422,
-                'code' => 'missing_title',
-                'error' => 'Task title is required.',
-            ];
-        }
-
         $category = strtolower(trim((string)($input['category'] ?? 'personal_reminder')));
         if (!isset(self::CATEGORIES[$category])) {
             return [
@@ -926,6 +916,35 @@ final class CalendarEventRepository
                 'code' => 'invalid_category',
                 'error' => 'Invalid task category.',
             ];
+        }
+
+        // Quick-entry fallback (2026-12-13 store/farm UX): a blank title is
+        // valid — generate "{Category} - {Crop or Farm Name}" (e.g. "Spraying -
+        // Tomatoes") so the 3-second farm task flow never blocks on typing.
+        $title = mb_substr(trim((string)($input['title'] ?? '')), 0, 180);
+        if ($title === '') {
+            $contextName = '';
+            if ($cropId !== null) {
+                $cn = $this->conn->prepare('SELECT crop_name FROM farm_crops WHERE id = ? AND farm_id = ? LIMIT 1');
+                $cn->bind_param('ii', $cropId, $farmId);
+                $cn->execute();
+                $cr = $cn->get_result()->fetch_assoc();
+                $cn->close();
+                $contextName = (string)($cr['crop_name'] ?? '');
+            }
+            if ($contextName === '') {
+                $fn = $this->conn->prepare('SELECT farm_name FROM farms WHERE id = ? AND user_id = ? LIMIT 1');
+                $fn->bind_param('ii', $farmId, $userId);
+                $fn->execute();
+                $fr = $fn->get_result()->fetch_assoc();
+                $fn->close();
+                $contextName = (string)($fr['farm_name'] ?? '');
+            }
+            if ($contextName === '') {
+                $contextName = 'Farm task';
+            }
+            $catLabel = (string)(self::CATEGORIES[$category]['label'] ?? 'Task');
+            $title = mb_substr($catLabel . ' - ' . $contextName, 0, 180);
         }
 
         $startDt = self::parseDateTime((string)($input['start_at'] ?? $input['start'] ?? ''));

@@ -45,7 +45,10 @@ function vayuma_wx_dimensional_glyph(int $wmoCode, bool $compact = false, ?bool 
         . '<path d="M22 46h22a10 10 0 0 0 .9-19.95A13 13 0 0 0 21.5 23 11 11 0 0 0 22 46Z" fill="#CBD5E1"/></g>';
     /* Visible raindrops: thick streaks with staggered fall + a ground splash
        that echoes each drop's rhythm. */
-    $rain = static fn(int $n, int $speed = 1): string => (function () use ($n, $speed) {
+    // $speed is a fractional animation factor (1.2 / 1.5 / 1.6 / 1.7 at the
+    // call sites) — keep it float or PHP 8.1+ raises implicit-conversion
+    // deprecations whenever a rain scene renders (2026-12-13 render-warning pin).
+    $rain = static fn(int $n, float $speed = 1): string => (function () use ($n, $speed) {
         $out = '';
         for ($i = 0; $i < $n; $i++) {
             $x = 20 + $i * (28 / max(1, $n - 1));

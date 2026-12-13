@@ -428,7 +428,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=1">
 <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
-<link rel="stylesheet" href="assets/css/components-smart-calendar.css?v=2">
+<link rel="stylesheet" href="assets/css/components-smart-calendar.css?v=3">
 <style>.fc-panel.is-focus,.sc-panel.is-focus,.sc-calendar-card.is-focus{outline:2px solid var(--cal-lime);outline-offset:2px}</style>
 <script src="assets/vendor/lucide.min.js?v=0.469" defer></script>
 <script src="assets/vendor/fullcalendar.global.min.js?v=6.1.15" defer></script>
@@ -793,7 +793,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
   </div>
 </main>
 
-<!-- ==================== CUSTOM SLIDE-UP TASK MODAL / BOTTOM SHEET ==================== -->
+<!-- ==================== CUSTOM SLIDE-UP TASK MODAL / BOTTOM SHEET ====================
+     Quick-entry rebuild (2026-12-13): 3 visible steps above the fold
+     (Category pills -> optional Title -> When? chips -> crop pills), everything
+     secondary behind the More-options drawer, sticky Save footer. No raw RRULE,
+     no status picker, no completion log at creation. -->
 <div class="sc-modal-backdrop" id="scTaskModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="scModalHeading" hidden>
   <div class="sc-modal-sheet">
     <div class="sc-modal-grab" aria-hidden="true"></div>
@@ -818,132 +822,142 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </div>
       </div>
 
-      <div class="sc-form-grid" style="margin-top:10px;">
+      <!-- 1) Category pills (required, single tap) -->
+      <div class="sc-field">
+        <label>Category</label>
+        <div class="sc-cat-picker">
+          <?php foreach ($categoriesMeta as $catSlug => $catInfo): ?>
+            <label class="sc-cat-option">
+              <input type="radio" name="category" value="<?= h($catSlug) ?>" <?= $catSlug === 'planting' ? 'checked' : '' ?>>
+              <span>
+                <i class="sc-cat-dot" style="background: <?= h($catInfo['color']) ?>;"></i>
+                <?= h($catInfo['label']) ?>
+              </span>
+            </label>
+          <?php endforeach; ?>
+        </div>
+      </div>
+
+      <!-- 2) Smart-optional title -->
+      <div class="sc-field">
+        <label for="scFieldTitle">Task Title</label>
+        <input type="text" id="scFieldTitle" maxlength="180" placeholder="What needs doing? (or leave blank to use category)">
+      </div>
+
+      <!-- 3) When? quick date chips (all-day 08:00 unless advanced time) -->
+      <div class="sc-field">
+        <label>When?</label>
+        <div class="sc-when-chips" id="scWhenChips" role="group" aria-label="When">
+          <button type="button" class="sc-when-chip is-active" data-when="today">Today</button>
+          <button type="button" class="sc-when-chip" data-when="tomorrow">Tomorrow</button>
+          <button type="button" class="sc-when-chip" data-when="pick">Pick Date</button>
+        </div>
+        <input type="date" id="scFieldWhenDate" class="sc-when-date" hidden>
+        <input type="hidden" id="scFieldStart" value="">
+        <input type="hidden" id="scFieldEnd" value="">
+        <input type="checkbox" id="scFieldAllDay" checked hidden>
+      </div>
+
+      <!-- 4) Crop pills (rendered only when the farm has crops) -->
+      <div class="sc-field" id="scCropPillsWrap" hidden>
+        <label>Crop</label>
+        <div class="sc-crop-pills" id="scCropPills"></div>
+      </div>
+      <select id="scFieldCrop" hidden>
+        <option value="">— Whole farm (no specific crop) —</option>
+      </select>
+
+      <!-- Collapsed secondary options -->
+      <button type="button" class="sc-more-toggle" id="scMoreToggle" aria-expanded="false">&#9881;&#65039; More options (Repeat, Priority, Dosage notes)</button>
+      <div class="sc-more" id="scMoreOptions" hidden>
         <div class="sc-field">
-          <label for="scFieldTitle">Task Title *</label>
-          <input type="text" id="scFieldTitle" maxlength="180" required placeholder="e.g. Foliar calcium spray on tomatoes">
-        </div>
-
-        <div class="sc-field">
-          <label>Category</label>
-          <div class="sc-cat-picker">
-            <?php foreach ($categoriesMeta as $catSlug => $catInfo): ?>
-              <label class="sc-cat-option">
-                <input type="radio" name="category" value="<?= h($catSlug) ?>" <?= $catSlug === 'planting' ? 'checked' : '' ?>>
-                <span>
-                  <i class="sc-cat-dot" style="background: <?= h($catInfo['color']) ?>;"></i>
-                  <?= h($catInfo['label']) ?>
-                </span>
-              </label>
-            <?php endforeach; ?>
+          <label>Priority</label>
+          <div class="sc-prio-pills" id="scPrioPills" role="group" aria-label="Priority">
+            <button type="button" class="sc-prio-pill" data-prio="low">Low</button>
+            <button type="button" class="sc-prio-pill is-active" data-prio="medium">Medium</button>
+            <button type="button" class="sc-prio-pill" data-prio="high">High</button>
           </div>
-        </div>
-
-        <div class="sc-form-grid sc-form-grid--two">
-          <div class="sc-field">
-            <label for="scFieldFarm">Farm *</label>
-            <select id="scFieldFarm" required>
-              <?php foreach ($farms as $fItem): ?>
-                <option value="<?= (int)$fItem['id'] ?>"><?= h((string)$fItem['farm_name']) ?></option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-          <div class="sc-field">
-            <label for="scFieldCrop">Crop / Enterprise (optional)</label>
-            <select id="scFieldCrop">
-              <option value="">— Whole farm (no specific crop) —</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="sc-field" style="display:flex;align-items:center;gap:8px;">
-          <input type="checkbox" id="scFieldAllDay" checked style="width:16px;height:16px;">
-          <label for="scFieldAllDay" style="margin:0;cursor:pointer;">All-day field operation</label>
-        </div>
-
-        <div class="sc-form-grid sc-form-grid--two">
-          <div class="sc-field">
-            <label for="scFieldStart">Start Date &amp; Time *</label>
-            <input type="datetime-local" id="scFieldStart" required>
-          </div>
-          <div class="sc-field">
-            <label for="scFieldEnd">End Date &amp; Time (optional)</label>
-            <input type="datetime-local" id="scFieldEnd">
-          </div>
+          <select id="scFieldPriority" hidden>
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
         </div>
 
         <div class="sc-form-grid sc-form-grid--two">
           <div class="sc-field">
             <label for="scFieldRecurrence">Recurrence</label>
             <select id="scFieldRecurrence">
-              <option value="none">None (One-off task)</option>
+              <option value="none">One-off</option>
               <option value="daily">Daily</option>
               <option value="weekly">Weekly</option>
-              <option value="biweekly">Bi-weekly (Every 14 days)</option>
+              <option value="biweekly">Every 2 weeks</option>
               <option value="monthly">Monthly</option>
-              <option value="custom">Custom RRULE</option>
             </select>
           </div>
           <div class="sc-field">
-            <label for="scFieldRecUntil">Repeat Until (optional)</label>
-            <input type="date" id="scFieldRecUntil">
-          </div>
-        </div>
-
-        <div class="sc-field" id="scCustomRruleWrap" hidden>
-          <label for="scFieldRrule">Custom RFC 5545 RRULE</label>
-          <input type="text" id="scFieldRrule" placeholder="FREQ=WEEKLY;INTERVAL=3">
-        </div>
-
-        <div class="sc-form-grid sc-form-grid--two">
-          <div class="sc-field">
-            <label for="scFieldPriority">Priority</label>
-            <select id="scFieldPriority">
-              <option value="low">Low</option>
-              <option value="medium" selected>Medium</option>
-              <option value="high">High</option>
-              <option value="critical">Critical</option>
-            </select>
-          </div>
-          <div class="sc-field">
-            <label for="scFieldReminder">Reminder Offset</label>
+            <label for="scFieldReminder">Reminder</label>
             <select id="scFieldReminder">
+              <option value="due_7am" selected>7:00 AM on due date</option>
+              <option value="1h">1 hour before</option>
+              <option value="1d">1 day before</option>
               <option value="none">None</option>
-              <option value="15">15 minutes before</option>
-              <option value="60" selected>1 hour before</option>
-              <option value="1440">1 day before</option>
             </select>
           </div>
         </div>
 
         <div class="sc-field">
-          <label for="scFieldStatus">Status</label>
-          <select id="scFieldStatus">
-            <option value="planned">Planned</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-            <option value="skipped">Skipped</option>
-            <option value="overdue">Overdue</option>
+          <label for="scFieldDescription">Dosage / Notes</label>
+          <textarea id="scFieldDescription" maxlength="1000" placeholder="Inputs, application rate, or block..."></textarea>
+        </div>
+
+        <?php if (count($farms) > 1): ?>
+        <div class="sc-field">
+          <label for="scFieldFarm">Farm</label>
+          <select id="scFieldFarm">
+            <?php foreach ($farms as $fItem): ?>
+              <option value="<?= (int)$fItem['id'] ?>"><?= h((string)$fItem['farm_name']) ?></option>
+            <?php endforeach; ?>
           </select>
         </div>
+        <?php else: ?>
+        <select id="scFieldFarm" aria-hidden="true" hidden>
+          <?php foreach ($farms as $fItem): ?>
+            <option value="<?= (int)$fItem['id'] ?>"><?= h((string)$fItem['farm_name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <?php endif; ?>
+      </div>
 
-        <div class="sc-field">
-          <label for="scFieldDescription">Description / Application Rate</label>
-          <textarea id="scFieldDescription" maxlength="1000" placeholder="Inputs, dosage, block details…"></textarea>
-        </div>
+      <!-- Repeat-until stays hidden from the quick flow; existing rules persist on edit. -->
+      <input type="date" id="scFieldRecUntil" hidden>
+      <!-- Legacy custom-RRULE carriers: kept so editing an old custom series
+           never loses its rule — the raw syntax is no longer shown anywhere. -->
+      <div id="scCustomRruleWrap" hidden>
+        <label for="scFieldRrule">Custom RFC 5545 RRULE</label>
+        <input type="text" id="scFieldRrule">
+      </div>
+      <select id="scFieldStatus" hidden>
+        <option value="planned">Planned</option>
+        <option value="in_progress">In Progress</option>
+        <option value="completed">Completed</option>
+        <option value="skipped">Skipped</option>
+        <option value="overdue">Overdue</option>
+      </select>
 
-        <div class="sc-field">
-          <label for="scFieldNotes">Field Notes / Completion Log</label>
-          <textarea id="scFieldNotes" maxlength="1500" placeholder="Observations recorded during or after completion…"></textarea>
-        </div>
+      <!-- Completion Log: only surfaces from the Mark Completed action (not creation). -->
+      <div class="sc-field" id="scCompleteNotesWrap" hidden>
+        <label for="scFieldNotes">Field Notes / Completion Log</label>
+        <textarea id="scFieldNotes" maxlength="1500" placeholder="Observations recorded during or after completion..."></textarea>
       </div>
 
       <div class="sc-modal-actions">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="sc-actions-row">
           <button type="button" class="sc-btn-danger" id="scModalDeleteBtn" hidden>Delete</button>
           <button type="button" class="sc-btn-complete" id="scModalCompleteBtn" hidden>Mark Completed</button>
         </div>
-        <button type="submit" class="sc-btn-save">Save Task</button>
+        <button type="submit" class="sc-btn-save sc-btn-save--sticky">Save Task</button>
       </div>
     </form>
   </div>

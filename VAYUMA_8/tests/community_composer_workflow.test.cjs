@@ -12,15 +12,26 @@ const zlib = require('node:zlib');
 const ROOT = path.resolve(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 
-test('image + tweet composer: one hero box, derived title, paste & drop', () => {
+// PIN OVERRIDE (2026-12-13, user-ordered composer strip-down): the circle
+// picker, category pills, flair picker, title field and the "Add a title or
+// flair" toggle are REMOVED from the UI — posting is photo + caption only and
+// the server derives the title + auto-tags the feed. The old pins asserted the
+// removed picker elements, so they are replaced with pins for the new layout.
+test('photo + caption composer: no circles/flair/title, derived title, paste & drop', () => {
   const page = read('vayuma/community.php');
-  const tweet = page.indexOf('id="cmComposerBody"');
-  const circles = page.indexOf('id="cmComposerCircles"');
-  const advanced = page.indexOf('id="cmComposerAdvanced"');
-  assert.ok(tweet > -1 && circles > -1, 'hero text box + circle chips exist');
-  assert.ok(tweet < circles, 'hero text box comes before circle picker (tweet-first)');
-  assert.ok(page.includes('id="cmComposerMore"'), 'optional title/flair behind a toggle');
+  const body = page.indexOf('id="cmComposerBody"');
+  const photoRow = page.indexOf('id="cmComposerPhotoRow"');
+  assert.ok(body > -1 && photoRow > -1, 'caption box + photo row exist');
+  assert.ok(photoRow < body, 'photo buttons come first (upload-first order)');
+  assert.ok(!page.includes('id="cmComposerCircles"'), 'circle picker removed');
+  assert.ok(!page.includes('id="cmComposerTypes"'), 'flair picker removed');
+  assert.ok(!page.includes('id="cmComposerMore"'), 'title/flair toggle removed');
+  assert.ok(!page.includes('id="cmComposerTitle"'), 'title field removed');
   assert.ok(page.includes('id="cmComposerProgress"'), 'upload progress bar');
+  assert.ok(page.includes('Take Photo') && page.includes('Gallery'), 'two clear photo tap buttons');
+  assert.ok(page.includes('capture="environment"'), 'camera button captures live');
+  assert.ok(page.includes('maxlength="500"'), 'caption capped at 500 chars');
+  assert.ok(page.includes("Share what's happening on your farm..."), 'spec caption placeholder');
 
   const js = read('vayuma/assets/js/community.js');
   assert.ok(js.includes('function derivedTitle()'), 'client auto-title');
@@ -29,8 +40,26 @@ test('image + tweet composer: one hero box, derived title, paste & drop', () => 
   assert.ok(js.includes("addEventListener('drop'"), 'drag-and-drop photo');
   assert.ok(js.includes("body.value.trim().length > 0 || compressedBlob"),
     'validation: any text OR any photo is enough');
-  assert.ok(js.includes("title.value.trim() || derivedTitle()"), 'derived title is posted');
+  assert.ok(js.includes('fd.append(\'title\', derivedTitle())'), 'derived title is posted');
+  assert.ok(!js.includes('chosenCircle'), 'no circle requirement anywhere');
+  assert.ok(js.includes('toggleInlineComments'), 'every post gets an inline comments section');
   assert.ok(js.includes('renderEndModule'), 'keep-exploring end-of-feed module');
+});
+
+test('feed health: offline strip is factual, boot fallback + endless cursor live', () => {
+  const js = read('vayuma/assets/js/community.js');
+  assert.ok(js.includes("reconnect to see new posts"), 'offline banner no longer claims saved posts');
+  assert.ok(js.includes('navigator.onLine === false'), 'offline strip only when really offline');
+  assert.ok(js.includes('boot.feed.posts.length > 0'),
+    'empty boot feed falls through to a live fetch (no trapped empty screen)');
+  assert.ok(js.includes('renderFeed(true)'), 'sentinel keeps appending pages');
+  const api = read('vayuma/api/community/create_post.php');
+  assert.ok(!api.includes('Choose a circle.'), 'posting is never blocked by a circle picker');
+  assert.ok(api.includes("'$circle = 'general'") || api.includes("$circle = 'general'"), 'untagged posts land in general');
+  assert.ok(api.includes('kwMap') || api.includes('maize'), 'keyword auto-tag');
+  const sql = read('vayuma/database/migrations/2026_12_community_general_circle.sql');
+  assert.ok(sql.includes("('general', 'General'"), 'general circle seeded');
+  assert.ok(sql.includes('ON DUPLICATE KEY UPDATE'), 'seed is idempotent');
 });
 
 test('create_post: short text or photo accepted, EXIF corners fixed, color plate', () => {

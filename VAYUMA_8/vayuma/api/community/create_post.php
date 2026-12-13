@@ -22,9 +22,51 @@ $body = vayuma_cm_str($in, 'body', 1500);
 $county = vayuma_cm_str($in, 'county', 48);
 $requestId = vayuma_cm_str($in, 'request_id', 26);
 
-if (!in_array($flair, ['question','guide','alert','success','market','tip'], true)) { $flair = 'question'; }
-$res = $conn->query("SELECT slug FROM community_circles WHERE slug = '" . $conn->real_escape_string($circle) . "' LIMIT 1");
-if (!$res || !$res->fetch_assoc()) { vayuma_cm_fail('validation', 'Choose a circle.', 422); }
+// 2026-12-13 composer strip-down: the UI no longer asks for a circle,
+// category or flair. Unknown/missing circle falls back to 'general' and the
+// caption keywords silently pick a feed tag — posting is never blocked by a
+// picker the farmer did not want.
+if (!preg_match('/^[a-z0-9_-]{2,32}$/', $circle)) { $circle = ''; }
+if ($circle !== '') {
+    $res = $conn->query("SELECT slug FROM community_circles WHERE slug = '" . $conn->real_escape_string($circle) . "' LIMIT 1");
+    if (!$res || !$res->fetch_assoc()) { $circle = ''; }
+}
+if ($circle === '') {
+    $tagText = ' ' . mb_strtolower($title . ' ' . $body) . ' ';
+    $kwMap = [
+        ['maize|mahindi|corn', 'maize'],
+        ['beans?|legumes?|groundnuts?|pigeon peas?', 'legumes'],
+        ['dairy|maziwa|milk|dairy cow', 'dairy'],
+        ['poultry|kienyeji|layers?|broilers?|chickens?|hens?|kuku', 'poultry'],
+        ['potatoes?|irish potato', 'potatoes'],
+        ['tomatoes?|onions?|sukuma|vegetables?|kitchen garden', 'vegetables'],
+        ['mangoes?|avocados?|bananas?|citrus|fruits?', 'fruits'],
+        ['coffee|tea|pyrethrum|macadamia|cash crops?', 'cash-crops'],
+        ['pests?|blight|diseases?|aphids?|worms?|locusts?|fungus|fungal|rust|rot', 'pests'],
+        ['soil|manure|fertili[sz]|lime|compost|gypsum', 'soil'],
+        ['irrigation|drip|furrow|water pans?', 'irrigation'],
+        ['weather|rains?|forecast|drought|dry spell|season', 'weather'],
+        ['market|prices?|selling|buying|customers?|buyers?', 'market'],
+        ['fish|bees?|honey|hives?|ponds?', 'fish-bees'],
+        ['goats?|sheep|pigs?|cattle|beef|livestock', 'livestock'],
+    ];
+    $circle = 'general';
+    foreach ($kwMap as [$pattern, $slug]) {
+        if (preg_match('/\b(?:' . $pattern . ')\b/', $tagText)) { $circle = $slug; break; }
+    }
+}
+if (!in_array($flair, ['question','guide','alert','success','market','tip'], true)) {
+    $tagText = ' ' . mb_strtolower($title . ' ' . $body) . ' ';
+    if (preg_match('/\b(pests?|blight|diseases?|aphids?|worms?|locusts?|fungus|fungal|rust|rot)\b/', $tagText)) {
+        $flair = 'alert';
+    } elseif (preg_match('/\b(market|prices?|selling|buying|customers?|buyers?)\b/', $tagText)) {
+        $flair = 'market';
+    } elseif (mb_strpos($title, '?') !== false || mb_strpos($body, '?') !== false) {
+        $flair = 'question';
+    } else {
+        $flair = 'tip';
+    }
+}
 // Image + Tweet flow (2026-12-12): the title is optional — a single short
 // text (or a photo with a caption) is enough. The title is derived from the
 // text so posting stays one box + one tap.
