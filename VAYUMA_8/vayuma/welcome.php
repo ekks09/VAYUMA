@@ -353,5 +353,21 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
 
 </div>
 <script src="assets/js/vayuma-language.js" defer></script>
+<script>
+/* 2026-12-13 (user: "Maintain the Constant PWA function"): the installed app
+   must never show the web landing. If this screen is opened from the PWA (or
+   this origin previously ran as the PWA), route straight back into the
+   sliding-tiles workflow — first launch or the choice screen. */
+(function () {
+  var mm = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
+  var standalone = mm('(display-mode: standalone)') || window.navigator.standalone === true
+    || mm('(display-mode: window-controls-overlay)') || mm('(display-mode: minimal-ui)');
+  try { if (!standalone && localStorage.getItem('vayuma_build') === 'pwa') standalone = true; } catch (e) {}
+  if (!standalone) return;
+  var onboarded = false;
+  try { onboarded = localStorage.getItem('vayuma_pwa_onboarded') === '1'; } catch (e) { onboarded = true; }
+  location.replace(onboarded ? 'join.php' : 'pwa_welcome.php');
+})();
+</script>
 </body>
 </html>

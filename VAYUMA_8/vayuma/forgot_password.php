@@ -10,22 +10,17 @@ session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/password_recovery.php';
-require_once __DIR__ . '/includes/otp.php';
 require_once __DIR__ . '/includes/farmer_identity.php';
 header('Cache-Control: no-store');
 $sw = vayuma_lang_is_sw();
 $h = static fn($text) => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 $config = vayuma_recovery_config();
-$otpConfig = vayuma_otp_config();
+// 2026-12-13 (user order): recovery is link-only — the OTP option was removed
+// completely. One email field, one action: Brevo sends the reset link.
 $sent = !empty($_SESSION['recovery_request_sent']); unset($_SESSION['recovery_request_sent']);
-$otpSent = !empty($_SESSION['otp_request_sent']); unset($_SESSION['otp_request_sent']);
-// otp_pending_email stays in the session: verify_otp.php consumes it after the
-// member enters the code (clearing it here broke the OTP verification screen).
-$otpEmail = (string)($_SESSION['otp_pending_email'] ?? '');
 $showVerify = (string)($_SESSION['recovery_show_verify'] ?? ''); unset($_SESSION['recovery_show_verify']);
 $verifyFailed = !empty($_SESSION['recovery_verify_failed']); unset($_SESSION['recovery_verify_failed']);
-if ($otpEmail === '') unset($_SESSION['otp_purpose']);
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $otpConfig !== null)) {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
     $started = microtime(true);
     if (!vayuma_csrf_valid()) { http_response_code(403); $formError = $sw ? 'Muda wa kikao umekwisha. Pakia upya na ujaribu tena.' : 'Your session expired. Refresh and try again.'; }
     else {
@@ -35,10 +30,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
         // phone number in 07XX / +254 / 254 / bare-9 forms (see phone branch).
         $isPhoneLookup = $raw !== '' && !str_contains($raw, '@') && (bool)preg_match('/^\+?\d[\d .\-]{5,18}$/', $raw);
         $phoneOnly = false; $phoneResolved = false; $verifiedAttach = false;
-        // Explicit form choice wins; without one, the classic recovery link is
-        // the default whenever the link flow is configured (the pinned recovery
-        // contract), with OTP as the explicit alternative.
-        $method = is_string($_POST['method'] ?? null) ? (string)$_POST['method'] : ($config !== null ? 'link' : 'otp');
         // Same public result for unknown, deactivated, unavailable, throttled
         // and known accounts. Never reveal which one applied.
         try {
@@ -146,21 +137,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
                 // Deactivated accounts get no reset. Reset must never reactivate them.
                 if ($eligible && vayuma_recovery_account_deactivated($conn, (int)$user['id'], $user['password'] ?? null)) $eligible = false;
                 if ($eligible) {
-                    if ($method === 'otp' && $otpConfig !== null) {
-                        $code = vayuma_otp_create($conn, $email, 'password_reset', $otpConfig);
-                        if ($code !== null) {
-                            if (!vayuma_otp_send($otpConfig, $email, $code, 'password_reset')) {
-                                error_log('VAYUMA OTP email unavailable.');
-                                // Code that was never delivered must not stay usable.
-                                $stmt=$conn->prepare('UPDATE otp_codes SET used_at=UTC_TIMESTAMP() WHERE email_hash=? AND purpose=? AND used_at IS NULL');
-                                if ($stmt) { $emailHash = vayuma_otp_email_hash($email, $otpConfig['key']); $stmt->bind_param('ss', $emailHash, 'password_reset'); $stmt->execute(); $stmt->close(); }
-                            } else {
-                                $_SESSION['otp_request_sent'] = true;
-                                $_SESSION['otp_pending_email'] = $email;
-                                $_SESSION['otp_purpose'] = 'password_reset';
-                            }
-                        }
-                    } elseif ($config !== null) {
+                    { // link-only recovery (2026-12-13 user order: OTP removed)
                         if (!vayuma_recovery_limit($conn, 'ip', $ip, $config['key'], 60) || !vayuma_recovery_limit($conn, 'email', $email, $config['key'], 3)) {
                             // Throttled: fall through to generic success message.
                         } else {
@@ -215,6 +192,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
     <link rel="stylesheet" href="frontend/css/layout.css">
     <link rel="stylesheet" href="frontend/css/pages.css">
     <link rel="stylesheet" href="assets/css/style.css?v=login-2">
+    <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
+    <link rel="stylesheet" href="assets/css/signin.css?v=1">
+    <link rel="stylesheet" href="assets/css/auth-premium.css?v=2">
 </head>
 <body class="login-body">
 <?php vayuma_language_selector(); ?>
@@ -232,7 +212,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
                 <h1><?= $h($sw ? 'Umesahau nenosiri?' : 'Forgot your password?') ?></h1>
                 <p><?= $h($sw ? 'Tuma ombi la kiungo cha kurejesha nenosiri.' : 'Request a link to choose a new password.') ?></p>
             </div>
-            <?php if ($config === null && $otpConfig === null): ?>
+            <?php if ($config === null): ?>
                 <div class="login-error" role="status"><?= $h($sw ? 'Urejeshaji wa nenosiri haupatikani kwa sasa.' : 'Password recovery is not available yet. The server mail service is not configured — the admin must set BREVO_API_KEY (see config/env.example.php).') ?></div>
                 <?php /* Presence-only diagnostics (never values): shows where PHP actually looked,
                        so a set-but-misplaced secret is visible at a glance (2026-12-12). */ ?>
@@ -242,22 +222,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($config !== null || $ot
                 <?php endforeach; ?>
                 </p>
             <?php elseif ($sent): ?>
-                <div class="login-success" role="status"><?= $h($sw ? 'Ikiwa akaunti inayostahili inapatikana, utapokea kiungo kwa barua pepe ndani ya dakika chache. Kinatumika mara moja na kinaisha baada ya dakika 45. Angalia pia spam.' : 'If an account matches those details, a reset link has been sent to the registered email. It works once and expires after 45 minutes. Check your spam folder too.') ?></div>
-            <?php elseif ($otpSent && $otpEmail !== ''): ?>
-                <div class="login-success" role="status"><?= sprintf($h($sw ? 'Ikiwa akaundi inayostahili inapatikana, utapokea nambari ya siri %d iliyootumwa kwa barua pepe yako. Inatumika mara moja na kinaisha baada ya dakika %d. Angalia pia spam.' : 'If an eligible account exists, a %d-digit verification code has been sent to your email. It works once and expires after %d minutes. Check your spam folder too.'), 6, ($otpConfig['ttl'] ?? 10)) ?></div>
-                <a href="verify_otp.php" class="btn btn--primary"><?= $h($sw ? 'Ingiza nambari ya siri' : 'Enter verification code') ?></a>
+                <div class="login-success" role="status"><?= $h($sw ? 'Ikiwa akaunti inayostahili inapatikana, utapokea kiungo kwa barua pepe ndani ya dakika chache. Kinatumika mara moja na kinaisha baada ya dakika 15. Angalia pia spam.' : 'If an account matches those details, a reset link has been sent to the registered email. It works once and expires after 15 minutes. Check your spam folder too.') ?></div>
             <?php else: ?>
                 <?php if (!empty($formError)): ?><div class="login-error" role="alert"><?= $h($formError) ?></div><?php endif; ?>
                 <form method="post" action="forgot_password.php"><?= vayuma_csrf_field() ?>
-                    <div class="login-field"><label for="recoveryEmail"><?= $h($sw ? 'Barua pepe au nambari ya simu' : 'Email address or Phone number') ?></label><input id="recoveryEmail" name="email" type="text" autocomplete="email" maxlength="190" required placeholder="<?= $h($sw ? 'Andika barua pepe iliyosajiliwa au 07XX…' : 'Enter your registered email or 07XX…') ?>"></div>
-                    <?php if ($otpConfig !== null && $config !== null): ?>
-                    <div class="login-field"><label><?= $h($sw ? 'Chagua njia' : 'Choose method') ?></label>
-                        <label style="display:inline-flex;gap:8px;align-items:center;margin:0;"><input type="radio" name="method" value="otp" checked> <?= $h($sw ? 'Nambari ya siri (OTP)' : 'Verification code (OTP)') ?></label>
-                        <label style="display:inline-flex;gap:8px;align-items:center;margin:0;"><input type="radio" name="method" value="link"> <?= $h($sw ? 'Kiungo cha kurejesha' : 'Reset link') ?></label>
-                        <p class="va-text-muted va-text-sm"><?= $h($sw ? 'Nambari ya siri huitumwa kwako pepe kwa barua pepe.' : 'The code is sent to your email address.') ?></p>
-                    </div>
-                    <?php endif; ?>
-                    <button type="submit" class="login-button recovery-submit"><?= $h($method === 'otp' ? ($sw ? 'Tuma nambari ya siri' : 'Send verification code') : ($sw ? 'Tuma kiungo cha kurejesha' : 'Send Reset Link')) ?></button>
+                    <div class="login-field"><label for="recoveryEmail"><?= $h($sw ? 'Barua pepe' : 'Email address') ?></label><input id="recoveryEmail" name="email" type="text" autocomplete="email" maxlength="190" required placeholder="<?= $h($sw ? 'Andika barua pepe iliyosajiliwa' : 'Enter your registered email address') ?>"></div>
+                    <button type="submit" class="login-button recovery-submit"><?= $h($sw ? 'Tuma kiungo cha kurejesha' : 'Send Reset Link') ?></button>
                 </form>
             <?php endif; ?>
             <?php if ($showVerify !== ''): ?>

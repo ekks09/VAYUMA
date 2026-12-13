@@ -114,8 +114,9 @@ test('community page: all roles may read; writes CSRF-gated on the feed (2026-12
   assert.doesNotMatch(page, /in_array\(\$role, \['farmer', 'extension_officer'\], true\)/, 'no farmer/officer-only redirect');
   assert.ok(page.includes('lib/community/core.php'), 'API core loaded');
   assert.ok(read('api/community/feed.php').includes('vayuma_cf_foryou'), 'paged feed engine');
-  // T28 (2026-12-12): premium composer + feed polish shipped as v=community-3.
-  assert.ok(page.includes('assets/css/community.css?v=community-3'), 'css versioned');
+  // T28 (2026-12-12) shipped v=community-3; 2026-12-13 fix pass (dock overlap,
+  // offline retry, ghost button styling) ships as v=community-4.
+  assert.ok(page.includes('assets/css/community.css?v=community-4'), 'css versioned');
   assert.doesNotMatch(page, /vayuma_vc_setup_complete|name="visibility"|name="mrole"/, 'legacy gates and filters removed');
 });
 

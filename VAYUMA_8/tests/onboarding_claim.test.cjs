@@ -47,11 +47,18 @@ test('claim step 2 registers email + password and creates the account only after
  assert.match(helper,/stakeholder_role/, 'the account category comes from the staff record');
  assert.match(helper,/hash_equals|FOR UPDATE/);
 });
-test('password recovery keeps working over the same Brevo OTP service',()=>{
+test('password recovery is link-only over Brevo (2026-12-13 user order: OTP option removed)',()=>{
+ // Pin rewrite 2026-12-13: the user removed the OTP choice from recovery
+ // completely — "just have them enter a reset email and the service works
+ // with Brevo to send the Email". Recovery is now one email field + one
+ // Brevo reset link. The OTP service itself stays for onboarding email
+ // validation (T18: onboarding never unusable), so verify_otp + otp.php keep
+ // their contracts.
  const forgot=fs.readFileSync(path.join(root,'forgot_password.php'),'utf8');
- assert.match(forgot,/vayuma_otp_create\(\$conn, \$email, 'password_reset', \$otpConfig\)/);
- assert.match(forgot,/\$_SESSION\['otp_purpose'\] = 'password_reset'/);
- assert.match(forgot,/stays in the session: verify_otp\.php consumes it/);
+ assert.doesNotMatch(forgot,/vayuma_otp_create/,'no OTP option in recovery');
+ assert.doesNotMatch(forgot,/name="method"|verify_otp\.php/,'no OTP/verify routing from the recovery page');
+ assert.match(forgot,/vayuma_recovery_send\(/,'reset link is emailed through Brevo');
+ assert.match(forgot,/If an account matches those details/,'generic confirmation wording');
  const verify=fs.readFileSync(path.join(root,'verify_otp.php'),'utf8');
  assert.match(verify,/vayuma_otp_verify\(\$conn, \$email, \$code, 'password_reset', \$otpConfig\)/);
  const otp=fs.readFileSync(path.join(root,'includes/otp.php'),'utf8');
