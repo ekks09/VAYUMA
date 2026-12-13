@@ -32,7 +32,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     } elseif ($do === 'seed') {
         set_time_limit(180);
-        $seedResult = vayuma_setup_seed_batch($conn, 800);
+        $seedResult = vayuma_setup_seed_batch($conn, 3000);
         $seedCycles = min(70, (int)($_POST['seed_cycles'] ?? 0) + 1);
         $actions[] = ['file' => 'community seed batch', 'ok' => !isset($seedResult['error']), 'error' => json_encode($seedResult)];
     } elseif ($do === 'demo') {

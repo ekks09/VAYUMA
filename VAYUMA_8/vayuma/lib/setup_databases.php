@@ -147,8 +147,11 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
         $res = $conn->query("SELECT id FROM community_profiles WHERE handle_lc = 'vayuma_vc' LIMIT 1");
         if ($res) { $row = $res->fetch_assoc(); $vcId = (int)($row['id'] ?? 0); $res->free(); }
     } catch (Throwable $e) { $vcId = 0; }
-    if ($vcId < 1) return ['inserted' => 0, 'scanned' => 0, 'total' => 0, 'done' => false, 'error' => 'official profile missing — run Apply Database Setup first'];
+    if ($vcId < 1) return ['inserted' => 0, 'scanned' => 0, 'total' => 0, 'done' => false, 'error' => 'community tables not ready'];
 
+    $esc = static function (mysqli $conn, $v): string {
+        return $v === null ? 'NULL' : "'" . $conn->real_escape_string((string)$v) . "'";
+    };
     $inserted = $scanned = 0;
     $waveIndex = min($ptr['wave'], count($waves) - 1);
     while ($waveIndex < count($waves) && $inserted < $batch) {
@@ -158,6 +161,32 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
         if (!$fh) { $waveIndex++; $ptr['offset'] = 0; continue; }
         $lineNo = 0;
         $finished = true;
+        $vals = [];
+        $logVals = [];
+        $flush = function () use (&$vals, &$logVals, &$inserted, $conn): void {
+            if (!$vals) { return; }
+            foreach (array_chunk($vals, 60) as $chunk) {
+                $sql = 'INSERT IGNORE INTO community_posts
+                  (author_id, post_type, circle_slug, flair, county_tag, title, body, search_text,
+                   image_url, image_w, image_h, image_color, image_kind, image_credit, image_license,
+                   source_name, source_title, source_url, source_license, source_year,
+                   content_hash, seed_key, risk_tier, quality_score, shuffle_bucket,
+                   upvotes, downvotes, score, comment_count, status, valid_until, created_at)
+                  VALUES ' . implode(',', $chunk);
+                try {
+                    if ($conn->query($sql)) { $inserted += max(0, (int)$conn->affected_rows); }
+                } catch (Throwable $e) {
+                    error_log('VAYUMA setup seed chunk failed: ' . $e->getMessage());
+                }
+            }
+            foreach (array_chunk($logVals, 60) as $chunk) {
+                try {
+                    $conn->query('INSERT IGNORE INTO community_seed_log (seed_key, source_url, source_license, outcome, post_id) VALUES ' . implode(',', $chunk));
+                } catch (Throwable $e) { /* the log is best-effort */ }
+            }
+            $vals = [];
+            $logVals = [];
+        };
         while (($line = gzgets($fh)) !== false) {
             $lineNo++;
             if ($lineNo <= $ptr['offset']) continue; // resume point
@@ -173,41 +202,18 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
             $type = (string)($p['post_type'] ?? 'vc_guide');
             $tier = (string)($p['risk_tier'] ?? 'A');
             $status = $tier === 'C' ? 'pending_review' : (string)($p['status'] ?? 'published');
-            try {
-                $stmt = $conn->prepare('INSERT IGNORE INTO community_posts
-                  (author_id, post_type, circle_slug, flair, county_tag, title, body, search_text,
-                   image_url, image_w, image_h, image_color, image_kind, image_credit, image_license,
-                   source_name, source_title, source_url, source_license, source_year,
-                   content_hash, seed_key, risk_tier, quality_score, shuffle_bucket,
-                   upvotes, downvotes, score, comment_count, status, valid_until, created_at)
-                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,0,0,0,?,?,NOW())');
-                if (!$stmt) break;
-                $imgW = isset($p['image_w']) ? (int)$p['image_w'] : null;
-                $imgH = isset($p['image_h']) ? (int)$p['image_h'] : null;
-                $srcYear = isset($p['source_year']) ? (int)$p['source_year'] : null;
-                $qs = isset($p['quality_score']) ? (float)$p['quality_score'] : 0.5;
-                $stmt->bind_param('issssssssiissssssssisssdiss', $vcId, $type, $p['circle'], $p['flair'], $p['county_tag'],
-                    $p['title'], $p['body'], $search, $p['image_url'], $imgW, $imgH, $p['image_color'],
-                    $p['image_kind'], $p['image_credit'], $p['image_license'], $p['source_name'], $p['source_title'],
-                    $p['source_url'], $p['source_license'], $srcYear, $hash, $seedKey, $tier, $qs,
-                    $bucket, $status, $p['valid_until']);
-                $stmt->execute();
-                if ((int)$conn->insert_id > 0) {
-                    $inserted++;
-                    $log = $conn->prepare('INSERT IGNORE INTO community_seed_log (seed_key, source_url, source_license, outcome, post_id) VALUES (?,?,?,?,?)');
-                    if ($log) {
-                        $outcome = $status === 'published' ? 'published' : 'pending_review';
-                        $log->bind_param('ssssi', $seedKey, $p['source_url'], $p['source_license'], $outcome, (int)$conn->insert_id);
-                        $log->execute();
-                        $log->close();
-                    }
-                }
-                $stmt->close();
-            } catch (Throwable $e) {
-                error_log('VAYUMA setup seed row failed: ' . $e->getMessage());
-            }
+            $vals[] = '(' . $vcId . ',' . $esc($conn, $type) . ',' . $esc($conn, $p['circle'] ?? 'general') . ',' . $esc($conn, $p['flair'] ?? 'guide') . ','
+                . $esc($conn, $p['county_tag'] ?? null) . ',' . $esc($conn, $p['title']) . ',' . $esc($conn, $p['body']) . ',' . $esc($conn, $search) . ','
+                . $esc($conn, $p['image_url'] ?? null) . ',' . (isset($p['image_w']) ? (int)$p['image_w'] : 'NULL') . ',' . (isset($p['image_h']) ? (int)$p['image_h'] : 'NULL') . ','
+                . $esc($conn, $p['image_color'] ?? null) . ',' . $esc($conn, $p['image_kind'] ?? null) . ',' . $esc($conn, $p['image_credit'] ?? null) . ',' . $esc($conn, $p['image_license'] ?? null) . ','
+                . $esc($conn, $p['source_name'] ?? null) . ',' . $esc($conn, $p['source_title'] ?? null) . ',' . $esc($conn, $p['source_url'] ?? null) . ',' . $esc($conn, $p['source_license'] ?? null) . ',' . (isset($p['source_year']) ? (int)$p['source_year'] : 'NULL') . ','
+                . $esc($conn, $hash) . ',' . $esc($conn, $seedKey) . ',' . $esc($conn, $tier) . ',' . number_format((float)($p['quality_score'] ?? 0.5), 2, '.', '') . ',' . $bucket . ','
+                . '0,0,0,0,' . $esc($conn, $status) . ',' . $esc($conn, $p['valid_until'] ?? null) . ',NOW())';
+            $logVals[] = '(' . $esc($conn, $seedKey) . ',' . $esc($conn, $p['source_url'] ?? null) . ',' . $esc($conn, $p['source_license'] ?? null) . ',' . ($status === 'published' ? "'published'" : "'pending_review'") . ',NULL)';
+            if (count($vals) >= 240) { $flush(); }
             if ($inserted >= $batch) { $finished = false; break; }
         }
+        $flush();
         gzclose($fh);
         if ($finished) { $waveIndex++; $ptr['offset'] = 0; }
     }
@@ -220,6 +226,46 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
     } catch (Throwable $e) { $total = 0; }
     $done = $waveIndex >= count($waves);
     return ['inserted' => $inserted, 'scanned' => $scanned, 'total' => $total, 'done' => $done];
+}
+
+/**
+ * Self-healing community bootstrap (2026-12-13 user order: merge -> deploy ->
+ * the feed must fill ITSELF with the 50,000+ corpus, zero manual steps).
+ * Creates any missing community tables from the repo's idempotent migrations
+ * and bulk-imports seed posts until the live database holds at least $target
+ * posts. Bounded work per call; concurrency-safe (INSERT IGNORE on seed_key);
+ * never throws. Runs on ordinary traffic (community feed / page).
+ */
+function vayuma_setup_autoload(mysqli $conn, int $batch = 700, int $target = 50000): array
+{
+    $boot = ['migrated' => false, 'imported' => 0, 'have' => 0, 'target' => $target, 'error' => ''];
+    try {
+        $needSchema = false;
+        foreach (['community_posts', 'community_profiles', 'community_circles'] as $t) {
+            $res = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($t) . "'");
+            if (!$res || $res->num_rows < 1) { $needSchema = true; }
+            if ($res) { $res->free(); }
+            if ($needSchema) { break; }
+        }
+        if ($needSchema) {
+            foreach (vayuma_setup_files() as $file) {
+                $r = vayuma_setup_run_file($conn, $file);
+                if (!$r['ok'] && $boot['error'] === '') { $boot['error'] = $r['file'] . ': ' . $r['error']; }
+            }
+            $boot['migrated'] = true;
+        }
+        $res = $conn->query('SELECT COUNT(*) AS n FROM community_posts');
+        if ($res) { $row = $res->fetch_assoc(); $boot['have'] = (int)($row['n'] ?? 0); $res->free(); }
+        if ($boot['have'] < $target) {
+            $batchResult = vayuma_setup_seed_batch($conn, $batch);
+            $boot['imported'] = (int)($batchResult['inserted'] ?? 0);
+            $boot['have'] = (int)($batchResult['total'] ?? $boot['have']);
+            if ($boot['error'] === '' && isset($batchResult['error'])) { $boot['error'] = (string)$batchResult['error']; }
+        }
+    } catch (Throwable $e) {
+        $boot['error'] = $e->getMessage();
+    }
+    return $boot;
 }
 
 /**
