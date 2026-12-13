@@ -298,6 +298,7 @@ Content, top to bottom:
 3. County selector: native `<select>` of the 47 counties (optional but used for the feed).
 4. `What do you farm?` multi-select pills (circles 2.1), minimum 1, suggest from the farm profile already in Vayuma if available.
 5. Primary button `Join the community` (full width, 48px, `--accent`). On success: create/update profile, auto-follow @Vayuma_VC, join selected circles, dismiss sheet, re-fetch the For You feed, toast `Welcome, @handle`.
+6. **Registered usernames are joinable (2026-12-13).** A community username that is already registered can be joined with: the user's own row is adopted (rejoin), and a registered name not linked to any account (`user_id` NULL/0) is claimed by the joining user and linked to them. Official accounts (`is_official=1`, incl. @Vayuma_VC) can never be claimed. `check_handle` reports these as available (with a "join with it" hint); only names genuinely owned by another account answer `Already taken`.
 Keyboard: the sheet uses `visualViewport` to stay above the on-screen keyboard (`max-height: calc(var(--vvh) * .92)`).
 
 ### 4.9 Composer — "Image + Tweet" (full-screen view, not a small modal)
@@ -353,6 +354,7 @@ Full-screen `--z-lightbox`, background `#000`, `<img>` `object-fit:contain`. Ges
 
 ### 4.12 Integration with the existing app chrome (fixes defect D4)
 - **Bottom nav:** do not restyle it. Measure it once and on resize: `const nav=document.querySelector('<REAL_NAV_SELECTOR>'); new ResizeObserver(()=>document.documentElement.style.setProperty('--bottom-nav-h', nav.offsetHeight+'px')).observe(nav)`. Replace `<REAL_NAV_SELECTOR>` with what Phase 0 finds. The community scroll area uses `padding-bottom: calc(var(--nav-h) + var(--safe-b) + 24px)`. Remove the old hard-coded `110px`.
+- **Layer-stack contract (2026-12-13):** the shared dock is `position:fixed; z-index:1200` (`html body .m-nav`, brand-system.css). Every community overlay token must sit **above** it — `--z-hdr:1240 … --z-toast:1290` (community.css). Buttons and sheets below the dock's z-index get covered ("hidden behind the bottom navigation panel"). Regression-pinned in `tests/value_chain_community.test.cjs` ("community layer stack floats above the shared bottom dock").
 - **Floating Vayuma AI shield button:** **hide it on every `/community` view** (add `body.community-route .vayuma-fab{display:none}`). Access to the assistant is provided inside the Post menu and the post detail page (`Ask Vayuma AI about this post`). This removes the overlap permanently instead of nudging it.
 - Toasts appear above the bottom nav: `bottom: calc(var(--nav-h) + var(--safe-b) + 12px)`.
 
@@ -711,6 +713,8 @@ Run `EXPLAIN` on every branch in Phase 2 and record that each uses `idx_pool`, `
 
 All endpoints live under `/api/community/`, return `application/json; charset=utf-8`, use the existing session cookie, and require header `X-CSRF-Token` on `POST`. Envelope: `{"ok":true,"data":{...}}` or `{"ok":false,"error":{"code":"...","message":"..."}}`. Error codes: `auth_required` (401), `handle_required` (403), `banned` (403), `validation` (422), `not_found` (404), `rate_limited` (429, include `retry_after`), `server` (500). Use PDO prepared statements only.
 
+**Envelope guarantee (2026-12-13):** every response is the JSON envelope — never an HTML 500. Missing optional tables (partial migrations) degrade the feature, not the request: `vayuma_cm_table_exists()` drops the affected fragments (A3 `community_post_views`, `community_hidden_posts`, `community_blocks`, votes/bookmarks/follows hydration joins) and the feed serves what exists. The client's `res.json()` therefore always parses; "offline" is only ever shown for true network failures.
+
 ### 8.1 Canonical Post object (identical everywhere)
 ```json
 {
@@ -982,11 +986,13 @@ Only county is shown publicly (never ward/GPS/phone/email). Handles are public; 
 
 ## 11. PWA, OFFLINE AND PERFORMANCE
 
+**Feed freshness (2026-12-13):** the feed auto-refreshes on tab refocus/visibility, on a 60s interval, and by pull-to-refresh at scroll top — never mid-scroll and never while a load is in flight. Errors say what is wrong (offline vs server) with three escalating auto-retries; every tab has an engaging empty state.
+
 ### 11.1 Service worker (`/community/sw.js`, scope `/community/`, versioned cache names)
 | Resource | Strategy |
 |---|---|
 | `/community/` shell, `community.css`, `community.js`, `icons.svg`, `offline.html`, i18n JSON | Precache; update on new version, activate with `skipWaiting` only after the page confirms |
-| `/api/community/feed.php` (GET) | Network-first with 3s timeout, fall back to the last cached response |
+| `/api/community/feed.php` (GET) | **Never intercepted or cached** (privacy pin 2026-12-12) — always fetched live; the client's error states handle failure |
 | Images from `CDN_BASE_URL` | Cache-first, `community-images` cache capped at 200 entries (LRU), 30 days |
 | Other API GETs | Network-first, 3s timeout |
 | API POST | Never cached; failures go to the outbox (5.4) |
