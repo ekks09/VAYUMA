@@ -699,3 +699,11 @@ body:has(.vayuma-store) .vayuma-ai-fab { display: none; }
 .mkt-timeline__bar { width: 18px; height: 2px; background: #d1d5db; border-radius: 2px; }
 .mkt-timeline__bar.is-done { background: #0a8746; }
 .mkt-timeline__dead { font-size: 11px; font-weight: 700; color: #b3261e; background: #fde7e7; padding: 2px 8px; border-radius: 999px; }
+
+/* PWA mobile insets (2026-12-13 user: marketplace must be PWA mobile design):
+   the sticky store header clears the notch and the store content clears the
+   home indicator, without touching the pinned 52px/90px base metrics. */
+@supports (padding: env(safe-area-inset-top)) {
+  .vayuma-store .mkt-store-head { height: calc(52px + env(safe-area-inset-top)); padding-top: calc(8px + env(safe-area-inset-top)); }
+  .vayuma-store { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+}
