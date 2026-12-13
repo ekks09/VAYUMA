@@ -80,6 +80,17 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
         <div class="mkt-order-row__meta"><?= $h($o['order_code']) ?> · <?= $h($o['quantity']) ?> <?= $h($o['unit']) ?> · KES <?= number_format((float)$o['total_amount'], 2) ?></div>
         <div class="mkt-order-row__meta"><?= $h($tr('Seller', 'Muuza')) ?>: <?= $h($o['seller_name'] ?? '—') ?> · <?= $h($statusLabels[(string)$o['status']] ?? ucfirst((string)$o['status'])) ?></div>
       </div>
+      <div class="mkt-timeline" aria-label="<?= $h($tr('Order progress', 'Maendeleo ya agizo')) ?>">
+        <?php
+        $oStatus = (string)$o['status'];
+        $oDead = in_array($oStatus, ['declined', 'cancelled'], true);
+        $oStage = ['pending' => 1, 'accepted' => 2, 'completed' => 3][$oStatus] ?? 0;
+        foreach ([1 => $tr('Requested', 'Ombi'), 2 => $tr('Accepted', 'Imekubaliwa'), 3 => $tr('Completed', 'Imekamilika')] as $oN => $oLabel): ?>
+          <span class="mkt-timeline__step<?= !$oDead && $oStage >= $oN ? ' is-done' : '' ?><?= !$oDead && $oStage === $oN ? ' is-current' : '' ?>"><?= $h($oLabel) ?></span>
+          <?php if ($oN < 3): ?><span class="mkt-timeline__bar<?= !$oDead && $oStage > $oN ? ' is-done' : '' ?>"></span><?php endif; ?>
+        <?php endforeach; ?>
+        <?php if ($oDead): ?><span class="mkt-timeline__dead"><?= $h($statusLabels[$oStatus] ?? ucfirst($oStatus)) ?></span><?php endif; ?>
+      </div>
       <div class="mkt-order-row__actions">
         <a class="mkt-btn mkt-btn--ghost mkt-btn--sm" href="produce_details.php?id=<?= (int)$o['listing_id'] ?>"><?= $h($tr('View', 'Tazama')) ?></a>
         <?php if (in_array((string)$o['status'], ['pending', 'accepted'], true)): ?>

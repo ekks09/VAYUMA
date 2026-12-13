@@ -130,7 +130,9 @@ test('follow buttons render initial aria-pressed; JS flips it with the label', (
 
 test('SW v47 precaches premium-craft.css', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v52'"), 'cache rotated');
+// 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
+// marketplace precache set — version pins track the current CACHE name.
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v53'"), 'cache rotated');
   assert.ok(sw.includes("['assets/css/premium-craft.css', 'text/css']"), 'craft sheet precached');
 });
 

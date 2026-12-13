@@ -264,6 +264,15 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
                     <button type="button" class="produce-photo-card__remove" data-photo-remove hidden><?= htmlspecialchars(t('produce_photo_remove'), ENT_QUOTES, 'UTF-8') ?></button>
                     <p class="produce-photo-card__error" data-photo-error role="alert" hidden></p>
                 </div>
+                <div class="produce-photo-card" style="margin-top:12px">
+                    <input type="file" id="extraPhotos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                    <label for="extraPhotos" class="produce-photo-card__tap" style="min-height:84px">
+                        <svg class="produce-photo-card__icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+                        <span>Add more photos (up to 4)</span>
+                        <small class="produce-photo-card__hint">Show different angles, packaging and quality &mdash; buyers decide with their eyes.</small>
+                    </label>
+                    <div id="extraPhotosPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
+                </div>
             </div>
 
 

@@ -21,7 +21,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
-<link rel="stylesheet" href="assets/css/brand.css">
+<?php require __DIR__ . '/includes/pwa.php'; ?>
 <link rel="stylesheet" href="assets/css/storefront.css?v=4">
 </head>
 <body>

@@ -1,5 +1,5 @@
 /* Only the offline document and explicitly listed public files may be cached. */
-const CACHE = 'vayuma-public-v52';
+const CACHE = 'vayuma-public-v53';
 const ROOT = new URL('./', self.registration.scope);
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
@@ -76,6 +76,11 @@ const PUBLIC_FILES = new Map([
   ['frontend/js/farm-workspace.js', 'javascript'],
   // Global design system: tokens, motion, self-hosted fonts, botanical fallback.
   ['assets/css/vayuma-tokens.css', 'text/css'],
+  // Marketplace store shell (2026-12-13 PWA finish): offline Soko assets.
+  ['assets/css/storefront.css', 'text/css'],
+  ['assets/js/store-cart.js', 'javascript'],
+  ['assets/js/market-store.js', 'javascript'],
+  ['assets/js/market-orders.js', 'javascript'],
   ['assets/js/vayuma-motion.js', 'javascript'],
   ['assets/fonts/plus-jakarta-sans-latin-400-normal.woff2', 'font/woff2'],
   ['assets/fonts/plus-jakarta-sans-latin-600-normal.woff2', 'font/woff2'],

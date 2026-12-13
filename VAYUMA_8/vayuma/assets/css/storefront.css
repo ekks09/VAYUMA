@@ -674,3 +674,28 @@
 /* The floating AI shield must never cover category labels or prices in the
    store (2026-12-13 UI audit) — it stays on dashboard screens only. */
 body:has(.vayuma-store) .vayuma-ai-fab { display: none; }
+
+/* ===== Multi-photo listing gallery + order timeline (2026-12-13 PWA finish) ===== */
+.mkt-gallery { margin: 0 0 var(--va-space-4, 16px); }
+.mkt-gallery__stage { position: relative; border-radius: var(--va-radius, 12px); overflow: hidden; background: #edf4ed; }
+.mkt-gallery__stage img { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 420px; object-fit: cover; }
+.mkt-gallery__count { position: absolute; right: 10px; top: 10px; background: rgba(9, 13, 11, 0.72); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.mkt-gallery__nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: none; background: rgba(9, 13, 11, 0.55); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.mkt-gallery__nav--prev { left: 8px; }
+.mkt-gallery__nav--next { right: 8px; }
+.mkt-gallery__thumbs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.mkt-gallery__thumb { flex: 0 0 auto; width: 64px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; cursor: pointer; scroll-snap-align: start; background: #edf4ed; }
+.mkt-gallery__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mkt-gallery__thumb.is-active { border-color: var(--va-primary, #0a8746); }
+@media (max-width: 360px) {
+  .mkt-gallery__thumb { width: 56px; height: 56px; }
+}
+.mkt-timeline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.mkt-timeline__step { position: relative; font-size: 11px; font-weight: 600; color: #9ca3af; white-space: nowrap; }
+.mkt-timeline__step::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d1d5db; margin-right: 4px; vertical-align: middle; }
+.mkt-timeline__step.is-done { color: #0a8746; }
+.mkt-timeline__step.is-done::before { background: #0a8746; }
+.mkt-timeline__step.is-current { color: #065f46; }
+.mkt-timeline__bar { width: 18px; height: 2px; background: #d1d5db; border-radius: 2px; }
+.mkt-timeline__bar.is-done { background: #0a8746; }
+.mkt-timeline__dead { font-size: 11px; font-weight: 700; color: #b3261e; background: #fde7e7; padding: 2px 8px; border-radius: 999px; }
