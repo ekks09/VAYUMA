@@ -11,6 +11,7 @@ $dashboardShell = true;
 $showNav = false;
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/admin.php';
+require_once __DIR__ . '/includes/account_admin.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/plan_reconciliation.php';
 require_once __DIR__ . '/lib/subscription_commercial.php';
@@ -21,7 +22,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) 
     exit;
 }
 
-if (!is_vayuma_admin((int)$_SESSION['user_id'])) {
+if (!(is_vayuma_admin((int)$_SESSION['user_id']) || vayuma_staff_admin_active((int)$_SESSION['user_id']))) {
     http_response_code(403);
     ?>
     <!doctype html>

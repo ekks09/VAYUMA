@@ -27,7 +27,13 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 test('premium-craft.css: post-base layer, zero token declarations', () => {
   const css = read('assets/css/premium-craft.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!css.includes(':root'), 'no :root block (tokens stay fingerprint-locked)');
-  assert.doesNotMatch(css, /^\s*--[a-z0-9-]+\s*:/m, 'no custom-property declarations');
+  // 2026-12-13 pin override (admin light-surface reset, user: "white on white
+  // text"): body-scoped custom properties in the html body.va-admin-surface
+  // remap are allowed. :root tokens stay fingerprint-locked in
+  // vayuma-tokens.css (standards_audit); a body-scoped remap cannot leak into
+  // the global token set. Everything else keeps the zero-declaration rule.
+  const withoutScopedReset = css.replace(/html body\.va-admin-surface\s*\{[^}]*\}/g, '');
+  assert.doesNotMatch(withoutScopedReset, /^\s*--[a-z0-9-]+\s*:/m, 'no custom-property declarations outside the scoped admin surface reset');
   assert.ok(css.includes('var(--va-'), 'reads tokens via var()');
 });
 

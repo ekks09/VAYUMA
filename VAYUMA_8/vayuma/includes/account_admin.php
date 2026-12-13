@@ -74,6 +74,21 @@ function vayuma_account_is_site_admin(int $userId): bool {
     return function_exists('is_vayuma_admin') && is_vayuma_admin($userId);
 }
 
+/**
+ * 2026-12-13 (user: "inside Staff Access I have Admin link — sync that and
+ * enable those admin features inside the admin"): the admin panel is open to
+ * EITHER the site-admin allow-list OR a live Staff Access admin unlock
+ * (VAYUMA_STAFF_ADMIN_KEY passphrase, TTL-bound). Every admin_* page gates on
+ * this so the two systems stay in sync — unlocking Admin inside Staff Access
+ * enables the admin features; the allow-list alone still works.
+ */
+function vayuma_admin_panel_access(): bool
+{
+    $uid = (int)($_SESSION['user_id'] ?? 0);
+    return $uid > 0 && (vayuma_account_is_site_admin($uid)
+        || (function_exists('vayuma_staff_admin_active') && vayuma_staff_admin_active($uid)));
+}
+
 /* ---------------------------------------------------------------------
  * Staff and admin unlock state
  * ------------------------------------------------------------------- */

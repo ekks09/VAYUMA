@@ -32,7 +32,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
         || vayuma_staff_unlocked($vyUserIdInt)
         || vayuma_staff_admin_active($vyUserIdInt)
         || ($vyStaffPhones !== '' && ($conn ?? null) instanceof mysqli && vayuma_onboarding_authorized($conn, $vyUserIdInt, $vyStaffPhones));
-    $vyIsAdmin = function_exists('vayuma_account_is_site_admin') && vayuma_account_is_site_admin($vyUserIdInt);
+    $vyIsAdmin = (function_exists('vayuma_account_is_site_admin') && vayuma_account_is_site_admin($vyUserIdInt)) || (function_exists('vayuma_staff_admin_active') && vayuma_staff_admin_active($vyUserIdInt));
     $vyIsStaffUnlocked = function_exists('vayuma_staff_unlocked') && vayuma_staff_unlocked($vyUserIdInt);
     // D08 (2026-12-12 master spec): Staff Access topbar entry is staff/admin
     // only; the avatar menu keeps the link (multi-staff identities included).

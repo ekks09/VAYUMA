@@ -34,7 +34,7 @@ if (!function_exists('vayuma_staff_admin_state')) {
         }
         return [
             'staff' => function_exists('vayuma_staff_unlocked') && vayuma_staff_unlocked($uid),
-            'admin' => function_exists('vayuma_account_is_site_admin') && vayuma_account_is_site_admin($uid),
+            'admin' => (function_exists('vayuma_account_is_site_admin') && vayuma_account_is_site_admin($uid)) || (function_exists('vayuma_staff_admin_active') && vayuma_staff_admin_active($uid)),
         ];
     }
 
@@ -60,6 +60,7 @@ if (!function_exists('vayuma_staff_admin_state')) {
                 'AI dashboard' => ['admin_ai_dashboard.php', 'ai'],
                 'Knowledge base' => ['admin_agro_knowledge.php', 'education'],
                 'Scheduling rules' => ['admin_agro_rules.php', 'calendar-days'],
+                'Database Setup' => ['admin_setup.php', 'flask-conical'],
             ];
         }
         return $groups;
