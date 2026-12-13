@@ -17,6 +17,12 @@ $hideWorkspaceBack = true;
 require_once __DIR__ . '/includes/ui_simple.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/config/db.php';
+// 2026-12-13 (user: Market page "did not finish loading" — wrong rendering):
+// self-heal the schema from the repo migrations before any market query, and
+// never let a half-built database take the page down (the fatal guard card is
+// NOT a loading error — it is this page dying mid-render).
+require_once __DIR__ . '/lib/setup_databases.php';
+try { vayuma_setup_autoload($conn, 300); } catch (Throwable $mktBootError) { error_log('VAYUMA market autoload unavailable.'); }
 
 function vayuma_market_h($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -220,6 +226,8 @@ $sql .= " ORDER BY " . $sortSql;
 
 /* Step 5C: real pagination — a COUNT for the true total, then one page of rows
    from the database. Filters never load the whole marketplace into memory. */
+$totalListings = 0; $totalCategories = 0; $result = null;
+try {
 $whereStart = strpos($sql, "WHERE pl.status = 'available'");
 $whereEnd = strpos($sql, " ORDER BY");
 // The filters only reference pl.* columns, so the count needs no join.
@@ -259,6 +267,12 @@ if ($catResult) {
     $row = $catResult->fetch_assoc();
     $totalCategories = (int)($row['total_categories'] ?? 0);
 }
+} catch (Throwable $mktListError) {
+    // Honest degraded state — the page still renders; listings show an empty
+    // state instead of a fatal-error card.
+    error_log('VAYUMA market listing query unavailable: ' . $mktListError->getMessage());
+    $result = null;
+}
 
 $navLinks = [
     'Dashboard' => $dashboardLink,
@@ -284,7 +298,7 @@ require_once __DIR__ . '/lib/market_store.php';
       // Store feed data: compact product rows + the category catalog (all
       // agricultural practices) with per-category listing counts.
       $msFeedRows = [];
-      while ($msRow = $result->fetch_assoc()) {
+      while ($result && ($msRow = $result->fetch_assoc())) {
           $msFeedRows[] = $msRow;
       }
       $msCats = vayuma_ms_fetch_categories($conn);

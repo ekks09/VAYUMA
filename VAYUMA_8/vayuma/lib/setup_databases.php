@@ -241,7 +241,10 @@ function vayuma_setup_autoload(mysqli $conn, int $batch = 700, int $target = 500
     $boot = ['migrated' => false, 'imported' => 0, 'have' => 0, 'target' => $target, 'error' => ''];
     try {
         $needSchema = false;
-        foreach (['community_posts', 'community_profiles', 'community_circles'] as $t) {
+        // Community + marketplace pillars (2026-12-13: missing market
+        // tables/columns must heal from the repo migrations too).
+        foreach (['community_posts', 'community_profiles', 'community_circles',
+            'produce_listings', 'produce_categories', 'mp_listing_images', 'market_quotes'] as $t) {
             $res = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($t) . "'");
             if (!$res || $res->num_rows < 1) { $needSchema = true; }
             if ($res) { $res->free(); }

@@ -125,6 +125,7 @@ if (!function_exists('vayuma_ms_fetch_feed')) {
         $sql .= ' ORDER BY ' . $order . ' LIMIT ' . (int)$limit . ' OFFSET ' . (int)$offset;
 
         $rows = [];
+        try {
         $stmt = $conn->prepare($sql);
         if (!$stmt) {
             return [];
@@ -138,6 +139,12 @@ if (!function_exists('vayuma_ms_fetch_feed')) {
             $rows[] = $row;
         }
         $stmt->close();
+        } catch (Throwable $msListError) {
+            // 2026-12-13: a missing column/table must degrade to an empty
+            // shelf, never a fatal-error page.
+            error_log('VAYUMA market store list unavailable: ' . $msListError->getMessage());
+            return [];
+        }
         return $rows;
     }
 }

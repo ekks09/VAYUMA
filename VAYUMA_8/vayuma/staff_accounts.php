@@ -356,6 +356,29 @@ $badges = static function (array $row) use ($tr, $h): string {
 <?php endif; ?>
 </section>
 
+<?php if ($isAdmin): ?>
+<!-- 2026-12-13 (user: "I had an Admin Portal inside Staff Access ... where I
+     wanted those admin privileges added inside"): once the admin passphrase
+     unlocks, every admin feature is reachable from THIS page — big touch
+     targets, one tap each. The admin pages accept the same unlock. -->
+<section class="onboard-card" id="admin-portal" aria-labelledby="admin-portal-title">
+  <h2 id="admin-portal-title"><?= $h($tr('Admin Portal', 'Lango la Msimamizi')) ?></h2>
+  <p><?= $h($tr('Full administration, unlocked with your passphrase. These open the admin consoles directly.', 'Usimamizi kamili, umefunguliwa kwa nenosiri lako. Hivi hufungua mipangilio ya msimamizi moja kwa moja.')) ?></p>
+  <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+    <a class="vy-acc-btn" href="admin_dashboard.php"><?= $h($tr('Admin dashboard', 'Dashibodi ya msimamizi')) ?></a>
+    <a class="vy-acc-btn" href="admin_verification.php"><?= $h($tr('Verification centre', 'Kituo cha uthibitisho')) ?></a>
+    <a class="vy-acc-btn" href="admin.php"><?= $h($tr('Payments & bank transfers', 'Malipo na uhamishaji')) ?></a>
+    <a class="vy-acc-btn" href="admin_subscriptions.php"><?= $h($tr('Subscriptions & pricing', 'Vipindi na bei')) ?></a>
+    <a class="vy-acc-btn" href="admin_marketplace.php"><?= $h($tr('Marketplace console', 'Konsoli ya soko')) ?></a>
+    <a class="vy-acc-btn" href="admin_categories.php"><?= $h($tr('Categories', 'Makundi')) ?></a>
+    <a class="vy-acc-btn" href="admin_ai_dashboard.php"><?= $h($tr('AI dashboard', 'Dashibodi ya AI')) ?></a>
+    <a class="vy-acc-btn" href="admin_agro_knowledge.php"><?= $h($tr('Knowledge base', 'Maktaba ya maarifa')) ?></a>
+    <a class="vy-acc-btn" href="admin_agro_rules.php"><?= $h($tr('Scheduling rules', 'Sheria za ratiba')) ?></a>
+    <a class="vy-acc-btn" href="admin_setup.php" style="background:#176b3a;border-color:#176b3a;color:#fff"><?= $h($tr('Database Setup & community import', 'Usanidi wa hifadhidata na uingizaji wa machapisho')) ?></a>
+  </div>
+</section>
+<?php endif; ?>
+
 <?php if ($detailId > 0): ?>
 <?php if (!$detail && !$listError): ?>
 <section class="onboard-card"><p><?= $h($tr('That account was not found. It may have been deleted.', 'Akaunti hiyo haikupatikana. Huenda imefutwa.')) ?></p><p><a href="staff_accounts.php"><?= $h($tr('Back to all accounts', 'Rudi kwa akaunti zote')) ?></a></p></section>
