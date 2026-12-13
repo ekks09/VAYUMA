@@ -97,3 +97,36 @@ Feed first service with multiple feed managing algorithms" — executed against
 - **TiDB pack** — schema + seeds for the community service are idempotent in
   `vayuma/database/migrations/community/000-002` and mirrored in
   `staging/sql/20_community_rebuild_ALL_IN_ONE.sql`; safe to re-run.
+
+## 2026-12-13 — resilience, join + wave-2 corpus (PRs #66, #67, #69)
+
+- **Offline/empty-feed root cause** — PHP 8's default mysqli exception mode
+  turned a single missing table (partial migration) into a 500 HTML page; the
+  client's `res.json()` failed and the feed reported "offline" with no posts.
+  Fixed at three layers: `core.php` targets `mysqli_report(OFF)` +
+  `vayuma_cm_table_exists()`; `Feed.php` drops optional fragments (A3 views,
+  hidden, blocks, votes/bookmarks/follows joins) when their tables are absent;
+  `feed.php` + the `community.php` boot feed always answer with the JSON
+  envelope / render the page.
+- **Client resilience** — honest offline-vs-server error copy, 3 escalating
+  auto-retries, engaging empty states on every tab, pull-to-refresh + tab
+  refocus + 60s interval refresh (never mid-scroll). Assets `v=community-5`.
+- **Dock layer-stack contract** — community z-tokens (`--z-hdr:1240 …
+  --z-toast:1290`) sit above the shared bottom dock (`html body .m-nav`,
+  z-index 1200); regression-pinned in `value_chain_community.test.cjs`.
+  `.cm-pill` alignment fixed (36px visual + 44px tap overlay).
+- **Registered-username join (spec 4.8.6)** — `set_handle`/`check_handle` let
+  users join with a registered community username: own rows adopted, unlinked
+  rows (`user_id` NULL/0) claimed, official accounts protected.
+- **Recovery + OTP delivery (PRs #66-#68)** — Brevo sends are post-then-
+  inline-fallback with 5/15s timeouts (templates can no longer lose a code);
+  forgot/reset/verify rebuilt on the login stylesheet stack (the `.login-form`
+  flex-gap class was missing on five forms); reset links are link-only, 15 min,
+  one-use; recovery OTP removed entirely (user order).
+- **Wave-2 corpus** — `scripts/build_seed_wave2.py` →
+  `storage/seed_ready_wave2.jsonl.gz`: 2,200 validated posts (preflight 0 bad,
+  all imaged) weighted into the thin circles (livestock, poultry, dairy,
+  fish-bees, weather, irrigation, market). Load with
+  `php scripts/seed_vc_posts.php --file=storage/seed_ready_wave2.jsonl.gz --wave=2 --batch=500`
+  alongside wave 1 (50,617). A starter-feed SQL pack (24 posts + personas) is
+  documented in PR #69's conversation for instant feed population.
