@@ -126,7 +126,7 @@ INSERT IGNORE INTO produce_categories (name, slug, description, color_hex, sort_
   ('Livestock', 'livestock', 'Cattle, goats, sheep and other live animals.', '#6b4f2e', 8),
   ('Fish', 'fish', 'Fresh and dried fish from farms and lakes.', '#2e6b7a', 9),
   ('Honey', 'honey', 'Raw and processed honey and bee products.', '#a5771b', 10),
-  ('Herbs & Spices', 'herbs-spices', 'Coriander, chillies, garlic, ginger, mint and spices.', '#4b7a2e', 11),
+  ('Spices & Herbs', 'herbs-spices', 'Coriander, chillies, garlic, ginger, mint and spices.', '#4b7a2e', 11),
   ('Seeds & Seedlings', 'seeds-seedlings', 'Certified seeds, seedlings, cuttings and planting material.', '#247a3b', 12),
   ('Flowers', 'flowers', 'Cut flowers, ornamentals and seedlings.', '#8f3d6e', 13),
   ('Farm Inputs', 'farm-inputs', 'Fertilizers, tools, irrigation equipment and other inputs.', '#5c5c5c', 14);

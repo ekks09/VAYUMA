@@ -35,6 +35,31 @@ test('setup runner applies the repo migrations and imports seed content', () => 
   assert.ok(!lib.includes('phone_number') && !lib.includes('is_negotiable'), 'no phantom columns');
 });
 
+test('import shows corpus + database counts and auto-continues safely', () => {
+  const lib = read('lib/setup_databases.php');
+  assert.ok(lib.includes('vayuma_setup_corpus_status'), 'corpus census helper');
+  assert.ok(lib.includes('seed_ready_wave2.jsonl.gz'), 'both waves counted');
+  const page = read('admin_setup.php');
+  assert.ok(page.includes('vayuma-seed-auto'), 'auto-continue form');
+  assert.ok(page.includes('name="seed_cycles"'), 'cycle counter');
+  assert.ok(page.includes('$seedCycles ?? 0) < 70'), 'one-visit cap');
+  assert.ok(page.includes('vayuma-seed-stop'), 'stop control');
+  assert.ok(page.includes('posts ready to import'), 'corpus proof on the checklist');
+  assert.ok(page.includes('still to import'), 'remaining count shown');
+});
+
+test('category seeds use only verified names', () => {
+  for (const f of ['database/migrations/2026_12_marketplace_store.sql', 'database/migrations/2026_12_market_store_categories.sql']) {
+    const sql = read(f);
+    assert.ok(!sql.includes('Herbs & Spices'), f + ' avoids the banned name');
+  }
+  assert.ok(read('database/migrations/2026_12_marketplace_store.sql').includes('Spices & Herbs'), 'verified name used');
+  const media = read('database/migrations/2026_12_community_media_profiles.sql');
+  assert.ok(media.includes("information_schema.TABLES\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stakeholder_profiles'") || media.includes("TABLE_NAME = 'stakeholder_profiles') = 0"), 'stakeholder ALTERs are table-aware');
+  const stake = read('database/migrations/stakeholder_profiles.sql');
+  assert.ok(stake.includes('sub_county VARCHAR(120)') && stake.includes('ward VARCHAR(120)') && stake.includes('tags VARCHAR(255)'), 'fresh stakeholder CREATE carries profile columns');
+});
+
 test('feed failures name the fix instead of claiming offline', () => {
   const feed = read('api/community/feed.php');
   assert.ok(feed.includes("vayuma_cm_fail('migrate'"), 'schema problems answer migrate');
