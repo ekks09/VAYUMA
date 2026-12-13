@@ -19,7 +19,11 @@
   --nav-h:var(--bottom-nav-h,64px);
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
   --font:var(--font-sans);
-  --z-hdr:40; --z-nav:50; --z-scrim:90; --z-sheet:100; --z-full:110; --z-lightbox:120; --z-toast:130;
+  --z-hdr:1240; --z-nav:1245; --z-scrim:1250; --z-sheet:1260; --z-full:1270; --z-lightbox:1280; --z-toast:1290;
+  /* ^2026-12-13: the shared bottom dock is position:fixed z-index:1200 and
+     floated OVER every community overlay (composer, detail + comment bar,
+     sheets), blocking their buttons ("hidden behind the bottom navigation
+     panel"). The whole community layer stack now sits above the dock. */
   --ease:var(--ease-spring); --t-fast:var(--dur-tap,120ms); --t-sheet:240ms;
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -54,6 +58,7 @@ img{display:block;max-width:100%}
 .cm-bell-dot{position:absolute;top:6px;right:6px;min-width:8px;height:8px;border-radius:var(--radius-pill);background:var(--accent-emerald)}
 .cm-bell-dot[data-count]{min-width:16px;height:16px;font:700 11px/16px var(--font-sans);color:var(--text-on-accent);text-align:center;background:var(--accent-emerald)}
 .cm-postbtn{height:36px;padding:0 14px;border-radius:var(--radius-pill);background:var(--accent-emerald);color:var(--text-on-accent);font:700 14px/20px var(--font-sans);display:inline-flex;align-items:center;gap:6px;transition:transform var(--dur-tap,120ms) var(--ease)}
+.cm-postbtn-plus{display:inline-flex;align-items:center;justify-content:center}
 .cm-postbtn:active{transform:scale(.97)}
 @media (max-width:340px){.cm-postbtn{width:40px;height:40px;padding:0;justify-content:center}.cm-postbtn-label{display:none}}
 
@@ -167,6 +172,8 @@ img{display:block;max-width:100%}
 .cm-select{appearance:auto}
 .cm-textarea{min-height:88px;resize:vertical}
 .cm-primary{width:100%;min-height:48px;border-radius:var(--radius-control);background:var(--accent-emerald);color:var(--text-on-accent);font:700 14px/20px var(--font-sans);margin-top:12px;transition:transform var(--dur-tap,120ms) var(--ease)}
+.cm-ghost{min-height:44px;padding:0 18px;border-radius:var(--radius-pill);border:1px solid var(--line-accent);background:transparent;color:var(--accent-emerald);font:700 13px/18px var(--font-sans);transition:transform var(--dur-tap,120ms) var(--ease)}
+.cm-ghost:active{transform:scale(.97)}
 .cm-primary:active{transform:scale(.98)}
 .cm-primary--inline{width:auto;min-height:36px;padding:0 14px;margin:0}
 .cm-primary:disabled{opacity:.5}
@@ -181,6 +188,7 @@ img{display:block;max-width:100%}
 /* --------------------------------------------------------------- fullviews */
 .cm-full{position:fixed;inset:0;z-index:var(--z-full);background:var(--bg-base);display:flex;flex-direction:column}
 .cm-full__body{flex:1;overflow-y:auto;padding:calc(var(--hdr-h) + var(--safe-t) + 8px) 14px 16px;-webkit-overflow-scrolling:touch}
+#cmDetail .cm-full__body{padding-bottom:calc(76px + var(--safe-b))}
 #cmComposer .cm-full__body,#cmSearch .cm-full__body{padding-top:calc(var(--hdr-h) + var(--safe-t) + 12px)}
 .cm-counter{font:500 11px/16px var(--font-sans);color:var(--text-muted);text-align:right;min-height:16px}
 .cm-composer-media{display:flex;align-items:center;gap:8px;margin:10px 0;flex-wrap:wrap}

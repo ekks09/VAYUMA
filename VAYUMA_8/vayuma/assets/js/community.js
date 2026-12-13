@@ -106,7 +106,18 @@ async function api(path, body, method = 'GET') {
   const url = path.includes('?') || method === 'GET'
     ? API + path + (method === 'GET' && body ? '?' + new URLSearchParams(body) : '')
     : API + path;
-  const res = await fetch(url, opts);
+  let res;
+  try {
+    res = await fetch(url, opts);
+  } catch (e) {
+    // Network-level failure (flaky mobile data, cold starts): show the offline
+    // strip and let callers render their retry state (2026-12-13 user report).
+    const off = $('#cmOffline');
+    if (off) off.hidden = false;
+    return { ok: false, error: { code: 'offline', message: 'Network error' } };
+  }
+  const off = $('#cmOffline');
+  if (off) off.hidden = true;
   if (res.status === 204) return { ok: true, data: {} };
   const j = await res.json().catch(() => ({ ok: false, error: { code: 'server', message: 'Network error' } }));
   return j;
@@ -128,7 +139,7 @@ async function outboxFlush() {
     try { await api(item.endpoint, item.body, 'POST'); } catch (e) { outboxPush(item); }
   }
 }
-window.addEventListener('online', () => { $('#cmOffline').hidden = true; outboxFlush(); });
+window.addEventListener('online', () => { $('#cmOffline').hidden = true; outboxFlush(); if (!state.loading) renderFeed(false); });
 window.addEventListener('offline', () => { $('#cmOffline').hidden = false; });
 if (!navigator.onLine) $('#cmOffline').hidden = false;
 

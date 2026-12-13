@@ -54,7 +54,13 @@ header('Cache-Control: private, no-store, max-age=0');
 <script>
 (function () {
   // Build classification: the same detection as assets/js/vayuma-build.js.
-  var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var mm = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
+  var standalone = mm('(display-mode: standalone)') || window.navigator.standalone === true
+    || mm('(display-mode: window-controls-overlay)') || mm('(display-mode: minimal-ui)');
+  // 2026-12-13 (user: "Maintain the Constant PWA function"): display-mode can
+  // flap on installed-app warm starts and land the user on the web build.
+  // Once this origin has been seen running as the PWA, stay on the PWA flow.
+  try { if (!standalone && localStorage.getItem('vayuma_build') === 'pwa') standalone = true; } catch (e) {}
   var onboarded = false;
   try { onboarded = localStorage.getItem('vayuma_pwa_onboarded') === '1'; } catch (e) { onboarded = true; }
   if (standalone) {

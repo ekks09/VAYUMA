@@ -158,11 +158,63 @@ function vayuma_recovery_notice(array $config, string $email): bool {
 }
 
 function vayuma_recovery_brevo_send(array $config, array $body): bool {
+    if (vayuma_recovery_brevo_post($config, $body)) return true;
+    // 2026-12-13 (user report: "none of them work"): template sends fail when
+    // the account's template id is wrong, inactive, or its variables changed.
+    // Fall back to an inline HTML mail carrying the same params so the farmer
+    // still receives the link/code whenever Brevo itself is reachable.
+    if (!isset($body['templateId']) || !isset($body['params']) || !is_array($body['params'])) return false;
+    return vayuma_recovery_brevo_post($config, vayuma_recovery_inline_mail($config, $body));
+}
+
+/** Inline HTML fallback for a broken/missing Brevo template. Same params. */
+function vayuma_recovery_inline_mail(array $config, array $body): array {
+    $p = $body['params'];
+    $site = 'VAYUMA TRIX';
+    $out = [
+        'to' => $body['to'],
+        'sender' => $body['sender'] ?? ['name' => $config['sender_name'], 'email' => $config['sender']],
+    ];
+    $wrap = static function (string $title, string $inner) use ($site): string {
+        return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f3f6f4;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f6f4;padding:28px 14px;"><tr><td align="center">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8e4;border-radius:10px;overflow:hidden;">'
+            . '<tr><td style="background:#14532d;padding:20px 24px;font-size:20px;font-weight:700;color:#ffffff;">' . $site . '</td></tr>'
+            . '<tr><td style="padding:26px 24px;font-size:15px;line-height:1.6;"><h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;color:#111827;">' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</h1>' . $inner . '</td></tr>'
+            . '<tr><td style="background:#f9fafb;padding:14px 24px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">Sent by <strong>' . $site . '</strong> &bull; Automated security notification</td></tr>'
+            . '</table></td></tr></table></body></html>';
+    };
+    if (isset($p['reset_url'])) {
+        $url = htmlspecialchars((string)$p['reset_url'], ENT_QUOTES, 'UTF-8');
+        $out['subject'] = 'Reset your ' . $site . ' password';
+        $out['textContent'] = 'Reset your password: ' . $p['reset_url'];
+        $out['htmlContent'] = $wrap('Reset your password', '<p>We received a request to reset the password for your account.</p>'
+            . '<p style="margin:18px 0;"><a href="' . $url . '" style="display:inline-block;padding:12px 22px;background:#15803d;color:#ffffff;font-weight:700;text-decoration:none;border-radius:6px;">Reset Password</a></p>'
+            . '<p style="font-size:13px;color:#4b5563;word-break:break-all;">Button not working? Copy this link into your browser:<br><a href="' . $url . '" style="color:#15803d;">' . $url . '</a></p>'
+            . '<p style="font-size:13px;color:#6b7280;">If you did not request a password reset, you can safely ignore this email.</p>');
+        return $out;
+    }
+    if (isset($p['otp'])) {
+        $code = htmlspecialchars((string)$p['otp'], ENT_QUOTES, 'UTF-8');
+        $mins = htmlspecialchars((string)($p['expiry_minutes'] ?? '10'), ENT_QUOTES, 'UTF-8');
+        $out['subject'] = 'Your ' . $site . ' verification code';
+        $out['textContent'] = 'Your verification code is ' . $p['otp'] . '. It expires in ' . $mins . ' minutes.';
+        $out['htmlContent'] = $wrap('Your verification code', '<p>Use this code to complete your ' . htmlspecialchars((string)($p['action'] ?? 'verification'), ENT_QUOTES, 'UTF-8') . ':</p>'
+            . '<p style="font:700 30px/1.2 \'Courier New\',monospace;letter-spacing:6px;background:#f7fef9;border:1.5px dashed #15803d;border-radius:10px;padding:18px;text-align:center;">' . $code . '</p>'
+            . '<p style="font-size:13px;">This code expires in <strong>' . $mins . ' minutes</strong>. Do not share it with anyone.</p>'
+            . '<p style="font-size:13px;color:#6b7280;">If you did not request this code, you can safely ignore this email.</p>');
+        return $out;
+    }
+    return $body;
+}
+
+/** Brevo is accessed over HTTPS; API key and provider responses stay server-side. */
+function vayuma_recovery_brevo_post(array $config, array $body): bool {
     $ch=curl_init('https://api.brevo.com/v3/smtp/email');
     if (!$ch) { error_log('VAYUMA Brevo send failed: client unavailable.'); return false; }
     curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
         CURLOPT_HTTPHEADER=>['accept: application/json','content-type: application/json','api-key: '.$config['key']],
-        CURLOPT_POSTFIELDS=>json_encode($body,JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_TIMEOUT=>3]);
+        CURLOPT_POSTFIELDS=>json_encode($body,JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>15]);
     $response=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
     $ok = is_string($response) && $status>=200 && $status<300;
     // Status only: never the key, the recipient or the provider's response body.
