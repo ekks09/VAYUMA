@@ -93,13 +93,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$otpUnavailable) {
                 /* ---- Registration: verify the code, then create the account. ---- */
                 if (!vayuma_otp_verify($conn, $email, $code, 'registration', $otpConfig)) throw new DomainException('Invalid or expired code.');
                 $userId = vayuma_claim_registration_complete($conn, $pendingRegistration);
-                try {
-                    require_once __DIR__ . '/includes/welcome_email.php';
-                    $welcomeConfig = vayuma_welcome_config();
-                    if ($welcomeConfig !== null) vayuma_welcome_send($welcomeConfig, $email, (string)($pendingRegistration['record_name'] ?? ''));
-                } catch (Throwable $welcomeError) {
-                    error_log('VAYUMA claim welcome email unavailable.');
-                }
                 unset($_SESSION['claim_pending'], $_SESSION['claim_register'], $_SESSION['otp_pending_email'], $_SESSION['otp_purpose']);
                 session_regenerate_id(true);
                 $_SESSION['claim_success'] = true;

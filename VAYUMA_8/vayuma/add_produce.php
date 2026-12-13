@@ -288,8 +288,8 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
                     required
                 >
                     <option value="">Select category</option>
-                    <?php foreach ($categories as $catRow): ?>
-                    <option value="<?= (int)$catRow['id'] ?>"><?= htmlspecialchars($catRow['name']) ?></option>
+                    <?php foreach ($categories as $ci => $catRow): ?>
+                    <option value="<?= (int)$catRow['id'] ?>"<?= $ci === 0 ? ' selected' : '' ?>><?= htmlspecialchars($catRow['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
 
@@ -316,30 +316,6 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
 
                 </div>
 
-                <?php
-                /* Availability (migration 2026_12_listing_availability.sql):
-                   the select only renders once the column exists. */
-                $apHasAvail = false;
-                try {
-                    $apRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
-                    if ($apRes) { $apHasAvail = $apRes->num_rows > 0; $apRes->close(); }
-                } catch (Throwable $e) { $apHasAvail = false; }
-                if ($apHasAvail):
-                ?>
-                <div class="va-profile-form-group">
-
-                    <label for="availability">
-                        <?= htmlspecialchars(t('produce_availability'), ENT_QUOTES, 'UTF-8') ?>
-                    </label>
-
-                    <select id="availability" name="availability" class="va-input">
-                        <option value="ready"><?= htmlspecialchars(t('mkt_avail_ready'), ENT_QUOTES, 'UTF-8') ?></option>
-                        <option value="preharvest"><?= htmlspecialchars(t('mkt_avail_preharvest'), ENT_QUOTES, 'UTF-8') ?></option>
-                        <option value="bulk"><?= htmlspecialchars(t('mkt_avail_bulk'), ENT_QUOTES, 'UTF-8') ?></option>
-                    </select>
-
-                </div>
-                <?php endif; ?>
 
                 <div class="va-profile-form-group">
 
@@ -434,34 +410,66 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
             </div>
 
 
+            <!-- 2026-12-13 user order: listing must be quick — only the
+                 essentials stay on screen; everything optional collapses. -->
+            <details class="produce-more" style="margin:14px 0;border:1px solid #DCE8DD;border-radius:14px;padding:10px 14px;background:#F8FBF9">
+              <summary style="cursor:pointer;font-weight:700;font-size:14px;color:#176b3a;min-height:44px;display:flex;align-items:center">More details (optional)</summary>
+              <div style="padding-top:6px">
+                <?php
+              /* Availability (migration 2026_12_listing_availability.sql):
+                 the select only renders once the column exists. */
+              $apHasAvail = false;
+              try {
+                  $apRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
+                  if ($apRes) { $apHasAvail = $apRes->num_rows > 0; $apRes->close(); }
+              } catch (Throwable $e) { $apHasAvail = false; }
+              if ($apHasAvail):
+              ?>
+              <div class="va-profile-form-group">
+
+                  <label for="availability">
+                      <?= htmlspecialchars(t('produce_availability'), ENT_QUOTES, 'UTF-8') ?>
+                  </label>
+
+                  <select id="availability" name="availability" class="va-input">
+                      <option value="ready"><?= htmlspecialchars(t('mkt_avail_ready'), ENT_QUOTES, 'UTF-8') ?></option>
+                      <option value="preharvest"><?= htmlspecialchars(t('mkt_avail_preharvest'), ENT_QUOTES, 'UTF-8') ?></option>
+                      <option value="bulk"><?= htmlspecialchars(t('mkt_avail_bulk'), ENT_QUOTES, 'UTF-8') ?></option>
+                  </select>
+
+              </div>
+              <?php endif; ?>
             <div class="va-profile-form-group">
 
-                <label for="harvest_date">
-                    Harvest Date
-                </label>
+                  <label for="harvest_date">
+                      Harvest Date
+                  </label>
 
-                <input
-                    type="date"
-                    id="harvest_date"
-                    name="harvest_date"
-                >
+                  <input
+                      type="date"
+                      id="harvest_date"
+                      name="harvest_date"
+                  >
 
-            </div>
+              </div>
 
 
-            <div class="va-profile-form-group">
+              <div class="va-profile-form-group">
 
-                <label for="description">
-                    Description
-                </label>
+                  <label for="description">
+                      Description
+                  </label>
 
-                <textarea
-                    id="description"
-                    name="description"
-                    placeholder="Describe the quality, variety, packaging, availability, etc."
-                ></textarea>
+                  <textarea
+                      id="description"
+                      name="description"
+                      placeholder="Describe the quality, variety, packaging, availability, etc."
+                  ></textarea>
 
-            </div>
+              </div>
+              </div>
+            </details>
+
 
 
             <button

@@ -390,6 +390,22 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
       </div>
     </div>
   </div>
+  <?php
+  /* 2026-12-13 user order: "make Contacting farmers easier" — one tap.
+     Phone numbers stay hidden from logged-out visitors (standing rule). */
+  $contactPhone = trim((string)($mpSellerPhone ?? ''));
+  $contactWa = trim((string)($mpSellerWhatsapp ?? ''));
+  $isOwn = (int)($produce['farmer_id'] ?? 0) === (int)$currentUserId;
+  ?>
+  <nav class="mkt-contact-bar" aria-label="Contact farmer">
+    <?php if ($currentUserId <= 0): ?>
+      <a class="mkt-contact-bar__btn mkt-contact-bar__btn--msg" href="login.php">Log in to contact the farmer</a>
+    <?php elseif (!$isOwn): ?>
+      <?php if ($contactPhone !== ''): ?><a class="mkt-contact-bar__btn mkt-contact-bar__btn--call" href="tel:<?= h($contactPhone) ?>">Call farmer</a><?php endif; ?>
+      <?php if ($contactWa !== ''): ?><a class="mkt-contact-bar__btn mkt-contact-bar__btn--wa" href="https://wa.me/<?= h(preg_replace('/\D+/', '', $contactWa)) ?>" target="_blank" rel="noopener">WhatsApp</a><?php endif; ?>
+      <a class="mkt-contact-bar__btn mkt-contact-bar__btn--msg" href="#message-seller">Message farmer</a>
+    <?php endif; ?>
+  </nav>
 
   <!-- Sticky action bar (spec §7.4/§7.5): contact + Request to Buy, one thumb away. -->
   <div class="mkt-actionbar" role="region" aria-label="<?= h(vayuma_lang_is_sw() ? 'Vitendo vya tangazo' : 'Listing actions') ?>">

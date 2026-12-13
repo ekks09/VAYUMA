@@ -171,9 +171,17 @@ function vayuma_recovery_brevo_send(array $config, array $body): bool {
 function vayuma_recovery_inline_mail(array $config, array $body): array {
     $p = $body['params'];
     $site = 'VAYUMA TRIX';
+    // 2026-12-13 (user: "Brevo never sends"): when BREVO_SENDER_EMAIL is unset
+    // the inline fallback used to post an EMPTY sender and Brevo rejected it.
+    // Derive a deterministic no-reply sender from the public host instead.
+    $senderEmail = (string)($config['sender'] ?? '');
+    if ($senderEmail === '') {
+        $host = (string)(parse_url((string)($config['url'] ?? ''), PHP_URL_HOST) ?: 'vayuma.app');
+        $senderEmail = 'no-reply@' . $host;
+    }
     $out = [
         'to' => $body['to'],
-        'sender' => $body['sender'] ?? ['name' => $config['sender_name'], 'email' => $config['sender']],
+        'sender' => $body['sender'] ?? ['name' => $config['sender_name'], 'email' => $senderEmail],
     ];
     $wrap = static function (string $title, string $inner) use ($site): string {
         return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f3f6f4;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">'
@@ -208,15 +216,23 @@ function vayuma_recovery_inline_mail(array $config, array $body): array {
     return $body;
 }
 
-/** Brevo is accessed over HTTPS; API key and provider responses stay server-side. */
-function vayuma_recovery_brevo_post(array $config, array $body): bool {
+/** Debug variant: [ok, http status, response snippet] — used by the admin
+ *  delivery test so provider failures are visible instead of silent. */
+function vayuma_recovery_brevo_post_debug(array $config, array $body): array {
     $ch=curl_init('https://api.brevo.com/v3/smtp/email');
-    if (!$ch) { error_log('VAYUMA Brevo send failed: client unavailable.'); return false; }
+    if (!$ch) return [false, 0, 'HTTP client unavailable'];
     curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
         CURLOPT_HTTPHEADER=>['accept: application/json','content-type: application/json','api-key: '.$config['key']],
         CURLOPT_POSTFIELDS=>json_encode($body,JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>15]);
     $response=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
     $ok = is_string($response) && $status>=200 && $status<300;
+    $snippet = is_string($response) ? substr(preg_replace('/\s+/', ' ', $response), 0, 300) : '';
+    return [$ok, $status, $snippet];
+}
+
+/** Brevo is accessed over HTTPS; API key and provider responses stay server-side. */
+function vayuma_recovery_brevo_post(array $config, array $body): bool {
+    [$ok, $status, $snippet] = vayuma_recovery_brevo_post_debug($config, $body);
     // Status only: never the key, the recipient or the provider's response body.
     if (!$ok) error_log('VAYUMA Brevo send failed: HTTP ' . $status . (isset($body['templateId']) ? ' (template ' . (int)$body['templateId'] . ')' : ''));
     return $ok;

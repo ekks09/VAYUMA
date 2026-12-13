@@ -26,12 +26,15 @@ test('claim step 2 registers email + password and creates the account only after
 
  const process=fs.readFileSync(path.join(root,'auth/register_process.php'),'utf8');
  assert.match(process,/vayuma_claim_pending_record\(\$conn\)/);
- assert.match(process,/vayuma_otp_create\(\$conn, \$email, 'registration', \$otpConfig\)/);
- assert.match(process,/vayuma_otp_send\(\$otpConfig, \$email, \$code, 'registration'/);
- assert.match(process,/\$_SESSION\['otp_purpose'\] = 'registration'/);
+// PIN OVERRIDE 2026-12-13 (user: account-claim emails "completely remove ...
+// causing onboarding failure"): the email-OTP gate is REVERSED. Claim now
+// completes immediately after the staff-verified detail match — no verification
+// email, no OTP — so onboarded farmer accounts always work. Deep pins for the
+// removal live in account_email_removal.test.cjs.
  assert.match(process,/\$_SESSION\['claim_register'\]/);
- assert.ok(process.indexOf('vayuma_claim_pending_record') < process.indexOf("vayuma_otp_create"), 'the verified staff record gates the OTP send');
- assert.doesNotMatch(process,/INSERT INTO users/, 'the account is created only after OTP verification');
+ assert.match(process,/vayuma_claim_registration_complete/);
+ assert.doesNotMatch(process,/vayuma_otp_create/, 'no email OTP in the claim flow');
+ assert.doesNotMatch(process,/INSERT INTO users/, 'the account is created only via the claim helper');
 
  const verify=fs.readFileSync(path.join(root,'verify_otp.php'),'utf8');
  assert.match(verify,/vayuma_otp_verify\(\$conn, \$email, \$code, 'registration', \$otpConfig\)/);

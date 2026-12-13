@@ -287,52 +287,22 @@ $pending = [
 ];
 
 /* ------------------------------------------------------------------ *
- * Email OTP verification (Brevo). The account is created only after
- * verify_otp.php confirms the code. With no OTP configured at all the
- * registration completes immediately (development deployments).
+ * 2026-12-13 user order: account verification emails are REMOVED. The
+ * email OTP (and the welcome/claim email) never delivered through Brevo
+ * and stalled every staff-onboarded farmer at this step — onboarding
+ * failure. The claim now completes immediately after the details match
+ * and the farmer sets their email + password. No email is sent here.
  * ------------------------------------------------------------------ */
-$otpConfig = vayuma_otp_config();
-if ($otpConfig === null) {
-    try {
-        $userId = vayuma_claim_registration_complete($conn, $pending);
-        try {
-            require_once __DIR__ . '/../includes/welcome_email.php';
-            $welcomeConfig = vayuma_welcome_config();
-            if ($welcomeConfig !== null) vayuma_welcome_send($welcomeConfig, $email, (string)$record['full_name']);
-        } catch (Throwable $welcomeError) {
-            error_log('VAYUMA claim welcome email unavailable.');
-        }
-        unset($_SESSION['claim_pending'], $_SESSION['claim_register'], $_SESSION['register_email']);
-        session_regenerate_id(true);
-        $_SESSION['claim_success'] = true;
-        header('Location: ../login.php');
-        exit;
-    } catch (DomainException $e) {
-        $fail($e->getMessage());
-    } catch (Throwable $e) {
-        error_log('VAYUMA account registration unavailable.');
-        $fail('Unable to create your account. Please try again later.');
-    }
-}
-
 try {
-    $code = vayuma_otp_create($conn, $email, 'registration', $otpConfig);
-    if ($code === null) $fail('Too many verification codes requested. Please try again later.');
-    if (!vayuma_otp_send($otpConfig, $email, $code, 'registration', (string)$record['full_name'])) {
-        error_log('VAYUMA registration OTP email unavailable.');
-        // A code that was never delivered must not stay usable.
-        $emailHash = vayuma_otp_email_hash($email, $otpConfig['key']);
-        $stmt = $conn->prepare("UPDATE otp_codes SET used_at=UTC_TIMESTAMP() WHERE email_hash=? AND purpose='registration' AND used_at IS NULL");
-        if ($stmt) { $stmt->bind_param('s', $emailHash); $stmt->execute(); $stmt->close(); }
-        $fail('We could not send the verification email right now. Please try again later.');
-    }
-    $_SESSION['claim_register'] = $pending;
-    $_SESSION['otp_pending_email'] = $email;
-    $_SESSION['otp_purpose'] = 'registration';
-    unset($_SESSION['register_email']);
-    header('Location: ../verify_otp.php');
+    vayuma_claim_registration_complete($conn, $pending);
+    unset($_SESSION['claim_pending'], $_SESSION['claim_register'], $_SESSION['register_email']);
+    session_regenerate_id(true);
+    $_SESSION['claim_success'] = true;
+    header('Location: ../login.php');
     exit;
+} catch (DomainException $e) {
+    $fail($e->getMessage());
 } catch (Throwable $e) {
-    error_log('VAYUMA registration OTP unavailable.');
-    $fail('Unable to verify your email right now. Please try again later.');
+    error_log('VAYUMA account registration unavailable.');
+    $fail('Unable to create your account. Please try again later.');
 }
