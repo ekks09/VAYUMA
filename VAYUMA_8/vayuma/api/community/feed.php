@@ -32,11 +32,18 @@ if ($nonce !== '') {
     $screen .= '#' . $nonce;
 }
 
-if ($tab === 'following') {
-    $out = vayuma_cf_following($conn, $profile, $cursor, $limit, $screen);
-} elseif ($tab === 'circle' && $circle !== '') {
-    $out = vayuma_cf_circle($conn, $profile, $circle, $sort, $range, $cursor, $limit, $screen);
-} else {
-    $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort, $screen);
+try {
+    if ($tab === 'following') {
+        $out = vayuma_cf_following($conn, $profile, $cursor, $limit, $screen);
+    } elseif ($tab === 'circle' && $circle !== '') {
+        $out = vayuma_cf_circle($conn, $profile, $circle, $sort, $range, $cursor, $limit, $screen);
+    } else {
+        $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort, $screen);
+    }
+    vayuma_cm_json(true, $out);
+} catch (Throwable $feedError) {
+    // Always answer with the JSON envelope — an HTML 500 reads as a network
+    // error on the client (2026-12-13 user: community "reports offline").
+    error_log('VAYUMA community feed unavailable: ' . $feedError->getMessage());
+    vayuma_cm_fail('server', 'Feed temporarily unavailable.', 503);
 }
-vayuma_cm_json(true, $out);

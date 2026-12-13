@@ -19,6 +19,21 @@ if ($profile) {
 }
 $reason = vayuma_cm_handle_validate($h);
 if ($reason !== null) { vayuma_cm_json(true, ['available' => false, 'reason' => $reason]); }
-$res = $conn->query("SELECT id FROM community_profiles WHERE handle_lc = '" . $conn->real_escape_string($h) . "' LIMIT 1");
-$available = !($res && $res->fetch_assoc());
-vayuma_cm_json(true, ['available' => $available, 'reason' => $available ? null : 'Already taken.']);
+$res = $conn->query("SELECT id, user_id, is_official FROM community_profiles WHERE handle_lc = '" . $conn->real_escape_string($h) . "' LIMIT 1");
+$row = $res ? $res->fetch_assoc() : null;
+/* 2026-12-13 (user: "Users can Join Using their registered Community
+ * Usernames"): a registered username is joinable when it is the user's own,
+ * or when no account is linked to it yet (official accounts excepted). */
+$uid = vayuma_cm_user_id();
+if (!$row) {
+    vayuma_cm_json(true, ['available' => true, 'reason' => null]);
+}
+$takenUser = ($row['user_id'] === null) ? 0 : (int)$row['user_id'];
+$official = (int)($row['is_official'] ?? 0) === 1;
+if ($uid > 0 && !$official && $takenUser === $uid) {
+    vayuma_cm_json(true, ['available' => true, 'reason' => null]);
+}
+if ($uid > 0 && !$official && $takenUser === 0) {
+    vayuma_cm_json(true, ['available' => true, 'reason' => 'Registered name — join with it.']);
+}
+vayuma_cm_json(true, ['available' => false, 'reason' => 'Already taken.']);

@@ -74,10 +74,12 @@ img{display:block;max-width:100%}
 .cm-strip::-webkit-scrollbar{display:none}
 .cm-strip.is-hidden{transform:translateY(-100%)}
 .cm-pill{
-  flex:0 0 auto;height:32px;min-height:44px;padding:0 14px;border-radius:var(--radius-pill);
-  font:600 13px/32px var(--font-sans);white-space:nowrap;background:var(--bg-surface-elevated);color:var(--text-secondary);
-  border:1px solid var(--edge);scroll-snap-align:center;
+  flex:0 0 auto;height:36px;min-height:36px;padding:0 14px;border-radius:var(--radius-pill);
+  font:600 13px/1 var(--font-sans);white-space:nowrap;background:var(--bg-surface-elevated);color:var(--text-secondary);
+  border:1px solid var(--edge);scroll-snap-align:center;display:inline-flex;align-items:center;justify-content:center;
 }
+/* 2026-12-13 CSS alignment pass: 36px visual pill, 44px tap target via overlay. */
+.cm-pill::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
 .cm-pill.is-active{background:var(--accent-emerald);color:var(--text-on-accent);font-weight:700;border-color:transparent}
 
 /* ----------------------------------------------------------------- toolbar */
@@ -247,7 +249,7 @@ img{display:block;max-width:100%}
 .cm-endnote{padding:18px 14px;text-align:center;color:var(--text-muted);font:500 12px/16px var(--font-sans)}
 .cm-errcard{margin:12px 14px;padding:16px;background:var(--bg-surface-elevated);border-radius:var(--radius-inner);text-align:center}
 .cm-errcard button{margin-top:8px;color:var(--accent-emerald);font:700 14px/20px var(--font-sans)}
-.cm-empty-invite{margin:12px 14px;padding:16px;background:var(--bg-surface-elevated);border-radius:var(--radius-inner);text-align:center;color:var(--text-secondary)}
+.cm-empty-invite{margin:12px 14px;padding:18px 16px;background:var(--bg-surface-elevated);border-radius:var(--radius-inner);text-align:center;color:var(--text-secondary);display:flex;flex-direction:column;align-items:center;gap:10px}
 
 /* lightbox */
 .cm-lightbox{position:fixed;inset:0;z-index:var(--z-lightbox);background:#000;display:flex;align-items:center;justify-content:center;touch-action:none}

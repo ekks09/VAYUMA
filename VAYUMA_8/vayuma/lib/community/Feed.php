@@ -176,28 +176,40 @@ function vayuma_cf_weighted_pick(array $rows, int $take): array
 }
 
 /** Hydration columns shared by every branch (spec §7.3.4: one statement). */
-function vayuma_cf_hydrate_cols(int $pid): string
+function vayuma_cf_hydrate_cols(mysqli $conn, int $pid): string
 {
     $p = (int)$pid;
+    // 2026-12-13: optional tables drop out of the JOIN set instead of failing
+    // the whole feed on a partially-migrated database.
+    $voteJoin = vayuma_cm_table_exists($conn, 'community_votes')
+        ? " LEFT JOIN community_votes v ON v.profile_id = {$p} AND v.target_type = 'post' AND v.target_id = p.id" : '';
+    $voteCol = $voteJoin !== '' ? 'COALESCE(v.vote, 0) AS my_vote' : '0 AS my_vote';
+    $bmJoin = vayuma_cm_table_exists($conn, 'community_bookmarks')
+        ? " LEFT JOIN community_bookmarks bm ON bm.profile_id = {$p} AND bm.post_id = p.id" : '';
+    $bmCol = $bmJoin !== '' ? 'CASE WHEN bm.post_id IS NULL THEN 0 ELSE 1 END AS i_saved' : '0 AS i_saved';
+    $fJoin = vayuma_cm_table_exists($conn, 'community_follows')
+        ? " LEFT JOIN community_follows f ON f.follower_id = {$p} AND f.following_id = p.author_id" : '';
+    $fCol = $fJoin !== '' ? 'CASE WHEN f.following_id IS NULL THEN 0 ELSE 1 END AS i_follow' : '0 AS i_follow';
     return "p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
-      COALESCE(v.vote, 0) AS my_vote, CASE WHEN bm.post_id IS NULL THEN 0 ELSE 1 END AS i_saved,
-      CASE WHEN f.following_id IS NULL THEN 0 ELSE 1 END AS i_follow
+      {$voteCol}, {$bmCol}, {$fCol}
     FROM community_posts p
-    JOIN community_profiles a ON a.id = p.author_id
-    LEFT JOIN community_votes v ON v.profile_id = {$p} AND v.target_type = 'post' AND v.target_id = p.id
-    LEFT JOIN community_bookmarks bm ON bm.profile_id = {$p} AND bm.post_id = p.id
-    LEFT JOIN community_follows f ON f.follower_id = {$p} AND f.following_id = p.author_id";
+    JOIN community_profiles a ON a.id = p.author_id" . $voteJoin . $bmJoin . $fJoin;
 }
 
-function vayuma_cf_unseen_filter(int $pid, int $blockCount): string
+function vayuma_cf_unseen_filter(mysqli $conn, int $pid, int $blockCount): string
 {
     $p = (int)$pid;
-    $blockedSql = '';
-    if ($blockCount > 0) {
-        $blockedSql = " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$p})";
+    $sql = '';
+    if (vayuma_cm_table_exists($conn, 'community_post_views')) {
+        $sql .= " AND NOT EXISTS (SELECT 1 FROM community_post_views x WHERE x.profile_id = {$p} AND x.post_id = p.id)";
     }
-    return " AND NOT EXISTS (SELECT 1 FROM community_post_views x WHERE x.profile_id = {$p} AND x.post_id = p.id)
-      AND NOT EXISTS (SELECT 1 FROM community_hidden_posts h WHERE h.profile_id = {$p} AND h.post_id = p.id)" . $blockedSql;
+    if (vayuma_cm_table_exists($conn, 'community_hidden_posts')) {
+        $sql .= " AND NOT EXISTS (SELECT 1 FROM community_hidden_posts h WHERE h.profile_id = {$p} AND h.post_id = p.id)";
+    }
+    if ($blockCount > 0 && vayuma_cm_table_exists($conn, 'community_blocks')) {
+        $sql .= " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$p})";
+    }
+    return $sql;
 }
 
 /**
@@ -242,7 +254,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
     }
     mt_srand(vayuma_cf_page_seed($pid, $screen, (int)($cursor['n'] ?? 0)));
     $snap = vayuma_cf_snapshot($conn, $profile);
-    $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
+    $unseen = vayuma_cf_unseen_filter($conn, $pid, count($snap['blocked']));
     [$names, $accents] = vayuma_cm_circle_maps($conn);
 
     // ---- slot plan -------------------------------------------------------
@@ -268,7 +280,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
     if ($aQuota > 0) {
         $branches[] = [
             'src' => 'A',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.post_type IN ('vc_alert','vc_market') AND p.status = 'published'
                 AND (p.valid_until IS NULL OR p.valid_until >= CURDATE())" . $unseen,
             'order' => 'p.id DESC',
@@ -283,7 +295,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
             : '';
         $branches[] = [
             'src' => 'F',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.post_type = 'farmer_live' AND p.status = 'published'
                 AND p.created_at >= NOW() - INTERVAL 72 HOUR" . $unseen,
             'order' => $followOrder . ' p.created_at DESC',
@@ -301,7 +313,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
             : '';
         $branches[] = [
             'src' => 'D',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.post_type = 'vc_guide' AND p.status = 'published'
                 AND p.quality_score >= 0.85" . $unseen . $notIn,
             'order' => 'p.quality_score DESC, p.id DESC',
@@ -329,7 +341,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         $esc = str_replace("'", "''", $slug);
         $branches[] = [
             'src' => 'P',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.post_type = 'vc_guide' AND p.circle_slug = '{$esc}' AND p.status = 'published'
                 AND p.shuffle_bucket = {$bucket} AND p.id > {$after}" . $unseen,
             'order' => 'p.id ASC',
@@ -337,7 +349,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         ];
         $branches[] = [
             'src' => 'P',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.post_type = 'vc_guide' AND p.circle_slug = '{$esc}' AND p.status = 'published'
                 AND p.shuffle_bucket = " . (($bucket + 4) % 64) . ' AND p.id > 0' . $unseen,
             'order' => 'p.id ASC',
@@ -350,7 +362,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         $escCounty = str_replace("'", "''", $snap['county']);
         $branches[] = [
             'src' => 'P',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.post_type = 'vc_guide' AND p.status = 'published'
                 AND p.county_tag = '{$escCounty}'" . $unseen,
             'order' => 'p.id DESC',
@@ -492,7 +504,7 @@ function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, i
     }
     $deckSql = vayuma_cf_deck_sql($pid, $screen);   // A2: this screen's deck only
     $snap = vayuma_cf_snapshot($conn, $profile);
-    $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
+    $unseen = vayuma_cf_unseen_filter($conn, $pid, count($snap['blocked']));
     $before = (int)($cursor['fa'] ?? 0);
 
     $followed = array_keys($snap['following']);
@@ -501,7 +513,7 @@ function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, i
         $in = implode(',', array_map('intval', $followed));
         $branches[] = [
             'src' => 'F',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.post_type = 'farmer_live' AND p.status = 'published'
                 AND p.author_id IN ({$in})" . ($before > 0 ? " AND p.id < {$before}" : ''),
             'order' => 'p.id DESC',
@@ -511,7 +523,7 @@ function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, i
     // VC pool posts interleaved 1:2 so the tab is never empty (spec §7.4)
     $branches[] = [
         'src' => 'P',
-        'select' => vayuma_cf_hydrate_cols($pid),
+        'select' => vayuma_cf_hydrate_cols($conn, $pid),
         'where' => "WHERE p.post_type = 'vc_guide' AND p.status = 'published'" . $unseen . $deckSql,
         'order' => 'p.id DESC',
         'limit' => (int)ceil($limit / 2) + 2,
@@ -573,7 +585,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
     }
     $deckSql = vayuma_cf_deck_sql($pid, $screen);   // A2: screen deck partition
     $snap = vayuma_cf_snapshot($conn, $profile);
-    $unseen = vayuma_cf_unseen_filter($pid, count($snap['blocked']));
+    $unseen = vayuma_cf_unseen_filter($conn, $pid, count($snap['blocked']));
     $esc = str_replace("'", "''", $slug);
     $branches = [];
 
@@ -581,7 +593,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $before = (int)($cursor['fa'] ?? 0);
         $branches[] = [
             'src' => 'F',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
                 AND p.post_type = 'farmer_live'" . ($before > 0 ? " AND p.id < {$before}" : ''),
             'order' => 'p.id DESC',
@@ -592,7 +604,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $scoreAfter = (int)($cursor['c'][$slug]['s'] ?? 0);
         $branches[] = [
             'src' => 'P',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'" . $unseen . $since . $deckSql
                 . ($scoreAfter > 0 ? " AND (p.score * 1000000 + p.id) < {$scoreAfter}" : ''),
             'order' => 'p.score DESC, p.quality_score DESC, p.id DESC',
@@ -609,7 +621,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $after = is_array($cur) ? (int)$cur['a'] : 0;
         $branches[] = [
             'src' => 'F',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
                 AND p.post_type = 'farmer_live' AND p.created_at >= NOW() - INTERVAL 72 HOUR" . $unseen,
             'order' => 'p.created_at DESC',
@@ -617,7 +629,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         ];
         $branches[] = [
             'src' => 'P',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
                 AND p.shuffle_bucket = {$bucket} AND p.id > {$after}" . $unseen,
             'order' => 'p.id ASC',
@@ -625,7 +637,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         ];
         $branches[] = [
             'src' => 'P',
-            'select' => vayuma_cf_hydrate_cols($pid),
+            'select' => vayuma_cf_hydrate_cols($conn, $pid),
             'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
                 AND p.shuffle_bucket = " . (($bucket + 4) % 64) . ' AND p.id > 0' . $unseen,
             'order' => 'p.id ASC',
@@ -638,7 +650,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
 
     // new: if fewer than 5 farmer posts exist, append unseen pool (spec §7.4)
     if ($sort === 'new' && count($page) < 5) {
-        $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($pid) . "
+        $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($conn, $pid) . "
             WHERE p.circle_slug = '{$esc}' AND p.status = 'published' AND p.post_type = 'vc_guide'" . $unseen . $deckSql .
             ' ORDER BY p.id DESC LIMIT ' . (int)($limit - count($page)));
         while ($res && ($r = $res->fetch_assoc())) {
