@@ -10,8 +10,13 @@
  * live enum and silently failed — it is banned from this console.
  */
 require_once __DIR__ . '/account_admin.php';
-require_once __DIR__ . '/community/Feed.php';
-require_once __DIR__ . '/setup_databases.php';
+// The community/feed + setup libraries live in lib/ (not includes/): these
+// paths must resolve or the require fatals the whole Staff Access page
+// ("this page did not finish loading"). core.php supplies the vayuma_cm_*
+// helpers Feed.php calls.
+require_once __DIR__ . '/../lib/community/core.php';
+require_once __DIR__ . '/../lib/community/Feed.php';
+require_once __DIR__ . '/../lib/setup_databases.php';
 
 /** Overview counts for the portal strip. Missing tables read as 0. */
 function vayuma_ac_overview(mysqli $conn): array
