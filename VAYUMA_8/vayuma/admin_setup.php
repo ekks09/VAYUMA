@@ -2,7 +2,7 @@
 /**
  * VAYUMA — Admin > Database Setup (2026-12-13). One-tap repair for the live
  * TiDB: apply the repo's idempotent migrations, import the 50,000+ community
- * seed posts in web-sized batches, and load sample produce listings so the
+ * seed posts in web-sized batches so the
  * store grid is visible immediately. Admin-only; every action is POST + CSRF
  * and idempotent — safe to press repeatedly.
  */
@@ -36,8 +36,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $seedResult = vayuma_setup_seed_batch($conn, 3000);
         $seedCycles = min(70, (int)($_POST['seed_cycles'] ?? 0) + 1);
         $actions[] = ['file' => 'community seed batch', 'ok' => !isset($seedResult['error']), 'error' => json_encode($seedResult)];
-    } elseif ($do === 'demo') {
-        $actions[] = ['file' => 'sample produce listings', 'ok' => true, 'error' => json_encode(vayuma_setup_demo_listings($conn, $adminId))];
     }
 }
 $status = vayuma_setup_status($conn);
@@ -151,12 +149,6 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
         <button type="submit" class="mkt-card-order mkt-buyrow__cart">2 · Import Community Posts (auto-loads the corpus)</button>
       </form>
       <p class="mkt-cart-pay">After each batch the page imports the next one automatically (Stop button to pause). Progress is saved after every batch — closing the tab or pressing twice never duplicates. Photos arrive with the posts.</p>
-      <form method="post" style="margin-top:8px">
-        <?= vayuma_csrf_field() ?>
-        <input type="hidden" name="setup_action" value="demo">
-        <button type="submit" class="mkt-card-order mkt-buyrow__cart">3 · Load Sample Produce Listings</button>
-      </form>
-      <p class="mkt-cart-pay">Sample listings are created under your admin account — edit or remove them from My Produce.</p>
     </section>
   </div>
 </main>

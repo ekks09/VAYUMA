@@ -16,9 +16,11 @@ test('admin setup page is admin-only, CSRF-protected and idempotent', () => {
   assert.ok(page.includes('is_vayuma_admin('), 'admin gate');
   assert.ok(page.includes("header('Location: login.php')"), 'guests sent to login');
   assert.ok(page.includes('vayuma_csrf_valid()'), 'CSRF on every action');
-  for (const label of ['Apply Database Setup', 'Import Community Posts', 'Load Sample Produce Listings']) {
+  for (const label of ['Apply Database Setup', 'Import Community Posts']) {
     assert.ok(page.includes(label), label);
   }
+  // 2026-12-13 user order: no hardcoded sample items — the button is gone.
+  assert.ok(!page.includes('Load Sample Produce Listings'), 'no sample-listing button');
   assert.ok(page.includes('idempotent'), 'safe to press repeatedly');
 });
 
@@ -30,8 +32,12 @@ test('setup runner applies the repo migrations and imports seed content', () => 
   assert.ok(lib.includes('profile_onboarding_tables.sql'), 'role profile storage');
   assert.ok(lib.includes('seed_ready.jsonl.gz'), '50k post corpus');
   assert.ok(lib.includes('INSERT IGNORE INTO community_posts'), 'idempotent seed inserts');
-  assert.ok(lib.includes('isdsdssss'), 'demo listings use the verified 14-column schema');
-  assert.ok(lib.includes('NOT EXISTS') || lib.includes('LIMIT 1'), 'demo listings idempotent');
+  // 2026-12-13 user order: NO hardcoded items or prices anywhere — the demo
+  // listings (Dry White Maize KES 3,800 etc.) are removed entirely; the
+  // market shows only real farmer listings.
+  assert.ok(!lib.includes('vayuma_setup_demo_listings'), 'demo seeder removed');
+  assert.ok(!lib.includes('Kienyeji') && !lib.includes('3800.00') && !lib.includes('6200.00'), 'no hardcoded products or prices');
+  assert.ok(!read('admin_setup.php').includes('Load Sample Produce Listings'), 'no sample-listing button');
   assert.ok(!lib.includes('phone_number') && !lib.includes('is_negotiable'), 'no phantom columns');
 });
 
