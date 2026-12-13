@@ -15,6 +15,7 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/community/core.php';
 require_once __DIR__ . '/lib/community/Feed.php';
+require_once __DIR__ . '/lib/setup_databases.php';
 require_once __DIR__ . '/includes/svg_glyphs.php';
 
 if (empty($_SESSION['user_id'])) {
@@ -55,7 +56,15 @@ if ($profile) {
         }
     }
 }
-$res = $conn->query('SELECT slug, name, description, accent, member_count FROM community_circles ORDER BY sort_order');
+// 2026-12-13 self-heal: create missing community tables + bulk-load the
+// 50,000+ post corpus on ordinary traffic (merge -> deploy -> works).
+vayuma_setup_autoload($conn, 700);
+$res = null;
+try {
+    $res = $conn->query('SELECT slug, name, description, accent, member_count FROM community_circles ORDER BY sort_order');
+} catch (Throwable $circlesError) {
+    $res = null;
+}
 $circles = [];
 while ($res && ($r = $res->fetch_assoc())) {
     $circles[] = $r;
