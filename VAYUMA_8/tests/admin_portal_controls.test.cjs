@@ -59,4 +59,27 @@ assert.ok(feed.includes("vayuma_cf_fallback_posts($conn, $pid, $limit)"), 'foryo
 assert.ok(feed.includes("vayuma_cf_fallback_posts($conn, $pid, $limit, $slug)"), 'circle falls back');
 assert.ok(!feed.includes('ORDER BY RAND()'), 'no random sorts');
 
+// ---- 5. require graph resolves (2026-12-13 regression: admin_console
+//        required includes/community/Feed.php which does not exist -> the
+//        whole Staff Access page fataled with the fatal-guard screen) ----
+const pathMod = require('path');
+function reqTargets(file) {
+  const src = read(file);
+  const out = [];
+  const re = /(?:require|include)(?:_once)?\s+(__DIR__\s*\.\s*'[^']+')/g;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    const lit = m[1].match(/'([^']+)'/)[1].replace(/^\//, '');
+    out.push(pathMod.normalize(pathMod.join(pathMod.dirname(pathMod.join(root, file)), lit)));
+  }
+  return out;
+}
+for (const entry of ['staff_accounts.php', 'includes/admin_console.php', 'admin_setup.php', 'admin_marketplace.php']) {
+  for (const target of reqTargets(entry)) {
+    assert.ok(fs.existsSync(target), entry + ' requires missing file: ' + target);
+  }
+}
+assert.ok(read('includes/admin_console.php').includes("__DIR__ . '/../lib/community/Feed.php'"), 'feed lib path correct');
+assert.ok(read('includes/admin_console.php').includes("__DIR__ . '/../lib/community/core.php'"), 'core lib path correct');
+
 console.log('admin_portal_controls: OK');
