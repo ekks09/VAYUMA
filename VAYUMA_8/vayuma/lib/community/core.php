@@ -11,9 +11,35 @@
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../includes/csrf.php';
 
+/* 2026-12-13 (user: community "reports offline and shows no posts"): PHP 8's
+ * default MYSQLI_REPORT_STRICT turns a single missing table (partial
+ * migration) into a 500 HTML page — the client's res.json() then fails and the
+ * feed reports a network error. Community APIs degrade gracefully instead:
+ * queries return false and the envelopes answer with what exists. */
+mysqli_report(MYSQLI_REPORT_OFF);
+
 const VAYUMA_CM_PAGE_DEFAULT = 15;
 const VAYUMA_CM_PAGE_MAX = 20;
 const VAYUMA_CM_VC_HANDLE = 'vayuma_vc';
+
+/** Whether a community table exists (information_schema; cached per request). */
+function vayuma_cm_table_exists(mysqli $conn, string $name): bool
+{
+    static $cache = [];
+    if (isset($cache[$name])) {
+        return $cache[$name];
+    }
+    $stmt = $conn->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ? LIMIT 1');
+    if (!$stmt) {
+        return $cache[$name] = false;
+    }
+    $stmt->bind_param('s', $name);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $row = $res ? $res->fetch_assoc() : null;
+    $stmt->close();
+    return $cache[$name] = (bool)$row;
+}
 
 /* ---------------------------------------------------------------- envelope */
 
@@ -103,15 +129,19 @@ function vayuma_cm_profile(mysqli $conn, bool $require = false): ?array
         return $cache;
     }
     $uid = vayuma_cm_user_id();
-    if ($uid < 1) {
+    if ($uid < 1 || !vayuma_cm_table_exists($conn, 'community_profiles')) {
         $cache = null;
     } else {
         $stmt = $conn->prepare('SELECT * FROM community_profiles WHERE user_id = ? LIMIT 1');
-        $stmt->bind_param('i', $uid);
-        $stmt->execute();
-        $res = $stmt->get_result();
-        $cache = $res ? ($res->fetch_assoc() ?: null) : null;
-        $stmt->close();
+        if (!$stmt) {
+            $cache = null;
+        } else {
+            $stmt->bind_param('i', $uid);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            $cache = $res ? ($res->fetch_assoc() ?: null) : null;
+            $stmt->close();
+        }
     }
     if ($require && $cache === null) {
         vayuma_cm_fail('handle_required', 'Choose your community name first.', 403);

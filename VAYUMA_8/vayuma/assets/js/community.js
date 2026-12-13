@@ -15,15 +15,15 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "You're offline. Showing saved posts.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Huna mtandao. Unaonyesha machapisho yaliyohifadhiwa.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "You're offline. Showing saved posts.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', feed_error: "Couldn't load posts", feed_error_offline: "You're offline — posts will load when you reconnect.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'Your feed is warming up. Follow farmers or join circles to fill it.', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Huna mtandao. Unaonyesha machapisho yaliyohifadhiwa.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', feed_error: 'Imeshindwa kupakia machapisho', feed_error_offline: 'Huna mtandao — machapisho yatapakia utakapoungana tena.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Lako la kula linajaa. Fuata wakulima au jiunge na vikundi.', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
 
 const state = {
   tab: 'foryou', sort: 'best', range: 'all', circle: null,
-  cursor: null, loading: false, ended: false,
+  cursor: null, loading: false, ended: false, autoRetries: 0,
   scrollPos: {}, rendered: new Set(), seen: new Set(), seenTimer: null,
   currentPost: null, handleDismissals: (boot.profile && boot.profile.handle_dismissals) || 0,
   dataSaver: !!(boot.profile && boot.profile.data_saver),
@@ -353,6 +353,36 @@ function buildVote(post, rerender) {
  * screens of the same surface so their feeds never show the same slice at the
  * same time; the server keeps it in the cursor for the whole scroll session. */
 const screenNonce = Math.random().toString(36).slice(2, 8);
+/* Feed freshness (2026-12-13 user: "feed refresh for new feed updates"):
+ * the feed refreshes on tab refocus, on a light interval, and by pull-to-
+ * refresh — but never mid-scroll and never while a load is running. */
+let lastFeedAt = 0;
+function refreshIfStale() {
+  if (state.loading || document.hidden) return;
+  if (Date.now() - lastFeedAt < 90000) return;
+  if ((window.scrollY || 0) > 400) return;
+  renderFeed(false);
+}
+window.addEventListener('focus', refreshIfStale);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfStale(); });
+setInterval(refreshIfStale, 60000);
+(function pullToRefresh() {
+  let startY = 0, pulling = false;
+  const zone = document.getElementById('cm-feed');
+  if (!zone) return;
+  zone.addEventListener('touchstart', (e) => {
+    startY = e.touches[0].clientY;
+    pulling = (window.scrollY || 0) <= 0;
+  }, { passive: true });
+  zone.addEventListener('touchmove', (e) => {
+    if (!pulling || state.loading) return;
+    if (e.touches[0].clientY - startY > 110) {
+      pulling = false;
+      renderFeed(false);
+    }
+  }, { passive: true });
+  zone.addEventListener('touchend', () => { pulling = false; }, { passive: true });
+})();
 function skeleton() {
   const s = el('div', 'cm-skeleton');
   s.innerHTML = '<div class="sk" style="width:55%;height:14px;margin-bottom:10px"></div><div class="sk" style="height:18px;margin-bottom:8px"></div><div class="sk" style="height:18px;width:80%;margin-bottom:12px"></div><div class="sk" style="aspect-ratio:16/10;border-radius:12px;margin-bottom:12px"></div><div class="sk" style="width:60%;height:16px"></div>';
@@ -386,22 +416,40 @@ async function renderFeed(append = false) {
   }
   if (!append) mount.textContent = '';
   if (!j.ok) {
+    // 2026-12-13 (user: "reports offline and shows no posts"): say what is
+    // actually wrong (offline vs server) and retry on our own a few times.
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     const err = el('div', 'cm-errcard');
-    err.innerHTML = "<div>Couldn't load posts</div>";
-    const retry = el('button', null, 'Try again');
+    err.innerHTML = '<div>' + (offline ? t('feed_error_offline') : t('feed_error')) + '</div>';
+    const retry = el('button', null, t('retry'));
     retry.onclick = () => renderFeed(false);
     err.appendChild(retry);
     mount.appendChild(err);
     state.loading = false;
+    if (!offline && state.autoRetries < 3) {
+      state.autoRetries++;
+      const wait = 4000 * state.autoRetries;
+      retry.textContent = t('retrying');
+      setTimeout(() => { if (!state.loading) renderFeed(false); }, wait);
+    }
     return;
   }
+  state.autoRetries = 0;
+  lastFeedAt = Date.now();
   const posts = (j.data && j.data.posts) || [];
-  if (!posts.length && !append && state.tab === 'circle') {
+  if (!posts.length && !append) {
     const invite = el('div', 'cm-empty-invite');
-    invite.textContent = `Be the first to share from your shamba in r/${state.circle || ''}`;
+    invite.textContent = state.tab === 'circle'
+      ? `Be the first to share from your shamba in r/${state.circle || ''}`
+      : t('empty_feed');
     const b = el('button', 'cm-primary', '+ Post');
     b.onclick = () => openComposer();
     invite.appendChild(b);
+    if (state.tab !== 'circle') {
+      const c = el('button', 'cm-ghost', t('circles'));
+      c.onclick = () => openCircles();
+      invite.appendChild(c);
+    }
     mount.appendChild(invite);
   }
   let painted = 0;

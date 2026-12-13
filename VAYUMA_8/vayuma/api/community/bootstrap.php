@@ -14,14 +14,16 @@ if ($uid > 0) {
 }
 if ($light) {
     $unread = 0;
-    if ($profile) {
+    if ($profile && vayuma_cm_table_exists($conn, 'community_notifications')) {
         $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM community_notifications WHERE profile_id = ? AND is_read = 0');
-        $pid = (int)$profile['id'];
-        $stmt->bind_param('i', $pid);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        $unread = (int)($row['n'] ?? 0);
+        if ($stmt) {
+            $pid = (int)$profile['id'];
+            $stmt->bind_param('i', $pid);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            $unread = (int)($row['n'] ?? 0);
+        }
     }
     vayuma_cm_json(true, ['unread' => $unread]);
 }
