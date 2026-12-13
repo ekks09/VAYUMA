@@ -5,6 +5,7 @@
  */
 session_start();
 require_once __DIR__ . '/includes/escape.php';
+require_once __DIR__ . '/includes/svg_glyphs.php';
 require_once __DIR__ . '/includes/language.php';
 $simpleShellOnly = true;
 $showSidebarMenu = isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true;
@@ -306,6 +307,12 @@ require_once __DIR__ . '/lib/market_store.php';
       // one 4-col x 2-row icon grid of exactly 8 quick categories, no counters.
       // 2026-12-13 UI audit: every tile gets a real icon on one uniform
       // #13221C squircle — no colored frames, no letter squares (user order).
+      $marketCatMap = [];
+      $mktCatCounts = [];
+      foreach ($msCats as $msCat) {
+          $marketCatMap[(int)$msCat['id']] = ['name' => (string)$msCat['name'], 'color_hex' => (string)$msCat['color_hex']];
+          $mktCatCounts[(int)$msCat['id']] = (int)$msCat['listing_count'];
+      }
       $mktQuickDefs = [
           ['label' => 'Cereals', 'match' => ['cereals', 'maize', 'grain'], 'img' => 'assets/images/agro/crop-maize.webp', 'tint' => '#13221C'],
           ['label' => 'Vegetables', 'match' => ['vegetable', 'sukuma'], 'img' => 'assets/images/agro/crop-kale.webp', 'tint' => '#13221C'],
@@ -336,12 +343,6 @@ require_once __DIR__ . '/lib/market_store.php';
           }
           $mktQuickCats[] = ['label' => $mktQd['label'], 'img' => $mktQd['img'], 'tint' => $mktQd['tint'],
               'href' => $mktQHref, 'active' => ($mktQId > 0 && $categoryId === $mktQId) || ($mktQd['label'] === 'All Items' && $categoryId === 0)];
-      }
-      $marketCatMap = [];
-      $mktCatCounts = [];
-      foreach ($msCats as $msCat) {
-          $marketCatMap[(int)$msCat['id']] = ['name' => (string)$msCat['name'], 'color_hex' => (string)$msCat['color_hex']];
-          $mktCatCounts[(int)$msCat['id']] = (int)$msCat['listing_count'];
       }
       ?>
       <!-- 2026-12-13 Kilimall-style sticky search header (user-ordered redesign) -->

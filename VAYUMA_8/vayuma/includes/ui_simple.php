@@ -18,6 +18,7 @@ $simpleShellOnly = $simpleShellOnly ?? false;
 $showSidebarMenu = $showSidebarMenu ?? false;
 $currentLanguage = $current_language ?? 'en';
 require_once __DIR__ . '/role_routes.php';
+require_once __DIR__ . '/svg_glyphs.php';
 $platformHomeUrl = $platformHomeUrl ?? vayuma_platform_home_route();
 // Step 5A: boot-splash skeleton variant mirrors this page's structure.
 $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'generic');
