@@ -24,6 +24,7 @@ function vayuma_setup_files(): array
         'database/migrations/2026_12_listing_availability.sql',
         'database/migrations/2026_12_marketplace_store.sql',
         'database/migrations/2026_12_market_store_categories.sql',
+        'database/migrations/2026_12_marketplace_finish.sql',
     ];
 }
 
@@ -101,7 +102,8 @@ function vayuma_setup_corpus_status(): array
 function vayuma_setup_status(mysqli $conn): array
 {
     $tables = ['community_profiles', 'community_circles', 'community_posts', 'community_post_media',
-        'stakeholder_profiles', 'farmer_profiles', 'mp_orders', 'produce_listings'];
+        'stakeholder_profiles', 'farmer_profiles', 'mp_orders', 'produce_listings',
+        'market_quotes', 'community_inquiries', 'rfq_requests', 'mp_notifications'];
     $status = [];
     foreach ($tables as $table) {
         $exists = false;

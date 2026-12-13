@@ -76,7 +76,7 @@ if (!function_exists('vayuma_ms_fetch_feed')) {
         ];
         $order = $sortMap[(string)($filters['sort'] ?? '')] ?? 'pl.created_at DESC';
 
-        $sql = "SELECT pl.id, pl.produce_name, pl.category, pl.quantity, pl.unit,
+        $sql = "SELECT pl.id, pl.farmer_id, pl.produce_name, pl.category, pl.quantity, pl.unit,
                        pl.price_per_unit, pl.location, pl.image, pl.status,
                        pl.created_at,
                        u.full_name AS farmer_name, u.role AS farmer_role
@@ -205,7 +205,11 @@ if (!function_exists('vayuma_ms_render_card')) {
         if ($verified) {
             $mktStockLine .= '<span class="mkt-product-card__tick">' . ($lang === 'sw' ? '✓ Mkulima Aliyethibitishwa' : '✓ Verified Farmer') . '</span>';
         } elseif ($seller !== '') {
-            $mktStockLine .= '<span>' . $h($sellerLabel) . ': ' . $h($seller) . '</span>';
+            $mktSellerId = (int)($product['farmer_id'] ?? 0);
+            $mktSellerHtml = $mktSellerId > 0
+                ? '<a href="marketplace_shop.php?id=' . $mktSellerId . '" style="color:inherit">' . $h($seller) . '</a>'
+                : $h($seller);
+            $mktStockLine .= '<span>' . $h($sellerLabel) . ': ' . $mktSellerHtml . '</span>';
         }
         if ($qty > 0) {
             $mktStockLine .= '<span>' . (int)$qty . ' ' . ($unit !== '' ? $h($unit) : ($lang === 'sw' ? 'vipimo' : 'units')) . ' left</span>';

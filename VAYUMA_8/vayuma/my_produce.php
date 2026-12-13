@@ -194,6 +194,44 @@ $result =
 <?php endif; ?>
 
 
+<?php
+$shopProfile = [];
+try {
+    $spSt = $conn->prepare('SELECT * FROM mp_seller_profiles WHERE user_id = ? LIMIT 1');
+    if ($spSt) {
+        $spSt->bind_param('i', $userId);
+        $spSt->execute();
+        $shopProfile = $spSt->get_result()->fetch_assoc() ?: [];
+        $spSt->close();
+    }
+} catch (Throwable $e) { $shopProfile = []; }
+$spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+?>
+    <section class="va-profile-card" id="shop" style="margin-bottom:var(--va-space-6)">
+        <div class="va-profile-label">SHOP PROFILE</div>
+        <h2>Your Soko shop</h2>
+        <p class="muted">Buyers see this on your shop page and use it to call or WhatsApp you. Phone numbers are shown only to signed-in buyers.</p>
+        <form action="auth/update_shop_profile.php" method="POST" class="va-profile-form-grid">
+            <?= vayuma_csrf_field() ?>
+            <label class="va-profile-form-group"><span class="va-profile-label-field">Shop name</span>
+                <input class="va-profile-input" name="shop_name" maxlength="120" required value="<?= $spH($shopProfile['shop_name'] ?? '') ?>" placeholder="e.g. Njoro Fresh Produce"></label>
+            <label class="va-profile-form-group"><span class="va-profile-label-field">Phone (Kenyan)</span>
+                <input class="va-profile-input" name="phone" maxlength="20" required value="<?= $spH($shopProfile['phone'] ?? '') ?>" placeholder="07XX XXX XXX"></label>
+            <label class="va-profile-form-group"><span class="va-profile-label-field">WhatsApp (optional)</span>
+                <input class="va-profile-input" name="whatsapp" maxlength="20" value="<?= $spH($shopProfile['whatsapp'] ?? '') ?>" placeholder="Same as phone if blank"></label>
+            <label class="va-profile-form-group"><span class="va-profile-label-field">County</span>
+                <input class="va-profile-input" name="county" maxlength="60" required value="<?= $spH($shopProfile['county'] ?? '') ?>" placeholder="e.g. Nakuru"></label>
+            <label class="va-profile-form-group"><span class="va-profile-label-field">Town (optional)</span>
+                <input class="va-profile-input" name="town" maxlength="80" value="<?= $spH($shopProfile['town'] ?? '') ?>" placeholder="e.g. Njoro"></label>
+            <label class="va-profile-form-group va-profile-full"><span class="va-profile-label-field">Bio (optional)</span>
+                <textarea class="va-profile-input" name="bio" rows="2" maxlength="500" placeholder="What you sell, delivery options, opening hours..."><?= $spH($shopProfile['bio'] ?? '') ?></textarea></label>
+            <div class="va-profile-full va-profile-button-area" style="margin-top:0">
+                <button class="va-profile-btn" type="submit">Save shop profile</button>
+            </div>
+        </form>
+        <p class="va-profile-hint">Manage incoming orders on the <a href="seller_orders.php">Produce Requests</a> page &mdash; buyer requests and store orders both appear there.</p>
+    </section>
+
 <?php if ($result->num_rows > 0): ?>
 
     <div class="listings">
