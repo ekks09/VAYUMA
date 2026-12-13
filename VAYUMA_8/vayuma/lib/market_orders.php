@@ -178,3 +178,58 @@ function vayuma_mo_transition(mysqli $conn, int $orderId, int $actorId, string $
         throw $e;
     }
 }
+
+/**
+ * Server-rendered store notification panel (mp_notifications, spec §15).
+ * Self-contained inline styles so it works on both the Kilimall store pages
+ * and the classic farmer dashboard surfaces.
+ */
+function vayuma_mo_notifications_html(mysqli $conn, int $userId, bool $sw = false): string
+{
+    $rows = [];
+    try {
+        $stmt = $conn->prepare('SELECT id, type, message, link, is_read, created_at FROM mp_notifications WHERE user_id = ? ORDER BY id DESC LIMIT 12');
+        if (!$stmt) return '';
+        $stmt->bind_param('i', $userId);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        while ($res && ($r = $res->fetch_assoc())) $rows[] = $r;
+        $stmt->close();
+    } catch (Throwable $e) {
+        return '';
+    }
+    $unread = 0;
+    foreach ($rows as $r) { if (!(int)$r['is_read']) $unread++; }
+    $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    $html = '<section style="margin:0 0 24px" aria-label="Store notifications">'
+        . '<div class="va-profile-label" style="margin-bottom:8px">' . ($sw ? 'ARIFA ZA SOKO' : 'STORE NOTIFICATIONS')
+        . ($unread > 0 ? ' &middot; ' . $unread . ($sw ? ' mpya' : ' new') : '') . '</div>';
+    if (!$rows) {
+        $html .= '<p class="muted">' . ($sw ? 'Bado hakuna arifa za Soko.' : 'No store notifications yet.') . '</p></section>';
+        return $html;
+    }
+    foreach ($rows as $r) {
+        $bg = (int)$r['is_read'] ? 'background:var(--va-surface, #fff);' : 'background:#eefbf3;';
+        $html .= '<div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;' . $bg . 'border:1px solid var(--va-border, #e5e7eb);border-radius:10px;padding:10px 12px;margin-bottom:6px">'
+            . '<strong style="font-size:13px;font-weight:600">' . $h($r['message']) . '</strong>'
+            . '<small style="white-space:nowrap;opacity:.7">' . $h((string)$r['created_at']) . '</small></div>';
+    }
+    $html .= '<form method="post" style="margin-top:8px">';
+    if (function_exists('vayuma_csrf_field')) { $html .= vayuma_csrf_field(); }
+    $html .= '<input type="hidden" name="mkt_mark_notifications" value="1">'
+        . '<button type="submit" class="va-profile-btn" style="width:auto;padding:8px 16px;font-size:13px">'
+        . ($sw ? 'Weka zote kusomeka' : 'Mark all read') . '</button></form></section>';
+    return $html;
+}
+
+/** Mark every store notification read for a user (spec §15). */
+function vayuma_mo_mark_notifications_read(mysqli $conn, int $userId): void
+{
+    try {
+        $stmt = $conn->prepare('UPDATE mp_notifications SET is_read = 1 WHERE user_id = ?');
+        if (!$stmt) return;
+        $stmt->bind_param('i', $userId);
+        $stmt->execute();
+        $stmt->close();
+    } catch (Throwable $e) { /* notification table optional until setup runs */ }
+}

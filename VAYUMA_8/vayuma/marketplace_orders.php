@@ -16,6 +16,9 @@ $tr = static fn($en, $kiswahili) => $sw ? $kiswahili : $en;
 $userId = (int)($_SESSION['user_id'] ?? 0);
 if ($userId < 1 || empty($_SESSION['logged_in'])) { header('Location: login.php'); exit; }
 $csrf = (string)($_SESSION['vayuma_csrf_token'] ?? '');
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['mkt_mark_notifications'] ?? '') === '1' && vayuma_csrf_valid()) {
+    vayuma_mo_mark_notifications_read($conn, $userId);
+}
 
 $orders = [];
 $stmt = $conn->prepare("SELECT o.*, pl.produce_name, pl.image, pl.location, su.full_name AS seller_name
@@ -86,6 +89,8 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
     </article>
     <?php endforeach; endif; ?>
   </section>
+
+  <?= vayuma_mo_notifications_html($conn, $userId, $sw) ?>
 
   <section aria-labelledby="mkt-fav-h">
     <h2 id="mkt-fav-h" class="mkt-shop__section"><?= $h($tr('Favourites', 'Vipendwa')) ?></h2>

@@ -390,6 +390,7 @@ require_once __DIR__ . '/lib/market_store.php';
       <nav class="mkt-tabs" aria-label="Marketplace sections">
         <a class="mkt-tab<?= $mktView === 'sale' ? ' is-active' : '' ?>" href="market_connect.php"><?= vayuma_svg_glyph('tag') ?> Store</a>
         <a class="mkt-tab<?= $mktView === 'wanted' ? ' is-active' : '' ?>" href="market_connect.php?view=wanted"><?= vayuma_svg_glyph('orders') ?> Buy requests</a>
+        <a class="mkt-tab" href="marketplace_orders.php"><?= vayuma_svg_glyph('orders') ?> My Orders</a>
       </nav>
 
       <!-- 2026-12-13: 96px emerald promo banner (was 26-tile category grid) -->
