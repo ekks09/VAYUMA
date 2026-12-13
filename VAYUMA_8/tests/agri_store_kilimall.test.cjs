@@ -52,7 +52,8 @@ test('exactly 8 quick category icons in a 4x2 grid, no counters (user override)'
   assert.ok(!market.includes('<span class="mkt-cat-tile__count tnum">0</span>'), 'zero counters removed from markup');
   const css = read('assets/css/storefront.css');
   assert.ok(/\.vayuma-store \.mkt-cats \{[^}]*repeat\(4, 1fr\)/s.test(css), '4-column icon grid');
-  assert.ok(/\.vayuma-store \.mkt-cat-tile__badge \{[^}]*width: 44px/s.test(css), '44px badge');
+  // 2026-12-13 UI audit (user order): clean 48px squircles.
+  assert.ok(/\.vayuma-store \.mkt-cat-tile__badge \{[^}]*width: 48px/s.test(css), '48px badge');
   assert.ok(/\.vayuma-store \.mkt-cat-tile__badge \{[^}]*border-radius: 14px/s.test(css), '14px radius');
   assert.ok(/\.vayuma-store \.mkt-cat-tile__name \{[^}]*font-size: 11px/s.test(css), '11px label');
   assert.ok(/\.vayuma-store \.mkt-cat-tile__name \{[^}]*white-space: nowrap/s.test(css), 'nowrap label');

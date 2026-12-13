@@ -10,6 +10,10 @@ $simpleShellOnly = true;
 $showSidebarMenu = isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true;
 $dashboardShell = $showSidebarMenu;
 $showNav = false;
+// 2026-12-13 UI audit (user order): the store keeps ONE compact sticky
+// header — the global top bar and the workspace back pill are hidden here.
+$hideDashboardTopbar = true;
+$hideWorkspaceBack = true;
 require_once __DIR__ . '/includes/ui_simple.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/config/db.php';
@@ -271,7 +275,8 @@ require_once __DIR__ . '/lib/market_store.php';
       <?php $activePage = 'market_connect.php'; $dashboardIconPartial = 'dashboard_farmer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
     <?php endif; ?>
     <div class="va-main--content<?= $dashboardShell ? '' : ' va-market-guest-content' ?>">
-      <?php $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; ?>
+
+      <?php if (empty($hideWorkspaceBack)) { $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; } ?>
       <?php if ($orderError !== ''): ?>
         <div class="va-alert va-alert--error" role="alert"><?= vayuma_market_h($orderError) ?></div>
       <?php endif; ?>
@@ -285,15 +290,17 @@ require_once __DIR__ . '/lib/market_store.php';
       $msCats = vayuma_ms_fetch_categories($conn);
       // 2026-12-13 Kilimall redesign (user order): the 26-tile grid is gone —
       // one 4-col x 2-row icon grid of exactly 8 quick categories, no counters.
+      // 2026-12-13 UI audit: every tile gets a real icon on one uniform
+      // #13221C squircle — no colored frames, no letter squares (user order).
       $mktQuickDefs = [
-          ['label' => 'Cereals', 'match' => ['cereals', 'maize', 'grain'], 'img' => 'assets/images/agro/crop-maize.webp', 'tint' => '#F59E0B'],
-          ['label' => 'Vegetables', 'match' => ['vegetable', 'sukuma'], 'img' => 'assets/images/agro/crop-kale.webp', 'tint' => '#4ADE80'],
-          ['label' => 'Fruits', 'match' => ['fruit'], 'img' => 'assets/images/agro/crop-banana.webp', 'tint' => '#FDA4AF'],
-          ['label' => 'Dairy & Eggs', 'match' => ['dairy', 'egg', 'poultry'], 'img' => '', 'tint' => '#60A5FA'],
-          ['label' => 'Livestock', 'match' => ['livestock', 'animal'], 'img' => '', 'tint' => '#F97316'],
-          ['label' => 'Seeds', 'match' => ['seed'], 'img' => 'assets/images/agro/crop-beans.webp', 'tint' => '#A3E635'],
-          ['label' => 'Fertilizer', 'match' => ['fertiliz', 'farm input', 'soil', 'compost'], 'img' => '', 'tint' => '#D6A67A'],
-          ['label' => 'All Items', 'match' => [], 'img' => '', 'tint' => '#10B981'],
+          ['label' => 'Cereals', 'match' => ['cereals', 'maize', 'grain'], 'img' => 'assets/images/agro/crop-maize.webp', 'tint' => '#13221C'],
+          ['label' => 'Vegetables', 'match' => ['vegetable', 'sukuma'], 'img' => 'assets/images/agro/crop-kale.webp', 'tint' => '#13221C'],
+          ['label' => 'Fruits', 'match' => ['fruit'], 'img' => 'assets/images/agro/crop-banana.webp', 'tint' => '#13221C'],
+          ['label' => 'Dairy & Eggs', 'match' => ['dairy', 'egg', 'poultry'], 'img' => 'assets/images/agro/icon-dairy.png', 'tint' => '#13221C'],
+          ['label' => 'Livestock', 'match' => ['livestock', 'animal'], 'img' => 'assets/images/agro/icon-livestock.png', 'tint' => '#13221C'],
+          ['label' => 'Seeds', 'match' => ['seed'], 'img' => 'assets/images/agro/crop-beans.webp', 'tint' => '#13221C'],
+          ['label' => 'Fertilizer', 'match' => ['fertiliz', 'farm input', 'soil', 'compost'], 'img' => 'assets/images/agro/icon-fertilizer.png', 'tint' => '#13221C'],
+          ['label' => 'All Items', 'match' => [], 'img' => 'assets/images/agro/icon-allitems.png', 'tint' => '#13221C'],
       ];
       $mktQuickCats = [];
       foreach ($mktQuickDefs as $mktQd) {
@@ -342,7 +349,7 @@ require_once __DIR__ . '/lib/market_store.php';
       <form method="GET" action="market_connect.php" class="mkt-bar" aria-label="Filter listings">
         <input type="hidden" name="category_id" value="<?= (int)$categoryId > 0 ? (int)$categoryId : '' ?>">
         <div class="mkt-bar__wrap">
-          <div class="mkt-bar__row">
+          <div class="mkt-bar__row1">
             <select name="location" class="mkt-bar__loc" aria-label="County">
               <option value="">All Counties</option>
               <?php foreach ($mktCounties as $mktCounty): ?>
@@ -353,11 +360,11 @@ require_once __DIR__ . '/lib/market_store.php';
               <option value="price_low" <?= $sort === 'price_low' ? 'selected' : '' ?>>Sort: Cheapest</option>
               <option value="latest" <?= $sort === 'latest' ? 'selected' : '' ?>>Sort: Newest</option>
             </select>
-            <button type="submit" name="verified" value="1" class="mkt-chip<?= $verifiedOnly ? ' is-active' : '' ?>"><?= vayuma_svg_glyph('star') ?> Verified</button>
-            <span class="mkt-bar__count tnum"><?= number_format($totalListings) ?> listings</span>
-            <a class="mkt-chip mkt-chip--clear" href="market_connect.php">Clear all</a>
           </div>
-          <details class="mkt-more">
+          <div class="mkt-bar__row2">
+            <span class="mkt-bar__row2-left">
+              <button type="submit" name="verified" value="1" class="mkt-chip<?= $verifiedOnly ? ' is-active' : '' ?>"><?= vayuma_svg_glyph('star') ?> Verified</button>
+              <details class="mkt-more">
             <summary>More filters</summary>
             <div class="mkt-more__panel">
               <?php if ($mktHasAvail): ?>
@@ -370,6 +377,12 @@ require_once __DIR__ . '/lib/market_store.php';
               <button type="submit" class="mkt-chip is-active">Apply</button>
             </div>
           </details>
+            </span>
+            <span class="mkt-bar__row2-right">
+              <span class="mkt-bar__count tnum"><?= number_format($totalListings) ?> listings</span>
+              <a class="mkt-chip mkt-chip--clear" href="market_connect.php">Clear all</a>
+            </span>
+          </div>
         </div>
       </form>
 
@@ -393,12 +406,8 @@ require_once __DIR__ . '/lib/market_store.php';
       <nav class="mkt-cats" aria-label="Quick categories">
         <?php foreach ($mktQuickCats as $mktQc): ?>
         <a class="mkt-cat-tile<?= $mktQc['active'] ? ' is-active' : '' ?>" href="<?= vayuma_market_h($mktQc['href']) ?>">
-          <span class="mkt-cat-tile__badge" aria-hidden="true" style="background: <?= vayuma_market_h($mktQc['tint']) ?>">
-            <?php if ($mktQc['img'] !== ''): ?>
-              <img src="<?= vayuma_market_h($mktQc['img']) ?>" alt="" width="28" height="28" loading="lazy">
-            <?php else: ?>
-              <span class="mkt-cat-tile__initial"><?= vayuma_market_h(mb_strtoupper(mb_substr($mktQc['label'], 0, 1))) ?></span>
-            <?php endif; ?>
+          <span class="mkt-cat-tile__badge" aria-hidden="true">
+            <img src="<?= vayuma_market_h($mktQc['img']) ?>" alt="" width="30" height="30" loading="lazy">
           </span>
           <span class="mkt-cat-tile__name"><?= vayuma_market_h($mktQc['label']) ?></span>
         </a>

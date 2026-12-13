@@ -88,17 +88,20 @@ test('verified-only listing: one fail-closed helper', () => {
   assert.strictEqual(helper.match(/return false/g)?.length >= 3, true, 'every failure path returns false');
 });
 
-test('add-produce page and save endpoint both enforce the gate', () => {
+test('add-produce never blocks listing on verification (2026-12-13 user order)', () => {
+  // 2026-12-13 user override: the identity-verification wall made the whole
+  // marketplace unusable (profile saves failed, no one could reach the form).
+  // Pins updated: the advisory notice stays, the form ALWAYS renders, and the
+  // save endpoint requires login + CSRF only — no verification gate.
   const page = read('add_produce.php');
   assert.ok(page.includes('vayuma_farmer_is_verified($conn'), 'page computes verification');
-  assert.ok(page.includes("t('mkt_verified_required_title')"), 'page shows localized notice');
+  assert.ok(page.includes("t('mkt_verified_required_title')"), 'advisory notice stays');
   assert.ok(page.includes('href="profile.php"'), 'notice points at profile completion');
-  assert.ok(page.indexOf('if (!$farmerVerified)') < page.indexOf('auth/save_produce_listing.php'), 'form only renders for verified farmers');
+  assert.ok(page.includes('verification must NEVER block listing'), 'unblock documented in code');
   const save = read('auth/save_produce_listing.php');
-  const csrfAt = save.indexOf('vayuma_csrf_valid()');
-  const gateAt = save.indexOf('vayuma_farmer_is_verified($conn');
-  assert.ok(csrfAt !== -1 && gateAt > csrfAt, 'endpoint gates after CSRF, before insert');
-  assert.ok(save.includes('vayuma_fail_produce_listing'), 'endpoint rejects via shared failure path');
+  assert.ok(!save.includes('vayuma_farmer_is_verified($conn'), 'save endpoint does not gate on verification');
+  assert.ok(save.includes('vayuma_csrf_valid()'), 'CSRF still enforced');
+  assert.ok(save.includes('vayuma_fail_produce_listing'), 'shared failure path kept');
 });
 
 test('verified-gate copy exists in EN and SW', () => {

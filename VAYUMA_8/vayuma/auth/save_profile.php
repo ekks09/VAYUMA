@@ -22,6 +22,11 @@ if (!isset($_SESSION["user_id"]) || ($_SESSION['logged_in'] ?? false) !== true) 
 
 }
 
+/* 2026-12-13 user report: profile saves white-screened when storage tables were
+   missing ("fill details which can not save"). Every failure now lands on a
+   clear page that points at Admin -> Database Setup. */
+try {
+
 
 /*
 |--------------------------------------------------------------------------
@@ -580,5 +585,14 @@ $_SESSION["profile_completed"] = true;
 header("Location: ../complete.php");
 
 exit;
+} catch (Throwable $profileSaveError) {
+    error_log('VAYUMA profile save failed: ' . $profileSaveError->getMessage());
+    http_response_code(503);
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Profile not saved</title></head><body style="font-family:system-ui;max-width:520px;margin:40px auto;padding:0 16px;color:#0B1210">';
+    echo '<h1 style="font-size:20px">Your details were not saved</h1>';
+    echo '<p>Profile storage is not ready on the database yet (a table or column is missing). Nothing you typed was lost — go back and try again after an administrator runs <strong>Admin &rarr; Database Setup</strong>.</p>';
+    echo '<p><a href="../profile.php">Back to my profile</a></p></body></html>';
+    exit;
+}
 
 ?>

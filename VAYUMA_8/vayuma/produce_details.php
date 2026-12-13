@@ -7,6 +7,8 @@ require_once __DIR__ . '/includes/language.php';
 $simpleShellOnly = true;
 $showSidebarMenu = true;
 $showNav = false;
+$hideDashboardTopbar = true;
+$hideWorkspaceBack = true;
 require_once __DIR__ . '/includes/ui_simple.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
@@ -109,7 +111,8 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 <link rel="stylesheet" href="assets/css/storefront.css?v=4">
 <main class="va-page-main" id="va-main-content">
   <div class="va-container">
-    <?php $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; ?>
+
+    <?php if (empty($hideWorkspaceBack)) { $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; } ?>
     <?php if ($orderError !== ''): ?>
       <div class="va-alert va-alert--error" role="alert"><?= h($orderError) ?></div>
     <?php endif; ?>
