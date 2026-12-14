@@ -31,6 +31,11 @@ if ($type === 'circles') {
 $items = [];
 [$names, $accents] = vayuma_cm_circle_maps($conn);
 while ($res && ($r = $res->fetch_assoc())) {
-    $items[] = isset($r['title']) ? vayuma_cm_post_object($r, $names, $accents) : $r;
+    // 2026-12-13 (user: community "then crashes"): raw circle/people rows used
+    // to flow into the feed renderer as if they were posts and threw there.
+    // They keep their shape but carry an explicit kind the client can skip.
+    $items[] = isset($r['title'])
+        ? vayuma_cm_post_object($r, $names, $accents)
+        : ['kind' => $type === 'people' ? 'people' : 'circle'] + $r;
 }
 vayuma_cm_json(true, ['items' => $items, 'next_cursor' => null]);

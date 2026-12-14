@@ -54,9 +54,13 @@ assert.ok(market.includes("status = 'available' WHERE id = ? AND status = 'remov
 
 // ---- 4. feed can never render empty ----
 const feed = read('lib/community/Feed.php');
+// PIN UPDATE 2026-12-13 (same day): fallbacks grew into vayuma_cf_topup —
+// pages now FILL to the limit instead of only rescuing an empty page (user:
+// "it loads like one post per page").
 assert.ok(feed.includes('function vayuma_cf_fallback_posts('), 'fallback pool exists');
-assert.ok(feed.includes("vayuma_cf_fallback_posts($conn, $pid, $limit)"), 'foryou falls back');
-assert.ok(feed.includes("vayuma_cf_fallback_posts($conn, $pid, $limit, $slug)"), 'circle falls back');
+assert.ok(feed.includes('function vayuma_cf_topup('), 'page top-up exists');
+assert.ok(feed.includes('vayuma_cf_topup($conn, $pid, $posts, $limit)'), 'foryou tops up');
+assert.ok(feed.includes('vayuma_cf_topup($conn, $pid, $postsOut, $limit, $slug)'), 'circle tops up');
 assert.ok(!feed.includes('ORDER BY RAND()'), 'no random sorts');
 
 // ---- 5. require graph resolves (2026-12-13 regression: admin_console

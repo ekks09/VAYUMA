@@ -192,5 +192,5 @@ try {
 }
 $row = $res ? $res->fetch_assoc() : [];
 [$names, $accents] = vayuma_cm_circle_maps($conn);
-vayuma_cm_json(true, ['post' => vayuma_cm_post_object($row ?: [], $names, $accents),
+vayuma_cm_json(true, ['post' => $row ? vayuma_cm_post_object($row, $names, $accents) : null,
     'notice' => $status === 'pending_review' ? 'Your post will appear after a quick safety check' : null], 201);

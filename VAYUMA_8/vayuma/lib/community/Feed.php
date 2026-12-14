@@ -242,6 +242,20 @@ function vayuma_cf_union_fetch(mysqli $conn, int $pid, array $branches): array
 
 /** 2026-12-13 (user: community "still not working"): plain published pool —
  *  a screen must never render empty while posts exist. Deterministic order. */
+/** Top a partial page up to $limit from the plain published pool (dedupe). */
+function vayuma_cf_topup(mysqli $conn, int $pid, array $posts, int $limit, ?string $circle = null): array
+{
+    if (count($posts) >= $limit) return $posts;
+    $seen = [];
+    foreach ($posts as $p) { $seen[(int)($p['id'] ?? 0)] = true; }
+    foreach (vayuma_cf_fallback_posts($conn, $pid, $limit, $circle) as $p) {
+        if (count($posts) >= $limit) break;
+        $id = (int)($p['id'] ?? 0);
+        if ($id > 0 && empty($seen[$id])) { $seen[$id] = true; $posts[] = $p; }
+    }
+    return $posts;
+}
+
 function vayuma_cf_fallback_posts(mysqli $conn, int $pid, int $limit, ?string $circle = null): array
 {
     $where = "WHERE p.status = 'published'";
@@ -504,8 +518,8 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         return vayuma_cm_post_object($r, $names2, $accents2);
     }, array_slice($page, 0, $limit));
 
-    if (!$posts) {
-        $posts = vayuma_cf_fallback_posts($conn, $pid, $limit);
+    if (count($posts) < $limit) {
+        $posts = vayuma_cf_topup($conn, $pid, $posts, $limit);
     }
     return ['posts' => $posts, 'next_cursor' => $next, 'tab' => 'foryou'];
 }
@@ -585,8 +599,8 @@ function vayuma_cf_following(mysqli $conn, array $profile, ?string $cursorRaw, i
     $postsOut = array_map(function ($r) use ($names, $accents) {
         return vayuma_cm_post_object($r, $names, $accents);
     }, array_slice($page, 0, $limit));
-    if (!$postsOut) {
-        $postsOut = vayuma_cf_fallback_posts($conn, $pid, $limit);
+    if (count($postsOut) < $limit) {
+        $postsOut = vayuma_cf_topup($conn, $pid, $postsOut, $limit);
     }
     return [
         'posts' => $postsOut,
@@ -700,8 +714,8 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
     $postsOut = array_map(function ($r) use ($names, $accents) {
         return vayuma_cm_post_object($r, $names, $accents);
     }, $page);
-    if (!$postsOut) {
-        $postsOut = vayuma_cf_fallback_posts($conn, $pid, $limit, $slug);
+    if (count($postsOut) < $limit) {
+        $postsOut = vayuma_cf_topup($conn, $pid, $postsOut, $limit, $slug);
     }
     return [
         'posts' => $postsOut,

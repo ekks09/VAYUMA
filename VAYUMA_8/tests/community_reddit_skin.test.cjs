@@ -22,7 +22,10 @@ test('new community skin: design tokens + class contract (spec §4/§13.1)', () 
     assert.ok(css.includes(cls), 'contract class ' + cls);
   }
   assert.ok(css.includes('body.community-route .vayuma-ai-fab'), 'AI shield hidden on community routes');
-  assert.ok(css.includes('padding-bottom:calc(var(--nav-h) + var(--safe-b) + 24px)'), 'scroll clears the real bottom nav');
+  // PIN OVERRIDE 2026-12-13 (user: feed "overlaps with the posting UI"): the
+  // old --nav-h reserve (88px) sat UNDER the floating dock (66 + 14 gap +
+  // safe). The reserve is now the true dock height.
+  assert.ok(css.includes('padding-bottom:calc(var(--dock-height, 66px) + var(--dock-gap, 14px) + var(--safe-b) + 28px)'), 'scroll clears the real bottom nav');
 });
 
 test('new community skin: page shell + exact geometry hooks (spec §4)', () => {
