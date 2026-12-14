@@ -103,12 +103,41 @@ function vayuma_ac_community_stats(mysqli $conn): array
  */
 function vayuma_ac_feed_probe(mysqli $conn): array
 {
-    $probe = ['rows' => 0, 'error' => '', 'at' => date('Y-m-d H:i:s')];
+    $probe = ['rows' => 0, 'error' => '', 'at' => date('Y-m-d H:i:s'), 'facts' => []];
+    $one = static function (string $sql) use ($conn): int {
+        try {
+            $res = $conn->query($sql);
+            if ($res && ($r = $res->fetch_assoc())) { $n = (int)array_values($r)[0]; $res->free(); return $n; }
+        } catch (Throwable $ignored) {}
+        return -1;
+    };
+    // 2026-12-14 (user: "find out why repo has no posts available"): the probe
+    // used to guess — now it counts every link in the chain so the admin can
+    // SEE the broken one (rows imported, published, author-joined, circles).
+    $facts = [
+        'posts total' => $one('SELECT COUNT(*) FROM community_posts'),
+        'published' => $one("SELECT COUNT(*) FROM community_posts WHERE status = 'published'"),
+        'with a live author (feed join)' => $one('SELECT COUNT(*) FROM community_posts p JOIN community_profiles a ON a.id = p.author_id'),
+        'author profiles' => $one('SELECT COUNT(*) FROM community_profiles'),
+        'circles' => $one('SELECT COUNT(*) FROM community_circles'),
+        'vc_market (alert/market slots)' => $one("SELECT COUNT(*) FROM community_posts WHERE post_type IN ('vc_alert','vc_market') AND status = 'published'"),
+        'vc_guide (circle slots)' => $one("SELECT COUNT(*) FROM community_posts WHERE post_type = 'vc_guide' AND status = 'published'"),
+    ];
+    $probe['facts'] = $facts;
     try {
         $page = vayuma_cf_foryou($conn, ['id' => 0, 'county' => null], null, 12, 'best');
         $probe['rows'] = is_array($page) && isset($page['posts']) ? count($page['posts']) : 0;
         if ($probe['rows'] === 0) {
-            $probe['error'] = 'The feed query returned no posts. If posts exist, check the community tables against the repo migrations.';
+            $why = [];
+            if (($facts['posts total'] ?? 0) === 0) { $why[] = 'no rows imported yet — press "Import community corpus"'; }
+            elseif (($facts['published'] ?? 0) === 0) { $why[] = 'rows exist but none are published'; }
+            if (($facts['with a live author (feed join)'] ?? -1) >= 0 && ($facts['with a live author (feed join)'] ?? 0) < ($facts['published'] ?? 0)) {
+                $why[] = 'published posts are orphaned (author profile missing)';
+            }
+            if (($facts['circles'] ?? 0) === 0) { $why[] = 'no circles seeded'; }
+            $probe['error'] = $why
+                ? 'The feed returned no posts: ' . implode('; ', $why) . '.'
+                : 'The feed returned no posts although the tables look populated — check the branch filters (risk tier / unseen / valid_until).';
         }
     } catch (Throwable $e) {
         $probe['error'] = 'Feed error: ' . $e->getMessage();

@@ -21,16 +21,13 @@ function vayuma_workspace_nav(string $role): array
         'VAYUMA TRIX AI' => ['feature_access.php?feature=ai', 'ai'],
         'Subscription' => ['subscription.php', 'subscription'],
     ];
-    /* Staff Access + Admin portal groups (session-gated, see
-       staff_admin_nav.php): appended to every role's overflow so the
-       portal survives shell redesigns; empty for ordinary accounts. */
-    $saGroups = vayuma_staff_admin_groups();
+    /* 2026-12-14 (user: "Admin options have been added to the sidebar ...
+       also staff access on the sidebar ... i want those options hidden
+       behind Staff Access portal only"): shared navigation carries NO
+       staff/admin destinations — they live only inside the Staff Access
+       portal (staff_accounts.php / admin_crumb.php). */
+    $saGroups = [];
     $saFlat = [];
-    foreach ($saGroups as $saGroup) {
-        foreach ($saGroup as $saLabel => $saDest) {
-            $saFlat[$saLabel] = $saDest;
-        }
-    }
 
     switch ($role) {
         case 'farmer':
@@ -63,7 +60,7 @@ function vayuma_workspace_nav(string $role): array
                         'Inbox' => ['community_inbox.php', 'bell'],
                         'Gov Schemes' => ['schemes.php', 'target'],
                     ],
-                ] + $saGroups,
+                ] + [],
                 'more' => [
                     'Farm Profile' => ['farm.php', 'soil'],
                     'Agricultural Services' => ['services.php', 'agricultural-services'],
@@ -91,7 +88,7 @@ function vayuma_workspace_nav(string $role): array
                 'more' => [
                     'Recommended' => ['recommended.php', 'target'],
                     'My Buyer Profile' => ['buyer_profile.php', 'profile'],
-                ] + $commonTail + $saFlat,
+                ] + $commonTail,
             ];
 
         case 'extension_officer':
@@ -107,7 +104,7 @@ function vayuma_workspace_nav(string $role): array
                     'Extension Resources' => ['extension_resources.php', 'education'],
                     'Support Requests' => ['agricultural_support_requests.php', 'help'],
                     'Exchange' => ['stakeholder_offers.php', 'tag'],
-                ] + $commonTail + $saFlat,
+                ] + $commonTail,
             ];
 
         default:
@@ -125,7 +122,7 @@ function vayuma_workspace_nav(string $role): array
                 ],
                 'more' => [
                     'Exchange' => ['stakeholder_offers.php', 'tag'],
-                ] + $commonTail + $saFlat,
+                ] + $commonTail,
             ];
     }
 }

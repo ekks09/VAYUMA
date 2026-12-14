@@ -137,6 +137,9 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
 {
     $base = dirname(__DIR__, 2) . '/storage/';
     $waves = [
+        // wave3 first (2026-12-14): curated real-photo field notes lead the
+        // feed before the bulk corpus.
+        ['file' => $base . 'seed_ready_wave3.jsonl.gz', 'key' => 'wave3'],
         ['file' => $base . 'seed_ready.jsonl.gz', 'key' => 'wave1'],
         ['file' => $base . 'seed_ready_wave2.jsonl.gz', 'key' => 'wave2'],
     ];
@@ -222,10 +225,14 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
             $type = (string)($p['post_type'] ?? 'vc_guide');
             $tier = (string)($p['risk_tier'] ?? 'A');
             $status = $tier === 'C' ? 'pending_review' : (string)($p['status'] ?? 'published');
+            // 2026-12-14 user order: "none of them should be AI generated" —
+            // the 'VAYUMA TRIX art' cards (image_kind 'card') are banned; only
+            // real photographs (image_kind 'photo') attach to a post.
+            $hasImage = (($p['image_kind'] ?? '') === 'photo') && !empty($p['image_url']);
             $vals[] = '(' . $vcId . ',' . $esc($conn, $type) . ',' . $esc($conn, $p['circle'] ?? 'general') . ',' . $esc($conn, $p['flair'] ?? 'guide') . ','
                 . $esc($conn, $p['county_tag'] ?? null) . ',' . $esc($conn, $p['title']) . ',' . $esc($conn, $p['body']) . ',' . $esc($conn, $search) . ','
-                . $esc($conn, $p['image_url'] ?? null) . ',' . (isset($p['image_w']) ? (int)$p['image_w'] : 'NULL') . ',' . (isset($p['image_h']) ? (int)$p['image_h'] : 'NULL') . ','
-                . $esc($conn, $p['image_color'] ?? null) . ',' . $esc($conn, $p['image_kind'] ?? null) . ',' . $esc($conn, $p['image_credit'] ?? null) . ',' . $esc($conn, $p['image_license'] ?? null) . ','
+                . ($hasImage ? $esc($conn, $p['image_url']) : 'NULL') . ',' . ($hasImage && isset($p['image_w']) ? (int)$p['image_w'] : 'NULL') . ',' . ($hasImage && isset($p['image_h']) ? (int)$p['image_h'] : 'NULL') . ','
+                . ($hasImage ? $esc($conn, $p['image_color'] ?? null) : 'NULL') . ',' . ($hasImage ? $esc($conn, 'photo') : 'NULL') . ',' . ($hasImage ? $esc($conn, $p['image_credit'] ?? null) : 'NULL') . ',' . ($hasImage ? $esc($conn, $p['image_license'] ?? null) : 'NULL') . ','
                 . $esc($conn, $p['source_name'] ?? null) . ',' . $esc($conn, $p['source_title'] ?? null) . ',' . $esc($conn, $p['source_url'] ?? null) . ',' . $esc($conn, $p['source_license'] ?? null) . ',' . (isset($p['source_year']) ? (int)$p['source_year'] : 'NULL') . ','
                 . $esc($conn, $hash) . ',' . $esc($conn, $seedKey) . ',' . $esc($conn, $tier) . ',' . number_format((float)($p['quality_score'] ?? 0.5), 2, '.', '') . ',' . $bucket . ','
                 . '0,0,0,0,' . $esc($conn, $status) . ',' . $esc($conn, $p['valid_until'] ?? null) . ',NOW())';
@@ -322,6 +329,25 @@ function vayuma_setup_community_converge(mysqli $conn): array
             } catch (Throwable $e) { $out['errors'][] = $table . '.' . $cm[1] . ': ' . $e->getMessage(); }
         }
     }
+    // Idempotent reference seeds from the rebuild (circles + @Vayuma_VC): the
+    // CREATEs alone cannot converge data. Without circles the feed had no P
+    // slots to fill and stayed empty over a full corpus (2026-12-14).
+    // community_circles.slug is a PRIMARY KEY, so INSERT IGNORE is a safe
+    // no-op on re-runs; the profiles statement carries its own NOT EXISTS.
+    if (preg_match_all('/^INSERT[\s\S]*?;\s*$/m', $sql, $ins)) {
+        foreach ($ins[0] as $stmt) {
+            $stmt = preg_replace('/^INSERT\s+INTO/i', 'INSERT IGNORE INTO', rtrim(trim($stmt), ';'));
+            try { $conn->query($stmt); }
+            catch (Throwable $e) { $out['errors'][] = 'seed: ' . $e->getMessage(); }
+        }
+    }
+    // Heal orphaned authors: posts whose community_profiles row vanished are
+    // invisible to the feed (INNER JOIN) — re-home them on @Vayuma_VC.
+    try {
+        $conn->query("UPDATE community_posts p LEFT JOIN community_profiles a ON a.id = p.author_id"
+            . " SET p.author_id = (SELECT id FROM (SELECT id FROM community_profiles WHERE handle_lc = 'vayuma_vc' LIMIT 1) t)"
+            . " WHERE a.id IS NULL AND EXISTS (SELECT 1 FROM (SELECT id FROM community_profiles WHERE handle_lc = 'vayuma_vc' LIMIT 1) u)");
+    } catch (Throwable $e) { $out['errors'][] = 'author heal: ' . $e->getMessage(); }
     return $out;
 }
 

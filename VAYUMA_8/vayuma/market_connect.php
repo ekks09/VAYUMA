@@ -423,6 +423,28 @@ require_once __DIR__ . '/lib/market_store.php';
         </a>
         <?php endforeach; ?>
       </nav>
+
+      <!-- 2026-12-14: curated field guides (real photos, credited sources)
+           integrated into the marketplace — tap opens the community circle. -->
+      <nav class="mkt-guides" aria-label="<?= vayuma_market_h(t('mkt_field_guides')) ?>">
+        <h2 class="mkt-guides__title"><?= vayuma_market_h(t('mkt_field_guides')) ?></h2>
+        <div class="mkt-guides__row">
+          <?php
+          $mktGuides = [
+              ['maize', 'Maize harvest', 'assets/images/field/field-03-maize-harvest.jpg'],
+              ['vegetables', 'Vegetables', 'assets/images/field/field-02-weeding-greens.jpg'],
+              ['dairy', 'Dairy fodder', 'assets/images/field/field-06-napier-fodder.jpg'],
+              ['poultry', 'Poultry', 'assets/images/field/field-04-village-poultry.jpg'],
+              ['fruits', 'Avocado & fruit', 'assets/images/field/field-07-avocado-harvest.jpg'],
+          ];
+          foreach ($mktGuides as [$mktGSlug, $mktGLabel, $mktGImg]): ?>
+            <a class="mkt-guide" href="community.php?circle=<?= rawurlencode($mktGSlug) ?>">
+              <img src="<?= vayuma_market_h($mktGImg) ?>" alt="" width="132" height="88" loading="lazy">
+              <span><?= vayuma_market_h($mktGLabel) ?></span>
+            </a>
+          <?php endforeach; ?>
+        </div>
+      </nav>
       <?php endif; ?>
 
       <!-- feed-first product grid -->

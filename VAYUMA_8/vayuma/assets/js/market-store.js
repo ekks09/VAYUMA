@@ -138,8 +138,13 @@
     try { return document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) { return false; }
   }
   function marketBack() {
-    if (sameOriginReferrer() && window.history.length > 1) { window.history.back(); }
-    else { window.location.href = 'market_connect.php'; }
+    // 2026-12-14 (user: the back button "fail[s] to route correctly"): one tap,
+    // one page — same-origin history first (never leaves the app); otherwise
+    // subpages return to the market hub and the hub returns to the dashboard
+    // (it used to fall back to ITSELF and do nothing).
+    if (sameOriginReferrer() && window.history.length > 1) { window.history.back(); return; }
+    var here = (window.location.pathname.split('/').pop() || '').toLowerCase();
+    window.location.href = (here === '' || here === 'market_connect.php') ? 'farmer_dashboard.php' : 'market_connect.php';
   }
   var back = document.getElementById('mktStoreBack');
   if (back) { back.addEventListener('click', marketBack); }

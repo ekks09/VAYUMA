@@ -1360,7 +1360,17 @@ $('#cmBack').onclick = () => {
 
 /* ------------------------------------------------------------- boot render */
 buildStrip();
-renderFeed(false);
+// Deep links (2026-12-14): the marketplace "Field guides" cards open
+// community.php?circle=<slug> — land on that filter, not the default feed.
+(function () {
+  try {
+    var qp = new URLSearchParams(location.search);
+    var c = qp.get('circle');
+    if (c && /^[a-z0-9-]{1,32}$/.test(c)) { switchTab('circle', c); return; }
+    if (qp.get('tab') === 'following') { switchTab('following'); return; }
+  } catch (e) { /* fall through to the default feed */ }
+  renderFeed(false);
+})();
 setInterval(() => { if (!document.hidden) api('bootstrap.php', { unread: 1 }, 'GET').then((j) => {
   if (j.ok && j.data.unread > 0) { $('#cmBellDot').hidden = false; $('#cmBellDot').dataset.count = j.data.unread > 9 ? '9+' : String(j.data.unread); }
 }); }, 60000);
