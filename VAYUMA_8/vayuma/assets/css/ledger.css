@@ -168,3 +168,131 @@
   background: var(--bg-card, #0F2920); border: 1px solid var(--border-card, #1E4235);
   border-radius: var(--r-card, 16px); padding: var(--s4, 16px);
 }
+
+/* ==========================================================================
+   T63 money ledger design (2026-12-15) — PWA surfaces for the money card and
+   the full ledger: account-balance hero, full-card tap target, no horizontal
+   scroll at 360/390/412, and clear separation from the floating bottom dock.
+   ========================================================================== */
+
+/* ---- dashboard money card: entire card opens the ledger ---- */
+.fd-zone-cash { position: relative; }
+.fd-money__card-link {
+  position: absolute; inset: 0; z-index: 0; border-radius: inherit;
+  text-indent: -9999px; overflow: hidden;
+}
+.fd-money__card-link:focus-visible { outline: 3px solid var(--emerald, #10B981); outline-offset: -3px; }
+.fd-money__head, .fd-money__balance-block, .fd-money__grid, .fd-money__legend,
+.fd-money__actions, .fd-money__empty-copy, .fd-money__recovery, .fd-money__waiting,
+.fd-money__legend-row, .fd-money__ledger-link, .gauge, .gauge--btn {
+  position: relative; z-index: 1;
+}
+.fd-money__legend-row, .fd-money__actions .btn, .fd-money__ledger-link { cursor: pointer; }
+
+/* ---- account balance hero (card + ledger) ---- */
+.fd-money__balance-block { margin: 0 0 var(--s3, 12px); min-width: 0; }
+.fd-money__balance-label {
+  margin: 0; font: 600 12px/16px var(--font); letter-spacing: .04em;
+  text-transform: uppercase; color: var(--text-2, #9BB5AA);
+}
+.fd-money__balance {
+  margin: 2px 0 6px; font: 800 clamp(28px, 8vw, 38px)/1.1 var(--font);
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+  color: var(--text-1, #F3F7F5); overflow-wrap: anywhere; white-space: normal;
+}
+.fd-money__chip {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px;
+  border-radius: var(--r-pill, 999px); background: var(--bg-raised, #15362A);
+  color: var(--emerald, #10B981); font: 600 12px/16px var(--font);
+}
+
+/* ---- full ledger: header + back ---- */
+.ledger-page { overflow-x: clip; }
+.ledger-page .ch-header {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center;
+  gap: var(--s2, 8px); padding: 10px 12px; min-width: 0;
+  background: var(--bg-canvas, #07110C); border-bottom: 1px solid var(--edge, rgba(150, 180, 165, .16));
+}
+.ledger-page .ch-header h1 {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ledger-page .ch-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; flex: none; border-radius: 12px;
+  background: var(--bg-raised, #15362A); color: var(--text-1, #F3F7F5);
+  text-decoration: none; font-size: 18px; line-height: 1;
+}
+.ledger-page .ch-back:active { transform: translateY(1px); }
+
+/* ---- full ledger: balance hero + Revenue/Sales & Expenses tiles ---- */
+.ledger-hero {
+  min-width: 0; padding: var(--s4, 16px); border-radius: var(--r-card, 18px);
+  background: linear-gradient(160deg, rgba(16, 185, 129, .12), rgba(16, 185, 129, .02));
+  border: 1px solid rgba(16, 185, 129, .22);
+}
+.ledger-hero__label {
+  margin: 0; font: 600 12px/16px var(--font); letter-spacing: .04em;
+  text-transform: uppercase; color: var(--text-2, #9BB5AA);
+}
+.ledger-hero__balance {
+  margin: 4px 0 8px; font: 800 clamp(32px, 9vw, 44px)/1.05 var(--font);
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+  color: var(--text-1, #F3F7F5); overflow-wrap: anywhere; white-space: normal;
+}
+.ledger-hero__state {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px;
+  border-radius: var(--r-pill, 999px); background: var(--bg-raised, #15362A);
+  color: var(--emerald, #10B981); font: 600 12px/16px var(--font);
+}
+.ledger-hero__tiles {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2, 8px); margin-top: var(--s3, 12px);
+}
+.ledger-tile {
+  min-width: 0; padding: 10px 12px; border-radius: var(--r-inner, 12px);
+  background: var(--bg-raised, #15362A); text-decoration: none;
+  color: var(--text-1, #F3F7F5); display: grid; gap: 2px;
+}
+.ledger-tile__label {
+  font: 600 12px/16px var(--font); color: var(--text-2, #9BB5AA);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ledger-tile__val {
+  font: 800 17px/22px var(--font); font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ledger-tile__val.is-in { color: var(--emerald, #10B981); }
+.ledger-tile__val.is-out { color: var(--gold, #F59E0B); }
+.ledger-tile__meta { font: 400 12px/16px var(--font); color: var(--text-2, #9BB5AA); }
+
+/* ---- full ledger: no sideways scroll anywhere (360/390/412) ---- */
+.ledger-filterbar { flex-wrap: wrap; overflow-x: visible; }
+.ledger-filterbar .chip {
+  min-height: 40px; min-width: 0; max-width: 100%;
+}
+.ledger-entry { min-width: 0; width: 100%; text-align: left; }
+.ledger-entry > span { min-width: 0; }
+.ledger-entry__title, .ledger-entry__sub {
+  display: block; overflow-wrap: anywhere; white-space: normal;
+}
+.ledger-entry__amt { white-space: nowrap; }
+.ledger-daygroup__head { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- full ledger: sticky add-actions float ABOVE the bottom dock ----
+   The glass dock (brand-system .m-nav) sits at bottom: var(--dock-gap) with
+   ~66px height; lift the action bar clear of it instead of hiding under it. */
+.ledger-actions {
+  position: sticky; z-index: 15;
+  bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + env(safe-area-inset-bottom, 0px));
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2, 8px);
+  margin-top: var(--s3, 12px); padding: var(--s2, 8px);
+  border-radius: var(--r-card, 18px);
+  background: var(--bg-canvas, #07110C);
+  border: 1px solid var(--edge, rgba(150, 180, 165, .16));
+  box-shadow: 0 -2px 14px rgba(0, 0, 0, .28);
+}
+.ledger-actions .btn { min-height: 48px; }
+@media (min-width: 720px) {
+  .ledger-hero__tiles { max-width: 520px; }
+  .ledger-actions { max-width: 520px; margin-inline: auto; }
+}

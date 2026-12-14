@@ -109,3 +109,42 @@ test('AI chat previous sessions scroll like the chat window', () => {
   assert.ok(list.includes('max-height') && list.includes('overflow-y: auto'), 'sessions list scrolls');
   assert.ok(list.includes('overscroll-behavior: contain'), 'contained overscroll');
 });
+
+test('T63: money card shows the account balance and the whole card opens the ledger', () => {
+  const dash = read('farmer_dashboard.php');
+  assert.ok(dash.includes('class="fd-money__card-link"'), 'stretched full-card link');
+  assert.ok(dash.includes('data-money-balance'), 'balance rendered on the card (before opening)');
+  assert.ok(dash.includes("vayuma_fd_tr('fd_money_balance'"), 'account balance label');
+  assert.ok(dash.includes("vayuma_fd_tr('fd_money_title'"), 'Expenses & Revenue/Sales title');
+  assert.ok(dash.includes("vayuma_fd_tr('fd_money_revenue'"), 'Revenue/Sales row label');
+  assert.ok(dash.includes('data-money-card'), 'money card hook kept');
+  const lang = read('includes/lang_dashboard.php');
+  assert.ok(lang.includes("'fd_money_title' => 'Expenses & Revenue/Sales'"), 'card titled Expenses & Revenue/Sales');
+  assert.ok(lang.includes("'fd_money_balance' => 'Account balance'"), 'balance label');
+  assert.ok(lang.includes("'fd_money_revenue' => 'Revenue/Sales'"), 'Revenue/Sales label');
+});
+
+test('T63: ledger back routes home correctly and never to the dead farm_dashboard.php', () => {
+  const p = read('expenses.php');
+  assert.ok(p.includes('href="farmer_dashboard.php'), 'back goes to the real dashboard');
+  assert.ok(!p.includes('farm_dashboard.php'), 'dead route gone');
+  // every money page routes its back control to the real dashboard too
+  for (const f of ['farm_expenses.php', 'farm_sales.php']) {
+    assert.ok(read(f).includes('farmer_dashboard.php'), f + ' back routes home');
+  }
+});
+
+test('T63: ledger hero, PWA fit and bottom-dock clearance', () => {
+  const p = read('expenses.php');
+  assert.ok(p.includes('ledger-hero__balance'), 'balance hero in the ledger');
+  assert.ok(p.includes('ledger-hero__tiles'), 'Revenue/Sales + Expenses tiles');
+  assert.ok(p.includes('class="ledger-actions"'), 'dock-aware action bar');
+  assert.ok(!/position:sticky;bottom:0/.test(p), 'no action bar hiding under the dock');
+  const css = read('assets/css/ledger.css');
+  assert.ok(css.includes('.ledger-page { overflow-x: clip; }'), 'never scrolls sideways');
+  assert.ok(css.includes('.ledger-filterbar { flex-wrap: wrap; overflow-x: visible; }'), 'filter chips wrap instead of h-scroll');
+  assert.ok(css.includes('bottom: calc(var(--dock-height, 66px)'), 'actions float above the dock');
+  assert.ok(css.includes('.ledger-hero__tiles'), 'hero tiles styled');
+  assert.ok(css.includes('.fd-money__card-link'), 'full-card tap styled');
+  assert.ok(css.includes('repeat(2, minmax(0, 1fr))'), 'tiles fit any viewport width');
+});

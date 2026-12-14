@@ -64,15 +64,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 'error' => 'Brevo HTTP ' . $mailStatus . ($mailSnippet !== '' ? ' · ' . $mailSnippet : '')];
         }
     } elseif ($do === 'seed') {
-        set_time_limit(180);
+        set_time_limit(300);
         // 2026-12-15 fresh start: content ships as TiDB SQL. Convergence
-        // self-heals the schema and idempotently seeds the starter posts.
+        // self-heals the schema and idempotently seeds the starter posts;
+        // the knowledge seeder then floods the feed to 50,000 real posts.
         $conv = vayuma_setup_community_converge($conn);
+        require_once __DIR__ . '/lib/community_knowledge_seed.php';
+        $kn = vayuma_ck_seed($conn);
         $have = 0;
         if ($q = $conn->query('SELECT COUNT(*) AS n FROM community_posts')) { $row = $q->fetch_assoc(); $have = (int)($row['n'] ?? 0); $q->free(); }
         $seedResult = ['have' => $have, 'errors' => $conv['errors'] ?? []];
-        $actions[] = ['file' => 'community starter seed (SQL)', 'ok' => true,
-            'error' => $have . ' posts in the database' . (($conv['errors'] ?? []) ? ' — ' . implode('; ', array_slice($conv['errors'], 0, 2)) : '')];
+        $actions[] = ['file' => 'community starter seed (SQL) → 50k real farming posts', 'ok' => 0 === count($kn['errors']),
+            'error' => $have . ' posts in the database' . (($kn['errors'] ?? []) ? ' — ' . implode('; ', array_slice($kn['errors'], 0, 2)) : '')];
     }
 }
 $status = vayuma_setup_status($conn);
