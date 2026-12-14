@@ -93,9 +93,13 @@ $boot = [
 <!DOCTYPE html>
 <html lang="<?= $h($boot['lang']) ?>">
 <head>
+<?php // 2026-12-14: community now boots through the shared PWA head (manifest,
+      // favicon, install prompt, splash + fatal guard) like every other page —
+      // it used to hand-roll a bare head with no manifest, so the installed app
+      // and brand shell never matched the rest of VAYUMA. ?>
+<?php require __DIR__ . '/includes/pwa.php'; ?>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05110B">
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=14">

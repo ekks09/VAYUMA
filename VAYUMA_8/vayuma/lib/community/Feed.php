@@ -534,7 +534,14 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
 
     // ---- short page → recycle (6th algorithm) ----------------------------
     if (count($page) < min(12, $limit)) {
-        $recaps = vayuma_cf_recycle($conn, $pid, $limit - count($page));
+        try {
+            $recaps = vayuma_cf_recycle($conn, $pid, $limit - count($page));
+        } catch (Throwable $recycleError) {
+            // Recap is best-effort: a broken recycle query must shorten the
+            // page, never 500 the whole feed (2026-12-14 feed outage).
+            error_log('VAYUMA cf recycle skipped: ' . $recycleError->getMessage());
+            $recaps = [];
+        }
         foreach ($recaps as $r) {
             $r['is_recap'] = 1;
             $page[] = $r;
@@ -800,7 +807,7 @@ function vayuma_cf_range_sql(string $range): string
 function vayuma_cf_recycle(mysqli $conn, int $pid, int $limit): array
 {
     $p = (int)$pid;
-    $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($p) . "
+    $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($conn, $p) . "
         JOIN community_post_views rv ON rv.profile_id = {$p} AND rv.post_id = p.id
         WHERE p.status = 'published' AND p.quality_score >= 0.6
           AND rv.viewed_at < NOW() - INTERVAL 30 DAY

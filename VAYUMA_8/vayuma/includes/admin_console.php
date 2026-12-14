@@ -128,6 +128,11 @@ function vayuma_ac_import_posts(mysqli $conn, int $batch = 2500, int $budgetSeco
 {
     $started = microtime(true);
     $inserted = 0; $error = ''; $done = false;
+    // Empty database after a schema rebuild => start the corpus from the top
+    // (the wave pointer would otherwise report "complete" over zero rows).
+    if ((int)(vayuma_ac_community_stats($conn)['total'] ?? 0) === 0) {
+        @unlink(dirname(__DIR__, 2) . '/storage/.seed_pointer.json');
+    }
     do {
         $result = vayuma_setup_seed_batch($conn, max(200, min(4000, $batch)));
         $inserted += (int)($result['inserted'] ?? 0);

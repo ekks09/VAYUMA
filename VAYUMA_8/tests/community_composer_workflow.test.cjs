@@ -77,7 +77,9 @@ test('create_post: short text or photo accepted, EXIF corners fixed, color plate
   }
   assert.ok(api.includes('image_color') && api.includes('imagecolorat'),
     'dominant color computed for the loading plate');
-  assert.ok(api.includes("'issssssssiissdiss'"), 'image_color bound in INSERT');
+  // Pin override 2026-12-14: the old literal pinned the BUGGY type string
+  // (risk_tier as double, quality as int) that corrupted every composer post.
+  assert.ok(api.includes("bind_param('" + 'issssssssiisssdis' + "'"), 'risk_tier string + quality double in INSERT bind');
   assert.ok(api.includes('vayuma_cm_rate_or_fail($conn, $pid, \'create_post\', 8, 3600)'), '8 posts/hour');
   assert.ok(api.includes('vayuma_cm_rate_or_fail($conn, $pid, \'create_post_day\', 30, 86400)'), '30 posts/day');
 });

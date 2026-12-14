@@ -173,7 +173,7 @@ if (!$stmt) {
 $type = 'farmer_live';
 $b = random_int(0, 63);
 $qs = 0.6;
-$stmt->bind_param('issssssssiissdiss', $pid, $type, $circle, $flair, $county, $title, $body, $searchText,
+$stmt->bind_param('issssssssiisssdis', $pid, $type, $circle, $flair, $county, $title, $body, $searchText,
     $imageUrl, $imageW, $imageH, $imageColor, $contentHash, $risk, $qs, $b, $status);
 if (!$stmt->execute()) {
     $stmt->close();
