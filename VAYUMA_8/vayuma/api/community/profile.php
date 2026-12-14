@@ -35,7 +35,7 @@ if ($tab === 'comments') {
     $res = $conn->query('SELECT p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
         0 AS my_vote, 0 AS i_saved, 0 AS i_follow
       FROM community_posts p JOIN community_profiles a ON a.id = p.author_id
-      WHERE p.author_id = ' . $targetPid . " AND p.status = 'published' ORDER BY p.id DESC LIMIT 20");
+      WHERE p.author_id = ' . $targetPid . " AND (p.status = 'published' OR (p.status = 'pending_review' AND p.author_id = " . $viewerPid . ")) ORDER BY p.id DESC LIMIT 20");
     [$names, $accents] = vayuma_cm_circle_maps($conn);
     while ($res && ($r = $res->fetch_assoc())) { $items[] = vayuma_cm_post_object($r, $names, $accents); }
 }

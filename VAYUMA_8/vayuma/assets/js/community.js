@@ -373,7 +373,10 @@ function buildVote(post, rerender) {
 /* Screen Deck nonce (2026-12-12 shuffle algorithms): separates two open
  * screens of the same surface so their feeds never show the same slice at the
  * same time; the server keeps it in the cursor for the whole scroll session. */
-const screenNonce = Math.random().toString(36).slice(2, 8);
+// 2026-12-15: the nonce follows the boot screen (boot.screenNonce) so page 2+
+// keeps walking the same deck the server painted on page 1; a fresh random is
+// only the fallback (e.g. feed rendered without the boot payload).
+const screenNonce = (boot && boot.screenNonce) || Math.random().toString(36).slice(2, 8);
 /* Feed freshness (2026-12-13 user: "feed refresh for new feed updates"):
  * the feed refreshes on tab refocus, on a light interval, and by pull-to-
  * refresh — but never mid-scroll and never while a load is running. */

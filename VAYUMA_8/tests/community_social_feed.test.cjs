@@ -24,6 +24,43 @@ test('feed engine: multiple feed-managing algorithms (spec §7)', () => {
   assert.ok(feed.includes('quality_score >= 0.85'), 'discovery slot');
 });
 
+test('T66 feed behaviour fixes (2026-12-15 user): rotation, own-post visibility, no duplicated caption', () => {
+  const core = read('vayuma/lib/community/core.php');
+  // mark_seen sendBeacon carries its CSRF token in the JSON body — without
+  // this the view memory never recorded and A3 zero-repeat replayed the
+  // identical feed every login.
+  assert.ok(core.includes("$jtok['csrf']"), 'csrf accepted from JSON body');
+
+  const feed = read('vayuma/lib/community/Feed.php');
+  // The zero-repeat memory must never hide a viewer's OWN posts.
+  assert.ok(feed.includes("p.author_id = {$p} OR NOT EXISTS (SELECT 1 FROM community_post_views"),
+    'own posts exempt from the unseen filter');
+  // Your fresh post leads the F seats and stays visible while pending review.
+  assert.ok(feed.includes("CASE WHEN p.author_id ="), 'own fresh posts first');
+  assert.ok(feed.includes("p.status = 'pending_review' AND p.author_id ="), 'own pending posts visible to author');
+
+  const create = read('vayuma/api/community/create_post.php');
+  // The composer sends first sentence as title + full caption as body — the
+  // title prefix must be stripped from the body so a card never shows the
+  // same words twice.
+  assert.ok(create.includes('$bodyNorm'), 'normalized caption compared');
+  assert.ok(create.includes('mb_strpos($bodyNorm, $titleNorm) === 0'), 'title prefix of body detected');
+  assert.ok(create.includes('mb_substr($bodyNorm, mb_strlen($titleNorm))'), 'prefix stripped from body');
+
+  const page = read('vayuma/community.php');
+  // Boot page runs the shuffle with a per-login screen nonce and hands it to
+  // the client so page 2+ stays on the same deck.
+  assert.ok(page.includes("$bootScreen = bin2hex(random_bytes(4))"), 'per-login boot screen');
+  assert.ok(page.includes("'best', $bootScreen)"), 'boot feed shuffled with the screen');
+  assert.ok(page.includes("'screenNonce' => $bootScreen"), 'screen nonce in boot payload');
+
+  const js = read('vayuma/assets/js/community.js');
+  assert.ok(js.includes('boot.screenNonce'), 'client follows the boot screen nonce');
+
+  const prof = read('vayuma/api/community/profile.php');
+  assert.ok(prof.includes('AND p.author_id = " . $viewerPid'), 'own pending posts visible on own profile');
+});
+
 test('feed engine: display_time never fabricates ages (spec §0.6)', () => {
   const core = read('vayuma/lib/community/core.php');
   assert.ok(core.includes("return 'Field Guide'"), 'seeded guides show Field Guide');
