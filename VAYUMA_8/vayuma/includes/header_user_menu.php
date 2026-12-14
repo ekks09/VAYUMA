@@ -52,7 +52,8 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
 </a>
 <?php endif; ?>
 <?php if ($vyShowStaffTopbar): ?><a class="vy-staff-entry" href="onboarding.php">Staff Access</a><?php endif; ?>
-<?php if (!empty($vyIsAdmin)): ?><a class="vy-staff-entry" href="admin_dashboard.php">Admin</a><?php endif; ?>
+<?php /* 2026-12-14 user order + PR #81 rejection: NO admin entries in shared
+   headers — admin tools live inside the Staff Access portal only. */ ?>
 <?php require __DIR__ . '/notification_bell.php'; ?>
 <details class="vy-user-menu<?= $vyProfilePill ? ' vy-user-menu--pill' : '' ?>">
   <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">
@@ -76,7 +77,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     <a class="vy-user-menu__link" href="role.php">Change account category</a>
     <a class="vy-user-menu__link" href="onboarding.php">Staff Access</a>
     <?php if (!empty($vyIsStaffUnlocked)): ?><a class="vy-user-menu__link" href="staff_accounts.php">Staff accounts</a><?php endif; ?>
-    <?php if (!empty($vyIsAdmin)): ?><a class="vy-user-menu__link" href="admin_dashboard.php">Admin dashboard</a><?php endif; ?>
+    <?php /* Admin dashboard link removed (2026-12-14): portal-only. */ ?>
     <a class="vy-user-menu__link" href="auth/logout.php">Sign out</a>
   </div>
 </details>

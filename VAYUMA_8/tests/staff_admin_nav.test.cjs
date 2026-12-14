@@ -53,29 +53,35 @@ test('dock icons referenced by the helper exist in icons.svg', () => {
   }
 });
 
-test('mobile dock merges staff/admin groups for every role', () => {
+test('shared navigation carries NO staff/admin destinations (2026-12-14 user order)', () => {
+  // Pin rewrite 2026-12-14 (user: "Admin options have been added to the
+  // sidebar ... also staff access on the sidebar ... i want those options
+  // hidden behind Staff Access portal only"; PR #81 standing rejection of
+  // admin entries in shared headers): the dock/sidebar/menus must never
+  // render portal destinations — only the Staff Access portal itself does.
   const nav = read('includes/workspace_nav.php');
-  assert.ok(nav.includes("require_once __DIR__ . '/staff_admin_nav.php'"), 'helper required');
-  assert.ok(nav.includes('vayuma_staff_admin_groups()'), 'groups computed');
-  assert.ok(nav.includes('] + $saGroups,'), 'farmer grouped sheet gets portal group');
-  assert.strictEqual(nav.match(/\+ \$saFlat/g)?.length, 3, 'buyer/extension/default overflow gets flat portal links');
+  assert.ok(!nav.includes('vayuma_staff_admin_groups()'), 'dock merges no portal groups');
+  assert.ok(!nav.includes('$saGroups,'), 'farmer sheet carries no portal group');
+  assert.strictEqual(nav.match(/\+ \$saFlat/g)?.length ?? 0, 0, 'overflows carry no portal links');
+  // Portal-internal helper stays for admin_crumb.php.
+  const crumb = read('includes/admin_crumb.php');
+  assert.ok(crumb.includes('vayuma_staff_admin_links()'), 'portal crumb keeps its links');
 });
 
-test('desktop sidebars render the portal group', () => {
+test('desktop sidebars render NO portal group (2026-12-14 user order)', () => {
   const side = read('includes/dashboard_sidebar.php');
-  assert.ok(side.includes('staff_admin_nav.php'), 'dashboard_sidebar loads helper');
-  assert.ok(side.includes('vayuma_staff_admin_groups()'), 'dashboard_sidebar renders groups');
-  assert.ok(side.includes('va-sidebar--group'), 'grouped markup matches shell');
+  assert.ok(!side.includes('vayuma_staff_admin_groups()'), 'dashboard_sidebar carries no portal group');
   const generic = read('includes/dashboard_generic_sidebar.php');
-  assert.ok(generic.includes('vayuma_staff_admin_links()'), 'generic sidebar renders flat links');
+  assert.ok(!generic.includes('vayuma_staff_admin_links()'), 'generic sidebar carries no portal links');
 });
 
-test('account menu carries Admin pill + gated popover portal links', () => {
+test('account menu keeps only the Staff Access door (2026-12-14 user order)', () => {
+  // Pin rewrite: the topbar Admin pill (PR #81 rejection) and the popover
+  // admin link are gone; the Staff Access portal entry is preserved.
   const menu = read('includes/header_user_menu.php');
-  assert.ok(menu.includes('$vyIsAdmin'), 'admin state computed');
-  assert.ok(menu.includes('href="admin_dashboard.php">Admin</a>'), 'topbar Admin pill');
-  assert.ok(menu.includes('href="staff_accounts.php">Staff accounts</a>'), 'popover staff accounts');
-  assert.ok(menu.includes('href="admin_dashboard.php">Admin dashboard</a>'), 'popover admin dashboard');
+  assert.ok(!menu.includes('href="admin_dashboard.php">Admin</a>'), 'no topbar Admin pill');
+  assert.ok(!menu.includes('admin_dashboard.php'), 'no admin links in the shared menu');
+  assert.ok(menu.includes('href="staff_accounts.php">Staff accounts</a>'), 'popover staff accounts (portal)');
   assert.ok(menu.includes('href="onboarding.php">Staff Access</a>'), 'existing staff entry preserved');
 });
 

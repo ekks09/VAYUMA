@@ -95,9 +95,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $flash($tr('Feed check complete.', 'Ukaguzi wa mtiririko umekamilika.'), $self);
                 }
             } catch (Throwable $acActionError) {
-                error_log('VAYUMA admin console action unavailable.');
+                // 2026-12-14 (user: "most of those actions never even work"):
+                // the catch-all hid every real failure behind a generic 503.
+                error_log('VAYUMA admin console action failed: ' . $acActionError->getMessage());
                 http_response_code(503);
-                $error = $tr('That action is temporarily unavailable.', 'Kitendo hicho hakipatikani kwa sasa.');
+                $error = $tr('That action failed', 'Kitendo hicho kimeshindwa') . ': ' . $acActionError->getMessage();
             }
         }
     } elseif ($action === 'admin_lock') {
@@ -120,8 +122,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     try { vayuma_account_audit($conn, $staffId, $staffId, 'admin_unlock', 'Admin tools unlocked'); } catch (Throwable $ignored) {}
                     $flash($tr('Admin tools unlocked for 30 minutes of activity.', 'Zana za msimamizi zimefunguliwa kwa dakika 30 za shughuli.'), $self);
                 }
-                if ($result === 'limited') { http_response_code(429); $error = $tr('Too many attempts. Try again after 15 minutes.', 'Majaribio mengi. Jaribu tena baada ya dakika 15.'); }
-                else { http_response_code(403); $error = $tr('Admin passphrase not accepted.', 'Nenosiri la msimamizi halikukubaliwa.'); }
+                elseif ($result === 'limited') { http_response_code(429); $error = $tr('Too many attempts. Try again after 15 minutes.', 'Majaribio mengi. Jaribu tena baada ya dakika 15.'); }
+                elseif ($result !== 'ok') { http_response_code(403); $error = $tr('Admin passphrase not accepted.', 'Nenosiri la msimamizi halikukubaliwa.'); }
             } catch (Throwable $e) {
                 unset($pass);
                 error_log('VAYUMA staff admin unlock unavailable.');
@@ -467,9 +469,13 @@ $badges = static function (array $row) use ($tr, $h): string {
 
   <h3 style="margin-top:14px"><?= $h($tr('Community control', 'Udhibiti wa jamii')) ?></h3>
   <p style="margin:4px 0"><?= (int)$acCommunity['total'] ?> <?= $h($tr('posts in the database', 'machapisho kwenye hifadhidata')) ?> — <?= (int)$acCommunity['published'] ?> <?= $h($tr('published', 'yaliyochapishwa')) ?>, <?= (int)$acCommunity['pending'] ?> <?= $h($tr('pending', 'yanayosubiri')) ?>, <?= (int)$acCommunity['circles'] ?> <?= $h($tr('circles', 'vikundi')) ?>.</p>
-  <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
-    <form method="post" id="acImportForm"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_community_import"><button type="submit" class="vy-acc-btn" id="acImportBtn"><?= $h($tr('Import community corpus (52,817 posts)', 'Ingiza corpus ya jamii (machapisho 52,817)')) ?></button><p id="acImportStatus" role="status" aria-live="polite" style="margin:6px 0 0;font-size:12px;opacity:.85"></p></form>
-    <script>
+  <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
+    <form method="post" id="acImportForm" style="flex:1 1 260px;min-width:0"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_community_import"><button type="submit" class="vy-acc-btn" id="acImportBtn"><?= $h($tr('Import community corpus (52,817 posts)', 'Ingiza corpus ya jamii (machapisho 52,817)')) ?></button><p id="acImportStatus" role="status" aria-live="polite" style="margin:6px 0 0;font-size:12px;opacity:.85"></p></form>
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="community.php"><?= $h($tr('Open Community', 'Fungua Jamii')) ?></a>
+    <a class="vy-acc-btn vy-acc-btn--ghost" href="community_inbox.php"><?= $h($tr('Community inbox', 'Kisanduku cha jamii')) ?></a>
+    <form method="post" style="flex:0 0 auto"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_feed_probe"><button type="submit" class="vy-acc-btn"><?= $h($tr('Check the feed', 'Angalia mtiririko')) ?></button></form>
+  </div>
+  <script>
     (function () {
       var f = document.getElementById('acImportForm');
       if (!f || !window.fetch) return;
@@ -497,16 +503,15 @@ $badges = static function (array $row) use ($tr, $h): string {
         step();
       });
     })();
-    </script>
-    <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_feed_probe"><button type="submit" class="vy-acc-btn"><?= $h($tr('Check the feed', 'Angalia mtiririko')) ?></button></form>
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="community.php"><?= $h($tr('Open Community', 'Fungua Jamii')) ?></a>
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="community_inbox.php"><?= $h($tr('Community inbox', 'Kisanduku cha jamii')) ?></a>
-  </div>
+  </script>
   <?php if (is_array($acProbe)): ?>
   <p style="margin:8px 0;padding:8px 10px;border:1px solid <?= $acProbe['rows'] > 0 ? '#B7E4C7' : '#F5C2C2' ?>;border-radius:10px;font-size:13px">
     <strong><?= $h($tr('Feed check', 'Ukaguzi wa mtiririko')) ?></strong> (<?= $acE($acProbe['at']) ?>):
     <?= $acProbe['rows'] > 0 ? $h($tr('OK — the feed returned', 'Sawa — mtiririko umerudisha')) . ' ' . (int)$acProbe['rows'] . ' ' . $h($tr('posts.', 'machapisho.')) : $h($tr('the feed returned no posts.', 'mtiririko haurudishi machapisho.')) ?>
     <?php if (($acProbe['error'] ?? '') !== ''): ?><br><?= $acE($acProbe['error']) ?><?php endif; ?>
+    <?php if (!empty($acProbe['facts'])): ?>
+      <br><small style="opacity:.85"><?php foreach ($acProbe['facts'] as $acFk => $acFv): ?><?= $acE($acFk) ?>: <strong><?= (int)$acFv ?></strong> &nbsp;<?php endforeach; ?></small>
+    <?php endif; ?>
   </p>
   <?php endif; ?>
   <?php if ($acPending): ?>

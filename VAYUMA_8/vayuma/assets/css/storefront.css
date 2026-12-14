@@ -671,6 +671,13 @@
 .vayuma-store .mkt-cat-tile__badge { width: 48px; height: 48px; background: #13221C; border: 0; }
 .vayuma-store .mkt-cat-tile__badge img { width: 30px; height: 30px; object-fit: contain; border-radius: 8px; }
 .vayuma-store { padding-bottom: 92px; }
+/* Field guides (2026-12-14): curated real-photo notes inside the market. */
+.mkt-guides { margin: 4px 0 8px; }
+.mkt-guides__title { margin: 8px 12px 6px; font-size: 14px; color: #E8F3EE; }
+.mkt-guides__row { display: flex; gap: 8px; overflow-x: auto; padding: 0 12px 6px; }
+.mkt-guide { flex: 0 0 132px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: #D1D5DB; font-size: 11px; }
+.mkt-guide img { width: 132px; height: 88px; object-fit: cover; border-radius: 12px; border: 1px solid #24352C; }
+.mkt-guide span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The floating AI shield must never cover category labels or prices in the
    store (2026-12-13 UI audit) — it stays on dashboard screens only. */
 body:has(.vayuma-store) .vayuma-ai-fab { display: none; }

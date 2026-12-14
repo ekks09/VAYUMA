@@ -358,6 +358,13 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         }
         $weights[$slug] = isset($snap['joined'][$slug]) ? 4 : 1;
     }
+    // 2026-12-14 (user: "the feed returned no posts" over an existing corpus):
+    // with no circles seeded the P allocation used to vanish and the whole
+    // feed went dark. One unfiltered seat keeps guides flowing; the circle
+    // predicate treats '' as match-all.
+    if (!$weights) {
+        $weights = ['' => 1];
+    }
     $alloc = vayuma_cf_allocate($pQuota, $weights);
     $countySeats = ($snap['county'] !== '' && $pQuota >= 4) ? 2 : 0;
 
