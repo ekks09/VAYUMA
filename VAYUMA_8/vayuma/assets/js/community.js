@@ -15,8 +15,8 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
@@ -280,7 +280,18 @@ function buildCard(post) {
       img.loading = $$('.cm-card img').length === 0 ? 'eager' : 'lazy';
       if (img.loading === 'eager') img.fetchPriority = 'high';
       img.decoding = 'async';
-      img.onerror = () => { frame.replaceWith(imgLoadError(card)); };
+      img.onerror = () => {
+        // 2026-12-15 user ("says image not available"): some deployments
+        // never serve the static uploads/ folder — retry through the PHP
+        // fallback once before giving up on the photo.
+        const u = String(post.image.url || '');
+        if (u.indexOf('uploads/') === 0 && !img.dataset.proxyTried) {
+          img.dataset.proxyTried = '1';
+          img.src = 'community_image.php?f=' + encodeURIComponent(u);
+          return;
+        }
+        frame.replaceWith(imgLoadError(card));
+      };
       img.onclick = (e) => { e.stopPropagation(); openLightbox(post); };
       frame.appendChild(img);
       if (post.image.credit) {
@@ -321,7 +332,7 @@ function buildCard(post) {
 
 function imgLoadError(card) {
   const d = el('div', 'cm-datasaver');
-  d.innerHTML = ic('image', 24) + '<span>Photo failed to load</span>';
+  d.innerHTML = ic('image', 24) + '<span>' + t('photo_failed') + '</span>';
   return d;
 }
 
@@ -487,6 +498,14 @@ async function renderFeed(append = false, silent = false) {
   const firstSig = posts.map((p) => String(p.id) + ':' + String(p.display_time || '')).join('|');
   if (silent) {
     // Silent repaint: keep the current cards unless the first page changed.
+    // 2026-12-15 user ("recycles the first 2 posts ... refresh floating button
+    // for new posts"): while the reader is deep in the scroll, never repaint —
+    // surface the floating New posts control instead.
+    if (firstSig && firstSig !== lastFirstPageSig && (window.scrollY || 0) > 400) {
+      showNewPostsPill();
+      state.loading = false;
+      return;
+    }
     if (firstSig && firstSig !== lastFirstPageSig) {
       lastFirstPageSig = firstSig;
       mount.textContent = '';
@@ -534,7 +553,19 @@ async function renderFeed(append = false, silent = false) {
     observeCard(post.id, node);
   }
   state.cursor = j.data && j.data.next_cursor;
+  if (painted > 0) state.emptyStreak = 0;
   if (!posts.length || painted === 0) {
+    // 2026-12-15 user ("only 13 posts then it stops"): a page can return only
+    // already-rendered rows (dedupe/rotation) while the cursor still advances
+    // — keep walking instead of ending the feed. Only real exhaustion (no
+    // cursor) or six empty pages in a row ends the scroll.
+    const nextCursor = j.data && j.data.next_cursor;
+    state.emptyStreak = (state.emptyStreak || 0) + 1;
+    if (nextCursor && state.emptyStreak <= 6) {
+      state.loading = false;
+      renderFeed(true);
+      return;
+    }
     state.ended = true;
     // "You're all caught up" only after real posts were shown (2026-12-14).
     if (state.rendered.size > 0) renderEndModule();
@@ -549,8 +580,8 @@ function renderEndModule() {
   if (note.dataset.built === '1') return;
   note.dataset.built = '1';
   note.textContent = '';
-  note.appendChild(el('div', 'cm-endfeed__title', "You're all caught up"));
-  note.appendChild(el('div', 'cm-endfeed__sub', 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.'));
+  note.appendChild(el('div', 'cm-endfeed__title', t('all_caught')));
+  note.appendChild(el('div', 'cm-endfeed__sub', t('keep_exploring')));
   const wrap = el('div', 'cm-endfeed__chips');
   for (const c of (boot.circles || []).slice(0, 8)) {
     const b = el('button', 'cm-pill', c.name);
@@ -559,7 +590,7 @@ function renderEndModule() {
   }
   note.appendChild(wrap);
   const row = el('div', 'cm-endfeed__row');
-  const top = el('button', 'cm-ghost', 'Top this week');
+  const top = el('button', 'cm-ghost', t('top_week'));
   top.onclick = () => { note.hidden = true; note.dataset.built = ''; state.sort = 'top'; state.range = 'week'; switchTab('foryou'); };
   row.appendChild(top);
   note.appendChild(row);
@@ -601,6 +632,34 @@ $('#cm-feed').addEventListener('touchmove', (e) => {
     renderFeed(false);
   }
 }, { passive: true });
+
+/* --------------------------------------------- floating New posts §5.3b */
+// 2026-12-15 user: a floating refresh control for new posts — it appears when
+// the background poll finds fresh content while the reader is scrolled down;
+// tapping it jumps to the top and repaints the fresh first page.
+const newPostsPill = el('button', 'cm-newposts');
+newPostsPill.hidden = true;
+newPostsPill.setAttribute('aria-live', 'polite');
+document.body.appendChild(newPostsPill);
+(function newPostsStyles() {
+  const st = document.createElement('style');
+  st.textContent = '.cm-newposts{position:fixed;left:50%;transform:translateX(-50%);'
+    + 'bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;padding:10px 18px;'
+    + 'border-radius:999px;background:#10B981;color:#04120C;font:700 13px/1 var(--font-sans,sans-serif);'
+    + 'border:0;box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer}'
+    + '.cm-newposts[hidden]{display:none}';
+  document.head.appendChild(st);
+})();
+function showNewPostsPill() {
+  newPostsPill.textContent = t('show_new');
+  newPostsPill.hidden = false;
+}
+newPostsPill.onclick = () => {
+  newPostsPill.hidden = true;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  renderFeed(false, true);
+  toast(t('feed_updated'));
+};
 
 /* ------------------------------------------------- stationary header §4.1 */
 // 2026-12-15 user ("make it stationary so people can post easily"): the

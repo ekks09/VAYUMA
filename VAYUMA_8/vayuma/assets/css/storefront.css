@@ -508,6 +508,13 @@
    or truncate their labels. */
 .vayuma-store .mkt-bar__row { display: flex; align-items: center; gap: 8px; overflow-x: auto; }
 .vayuma-store .mkt-bar__row > * { flex-shrink: 0; white-space: nowrap; }
+/* 2026-12-15 user polish: the county/sort dropdowns share one 2-col grid row
+   (width 100%, border-box) so the right border and chevron of the second
+   select stay fully inside the viewport at 360px. */
+.vayuma-store .mkt-bar__selects {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; box-sizing: border-box;
+}
+.vayuma-store .mkt-bar__selects select { width: 100%; min-width: 0; }
 .vayuma-store .mkt-bar__loc,
 .vayuma-store .mkt-bar__sort {
   height: 36px; border-radius: 12px; border: 1px solid #24352C; background: #16211C; color: #E8F3EE;
@@ -536,8 +543,10 @@
 .vayuma-store .mkt-promo__copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .vayuma-store .mkt-promo__copy strong { color: #FFFFFF; font-size: 15px; }
 .vayuma-store .mkt-promo__copy span { color: #D1FAE5; font-size: 12px; }
+/* 2026-12-15 user polish: the hero pill is the dark #06281E button — its
+   label must be crisp white (was low-contrast green on dark in sunlight). */
 .vayuma-store .mkt-promo__cta {
-  flex: 0 0 auto; background: #FFFFFF; color: #065F46; font-weight: 700; font-size: 13px;
+  flex: 0 0 auto; background: #06281E; color: #FFFFFF !important; font-weight: 600; font-size: 13px;
   padding: 9px 14px; border-radius: 9999px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
 }
 .vayuma-store .mkt-cats {
@@ -600,13 +609,16 @@
    .vayuma-store. .vayuma-store--light resets the dark canvas when the store
    components sit on light surfaces (product detail page). */
 .vayuma-store--light { background: transparent; color: inherit; min-height: 0; padding-bottom: 0; }
+/* 2026-12-15 user polish: the cart badge used to sit half outside the
+   button and read as a scalloped double-pill — clean 40x40 rounded square
+   with a soft emerald tint, badge tucked inside. */
 .vayuma-store .mkt-store-head__cart {
-  position: relative; flex: 0 0 36px; width: 36px; height: 36px; display: inline-flex;
-  align-items: center; justify-content: center; background: #16211C; color: #E8F3EE;
-  border: 1px solid #24352C; border-radius: 12px; text-decoration: none;
+  position: relative; flex: 0 0 40px; width: 40px; height: 40px; display: inline-flex;
+  align-items: center; justify-content: center; background: rgba(16, 185, 129, 0.15); color: #6EE7B7;
+  border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 12px; text-decoration: none;
 }
 .vayuma-store .mkt-cart-badge {
-  position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px;
+  position: absolute; top: 1px; right: 1px; min-width: 15px; height: 15px; padding: 0 4px;
   background: #10B981; color: #04120C; font: 700 10px/17px var(--font-sans);
   border-radius: 9999px; text-align: center;
 }
@@ -661,7 +673,9 @@
 /* 2026-12-13 mobile UI audit (user order): single 52px header, non-overlapping
    search glyph, two-row filter layout, legible tabs, auto-height banner, clean
    48px category squircles, safe bottom padding, no floating widget overlap. */
-.vayuma-store .mkt-store-head { height: 52px; padding: 8px 12px; box-sizing: border-box; }
+/* 2026-12-15 user polish: 40px cart button — 6px vertical padding keeps the
+   pinned 52px header height intact. */
+.vayuma-store .mkt-store-head { height: 52px; padding: 6px 12px; box-sizing: border-box; }
 .vayuma-store .mkt-store-head__form { position: relative; }
 .vayuma-store .mkt-store-head__search { padding-right: 42px; }
 .vayuma-store .mkt-store-head__go { right: 3px; top: 2px; }

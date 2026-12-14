@@ -30,10 +30,15 @@ test('sticky search header: back, rounded search, + Sell pill', () => {
   const market = read('market_connect.php');
   assert.ok(market.includes('mkt-store-head'), 'header container');
   assert.ok(market.includes('id="mktStoreBack"'), 'back arrow');
-  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): short placeholder that never truncates.
-  assert.ok(market.includes('Search produce...'), 'spec placeholder');
+  // Pin override 2026-12-15 user (market polish + community feed reality pass): the placeholder syncs to the language toggle
+  // and is short enough to never truncate ("Search crops..." / "Tafuta mazao...").
+  assert.ok(market.includes("t('mkt_search_crops')"), 'spec placeholder via t()');
+  assert.ok(read('includes/language.php').includes('Search crops...'), 'EN placeholder in language.php');
+  assert.ok(read('includes/language.php').includes('Tafuta mazao...'), 'SW placeholder in language.php');
   assert.ok(market.includes('mkt-store-head__sell'), 'Sell pill');
-  assert.ok(market.includes('>+ Sell<'), 'spec Sell label');
+  // Pin override 2026-12-15 user (market polish + community feed reality pass): + Sell syncs to the language toggle (+ Uza in SW).
+  assert.ok(market.includes("t('mkt_sell')"), 'spec Sell label via t()');
+  assert.ok(read('includes/language.php').includes("'+ Sell'"), 'EN Sell in language.php');
   assert.ok(market.includes('add_produce.php'), 'Sell points at the listing flow');
   const css = read('assets/css/storefront.css');
   assert.ok(/\.vayuma-store \.mkt-store-head \{[^}]*top: 0/s.test(css), 'sticky at top');
@@ -86,6 +91,10 @@ test('promo banner + sticky filter strip', () => {
   // keep full labels (flex-shrink: 0 + nowrap) and the row scrolls instead.
   assert.ok(/\.vayuma-store \.mkt-bar__row > \* \{ flex-shrink: 0; white-space: nowrap; \}/.test(css), 'no truncation in the chip rail');
   assert.ok(/\.vayuma-store \.mkt-bar__row \{[^}]*overflow-x: auto/s.test(css), 'rail scrolls when crowded');
+  // Pin addition 2026-12-15 user (market polish + community feed reality pass): the two dropdowns sit in a fixed 2-col grid so
+  // the right border and chevron never clip at the viewport edge.
+  assert.ok(/\.vayuma-store \.mkt-bar__selects \{[^}]*grid-template-columns: 1fr 1fr/s.test(css), 'selects in a 2-col grid');
+  assert.ok(market.includes('mkt-bar__selects'), 'select grid present in markup');
 });
 
 test('2-col product cards: county badge, bold KES price, full-width Order / WhatsApp', () => {

@@ -157,7 +157,27 @@ if ($hasImage) {
             $imageUrl = 'uploads/' . $rel;
             $imageW = $nw; $imageH = $nh;
         }
+    } elseif ($info) {
+        // GD cannot decode this format here (e.g. WEBP builds without the
+        // codec): keep the ORIGINAL bytes so the photo is never silently
+        // lost — browsers render the original just fine.
+        $cmMime = (string)($info['mime'] ?? '');
+        $cmExt = ['image/webp' => 'webp', 'image/jpeg' => 'jpg', 'image/png' => 'png'][$cmMime] ?? 'jpg';
+        $cmRaw = (string)@file_get_contents($_FILES['image']['tmp_name']);
+        $dir = 'u/' . gmdate('Y/m');
+        $abs = __DIR__ . '/../../uploads/' . $dir;
+        if (!is_dir($abs)) { @mkdir($abs, 0775, true); }
+        $rel = $dir . '/' . sha1($cmRaw) . '.' . $cmExt;
+        if ($cmRaw !== '' && @file_put_contents(__DIR__ . '/../../uploads/' . $rel, $cmRaw) !== false) {
+            $imageUrl = 'uploads/' . $rel;
+            $imageW = (int)$info[0]; $imageH = (int)$info[1];
+        }
     }
+}
+// 2026-12-15 user: a photo that cannot be stored must fail loudly — never
+// publish a ghost post whose image renders "Photo failed to load".
+if ($hasImage && $imageUrl === null) {
+    vayuma_cm_fail('validation', 'Photo could not be stored — please try again, or post without the photo.', 422);
 }
 
 // risk tier: doses/chemicals -> B (published with a label caution box),
