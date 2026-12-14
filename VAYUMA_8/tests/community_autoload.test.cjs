@@ -42,11 +42,14 @@ test('community page heals before rendering and survives a broken circles query'
   assert.ok(/try \{[\s\S]{0,120}community_circles/.test(page), 'circles query guarded');
 });
 
-test('the client shows loading progress instead of a dead error', () => {
+test('the client shows one clean empty state instead of contradictory stacked states', () => {
+  // Pin override 2026-12-14 (user: "contradictory empty states ... misleading
+  // fake counter"): the "0 of 50000+" loading box and the always-on "all
+  // caught up" note are REMOVED — an empty feed shows exactly one card.
   const js = read('assets/js/community.js');
-  assert.ok(js.includes('feed_loading'), 'warm-up copy');
-  assert.ok(js.includes('bootInfo.have < bootInfo.target'), 'progress state renders');
-  assert.ok(js.includes("t('feed_loading')"), 'localized');
+  assert.ok(!js.includes('feed_loading'), 'fake counter copy removed');
+  assert.ok(js.includes("t('empty_feed')"), 'single localized empty card');
+  assert.ok(js.includes('state.rendered.size > 0) renderEndModule()'), 'caught-up note only after real posts');
   const admin = read('admin_setup.php');
   assert.ok(admin.includes('vayuma_setup_seed_batch($conn, 3000)'), 'admin button uses fast bulk batches');
 });

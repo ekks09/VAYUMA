@@ -265,8 +265,8 @@ html body .m-nav {
   left: var(--dock-gap); right: var(--dock-gap);
   bottom: calc(var(--dock-gap) + var(--safe-bottom));
   height: var(--dock-height);
-  display: flex; align-items: stretch; justify-content: space-around; gap: 2px;
-  padding: 6px;
+  display: flex; align-items: stretch; justify-content: space-around; gap: 1px;
+  padding: 4px;
   border-radius: var(--radius-outer);
   background: var(--bg-glass);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -288,14 +288,15 @@ html body .m-nav > .m-sheet > summary {
   -webkit-tap-highlight-color: transparent;
 }
 html body .m-nav > .m-sheet { flex: 1 1 0; min-width: 0; display: flex; }
-html body .m-nav > .m-sheet > summary { width: 100%; padding: 8px 2px; min-height: 0; }
-html body .m-nav > a { padding: 8px 2px; }
+html body .m-nav > .m-sheet > summary { width: 100%; padding: 6px 1px; min-height: 0; }
+html body .m-nav > a { padding: 6px 1px; }
 html body .m-nav > .m-sheet > summary::-webkit-details-marker { display: none; }
 html body .m-nav span { color: inherit; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
-/* Icon-only dock: visible labels hidden at every dock width (<=1024px) so
-   long words (Enterprises/Community) never wrap mid-word at 360px. The
-   spans stay in the DOM; each link/summary carries aria-label + title. */
-html body .m-nav .m-nav__label { display: block; font: 600 11px/14px var(--font, system-ui, sans-serif); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* Visible dock labels at 11px (2026-12-14 user: nav labels truncated as
+   "Overvi.../Comm..." — fix spacing so they never truncate at 360px).
+   Container/slot padding and gaps are tightened below so Overview, Crops and
+   Community fit whole; ellipsis stays only as the last-resort safety net. */
+html body .m-nav .m-nav__label { display: block; font: 600 11px/13px var(--font, system-ui, sans-serif); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 /* Flat centre + (2026-12-11): the third dock button fits the panel
    dimensions — no floating elevation, no overflow. Mirrors mobile-app.css
    so shells that never load that file still render the same +Log FAB). */

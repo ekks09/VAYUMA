@@ -123,6 +123,19 @@ function vayuma_cf_cursor_decode(?string $raw): array
  *  - when NOTHING was fetched from the tracked bucket, it is empty/exhausted —
  *    advance the walk by the deck stride and reset `a`.
  */
+/**
+ * Circle filter: one slug or a comma-separated list (2026-12-14 group pills:
+ * Crops/Livestock filter several circles at once). Returns a safe SQL
+ * predicate for p.circle_slug.
+ */
+function vayuma_cf_circle_pred(mysqli $conn, string $circle): string
+{
+    $slugs = array_values(array_filter(array_map('trim', explode(',', strtolower($circle)))));
+    if (!$slugs) { return '1=1'; }
+    $in = implode("','", array_map(static fn($s) => $conn->real_escape_string($s), array_slice($slugs, 0, 20)));
+    return "p.circle_slug IN ('{$in}')";
+}
+
 function vayuma_cf_cursor_step(?array $prev, int $pid, array $fetchedRowsForSlug, array $selectedIds = []): array
 {
     $b = is_array($prev) ? (int)($prev['b'] ?? 0) : (int)(crc32((string)$pid) % 64);
@@ -303,7 +316,7 @@ function vayuma_cf_fallback_posts(mysqli $conn, int $pid, int $limit, ?string $c
 {
     $where = "WHERE p.status = 'published'";
     if ($circle !== null && $circle !== '') {
-        $where .= " AND p.circle_slug = '" . $conn->real_escape_string($circle) . "'";
+        $where .= ' AND ' . vayuma_cf_circle_pred($conn, $circle);
     }
     $res = $conn->query("SELECT 'P' AS src, " . vayuma_cf_hydrate_cols($conn, $pid) . ' ' . $where . ' ORDER BY p.id DESC LIMIT ' . max(1, (int)$limit));
     [$names, $accents] = vayuma_cm_circle_maps($conn);
@@ -412,11 +425,11 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
             $bucket = ($bucket + (($deck - $bucket % 4) + 4) % 4) % 64;
         }
         $after = is_array($cur) ? (int)$cur['a'] : 0;
-        $esc = str_replace("'", "''", $slug);
+        $pred = vayuma_cf_circle_pred($conn, $slug);
         $branches[] = [
             'src' => 'P',
             'select' => vayuma_cf_hydrate_cols($conn, $pid),
-            'where' => "WHERE p.post_type = 'vc_guide' AND p.circle_slug = '{$esc}' AND p.status = 'published'
+            'where' => "WHERE p.post_type = 'vc_guide' AND {$pred} AND p.status = 'published'
                 AND p.shuffle_bucket = {$bucket} AND p.id > {$after}" . $unseen,
             'order' => 'p.id ASC',
             'limit' => $q + 2,
@@ -424,7 +437,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         $branches[] = [
             'src' => 'P',
             'select' => vayuma_cf_hydrate_cols($conn, $pid),
-            'where' => "WHERE p.post_type = 'vc_guide' AND p.circle_slug = '{$esc}' AND p.status = 'published'
+            'where' => "WHERE p.post_type = 'vc_guide' AND {$pred} AND p.status = 'published'
                 AND p.shuffle_bucket = " . (($bucket + 4) % 64) . ' AND p.id > 0' . $unseen,
             'order' => 'p.id ASC',
             'limit' => $q + 2,
@@ -696,7 +709,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $branches[] = [
             'src' => 'F',
             'select' => vayuma_cf_hydrate_cols($conn, $pid),
-            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
+            'where' => "WHERE {$pred} AND p.status = 'published'
                 AND p.post_type = 'farmer_live'" . ($before > 0 ? " AND p.id < {$before}" : ''),
             'order' => 'p.id DESC',
             'limit' => $limit + 2,
@@ -707,7 +720,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $branches[] = [
             'src' => 'P',
             'select' => vayuma_cf_hydrate_cols($conn, $pid),
-            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'" . $unseen . $since . $deckSql
+            'where' => "WHERE {$pred} AND p.status = 'published'" . $unseen . $since . $deckSql
                 . ($scoreAfter > 0 ? " AND (p.score * 1000000 + p.id) < {$scoreAfter}" : ''),
             'order' => 'p.score DESC, p.quality_score DESC, p.id DESC',
             'limit' => $limit + 2,
@@ -724,7 +737,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $branches[] = [
             'src' => 'F',
             'select' => vayuma_cf_hydrate_cols($conn, $pid),
-            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
+            'where' => "WHERE {$pred} AND p.status = 'published'
                 AND p.post_type = 'farmer_live' AND p.created_at >= NOW() - INTERVAL 72 HOUR" . $unseen,
             'order' => 'p.created_at DESC',
             'limit' => 3,
@@ -732,7 +745,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $branches[] = [
             'src' => 'P',
             'select' => vayuma_cf_hydrate_cols($conn, $pid),
-            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
+            'where' => "WHERE {$pred} AND p.status = 'published'
                 AND p.shuffle_bucket = {$bucket} AND p.id > {$after}" . $unseen,
             'order' => 'p.id ASC',
             'limit' => $limit + 2,
@@ -740,7 +753,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
         $branches[] = [
             'src' => 'P',
             'select' => vayuma_cf_hydrate_cols($conn, $pid),
-            'where' => "WHERE p.circle_slug = '{$esc}' AND p.status = 'published'
+            'where' => "WHERE {$pred} AND p.status = 'published'
                 AND p.shuffle_bucket = " . (($bucket + 4) % 64) . ' AND p.id > 0' . $unseen,
             'order' => 'p.id ASC',
             'limit' => $limit + 2,
@@ -753,7 +766,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
     // new: if fewer than 5 farmer posts exist, append unseen pool (spec §7.4)
     if ($sort === 'new' && count($page) < 5) {
         $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($conn, $pid) . "
-            WHERE p.circle_slug = '{$esc}' AND p.status = 'published' AND p.post_type = 'vc_guide'" . $unseen . $deckSql .
+            WHERE {$pred} AND p.status = 'published' AND p.post_type = 'vc_guide'" . $unseen . $deckSql .
             ' ORDER BY p.id DESC LIMIT ' . (int)($limit - count($page)));
         while ($res && ($r = $res->fetch_assoc())) {
             $page[] = $r;

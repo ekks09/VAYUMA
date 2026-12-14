@@ -131,13 +131,12 @@ try {
   <div class="dck-duo">
   <?php if ($dckAiSuggestion !== null): ?>
     <section class="dck-card dck-ai" aria-live="polite">
-      <div>
-        <div class="dck-ai__head">
+      <div class="dck-ai__head">
         <div class="dck-ai__mark" aria-hidden="true"><?= vayuma_svg_glyph('ai') ?></div>
         <h2 class="dck-card__title"><?= $dckH($dckTr('VAYUMA suggests', 'VAYUMA inapendekeza')) ?></h2>
-        <p class="dck-ai__line"><?= $dckH($dckAiSuggestion['title']) ?></p>
-        <button type="button" class="dck-btn dck-btn--go" data-dck-schedule="<?= $dckH($dckAiSuggestion['next_date']) ?>"><?= $dckH($dckTr('Schedule', 'Panga')) ?></button>
       </div>
+      <p class="dck-ai__line"><?= $dckH($dckAiSuggestion['title']) ?></p>
+      <button type="button" class="dck-btn dck-btn--go" data-dck-schedule="<?= $dckH($dckAiSuggestion['next_date']) ?>"><?= $dckH($dckTr('Schedule', 'Panga')) ?></button>
     </section>
   <?php endif; ?>
 

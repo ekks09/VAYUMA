@@ -160,8 +160,12 @@ test('community pill bar: feed tabs + circle strip (2026-12-12 rebuild)', () => 
   assert.ok(page.includes('class="cm-strip"'), 'circle strip');
   assert.ok(page.includes('id="cmStrip"'), 'strip mount');
   const js = read('assets/js/community.js');
-  assert.ok(js.includes("t('for_you')") && js.includes("t('following')"), 'feed tabs');
-  assert.ok(js.includes("addPill(c.name"), 'circle pills');
+  // Pin override 2026-12-14 (user: "category pills purely as optional filters
+  // (All, Following, Crops, Livestock)"): the 15-circle pill bar of the
+  // 2026-12-12 rebuild is superseded by four group filters + a circles browser.
+  assert.ok(js.includes("t('all')") && js.includes("t('following')"), 'feed filter tabs');
+  assert.ok(js.includes("t('crops')") && js.includes("t('livestock')"), 'optional category filters');
+  assert.ok(!js.includes('addPill(c.name'), 'no wall of circle pills');
   const css = read('assets/css/community.css');
   assert.ok(css.includes('flex-wrap:nowrap'), 'pills never wrap (D1)');
   assert.ok(css.includes('overflow-x:auto'), 'strip scrolls horizontally');
