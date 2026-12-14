@@ -82,7 +82,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $flash($res['message'], $self);
                 } elseif ($action === 'ac_community_import') {
                     $res = vayuma_ac_import_posts($conn, 2500, 20);
-                    $flash('Community import: +' . $res['inserted'] . ' this run (' . $res['seconds'] . 's) — total ' . $res['have'] . ($res['done'] ? ' — corpus complete' : ' — press again to continue') . ($res['error'] !== '' ? ' — ' . $res['error'] : ''), $self);
+                    $flash('Community import: +' . $res['inserted'] . ' posts from ' . $res['scanned'] . ' rows (' . $res['seconds'] . 's) — total ' . $res['have'] . ($res['done'] ? ' — corpus complete' : ' — press again to continue') . ($res['error'] !== '' ? ' — ' . $res['error'] : ''), $self);
                 } else {
                     $_SESSION['ac_probe'] = vayuma_ac_feed_probe($conn);
                     $flash($tr('Feed check complete.', 'Ukaguzi wa mtiririko umekamilika.'), $self);

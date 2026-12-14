@@ -43,8 +43,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // 2026-12-13 (user: "Brevo never sends ... Password reset will work
             // first"): a real send through the exact production path, with the
             // provider response surfaced so failures are debuggable live.
-            $testBody = vayuma_recovery_inline_mail($recCfg, ['to' => [['email' => $mailTo]], 'params' => ['reset_url' => $recCfg['url'] . '/reset_password.php#diagnostic-test']]);
+            // 2026-12-14: production sends TEMPLATE-FIRST then falls back to
+            // inline HTML — test both attempts so the report shows which one
+            // Brevo accepted (a wrong template id or an unverified sender each
+            // fail differently).
+            $testParams = ['reset_url' => $recCfg['url'] . '/reset_password.php#diagnostic-test'];
+            $tplBody = ['to' => [['email' => $mailTo]], 'templateId' => $recCfg['template_id'], 'params' => $testParams];
+            if ($recCfg['sender'] !== '') $tplBody['sender'] = ['name' => $recCfg['sender_name'], 'email' => $recCfg['sender']];
+            [$tplOk, $tplStatus, $tplSnippet] = vayuma_recovery_brevo_post_debug($recCfg, $tplBody);
+            $testBody = vayuma_recovery_inline_mail($recCfg, ['to' => [['email' => $mailTo]], 'params' => $testParams]);
             [$mailOk, $mailStatus, $mailSnippet] = vayuma_recovery_brevo_post_debug($recCfg, $testBody);
+            if ($tplOk) {
+                $mailOk = true;
+                $mailSnippet = 'template ' . (int)$recCfg['template_id'] . ' accepted (HTTP ' . $tplStatus . ') — ' . $tplSnippet;
+            } else {
+                $mailSnippet = 'template attempt HTTP ' . $tplStatus . ' (' . $tplSnippet . ') → inline fallback HTTP ' . $mailStatus . ' (' . $mailSnippet . ')';
+            }
             $actions[] = ['file' => 'email delivery test → ' . $mailTo, 'ok' => $mailOk,
                 'error' => 'Brevo HTTP ' . $mailStatus . ($mailSnippet !== '' ? ' · ' . $mailSnippet : '')];
         }

@@ -173,7 +173,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
                 $conn->query('DELETE FROM password_reset_tokens WHERE expires_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY) LIMIT 200');
                 $conn->query('DELETE FROM otp_codes WHERE expires_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY) LIMIT 200');
             }
-        } catch (Throwable $ignored) { error_log('VAYUMA password recovery request unavailable.'); }
+        } catch (Throwable $recoveryError) { error_log('VAYUMA password recovery request unavailable: ' . $recoveryError->getMessage()); }
         $remaining = 4.0 - (microtime(true) - $started); if ($remaining > 0) usleep((int)($remaining * 1000000));
         header('Location: forgot_password.php'); exit;
     }

@@ -957,8 +957,10 @@ unset($_SESSION['livestock_flash']);
             <p><?= $h(vayuma_fd_tr('fd_empty_body', $fdLang)) ?></p>
           </div>
           <a href="onboarding/step.php" class="va-btn va-btn--primary va-btn--sm"><?= $h(vayuma_fd_tr('fd_empty_cta', $fdLang)) ?></a>
+          <button type="button" class="va-btn va-btn--ghost va-btn--sm" id="fdWelcomeDismiss"><?= $h($fdLang === 'sw' ? 'Ondoa' : 'Dismiss') ?></button>
         </div>
       <?php unset($_SESSION['registration_success']); ?>
+      <script>(function(){var b=document.getElementById('fdWelcomeDismiss');if(!b)return;b.addEventListener('click',function(){var t=b.closest('.vy-toast-banner');if(t)t.remove();});}());</script>
       <?php endif; ?>
 
       <header class="vy-workspace-bar fd-overview-hero">
@@ -1077,7 +1079,7 @@ unset($_SESSION['livestock_flash']);
         </div>
       <?php endif; ?>
 
-      <?php echo render_subscription_banner($conn, $userId, false, ['hide_active_trial' => true]); ?>
+      <?php echo render_subscription_banner($conn, $userId, true, ['hide_active_trial' => true]); ?>
 
       <?php if (!$fdShowSetupBlueprint && !$fdSetupShown && $vayumaActivation && !$vayumaActivation['all_done'] && !$farms): ?>
         <?= vayuma_activation_checklist_render($vayumaActivation['steps']) ?>

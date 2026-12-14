@@ -14,6 +14,11 @@ declare(strict_types=1);
 function vayuma_setup_files(): array
 {
     return [
+        // 2026-12-14 (user: "email for password recovery sends nothing"): the
+        // reset/OTP tables were never in this list, so fresh databases died
+        // silently at the rate-limit step. Self-heal creates them on load.
+        'database/migrations/password_recovery.sql',
+        'database/migrations/2026_12_otp_codes.sql',
         'database/migrations/community/001_core.sql',
         'database/migrations/community/002_seed.sql',
         'database/migrations/2026_12_community_general_circle.sql',
@@ -147,16 +152,30 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
         $res = $conn->query("SELECT id FROM community_profiles WHERE handle_lc = 'vayuma_vc' LIMIT 1");
         if ($res) { $row = $res->fetch_assoc(); $vcId = (int)($row['id'] ?? 0); $res->free(); }
     } catch (Throwable $e) { $vcId = 0; }
-    if ($vcId < 1) return ['inserted' => 0, 'scanned' => 0, 'total' => 0, 'done' => false, 'error' => 'community tables not ready'];
+    if ($vcId < 1) {
+        // Self-heal: the import used to die here with a bare "not ready" when
+        // only the @Vayuma_VC row was missing (2026-12-14: "0 community posts
+        // are uploading ... only Circles and Community profiles"). Create the
+        // official profile exactly like 002_seed.sql, then retry.
+        try {
+            $conn->query("INSERT INTO community_profiles (user_id, handle, handle_lc, display_name, bio, county, is_official, onboarded_at)"
+                . " SELECT NULL,'Vayuma_VC','vayuma_vc','Vayuma Agronomist','Practical Kenyan farming guides adapted from open research by KALRO, ILRI, CIMMYT and icipe.','Nairobi',1,NOW()"
+                . " WHERE NOT EXISTS (SELECT 1 FROM community_profiles WHERE handle_lc='vayuma_vc')");
+            $res = $conn->query("SELECT id FROM community_profiles WHERE handle_lc = 'vayuma_vc' LIMIT 1");
+            if ($res) { $row = $res->fetch_assoc(); $vcId = (int)($row['id'] ?? 0); $res->free(); }
+        } catch (Throwable $e) { /* reported below */ }
+    }
+    if ($vcId < 1) return ['inserted' => 0, 'scanned' => 0, 'total' => 0, 'done' => false, 'error' => 'community tables not ready (create the community schema first)'];
 
     $esc = static function (mysqli $conn, $v): string {
         return $v === null ? 'NULL' : "'" . $conn->real_escape_string((string)$v) . "'";
     };
     $inserted = $scanned = 0;
+    $lastError = ''; $missing = [];
     $waveIndex = min($ptr['wave'], count($waves) - 1);
     while ($waveIndex < count($waves) && $inserted < $batch) {
         $wave = $waves[$waveIndex];
-        if (!is_file($wave['file'])) { $waveIndex++; $ptr['offset'] = 0; continue; }
+        if (!is_file($wave['file'])) { $missing[] = basename($wave['file']); $waveIndex++; $ptr['offset'] = 0; continue; }
         $fh = gzopen($wave['file'], 'rb');
         if (!$fh) { $waveIndex++; $ptr['offset'] = 0; continue; }
         $lineNo = 0;
@@ -176,7 +195,8 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
                 try {
                     if ($conn->query($sql)) { $inserted += max(0, (int)$conn->affected_rows); }
                 } catch (Throwable $e) {
-                    error_log('VAYUMA setup seed chunk failed: ' . $e->getMessage());
+                    $lastError = $e->getMessage();
+                    error_log('VAYUMA setup seed chunk failed: ' . $lastError);
                 }
             }
             foreach (array_chunk($logVals, 60) as $chunk) {
@@ -225,7 +245,12 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
         if ($res) { $row = $res->fetch_assoc(); $total = (int)($row['n'] ?? 0); $res->free(); }
     } catch (Throwable $e) { $total = 0; }
     $done = $waveIndex >= count($waves);
-    return ['inserted' => $inserted, 'scanned' => $scanned, 'total' => $total, 'done' => $done];
+    // Honest reporting (2026-12-14): a zero-row run must say WHY — missing
+    // corpus files or the first SQL failure — instead of a silent "complete".
+    $error = '';
+    if ($lastError !== '') { $error = 'import failed: ' . $lastError; }
+    elseif ($missing && $inserted === 0) { $error = 'corpus file(s) missing on server: ' . implode(', ', $missing); }
+    return ['inserted' => $inserted, 'scanned' => $scanned, 'total' => $total, 'done' => $done, 'error' => $error];
 }
 
 /**
