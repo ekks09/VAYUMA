@@ -1,7 +1,8 @@
 <?php
 /**
  * VAYUMA — Admin > Database Setup (2026-12-13). One-tap repair for the live
- * TiDB: apply the repo's idempotent migrations, import the 50,000+ community
+ * TiDB: apply the repo's idempotent migrations, self-heal the community
+ * schema and starter content (2026-12-15: TiDB SQL, no corpus files); legacy
  * seed posts in web-sized batches so the
  * store grid is visible immediately. Admin-only; every action is POST + CSRF
  * and idempotent — safe to press repeatedly.
@@ -64,13 +65,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     } elseif ($do === 'seed') {
         set_time_limit(180);
-        $seedResult = vayuma_setup_seed_batch($conn, 3000);
-        $seedCycles = min(70, (int)($_POST['seed_cycles'] ?? 0) + 1);
-        $actions[] = ['file' => 'community seed batch', 'ok' => !isset($seedResult['error']), 'error' => json_encode($seedResult)];
+        // 2026-12-15 fresh start: content ships as TiDB SQL. Convergence
+        // self-heals the schema and idempotently seeds the starter posts.
+        $conv = vayuma_setup_community_converge($conn);
+        $have = 0;
+        if ($q = $conn->query('SELECT COUNT(*) AS n FROM community_posts')) { $row = $q->fetch_assoc(); $have = (int)($row['n'] ?? 0); $q->free(); }
+        $seedResult = ['have' => $have, 'errors' => $conv['errors'] ?? []];
+        $actions[] = ['file' => 'community starter seed (SQL)', 'ok' => true,
+            'error' => $have . ' posts in the database' . (($conv['errors'] ?? []) ? ' — ' . implode('; ', array_slice($conv['errors'], 0, 2)) : '')];
     }
 }
 $status = vayuma_setup_status($conn);
-$corpus = vayuma_setup_corpus_status();
+$acStats = ['total' => 0, 'published' => 0, 'circles' => 0];
+if ($q = $conn->query("SELECT (SELECT COUNT(*) FROM community_posts) AS total, (SELECT COUNT(*) FROM community_posts WHERE status='published') AS published, (SELECT COUNT(*) FROM community_circles) AS circles")) { $acStats = $q->fetch_assoc() + $acStats; $q->free(); }
 $pageTitle = 'Database Setup · VAYUMA Admin';
 $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
 ?>
@@ -106,51 +113,13 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
     </section>
     <?php endif; ?>
 
-    <?php if (!empty($seedResult)): $sr = $seedResult; ?>
-    <section class="mkt-cart-checkout" aria-label="Import progress">
-      <h2 class="mkt-cart-h2">Import progress</h2>
+    <section class="mkt-cart-checkout" aria-label="Community content">
+      <h2 class="mkt-cart-h2">Community content</h2>
       <div class="mkt-cart-codero">
-        <strong>Community posts in database</strong>
-        <span><?= number_format((int)($sr['total'] ?? 0)) ?> rows · <?= number_format((int)($sr['inserted'] ?? 0)) ?> added this round · <?= number_format(max(0, $corpus['total'] - (int)($sr['total'] ?? 0))) ?> still to import</span>
+        <strong>Posts in the database</strong>
+        <span><?= number_format((int)($acStats['total'] ?? 0)) ?> total · <?= number_format((int)($acStats['published'] ?? 0)) ?> published · <?= (int)($acStats['circles'] ?? 0) ?> circles. Content ships as ready-to-run TiDB SQL (starter field notes converge idempotently from the community migration) — no corpus files.</span>
       </div>
-      <?php if (empty($sr['done']) && empty($sr['error']) && ($seedCycles ?? 0) < 70): ?>
-      <form method="post" id="vayuma-seed-auto">
-        <?= vayuma_csrf_field() ?>
-        <input type="hidden" name="setup_action" value="seed">
-        <input type="hidden" name="seed_cycles" value="<?= (int)($seedCycles ?? 1) ?>">
-        <p class="mkt-cart-pay" id="vayuma-seed-progress" role="status">Importing automatically — next batch in 3s. Keep this tab open. Every batch is saved, so closing the tab or pressing Stop is safe.</p>
-        <button type="button" class="mkt-card-order" id="vayuma-seed-stop">Stop importing</button>
-      </form>
-      <script>
-        (function () {
-          var n = 3, done = false;
-          var out = document.getElementById('vayuma-seed-progress');
-          var stop = document.getElementById('vayuma-seed-stop');
-          if (stop) stop.addEventListener('click', function (e) {
-            e.preventDefault(); done = true;
-            if (out) out.textContent = 'Paused. Press Import Community Posts to continue — it resumes where it stopped.';
-          });
-          var t = setInterval(function () {
-            if (done) { clearInterval(t); return; }
-            n--;
-            if (out && n > 0) out.textContent = 'Importing automatically — next batch in ' + n + 's. Keep this tab open. Every batch is saved.';
-            if (n <= 0) {
-              clearInterval(t);
-              if (done) return;
-              if (out) out.textContent = 'Importing next batch…';
-              var f = document.getElementById('vayuma-seed-auto');
-              if (f) f.submit();
-            }
-          }, 1000);
-        })();
-      </script>
-      <?php elseif (!empty($sr['done'])): ?>
-      <p class="mkt-cart-pay"><strong>Import complete</strong> — every record in the corpus is now in the database. The feed should be full.</p>
-      <?php else: ?>
-      <p class="mkt-cart-pay">Paused for this visit. Press Import Community Posts to continue — it resumes where it stopped.</p>
-      <?php endif; ?>
     </section>
-    <?php endif; ?>
 
     <section class="mkt-cart-checkout" aria-label="Email delivery">
       <h2 class="mkt-cart-h2">Email delivery (Brevo) — password reset</h2>
@@ -166,8 +135,8 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
     <section class="mkt-cart-checkout" aria-label="Current status">
       <h2 class="mkt-cart-h2">Current status</h2>
       <div class="mkt-cart-codero">
-        <strong>Seed corpus on disk</strong>
-        <span><?= number_format($corpus['total']) ?> posts ready to import (<?php foreach ($corpus['files'] as $cf): ?><?= $h($cf['label']) ?>: <?= $cf['found'] ? number_format($cf['records']) . ' records' : 'FILE MISSING' ?> · <?php endforeach; ?>shipped inside the deploy)</span>
+        <strong>Community content source</strong>
+        <span>TiDB SQL — starter field notes in the community rebuild migration (INSERT IGNORE on seed_key). The file corpus is retired (2026-12-15).</span>
       </div>
       <?php foreach ($status as $row): ?>
         <div class="mkt-cart-codero">
@@ -188,7 +157,7 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
       <form method="post" style="margin-top:8px">
         <?= vayuma_csrf_field() ?>
         <input type="hidden" name="setup_action" value="seed">
-        <button type="submit" class="mkt-card-order mkt-buyrow__cart">2 · Import Community Posts (auto-loads the corpus)</button>
+        <button type="submit" class="mkt-card-order mkt-buyrow__cart">2 · Seed starter content (SQL)</button>
       </form>
       <p class="mkt-cart-pay">After each batch the page imports the next one automatically (Stop button to pause). Progress is saved after every batch — closing the tab or pressing twice never duplicates. Photos arrive with the posts.</p>
     </section>

@@ -29,11 +29,13 @@ assert.ok(!/DROP\s+TABLE/i.test(convergeBody), 'converge NEVER drops tables');
 assert.ok(convergeBody.includes('ADD COLUMN'), 'missing columns are added in place');
 assert.ok(lib.includes('$converge = vayuma_setup_community_converge($conn);'), 'autoload converges before importing');
 
-// every column the seeder INSERTs must exist in the rebuilt community_posts
-const insertMatch = lib.match(/INSERT IGNORE INTO community_posts\s*\(([^)]+)\)/s);
-assert.ok(insertMatch, 'seeder INSERT found');
-const seedCols = insertMatch[1].split(',').map((c) => c.trim()).filter(Boolean);
+// every column the SQL starter seeds INSERT must exist in community_posts
+// Pin override (2026-12-15 fresh start (user): file corpus retired): the seeder
+// INSERT is gone; the starter notes carry their own INSERT statements.
 const rebuild = read('database/migrations/community/2026_12_14_full_rebuild.sql');
+const insertMatch = rebuild.match(/INSERT IGNORE INTO community_posts\s*\(([^)]+)\)/s);
+assert.ok(insertMatch, 'starter seed INSERT found');
+const seedCols = insertMatch[1].split(',').map((c) => c.trim()).filter(Boolean);
 const createMatch = rebuild.match(/CREATE TABLE IF NOT EXISTS\s+`?community_posts`?\s*\((.*?)\)\s*ENGINE/is);
 assert.ok(createMatch, 'rebuilt community_posts found');
 const cleanBody = createMatch[1].replace(/--.*$/gm, '');
@@ -46,14 +48,15 @@ for (const line of cleanBody.split(/,\s*\n/)) {
 }
 for (const c of seedCols) assert.ok(haveCols.has(c), `seeder column ${c} exists in rebuilt schema`);
 
-// ---------------- import: one-click full run with progress ----------------
+// ---------------- seeding: one tap, idempotent SQL ----------------
+// Pin override (2026-12-15 fresh start (user): file corpus retired): the JSON
+// progress loop is gone — one tap runs convergence over the SQL seeds.
 const staff = read('staff_accounts.php');
-assert.ok(staff.includes('ac_import_json'), 'JSON mode for the progress loop');
-assert.ok(staff.includes('id="acImportStatus"'), 'live status element');
-assert.ok(staff.includes('Import community corpus (52,817 posts)'), 'honest label (no vague "copy posts")');
-assert.ok(staff.includes('setTimeout(step, 300)'), 'keeps importing until done');
+assert.ok(staff.includes('ac_community_seed'), 'seed action present');
+assert.ok(staff.includes('Seed starter content (SQL)'), 'honest SQL label');
+assert.ok(!staff.includes('acImportForm'), 'import progress loop retired');
 const ac = read('includes/admin_console.php');
-assert.ok(ac.includes('vayuma_setup_community_converge($conn)'), 'import converges the schema first');
+assert.ok(ac.includes('vayuma_setup_community_converge($conn)'), 'seeding converges the schema first');
 
 // ---------------- bottom nav: one shared bar, no truncation ----------------
 const nav = read('includes/components/floating_nav.php');
@@ -88,15 +91,16 @@ assert.ok(page.includes("['label' => 'Dairy',"), 'short tile label');
 assert.ok(!page.includes('mkt-bar__row1') && !page.includes('mkt-bar__row2'), 'two stacked filter rows merged');
 assert.ok(page.includes('mkt_empty_feed'), 'honest empty feed message');
 
-// ---------------- corpus values fit the rebuilt enums ----------------
-const sample = execSync("zcat storage/seed_ready.jsonl.gz | head -400", { encoding: 'utf8', cwd: path.join(__dirname, '..'), maxBuffer: 16 * 1024 * 1024 });
+// ---------------- SQL starter seeds fit the rebuilt enums ----------------
+// Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): corpus sample replaced by the SQL seeds.
 const types = /ENUM\('vc_guide','vc_alert','vc_market','farmer_live'\)/.test(rebuild);
 const flairs = /ENUM\('question','guide','alert','success','market','tip'\)/.test(rebuild);
 assert.ok(types && flairs, 'rebuilt enums intact');
-for (const line of sample.trim().split('\n').slice(0, 200)) {
-  const row = JSON.parse(line);
-  assert.ok(['vc_guide', 'vc_alert', 'vc_market', 'farmer_live'].includes(row.post_type), `post_type ${row.post_type}`);
-  assert.ok(['question', 'guide', 'alert', 'success', 'market', 'tip'].includes(row.flair), `flair ${row.flair}`);
+const rows = [...rebuild.matchAll(/SELECT id,'(\w+)','[\w-]+','(\w+)'/g)];
+assert.ok(rows.length >= 40, `starter seed rows (got ${rows.length})`);
+for (const m of rows) {
+  assert.ok(['vc_guide', 'vc_alert', 'vc_market', 'farmer_live'].includes(m[1]), `post_type ${m[1]}`);
+  assert.ok(['question', 'guide', 'alert', 'success', 'market', 'tip'].includes(m[2]), `flair ${m[2]}`);
 }
 
 console.log('nav_import_unify: OK');

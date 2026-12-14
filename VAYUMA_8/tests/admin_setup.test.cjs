@@ -16,7 +16,7 @@ test('admin setup page is admin-only, CSRF-protected and idempotent', () => {
   assert.ok(page.includes('is_vayuma_admin('), 'admin gate');
   assert.ok(page.includes("header('Location: login.php')"), 'guests sent to login');
   assert.ok(page.includes('vayuma_csrf_valid()'), 'CSRF on every action');
-  for (const label of ['Apply Database Setup', 'Import Community Posts']) {
+  for (const label of ['Apply Database Setup', 'Seed starter content (SQL)']) {
     assert.ok(page.includes(label), label);
   }
   // 2026-12-13 user order: no hardcoded sample items — the button is gone.
@@ -30,8 +30,10 @@ test('setup runner applies the repo migrations and imports seed content', () => 
   assert.ok(lib.includes('community/001_core.sql'), 'community core schema');
   assert.ok(lib.includes('stakeholder_profiles.sql'), 'verification storage');
   assert.ok(lib.includes('profile_onboarding_tables.sql'), 'role profile storage');
-  assert.ok(lib.includes('seed_ready.jsonl.gz'), '50k post corpus');
-  assert.ok(lib.includes('INSERT IGNORE INTO community_posts'), 'idempotent seed inserts');
+  // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): corpus files are gone; starter content is SQL.
+  assert.ok(lib.includes('seed_key'), 'SQL starter seeds');
+  assert.ok(!lib.includes('seed_ready.jsonl.gz'), 'corpus retired');
+  assert.ok(read('database/migrations/community/2026_12_14_full_rebuild.sql').includes('INSERT IGNORE INTO community_posts'), 'idempotent seed inserts');
   // 2026-12-13 user order: NO hardcoded items or prices anywhere — the demo
   // listings (Dry White Maize KES 3,800 etc.) are removed entirely; the
   // market shows only real farmer listings.
@@ -41,17 +43,16 @@ test('setup runner applies the repo migrations and imports seed content', () => 
   assert.ok(!lib.includes('phone_number') && !lib.includes('is_negotiable'), 'no phantom columns');
 });
 
-test('import shows corpus + database counts and auto-continues safely', () => {
+// Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL)
+test('setup shows database counts and seeds from SQL safely', () => {
   const lib = read('lib/setup_databases.php');
-  assert.ok(lib.includes('vayuma_setup_corpus_status'), 'corpus census helper');
-  assert.ok(lib.includes('seed_ready_wave2.jsonl.gz'), 'both waves counted');
+  assert.ok(!lib.includes('vayuma_setup_corpus_status'), 'corpus census retired');
+  assert.ok(lib.includes('vayuma_setup_community_converge'), 'convergence kept');
   const page = read('admin_setup.php');
-  assert.ok(page.includes('vayuma-seed-auto'), 'auto-continue form');
-  assert.ok(page.includes('name="seed_cycles"'), 'cycle counter');
-  assert.ok(page.includes('$seedCycles ?? 0) < 70'), 'one-visit cap');
-  assert.ok(page.includes('vayuma-seed-stop'), 'stop control');
-  assert.ok(page.includes('posts ready to import'), 'corpus proof on the checklist');
-  assert.ok(page.includes('still to import'), 'remaining count shown');
+  assert.ok(page.includes('community starter seed (SQL)'), 'seed action runs the SQL');
+  assert.ok(page.includes('Posts in the database'), 'honest post count on the checklist');
+  assert.ok(page.includes('TiDB SQL'), 'content source stated honestly');
+  assert.ok(!page.includes('still to import'), 'no corpus remainder language');
 });
 
 test('category seeds use only verified names', () => {

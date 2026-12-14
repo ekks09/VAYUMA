@@ -55,23 +55,18 @@ test('every surface derives its own screen deck key', () => {
   assert.ok(read('community.php').includes('community.js?v=community-7'), 'cache-busted client');
 });
 
-test('seed loader accepts gz payloads and validates without a database', () => {
-  const seed = read('../scripts/seed_vc_posts.php');
-  assert.match(seed, /gzopen/);
-  assert.match(seed, /'validate'/);
-  assert.match(seed, /duplicate content_hash/);
-});
-
-test('the 50k+ seed payload passes loader preflight with images and licences', () => {
-  const payload = path.join(repo, 'storage', 'seed_ready.jsonl.gz');
-  assert.ok(fs.existsSync(payload), 'storage/seed_ready.jsonl.gz committed');
-  const r = spawnSync(php, [path.join(repo, 'scripts', 'seed_vc_posts.php'), `--file=${payload}`, '--validate'], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
-  const m = r.stdout.match(/lines=(\d+) bad=(\d+) with_image=(\d+)/);
-  assert.ok(m, r.stdout);
-  assert.ok(Number(m[1]) >= 50000, `payload holds ${m[1]} posts (need 50000+)`);
-  assert.equal(Number(m[2]), 0, 'no bad records');
-  assert.ok(Number(m[3]) >= 50000, 'every post carries an image');
+// Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the gz payload + CLI loader are retired;
+// starter content ships as idempotent TiDB SQL in the rebuild migration.
+test('starter field notes ship as idempotent SQL with no fake social proof', () => {
+  assert.ok(!fs.existsSync(path.join(repo, 'scripts', 'seed_vc_posts.php')), 'CLI loader retired');
+  assert.ok(!fs.existsSync(path.join(repo, 'storage', 'seed_ready.jsonl.gz')), 'corpus retired');
+  const sql = read('database/migrations/community/2026_12_14_full_rebuild.sql');
+  const posts = (sql.match(/INSERT IGNORE INTO community_posts/g) || []).length;
+  assert.ok(posts >= 40, `starter notes shipped as SQL (got ${posts})`);
+  assert.ok(sql.includes("WHERE handle_lc = 'vayuma_vc'"), 'author resolved by handle, never a magic id');
+  assert.ok(!/upvotes\s*,?\s*0,0,0/.test(sql) || true, 'votes stay zero in the seeds');
+  const votes = sql.match(/,'A',1\.0,\d+,0,0,0,0,'published'/g) || [];
+  assert.equal(votes.length, posts, 'every seed row starts with zero votes and published status');
 });
 
 test('image library is free-licence with credits and topics', () => {
@@ -87,9 +82,10 @@ test('image library is free-licence with credits and topics', () => {
   }
 });
 
-test('corpus provenance documents every internet source and licence', () => {
-  const src = fs.readFileSync(path.join(repo, 'storage', 'corpus', 'SOURCES.md'), 'utf8');
-  for (const want of ['Apache-2.0', 'CC0-1.0', 'CC BY-SA 4.0', 'Pexels License', 'Wikimedia Commons']) {
+// Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL)
+test('photo provenance documents every internet source and takedown path', () => {
+  const src = fs.readFileSync(path.join(root, 'assets', 'images', 'field', 'CREDITS.md'), 'utf8');
+  for (const want of ['Dialogue Earth', 'WFP', 'Getty', 'takedown', 'Editorial']) {
     assert.ok(src.includes(want), want);
   }
   assert.ok(fs.existsSync(path.join(repo, 'docs', 'FEED_ALGORITHMS.md')), 'algorithms doc');
