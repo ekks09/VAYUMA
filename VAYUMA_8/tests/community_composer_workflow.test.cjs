@@ -96,20 +96,13 @@ test('visual system: card art exists and seeds mix photos with cards', () => {
   assert.ok(cards.length >= 400, 'generated card art pool (got ' + cards.length + ')');
   assert.ok(fs.existsSync(path.join(dir, 'cards_manifest.json')), 'cards manifest');
 
-  const gen = read('scripts/build_seed_ready.py');
-  assert.ok(gen.includes("'image_kind': 'photo'") && gen.includes("'image_kind': 'card'"),
-    'seed tags each visual as photo or card');
-  assert.ok(gen.includes('card:') && gen.includes('cardhero:'),
-    'crop cards preferred per post, hero cards per topic');
-
-  const gz = fs.readFileSync(path.join(ROOT, 'storage/seed_ready.jsonl.gz'));
-  const txt = zlib.gunzipSync(gz).toString('utf8');
-  const photos = (txt.match(/"image_kind": "photo"/g) || []).length;
-  const cardPosts = (txt.match(/"image_kind": "card"/g) || []).length;
-  assert.ok(photos > 5000, 'thousands of real-photo posts (got ' + photos + ')');
-  assert.ok(cardPosts > 5000, 'thousands of card-art posts (got ' + cardPosts + ')');
-  const distinct = new Set((txt.match(/"image_url": "assets\/images\/community_seed\/[^"]+"/g) || [])).size;
-  assert.ok(distinct >= 300, 'hundreds of distinct visuals across the feed (got ' + distinct + ')');
+  // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the file corpus and its builder are
+  // retired; starter notes ship as SQL and every image is a credited photo.
+  const sql = read('vayuma/database/migrations/community/2026_12_14_full_rebuild.sql');
+  const posts = (sql.match(/INSERT IGNORE INTO community_posts/g) || []).length;
+  assert.ok(posts >= 40, 'starter field notes shipped as SQL (got ' + posts + ')');
+  assert.ok(!sql.includes("'image_kind': 'card'") && !/,'card',/.test(sql), 'no AI card art in the seeds');
+  assert.ok(sql.includes('assets/images/field/'), 'real credited photos only');
 });
 
 test('feed keeps content-visibility for smooth endless scroll', () => {

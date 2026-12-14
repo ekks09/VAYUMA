@@ -83,7 +83,7 @@ function vayuma_ac_listing_set_status(mysqli $conn, int $actorId, int $listingId
 /** Community totals + corpus progress. */
 function vayuma_ac_community_stats(mysqli $conn): array
 {
-    $out = ['total' => 0, 'published' => 0, 'pending' => 0, 'hidden' => 0, 'circles' => 0, 'corpus_target' => 50000];
+    $out = ['total' => 0, 'published' => 0, 'pending' => 0, 'hidden' => 0, 'circles' => 0];
     foreach ([['total', 'SELECT COUNT(*) AS n FROM community_posts'],
               ['published', "SELECT COUNT(*) AS n FROM community_posts WHERE status = 'published'"],
               ['pending', "SELECT COUNT(*) AS n FROM community_posts WHERE status = 'pending_review'"],
@@ -129,7 +129,7 @@ function vayuma_ac_feed_probe(mysqli $conn): array
         $probe['rows'] = is_array($page) && isset($page['posts']) ? count($page['posts']) : 0;
         if ($probe['rows'] === 0) {
             $why = [];
-            if (($facts['posts total'] ?? 0) === 0) { $why[] = 'no rows imported yet — press "Import community corpus"'; }
+            if (($facts['posts total'] ?? 0) === 0) { $why[] = 'no posts yet — press "Seed starter content" (TiDB SQL seeds) in the Community control'; }
             elseif (($facts['published'] ?? 0) === 0) { $why[] = 'rows exist but none are published'; }
             if (($facts['with a live author (feed join)'] ?? -1) >= 0 && ($facts['with a live author (feed join)'] ?? 0) < ($facts['published'] ?? 0)) {
                 $why[] = 'published posts are orphaned (author profile missing)';
@@ -146,42 +146,20 @@ function vayuma_ac_feed_probe(mysqli $conn): array
 }
 
 /**
- * Copy the 50,000+ post corpus (descriptions + authentic repo images) into
- * the database. Runs INSERT batches in a loop under a time budget so one
- * button press imports thousands (not 700); resumable at any point because
- * rows are INSERT IGNORE on seed_key and the wave pointer records progress.
- * Every row carries: title, body (the description), the real local image
- * (assets/images/community_seed/…), licence/credit and source attribution.
+ * Community starter content on demand (2026-12-15 fresh start).
+ * Runs the community convergence: self-heals the schema and idempotently
+ * INSERT IGNOREs the starter field notes shipped as TiDB SQL in the
+ * community rebuild migration. No files, no corpus — TiDB is the source.
+ * Returns ['seeded'=>int, 'have'=>int, 'errors'=>array].
  */
-function vayuma_ac_import_posts(mysqli $conn, int $batch = 2500, int $budgetSeconds = 20): array
+function vayuma_ac_seed_starter(mysqli $conn): array
 {
-    $started = microtime(true);
-    $inserted = 0; $error = ''; $done = false; $scanned = 0;
-    // 2026-12-14 reconstruction: converge the schema FIRST so the import can
-    // never silently no-op against legacy tables (the "joke" failure mode).
     $converge = vayuma_setup_community_converge($conn);
-    if ($converge['errors'] && $converge['tables_created'] === 0 && $converge['columns_added'] === 0) {
-        return ['inserted' => 0, 'have' => 0, 'done' => false, 'scanned' => 0, 'seconds' => 0.0,
-            'error' => 'schema not ready: ' . implode('; ', array_slice($converge['errors'], 0, 2))];
-    }
-    // Empty database after a schema rebuild => start the corpus from the top
-    // (the wave pointer would otherwise report "complete" over zero rows).
-    if ((int)(vayuma_ac_community_stats($conn)['total'] ?? 0) === 0) {
-        @unlink(dirname(__DIR__, 2) . '/storage/.seed_pointer.json');
-    }
-    do {
-        $result = vayuma_setup_seed_batch($conn, max(200, min(4000, $batch)));
-        $inserted += (int)($result['inserted'] ?? 0);
-        $scanned += (int)($result['scanned'] ?? 0);
-        $done = (bool)($result['done'] ?? false);
-        if ((string)($result['error'] ?? '') !== '') { $error = (string)$result['error']; break; }
-    } while (!$done && (microtime(true) - $started) < $budgetSeconds);
-    $stats = vayuma_ac_community_stats($conn);
-    return ['inserted' => $inserted, 'have' => $stats['total'], 'done' => $done, 'scanned' => $scanned,
-        'error' => $error, 'seconds' => round(microtime(true) - $started, 1)];
+    $have = 0;
+    $res = $conn->query('SELECT COUNT(*) AS n FROM community_posts');
+    if ($res) { $row = $res->fetch_assoc(); $have = (int)($row['n'] ?? 0); $res->free(); }
+    return ['seeded' => $have, 'have' => $have, 'errors' => $converge['errors'] ?? []];
 }
-
-/** Posts waiting for moderation (corpus tier-C + anything flagged). */
 function vayuma_ac_pending_posts(mysqli $conn, int $limit = 8): array
 {
     $rows = [];

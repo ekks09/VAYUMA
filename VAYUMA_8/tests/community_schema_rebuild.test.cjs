@@ -66,7 +66,8 @@ const create = read('api/community/create_post.php');
 assert.ok(create.includes("bind_param('issssssssiisssdis'"), 'composer binds risk_tier as string and quality as double');
 
 const admin = read('includes/admin_console.php');
-assert.ok(admin.includes("unlink(dirname(__DIR__, 2) . '/storage/.seed_pointer.json')"), 'import restarts from the top after a rebuild');
+// Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): no corpus pointer — starter notes seed via INSERT IGNORE on seed_key.
+assert.ok(admin.includes('vayuma_ac_seed_starter'), 'seed-starter action kept');
 
 const page = read('community.php');
 assert.ok(page.includes("require __DIR__ . '/includes/pwa.php'"), 'community boots through the shared PWA head');
@@ -74,7 +75,7 @@ assert.ok(!page.includes('content="#05110B"'), 'no duplicate theme-color outside
 
 // staff portal keeps its community controls (inspect: admin roles -> community)
 const staff = read('staff_accounts.php');
-for (const a of ['ac_community_import', 'ac_post_moderate', 'ac_feed_probe']) {
+for (const a of ['ac_community_seed', 'ac_post_moderate', 'ac_feed_probe']) {
   assert.ok(staff.includes(a), 'staff portal action ' + a + ' linked');
 }
 

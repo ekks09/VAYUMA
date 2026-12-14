@@ -29,18 +29,18 @@ assert.ok(dash.includes("render_subscription_banner($conn, $userId, true, ['hide
 assert.ok(dash.includes('id="fdWelcomeDismiss"'), 'welcome toast has a dismiss button');
 assert.ok(dash.includes("b.closest('.vy-toast-banner')"), 'welcome dismiss removes the toast');
 
-// ---------------- import diagnostics ----------------
+// ---------------- seeding diagnostics ----------------
+// Pin override (2026-12-15 fresh start (user): file corpus retired — community
+// content ships as TiDB SQL): import diagnostics replaced by SQL seed honesty.
 const setup = read('lib/setup_databases.php');
-assert.ok(setup.includes("'corpus file(s) missing on server: '"), 'missing corpus files are reported');
-assert.ok(setup.includes("$lastError = $e->getMessage();"), 'first SQL failure is captured');
-assert.ok(setup.includes("basename($wave['file'])"), 'missing file names included');
-assert.ok(setup.includes('INSERT INTO community_profiles'), 'official profile self-heals on import');
-assert.ok(setup.includes("'error' => $error"), 'seed batch returns the real error');
-
+assert.ok(setup.includes("$converge['errors']"), 'convergence failures are reported');
+assert.ok(setup.includes('vayuma_setup_community_converge($conn)'), 'autoload converges');
+const rebuild = read('database/migrations/community/2026_12_14_full_rebuild.sql');
+assert.ok(rebuild.includes('INSERT INTO community_profiles'), 'official profile self-heals');
 const admin = read('includes/admin_console.php');
-assert.ok(admin.includes("$scanned += (int)($result['scanned'] ?? 0);"), 'import loop counts scanned rows');
+assert.ok(admin.includes("function vayuma_ac_seed_starter"), 'seed starter reports real counts');
 const staff = read('staff_accounts.php');
-assert.ok(staff.includes("$res['scanned']"), 'staff flash reports scanned rows');
+assert.ok(staff.includes("Starter content seeded from SQL"), 'staff flash reports honest counts');
 
 // ---------------- recovery self-heal + mail test ----------------
 assert.ok(setup.includes("'database/migrations/password_recovery.sql'"), 'reset tables in the self-heal list');

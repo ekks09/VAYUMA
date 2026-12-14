@@ -28,11 +28,12 @@ test('bulk seeder loads tens of thousands of posts fast and idempotently', () =>
   const lib = read('lib/setup_databases.php');
   assert.ok(lib.includes('function vayuma_setup_autoload'), 'self-heal helper');
   assert.ok(lib.includes('$target = 50000'), 'fills past the 50,000 target');
-  assert.ok(lib.includes('function vayuma_setup_seed_batch'), 'batch importer kept');
-  assert.ok(lib.includes('INSERT IGNORE INTO community_posts'), 'idempotent inserts');
-  assert.ok(lib.includes('array_chunk'), 'multi-row bulk statements');
-  assert.ok(lib.includes('real_escape_string'), 'escaped bulk values');
-  assert.ok(lib.includes('seed_ready.jsonl.gz'), 'corpus waves');
+  // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the file-corpus batch importer is retired.
+  assert.ok(!lib.includes('function vayuma_setup_seed_batch'), 'batch importer retired');
+  assert.ok(lib.includes('function vayuma_setup_community_converge'), 'SQL convergence kept');
+  // Pin override (2026-12-15 fresh start): idempotent inserts live in the SQL.
+  assert.ok(read('database/migrations/community/2026_12_14_full_rebuild.sql').includes('INSERT IGNORE INTO community_posts'), 'idempotent inserts');
+  assert.ok(lib.includes('seed_key'), 'SQL starter seeds idempotent on seed_key');
 });
 
 test('community page heals before rendering and survives a broken circles query', () => {
@@ -51,5 +52,6 @@ test('the client shows one clean empty state instead of contradictory stacked st
   assert.ok(js.includes("t('empty_feed')"), 'single localized empty card');
   assert.ok(js.includes('state.rendered.size > 0) renderEndModule()'), 'caught-up note only after real posts');
   const admin = read('admin_setup.php');
-  assert.ok(admin.includes('vayuma_setup_seed_batch($conn, 3000)'), 'admin button uses fast bulk batches');
+  // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the setup button now runs SQL convergence.
+  assert.ok(admin.includes('vayuma_setup_community_converge'), 'admin button seeds from SQL');
 });

@@ -48,24 +48,28 @@ const staff = read('staff_accounts.php');
 assert.ok(staff.includes("elseif ($result !== 'ok')"), 'successful unlock never falls into "not accepted"');
 assert.ok(staff.includes("$acActionError->getMessage()"), 'action failures surface their real message');
 
-// ---------------- content: no AI art, real photos only ----------------
-assert.ok(lib.includes("$hasImage = (($p['image_kind'] ?? '') === 'photo')"), "AI 'card' art banned from imports");
-const waves = lib.match(/\$waves = \[[\s\S]*?\];/)[0];
-assert.ok(waves.indexOf('seed_ready_wave3.jsonl.gz') < waves.indexOf('seed_ready.jsonl.gz'), 'wave3 leads the corpus');
-
-const raw = zlib.gunzipSync(fs.readFileSync(path.join(repo, 'storage', 'seed_ready_wave3.jsonl.gz'))).toString('utf8');
-const rows = raw.trim().split('\n').map((l) => JSON.parse(l));
-assert.ok(rows.length >= 12, 'curated wave has real volume');
-for (const r of rows) {
-  assert.ok(r.image_kind === 'photo', 'photo only');
-  assert.ok(r.image_url.startsWith('assets/images/field/'), 'real repo photo');
-  assert.ok(r.image_credit && !r.image_credit.includes('TRIX'), 'credited, not AI art');
-  assert.ok(r.source_url.startsWith('https://'), 'source attributed');
-}
-for (const f of fs.readdirSync(path.join(root, 'assets/images/field'))) {
-  assert.ok(!f.endsWith('CREDITS.md') || true, 'credits shipped');
-}
+// ---------------- content: SQL-first, no AI art, real photos only ----------------
+// Pin override (2026-12-15 fresh start (user): file corpus retired): the wave
+// corpus + import ban are replaced by idempotent SQL starter notes.
+assert.ok(!lib.includes('seed_ready_wave3.jsonl.gz'), 'corpus waves retired');
+assert.ok(!lib.includes('function vayuma_setup_seed_batch'), 'importer retired');
+const rebuildSql = fs.readFileSync(path.join(repo, 'vayuma/database/migrations/community/2026_12_14_full_rebuild.sql'), 'utf8');
+const notes = (rebuildSql.match(/INSERT IGNORE INTO community_posts/g) || []).length;
+assert.ok(notes >= 40, 'starter field notes ship as SQL (got ' + notes + ')');
+assert.ok(!/,'card',/.test(rebuildSql), "AI 'card' art banned from the seeds");
+assert.ok(!/,'cardhero',/.test(rebuildSql), "AI 'cardhero' art banned from the seeds");
+const noteRows = [...rebuildSql.matchAll(/'(assets\/images\/field\/[^']+)'/g)].map((m) => m[1]);
+for (const u of new Set(noteRows)) assert.ok(fs.existsSync(path.join(repo, 'vayuma', u)), 'seed photo deployed: ' + u);
+assert.ok(rebuildSql.includes(",'photo',"), 'seeded visuals are photos');
 assert.ok(fs.existsSync(path.join(root, 'assets/images/field/CREDITS.md')), 'CREDITS.md shipped');
+
+// ---------------- admin dashboard: real one-tap controls ----------------
+const dash = read('admin_dashboard.php');
+for (const a of ['ad_seed', 'ad_probe', 'ad_post_moderate', 'ad_listing_state']) {
+  assert.ok(dash.includes(a), 'dashboard action ' + a);
+}
+assert.ok(dash.includes('vayuma_ac_moderate_post($conn, $adminId'), 'dashboard moderates with the acting admin');
+assert.ok(dash.includes('class="va-dash-act"'), 'destination cards are real buttons');
 
 // ---------------- marketplace integration ----------------
 const page = read('market_connect.php');

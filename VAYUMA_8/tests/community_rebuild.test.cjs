@@ -121,14 +121,15 @@ test('runtime assets: sprite, scripts and geometry suite exist', () => {
     assert.ok(sprite.includes('id="i-' + name + '"'), name);
   }
   assert.ok(fs.existsSync(path.join(ROOT, 'tests/community_geometry.js')), 'geometry test (Playwright, needs BASE_URL)');
-  assert.ok(fs.existsSync(path.join(ROOT, 'scripts/seed_vc_posts.php')), 'seed loader');
-  assert.ok(fs.existsSync(path.join(ROOT, 'scripts/community_orphans.php')), 'orphan check');
+  // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): seed loader/orphan dump retired with the corpus.
+  assert.ok(!fs.existsSync(path.join(ROOT, 'scripts/seed_vc_posts.php')), 'seed loader retired');
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/COMMUNITY_BUILD_LOG.md')), 'build log');
 });
 
 test('no fabricated social proof in the seed path (spec §0.6)', () => {
-  const seed = read('scripts/seed_vc_posts.php');
-  assert.ok(seed.includes('INSERT IGNORE'), 'idempotent load');
+  // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): starter notes live as SQL in the rebuild migration.
+  const seed = read('vayuma/database/migrations/community/2026_12_14_full_rebuild.sql');
+  assert.ok(seed.includes('INSERT IGNORE INTO community_posts'), 'idempotent SQL load');
   assert.ok(seed.includes('shuffle_bucket'), 'shuffled insert order');
   assert.ok(!/upvotes\s*=\s*[1-9]/.test(seed), 'no fake votes');
   const feed = read('vayuma/lib/community/Feed.php');
