@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS community_knowledge_counties (
 CREATE TABLE IF NOT EXISTS community_knowledge_editions (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   label VARCHAR(40) NOT NULL,
-  lead VARCHAR(255) NOT NULL,
+  edition_lead VARCHAR(255) NOT NULL,
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -275,7 +275,7 @@ INSERT IGNORE INTO community_knowledge_counties (id,name) VALUES
 (46,'Nyamira'),
 (47,'Nairobi');
 
-INSERT IGNORE INTO community_knowledge_editions (id,label,lead) VALUES
+INSERT IGNORE INTO community_knowledge_editions (id,label,edition_lead) VALUES
 (1,'Planting week','This is planting-week practice — get it right before the seeds go in.'),
 (2,'First weeding','Three weeks after emergence, this is what the plot needs.'),
 (3,'Mid-season walk','Mid-season, walk the plot with this in mind.'),
@@ -291,17 +291,17 @@ INSERT IGNORE INTO community_posts
   shuffle_bucket, upvotes, downvotes, score, comment_count, status, valid_until, created_at)
 SELECT p.id, 'vc_guide', f.circle_slug, f.flair, c.name,
  CONCAT(f.title, ' · ', e.label),
- CONCAT(e.lead, ' ', f.body, '\n\nCounty focus: ', c.name, '. Source: ', f.source_name, '.'),
+ CONCAT(e.edition_lead, ' ', f.body, '\n\nCounty focus: ', c.name, '. Source: ', f.source_name, '.'),
  CONCAT(f.title, ' ', f.body, ' ', c.name),
  f.image, 'photo', f.source_name,
  f.source_name, f.title, f.source_url, '', 2024, NULL,
  CONCAT('kn:', f.id, ':', c.id, ':', e.id),
- 'A', 0.85, (f.id * 7 + c.id * 5 + e.id * 13) % 64,
+ 'A', 0.85, MOD(f.id * 7 + c.id * 5 + e.id * 13, 64),
  0, 0, 0, 0, 'published', NULL,
- UTC_TIMESTAMP() - INTERVAL (f.id * 3 + c.id * 2 + e.id * 10) DAY
+ TIMESTAMPADD(DAY, -(f.id * 3 + c.id * 2 + e.id * 10), UTC_TIMESTAMP())
 FROM community_knowledge_facts f
-JOIN community_knowledge_counties c
-JOIN community_knowledge_editions e
+CROSS JOIN community_knowledge_counties c
+CROSS JOIN community_knowledge_editions e
 JOIN community_profiles p ON p.handle_lc = 'vayuma_vc'
 LIMIT 50000;
 
