@@ -38,7 +38,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $adAction = (string)($_POST['ad_action'] ?? '');
         if ($adAction === 'ad_seed') {
             $r = vayuma_ac_seed_starter($conn);
-            $adFlash = 'Starter content seeded from SQL: ' . $r['have'] . ' posts in the database.' . ($r['errors'] ? ' — ' . ad_h(implode('; ', array_slice($r['errors'], 0, 2))) : '');
+            $adFlash = 'Community flooded: ' . $r['have'] . ' real farming posts in the database.' . ($r['errors'] ? ' — ' . ad_h(implode('; ', array_slice($r['errors'], 0, 2))) : '');
         } elseif ($adAction === 'ad_probe') {
             $_SESSION['ad_probe'] = vayuma_ac_feed_probe($conn);
             $adFlash = 'Feed check complete — see the Feed health card below.';

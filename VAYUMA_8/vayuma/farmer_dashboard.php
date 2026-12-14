@@ -1111,34 +1111,42 @@ unset($_SESSION['livestock_flash']);
       <?php else: ?>
         <div class="fd-overview-stream" id="dash-farms">
           <section class="fd-zone-cash" aria-labelledby="fd-zone-cash-title" data-money-card>
+            <?php /* T63: the ENTIRE money card opens the ledger. One stretched
+               link covers the card; rows/buttons sit above it (z-index) so
+               their own actions still win. */ ?>
+            <a class="fd-money__card-link" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>" data-ledger-go aria-label="<?= $h(vayuma_fd_tr('fd_money_open_ledger', $fdLang)) ?>"></a>
             <?php $fdLedgerHas = is_array($fdLedgerSum) && ((int)($fdLedgerSum['sales']['count'] ?? 0) + (int)($fdLedgerSum['expenses']['count'] ?? 0)) > 0; ?>
+            <?php
+              $fdMoneyStateWord = ['profit' => vayuma_fd_tr('fd_money_state_profit', $fdLang),
+                'loss' => vayuma_fd_tr('fd_money_state_loss', $fdLang),
+                'even' => vayuma_fd_tr('fd_money_state_even', $fdLang),
+                'none' => vayuma_fd_tr('fd_money_state_none', $fdLang)][vayuma_ledger_net_state((int)($fdLedgerSum['sales']['cents'] ?? 0), (int)($fdLedgerSum['expenses']['cents'] ?? 0))];
+              $fdMoneyIcon = static fn(string $n): string => vayuma_svg_glyph($n);
+            ?>
+            <header class="fd-zone-cash__section-head fd-money__head">
+              <h2 id="fd-zone-cash-title" class="card__title"><?= $h(vayuma_fd_tr('fd_money_title', $fdLang)) ?></h2>
+              <span class="fd-money__badge"><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></span>
+              <a class="fd-money__ledger-link" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>" data-ledger-go><?= $h(vayuma_fd_tr('fd_ledger_go', $fdLang)) ?> &rarr;</a>
+            </header>
+            <?php /* Balance hero — the account balance is readable BEFORE the
+               card is opened (T63). Honest zeros until records exist. */ ?>
+            <div class="fd-money__balance-block">
+              <p class="fd-money__balance-label"><?= $h(vayuma_fd_tr('fd_money_balance', $fdLang)) ?></p>
+              <p class="fd-money__balance tnum" data-money-balance><?= $h(vayuma_ledger_kes((int)($fdLedgerSum['net_cents'] ?? 0), true)) ?></p>
+              <span class="fd-money__chip"><?= $h($fdMoneyStateWord) ?></span>
+            </div>
             <?php if (!$fdLedgerHas): ?>
-              <header class="fd-money__head">
-                <h2 id="fd-zone-cash-title" class="card__title"><?= $h(vayuma_fd_tr('fd_money_title', $fdLang)) ?></h2>
-              </header>
               <p class="fd-money__empty-copy"><?= $h(vayuma_fd_tr('fd_money_empty', $fdLang)) ?></p>
               <div class="fd-money__actions">
                 <button type="button" class="btn btn--tonal" data-entry-open="expense">&minus; <?= $h(vayuma_fd_tr('fd_money_expense', $fdLang)) ?></button>
                 <button type="button" class="btn btn--gold" data-entry-open="sale">+ <?= $h(vayuma_fd_tr('fd_money_sale', $fdLang)) ?></button>
               </div>
             <?php else: ?>
-              <?php
-                $fdMoneyStateWord = ['profit' => vayuma_fd_tr('fd_money_state_profit', $fdLang),
-                  'loss' => vayuma_fd_tr('fd_money_state_loss', $fdLang),
-                  'even' => vayuma_fd_tr('fd_money_state_even', $fdLang),
-                  'none' => vayuma_fd_tr('fd_money_state_none', $fdLang)][vayuma_ledger_net_state((int)$fdLedgerSum['sales']['cents'], (int)$fdLedgerSum['expenses']['cents'])];
-                $fdMoneyIcon = static fn(string $n): string => vayuma_svg_glyph($n);
-              ?>
-              <header class="fd-zone-cash__section-head fd-money__head">
-                <h2 id="fd-zone-cash-title" class="card__title"><?= $h($fdMoneyStateWord) ?></h2>
-                <span class="fd-money__badge"><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></span>
-                <a class="fd-money__ledger-link" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>" data-ledger-go><?= $h(vayuma_fd_tr('fd_ledger_go', $fdLang)) ?> &rarr;</a>
-              </header>
               <div class="fd-money__grid">
                 <?= vayuma_ledger_gauge_markup($fdLedgerSum, 132, true, $fdLang) ?>
                 <div class="fd-money__legend">
                   <a class="fd-money__legend-row" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId . '&' : '?' ?>type=sale" data-ledger-filter="sale">
-                    <?= $fdMoneyIcon('arrow-down-left') ?><span class="lbl"><?= $h(vayuma_fd_tr('fd_zone_sales', $fdLang)) ?></span>
+                    <?= $fdMoneyIcon('arrow-down-left') ?><span class="lbl"><?= $h(vayuma_fd_tr('fd_money_revenue', $fdLang)) ?></span>
                     <span><span class="val tnum" data-money-sales-val><?= $h(vayuma_ledger_kes((int)$fdLedgerSum['sales']['cents'])) ?></span>
                     <span class="meta tnum"><?= $h(sprintf(vayuma_fd_tr('fd_zone_sale_records', $fdLang), (int)$fdLedgerSum['sales']['count'])) ?></span></span>
                   </a>

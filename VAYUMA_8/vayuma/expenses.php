@@ -117,37 +117,37 @@ $seasonUnits = vayuma_season_units();
     <title><?= $h($tr('Ledger', 'Leja')) ?> | VAYUMA TRIX</title>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
-    <link rel="stylesheet" href="assets/css/ledger.css?v=1">
+    <link rel="stylesheet" href="assets/css/ledger.css?v=2">
 </head>
 <body class="va-page">
     <div class="ch-page">
     <div class="ledger-page">
         <header class="ch-header" style="min-height:56px;">
-            <a class="ch-back" href="farm_dashboard.php<?= $farmId > 0 ? '?farm=' . $farmId : '' ?>" aria-label="<?= $h($tr('Back', 'Rudi')) ?>">&larr;</a>
-            <h1 style="font-size:20px;margin:0;"><?= $h($tr('Ledger', 'Leja')) ?></h1>
+            <a class="ch-back" href="farmer_dashboard.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>" aria-label="<?= $h($tr('Back to dashboard', 'Rudi kwenye dashibodi')) ?>">&larr;</a>
+            <h1 style="font-size:20px;margin:0;"><?= $h($tr('Money Ledger', 'Leja ya Fedha')) ?></h1>
             <button type="button" class="btn btn--tonal" data-sheet-open="ledger-export" style="margin-left:auto;min-height:44px;"><?= $h($tr('Export', 'Hamisha')) ?></button>
         </header>
 
-        <!-- summary block (§6): one gauge, legend rows are filters -->
-        <section class="ch-card" aria-label="<?= $h($tr('Summary', 'Muhtasari')) ?>">
+        <!-- T63: account-balance hero — the balance is the first thing read,
+             with Revenue/Sales and Expenses one-tap filters beside it. -->
+        <section class="ch-card ledger-hero" aria-label="<?= $h($tr('Account balance', 'Salio la akaunti')) ?>">
+            <p class="ledger-hero__label"><?= $h($tr('Account balance', 'Salio la akaunti')) ?></p>
+            <p class="ledger-hero__balance tnum" data-money-balance><?= $h(vayuma_ledger_kes((int)$sum['net_cents'], true)) ?></p>
+            <span class="ledger-hero__state"><?= $h(['profit' => $tr('Profit', 'Faida'), 'loss' => $tr('Loss', 'Hasara'), 'even' => $tr('Even', 'Sawa'), 'none' => $tr('No records yet', 'Hakuna rekodi')][vayuma_ledger_net_state((int)$sum['sales']['cents'], (int)$sum['expenses']['cents'])]) ?> &middot; <?= $h(['season' => $tr('This season', 'Msimu huu'), 'month' => $tr('This month', 'Mwezi huu'), 'all' => $tr('All time', 'Mara zote')][$period]) ?></span>
+            <div class="ledger-hero__tiles">
+                <a class="ledger-tile" href="?<?= $h(http_build_query(array_merge($_GET, ['type' => 'sale']))) ?>">
+                    <span class="ledger-tile__label"><?= $h($tr('Revenue/Sales', 'Mapato/Mauzo')) ?></span>
+                    <span class="ledger-tile__val tnum is-in"><?= $h(vayuma_ledger_kes((int)$sum['sales']['cents'], true)) ?></span>
+                    <span class="ledger-tile__meta"><?= (int)$sum['sales']['count'] ?><?= $h($tr(' records', ' rekodi')) ?></span>
+                </a>
+                <a class="ledger-tile" href="?<?= $h(http_build_query(array_merge($_GET, ['type' => 'expense']))) ?>">
+                    <span class="ledger-tile__label"><?= $h($tr('Expenses', 'Gharama')) ?></span>
+                    <span class="ledger-tile__val tnum is-out"><?= $h(vayuma_ledger_kes((int)$sum['expenses']['cents'], true)) ?></span>
+                    <span class="ledger-tile__meta"><?= (int)$sum['expenses']['count'] ?><?= $h($tr(' records', ' rekodi')) ?></span>
+                </a>
+            </div>
             <div class="ledger-gauge-wrap">
                 <?= vayuma_ledger_gauge_markup($sum, 168, true, ['fd_money_state_profit' => $tr('Profit', 'Faida'), 'fd_money_state_loss' => $tr('Loss', 'Hasara'), 'fd_money_state_even' => $tr('Even', 'Sawa'), 'fd_money_state_none' => $tr('No records yet', 'Hakuna rekodi')]) ?>
-            </div>
-            <p class="ledger-totals-line tnum" style="text-align:center;font-weight:600;"><?= $h($tr('Net: ', 'Bilansi: ')) ?><?= $h(vayuma_ledger_kes((int)$sum['net_cents'], true)) ?> &middot; <?= $h(['profit' => $tr('Profit', 'Faida'), 'loss' => $tr('Loss', 'Hasara'), 'even' => $tr('Even', 'Sawa'), 'none' => $tr('No records yet', 'Hakuna rekodi')][vayuma_ledger_net_state((int)$sum['sales']['cents'], (int)$sum['expenses']['cents'])]) ?></p>
-            <a class="ledger-row" href="?<?= $h(http_build_query(array_merge($_GET, ['type' => 'sale']))) ?>">
-                <span><?= $h($tr('Sales', 'Mauzo')) ?></span>
-                <span class="ledger-row__val tnum"><?= $h(vayuma_ledger_kes((int)$sum['sales']['cents'], true)) ?></span>
-                <span class="ledger-row__meta"><?= (int)$sum['sales']['count'] ?><?= $h($tr(' rec', ' rek')) ?></span>
-            </a>
-            <a class="ledger-row" href="?<?= $h(http_build_query(array_merge($_GET, ['type' => 'expense']))) ?>">
-                <span><?= $h($tr('Expenses', 'Gharama')) ?></span>
-                <span class="ledger-row__val tnum"><?= $h(vayuma_ledger_kes((int)$sum['expenses']['cents'], true)) ?></span>
-                <span class="ledger-row__meta"><?= (int)$sum['expenses']['count'] ?><?= $h($tr(' rec', ' rek')) ?></span>
-            </a>
-            <div class="ledger-row is-static">
-                <span><?= $h($tr('Net', 'Bilansi')) ?></span>
-                <span class="ledger-row__val tnum"><?= $h(vayuma_ledger_kes((int)$sum['net_cents'], true)) ?></span>
-                <span></span>
             </div>
         </section>
 
@@ -246,9 +246,9 @@ $seasonUnits = vayuma_season_units();
         <?php endif; ?>
 
         <!-- fixed actions (§6): two buttons, not a FAB -->
-        <div class="fd-money__actions" style="position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg-canvas,#07110C);">
-            <button type="button" class="btn btn--tonal" data-entry-open="expense" style="min-height:48px;">&minus; <?= $h($tr('Expense', 'Gharama')) ?></button>
-            <button type="button" class="btn btn--gold" data-entry-open="sale" style="min-height:48px;">+ <?= $h($tr('Sale', 'Mauzo')) ?></button>
+        <div class="ledger-actions" aria-label="<?= $h($tr('Record money', 'Rekodi fedha')) ?>">
+            <button type="button" class="btn btn--tonal" data-entry-open="expense">&minus; <?= $h($tr('Expense', 'Gharama')) ?></button>
+            <button type="button" class="btn btn--gold" data-entry-open="sale">+ <?= $h($tr('Sale', 'Mauzo')) ?></button>
         </div>
 
         <!-- export sheet -->
