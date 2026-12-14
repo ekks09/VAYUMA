@@ -40,4 +40,10 @@ assert.ok(create.includes("vayuma_cm_post_object($row, $names, $accents) : null"
 const css = read('assets/css/community.css');
 assert.ok(css.includes('var(--dock-height, 66px) + var(--dock-gap, 14px) + var(--safe-b) + 28px'), 'feed clears the dock');
 
+// 2026-12-13 algorithm-audit fixes stay in place (see community_feed_algo.test.cjs)
+assert.ok(feed.includes('function vayuma_cf_cursor_step('), 'pure walk-step helper exists');
+assert.ok(feed.includes('$out[$keys[$i % count($keys)]]++;'), 'allocate overflow pass keeps slots assigned');
+assert.ok(feed.includes("$out[] = $vals[$s['i']];"), 'weighted_pick indexes reindexed values');
+assert.ok(feed.includes('$selectedIdsBySlug[$slug] ?? []'), 'cursor-out advances via step helper');
+
 console.log('community_resilience: OK');

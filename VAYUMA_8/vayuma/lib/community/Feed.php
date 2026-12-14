@@ -49,6 +49,18 @@ function vayuma_cf_allocate(int $slots, array $weights): array
             $assigned++;
         }
     }
+    // 2026-12-13 algorithm audit: with few visible circles (heavy muting) the
+    // 4-per-circle cap left slots unassigned and pages came up short. Overflow
+    // the cap round-robin so every slot is allocated.
+    if ($assigned < $slots) {
+        $keys = array_keys($out);
+        $i = 0;
+        while ($assigned < $slots && $keys) {
+            $out[$keys[$i % count($keys)]]++;
+            $assigned++;
+            $i++;
+        }
+    }
     return $out;
 }
 
@@ -99,6 +111,36 @@ function vayuma_cf_cursor_decode(?string $raw): array
     $j = json_decode(base64_decode(strtr((string)$raw, '-_', '+/'), true) ?: '', true);
     return is_array($j) ? ['v' => 1, 'c' => $j['c'] ?? [], 'fa' => (int)($j['fa'] ?? 0), 'n' => (int)($j['n'] ?? 0)]
         : ['v' => 1, 'c' => [], 'fa' => 0, 'n' => 0];
+}
+
+/**
+ * Per-circle walk step (pure — 2026-12-13 algorithm audit). Rules:
+ *  - the walk consumes ONE tracked bucket by id ASC; only SELECTED rows from
+ *    the tracked bucket advance the `a` watermark (overflow-branch rows used
+ *    to stamp their own bucket and walk past unconsumed tracked rows);
+ *  - fetched-but-unselected tracked rows keep the bucket in place so the next
+ *    page refetches them (id > a);
+ *  - when NOTHING was fetched from the tracked bucket, it is empty/exhausted —
+ *    advance the walk by the deck stride and reset `a`.
+ */
+function vayuma_cf_cursor_step(?array $prev, int $pid, array $fetchedRowsForSlug, array $selectedIds = []): array
+{
+    $b = is_array($prev) ? (int)($prev['b'] ?? 0) : (int)(crc32((string)$pid) % 64);
+    $a = is_array($prev) ? (int)($prev['a'] ?? 0) : 0;
+    $trackedFetched = false;
+    foreach ($fetchedRowsForSlug as $r) {
+        if ((int)($r['shuffle_bucket'] ?? -1) === $b) {
+            $trackedFetched = true;
+            if (in_array((int)$r['id'], $selectedIds, true)) {
+                $a = max($a, (int)$r['id']);
+            }
+        }
+    }
+    if (!$trackedFetched) {
+        $b = ($b + 4) % 64;
+        $a = 0;
+    }
+    return ['b' => $b, 'a' => $a];
 }
 
 function vayuma_cf_cursor_encode(array $cursor): string
@@ -159,8 +201,9 @@ function vayuma_cf_weighted_pick(array $rows, int $take): array
     if ($take <= 0 || !$rows) {
         return [];
     }
+    $vals = array_values($rows);
     $scored = [];
-    foreach (array_values($rows) as $i => $r) {
+    foreach ($vals as $i => $r) {
         $w = max(0.05, (float)($r['quality_score'] ?? 0.5));
         $u = (mt_rand(1, 0x7fffffff) / 0x80000000); // (0, 1)
         $scored[] = ['k' => pow($u, 1 / $w), 'i' => $i];
@@ -170,7 +213,7 @@ function vayuma_cf_weighted_pick(array $rows, int $take): array
     });
     $out = [];
     foreach (array_slice($scored, 0, $take) as $s) {
-        $out[] = $rows[$s['i']];
+        $out[] = $vals[$s['i']];
     }
     return $out;
 }
@@ -501,14 +544,28 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
     // ---- cursor out ------------------------------------------------------
     $nextC = $cursor['c'];
     $lastFresh = (int)$cursor['fa'];
+    // 2026-12-13 algorithm audit: advance each circle's walk via the pure
+    // step helper (tracked-bucket watermark + stride advance) instead of
+    // naively stamping the last row's bucket.
+    $fetchedBySlug = [];
+    foreach ($bySrc['P'] as $r) {
+        $fetchedBySlug[(string)$r['circle_slug']][] = $r;
+    }
+    $selectedIdsBySlug = [];
     foreach ($page as $r) {
         if ($r['src'] === 'P') {
-            $slug = (string)$r['circle_slug'];
-            $prev = $nextC[$slug] ?? ['b' => (int)(crc32((string)$pid) % 64), 'a' => 0];
-            $nextC[$slug] = ['b' => (int)($r['shuffle_bucket'] ?? $prev['b']), 'a' => (int)$r['id']];
+            $selectedIdsBySlug[(string)$r['circle_slug']][] = (int)$r['id'];
         }
         if ($r['src'] === 'F') {
             $lastFresh = max($lastFresh, (int)$r['id']);
+        }
+    }
+    foreach ($fetchedBySlug as $slug => $slugRows) {
+        $nextC[$slug] = vayuma_cf_cursor_step($nextC[$slug] ?? null, $pid, $slugRows, $selectedIdsBySlug[$slug] ?? []);
+    }
+    foreach (array_keys($alloc) as $slug) {
+        if ($alloc[$slug] > 0 && !isset($fetchedBySlug[(string)$slug])) {
+            $nextC[(string)$slug] = vayuma_cf_cursor_step($nextC[$slug] ?? null, $pid, []);
         }
     }
     $next = vayuma_cf_cursor_encode(['v' => 1, 'c' => $nextC, 'fa' => $lastFresh, 'n' => (int)$cursor['n'] + 1, 's' => $screen]);
