@@ -45,6 +45,10 @@ assert.ok(!mediaBlock.slice(0, 900).includes('FOREIGN KEY'), 'post_media carries
 assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS community_inquiries'), 'inquiries table rebuilt');
 assert.ok(sql.includes("status ENUM('sent','replied','closed')"), 'inquiry status enum matches code');
 
+// users.avatar_url is ensured for the inbox sender row (guarded ALTER)
+assert.ok(sql.includes("ADD COLUMN avatar_url VARCHAR(255) NULL"), 'users.avatar_url guarded ALTER included');
+assert.ok(sql.includes('PREPARE st FROM @ddl'), 'guarded ALTER pattern (TiDB-safe)');
+
 // seed: all 16 circles + official profile
 for (const slug of ['general', 'maize', 'dairy', 'poultry', 'livestock', 'potatoes', 'legumes',
   'vegetables', 'fruits', 'cash-crops', 'pests', 'soil', 'irrigation', 'weather', 'market', 'fish-bees']) {

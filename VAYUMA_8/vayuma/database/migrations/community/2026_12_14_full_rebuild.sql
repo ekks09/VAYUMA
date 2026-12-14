@@ -45,6 +45,15 @@ DROP TABLE IF EXISTS community_post_votes;
 DROP TABLE IF EXISTS community_presence;
 
 -- ----------------------------------------------------------------------------
+-- 1b. One users column the community inbox reads (avatar on the sender row).
+--     Guarded ALTER: adds it only when missing, never touches existing data.
+-- ----------------------------------------------------------------------------
+SET @has_avatar = (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_url');
+SET @ddl = IF(@has_avatar = 0, 'ALTER TABLE users ADD COLUMN avatar_url VARCHAR(255) NULL', 'SELECT "users.avatar_url exists"');
+PREPARE st FROM @ddl; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- ----------------------------------------------------------------------------
 -- 2. THE CORRECT SCHEMA — community core (15 tables).
 -- ----------------------------------------------------------------------------
 
