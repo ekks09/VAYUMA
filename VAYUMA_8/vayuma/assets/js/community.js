@@ -382,7 +382,10 @@ function refreshIfStale() {
   if (state.loading || document.hidden) return;
   if (Date.now() - lastFeedAt < 90000) return;
   if ((window.scrollY || 0) > 400) return;
-  renderFeed(false);
+  // 2026-12-15 user ("community refreshing bug"): auto-refresh is SILENT —
+  // no skeleton flash, no scroll jump; the feed repaints only when the first
+  // page actually changed. Pull-to-refresh below stays the explicit path.
+  renderFeed(false, true);
 }
 window.addEventListener('focus', refreshIfStale);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfStale(); });
@@ -422,15 +425,18 @@ function safeCard(post) {
   }
 }
 
-async function renderFeed(append = false) {
+let lastFirstPageSig = '';
+async function renderFeed(append = false, silent = false) {
   if (state.loading) return;
   state.loading = true;
   const mount = $('#cmFeed');
   if (!append) {
-    mount.textContent = '';
-    const sk = el('div');
-    for (let i = 0; i < 4; i++) sk.appendChild(skeleton());
-    mount.appendChild(sk);
+    if (!silent) {
+      mount.textContent = '';
+      const sk = el('div');
+      for (let i = 0; i < 4; i++) sk.appendChild(skeleton());
+      mount.appendChild(sk);
+    }
     state.ended = false;
   }
   const params = {
@@ -450,8 +456,9 @@ async function renderFeed(append = false) {
     boot.feed = null;
     j = await api('feed.php', params, 'GET').catch(() => ({ ok: false }));
   }
-  if (!append) mount.textContent = '';
+  if (!append && !silent) mount.textContent = '';
   if (!j.ok) {
+    if (silent) { state.loading = false; return; }
     // 2026-12-13 (user: "reports offline and shows no posts"): say what is
     // actually wrong (offline vs server) and retry on our own a few times.
     const offline = j && j.error && j.error.code === 'offline';
@@ -474,6 +481,27 @@ async function renderFeed(append = false) {
   state.autoRetries = 0;
   lastFeedAt = Date.now();
   const posts = (j.data && j.data.posts) || [];
+  const firstSig = posts.map((p) => String(p.id) + ':' + String(p.display_time || '')).join('|');
+  if (silent) {
+    // Silent repaint: keep the current cards unless the first page changed.
+    if (firstSig && firstSig !== lastFirstPageSig) {
+      lastFirstPageSig = firstSig;
+      mount.textContent = '';
+      state.rendered.clear();
+      for (const post of posts) {
+        if (state.rendered.has(post.id)) continue;
+        state.rendered.add(post.id);
+        const node = safeCard(post);
+        if (!node) continue;
+        mount.appendChild(node);
+        observeCard(post.id, node);
+      }
+      state.cursor = j.data && j.data.next_cursor;
+    }
+    state.loading = false;
+    return;
+  }
+  if (!append) lastFirstPageSig = firstSig;
   if (!posts.length && !append) {
     // 2026-12-14 (user: "contradictory stacked states ... fake counter"): an
     // empty feed shows exactly ONE card — the counter box and the "all caught
@@ -571,18 +599,15 @@ $('#cm-feed').addEventListener('touchmove', (e) => {
   }
 }, { passive: true });
 
-/* ------------------------------------------------------ auto-hide header §4.1 */
-let lastY = 0;
-window.addEventListener('scroll', () => {
-  const y = window.scrollY;
+/* ------------------------------------------------- stationary header §4.1 */
+// 2026-12-15 user ("make it stationary so people can post easily"): the
+// header and category strip NEVER hide on scroll — posting stays reachable.
+(function steadyHeader() {
   const header = $('#cmHeader');
   const strip = $('#cmStrip');
-  const sheetOpen = $$('.cm-sheet, .cm-full').some((n) => !n.hidden);
-  if (sheetOpen || y < 80) { header.classList.remove('is-hidden'); strip.classList.remove('is-hidden'); }
-  else if (y - lastY > 24) { header.classList.add('is-hidden'); strip.classList.add('is-hidden'); }
-  else if (lastY - y > 8) { header.classList.remove('is-hidden'); strip.classList.remove('is-hidden'); }
-  lastY = y;
-}, { passive: true });
+  if (header) header.classList.remove('is-hidden');
+  if (strip) strip.classList.remove('is-hidden');
+})();
 
 /* ---------------------------------------------------------------- strip §4.2 */
 // 2026-12-14 (user: "remove subreddit/category friction ... category pills

@@ -131,9 +131,11 @@ test('storefront is a ready-state marketplace at zero listings', () => {
   // category yet" + "Be the First to Sell". The live count line now lives in
   // the sticky filter strip (mkt-bar__count).
   assert.ok(market.includes('mkt-bar__count tnum'), 'live listing count in the filter strip');
-  assert.ok(market.includes('No produce listed in this category yet'), 'ready-state empty title');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): unified empty state — copy in language.php,
+  // one 'List Produce' CTA through t().
+  assert.ok(market.includes("t('mkt_empty_title')"), 'ready-state empty title via t()');
   assert.ok(market.includes('mkt-ready'), 'ready-state block');
-  assert.ok(market.includes('Be the First to Sell'), 'farmer CTA');
+  assert.ok(market.includes("t('mkt_list_produce')"), 'farmer CTA via t()');
   assert.ok(market.includes('vayuma_market_kes'), 'KES formatter');
   assert.ok(market.includes('name="availability"'), 'availability filter');
   assert.ok(market.includes('name="verified"'), 'verified filter');

@@ -97,8 +97,10 @@ test('add-produce never blocks listing on verification (2026-12-13 user order)',
   // save endpoint requires login + CSRF only — no verification gate.
   const page = read('add_produce.php');
   assert.ok(page.includes('vayuma_farmer_is_verified($conn'), 'page computes verification');
-  assert.ok(page.includes("t('mkt_verified_required_title')"), 'advisory notice stays');
-  assert.ok(page.includes('href="profile.php"'), 'notice points at profile completion');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): the pre-listing advisory CARD is removed
+  // (it pushed the name field below the fold); the language copy stays and
+  // verification still never gates listing.
+  assert.ok(!page.includes("t('mkt_verified_required_title')"), 'advisory card removed from the form page');
   assert.ok(page.includes('verification must NEVER block listing'), 'unblock documented in code');
   const save = read('auth/save_produce_listing.php');
   assert.ok(!save.includes('vayuma_farmer_is_verified($conn'), 'save endpoint does not gate on verification');

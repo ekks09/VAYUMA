@@ -30,7 +30,8 @@ test('sticky search header: back, rounded search, + Sell pill', () => {
   const market = read('market_connect.php');
   assert.ok(market.includes('mkt-store-head'), 'header container');
   assert.ok(market.includes('id="mktStoreBack"'), 'back arrow');
-  assert.ok(market.includes('Search produce, seeds, tools...'), 'spec placeholder');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): short placeholder that never truncates.
+  assert.ok(market.includes('Search produce...'), 'spec placeholder');
   assert.ok(market.includes('mkt-store-head__sell'), 'Sell pill');
   assert.ok(market.includes('>+ Sell<'), 'spec Sell label');
   assert.ok(market.includes('add_produce.php'), 'Sell points at the listing flow');
@@ -66,17 +67,25 @@ test('exactly 8 quick category icons in a 4x2 grid, no counters (user override)'
 
 test('promo banner + sticky filter strip', () => {
   const market = read('market_connect.php');
-  assert.ok(market.includes('Direct Farm-to-Buyer Market'), 'banner headline');
-  assert.ok(market.includes('Zero middlemen'), 'banner subtext');
-  assert.ok(market.includes('List Produce'), 'banner CTA');
-  assert.ok(market.includes('All Counties'), 'county dropdown');
-  assert.ok(market.includes('Sort: Cheapest'), 'sort label');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): banner copy lives in language.php (both blocks).
+  assert.ok(read('includes/language.php').includes('Direct Farm-to-Buyer Market'), 'banner headline (language.php)');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): market copy now syncs strictly to the top
+  // language toggle — literals live in includes/language.php (both blocks).
+  const lang = read('includes/language.php');
+  assert.ok(lang.includes('Zero middlemen'), 'banner subtext (language.php)');
+  assert.ok(lang.includes("'mkt_list_produce' => 'List Produce'"), 'banner CTA (language.php)');
+  assert.ok(lang.includes('All Counties'), 'county dropdown (language.php)');
+  assert.ok(lang.includes('mkt_sort_price_low'), 'sort label via t()');
+  assert.ok(market.includes("t('mkt_sort_price_low')"), 'sort wired to language');
   assert.ok(market.includes('name="verified"'), 'verified toggle chip');
   const css = read('assets/css/storefront.css');
   assert.ok(/\.vayuma-store \.mkt-promo \{[^}]*height: 96px/s.test(css), '96px banner');
   assert.ok(/\.vayuma-store \.mkt-promo \{[^}]*border-radius: 14px/s.test(css), '14px banner radius');
   assert.ok(/\.vayuma-store \.mkt-bar \{[^}]*position: sticky/s.test(css), 'strip sticky');
-  assert.ok(/\.vayuma-store \.mkt-bar__row > \* \{ min-width: 0; \}/.test(css), 'no h-scroll from flex children');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): row 2 is a scrollable chip rail — children
+  // keep full labels (flex-shrink: 0 + nowrap) and the row scrolls instead.
+  assert.ok(/\.vayuma-store \.mkt-bar__row > \* \{ flex-shrink: 0; white-space: nowrap; \}/.test(css), 'no truncation in the chip rail');
+  assert.ok(/\.vayuma-store \.mkt-bar__row \{[^}]*overflow-x: auto/s.test(css), 'rail scrolls when crowded');
 });
 
 test('2-col product cards: county badge, bold KES price, full-width Order / WhatsApp', () => {
@@ -98,8 +107,12 @@ test('2-col product cards: county badge, bold KES price, full-width Order / What
 test('empty state is a single card — mkt-cats--empty grid deleted (user order)', () => {
   const market = read('market_connect.php');
   assert.ok(market.includes('mkt-empty-card'), 'single empty card');
-  assert.ok(market.includes('No produce listed in this category yet'), 'spec empty copy');
-  assert.ok(market.includes('Be the First to Sell'), 'spec empty CTA');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): one unified empty state, one List Produce CTA,
+  // copy strictly through the language toggle (never mixed Sw/En).
+  assert.ok(market.includes("t('mkt_empty_title')") && market.includes("t('mkt_list_produce')"), 'empty copy + CTA via t()');
+  const lang2 = read('includes/language.php');
+  assert.ok(lang2.includes('No produce listed yet'), 'EN empty title in language.php');
+  assert.ok(lang2.includes('Bado hakuna mazao sokoni'), 'SW empty title in language.php');
   assert.ok(market.includes('mkt-ready'), 'store-ready pins survive on the empty card');
   assert.ok(!market.includes('mkt-cats--empty'), 'the 26-tile empty grid is gone');
 });

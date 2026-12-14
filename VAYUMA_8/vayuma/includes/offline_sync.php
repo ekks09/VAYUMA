@@ -50,7 +50,7 @@ if (!function_exists('vayuma_offline_banner')) {
         $lastSyncKey = 'vayuma_offline_last_sync_' . $formKey;
         $strings = vayuma_offline_strings();
         ?>
-        <div class="vy-offline-banner" id="vyOfflineBanner-<?= htmlspecialchars($formKey, ENT_QUOTES, 'UTF-8') ?>" role="status" aria-live="polite">
+        <div class="vy-offline-banner" id="vyOfflineBanner-<?= htmlspecialchars($formKey, ENT_QUOTES, 'UTF-8') ?>" role="status" aria-live="polite" hidden>
             <span class="vy-offline-banner__dot" aria-hidden="true"></span>
             <span class="vy-offline-banner__text">
                 <span id="vyOfflineStatus-<?= htmlspecialchars($formKey, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($strings['checking'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -117,13 +117,17 @@ if (!function_exists('vayuma_offline_script')) {
                 var count = items.length;
                 countEl.textContent = count > 0 ? ' · ' + count + ' item' + (count !== 1 ? 's' : '') + ' waiting' : '';
                 countEl.style.display = count > 0 ? 'inline' : 'none';
-                if (count > 0) {
+                // 2026-12-15 user ("Sync active strip is bloat"): the strip
+                // shows only when offline or when the sync queue has items.
+                if (count > 0 || !navigator.onLine) {
+                    banner.hidden = false;
                     banner.classList.remove('vy-offline-banner--online');
                     statusEl.textContent = VY_OFFLINE.offline;
                 } else {
                     var lastSync = localStorage.getItem(lastSyncKey);
                     statusEl.textContent = lastSync ? VY_OFFLINE.lastSynced + ' ' + lastSync : VY_OFFLINE.allSynced;
                     banner.classList.add('vy-offline-banner--online');
+                    banner.hidden = true;
                 }
             }
 

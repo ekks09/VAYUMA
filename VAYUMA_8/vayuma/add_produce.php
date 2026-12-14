@@ -138,11 +138,34 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
   .va-profile-form-grid { grid-template-columns: 1fr; }
   .va-profile-full { grid-column: auto; }
 }
+
+/* 2026-12-15 user fixes (List Produce form):
+   - Back pill: emerald on any page background so it never hides in the header
+     (spec: color #34D399 + 1px solid rgba(52,211,153,0.35) border).
+   - Floating Vayuma AI shield hidden while on this form.
+   - ONE compact photo strip: camera + gallery side by side + small thumbs. */
+.add-produce-page .vy-workspace-back a {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 999px;
+  color: #34D399 !important; border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.10); text-decoration: none; font-weight: 700;
+}
+.add-produce-page .vayuma-ai-fab,
+.add-produce-page .vy-ai-fab,
+body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
+.produce-photo-card--strip { min-height: 0; padding: 12px; }
+.produce-photo-strip { display: flex; gap: 8px; }
+.produce-photo-strip .produce-photo-card__tap {
+  min-height: 64px; flex: 1 1 0; display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; padding: 8px 10px; cursor: pointer;
+}
+.produce-photo-strip__thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.produce-photo-strip__thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; }
 </style>
 
 </head>
 
-<body>
+<body class="add-produce-page" data-no-ai-fab>
 <?php vayuma_language_selector(); ?>
 
 <header class="header">
@@ -179,16 +202,10 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
       <div class="va-profile-error" role="status">No produce categories are available right now. Please try again later.</div>
     <?php endif; ?>
 
-    <?php if (!$farmerVerified): ?>
-      <!-- 2026-12-13 user order: verification must NEVER block listing — the
-           marketplace was unusable when the identity wall gated this form.
-           The notice stays as an advisory; the form below always renders. -->
-      <div class="va-profile-card" role="status">
-        <h2><?= htmlspecialchars(t('mkt_verified_required_title'), ENT_QUOTES, 'UTF-8') ?></h2>
-        <p><?= htmlspecialchars(t('mkt_verified_required_body'), ENT_QUOTES, 'UTF-8') ?></p>
-        <p><a class="va-btn va-btn--primary" href="profile.php"><?= htmlspecialchars(t('mkt_verified_required_cta'), ENT_QUOTES, 'UTF-8') ?></a></p>
-      </div>
-    <?php endif; ?>
+    <?php /* 2026-12-15 user order: the pre-listing advisory card is gone —
+           the form opens straight on Produce Name + quick chips. The pinned
+           rule from 2026-12-13 stands: verification must NEVER block listing —
+           the form below always renders. */ ?>
     <div class="va-profile-card">
         <?php vayuma_offline_banner('add_produce', 'auth/save_produce_listing.php'); ?>
 
@@ -253,25 +270,26 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
 
             <div class="va-profile-form-group">
                 <span class="va-profile-label-field" id="producePhotoLabel"><?= htmlspecialchars(t('produce_photo_title'), ENT_QUOTES, 'UTF-8') ?></span>
-                <div class="produce-photo-card" data-photo-card data-invalid-message="<?= htmlspecialchars(t('produce_photo_invalid'), ENT_QUOTES, 'UTF-8') ?>">
+                <!-- 2026-12-15 user order: ONE compact photo strip — camera +
+                     gallery triggers + thumbnails (up to 4) in a single card. -->
+                <div class="produce-photo-card produce-photo-card--strip" data-photo-card data-invalid-message="<?= htmlspecialchars(t('produce_photo_invalid'), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" hidden>
-                    <label for="image" class="produce-photo-card__tap" data-photo-trigger>
-                        <svg class="produce-photo-card__icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                        <span><?= htmlspecialchars(t('produce_photo_title'), ENT_QUOTES, 'UTF-8') ?></span>
-                        <small class="produce-photo-card__hint"><?= htmlspecialchars(t('produce_photo_hint'), ENT_QUOTES, 'UTF-8') ?></small>
-                    </label>
+                    <input type="file" id="extraPhotos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                    <div class="produce-photo-strip">
+                        <label for="image" class="produce-photo-card__tap produce-photo-strip__main" data-photo-trigger>
+                            <svg class="produce-photo-card__icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                            <span><?= htmlspecialchars(t('produce_photo_title'), ENT_QUOTES, 'UTF-8') ?></span>
+                        </label>
+                        <label for="extraPhotos" class="produce-photo-card__tap produce-photo-strip__more">
+                            <svg class="produce-photo-card__icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+                            <span>Add more photos (up to 4)</span>
+                        </label>
+                    </div>
+                    <small class="produce-photo-card__hint" style="margin-top:6px"><?= htmlspecialchars(t('produce_photo_hint'), ENT_QUOTES, 'UTF-8') ?></small>
                     <img class="produce-photo-card__preview" data-photo-preview alt="" hidden>
                     <button type="button" class="produce-photo-card__remove" data-photo-remove hidden><?= htmlspecialchars(t('produce_photo_remove'), ENT_QUOTES, 'UTF-8') ?></button>
+                    <div id="extraPhotosPreview" class="produce-photo-strip__thumbs"></div>
                     <p class="produce-photo-card__error" data-photo-error role="alert" hidden></p>
-                </div>
-                <div class="produce-photo-card" style="margin-top:12px">
-                    <input type="file" id="extraPhotos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple hidden>
-                    <label for="extraPhotos" class="produce-photo-card__tap" style="min-height:84px">
-                        <svg class="produce-photo-card__icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
-                        <span>Add more photos (up to 4)</span>
-                        <small class="produce-photo-card__hint">Show different angles, packaging and quality &mdash; buyers decide with their eyes.</small>
-                    </label>
-                    <div id="extraPhotosPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
                 </div>
             </div>
 
@@ -410,6 +428,17 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
             </div>
 
 
+            <button
+                type="submit"
+                class="submit-button"
+                data-busy-label="Creating listing…"
+                <?= ($categoryLoadError || !$categories) ? 'disabled' : '' ?>
+            >
+
+                📤 Publish Produce Listing
+
+            </button>
+
             <!-- 2026-12-13 user order: listing must be quick — only the
                  essentials stay on screen; everything optional collapses. -->
             <details class="produce-more" style="margin:14px 0;border:1px solid #DCE8DD;border-radius:14px;padding:10px 14px;background:#F8FBF9">
@@ -469,19 +498,6 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
               </div>
               </div>
             </details>
-
-
-
-            <button
-                type="submit"
-                class="submit-button"
-                data-busy-label="Creating listing…"
-                <?= ($categoryLoadError || !$categories) ? 'disabled' : '' ?>
-            >
-
-                📤 Publish Produce Listing
-
-            </button>
 
         </form>
 

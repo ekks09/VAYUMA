@@ -64,16 +64,25 @@ if (!function_exists('vayuma_floating_nav')) {
             return '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261203#va-icon-' . $h($safeName) . '"/></svg>';
         };
         $current = (string)strtok($current, '?');
+        // 2026-12-15 user ("Market tab must be active while I'm inside List
+        // Produce"): market sub-routes light up the Market dock slot and never
+        // the "More" sheet pill. The sheet rows themselves keep every link.
+        $marketFamily = ['add_produce.php', 'my_produce.php', 'produce_details.php', 'marketplace_orders.php', 'cart.php', 'rfq.php'];
+        $navCurrent = in_array($current, $marketFamily, true) ? 'market_connect.php' : $current;
         $hasMore = !empty($nav['more']) || !empty($nav['groups']);
         $destinationCurrent = static function ($item) use ($current): bool {
             return is_array($item) && isset($item[0]) && $current !== ''
                 && $current === (string)strtok((string)$item[0], '?');
         };
         $moreCurrent = false;
+        if (in_array($current, $marketFamily, true)) {
+            // market sub-routes belong to the Market slot (above), not "More".
+        }
         foreach ((array)($nav['more'] ?? []) as $moreItem) {
+            if (in_array($current, $marketFamily, true)) break;
             if ($destinationCurrent($moreItem)) { $moreCurrent = true; break; }
         }
-        if (!$moreCurrent) {
+        if (!$moreCurrent && !in_array($current, $marketFamily, true)) {
             foreach ((array)($nav['groups'] ?? []) as $moreGroup) {
                 foreach ((array)$moreGroup as $moreItem) {
                     if ($destinationCurrent($moreItem)) { $moreCurrent = true; break 2; }
@@ -91,7 +100,7 @@ if (!function_exists('vayuma_floating_nav')) {
         $dockIndex = 0;
         foreach ((array)($nav['primary'] ?? []) as $text => $item) {
             [$href, $iconName] = $item;
-            $active = $current !== '' && $current === (string)strtok((string)$href, '?');
+            $active = $navCurrent !== '' && $navCurrent === (string)strtok((string)$href, '?');
             $a11y = $h($label((string)$text));
             $short = $h($shortLabels[(string)$text] ?? $label((string)$text));
             $out .= '<a href="' . $h($href) . '" aria-label="' . $a11y . '" title="' . $a11y . '"' . ($active ? ' class="is-active" aria-current="page"' : '') . '>'

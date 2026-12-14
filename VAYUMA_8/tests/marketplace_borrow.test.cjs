@@ -57,7 +57,10 @@ test('listing cards carry the high-signal set', () => {
   assert.ok(market.includes('vayuma_market_kes'), 'KES helper');
   // 2026-12-13 user override: the free-text location prompt is replaced by the
   // "All Counties" dropdown in the sticky filter strip.
-  assert.ok(market.includes('All Counties'), 'county dropdown');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): the label syncs to the language toggle —
+  // market_connect wires t('mkt_filter_counties'); copy lives in language.php.
+  assert.ok(market.includes("t('mkt_filter_counties')"), 'county dropdown via t()');
+  assert.ok(read('includes/language.php').includes('All Counties'), 'county label (language.php)');
   assert.ok(market.includes('name="location"'), 'location filter intact');
 });
 

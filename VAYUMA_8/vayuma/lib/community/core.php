@@ -314,7 +314,24 @@ function vayuma_cm_display_time(string $type, string $createdAt): string
     if ($type === 'vc_market') {
         return 'Prices';
     }
-    $ts = strtotime($createdAt) ?: 0;
+    // 2026-12-15 user ("wrong time counter"): created_at is stored in UTC
+    // (NOW()/UTC_TIMESTAMP on TiDB) but strtotime() parsed it as the PHP
+    // local timezone (Africa/Nairobi) — every "x ago" ran 3 hours ahead of
+    // the truth. Parse the naive datetime explicitly as UTC.
+    $ts = 0;
+    if ($createdAt !== '') {
+        try {
+            $cmDt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $createdAt, new \DateTimeZone('UTC'));
+            if ($cmDt instanceof \DateTimeImmutable) {
+                $ts = $cmDt->getTimestamp();
+            }
+        } catch (\Throwable $cmTimeErr) {
+            $ts = 0;
+        }
+        if (!$ts) {
+            $ts = strtotime($createdAt . ' UTC') ?: 0;
+        }
+    }
     $d = time() - $ts;
     if ($d < 60) {
         return 'just now';
