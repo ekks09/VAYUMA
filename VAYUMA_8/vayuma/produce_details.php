@@ -412,14 +412,9 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
     <button class="mkt-fav<?= $mpIsFav ? ' is-active' : '' ?>" data-fav="<?= (int)$produce['id'] ?>" aria-label="<?= h(vayuma_lang_is_sw() ? 'Hifadhi' : 'Save') ?>">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.3C.6 8.6 2.2 5 5.6 5c2 0 3.3 1.1 4.4 2.5h.1C11.2 6.1 12.5 5 14.4 5c3.4 0 5 3.6 3.6 6.7C19.5 16.4 12 21 12 21z"/></svg>
     </button>
-    <?php if ($currentUserId > 0 && $mpSellerId !== $currentUserId && $mpSellerPhone !== ''): ?>
-      <a class="mkt-btn mkt-btn--ghost" href="tel:<?= h($mpSellerPhone) ?>">
-        <svg class="va-icon" width="18" height="18"><use href="frontend/images/icons.svg?v=20261202#va-icon-call"/></svg> <?= h(vayuma_lang_is_sw() ? 'Piga' : 'Call') ?>
-      </a>
-      <?php if ($mpSellerWhatsapp !== ''): ?>
-      <a class="mkt-btn mkt-btn--wa" target="_blank" rel="noopener" href="https://wa.me/<?= h(preg_replace('/[^0-9]/', '', $mpSellerWhatsapp)) ?>">WhatsApp</a>
-      <?php endif; ?>
-    <?php endif; ?>
+    <?php /* 2026-12-13 PWA inspection: Call/WhatsApp moved to the one-tap
+             contact bar below — one home for contact, no duplicate buttons
+             stacked over each other on mobile. */ ?>
     <?php if ($currentUserId > 0 && $canPlaceOrder && $mpSellerId !== $currentUserId && ($produce['status'] ?? '') === 'available'): ?>
       <button class="mkt-btn mkt-btn--primary mkt-btn--grow" data-open-order-modal><?= h(vayuma_lang_is_sw() ? 'Ombi la Kununua' : 'Request to Buy') ?></button>
     <?php elseif ($currentUserId === 0): ?>

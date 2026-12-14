@@ -24,6 +24,14 @@
     if (suggestBox) { suggestBox.hidden = true; }
   }
 
+  // 2026-12-13 PWA inspection: names come from the database and were pasted
+  // into innerHTML raw ("Murang'a <b>..." would break or inject markup).
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
   function renderSuggest(data) {
     if (!suggestBox) { return; }
     var html = '';
@@ -31,14 +39,14 @@
       html += '<div class="mkt-suggest__label">Categories</div>';
       data.categories.forEach(function (c) {
         html += '<a class="mkt-suggest__item" href="market_connect.php?category_id=' + encodeURIComponent(c.id) + '">' +
-          '<span class="mkt-suggest__kind">Category</span>' + c.name + '</a>';
+          '<span class="mkt-suggest__kind">Category</span>' + escHtml(c.name) + '</a>';
       });
     }
     if (data.products && data.products.length) {
       html += '<div class="mkt-suggest__label">Products</div>';
       data.products.forEach(function (p) {
         html += '<a class="mkt-suggest__item" href="produce_details.php?id=' + encodeURIComponent(p.id) + '">' +
-          '<span class="mkt-suggest__kind">Product</span>' + p.produce_name + '</a>';
+          '<span class="mkt-suggest__kind">Product</span>' + escHtml(p.produce_name) + '</a>';
       });
     }
     if (html === '') {
