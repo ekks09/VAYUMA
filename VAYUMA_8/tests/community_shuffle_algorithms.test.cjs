@@ -24,7 +24,7 @@ test('feed engine runs the named shuffle algorithm stack', () => {
   assert.match(feed, /pow\(\$u, 1 \/ \$w\)/, 'Efraimidis-Spirakis keys');
   // A5 deterministic page permutation
   assert.match(feed, /function vayuma_cf_page_seed\(/);
-  assert.match(feed, /mt_srand\(vayuma_cf_page_seed\(/);
+  assert.match(feed, /mt_srand\((vayuma_cf_page_seed\(|\$ps\))/, 'page-seeded RNG stream position');
   assert.match(feed, /\['_k'\] = mt_rand\(\)/);
   // screen key persisted in the cursor
   assert.match(feed, /'s' => \$screen/);
@@ -56,7 +56,7 @@ test('every surface derives its own screen deck key', () => {
   // the client ships the boot-screen nonce fix, cache bump to community-8.
   // Pin override 2026-12-15 user (T67 feed reality pass): the client ships the
   // image-proxy fallback + floating New posts control — cache bump community-9.
-  assert.ok(read('community.php').includes('community.js?v=community-9'), 'cache-busted client');
+  assert.ok(read('community.php').includes('community.js?v=community-10'), 'cache-busted client');
 });
 
 // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the gz payload + CLI loader are retired;

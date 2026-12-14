@@ -39,15 +39,21 @@ require_once __DIR__ . '/includes/svg_glyphs.php';
 require_once __DIR__ . '/lib/ledger.php';
 require_once __DIR__ . '/includes/components/ledger_sheets.php';
 
-$tr = static fn(string $en, string $sw): string => $sw ? $sw : $en;
+$tr = static fn(string $en, string $s): string => $sw ? $s : $en; // T68: honour the active language (was always Swahili)
 $isSW = $sw;
 
 /* ---- ledger VM (2026-12-12 money UI spec §6) ---- */
+// T68 (user: "the ledger page says page cannot be reached"): $farms/$crops were
+// referenced without ever being loaded — any visit with ?farm= fataled on
+// array_filter(null). Load them the way farmer_dashboard does, and validate
+// ownership against 'id' (the row key the farms query actually returns).
+$farms = vayuma_farmer_farms($conn, $userId) ?? [];
 $farmId = (int)($_GET['farm'] ?? $_SESSION['fw_farm_id'] ?? 0);
 if ($farmId > 0) {
-    $ownedFarms = array_values(array_filter($farms, static fn($f): bool => (int)($f['farm_id'] ?? 0) === $farmId));
+    $ownedFarms = array_values(array_filter($farms, static fn($f): bool => (int)($f['id'] ?? 0) === $farmId));
     if (!$ownedFarms) $farmId = 0;
 }
+$crops = $farmId > 0 ? vayuma_farm_crops($conn, $farmId) : [];
 $period = in_array($_GET['period'] ?? '', ['season', 'month', 'all'], true) ? (string)$_GET['period'] : 'season';
 $filter = [
     'type' => in_array($_GET['type'] ?? '', ['sale', 'expense'], true) ? (string)$_GET['type'] : null,
@@ -117,7 +123,7 @@ $seasonUnits = vayuma_season_units();
     <title><?= $h($tr('Ledger', 'Leja')) ?> | VAYUMA TRIX</title>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
-    <link rel="stylesheet" href="assets/css/ledger.css?v=2">
+    <link rel="stylesheet" href="assets/css/ledger.css?v=3">
 </head>
 <body class="va-page">
     <div class="ch-page">
@@ -147,7 +153,7 @@ $seasonUnits = vayuma_season_units();
                 </a>
             </div>
             <div class="ledger-gauge-wrap">
-                <?= vayuma_ledger_gauge_markup($sum, 168, true, ['fd_money_state_profit' => $tr('Profit', 'Faida'), 'fd_money_state_loss' => $tr('Loss', 'Hasara'), 'fd_money_state_even' => $tr('Even', 'Sawa'), 'fd_money_state_none' => $tr('No records yet', 'Hakuna rekodi')]) ?>
+                <?= vayuma_ledger_gauge_markup($sum, 168, true, $sw ? 'sw' : 'en') /* T68: 4th arg is the lang string — an array here fataled the whole page (TypeError) */ ?>
             </div>
         </section>
 
