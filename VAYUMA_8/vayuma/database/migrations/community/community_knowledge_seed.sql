@@ -296,7 +296,7 @@ SELECT p.id, 'vc_guide', f.circle_slug, f.flair, c.name,
  f.image, 'photo', f.source_name,
  f.source_name, f.title, f.source_url, '', 2024, NULL,
  CONCAT('kn:', f.id, ':', c.id, ':', e.id),
- 'A', 0.85, (f.id * 7 + c.id * 5 + e.id * 13) %% 64,
+ 'A', 0.85, (f.id * 7 + c.id * 5 + e.id * 13) % 64,
  0, 0, 0, 0, 'published', NULL,
  UTC_TIMESTAMP() - INTERVAL (f.id * 3 + c.id * 2 + e.id * 10) DAY
 FROM community_knowledge_facts f
