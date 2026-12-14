@@ -48,8 +48,11 @@ test('photo + caption composer: no circles/flair/title, derived title, paste & d
 
 test('feed health: offline strip is factual, boot fallback + endless cursor live', () => {
   const js = read('vayuma/assets/js/community.js');
-  assert.ok(js.includes("reconnect to see new posts"), 'offline banner no longer claims saved posts');
-  assert.ok(js.includes('navigator.onLine === false'), 'offline strip only when really offline');
+  // PIN OVERRIDE 2026-12-13 (user: "it openly says offline" while loading):
+  // the banner is now connection language and fires ONLY on a failed request —
+  // navigator.onLine reported false under proxied webviews while fetch worked.
+  assert.ok(js.includes("Connection problem"), 'offline banner is connection language');
+  assert.ok(js.includes("j.error.code === 'offline'"), 'offline = factual fetch failure');
   assert.ok(js.includes('boot.feed.posts.length > 0'),
     'empty boot feed falls through to a live fetch (no trapped empty screen)');
   assert.ok(js.includes('renderFeed(true)'), 'sentinel keeps appending pages');

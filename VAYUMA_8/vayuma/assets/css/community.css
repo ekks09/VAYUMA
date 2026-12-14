@@ -97,7 +97,10 @@ img{display:block;max-width:100%}
 .cm-sortbtn{height:38px;padding:0 10px;border-radius:var(--radius-control);background:var(--bg-surface-elevated);font:600 13px/38px var(--font-sans);color:var(--text-secondary);display:inline-flex;align-items:center;gap:4px}
 
 /* -------------------------------------------------------------------- feed */
-.cm-feedwrap{padding-bottom:calc(var(--nav-h) + var(--safe-b) + 24px)}
+/* 2026-12-13 (user: feed "overlaps with the posting UI"): the floating dock
+   (--dock-height + --dock-gap + safe area) is taller than the old --nav-h
+   reserve, so the last card/end note slid under it. Reserve the true height. */
+.cm-feedwrap{padding-bottom:calc(var(--dock-height, 66px) + var(--dock-gap, 14px) + var(--safe-b) + 28px)}
 .cm-card{
   background:var(--bg-surface);padding:12px 14px 4px;border-bottom:1px solid var(--edge);
   content-visibility:auto;contain-intrinsic-size:auto 420px;

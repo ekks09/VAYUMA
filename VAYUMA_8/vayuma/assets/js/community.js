@@ -15,8 +15,8 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "You're offline — reconnect to see new posts.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "You're offline — posts will load when you reconnect.", retry: 'Try again', retrying: 'Retrying…', feed_loading: 'Loading the community library — {n} of {m}+ posts and counting. It fills automatically; pull to refresh in a moment.', empty_feed: 'Your feed is warming up. Follow farmers or join circles to fill it.', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Huna mtandao — ungana tena kuona machapisho mapya.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Huna mtandao — machapisho yatapakia utakapoungana tena.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', feed_loading: 'Inapakia maktaba ya jamii — machapisho {n} kati ya {m}+ na yanaendelea. Yenjia yenyewe; buruta kusasisha.', empty_feed: 'Lako la kula linajaa. Fuata wakulima au jiunge na vikundi.', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', feed_loading: 'Loading the community library — {n} of {m}+ posts and counting. It fills automatically; pull to refresh in a moment.', empty_feed: 'Your feed is warming up. Follow farmers or join circles to fill it.', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', feed_loading: 'Inapakia maktaba ya jamii — machapisho {n} kati ya {m}+ na yanaendelea. Yenjia yenyewe; buruta kusasisha.', empty_feed: 'Lako la kula linajaa. Fuata wakulima au jiunge na vikundi.', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
@@ -109,11 +109,11 @@ async function api(path, body, method = 'GET') {
   try {
     res = await fetch(url, opts);
   } catch (e) {
-    // Network-level failure. The "offline" strip is a factual state: it only
-    // appears when the device really is offline (2026-12-13 user report — the
-    // old banner claimed "showing saved posts" on any flaky fetch while online).
+    // Factual trigger only (2026-12-13 user: "it openly says offline" while
+    // loading): the strip appears when a request ACTUALLY fails — never just
+    // because navigator.onLine is false (proxied webviews often lie about it).
     const off = $('#cmOffline');
-    if (off && typeof navigator !== 'undefined' && navigator.onLine === false) off.hidden = false;
+    if (off) off.hidden = false;
     return { ok: false, error: { code: 'offline', message: 'Network error' } };
   }
   const off = $('#cmOffline');
@@ -141,7 +141,7 @@ async function outboxFlush() {
 }
 window.addEventListener('online', () => { $('#cmOffline').hidden = true; outboxFlush(); if (!state.loading) renderFeed(false); });
 window.addEventListener('offline', () => { $('#cmOffline').hidden = false; });
-if (!navigator.onLine) $('#cmOffline').hidden = false;
+// (2026-12-13) no boot-time 'offline' from navigator.onLine — see api() catch.
 
 /* ----------------------------------------------------- seen tracking §5.5 */
 function trackSeen(id, node) {
@@ -405,6 +405,18 @@ function skeleton() {
   return s;
 }
 
+// 2026-12-13 (user: "one post per page ... then crashes"): a post missing its
+// author/circle (or any render error) used to throw inside the paint loop and
+// freeze the feed at one card. Bad posts are now skipped, never fatal.
+function safeCard(post) {
+  if (!post || post.id == null || !post.author || !post.circle) return null;
+  try {
+    return buildCard(post);
+  } catch (e) {
+    return null;
+  }
+}
+
 async function renderFeed(append = false) {
   if (state.loading) return;
   state.loading = true;
@@ -437,7 +449,7 @@ async function renderFeed(append = false) {
   if (!j.ok) {
     // 2026-12-13 (user: "reports offline and shows no posts"): say what is
     // actually wrong (offline vs server) and retry on our own a few times.
-    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const offline = j && j.error && j.error.code === 'offline';
     const migrate = j && j.error && j.error.code === 'migrate';
     const err = el('div', 'cm-errcard');
     err.innerHTML = '<div>' + (migrate ? t('feed_error_migrate') : (offline ? t('feed_error_offline') : t('feed_error'))) + '</div>';
@@ -483,9 +495,11 @@ async function renderFeed(append = false) {
   for (const post of posts) {
     if (state.rendered.has(post.id)) continue;
     state.rendered.add(post.id);
-    mount.appendChild(buildCard(post));
+    const node = safeCard(post);
+    if (!node) continue;
+    mount.appendChild(node);
     painted++;
-    observeCard(post.id, mount.lastElementChild);
+    observeCard(post.id, node);
   }
   state.cursor = j.data && j.data.next_cursor;
   if (!posts.length || painted === 0) {
@@ -957,9 +971,10 @@ function openComposer() {
       $('#cmComposerPost').textContent = 'Post';
       let j = {};
       try { j = JSON.parse(xhr.responseText); } catch (e) {}
-      if (j.ok && j.data && j.data.post) {
+      const fresh = j && j.ok && j.data ? safeCard(j.data.post) : null;
+      if (fresh) {
         state.rendered.delete(j.data.post.id);
-        $('#cmFeed').prepend(buildCard(j.data.post));
+        $('#cmFeed').prepend(fresh);
         toast(j.data.notice || 'Posted');
       } else {
         toast((j.error && j.error.message) || 'Post failed — draft kept');
@@ -1292,7 +1307,10 @@ $('#cmSearchBtn').onclick = () => {
           body.appendChild(e);
           return;
         }
-        for (const item of items) body.appendChild(buildCard(item));
+        for (const item of items) {
+          const node = safeCard(item);
+          if (node) body.appendChild(node);
+        }
       });
     }, 250);
   };
