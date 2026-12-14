@@ -263,10 +263,13 @@ html body .fw-subnav a[aria-current="page"] { background: var(--accent-emerald);
 html body .m-nav {
   position: fixed; z-index: 1200;
   left: var(--dock-gap); right: var(--dock-gap);
-  bottom: calc(var(--dock-gap) + var(--safe-bottom));
-  height: var(--dock-height);
+  /* 2026-12-14 user master prompt: the safe area lives INSIDE the dock as
+     bottom padding (no downward offset to clip the + Log label at the
+     screen edge) and the container grows to 68px. */
+  bottom: var(--dock-gap);
+  min-height: 68px; height: auto;
   display: flex; align-items: stretch; justify-content: space-around; gap: 1px;
-  padding: 4px;
+  padding: 4px 4px max(8px, env(safe-area-inset-bottom));
   border-radius: var(--radius-outer);
   background: var(--bg-glass);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -276,6 +279,9 @@ html body .m-nav {
   box-shadow: var(--shadow-float);
   margin: 0; width: auto; max-width: none;
 }
+/* One grid, one label rule — every route renders the SAME bar (2026-12-14:
+   labels used to truncate differently per page). */
+html body .m-nav.m-nav--six { display: grid; grid-template-columns: repeat(6, 1fr); }
 html body .m-nav > a,
 html body .m-nav > .m-sheet > summary {
   position: relative; flex: 1 1 0; min-width: 0;
@@ -291,12 +297,12 @@ html body .m-nav > .m-sheet { flex: 1 1 0; min-width: 0; display: flex; }
 html body .m-nav > .m-sheet > summary { width: 100%; padding: 6px 1px; min-height: 0; }
 html body .m-nav > a { padding: 6px 1px; }
 html body .m-nav > .m-sheet > summary::-webkit-details-marker { display: none; }
-html body .m-nav span { color: inherit; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
-/* Visible dock labels at 11px (2026-12-14 user: nav labels truncated as
-   "Overvi.../Comm..." — fix spacing so they never truncate at 360px).
-   Container/slot padding and gaps are tightened below so Overview, Crops and
-   Community fit whole; ellipsis stays only as the last-resort safety net. */
-html body .m-nav .m-nav__label { display: block; font: 600 11px/13px var(--font, system-ui, sans-serif); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+html body .m-nav span { color: inherit; max-width: 100%; overflow-wrap: normal; white-space: nowrap; text-align: center; }
+/* Dock labels: 10px, nowrap, six equal 1fr slots (2026-12-14 master prompt:
+   "Shorten labels to crisp single words ... at font-size: 10px;
+   white-space: nowrap ... so zero labels truncate with ..."). Short display
+   labels come from floating_nav.php; nothing wraps or ellipsizes at 360px. */
+html body .m-nav .m-nav__label { display: block; font: 600 10px/12px var(--font, system-ui, sans-serif); letter-spacing: -0.01em; overflow: hidden; text-overflow: clip; white-space: nowrap; max-width: 100%; }
 /* Flat centre + (2026-12-11): the third dock button fits the panel
    dimensions — no floating elevation, no overflow. Mirrors mobile-app.css
    so shells that never load that file still render the same +Log FAB). */

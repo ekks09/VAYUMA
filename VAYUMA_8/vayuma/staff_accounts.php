@@ -81,7 +81,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $res = vayuma_ac_moderate_post($conn, $staffId, (int)($_POST['post_id'] ?? 0), (string)($_POST['mod_action'] ?? ''));
                     $flash($res['message'], $self);
                 } elseif ($action === 'ac_community_import') {
-                    $res = vayuma_ac_import_posts($conn, 2500, 20);
+                    $res = vayuma_ac_import_posts($conn, 2500, 15);
+                    if ((string)($_POST['ac_import_json'] ?? '') === '1') {
+                        // One-click full import: the page loops this call until
+                        // done=true and shows live progress (2026-12-14).
+                        header('Content-Type: application/json');
+                        echo json_encode(['ok' => true, 'data' => $res]);
+                        exit;
+                    }
                     $flash('Community import: +' . $res['inserted'] . ' posts from ' . $res['scanned'] . ' rows (' . $res['seconds'] . 's) — total ' . $res['have'] . ($res['done'] ? ' — corpus complete' : ' — press again to continue') . ($res['error'] !== '' ? ' — ' . $res['error'] : ''), $self);
                 } else {
                     $_SESSION['ac_probe'] = vayuma_ac_feed_probe($conn);
@@ -461,7 +468,36 @@ $badges = static function (array $row) use ($tr, $h): string {
   <h3 style="margin-top:14px"><?= $h($tr('Community control', 'Udhibiti wa jamii')) ?></h3>
   <p style="margin:4px 0"><?= (int)$acCommunity['total'] ?> <?= $h($tr('posts in the database', 'machapisho kwenye hifadhidata')) ?> — <?= (int)$acCommunity['published'] ?> <?= $h($tr('published', 'yaliyochapishwa')) ?>, <?= (int)$acCommunity['pending'] ?> <?= $h($tr('pending', 'yanayosubiri')) ?>, <?= (int)$acCommunity['circles'] ?> <?= $h($tr('circles', 'vikundi')) ?>.</p>
   <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
-    <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_community_import"><button type="submit" class="vy-acc-btn"><?= $h($tr('Import community posts', 'Ingiza machapisho')) ?></button></form>
+    <form method="post" id="acImportForm"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_community_import"><button type="submit" class="vy-acc-btn" id="acImportBtn"><?= $h($tr('Import community corpus (52,817 posts)', 'Ingiza corpus ya jamii (machapisho 52,817)')) ?></button><p id="acImportStatus" role="status" aria-live="polite" style="margin:6px 0 0;font-size:12px;opacity:.85"></p></form>
+    <script>
+    (function () {
+      var f = document.getElementById('acImportForm');
+      if (!f || !window.fetch) return;
+      f.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var btn = document.getElementById('acImportBtn');
+        var st = document.getElementById('acImportStatus');
+        btn.disabled = true;
+        var step = function () {
+          var fd = new FormData(f);
+          fd.append('ac_import_json', '1');
+          fetch(f.getAttribute('action') || location.href, { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              var d = (j && j.data) || {};
+              if (!j || !j.ok) { st.textContent = (j && j.error) || 'Import failed.'; btn.disabled = false; return; }
+              if (d.error) { st.textContent = d.error + ' — ' + (d.have || 0) + ' posts so far.'; btn.disabled = false; return; }
+              st.textContent = 'Importing the community corpus… ' + (d.have || 0) + ' posts in the database (' + (d.scanned || 0) + ' rows read). Keep this page open.';
+              if (d.done) { st.textContent = 'Community corpus complete — ' + (d.have || 0) + ' posts. The community feed is live.'; btn.disabled = false; return; }
+              setTimeout(step, 300);
+            })
+            .catch(function () { st.textContent = 'Network error — press the button to continue from where it stopped.'; btn.disabled = false; });
+        };
+        st.textContent = 'Starting import…';
+        step();
+      });
+    })();
+    </script>
     <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_feed_probe"><button type="submit" class="vy-acc-btn"><?= $h($tr('Check the feed', 'Angalia mtiririko')) ?></button></form>
     <a class="vy-acc-btn vy-acc-btn--ghost" href="community.php"><?= $h($tr('Open Community', 'Fungua Jamii')) ?></a>
     <a class="vy-acc-btn vy-acc-btn--ghost" href="community_inbox.php"><?= $h($tr('Community inbox', 'Kisanduku cha jamii')) ?></a>

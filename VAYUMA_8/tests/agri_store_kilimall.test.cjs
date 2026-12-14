@@ -46,12 +46,16 @@ test('sticky search header: back, rounded search, + Sell pill', () => {
 
 test('exactly 8 quick category icons in a 4x2 grid, no counters (user override)', () => {
   const market = read('market_connect.php');
-  for (const label of ['Cereals', 'Vegetables', 'Fruits', 'Dairy & Eggs', 'Livestock', 'Seeds', 'Fertilizer', 'All Items']) {
+  // Pin update 2026-12-14 (user master prompt: rename "Dairy & Eggs" to
+  // "Dairy" so all 8 tiles fit cleanly at 360px).
+  for (const label of ['Cereals', 'Vegetables', 'Fruits', 'Dairy', 'Livestock', 'Seeds', 'Fertilizer', 'All Items']) {
     assert.ok(market.includes(`'label' => '${label}'`), `${label} present`);
   }
   assert.ok(!market.includes('<span class="mkt-cat-tile__count tnum">0</span>'), 'zero counters removed from markup');
   const css = read('assets/css/storefront.css');
-  assert.ok(/\.vayuma-store \.mkt-cats \{[^}]*repeat\(4, 1fr\)/s.test(css), '4-column icon grid');
+  // Pin update 2026-12-14 (master prompt: repeat(4, minmax(0, 1fr)) so the
+  // 4th tile can never overflow the viewport).
+  assert.ok(/\.vayuma-store \.mkt-cats \{[^}]*repeat\(4, minmax\(0, 1fr\)\)/s.test(css), '4-column icon grid');
   // 2026-12-13 UI audit (user order): clean 48px squircles.
   assert.ok(/\.vayuma-store \.mkt-cat-tile__badge \{[^}]*width: 48px/s.test(css), '48px badge');
   assert.ok(/\.vayuma-store \.mkt-cat-tile__badge \{[^}]*border-radius: 14px/s.test(css), '14px radius');

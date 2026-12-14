@@ -77,7 +77,7 @@ html:root {
   --dur-drawer: 280ms;
 
   /* Layout */
-  --dock-height: 66px;
+  --dock-height: 68px;
   --dock-gap: 14px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

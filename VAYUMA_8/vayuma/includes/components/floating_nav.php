@@ -81,14 +81,21 @@ if (!function_exists('vayuma_floating_nav')) {
             }
         }
 
+        // 2026-12-14 (user master prompt: "Shorten labels to crisp single
+        // words (Overview, Crops, + Log, Market, Community, More) at
+        // font-size: 10px; white-space: nowrap ... so zero labels truncate"):
+        // the dock DISPLAY label is the short form; aria-label/title keep the
+        // full translated name for assistive tech.
+        $shortLabels = ['Crops & Livestock' => 'Crops'];
         $out = '<nav class="m-nav vy-dock' . ($hasMore ? ' m-nav--six' : '') . '" aria-label="' . $h($tr('dock_primary', 'Primary')) . '">';
         $dockIndex = 0;
         foreach ((array)($nav['primary'] ?? []) as $text => $item) {
             [$href, $iconName] = $item;
             $active = $current !== '' && $current === (string)strtok((string)$href, '?');
             $a11y = $h($label((string)$text));
+            $short = $h($shortLabels[(string)$text] ?? $label((string)$text));
             $out .= '<a href="' . $h($href) . '" aria-label="' . $a11y . '" title="' . $a11y . '"' . ($active ? ' class="is-active" aria-current="page"' : '') . '>'
-                . $icon((string)$iconName) . '<span class="m-nav__label">' . $a11y . '</span></a>';
+                . $icon((string)$iconName) . '<span class="m-nav__label">' . $short . '</span></a>';
             $dockIndex++;
             // Elevated centre quick action (master spec Tier 0/2.3): the
             // farmer dock's +Log opens the activity drawer where present
@@ -96,6 +103,7 @@ if (!function_exists('vayuma_floating_nav')) {
             if ($dockIndex === 2 && !empty($nav['center']) && is_array($nav['center'])) {
                 [$cLabel, $cHref, $cDrawer] = array_pad(array_values($nav['center']), 3, '');
                 $cA11y = $h($label((string)$cLabel));
+                $cShort = $h($shortLabels[(string)$cLabel] ?? $label((string)$cLabel));
                 // 2026-12-11 smart farm log: the centre + is the flat third
                 // dock button; its 4 actions open the compact smart flows on
                 // farm_log.php (activity, money, harvest, note). No-JS still
@@ -112,7 +120,7 @@ if (!function_exists('vayuma_floating_nav')) {
                 $out .= '<details class="m-sheet vy-dock__logsheet">';
                 $out .= '<summary class="vy-dock__center" aria-label="' . $cA11y . '" title="' . $cA11y . '">'
                     . '<span class="vy-dock__center-fab" aria-hidden="true">' . $icon('plus-circle') . '</span>'
-                    . '<span class="m-nav__label">' . $cA11y . '</span></summary>';
+                    . '<span class="m-nav__label">' . $cShort . '</span></summary>';
                 $out .= '<div class="m-sheet--panel" role="region" aria-label="' . $cA11y . '">'
                     . '<div class="m-sheet--grab" aria-hidden="true"></div>'
                     . '<div class="m-sheet--head"><h3>' . $cA11y . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close aria-label="' . $h($tr('dock_done', 'Done')) . '">' . $icon('close') . '<span>' . $h($tr('dock_done', 'Done')) . '</span></button></div>'
@@ -128,7 +136,7 @@ if (!function_exists('vayuma_floating_nav')) {
         }
         if ($hasMore) {
             $out .= '<details class="m-sheet m-nav--more' . ($moreCurrent ? ' is-active' : '') . '">'
-                . '<summary aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '" title="' . $h($tr('dock_more', 'More')) . '"' . ($moreCurrent ? ' data-current="true"' : '') . '>' . $icon('more') . '<span class="m-nav__label">' . $h($tr('dock_more', 'More')) . '</span></summary>'
+                . '<summary aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '" title="' . $h($tr('dock_more', 'More')) . '"' . ($moreCurrent ? ' data-current="true"' : '') . '>' . $icon('more') . '<span class="m-nav__label">' . $h($shortLabels['More'] ?? $tr('dock_more', 'More')) . '</span></summary>'
                 . '<div class="m-sheet--panel" role="region" aria-label="' . $h($tr('dock_more_title', 'All services & tools')) . '">'
                 . '<div class="m-sheet--grab" aria-hidden="true"></div>'
                 . '<div class="m-sheet--head"><h3>' . $h($tr('dock_more_title', 'All services & tools')) . '</h3><button type="button" class="va-btn va-btn--outline va-btn--sm" data-sheet-close aria-label="' . $h($tr('dock_done', 'Done')) . '">' . $icon('close') . '<span>' . $h($tr('dock_done', 'Done')) . '</span></button></div>'

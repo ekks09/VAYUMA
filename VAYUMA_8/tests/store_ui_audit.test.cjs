@@ -23,13 +23,19 @@ test('single 52px store header — global bars hidden', () => {
   assert.ok(/\.vayuma-store \.mkt-store-head__search \{[^}]*padding-right: 42px/s.test(css), 'search glyph never overlaps text');
 });
 
-test('two-row filters: full-width dropdowns + tidy meta row', () => {
+test('merged filter row: one compact scrolling row (2026-12-14 master prompt)', () => {
+  // Pin rewrite 2026-12-14 (user: "merge the filter rows so produce listings
+  // appear higher on the screen"): the two stacked rows are gone.
   const market = read('market_connect.php');
-  assert.ok(market.includes('mkt-bar__row1'), 'row 1: county + sort');
-  assert.ok(market.includes('mkt-bar__row2'), 'row 2: verified + more + count + clear');
+  assert.ok(!market.includes('mkt-bar__row1'), 'row 1 markup removed');
+  assert.ok(!market.includes('mkt-bar__row2'), 'row 2 markup removed');
   const css = read('assets/css/storefront.css');
-  assert.ok(/\.vayuma-store \.mkt-bar__row1 \{[^}]*grid-template-columns: 1fr 1fr/s.test(css), '2-col dropdown grid');
-  assert.ok(/\.vayuma-store \.mkt-bar__row2 \{[^}]*space-between/s.test(css), 'meta row spread');
+  // Pin override 2026-12-14 (user master prompt: "merge the filter rows so
+  // produce listings appear higher"): county/sort/verified/count/clear share
+  // ONE scrolling row instead of two stacked grids.
+  assert.ok(!css.includes('mkt-bar__row1'), 'two stacked filter rows removed');
+  assert.ok(/\.vayuma-store \.mkt-bar__row \{[^}]*overflow-x: auto/s.test(css), 'merged filter row scrolls');
+  assert.ok(!css.includes('mkt-bar__row2'), 'meta row rule removed');
   assert.ok(/\.vayuma-store \.mkt-bar__count \{[^}]*nowrap/s.test(css), 'count never clipped');
 });
 
@@ -50,5 +56,6 @@ test('readable tabs, unclipped banner, clean 48px squircles', () => {
 test('floating widget and bottom nav never cover content', () => {
   const css = read('assets/css/storefront.css');
   assert.ok(css.includes('body:has(.vayuma-store) .vayuma-ai-fab { display: none; }'), 'AI shield hidden in store');
-  assert.ok(/\.vayuma-store \{[^}]*padding-bottom: 90px/s.test(css), 'bottom nav clears the last row');
+  // Pin override 2026-12-14 (master prompt: "padding-bottom: 92px").
+  assert.ok(/\.vayuma-store \{[^}]*padding-bottom: 92px/s.test(css), 'bottom nav clears the last row');
 });

@@ -128,6 +128,13 @@ function vayuma_ac_import_posts(mysqli $conn, int $batch = 2500, int $budgetSeco
 {
     $started = microtime(true);
     $inserted = 0; $error = ''; $done = false; $scanned = 0;
+    // 2026-12-14 reconstruction: converge the schema FIRST so the import can
+    // never silently no-op against legacy tables (the "joke" failure mode).
+    $converge = vayuma_setup_community_converge($conn);
+    if ($converge['errors'] && $converge['tables_created'] === 0 && $converge['columns_added'] === 0) {
+        return ['inserted' => 0, 'have' => 0, 'done' => false, 'scanned' => 0, 'seconds' => 0.0,
+            'error' => 'schema not ready: ' . implode('; ', array_slice($converge['errors'], 0, 2))];
+    }
     // Empty database after a schema rebuild => start the corpus from the top
     // (the wave pointer would otherwise report "complete" over zero rows).
     if ((int)(vayuma_ac_community_stats($conn)['total'] ?? 0) === 0) {

@@ -20,10 +20,12 @@ const exists = (rel) => fs.existsSync(path.join(root, rel));
 // sha256 over the sorted, whitespace-normalized list of ALL custom-property
 // declarations in the file (duplicates included). Computed 2026-12-07 from
 // the shipped base stylesheets; verified identical to base commit c7e7554.
+// Fingerprint update 2026-12-14 (user master prompt: dock container height
+// 68px): deliberate, reviewed token change --dock-height 66px -> 68px.
 const TOKEN_FINGERPRINTS = {
   // 2026-12-12 master-spec D04 (deliberate token change): --font-sans and
   // --font-mono now alias the single UI family (Inter stack).
-  'assets/css/vayuma-tokens.css': ['cfcd41400e55a9cbc9abca5c51d4ce1235b19cbb35b8a25d69b30a389cde0990', 127],
+  'assets/css/vayuma-tokens.css': ['fd8ee0bc238c82b4f07432580f5c7c46c3166e488e144205fcb2b18e9843081e', 127],
   'assets/css/farmer-dashboard.css': ['302470caf265ffdd57f7ac07a5d2efcf96a90a63828d8d22f83a24397bc186ae', 52],
   'frontend/css/mobile-app.css': ['2a6182cd2f156d73881f4eadc5d3938c9940b2e89d1a54a19d96c4265fdaf586', 6],
   'assets/css/today-hub.css': ['479e30acd29f2a10e80867498324cd4730100db291062e7fe6e9b5e4293803c4', 20],

@@ -317,7 +317,7 @@ require_once __DIR__ . '/lib/market_store.php';
           ['label' => 'Cereals', 'match' => ['cereals', 'maize', 'grain'], 'img' => 'assets/images/agro/crop-maize.webp', 'tint' => '#13221C'],
           ['label' => 'Vegetables', 'match' => ['vegetable', 'sukuma'], 'img' => 'assets/images/agro/crop-kale.webp', 'tint' => '#13221C'],
           ['label' => 'Fruits', 'match' => ['fruit'], 'img' => 'assets/images/agro/crop-banana.webp', 'tint' => '#13221C'],
-          ['label' => 'Dairy & Eggs', 'match' => ['dairy', 'egg', 'poultry'], 'img' => 'assets/images/agro/icon-dairy.png', 'tint' => '#13221C'],
+          ['label' => 'Dairy', 'match' => ['dairy', 'egg', 'poultry'], 'img' => 'assets/images/agro/icon-dairy.png', 'tint' => '#13221C'],
           ['label' => 'Livestock', 'match' => ['livestock', 'animal'], 'img' => 'assets/images/agro/icon-livestock.png', 'tint' => '#13221C'],
           ['label' => 'Seeds', 'match' => ['seed'], 'img' => 'assets/images/agro/crop-beans.webp', 'tint' => '#13221C'],
           ['label' => 'Fertilizer', 'match' => ['fertiliz', 'farm input', 'soil', 'compost'], 'img' => 'assets/images/agro/icon-fertilizer.png', 'tint' => '#13221C'],
@@ -364,7 +364,7 @@ require_once __DIR__ . '/lib/market_store.php';
       <form method="GET" action="market_connect.php" class="mkt-bar" aria-label="Filter listings">
         <input type="hidden" name="category_id" value="<?= (int)$categoryId > 0 ? (int)$categoryId : '' ?>">
         <div class="mkt-bar__wrap">
-          <div class="mkt-bar__row1">
+          <div class="mkt-bar__row">
             <select name="location" class="mkt-bar__loc" aria-label="County">
               <option value="">All Counties</option>
               <?php foreach ($mktCounties as $mktCounty): ?>
@@ -375,9 +375,6 @@ require_once __DIR__ . '/lib/market_store.php';
               <option value="price_low" <?= $sort === 'price_low' ? 'selected' : '' ?>>Sort: Cheapest</option>
               <option value="latest" <?= $sort === 'latest' ? 'selected' : '' ?>>Sort: Newest</option>
             </select>
-          </div>
-          <div class="mkt-bar__row2">
-            <span class="mkt-bar__row2-left">
               <button type="submit" name="verified" value="1" class="mkt-chip<?= $verifiedOnly ? ' is-active' : '' ?>"><?= vayuma_svg_glyph('star') ?> Verified</button>
               <details class="mkt-more">
             <summary>More filters</summary>
@@ -392,11 +389,8 @@ require_once __DIR__ . '/lib/market_store.php';
               <button type="submit" class="mkt-chip is-active">Apply</button>
             </div>
           </details>
-            </span>
-            <span class="mkt-bar__row2-right">
               <span class="mkt-bar__count tnum"><?= number_format($totalListings) ?> listings</span>
               <a class="mkt-chip mkt-chip--clear" href="market_connect.php">Clear all</a>
-            </span>
           </div>
         </div>
       </form>
@@ -440,6 +434,11 @@ require_once __DIR__ . '/lib/market_store.php';
         </div>
         <div id="mktFeedSentinel" aria-hidden="true"></div>
         <button type="button" class="mkt-load-more" id="mktLoadMore" data-busy-label="Loading..."<?= count($msFeedRows) < VAYUMA_MS_PAGE_SIZE ? ' hidden' : '' ?>>Load more products</button>
+        <?php else: ?>
+        <div class="mkt-empty" style="margin:12px;padding:20px 16px;border:1px solid #24352C;border-radius:14px;background:#101B16;color:#D1D5DB;font-size:13px;line-height:20px">
+          <?= vayuma_market_h(t('mkt_empty_feed')) ?>
+          <a class="mkt-store-head__sell" href="add_produce.php" style="margin-left:8px">+ Sell</a>
+        </div>
         <?php endif; ?>
       <?php endif; ?>
 
