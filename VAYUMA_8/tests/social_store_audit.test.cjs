@@ -75,7 +75,8 @@ test('§4.1 storefront: KES pricing, filters, seller badge, three actions, owner
   assert.ok(storeLib.includes('#message-seller'), 'message deep-links to the seller inquiry form');
   assert.ok(market.includes('my_produce.php'), 'owner state links to listing management');
   // 2026-12-13: cart/checkout skin added, cache-bust moves to v4.
-  assert.ok(market.includes('assets/css/storefront.css?v=4'), 'dedicated storefront stylesheet loaded (v4 store skin)');
+  // Pin override 2026-12-15 user (market polish): hero CTA contrast + clean cart button + select grid — css cache bump v5.
+  assert.ok(market.includes('assets/css/storefront.css?v=5'), 'dedicated storefront stylesheet loaded (v4 store skin)');
   assert.ok(market.includes("SHOW COLUMNS FROM produce_listings LIKE 'availability'"), 'availability feature-detected (no dead filter)');
 });
 

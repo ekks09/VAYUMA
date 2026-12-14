@@ -32,7 +32,11 @@ test('For sale vs Buy requests split (Agrisoko anatomy)', () => {
   assert.ok(market.includes('class="mkt-tabs"'), 'section tabs');
   assert.ok(market.includes('market_connect.php?view=wanted'), 'buy requests view');
   assert.ok(market.includes('rfq_requests'), 'buyer requests sourced from the RFQ board');
-  assert.ok(market.includes('Post a buyer request') && market.includes('Respond with a quote'), 'both CTAs');
+  // Pin override 2026-12-15 user (market polish + community feed reality pass): market copy syncs strictly to the language
+  // toggle — both CTAs now render through t() with copy in language.php.
+  assert.ok(market.includes("t('mkt_wanted_cta')") && market.includes("t('mkt_quote_respond')"), 'both CTAs via t()');
+  const lang3 = read('includes/language.php');
+  assert.ok(lang3.includes('Post a buyer request') && lang3.includes('Respond with a quote'), 'CTA copy in language.php');
   assert.ok(market.includes("($mktView === 'wanted')"), 'server-side view split');
 });
 

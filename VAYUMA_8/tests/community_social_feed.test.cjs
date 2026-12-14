@@ -24,6 +24,28 @@ test('feed engine: multiple feed-managing algorithms (spec §7)', () => {
   assert.ok(feed.includes('quality_score >= 0.85'), 'discovery slot');
 });
 
+test('T67 feed reality pass (2026-12-15 user): photo never lost, endless feed, floating New posts', () => {
+  const proxy = read('vayuma/community_image.php');
+  assert.ok(proxy.includes('uploads/u/\\d{4}/\\d{2}/[a-f0-9]{40}'), 'strict upload whitelist (no traversal)');
+  assert.ok(proxy.includes('readfile'), 'streams the photo');
+
+  const js = read('vayuma/assets/js/community.js');
+  assert.ok(js.includes('community_image.php?f='), 'image loads fall back to the PHP endpoint');
+  assert.ok(js.includes('state.emptyStreak'), 'dupe-only pages keep the walk going');
+  assert.ok(js.includes('cm-newposts'), 'floating New posts control exists');
+  assert.ok(js.includes('showNewPostsPill'), 'new content surfaces the control while scrolled');
+
+  const create = read('vayuma/api/community/create_post.php');
+  assert.ok(create.includes('keep the ORIGINAL bytes'), 'raw-bytes fallback when GD cannot decode');
+  assert.ok(create.includes('Photo could not be stored'), 'unstorable photo fails loudly — no ghost post');
+
+  const market = read('vayuma/market_connect.php');
+  assert.ok(market.includes("vayuma_ms_render_grid($msFeedRows, (($current_language ?? 'en') === 'sw' ? 'sw' : 'en')"), 'listing cards follow the language toggle');
+  assert.ok(market.includes("t('mkt_sell')") && market.includes("t('mkt_search_crops')"), 'top controls via t()');
+  const lang = read('vayuma/includes/language.php');
+  assert.strictEqual(lang.match(/'mkt_cat_cereals'\s*=>/g)?.length, 2, 'category tile labels in both dictionaries');
+});
+
 test('T66 feed behaviour fixes (2026-12-15 user): rotation, own-post visibility, no duplicated caption', () => {
   const core = read('vayuma/lib/community/core.php');
   // mark_seen sendBeacon carries its CSRF token in the JSON body — without
