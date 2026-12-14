@@ -918,6 +918,21 @@ $translations['en'] += [
 	'mkt_field_guides' => 'Miongozo ya Shamba',
 	'mkt_empty_search' => 'Hatukupata bidhaa zinazofanana na utafutaji wako. Jaribu lingine.',
 	'mkt_empty_none' => 'Wakulima bado hawajataja mazao kwenye VAYUMA.',
+	'mkt_filter_counties' => 'Kaunti zote',
+	'mkt_filter_verified' => 'Waliothibitishwa',
+	'mkt_filter_more' => 'Vichujio Zaidi',
+	'mkt_filter_clear' => 'Ondoa Vyote',
+	'mkt_filter_apply' => 'Tumia',
+	'mkt_listings' => 'matangazo',
+	'mkt_promo_title' => 'Soko la Moja kwa Moja — Mkulima kwa Mnunuzi',
+	'mkt_promo_sub' => 'Hakuna madalali • Bei za wazi',
+	'mkt_empty_title' => 'Bado hakuna mazao sokoni',
+	'mkt_empty_desc' => 'Orodhesha mazao yako ya kwanza na wanunuzi watayaona mara moja — weka bei kwa kipimo na uonyeshe iko tayari, kabla ya mavuno au jumla.',
+	'mkt_list_produce' => 'Orodhesha Mazao',
+	'mkt_tab_store' => 'Duka',
+	'mkt_tab_wanted' => 'Maombi ya Ununuzi',
+	'mkt_tab_orders' => 'Oda Zangu',
+	'mkt_load_more' => 'Pakia Zaidi',
 	];
 
 $translations['sw'] += [
@@ -984,6 +999,21 @@ $translations['sw'] += [
 	'mkt_field_guides' => 'Field guides',
 	'mkt_empty_search' => 'We could not find any active listings matching your search. Try another search.',
 	'mkt_empty_none' => 'Farmers have not listed any produce on VAYUMA yet.',
+	'mkt_filter_counties' => 'All Counties',
+	'mkt_filter_verified' => 'Verified',
+	'mkt_filter_more' => 'More filters',
+	'mkt_filter_clear' => 'Clear all',
+	'mkt_filter_apply' => 'Apply',
+	'mkt_listings' => 'listings',
+	'mkt_promo_title' => 'Direct Farm-to-Buyer Market',
+	'mkt_promo_sub' => 'Zero middlemen • Transparent pricing',
+	'mkt_empty_title' => 'No produce listed yet',
+	'mkt_empty_desc' => 'List your first product and buyers can find it straight away — set your price per unit and mark it ready, pre-harvest or bulk.',
+	'mkt_list_produce' => 'List Produce',
+	'mkt_tab_store' => 'Store',
+	'mkt_tab_wanted' => 'Buy requests',
+	'mkt_tab_orders' => 'My Orders',
+	'mkt_load_more' => 'Load more products',
 	];
 
 require __DIR__ . '/lang_ui.php';

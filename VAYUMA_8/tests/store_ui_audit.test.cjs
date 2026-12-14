@@ -56,6 +56,7 @@ test('readable tabs, unclipped banner, clean 48px squircles', () => {
 test('floating widget and bottom nav never cover content', () => {
   const css = read('assets/css/storefront.css');
   assert.ok(css.includes('body:has(.vayuma-store) .vayuma-ai-fab { display: none; }'), 'AI shield hidden in store');
-  // Pin override 2026-12-14 (master prompt: "padding-bottom: 92px").
-  assert.ok(/\.vayuma-store \{[^}]*padding-bottom: 92px/s.test(css), 'bottom nav clears the last row');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): the heading sliced behind the bottom nav at
+  // 92px on home-indicator devices — clearance raised to 120px.
+  assert.ok(/\.vayuma-store \{[^}]*padding-bottom: 120px/s.test(css), 'bottom nav clears the last row');
 });

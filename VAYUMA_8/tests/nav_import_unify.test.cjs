@@ -82,14 +82,19 @@ assert.ok(!cjs.includes("const post = el('button', 'cm-primary', '+ Post');"), '
 
 // ---------------- market: search, grid, rows, empty state ----------------
 const scss = read('assets/css/storefront.css');
-assert.ok(scss.includes('flex: 1; min-width: 0; height: 40px'), 'search input flexes');
+// Pin override 2026-12-15 user (market header collisions): the search input
+// keeps flex: 1 with min-width: 140px so the placeholder never truncates.
+assert.ok(scss.includes('flex: 1; min-width: 140px; height: 40px'), 'search input flexes');
 assert.ok(scss.includes('position: static; flex-shrink: 0; width: 36px'), 'search button in-flow');
 assert.ok(scss.includes('grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%'), 'category grid fits the viewport');
-assert.ok(scss.includes('.vayuma-store { padding-bottom: 92px; }'), 'store clears the dock at 92px');
+// Pin override 2026-12-15 user: heading sliced behind the dock — clearance 120px.
+assert.ok(scss.includes('.vayuma-store { padding-bottom: 120px; }'), 'store clears the dock at 120px');
 const page = read('market_connect.php');
 assert.ok(page.includes("['label' => 'Dairy',"), 'short tile label');
 assert.ok(!page.includes('mkt-bar__row1') && !page.includes('mkt-bar__row2'), 'two stacked filter rows merged');
-assert.ok(page.includes('mkt_empty_feed'), 'honest empty feed message');
+// Pin override 2026-12-15 user: ONE unified empty state — the honest message
+// now renders through t('mkt_empty_title') + t('mkt_empty_desc') (language.php).
+assert.ok(page.includes("t('mkt_empty_title')") && page.includes("t('mkt_empty_desc')"), 'honest empty feed message');
 
 // ---------------- SQL starter seeds fit the rebuilt enums ----------------
 // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): corpus sample replaced by the SQL seeds.

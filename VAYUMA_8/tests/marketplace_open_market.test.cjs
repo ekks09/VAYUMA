@@ -34,13 +34,16 @@ test('listing page sells the OPEN MARKET, never a verification wall', () => {
   assert.ok(lang.includes('Orodhesha sokoni wazi'), 'SW open-market title');
   assert.ok(lang.includes('it goes live the moment you publish'), 'instant-publish promise');
   const page = read('add_produce.php');
-  assert.ok(page.includes("t('mkt_verified_required_title')"), 'notice kept (copy rewritten)');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): the advisory card is removed from the form
+  // (language copy above stays for future reuse); the unblock phrase is pinned.
+  assert.ok(!page.includes("t('mkt_verified_required_title')"), 'no pre-listing advisory card');
   assert.ok(page.includes('verification must NEVER block listing'), 'form always renders');
 });
 
 test('marketplace is PWA mobile: safe-area insets on the store', () => {
   const css = read('assets/css/storefront.css');
   assert.ok(css.includes('env(safe-area-inset-top)'), 'header clears the notch');
-  assert.ok(css.includes('calc(90px + env(safe-area-inset-bottom))'), 'content clears the home indicator');
+  // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): heading sliced behind the dock at 90px — clearance raised.
+  assert.ok(css.includes('calc(120px + env(safe-area-inset-bottom))'), 'content clears the home indicator');
   assert.ok(css.includes('height: 52px'), 'pinned 52px base metric untouched');
 });
