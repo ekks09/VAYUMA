@@ -110,11 +110,12 @@ $boot = [
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
-<link rel="stylesheet" href="assets/css/community.css?v=community-7">
+<link rel="stylesheet" href="assets/css/community.css?v=community-8">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
 
+<div class="cm-topstack" id="cmTopStack">
 <header class="cm-header" id="cmHeader">
   <button class="cm-iconbtn cm-back" id="cmBack" aria-label="Back"></button>
   <h1 class="cm-title" id="cmTitle">Community</h1>
@@ -131,6 +132,7 @@ $boot = [
   <button class="cm-sortbtn" id="cmMeBtn" aria-label="Me"><?= $h($boot['lang'] === 'sw' ? 'Mimi' : 'Me') ?></button>
   <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">Best</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg></button>
 </section>
+</div><!-- /.cm-topstack (T68: header + tabs + toolbar stick together) -->
 
 <main class="cm-feedwrap" id="cm-feed" aria-live="polite">
   <div id="cmFeed"></div>
@@ -253,7 +255,7 @@ $boot = [
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<script type="module" src="assets/js/community.js?v=community-9"></script>
+<script type="module" src="assets/js/community.js?v=community-10"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

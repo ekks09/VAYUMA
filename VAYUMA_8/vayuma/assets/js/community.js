@@ -558,10 +558,12 @@ async function renderFeed(append = false, silent = false) {
     // 2026-12-15 user ("only 13 posts then it stops"): a page can return only
     // already-rendered rows (dedupe/rotation) while the cursor still advances
     // — keep walking instead of ending the feed. Only real exhaustion (no
-    // cursor) or six empty pages in a row ends the scroll.
+    // cursor) or twelve empty pages in a row ends the scroll (T68: raised 6→12;
+    // a 50k corpus turns over the bucket walk over several duplicate-stretch
+    // pages and six was giving up far too early).
     const nextCursor = j.data && j.data.next_cursor;
     state.emptyStreak = (state.emptyStreak || 0) + 1;
-    if (nextCursor && state.emptyStreak <= 6) {
+    if (nextCursor && state.emptyStreak <= 12) {
       state.loading = false;
       renderFeed(true);
       return;
@@ -664,6 +666,43 @@ newPostsPill.onclick = () => {
 /* ------------------------------------------------- stationary header §4.1 */
 // 2026-12-15 user ("make it stationary so people can post easily"): the
 // header and category strip NEVER hide on scroll — posting stays reachable.
+/* T68: floating Post FAB. The header Post button scrolls away on long feeds
+   ("the post button scrolls same as the posts so unreachable as one scrolls
+   down") — past 400px we swap the header button for a fixed compose FAB so
+   there is always exactly one + Post in reach. */
+(function postFabSwap() {
+  const fab = document.createElement('button');
+  fab.className = 'cm-postfab cm-fab-hidden';
+  fab.type = 'button';
+  fab.setAttribute('aria-label', 'Post');
+  fab.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  fab.addEventListener('click', () => { openComposer(); });
+  document.body.appendChild(fab);
+  let hdrBtn = null;
+  function syncFab() {
+    hdrBtn = hdrBtn || document.getElementById('cmPostBtn');
+    if ((window.scrollY || 0) > 400) {
+      fab.classList.remove('cm-fab-hidden');
+      if (hdrBtn) hdrBtn.classList.add('cm-postbtn-away');
+    } else {
+      fab.classList.add('cm-fab-hidden');
+      if (hdrBtn) hdrBtn.classList.remove('cm-postbtn-away');
+    }
+  }
+  window.addEventListener('scroll', syncFab, { passive: true });
+  window.addEventListener('resize', syncFab);
+  syncFab();
+  // T68: tapping the community title returns to the first post — with the whole
+  // top stack sticky, "reach the first post" is one tap away at any depth.
+  document.addEventListener('click', (ev) => {
+    const t2 = ev.target;
+    if (!(t2 instanceof Element)) return;
+    if (t2.closest('.cm-screen-title, .cm-title') && !t2.closest('button, a, input, select, textarea, label')) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+})();
+
 (function steadyHeader() {
   const header = $('#cmHeader');
   const strip = $('#cmStrip');

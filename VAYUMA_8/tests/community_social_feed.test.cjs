@@ -90,3 +90,34 @@ test('feed engine: display_time never fabricates ages (spec §0.6)', () => {
   assert.ok(core.includes("return 'Prices'"), 'market cards show Prices');
   assert.ok(core.includes('function vayuma_cm_post_object'), 'canonical Post object');
 });
+
+test('T68 endless feed + stationary header + market/ledger fixes stay in place', () => {
+  const feed = read('vayuma/lib/community/Feed.php');
+  // Endless feed: the cursor walk must track the deck-snapped bucket the fetch
+  // used and advance the id watermark on served rows (13-cap root cause).
+  assert.ok(feed.includes('function vayuma_cf_cursor_step(?array $prev, int $pid, array $fetchedRowsForSlug, array $selectedIds = [], ?int $trackedBucket = null)'), 'step takes the tracked bucket');
+  assert.ok(feed.includes('$bucketBySlug[$slug] = $bucket;'), 'fetched bucket recorded per slug');
+  assert.ok(feed.includes('$bucketBySlug[(string)$slug] ?? null'), 'step fed with the fetched bucket');
+  assert.ok(feed.includes('$freshBySlug'), 'quota picks prefer rows past the watermark');
+  // Feed rotation: D-branch order rotates with the page seed; fallback topups rotate per user.
+  assert.ok(feed.includes('MOD(p.id + ') && feed.includes(', 1009)'), 'D-branch order rotates');
+  assert.ok(feed.includes('MOD(p.id * 13 + '), 'fallback topups rotate');
+  const js = read('vayuma/assets/js/community.js');
+  assert.ok(js.includes('emptyStreak <= 12'), 'duplicate-stretch patience raised');
+  assert.ok(js.includes('cm-postfab cm-fab-hidden'), 'floating Post FAB exists');
+  assert.ok(js.includes('cm-postbtn-away'), 'header Post swaps out while FAB is up (one + Post at a time)');
+  const page = read('vayuma/community.php');
+  assert.ok(page.includes('class="cm-topstack"'), 'header + tabs + toolbar stick together');
+  assert.ok(page.includes('community.css?v=community-8') && page.includes('community.js?v=community-10'), 'cache-busted T68 assets');
+  const css = read('vayuma/assets/css/community.css');
+  assert.ok(css.includes('.cm-topstack') && css.includes('.cm-fab-hidden'), 'topstack + fab hide-state styled');
+  const store = read('vayuma/assets/css/storefront.css');
+  assert.ok(store.includes('flex: 1; min-width: 120px; height: 40px'), 'market search no longer overlaps the cart');
+  const exp = read('vayuma/expenses.php');
+  assert.ok(exp.includes("vayuma_ledger_gauge_markup($sum, 168, true, $sw ? 'sw' : 'en')"), 'gauge gets the lang string (array arg fataled the page)');
+  assert.ok(!exp.includes("['fd_money_state_profit'"), 'array gauge arg gone');
+  assert.ok(exp.includes('$sw ? $s : $en'), 'ledger labels honour the active language');
+  assert.ok(exp.includes('ledger.css?v=3'), 'ledger.css cache-busted after the PWA renovation');
+  const lcss = read('vayuma/assets/css/ledger.css');
+  assert.ok(lcss.includes('T68 PWA renovation') && lcss.includes('.ledger-page .ch-header'), 'ledger page wears the PWA design');
+});
