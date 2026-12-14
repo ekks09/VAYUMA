@@ -127,7 +127,7 @@ function vayuma_ac_feed_probe(mysqli $conn): array
 function vayuma_ac_import_posts(mysqli $conn, int $batch = 2500, int $budgetSeconds = 20): array
 {
     $started = microtime(true);
-    $inserted = 0; $error = ''; $done = false;
+    $inserted = 0; $error = ''; $done = false; $scanned = 0;
     // Empty database after a schema rebuild => start the corpus from the top
     // (the wave pointer would otherwise report "complete" over zero rows).
     if ((int)(vayuma_ac_community_stats($conn)['total'] ?? 0) === 0) {
@@ -136,11 +136,12 @@ function vayuma_ac_import_posts(mysqli $conn, int $batch = 2500, int $budgetSeco
     do {
         $result = vayuma_setup_seed_batch($conn, max(200, min(4000, $batch)));
         $inserted += (int)($result['inserted'] ?? 0);
+        $scanned += (int)($result['scanned'] ?? 0);
         $done = (bool)($result['done'] ?? false);
         if ((string)($result['error'] ?? '') !== '') { $error = (string)$result['error']; break; }
     } while (!$done && (microtime(true) - $started) < $budgetSeconds);
     $stats = vayuma_ac_community_stats($conn);
-    return ['inserted' => $inserted, 'have' => $stats['total'], 'done' => $done,
+    return ['inserted' => $inserted, 'have' => $stats['total'], 'done' => $done, 'scanned' => $scanned,
         'error' => $error, 'seconds' => round(microtime(true) - $started, 1)];
 }
 

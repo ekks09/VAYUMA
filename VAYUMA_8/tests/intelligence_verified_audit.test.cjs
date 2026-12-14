@@ -45,7 +45,9 @@ test('dead dashboard recommendations query removed', () => {
 
 test('guidance stays concise and the dashboard Focus uses real task sources', () => {
   const dash = read('farmer_dashboard.php');
-  assert.ok(dash.includes("render_subscription_banner($conn, $userId, false, ['hide_active_trial' => true])"), 'banner hides active trial');
+  // Pin override 2026-12-14 (user: "Welcome farmer UI barner never dismisses"):
+  // the dashboard now passes dismissFree=true so the info strip is dismissable.
+  assert.ok(dash.includes("render_subscription_banner($conn, $userId, true, ['hide_active_trial' => true])"), 'banner hides active trial and is dismissable');
   assert.ok(dash.includes("!$vayumaActivation['all_done']"), 'checklist only while incomplete');
   assert.ok(dash.includes('vayuma_ns_render(vayuma_ns_steps('), 'next-steps engine rendered');
   assert.ok(dash.includes('VAYUMA_NS_CHECKLIST_KEYS'), 'next-steps skips checklist keys (no double guidance)');

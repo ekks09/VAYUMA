@@ -217,9 +217,11 @@ if (!function_exists('vayuma_trial_banner')) {
         $countdown = '';
         $actions = '';
         $viewPlan = '<a href="subscription.php" class="va-btn va-btn--outline va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_view', 'View plan')) . '</a>';
+        $dismissableState = false;   // 2026-12-14: info strips get a Dismiss (user report: banner never dismisses)
         $legacy = 'va-sub-banner--active';
 
         if ($planType === 'free') {
+            $dismissableState = $dismissFree;
             $legacy = 'va-sub-banner--free';
             $pill = vayuma_ui_t('trial_pill_free', 'FREE PLAN');
             $title = vayuma_ui_t('trial_title_free', 'Free plan — no payment needed');
@@ -240,6 +242,7 @@ if (!function_exists('vayuma_trial_banner')) {
             $sub = $until ? sprintf(vayuma_ui_t('trial_ends_on', 'Ends %s'), date('j M, H:i', $until)) : '';
             $actions = '<a href="subscription.php#subscription-details" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_renew', 'Renew')) . '</a>';
         } elseif ($state['key'] === 'trial') {
+            $dismissableState = true;
             // Dashboards whose topbar already carries the trial pill (same state +
             // days-left condition) suppress this duplicate strip; every other
             // state — payment due, expired, claimable — always renders in full.
@@ -275,6 +278,7 @@ if (!function_exists('vayuma_trial_banner')) {
             if ($trialEligible) {
                 $legacy = 'va-sub-banner--payment-due';
                 $tone = 'gold';
+                $dismissableState = true;
                 $pill = vayuma_ui_t('trial_pill_trial', 'FREE MONTH');
                 $title = vayuma_ui_t('trial_title_claim', '61 free days are waiting for you');
                 $sub = vayuma_ui_t('trial_sub_claim', 'Claim once — no card, no M-Pesa, no automatic charges.');
@@ -296,7 +300,11 @@ if (!function_exists('vayuma_trial_banner')) {
         }
 
         $classes = 'vy-trial va-sub-banner ' . $legacy . ($tone !== 'ok' ? ' vy-trial--' . $tone : '');
-        $freeAttr = $dismissFree && $planType === 'free' ? ' data-free-banner' : '';
+        if ($dismissableState) {
+            $dismissBtn = '<button type="button" class="va-btn va-btn--ghost va-btn--sm" data-dismiss-free-banner hidden>' . vayuma_ui_h(vayuma_ui_t('dismiss', 'Dismiss')) . '</button>';
+            if (strpos($actions, 'data-dismiss-free-banner') === false) { $actions .= $dismissBtn; }
+        }
+        $freeAttr = $dismissableState ? ' data-free-banner' : '';
         $html = '<div class="' . $classes . '"' . $freeAttr . '>'
             . '<span class="vy-trial__pill va-sub-banner--badge">' . vayuma_ui_h($pill) . '</span>'
             . '<div class="vy-trial__body va-sub-banner--content">'
@@ -305,7 +313,7 @@ if (!function_exists('vayuma_trial_banner')) {
             . '</div>'
             . ($actions !== '' ? '<div class="vy-trial__actions va-sub-banner--actions">' . $actions . '</div>' : '')
             . '</div>';
-        if ($dismissFree && $planType === 'free') {
+        if ($dismissableState) {
             // Per-account preference only; losing storage never changes subscription access.
             $key = 'vayuma_free_access_dismissed_' . $userId;
             $html .= '<script>(function(){var banner=document.currentScript.previousElementSibling,button=banner.querySelector("[data-dismiss-free-banner]"),key=' . json_encode($key) . ';if(!button)return;try{if(localStorage.getItem(key)==="1")banner.hidden=true;}catch(e){}button.hidden=false;button.addEventListener("click",function(){banner.hidden=true;try{localStorage.setItem(key,"1");}catch(e){}});}());</script>';
