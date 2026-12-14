@@ -128,11 +128,24 @@
 })();
 
 // 2026-12-13 Kilimall store: back arrow (falls back to the store root).
+// 2026-12-14 (user: "back button in Market is not configured to proper
+// routing"): this is the ONLY binding (store-cart.js used to bind the same
+// button too — one tap skipped two pages), and history.back() runs only when
+// the previous page is ours; arriving from outside goes to the store root
+// instead of leaving the app.
 (function () {
-  var back = document.getElementById('mktStoreBack');
-  if (back) {
-    back.addEventListener('click', function () {
-      if (window.history.length > 1) { window.history.back(); } else { window.location.href = 'market_connect.php'; }
-    });
+  function sameOriginReferrer() {
+    try { return document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) { return false; }
   }
+  function marketBack() {
+    if (sameOriginReferrer() && window.history.length > 1) { window.history.back(); }
+    else { window.location.href = 'market_connect.php'; }
+  }
+  var back = document.getElementById('mktStoreBack');
+  if (back) { back.addEventListener('click', marketBack); }
+  document.querySelectorAll('a[data-mkt-back]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      if (sameOriginReferrer() && window.history.length > 1) { e.preventDefault(); window.history.back(); }
+    });
+  });
 })();

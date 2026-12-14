@@ -121,7 +121,7 @@ $boot = [
 <div class="cm-offline" id="cmOffline" hidden></div>
 
 <section class="cm-toolbar" id="cmToolbar">
-  <button class="cm-avatar cm-avatar--32" id="cmMeBtn" aria-label="Me"></button>
+  <button class="cm-sortbtn" id="cmMeBtn" aria-label="Me"><?= $h($boot['lang'] === 'sw' ? 'Mimi' : 'Me') ?></button>
   <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">Best</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg></button>
 </section>
 

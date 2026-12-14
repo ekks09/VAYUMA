@@ -144,7 +144,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
       <div class="va-section va-mb-4">
         <div class="va-d-flex va-justify-between va-items-center">
           <div>
-            <a href="market_connect.php" class="va-btn va-btn--outline va-btn--sm va-mb-2" style="display:inline-block;"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Market Connect</a>
+            <a href="market_connect.php" data-mkt-back class="va-btn va-btn--outline va-btn--sm va-mb-2" style="display:inline-block;"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Market Connect</a>
             <h1 class="va-section--title"><?= h($produce['produce_name']) ?></h1>
           </div>
           <span class="va-badge va-badge--paid"><?= h($produce['status']) ?></span>

@@ -15,8 +15,8 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', feed_loading: 'Loading the community library — {n} of {m}+ posts and counting. It fills automatically; pull to refresh in a moment.', empty_feed: 'Your feed is warming up. Follow farmers or join circles to fill it.', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', feed_loading: 'Inapakia maktaba ya jamii — machapisho {n} kati ya {m}+ na yanaendelea. Yenjia yenyewe; buruta kusasisha.', empty_feed: 'Lako la kula linajaa. Fuata wakulima au jiunge na vikundi.', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
@@ -140,7 +140,9 @@ async function outboxFlush() {
   }
 }
 window.addEventListener('online', () => { $('#cmOffline').hidden = true; outboxFlush(); if (!state.loading) renderFeed(false); });
-window.addEventListener('offline', () => { $('#cmOffline').hidden = false; });
+// 2026-12-14 (user: "False Offline Banner ... active Wi-Fi"): the strip never
+// appears from the browser 'offline' event alone — only a failed request shows
+// it (see api()), and any successful response hides it.
 // (2026-12-13) no boot-time 'offline' from navigator.onLine — see api() catch.
 
 /* ----------------------------------------------------- seen tracking §5.5 */
@@ -211,7 +213,7 @@ function buildCard(post) {
   top.appendChild(moreBtn);
   who.appendChild(top);
   const sub = el('div', 'cm-who__sub');
-  const circleLink = el('a', 'cm-circle-link', 'r/' + post.circle.name);
+  const circleLink = el('a', 'cm-circle-link', post.circle.name);
   circleLink.href = '#';
   circleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openCircle(post.circle.slug); };
   sub.appendChild(circleLink);
@@ -470,25 +472,14 @@ async function renderFeed(append = false) {
   lastFeedAt = Date.now();
   const posts = (j.data && j.data.posts) || [];
   if (!posts.length && !append) {
-    const bootInfo = j.data && j.data.boot;
-    if (bootInfo && bootInfo.have < bootInfo.target) {
-      const prog = el('div', 'cm-empty-invite');
-      prog.style.cssText = 'font-size:13px;opacity:.85;margin:0 0 8px';
-      prog.textContent = t('feed_loading').replace('{n}', String(bootInfo.have || 0)).replace('{m}', String(bootInfo.target || 50000));
-      mount.appendChild(prog);
-    }
+    // 2026-12-14 (user: "contradictory stacked states ... fake counter"): an
+    // empty feed shows exactly ONE card — the counter box and the "all caught
+    // up" note are gone when nothing ever painted.
     const invite = el('div', 'cm-empty-invite');
-    invite.textContent = state.tab === 'circle'
-      ? `Be the first to share from your shamba in r/${state.circle || ''}`
-      : t('empty_feed');
-    const b = el('button', 'cm-primary', '+ Post');
+    invite.textContent = t('empty_feed');
+    const b = el('button', 'cm-primary', '+ Post Update');
     b.onclick = () => openComposer();
     invite.appendChild(b);
-    if (state.tab !== 'circle') {
-      const c = el('button', 'cm-ghost', t('circles'));
-      c.onclick = () => openCircles();
-      invite.appendChild(c);
-    }
     mount.appendChild(invite);
   }
   let painted = 0;
@@ -504,7 +495,8 @@ async function renderFeed(append = false) {
   state.cursor = j.data && j.data.next_cursor;
   if (!posts.length || painted === 0) {
     state.ended = true;
-    renderEndModule();
+    // "You're all caught up" only after real posts were shown (2026-12-14).
+    if (state.rendered.size > 0) renderEndModule();
   }
   state.loading = false;
 }
@@ -520,7 +512,7 @@ function renderEndModule() {
   note.appendChild(el('div', 'cm-endfeed__sub', 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.'));
   const wrap = el('div', 'cm-endfeed__chips');
   for (const c of (boot.circles || []).slice(0, 8)) {
-    const b = el('button', 'cm-pill', 'r/' + c.slug);
+    const b = el('button', 'cm-pill', c.name);
     b.onclick = () => { note.hidden = true; note.dataset.built = ''; switchTab('circle', c.slug); };
     wrap.appendChild(b);
   }
@@ -586,6 +578,14 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 
 /* ---------------------------------------------------------------- strip §4.2 */
+// 2026-12-14 (user: "remove subreddit/category friction ... category pills
+// purely as optional filters (All, Following, Crops, Livestock)"): the strip is
+// four filter pills + a secondary circles browser — never a wall of categories.
+const CIRCLE_GROUPS = {
+  crops: ['maize', 'legumes', 'potatoes', 'vegetables', 'fruits', 'cash-crops', 'pests', 'soil', 'irrigation', 'weather'],
+  livestock: ['dairy', 'poultry', 'livestock', 'fish-bees'],
+};
+
 function buildStrip() {
   const strip = $('#cmStrip');
   strip.textContent = '';
@@ -595,19 +595,15 @@ function buildStrip() {
     p.onclick = onClick;
     strip.appendChild(p);
   };
-  addPill(t('for_you'), state.tab === 'foryou', () => switchTab('foryou'));
+  addPill(t('all'), state.tab === 'foryou', () => switchTab('foryou'), t('all'));
   addPill(t('following'), state.tab === 'following', () => switchTab('following'));
-  const joined = (boot.joined || []).slice().sort();
-  const rest = (boot.circles || []).map((c) => c.slug).filter((s) => !joined.includes(s));
-  for (const slug of [...joined, ...rest]) {
-    const c = (boot.circles || []).find((x) => x.slug === slug);
-    if (!c) continue;
-    addPill(c.name, state.tab === 'circle' && state.circle === slug, () => switchTab('circle', slug), c.name);
-  }
+  addPill(t('crops'), state.tab === 'circle' && state.circle === CIRCLE_GROUPS.crops.join(','), () => switchTab('circle', CIRCLE_GROUPS.crops.join(',')), t('crops'));
+  addPill(t('livestock'), state.tab === 'circle' && state.circle === CIRCLE_GROUPS.livestock.join(','), () => switchTab('circle', CIRCLE_GROUPS.livestock.join(',')), t('livestock'));
   addPill(t('circles') + ' ›', false, () => openCircles(), t('circles'));
 }
 
 function switchTab(tab, circle) {
+  closeView();
   state.scrollPos[state.tab + (state.circle || '')] = window.scrollY;
   state.tab = tab;
   state.circle = circle || null;
@@ -652,9 +648,10 @@ $('#cmSortBtn').onclick = () => {
 };
 
 /* --------------------------------------------------------------- me sheet §4.4 */
-$('#cmMeBtn').onclick = () => {
+if ($('#cmMeBtn')) $('#cmMeBtn').onclick = () => {
   const p = boot.profile;
-  $('#cmMeAvatar').replaceWith(Object.assign(avatarNode(p && p.handle, p && p.is_official, 56), { id: 'cmMeAvatar' }));
+  const meAv = $('#cmMeAvatar');
+  if (meAv) meAv.replaceWith(Object.assign(avatarNode(p && p.handle, p && p.is_official, 56), { id: 'cmMeAvatar' }));
   $('#cmMeName').textContent = (p && p.display_name) || '';
   $('#cmMeHandle').textContent = p && p.handle ? '@' + p.handle : 'Choose your handle';
   const rows = $('#cmMeRows');
@@ -706,7 +703,7 @@ function openPostMenu(post) {
   });
   if (!post.author.is_official) {
     row((post.author.is_following ? 'Unfollow @' : 'Follow @') + post.author.handle, () => toggleFollow(post.author, null));
-    row('Mute r/' + post.circle.name, () => muteCircle(post.circle.slug));
+    row('Mute ' + post.circle.name, () => muteCircle(post.circle.slug));
   }
   row('Hide this post', () => {
     api('hide_post.php', { post_id: post.id, hide: true }, 'POST');
@@ -998,7 +995,7 @@ function openDetail(id, toComments) {
     if (!j.ok) { toast('Post not found'); return; }
     const post = j.data.post;
     state.currentPost = post;
-    $('#cmDetailTitle').textContent = 'r/' + post.circle.name;
+    $('#cmDetailTitle').textContent = post.circle.name;
     const body = $('#cmDetailBody');
     body.textContent = '';
     const meta = el('div', 'cm-meta');
@@ -1215,10 +1212,32 @@ function openProfile(handle, tab = 'posts') {
     for (const item of (j.data.items || [])) {
       view.appendChild(item.title ? buildCard(item) : el('div', 'cm-comment', item.body || ''));
     }
-    view.hidden = false;
+    openView();
     $('#cmTitle').textContent = '@' + p.handle;
     window.scrollTo(0, 0);
   });
+}
+
+/* ------------------------------------------------ views (feed <-> sub pages) */
+/* 2026-12-14 (user: "massive dead space ... rows bleeding behind the bottom
+   nav"): a view used to render BELOW the still-visible feed area. Opening a
+   view now swaps it in for the feed; back closes it and returns to the feed. */
+function openView() {
+  $('#cm-feed').hidden = true;
+  $('#cmToolbar').hidden = true;
+  const v = $('#cmView');
+  v.hidden = false;
+  state.viewOpen = true;
+}
+function closeView() {
+  const v = $('#cmView');
+  if (!v || v.hidden) return;
+  v.hidden = true;
+  v.textContent = '';
+  $('#cm-feed').hidden = false;
+  $('#cmToolbar').hidden = false;
+  $('#cmTitle').textContent = t('community');
+  state.viewOpen = false;
 }
 
 /* --------------------------------------------------------------- circles §4.14 */
@@ -1227,6 +1246,9 @@ function openCircles() {
     const view = $('#cmView');
     view.textContent = '';
     $('#cmTitle').textContent = t('circles');
+    const hint = el('p', 'cm-hint', boot.lang === 'sw' ? 'Gusa kichuja ili kuchuja machapisho — hakuna kujiunga.' : 'Tap a circle to filter the feed — no joining needed.');
+    hint.style.margin = '4px 0 8px';
+    view.appendChild(hint);
     for (const c of (j.data.circles || [])) {
       const row = el('div', 'cm-circlerow');
       const icon = el('span', 'cm-circle-icon', c.name.slice(0, 2).toUpperCase());
@@ -1235,19 +1257,15 @@ function openCircles() {
       icon.style.color = accent;
       row.appendChild(icon);
       const mid = el('div');
-      mid.appendChild(el('div', 'cm-me-name', 'r/' + c.name));
-      mid.appendChild(el('div', 'cm-hint', c.description + ' · ' + c.members + ' members'));
+      mid.appendChild(el('div', 'cm-me-name', c.name));
+      mid.appendChild(el('div', 'cm-hint', c.description || ''));
       row.appendChild(mid);
-      const joinBtn = el('button', 'cm-outline', c.joined ? t('joined') : t('join'));
-      joinBtn.style.marginLeft = 'auto';
-      joinBtn.onclick = () => {
-        api('circle_join.php', { slug: c.slug, action: c.joined ? 'leave' : 'join' }, 'POST').then(() => openCircles());
-      };
-      row.appendChild(joinBtn);
-      row.addEventListener('click', (e) => { if (e.target === row || e.target === mid) switchTab('circle', c.slug); });
+      // 2026-12-14: no Join wall and no "0 members" labels — the row is a
+      // pure filter. Membership/mute stays available from any post menu.
+      row.addEventListener('click', () => switchTab('circle', c.slug));
       view.appendChild(row);
     }
-    view.hidden = false;
+    openView();
     window.scrollTo(0, 0);
   });
 }
@@ -1277,7 +1295,7 @@ $('#cmBellBtn').onclick = () => {
       };
       view.appendChild(row);
     }
-    view.hidden = false;
+    openView();
     window.scrollTo(0, 0);
     $('#cmBellDot').hidden = !(j.data.unread > 0);
     $('#cmBellDot').dataset.count = j.data.unread > 0 ? (j.data.unread > 9 ? '9+' : String(j.data.unread)) : '';
@@ -1319,8 +1337,18 @@ $('#cmSearchBack').onclick = () => history.back();
 
 /* ---------------------------------------------------------------- back (§5.1) */
 $('#cmBack').onclick = () => {
-  if (!history.state || !history.state.overlay) { location.href = 'farmer_dashboard.php'; return; }
-  history.back();
+  // 2026-12-14 (user: back "not configured to proper routing"): unwinding
+  // order is overlay -> view (back to the feed) -> previous app page when we
+  // came from one, else the dashboard.
+  if (history.state && history.state.overlay) { history.back(); return; }
+  if (state.viewOpen) { closeView(); return; }
+  try {
+    if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+      history.back();
+      return;
+    }
+  } catch (e) { /* fall through */ }
+  location.href = 'farmer_dashboard.php';
 };
 
 /* ------------------------------------------------------------- boot render */

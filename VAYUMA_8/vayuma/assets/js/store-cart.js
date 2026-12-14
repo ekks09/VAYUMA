@@ -215,12 +215,8 @@
     updateBadges();
     initCartPage();
     initAddButtons();
-    var back = document.getElementById('mktStoreBack');
-    if (back) {
-      back.addEventListener('click', function () {
-        if (window.history.length > 1) { window.history.back(); } else { window.location.href = 'market_connect.php'; }
-      });
-    }
+    // 2026-12-14: back routing lives in market-store.js only — a second
+    // binding here made one tap skip two pages (user: back misroutes).
   });
   window.vayumaStoreCart = { add: addToCart, read: readCart, badge: updateBadges };
 })();
