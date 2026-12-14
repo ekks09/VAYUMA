@@ -705,6 +705,7 @@ body:has(.vayuma-store) .vayuma-ai-fab { display: none; }
    home indicator, without touching the pinned 52px/90px base metrics. */
 @supports (padding: env(safe-area-inset-top)) {
   .vayuma-store .mkt-store-head { height: calc(52px + env(safe-area-inset-top)); padding-top: calc(8px + env(safe-area-inset-top)); }
+  .vayuma-store .mkt-bar { top: calc(60px + env(safe-area-inset-top)); }
   .vayuma-store { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
 
@@ -724,10 +725,26 @@ body:has(.vayuma-store) .vayuma-ai-fab { display: none; }
 .vayuma-store .mkt-load-more:active, .vayuma-store .mkt-store-head__sell:active { transform: scale(.97); }
 .vayuma-store .va-empty { border-radius: 18px; }
 
-/* One-tap farmer contact bar (produce page): fixed above the home indicator. */
+/* One-tap farmer contact bar (produce page). 2026-12-13 PWA inspection: the
+   produce page stacks THREE fixed bottom layers — the floating dock (.m-nav,
+   66px + 14px gap), the listing action bar (.mkt-actionbar) and this contact
+   bar — that used to sit on top of each other (the dock even painted over
+   them). The stack is now: dock at the bottom, action bar riding the dock's
+   top edge, contact bar above the action bar, content padding clearing all
+   of it. Base offsets apply when the page has no dock. */
+.mkt-actionbar { bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+body:has(.m-nav) .mkt-actionbar { bottom: calc(80px + env(safe-area-inset-bottom)); padding-bottom: 10px; }
 .mkt-contact-bar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1190; display: flex; gap: 8px; }
+body:has(.mkt-actionbar) .mkt-contact-bar { bottom: calc(74px + env(safe-area-inset-bottom)); }
+body:has(.m-nav) .mkt-contact-bar { bottom: calc(88px + env(safe-area-inset-bottom)); }
+body:has(.mkt-actionbar):has(.m-nav) .mkt-contact-bar { bottom: calc(154px + env(safe-area-inset-bottom)); }
 .mkt-contact-bar__btn { flex: 1 1 0; min-width: 0; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; font: 700 14px/1.2 'Inter', system-ui, sans-serif; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 12px 28px -14px rgba(15, 42, 28, .5); }
 .mkt-contact-bar__btn--call { background: #0E7A46; color: #fff; }
 .mkt-contact-bar__btn--wa { background: #16A34A; color: #fff; }
 .mkt-contact-bar__btn--msg { background: #14261C; color: #EAF4EC; border: 1px solid #274936; }
 body:has(.mkt-contact-bar) main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+body:has(.mkt-contact-bar):has(.mkt-actionbar) main { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+body:has(.mkt-contact-bar):has(.m-nav) main { padding-bottom: calc(146px + env(safe-area-inset-bottom)); }
+body:has(.mkt-contact-bar):has(.mkt-actionbar):has(.m-nav) main { padding-bottom: calc(214px + env(safe-area-inset-bottom)); }
+body:not(:has(.mkt-contact-bar)):has(.mkt-actionbar) main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+body:not(:has(.mkt-contact-bar)):has(.mkt-actionbar):has(.m-nav) main { padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
