@@ -57,14 +57,17 @@ assert.ok(js.includes("if (state.viewOpen) { closeView(); return; }"), 'back clo
 assert.ok(js.includes("new URL(document.referrer).origin === location.origin"), 'back is referrer-aware');
 
 // ---------------- community: factual offline only ----------------
-assert.ok(!js.includes("window.addEventListener('offline'"), 'no offline banner from the flaky browser event');
+// Pin update 2026-12-14 (later master prompt: the strip shows when
+// navigator.onLine === false OR fetch() throws — the false positives came
+// from CSS [hidden] being overridden, not from this listener).
+assert.ok(js.includes("window.addEventListener('offline'"), 'offline event shows the strip');
 
 // ---------------- community: labeled Me chip + dock clearance ----------------
 const page = read('community.php');
 assert.ok(!page.includes('cm-avatar cm-avatar--32" id="cmMeBtn"'), 'blank avatar placeholder gone');
 assert.ok(page.includes('id="cmMeBtn"'), 'Me access kept (labeled chip)');
 const css = read('assets/css/community.css');
-assert.ok(css.includes('.cm-view{padding-bottom:calc(var(--dock-height, 66px)'), 'sub-views clear the dock');
+assert.ok(css.includes('.cm-view{padding-bottom:max(92px,calc(var(--dock-height, 66px)'), 'sub-views clear the dock (92px floor)');
 
 // ---------------- feed engine: group filters ----------------
 const feed = read('lib/community/Feed.php');
@@ -73,7 +76,8 @@ assert.ok(feed.includes("p.circle_slug IN ('{$in}')"), 'IN-list filter');
 
 // ---------------- dock: 11px labels that fit ----------------
 const brand = read('frontend/css/brand-system.css');
-assert.ok(brand.includes('font: 600 11px/13px'), 'dock labels stay 11px');
+// Pin update 2026-12-14 (master prompt: labels at font-size 10px, nowrap).
+assert.ok(brand.includes('font: 600 10px/12px'), 'dock labels 10px');
 assert.ok(brand.includes('letter-spacing: -0.01em'), 'tightened tracking so labels never truncate');
 assert.ok(brand.includes('gap: 1px;'), 'tighter dock spacing');
 

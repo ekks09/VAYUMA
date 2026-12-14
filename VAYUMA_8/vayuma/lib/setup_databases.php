@@ -261,6 +261,70 @@ function vayuma_setup_seed_batch(mysqli $conn, int $batch = 800): array
  * posts. Bounded work per call; concurrency-safe (INSERT IGNORE on seed_key);
  * never throws. Runs on ordinary traffic (community feed / page).
  */
+/**
+ * Non-destructive community schema convergence (2026-12-14 user: the admin
+ * "copy posts into DB" option "is all a joke completely not working — remove
+ * or reconstruct it fully"). Root cause: live databases self-heal from the
+ * LEGACY community migrations while the code expects the 2026-12-14 rebuilt
+ * schema, so every feed query and every import chunk failed. This walks the
+ * rebuild file and CREATES missing tables / ADDS missing columns — it NEVER
+ * runs the file's DROP statements, so imported posts survive every deploy.
+ */
+function vayuma_setup_community_converge(mysqli $conn): array
+{
+    $out = ['tables_created' => 0, 'columns_added' => 0, 'errors' => []];
+    $path = dirname(__DIR__, 2) . '/vayuma/database/migrations/community/2026_12_14_full_rebuild.sql';
+    if (!is_file($path)) { $out['errors'][] = '2026_12_14_full_rebuild.sql missing'; return $out; }
+    $sql = (string)file_get_contents($path);
+    // Strip -- comments (full-line AND inline) so column parsing sees clean
+    // definitions — an inline comment used to glue neighbouring columns into
+    // one "definition" and silently skip them.
+    $sql = preg_replace('/--.*$/m', '', $sql);
+    if (!preg_match_all('/CREATE TABLE IF NOT EXISTS\s+`?(\w+)`?\s*\((.*?)\)\s*ENGINE/is', $sql, $m, PREG_SET_ORDER)) {
+        $out['errors'][] = 'no CREATE statements parsed from the rebuild';
+        return $out;
+    }
+    foreach ($m as $one) {
+        $table = $one[1];
+        $body = $one[2];
+        $exists = false;
+        try {
+            $res = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($table) . "'");
+            $exists = $res && $res->num_rows > 0;
+            if ($res) { $res->free(); }
+        } catch (Throwable $e) { $out['errors'][] = $table . ': ' . $e->getMessage(); continue; }
+        if (!$exists) {
+            // Fresh table: run exactly this CREATE (idempotent), nothing else.
+            try {
+                if ($conn->query('CREATE TABLE IF NOT EXISTS ' . $table . ' (' . $body . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci')) {
+                    $out['tables_created']++;
+                } else { $out['errors'][] = $table . ': ' . $conn->error; }
+            } catch (Throwable $e) { $out['errors'][] = $table . ': ' . $e->getMessage(); }
+            continue;
+        }
+        // Existing table: ADD only the missing columns (never DROP, never MODIFY).
+        $have = [];
+        try {
+            $res = $conn->query('SHOW COLUMNS FROM ' . $table);
+            while ($res && ($r = $res->fetch_assoc())) { $have[strtolower((string)($r['Field'] ?? ''))] = true; }
+            if ($res) { $res->free(); }
+        } catch (Throwable $e) { $out['errors'][] = $table . ': ' . $e->getMessage(); continue; }
+        foreach (preg_split('/,\s*\n/', $body) as $line) {
+            $line = trim($line, " \t\n\r,");
+            if ($line === '' || preg_match('/^(PRIMARY|UNIQUE|KEY|CONSTRAINT|FOREIGN|INDEX|CHECK|\))/i', $line)) { continue; }
+            if (!preg_match('/^`?(\w+)`?\s+(.*)$/s', $line, $cm)) { continue; }
+            $col = strtolower($cm[1]);
+            if (isset($have[$col])) { continue; }
+            try {
+                if ($conn->query('ALTER TABLE ' . $table . ' ADD COLUMN `' . $cm[1] . '` ' . rtrim($cm[2], ','))) {
+                    $out['columns_added']++;
+                } else { $out['errors'][] = $table . '.' . $cm[1] . ': ' . $conn->error; }
+            } catch (Throwable $e) { $out['errors'][] = $table . '.' . $cm[1] . ': ' . $e->getMessage(); }
+        }
+    }
+    return $out;
+}
+
 function vayuma_setup_autoload(mysqli $conn, int $batch = 700, int $target = 50000): array
 {
     $boot = ['migrated' => false, 'imported' => 0, 'have' => 0, 'target' => $target, 'error' => ''];
@@ -281,6 +345,12 @@ function vayuma_setup_autoload(mysqli $conn, int $batch = 700, int $target = 500
                 if (!$r['ok'] && $boot['error'] === '') { $boot['error'] = $r['file'] . ': ' . $r['error']; }
             }
             $boot['migrated'] = true;
+        }
+        // Converge legacy/live databases onto the rebuilt community schema
+        // BEFORE counting or importing (2026-12-14 import reconstruction).
+        $converge = vayuma_setup_community_converge($conn);
+        if ($converge['errors'] && $boot['error'] === '') {
+            $boot['error'] = 'community schema: ' . implode('; ', array_slice($converge['errors'], 0, 2));
         }
         $res = $conn->query('SELECT COUNT(*) AS n FROM community_posts');
         if ($res) { $row = $res->fetch_assoc(); $boot['have'] = (int)($row['n'] ?? 0); $res->free(); }

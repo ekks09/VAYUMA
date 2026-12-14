@@ -914,6 +914,7 @@ $translations['en'] += [
 	'mkt_seller' => 'Muuzaji',
 	'mkt_available_badge' => 'Inapatikana',
 	'mkt_fresh_title' => 'Mazao Mapya ya Wakulima',
+	'mkt_empty_feed' => 'Bado hakuna mazao sokoni. Kuwa mkulima wa kwanza — gusa + Uza ili kuuza mazao yako.',
 	'mkt_empty_search' => 'Hatukupata bidhaa zinazofanana na utafutaji wako. Jaribu lingine.',
 	'mkt_empty_none' => 'Wakulima bado hawajataja mazao kwenye VAYUMA.',
 	];
@@ -978,6 +979,7 @@ $translations['sw'] += [
 	'mkt_seller' => 'Seller',
 	'mkt_available_badge' => 'Available',
 	'mkt_fresh_title' => 'Fresh Farmer Produce',
+	'mkt_empty_feed' => 'No produce listed yet. Be the first farmer — tap + Sell to list your harvest.',
 	'mkt_empty_search' => 'We could not find any active listings matching your search. Try another search.',
 	'mkt_empty_none' => 'Farmers have not listed any produce on VAYUMA yet.',
 	];

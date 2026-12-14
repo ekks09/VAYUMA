@@ -484,16 +484,18 @@
   width: 36px; height: 36px; flex: 0 0 36px; display: inline-flex; align-items: center; justify-content: center;
   background: #16211C; color: #E8F3EE; border: 1px solid #24352C; border-radius: 12px; cursor: pointer;
 }
-.vayuma-store .mkt-store-head__form { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+/* 2026-12-14 audit: the search button overlapped the input and sliced
+   "Search produce..." — input and button are now flex siblings. */
+.vayuma-store .mkt-store-head__form { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .vayuma-store .mkt-store-head__search {
-  width: 100%; height: 40px; border-radius: 9999px; border: 1px solid #24352C;
-  background: #16211C; color: #E8F3EE; padding: 0 40px 0 14px; font-size: 13px;
+  flex: 1; min-width: 0; height: 40px; border-radius: 9999px; border: 1px solid #24352C;
+  background: #16211C; color: #E8F3EE; padding: 0 14px; font-size: 13px;
 }
 .vayuma-store .mkt-store-head__search::placeholder { color: #7C948A; }
 .vayuma-store .mkt-store-head__go {
-  position: absolute; right: 4px; top: 2px; width: 36px; height: 36px; display: inline-flex;
-  align-items: center; justify-content: center; background: transparent; color: #7C948A;
-  border: 0; border-radius: 9999px; cursor: pointer;
+  position: static; flex-shrink: 0; width: 36px; height: 36px; display: inline-flex;
+  align-items: center; justify-content: center; background: #10B981; color: #04120C;
+  border: 0; border-radius: 12px; cursor: pointer;
 }
 .vayuma-store .mkt-store-head__sell {
   flex: 0 0 auto; background: #10B981; color: #04120C; font-weight: 700; font-size: 13px;
@@ -501,6 +503,7 @@
 }
 .vayuma-store .mkt-bar { position: sticky; top: 60px; z-index: 39; background: #0B1210; padding: 8px 12px; border-bottom: 1px solid #1C2A24; }
 .vayuma-store .mkt-bar__wrap { display: flex; flex-direction: column; gap: 6px; }
+.vayuma-store .mkt-bar__row { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; }
 .vayuma-store .mkt-bar__row { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; }
 .vayuma-store .mkt-bar__row > * { min-width: 0; }
 .vayuma-store .mkt-bar__loc,
@@ -535,7 +538,7 @@
   padding: 9px 14px; border-radius: 9999px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
 }
 .vayuma-store .mkt-cats {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 10px 12px; margin: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; padding: 10px 12px; margin: 0;
 }
 .vayuma-store .mkt-cat-tile {
   display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px;
@@ -658,11 +661,8 @@
 .vayuma-store .mkt-store-head__form { position: relative; }
 .vayuma-store .mkt-store-head__search { padding-right: 42px; }
 .vayuma-store .mkt-store-head__go { right: 3px; top: 2px; }
-.vayuma-store .mkt-bar__row1 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.vayuma-store .mkt-bar__row1 > select { width: 100%; min-width: 0; font-size: 13px; height: 38px; }
-.vayuma-store .mkt-bar__row2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.vayuma-store .mkt-bar__row2-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.vayuma-store .mkt-bar__row2-right { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.vayuma-store .mkt-bar__row { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; }
+.vayuma-store .mkt-bar__row > select { min-width: 0; font-size: 13px; height: 38px; }
 .vayuma-store .mkt-bar__count { margin-left: 0; white-space: nowrap; }
 .vayuma-store .mkt-tabs .mkt-tab { color: #D1D5DB; border: 1px solid #374151; border-radius: 9999px; padding: 8px 14px; }
 .vayuma-store .mkt-tabs .mkt-tab.is-active { color: #6EE7B7; border-color: #10B981; }
@@ -670,7 +670,7 @@
 .vayuma-store .mkt-cat-tile { gap: 6px; padding: 8px 12px; }
 .vayuma-store .mkt-cat-tile__badge { width: 48px; height: 48px; background: #13221C; border: 0; }
 .vayuma-store .mkt-cat-tile__badge img { width: 30px; height: 30px; object-fit: contain; border-radius: 8px; }
-.vayuma-store { padding-bottom: 90px; }
+.vayuma-store { padding-bottom: 92px; }
 /* The floating AI shield must never cover category labels or prices in the
    store (2026-12-13 UI audit) — it stays on dashboard screens only. */
 body:has(.vayuma-store) .vayuma-ai-fab { display: none; }

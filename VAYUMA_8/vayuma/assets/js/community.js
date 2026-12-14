@@ -140,9 +140,12 @@ async function outboxFlush() {
   }
 }
 window.addEventListener('online', () => { $('#cmOffline').hidden = true; outboxFlush(); if (!state.loading) renderFeed(false); });
-// 2026-12-14 (user: "False Offline Banner ... active Wi-Fi"): the strip never
-// appears from the browser 'offline' event alone — only a failed request shows
-// it (see api()), and any successful response hides it.
+// 2026-12-14 user master prompt: the strip shows ONLY when
+// navigator.onLine === false or fetch() throws a genuine network error
+// (api() catch below) — never on HTTP 200 empty lists or backend SQL errors.
+// The false-positive root cause was CSS: [hidden] lost to .cm-offline's
+// display rule, so the strip showed no matter what JS did (fixed in CSS).
+window.addEventListener('offline', () => { $('#cmOffline').hidden = false; });
 // (2026-12-13) no boot-time 'offline' from navigator.onLine — see api() catch.
 
 /* ----------------------------------------------------- seen tracking §5.5 */
@@ -481,6 +484,13 @@ async function renderFeed(append = false) {
     b.onclick = () => openComposer();
     invite.appendChild(b);
     mount.appendChild(invite);
+    // One + Post at a time (2026-12-14 audit): while the empty card's
+    // + Post Update is on screen, the header + Post steps aside.
+    const hp = $('#cmPostBtn');
+    if (hp) hp.hidden = true;
+  } else {
+    const hp = $('#cmPostBtn');
+    if (hp) hp.hidden = false;
   }
   let painted = 0;
   for (const post of posts) {
@@ -520,10 +530,7 @@ function renderEndModule() {
   const row = el('div', 'cm-endfeed__row');
   const top = el('button', 'cm-ghost', 'Top this week');
   top.onclick = () => { note.hidden = true; note.dataset.built = ''; state.sort = 'top'; state.range = 'week'; switchTab('foryou'); };
-  const post = el('button', 'cm-primary', '+ Post');
-  post.onclick = () => openComposer();
   row.appendChild(top);
-  row.appendChild(post);
   note.appendChild(row);
 }
 
