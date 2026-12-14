@@ -256,11 +256,14 @@ function vayuma_cf_unseen_filter(mysqli $conn, int $pid, int $blockCount): strin
 {
     $p = (int)$pid;
     $sql = '';
+    // 2026-12-15 user fix ("the image I just posted is completely
+    // unavailable"): the zero-repeat memory must never hide a viewer's OWN
+    // posts — you always see what you wrote, on every login.
     if (vayuma_cm_table_exists($conn, 'community_post_views')) {
-        $sql .= " AND NOT EXISTS (SELECT 1 FROM community_post_views x WHERE x.profile_id = {$p} AND x.post_id = p.id)";
+        $sql .= " AND (p.author_id = {$p} OR NOT EXISTS (SELECT 1 FROM community_post_views x WHERE x.profile_id = {$p} AND x.post_id = p.id))";
     }
     if (vayuma_cm_table_exists($conn, 'community_hidden_posts')) {
-        $sql .= " AND NOT EXISTS (SELECT 1 FROM community_hidden_posts h WHERE h.profile_id = {$p} AND h.post_id = p.id)";
+        $sql .= " AND (p.author_id = {$p} OR NOT EXISTS (SELECT 1 FROM community_hidden_posts h WHERE h.profile_id = {$p} AND h.post_id = p.id))";
     }
     if ($blockCount > 0 && vayuma_cm_table_exists($conn, 'community_blocks')) {
         $sql .= " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$p})";
@@ -387,12 +390,16 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         $followOrder = $snap['following']
             ? 'CASE WHEN f.following_id IS NULL THEN 1 ELSE 0 END,'
             : '';
+        // 2026-12-15 user fix: your own fresh post always leads the F seats
+        // (it is the post you just made), and a safety-check (pending_review)
+        // post stays visible to its author while it waits.
         $branches[] = [
             'src' => 'F',
             'select' => vayuma_cf_hydrate_cols($conn, $pid),
-            'where' => "WHERE p.post_type = 'farmer_live' AND p.status = 'published'
+            'where' => "WHERE p.post_type = 'farmer_live'
+                AND (p.status = 'published' OR (p.status = 'pending_review' AND p.author_id = {$pid}))
                 AND p.created_at >= NOW() - INTERVAL 72 HOUR" . $unseen,
-            'order' => $followOrder . ' p.created_at DESC',
+            'order' => 'CASE WHEN p.author_id = ' . (int)$pid . ' THEN 0 ELSE 1 END,' . $followOrder . ' p.created_at DESC',
             'limit' => $fQuota + 2,
         ];
     }

@@ -70,8 +70,14 @@ while ($res && ($r = $res->fetch_assoc())) {
     $circles[] = $r;
 }
 $feedProfile = $profile ?: ['id' => 0, 'county' => null];
+// 2026-12-15 user fix ("the same photos every time I log in"): the boot page
+// ran the shuffle with the default screen key, so every login replayed the
+// identical deck and order. Each page render now draws its own screen nonce,
+// feeds it into the shuffle AND hands it to the client as the scroll session
+// nonce (boot.screenNonce) so page 2+ stays on the same deck.
+$bootScreen = bin2hex(random_bytes(4));
 try {
-    $firstPage = vayuma_cf_foryou($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT, 'best');
+    $firstPage = vayuma_cf_foryou($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT, 'best', $bootScreen);
 } catch (Throwable $bootFeedError) {
     // 2026-12-13 (user: community "shows no posts"): the page must always
     // render — the client fetches the feed live and offers retry states.
@@ -86,6 +92,7 @@ $boot = [
     'muted' => $muted,
     'csrf' => vayuma_cm_csrf_token(),
     'lang' => (($current_language ?? 'en') === 'sw') ? 'sw' : 'en',
+    'screenNonce' => $bootScreen,
     'feed' => $firstPage,
     'view' => (string)($_GET['view'] ?? 'feed'),
 ];
@@ -246,7 +253,7 @@ $boot = [
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<script type="module" src="assets/js/community.js?v=community-7"></script>
+<script type="module" src="assets/js/community.js?v=community-8"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

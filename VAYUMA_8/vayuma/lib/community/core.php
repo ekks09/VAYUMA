@@ -90,6 +90,15 @@ function vayuma_cm_require_csrf(): void
     if (function_exists('vayuma_csrf_valid') && vayuma_csrf_valid()) {
         return;
     }
+    // 2026-12-15 user fix ("the same photos every time"): navigator.sendBeacon
+    // (mark_seen) cannot set headers or form fields — its JSON body carries the
+    // token. Without this the view memory never recorded and the zero-repeat
+    // shuffle (A3) was dead, replaying the identical feed every login.
+    $jtok = vayuma_cm_body_json();
+    if (!empty($jtok['csrf']) && is_string($jtok['csrf'])
+        && hash_equals((string)($_SESSION['vayuma_csrf'] ?? ''), $jtok['csrf'])) {
+        return;
+    }
     vayuma_cm_fail('auth_required', 'Invalid CSRF token.', 401);
 }
 

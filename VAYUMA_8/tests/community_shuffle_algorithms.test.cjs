@@ -52,7 +52,9 @@ test('every surface derives its own screen deck key', () => {
     // PIN OVERRIDE (2026-12-13 composer strip-down + feed fixes): the client
   // bundle changed, so the cache pin moves to community-6.
   // 2026-12-13: avatar-first X/Reddit feed bundle changed, pin moves to community-7.
-  assert.ok(read('community.php').includes('community.js?v=community-7'), 'cache-busted client');
+  // Pin override 2026-12-15 user (feed repeated the same photos every login):
+  // the client ships the boot-screen nonce fix, cache bump to community-8.
+  assert.ok(read('community.php').includes('community.js?v=community-8'), 'cache-busted client');
 });
 
 // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the gz payload + CLI loader are retired;
