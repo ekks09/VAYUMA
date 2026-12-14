@@ -116,13 +116,27 @@ function vayuma_ac_feed_probe(mysqli $conn): array
     return $probe;
 }
 
-/** Run one corpus import batch and report progress (honest counts). */
-function vayuma_ac_import_posts(mysqli $conn, int $batch = 700): array
+/**
+ * Copy the 50,000+ post corpus (descriptions + authentic repo images) into
+ * the database. Runs INSERT batches in a loop under a time budget so one
+ * button press imports thousands (not 700); resumable at any point because
+ * rows are INSERT IGNORE on seed_key and the wave pointer records progress.
+ * Every row carries: title, body (the description), the real local image
+ * (assets/images/community_seed/…), licence/credit and source attribution.
+ */
+function vayuma_ac_import_posts(mysqli $conn, int $batch = 2500, int $budgetSeconds = 20): array
 {
-    $result = vayuma_setup_seed_batch($conn, max(50, min(2000, $batch)));
+    $started = microtime(true);
+    $inserted = 0; $error = ''; $done = false;
+    do {
+        $result = vayuma_setup_seed_batch($conn, max(200, min(4000, $batch)));
+        $inserted += (int)($result['inserted'] ?? 0);
+        $done = (bool)($result['done'] ?? false);
+        if ((string)($result['error'] ?? '') !== '') { $error = (string)$result['error']; break; }
+    } while (!$done && (microtime(true) - $started) < $budgetSeconds);
     $stats = vayuma_ac_community_stats($conn);
-    return ['inserted' => (int)($result['inserted'] ?? 0), 'have' => $stats['total'],
-        'done' => (bool)($result['done'] ?? false), 'error' => (string)($result['error'] ?? '')];
+    return ['inserted' => $inserted, 'have' => $stats['total'], 'done' => $done,
+        'error' => $error, 'seconds' => round(microtime(true) - $started, 1)];
 }
 
 /** Posts waiting for moderation (corpus tier-C + anything flagged). */
