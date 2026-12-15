@@ -8,14 +8,9 @@ require_once __DIR__ . '/../../lib/setup_databases.php';
 vayuma_cm_method('GET');
 
 /* ---------------------------------------------------------------------------
- * 2026-12-13 (user: "no way to use the 50000 posts... feed totally fails...
- * it never reaches the DB; merge auto-deploys on Render"): this endpoint
- * SELF-HEALS. Before serving it creates any missing community tables from the
- * repo's idempotent migrations and bulk-loads the 50,000+ post corpus until
- * the live database is full — so merge -> deploy -> the feed fills itself with
- * zero manual steps. Every statement below runs inside the catch: a broken
- * database answers with a JSON envelope (never an HTML 500 that the client
- * misreads as "You're offline").
+ * Self-heal missing community tables and starter data from the repository's
+ * idempotent migrations before serving. Every statement below runs inside the
+ * catch so database errors return a JSON envelope rather than an HTML 500.
  * ------------------------------------------------------------------------ */
 try {
     $boot = vayuma_setup_autoload($conn, 700);
@@ -68,7 +63,7 @@ try {
         $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort, $screen);
     }
     if (is_array($out)) {
-        // Honest loading progress: the client shows "N of 50,000+ loaded".
+        // Honest community database counts are carried for operator diagnostics.
         $out['boot'] = $boot;
     }
     vayuma_cm_json(true, $out);

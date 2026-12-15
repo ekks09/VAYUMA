@@ -178,7 +178,7 @@ function vayuma_setup_community_converge(mysqli $conn): array
     return $out;
 }
 
-function vayuma_setup_autoload(mysqli $conn, int $batch = 700, int $target = 50000): array
+function vayuma_setup_autoload(mysqli $conn, int $batch = 700, int $target = 182): array
 {
     $boot = ['migrated' => false, 'imported' => 0, 'have' => 0, 'target' => $target, 'error' => ''];
     try {

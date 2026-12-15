@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/auth_session_guard.php';
 session_start();
 header('Cache-Control: no-store, max-age=0');
 header('Referrer-Policy: no-referrer');
@@ -71,7 +72,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
     }
     unset($password, $confirm, $newHash, $hash);
 }
-?><!doctype html><html lang="<?= $h($current_language) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><title>Reset password | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance"><link rel="stylesheet" href="frontend/css/layout.css"><link rel="stylesheet" href="frontend/css/pages.css"><link rel="stylesheet" href="assets/css/style.css?v=login-2"><link rel="stylesheet" href="frontend/css/elevate.css?v=3"><link rel="stylesheet" href="assets/css/signin.css?v=1"><link rel="stylesheet" href="assets/css/auth-premium.css?v=2">
+?><!doctype html><html lang="<?= $h($current_language) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><title>Reset password | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance"><link rel="stylesheet" href="frontend/css/layout.css"><link rel="stylesheet" href="frontend/css/pages.css"><link rel="stylesheet" href="assets/css/style.css?v=login-2"><link rel="stylesheet" href="frontend/css/elevate.css?v=3"><link rel="stylesheet" href="assets/css/signin.css?v=1"><link rel="stylesheet" href="assets/css/auth-premium.css?v=3">
 <link rel="stylesheet" href="assets/css/premium-craft.css?v=2"></head><body class="login-body"><main class="login-page"><div class="login-card"><section class="login-brand"><a href="welcome.php" class="auth-brand-link"><img src="assets/images/brand/shield-source.png" alt="VAYUMA TRIX" class="login-brand-logo"></a><p class="login-brand-kicker">VAYUMA TRIX AGRITECH INNOVATIONS KENYA</p><h2>Secure access to your account</h2></section><section class="login-content"><div class="login-header"><div class="login-badge">ACCOUNT HELP</div><h1>Choose a new password</h1><p>Open the secure link sent to your registered VAYUMA account email, then choose your new password here. The link works once and expires after 15 minutes.</p></div>
 <?php if ($config === null): ?><div class="login-error" role="status">Password recovery is not available yet.</div>
 <?php else: ?>

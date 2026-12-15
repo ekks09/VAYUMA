@@ -93,8 +93,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$otpUnavailable) {
             if ($isRegistration) {
                 /* ---- Registration: verify the code, then create the account. ---- */
                 if (!vayuma_otp_verify($conn, $email, $code, 'registration', $otpConfig)) throw new DomainException('Invalid or expired code.');
+                $welcomeName = (string)($pendingRegistration['record_name'] ?? $pendingRegistration['full_name'] ?? '');
                 if (isset($_SESSION['self_register']) && is_array($_SESSION['self_register'])) {
                     $self = $_SESSION['self_register'];
+                    $welcomeName = (string)($self['full_name'] ?? '');
                     if (!hash_equals($email, (string)($self['email'] ?? '')) || !is_string($self['password_hash'] ?? null)) throw new DomainException('Invalid or expired code.');
                     if (!$conn->begin_transaction()) throw new RuntimeException('Registration storage unavailable');
                     $inTransaction = true;
@@ -126,6 +128,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$otpUnavailable) {
                 } else {
                     $userId = vayuma_claim_registration_complete($conn, $pendingRegistration);
                     unset($_SESSION['claim_pending'], $_SESSION['claim_register']);
+                }
+                // Welcome mail is best-effort: never roll back a verified account
+                // just because the provider is delayed or unavailable.
+                try {
+                    require_once __DIR__ . '/includes/welcome_email.php';
+                    $welcomeConfig = vayuma_welcome_config();
+                    if ($welcomeConfig !== null) vayuma_welcome_send($welcomeConfig, $email, $welcomeName);
+                } catch (Throwable $welcomeError) {
+                    error_log('VAYUMA welcome email follow-up unavailable.');
                 }
                 unset($_SESSION['otp_pending_email'], $_SESSION['otp_purpose']);
                 session_regenerate_id(true);

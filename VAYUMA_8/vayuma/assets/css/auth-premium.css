@@ -568,3 +568,36 @@ body.register-body .register-form-section input { min-width:0; max-width:100%; }
   body.register-body .register-form-section { padding:20px 18px calc(22px + env(safe-area-inset-bottom)); }
   .register-auth-links { gap:4px 8px; }
 }
+
+/* Recovery confirmation and progress states (mobile-friendly, privacy-neutral). */
+body.login-body .recovery-result {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: start; gap: 12px;
+  text-align: left; padding: 16px; margin-top: 18px;
+}
+body.login-body .recovery-result__icon {
+  width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%;
+  background: rgba(16,185,129,.18); color: #6EE7B7; font-size: 18px; font-weight: 900;
+}
+body.login-body .recovery-result h2 { margin: 0 0 6px; color: #E8F7EF; font-size: 1rem; }
+body.login-body .recovery-result p,
+body.login-body .recovery-followup p {
+  margin: 0; color: #B7C8BE; font-size: .84rem; line-height: 1.6;
+}
+body.login-body .recovery-followup {
+  display: grid; gap: 8px; margin-top: 14px; padding: 14px 16px;
+  border: 1px solid rgba(255,255,255,.09); border-radius: 14px; background: rgba(255,255,255,.025);
+}
+body.login-body .recovery-followup strong { color: #E8F7EF; font-size: .87rem; }
+body.login-body .recovery-field-help { display: block; margin-top: 8px; color: #9CAFA5; font-size: .76rem; line-height: 1.55; }
+body.login-body .recovery-submit { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+body.login-body .recovery-submit:disabled { cursor: wait; opacity: .82; }
+body.login-body .recovery-spinner {
+  display: none; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35);
+  border-top-color: currentColor; border-radius: 50%; animation: recovery-spin .7s linear infinite;
+}
+body.login-body .recovery-submit.is-sending .recovery-spinner { display: inline-block; }
+body.login-body .recovery-wait { margin: 8px 0 0; color: #9CAFA5; font-size: .78rem; text-align: center; }
+@keyframes recovery-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  body.login-body .recovery-spinner { animation-duration: 1.5s; }
+}

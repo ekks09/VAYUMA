@@ -11,9 +11,9 @@ if (!function_exists('vayuma_env')) {
  * Sends a welcome message after a new account is created or claimed.
  * Email-only communication: no SMS is used here.
  *
- * Env: BREVO_API_KEY (required), BREVO_SENDER_EMAIL, BREVO_SENDER_NAME,
+ * Env: BREVO_API_KEY and a Brevo-verified BREVO_SENDER_EMAIL (required), BREVO_SENDER_NAME,
  *      VAYUMA_PUBLIC_URL or RENDER_EXTERNAL_URL (must be https),
- *      VAYUMA_WELCOME_EMAIL_ENABLED=1 to switch the feature on.
+ *      VAYUMA_WELCOME_EMAIL_ENABLED=0 as an emergency stop.
  *
  * Fails closed: if Brevo isn't configured, config returns null and no email
  * is sent — the account still works normally.
@@ -27,13 +27,20 @@ function vayuma_welcome_config(): ?array
         return null;
     }
     $key = trim((string)vayuma_env('BREVO_API_KEY'));
+    if (strlen($key) >= 2 && (($key[0] === '"' && substr($key, -1) === '"') || ($key[0] === "'" && substr($key, -1) === "'"))) {
+        $key = substr($key, 1, -1);
+    }
+    $key = (string)preg_replace('/^(?:Authorization:\s*)?Bearer\s+/i', '', trim($key));
+    $key = (string)preg_replace('/\s+/', '', $key);
     $sender = trim((string)(vayuma_env('BREVO_SENDER_EMAIL') ?: vayuma_env('BREVO_FROM_EMAIL')));
     $senderName = trim((string)(vayuma_env('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
     $url = rtrim(trim((string)(vayuma_env('VAYUMA_PUBLIC_URL') ?: vayuma_env('RENDER_EXTERNAL_URL'))), '/');
     $parsed = parse_url($url);
     if (strlen($key) < 10
         || preg_match('/[\r\n]/', $key)
-        || ($sender !== '' && (!filter_var($sender, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $sender)))
+        || $sender === ''
+        || !filter_var($sender, FILTER_VALIDATE_EMAIL)
+        || preg_match('/[\r\n]/', $sender)
         || strlen($senderName) > 100
         || preg_match('/[\r\n]/', $senderName)
     ) {
@@ -98,16 +105,19 @@ function vayuma_welcome_brevo_send(array $config, array $body): bool
             'api-key: ' . $config['key'],
         ],
         CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_TIMEOUT => 3,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 15,
     ]);
     $response = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $transportError = curl_error($ch);
     curl_close($ch);
 
     $ok = is_string($response) && $status >= 200 && $status < 300;
     if (!$ok) {
-        error_log('VAYUMA welcome email send failed: HTTP ' . $status);
+        // Do not log secrets, recipient, or provider payload; the transport
+        // class is enough to distinguish network/TLS from Brevo HTTP rejection.
+        error_log('VAYUMA welcome email send failed: HTTP ' . $status . ($transportError !== '' ? ' (transport error)' : ''));
     }
     return $ok;
 }

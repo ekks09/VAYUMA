@@ -51,10 +51,13 @@ for (const c of seedCols) assert.ok(haveCols.has(c), `seeder column ${c} exists 
 // ---------------- seeding: one tap, idempotent SQL ----------------
 // Pin override (2026-12-15 fresh start (user): file corpus retired): the JSON
 // progress loop is gone — one tap runs convergence over the SQL seeds.
-const staff = read('staff_accounts.php');
-assert.ok(staff.includes('ac_community_seed'), 'seed action present');
-assert.ok(staff.includes('Seed starter content (SQL)'), 'honest SQL label');
-assert.ok(!staff.includes('acImportForm'), 'import progress loop retired');
+const adminDashboard = read('admin_dashboard.php');
+assert.ok(adminDashboard.includes("$action === 'ad_seed'"), 'community seed action is handled in the unified admin dashboard');
+assert.ok(adminDashboard.includes('name="ad_action" value="ad_seed"'), 'seed control posts to the dashboard action');
+assert.ok(adminDashboard.includes('Return to Staff Access'), 'admin remains associated with Staff Access');
+const setupPage = read('admin_setup.php');
+assert.ok(setupPage.includes('Seed starter content (SQL)'), 'honest SQL label in system setup');
+assert.ok(!adminDashboard.includes('acImportForm'), 'import progress loop retired');
 const ac = read('includes/admin_console.php');
 assert.ok(ac.includes('vayuma_setup_community_converge($conn)'), 'seeding converges the schema first');
 
@@ -77,7 +80,7 @@ assert.ok(tokens.includes('--dock-height: 68px;'), 'dock height token matches');
 const cjs = read('assets/js/community.js');
 const ccss = read('assets/css/community.css');
 assert.ok(ccss.includes('[hidden]{display:none!important}'), 'hidden beats class display rules (false banner + empty bar)');
-assert.ok(cjs.includes("if (hp) hp.hidden = true;"), 'header + Post hides behind the empty card');
+assert.ok(!cjs.includes("if (hp) hp.hidden = true;"), 'primary Post action stays reachable when the feed is empty');
 assert.ok(!cjs.includes("const post = el('button', 'cm-primary', '+ Post');"), 'end module no longer adds a third + Post');
 
 // ---------------- market: search, grid, rows, empty state ----------------

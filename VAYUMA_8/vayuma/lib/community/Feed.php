@@ -177,8 +177,8 @@ function vayuma_cf_cursor_encode(array $cursor): string
  *                                     construction.
  *   A3 Zero-Repeat Memory           — community_post_views excludes anything
  *                                     already served anywhere (existing).
- *   A4 Weighted Sampling W/O Replace— Efraimidis-Spirakis quality weights for
- *                                     leftover fills (below).
+ *   A4 Engagement-Weighted Sampling — recency, score, comments and quality,
+ *                                     with seeded randomness, sample without replacement.
  *   A5 Deterministic Page Permute   — seeded Fisher-Yates keys per
  *                                     (profile, screen, page): the same screen
  *                                     replays its order, another screen never
@@ -214,7 +214,23 @@ function vayuma_cf_page_seed(int $pid, string $screen, int $page): int
     return (int)sprintf('%u', crc32($pid . '|' . $screen . '|' . $page));
 }
 
-/** A4: Efraimidis-Spirakis weighted sampling without replacement. */
+/** A4: engagement/recency-weighted Efraimidis-Spirakis sampling without replacement. */
+function vayuma_cf_engagement_weight(array $row): float
+{
+    $quality = max(0.0, min(1.0, (float)($row['quality_score'] ?? 0.5)));
+    $engagement = max(0, (int)($row['upvotes'] ?? 0))
+        + (2 * max(0, (int)($row['comment_count'] ?? 0)))
+        + max(0, (int)($row['score'] ?? 0));
+    $engagementSignal = min(1.0, log(1 + $engagement) / log(26));
+    $created = trim((string)($row['created_at'] ?? ''));
+    $createdAt = $created !== '' ? (strtotime($created . ' UTC') ?: 0) : 0;
+    $ageHours = $createdAt > 0 ? max(0.0, (time() - $createdAt) / 3600) : 24 * 30;
+    $recencySignal = exp(-$ageHours / (24 * 14));
+    // Quality keeps trusted guides eligible; recency and real engagement lift
+    // timely/useful posts, while E-S jitter prevents a static ranked carousel.
+    return max(0.05, min(1.0, 0.15 + (0.30 * $quality) + (0.30 * $recencySignal) + (0.25 * $engagementSignal)));
+}
+
 function vayuma_cf_weighted_pick(array $rows, int $take): array
 {
     if ($take <= 0 || !$rows) {
@@ -223,18 +239,25 @@ function vayuma_cf_weighted_pick(array $rows, int $take): array
     $vals = array_values($rows);
     $scored = [];
     foreach ($vals as $i => $r) {
-        $w = max(0.05, (float)($r['quality_score'] ?? 0.5));
-        $u = (mt_rand(1, 0x7fffffff) / 0x80000000); // (0, 1)
+        $w = vayuma_cf_engagement_weight($r);
+        $u = (mt_rand(1, 0x7fffffff) / 0x80000000); // (0, 1), deterministic per page seed
         $scored[] = ['k' => pow($u, 1 / $w), 'i' => $i];
     }
-    usort($scored, function ($a, $b) {
-        return $b['k'] <=> $a['k'];
-    });
+    usort($scored, static fn($a, $b) => $b['k'] <=> $a['k']);
     $out = [];
     foreach (array_slice($scored, 0, $take) as $s) {
         $out[] = $vals[$s['i']];
     }
     return $out;
+}
+
+/** Generated kn:<fact>:<county>:<edition> copies are localizations of one fact,
+ * not independent posts. Keep the canonical county/edition (Mombasa + edition
+ * 1) in every feed/archive query; this also hides legacy copies already seeded. */
+function vayuma_cf_seed_unique_filter(string $alias = 'p'): string
+{
+    $alias = preg_match('/^[a-zA-Z][a-zA-Z0-9_]*$/D', $alias) ? $alias : 'p';
+    return " AND ({$alias}.seed_key IS NULL OR {$alias}.seed_key NOT LIKE 'kn:%' OR RIGHT({$alias}.seed_key, 4) = ':1:1')";
 }
 
 /** Hydration columns shared by every branch (spec §7.3.4: one statement). */
@@ -274,6 +297,7 @@ function vayuma_cf_unseen_filter(mysqli $conn, int $pid, int $blockCount): strin
     if ($blockCount > 0 && vayuma_cm_table_exists($conn, 'community_blocks')) {
         $sql .= " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$p})";
     }
+    $sql .= vayuma_cf_seed_unique_filter('p');
     return $sql;
 }
 
@@ -297,7 +321,11 @@ function vayuma_cf_union_fetch(mysqli $conn, int $pid, array $branches): array
     }
     $res = $conn->query($sql);
     $rows = [];
+    $seenIds = [];
     while ($res && ($r = $res->fetch_assoc())) {
+        $id = (int)($r['id'] ?? 0);
+        if ($id > 0 && isset($seenIds[$id])) continue;
+        if ($id > 0) $seenIds[$id] = true;
         $rows[] = $r;
     }
     return $rows;
@@ -323,7 +351,7 @@ function vayuma_cf_topup(mysqli $conn, int $pid, array $posts, int $limit, ?stri
 
 function vayuma_cf_fallback_posts(mysqli $conn, int $pid, int $limit, ?string $circle = null): array
 {
-    $where = "WHERE p.status = 'published'";
+    $where = "WHERE p.status = 'published'" . vayuma_cf_seed_unique_filter('p');
     if ($circle !== null && $circle !== '') {
         $where .= ' AND ' . vayuma_cf_circle_pred($conn, $circle);
     }
@@ -370,6 +398,7 @@ function vayuma_cf_archive_where(mysqli $conn, int $pid, ?string $circle = null,
     if ($pid > 0 && vayuma_cm_table_exists($conn, 'community_blocks')) {
         $where .= " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$pid})";
     }
+    $where .= vayuma_cf_seed_unique_filter('p');
     return $where;
 }
 
@@ -631,15 +660,12 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
     }
     $pPicked = [];
     foreach ($alloc as $slug => $q) {
-        $take = 0;
-        foreach (array_merge($freshBySlug[$slug] ?? [], $staleBySlug[$slug] ?? []) as $r) {
-            if ($take >= $q) {
-                break;
-            }
-            if ($r['src'] === 'P') {
-                $pPicked[] = $r;
-                $take++;
-            }
+        $freshRows = $freshBySlug[$slug] ?? [];
+        $pickedFresh = vayuma_cf_weighted_pick($freshRows, $q);
+        foreach ($pickedFresh as $r) $pPicked[] = $r;
+        $remaining = max(0, $q - count($pickedFresh));
+        if ($remaining > 0) {
+            foreach (vayuma_cf_weighted_pick($staleBySlug[$slug] ?? [], $remaining) as $r) $pPicked[] = $r;
         }
     }
     // fill short pages from leftover rows: A4 weighted sampling without
@@ -975,7 +1001,7 @@ function vayuma_cf_recycle(mysqli $conn, int $pid, int $limit): array
     $p = (int)$pid;
     $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($conn, $p) . "
         JOIN community_post_views rv ON rv.profile_id = {$p} AND rv.post_id = p.id
-        WHERE p.status = 'published' AND p.quality_score >= 0.6
+        WHERE p.status = 'published' AND p.quality_score >= 0.6" . vayuma_cf_seed_unique_filter('p') . "
           AND rv.viewed_at < NOW() - INTERVAL 30 DAY
         ORDER BY rv.viewed_at ASC LIMIT " . (int)$limit);
     $rows = [];

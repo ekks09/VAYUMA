@@ -94,7 +94,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
     <link rel="stylesheet" href="assets/css/style.css?v=login-2">
     <link rel="stylesheet" href="frontend/css/elevate.css?v=3">
     <link rel="stylesheet" href="assets/css/signin.css?v=1">
-    <link rel="stylesheet" href="assets/css/auth-premium.css?v=2">
+    <link rel="stylesheet" href="assets/css/auth-premium.css?v=3">
 </head>
 <body class="login-body">
 <?php vayuma_language_selector(); ?>
@@ -122,17 +122,41 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
                 <?php endforeach; ?>
                 </p>
             <?php elseif ($sent): ?>
-                <div class="login-success" role="status"><?= $h($sw ? 'Ikiwa akaunti inayostahili inapatikana, utapokea kiungo kwa barua pepe ndani ya dakika chache. Viungo vya kurejesha hutumwa tu kwa barua pepe za akaunti za VAYUMA zilizosajiliwa. Kinatumika mara moja na kinaisha baada ya dakika 15. Angalia pia spam.' : 'If an account matches those details, a reset link has been sent to the registered email. Reset links are only sent to registered VAYUMA account emails. It works once and expires after 15 minutes. Check your spam folder too.') ?></div>
+                <section class="recovery-result login-success" role="status" aria-live="polite" aria-labelledby="recoveryResultTitle">
+                    <div class="recovery-result__icon" aria-hidden="true">✓</div>
+                    <div>
+                        <h2 id="recoveryResultTitle"><?= $h($sw ? 'Ombi limepokelewa' : 'Request received') ?></h2>
+                        <p><?= $h($sw ? 'Ikiwa anwani hii inalingana na akaunti iliyosajiliwa na huduma ya barua pepe imekubali ujumbe, kiungo kitatumwa. Kiungo ni cha matumizi moja na kinaisha baada ya dakika 15.' : 'If this address matches a registered account and the email provider accepts the message, a one-use reset link will be sent. It expires after 15 minutes.') ?></p>
+                    </div>
+                </section>
+                <div class="recovery-followup">
+                    <strong><?= $h($sw ? 'Hujapokea ujumbe?' : 'No email yet?') ?></strong>
+                    <p><?= $h($sw ? 'Angalia Spam na Promotions, thibitisha tahajia ya barua pepe iliyotumika kusajili akaunti, kisha jaribu tena. Nambari ya simu pekee haiwezi kupokea kiungo hiki; tumia barua pepe iliyounganishwa na akaunti.' : 'Check Spam and Promotions, confirm the exact email used when creating the account, then try again. A phone number alone cannot receive this link; use the email attached to the account.') ?></p>
+                    <a class="auth-claim-link" href="forgot_password.php"><?= $h($sw ? 'Jaribu anwani nyingine' : 'Try another email address') ?></a>
+                </div>
             <?php else: ?>
                 <?php if (!empty($formError)): ?><div class="login-error" role="alert"><?= $h($formError) ?></div><?php endif; ?>
-                <form method="post" action="forgot_password.php" class="login-form"><?= vayuma_csrf_field() ?>
-                    <div class="login-field"><label for="recoveryEmail"><?= $h($sw ? 'Barua pepe' : 'Email address') ?></label><input id="recoveryEmail" name="email" type="text" autocomplete="email" maxlength="190" required placeholder="<?= $h($sw ? 'Andika barua pepe iliyosajiliwa' : 'Enter your registered email address') ?>"><small style="display:block;margin-top:8px;font-size:12px;line-height:1.5;opacity:.8;"><?= $h($sw ? 'Viungo vya kurejesha hutumwa tu kwa barua pepe za akaunti za VAYUMA zilizosajiliwa.' : 'Reset links are only sent to registered VAYUMA account emails.') ?></small></div>
-                    <button type="submit" class="login-button recovery-submit"><?= $h($sw ? 'Tuma kiungo cha kurejesha' : 'Send Reset Link') ?></button>
+                <form id="recoveryForm" method="post" action="forgot_password.php" class="login-form"><?= vayuma_csrf_field() ?>
+                    <div class="login-field"><label for="recoveryEmail"><?= $h($sw ? 'Barua pepe' : 'Email address') ?></label><input id="recoveryEmail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="190" required placeholder="<?= $h($sw ? 'Andika barua pepe iliyosajiliwa' : 'Enter your registered email address') ?>"><small class="recovery-field-help"><?= $h($sw ? 'Tumia barua pepe iliyounganishwa na akaunti. Akaunti za simu pekee haziwezi kurejeshwa kupitia kiungo cha barua pepe.' : 'Use the email attached to your account. Phone-only accounts cannot receive an email reset link.') ?></small></div>
+                    <button id="recoverySubmit" type="submit" class="login-button recovery-submit"><span><?= $h($sw ? 'Tuma kiungo cha kurejesha' : 'Send Reset Link') ?></span><i class="recovery-spinner" aria-hidden="true"></i></button>
+                    <p class="recovery-wait" id="recoveryWait" role="status" aria-live="polite" hidden><?= $h($sw ? 'Tunakagua ombi lako kwa usalama…' : 'Securely checking your request…') ?></p>
                 </form>
             <?php endif; ?>
             <p class="register-prompt"><a href="login.php"><?= $h($sw ? 'Rudi kwenye kuingia' : 'Back to sign in') ?></a></p>
         </section>
     </div>
 </main>
+<script>
+(() => {
+  const form = document.getElementById('recoveryForm');
+  if (!form) return;
+  form.addEventListener('submit', () => {
+    const button = document.getElementById('recoverySubmit');
+    const wait = document.getElementById('recoveryWait');
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.classList.add('is-sending'); }
+    if (wait) wait.hidden = false;
+  });
+})();
+</script>
 </body>
 </html>
