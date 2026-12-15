@@ -17,10 +17,10 @@ if (!function_exists('vayuma_env')) {
  *      VAYUMA_OTP_TTL_MINUTES (default 10).
  *
  * 2026-12-12 (user order): a 6-digit code must generate for every onboarding
- * / recovery email validation whenever Brevo is configured. The public URL is
- * only used to add a verify LINK to the mail: when it is not configured the
- * code still goes out (without a link); a URL that IS set but invalid still
- * fails closed, and the request Host is never trusted.
+ * / recovery email validation whenever Brevo is configured. The public URL
+ * is optional, but OTP delivery needs a Brevo-verified sender either in
+ * BREVO_SENDER_EMAIL/BREVO_FROM_EMAIL or on the configured OTP template.
+ * Deriving no-reply@ from a public hostname does not verify that sender.
  */
 
 // 2026-12-12 security hardening: 5-minute codes (was 10).
@@ -66,13 +66,15 @@ function vayuma_otp_config(): ?array
     $parsed = parse_url($url);
     if (strlen($key) < 10 || preg_match('/[\r\n]/', $key)
         || ($sender !== '' && (!filter_var($sender, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $sender)))
+        || ($templateId !== null && !preg_match('/^[1-9][0-9]{0,8}$/D', $templateId))
         || strlen($senderName) > 100 || preg_match('/[\r\n]/', $senderName)
     ) {
         return null;
     }
-    // 2026-12-12 (user order): onboarding email validation must not die just
-    // because no public URL is configured — codes go out link-less in that
-    // case. A configured-but-invalid URL still fails closed (poisoned links).
+    // Inline OTP requires an explicitly verified sender. If a Brevo OTP
+    // template is configured, it may use the verified sender stored on that
+    // template; never invent a hostname-derived no-reply address.
+    if ($sender === '' && !($templateId !== null && $url !== '')) return null;
     if ($url !== '') {
         if (!is_array($parsed) || !filter_var($url, FILTER_VALIDATE_URL)
             || strtolower($parsed['scheme'] ?? '') !== 'https' || empty($parsed['host'])
@@ -195,53 +197,52 @@ function vayuma_otp_verify($conn, string $email, string $code, string $purpose, 
     return true;
 }
 
-/** Send an OTP by email via Brevo template. */
-function vayuma_otp_send(array $config, string $email, string $code, string $purpose, string $name = ''): bool
+/** Build the same OTP payload used by production and admin diagnostics. */
+function vayuma_otp_message_payload(array $config, string $email, string $code, string $purpose, string $name = ''): array
 {
     $ttl = (int)($config['ttl'] ?? VAYUMA_OTP_TTL_MINUTES_DEFAULT);
-    $purposeLabels = [
-        'password_reset' => 'password reset',
-        'registration' => 'account registration',
-    ];
+    $purposeLabels = ['password_reset' => 'password reset', 'registration' => 'account registration'];
     $purposeLabel = $purposeLabels[$purpose] ?? ucfirst(str_replace('_', ' ', $purpose));
-    $verifyUrl = $config['url'] . '/verify_otp.php';
+    $verifyUrl = rtrim((string)$config['url'], '/') . '/verify_otp.php';
     $subject = 'Your VAYUMA TRIX ' . $purposeLabel . ' code';
     $safeName = mb_substr(trim($name), 0, 100);
+    $senderEmail = trim((string)($config['sender'] ?? ''));
+    $sender = $senderEmail !== '' ? ['name' => $config['sender_name'], 'email' => $senderEmail] : null;
 
-    // Brevo template (your Security OTP template): params name, action, otp,
-    // expiry_minutes, verify_url. The template carries a verify button, so it
-    // is used only when a trusted URL exists; otherwise the plain fallback
-    // delivers the code itself (2026-12-12: codes always reach the farmer).
-    // 2026-12-13: the Brevo call is post-then-fallback — a broken/inactive or
-    // editor-polluted template can no longer cost a farmer their code.
+    // A configured Brevo template may supply its own sender. Do not override
+    // it with an empty sender object; an explicit configured sender wins.
     if ($config['template_id'] !== null && $config['url'] !== '') {
         $body = [
-            'sender' => ['name' => $config['sender_name'], 'email' => $config['sender']],
             'to' => [['email' => $email]],
             'templateId' => (int)$config['template_id'],
             'params' => [
-                'name' => $safeName,
-                'action' => $purposeLabel,
-                'otp' => $code,
-                'expiry_minutes' => (string)$ttl,
-                'verify_url' => $verifyUrl,
+                'name' => $safeName, 'action' => $purposeLabel, 'otp' => $code,
+                'expiry_minutes' => (string)$ttl, 'verify_url' => $verifyUrl,
             ],
         ];
-        return vayuma_otp_brevo_send($config, $body, $subject);
+        if ($sender !== null) $body['sender'] = $sender;
+        return $body;
     }
-    $safeEmail = htmlspecialchars((string)$email, ENT_QUOTES, 'UTF-8');
-    $safeCode = htmlspecialchars((string)$code, ENT_QUOTES, 'UTF-8');
+
+    $safeCode = htmlspecialchars($code, ENT_QUOTES, 'UTF-8');
+    $safePurpose = htmlspecialchars($purposeLabel, ENT_QUOTES, 'UTF-8');
     $body = [
-        'sender' => ['name' => $config['sender_name'], 'email' => $config['sender']],
-        'to' => [['email' => $email]],
-        'subject' => $subject,
-        'textContent' => "Your VAYUMA TRIX $purposeLabel code is $safeCode. It expires in $ttl minutes. If you didn't request this, ignore this email.",
-        'htmlContent' => '<p>Your VAYUMA TRIX <strong>' . htmlspecialchars($purposeLabel, ENT_QUOTES, 'UTF-8') . '</strong> code is:</p>'
+        'to' => [['email' => $email]], 'subject' => $subject,
+        'textContent' => "Your VAYUMA TRIX $purposeLabel code is $code. It expires in $ttl minutes. If you didn't request this, ignore this email.",
+        'htmlContent' => '<p>Your VAYUMA TRIX <strong>' . $safePurpose . '</strong> code is:</p>'
             . '<h1 style="font-size:28px;letter-spacing:8px;">' . $safeCode . '</h1>'
             . '<p>It expires in <strong>' . $ttl . ' minutes</strong>.</p>'
             . '<p>If you didn’t request this, you can safely ignore this email.</p>',
     ];
-    return vayuma_otp_brevo_send($config, $body, $subject);
+    if ($sender !== null) $body['sender'] = $sender;
+    return $body;
+}
+
+/** Send a six-digit code through Brevo, template-first with inline fallback. */
+function vayuma_otp_send(array $config, string $email, string $code, string $purpose, string $name = ''): bool
+{
+    $body = vayuma_otp_message_payload($config, $email, $code, $purpose, $name);
+    return vayuma_otp_brevo_send($config, $body, 'Your VAYUMA TRIX ' . ucfirst(str_replace('_', ' ', $purpose)) . ' code');
 }
 
 /**
@@ -265,7 +266,7 @@ function vayuma_otp_inline_mail(array $config, array $body, string $subject): ?a
 {
     $params = is_array($body['params'] ?? null) ? $body['params'] : [];
     $code = (string)($params['otp'] ?? '');
-    if ($code === '') return null;
+    if ($code === '' || !is_array($body['sender'] ?? null) || trim((string)($body['sender']['email'] ?? '')) === '') return null;
     $action = (string)($params['action'] ?? 'verification');
     $name = trim((string)($params['name'] ?? ''));
     $ttl = (string)($params['expiry_minutes'] ?? '15');
@@ -293,7 +294,7 @@ function vayuma_otp_inline_mail(array $config, array $body, string $subject): ?a
         . '<tr><td style="padding:20px 30px;background:#09100c;border-top:1px solid #1f3529;"><p style="margin:0;font-size:12px;line-height:18px;color:#6b7280;">VAYUMA TRIX Security Notification &bull; Automated message, please do not reply.</p></td></tr>'
         . '</table></td></tr></table></body></html>';
     return [
-        'sender' => is_array($body['sender'] ?? null) ? $body['sender'] : ['name' => $config['sender_name'], 'email' => $config['sender']],
+        'sender' => $body['sender'],
         'to' => is_array($body['to'] ?? null) ? $body['to'] : [],
         'subject' => $subject !== '' ? $subject : 'Your VAYUMA TRIX code',
         'htmlContent' => $html,
@@ -329,4 +330,21 @@ function vayuma_otp_brevo_post(array $config, array $body): bool
     $ok = is_string($response) && $status >= 200 && $status < 300;
     if (!$ok) error_log('VAYUMA OTP send failed: HTTP ' . $status);
     return $ok;
+}
+
+/** Debug variant used by the authorized admin delivery check. */
+function vayuma_otp_brevo_post_debug(array $config, array $body): array
+{
+    $ch = curl_init('https://api.brevo.com/v3/smtp/email');
+    if (!$ch) return [false, 0, 'HTTP client unavailable'];
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_HTTPHEADER => ['accept: application/json', 'content-type: application/json', 'api-key: ' . $config['key']],
+        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
+        CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15,
+    ]);
+    $response = curl_exec($ch); $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $ok = is_string($response) && $status >= 200 && $status < 300;
+    $snippet = is_string($response) ? substr((string)preg_replace('/\\s+/', ' ', $response), 0, 300) : '';
+    return [$ok, $status, $snippet];
 }

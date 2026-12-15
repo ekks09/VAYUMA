@@ -936,7 +936,7 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="assets/css/dashboard.css?v=4">
       <link rel="stylesheet" href="assets/css/tokens.css?v=1">
       <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">
-      <link rel="stylesheet" href="assets/css/ledger.css?v=1">
+      <link rel="stylesheet" href="assets/css/ledger.css?v=3">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=4">
 
       <?php $fdSaveFlash = $_SESSION['fd_save_flash'] ?? null; unset($_SESSION['fd_save_flash']); if (is_array($fdSaveFlash) && (string)($fdSaveFlash[0] ?? '') !== ''): ?>

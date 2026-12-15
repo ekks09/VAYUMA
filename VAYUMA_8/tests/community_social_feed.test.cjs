@@ -33,7 +33,11 @@ test('T67 feed reality pass (2026-12-15 user): photo never lost, endless feed, f
   assert.ok(js.includes('community_image.php?f='), 'image loads fall back to the PHP endpoint');
   assert.ok(js.includes('state.emptyStreak'), 'dupe-only pages keep the walk going');
   assert.ok(js.includes('cm-newposts'), 'floating New posts control exists');
-  assert.ok(js.includes('showNewPostsPill'), 'new content surfaces the control while scrolled');
+  assert.ok(js.includes('checkForNewPosts') && js.includes('async function showNewPosts()'), 'poll and explicit pill action are separate');
+  assert.ok(js.includes("since_id: state.headId"), 'poll only checks ids newer than the displayed head');
+  assert.ok(js.includes('newPostButtonLabel(state.newerCount)'), 'pill reports the number of new rows');
+  assert.ok(js.includes('await smoothFeedToTop();') && js.includes('mount.prepend(node)'), 'tap action brings fresh rows to the top without background repaint');
+  assert.ok(js.includes("$('#cmRefreshBtn').addEventListener('click', refreshFeedManually)"), 'manual refresh action stays available');
 
   const create = read('vayuma/api/community/create_post.php');
   assert.ok(create.includes('keep the ORIGINAL bytes'), 'raw-bytes fallback when GD cannot decode');
@@ -62,18 +66,16 @@ test('T66 feed behaviour fixes (2026-12-15 user): rotation, own-post visibility,
   assert.ok(feed.includes("p.status = 'pending_review' AND p.author_id ="), 'own pending posts visible to author');
 
   const create = read('vayuma/api/community/create_post.php');
-  // The composer sends first sentence as title + full caption as body — the
-  // title prefix must be stripped from the body so a card never shows the
-  // same words twice.
-  assert.ok(create.includes('$bodyNorm'), 'normalized caption compared');
-  assert.ok(create.includes('mb_strpos($bodyNorm, $titleNorm) === 0'), 'title prefix of body detected');
-  assert.ok(create.includes('mb_substr($bodyNorm, mb_strlen($titleNorm))'), 'prefix stripped from body');
+  // Title and description are independent fields; never mutate a farmer\'s
+  // description based on matching title text.
+  assert.ok(create.includes('Never rewrite the farmer\'s description based on title text.'), 'title and description remain distinct');
+  assert.ok(!create.includes('$bodyNorm'), 'server no longer strips title prefix');
 
   const page = read('vayuma/community.php');
   // Boot page runs the shuffle with a per-login screen nonce and hands it to
   // the client so page 2+ stays on the same deck.
   assert.ok(page.includes("$bootScreen = bin2hex(random_bytes(4))"), 'per-login boot screen');
-  assert.ok(page.includes("'best', $bootScreen)"), 'boot feed shuffled with the screen');
+  assert.ok(page.includes('vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT)'), 'boot feed starts from the complete chronological archive');
   assert.ok(page.includes("'screenNonce' => $bootScreen"), 'screen nonce in boot payload');
 
   const js = read('vayuma/assets/js/community.js');

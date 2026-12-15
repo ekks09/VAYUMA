@@ -58,6 +58,19 @@ function vayuma_session_guard(): void {
     }
     if ($vayumaBorn <= 0) { $_SESSION['vayuma_login_at'] = $vayumaNow; }
     $_SESSION['vayuma_last_activity'] = $vayumaNow;
+    // Privacy-minimal admin presence: one timestamp per account, throttled to
+    // once/minute. Missing migration or a transient write issue must never
+    // block normal sign-in/session requests.
+    if ((int)($_SESSION['vayuma_presence_touched_at'] ?? 0) < $vayumaNow - 60) {
+        $_SESSION['vayuma_presence_touched_at'] = $vayumaNow;
+        try {
+            $presenceUserId = (int)($_SESSION['user_id'] ?? 0);
+            if ($presenceUserId > 0) {
+                $presence = $conn->prepare('INSERT INTO user_presence (user_id, last_seen) VALUES (?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE last_seen=UTC_TIMESTAMP()');
+                if ($presence) { $presence->bind_param('i', $presenceUserId); $presence->execute(); $presence->close(); }
+            }
+        } catch (Throwable $ignored) { /* dashboard reports no presence until migration is applied */ }
+    }
     session_write_close();
 }
 vayuma_session_guard();

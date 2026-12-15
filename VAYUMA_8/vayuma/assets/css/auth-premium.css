@@ -553,3 +553,18 @@ body.login-body .login-trust {
     transform: none;
   }
 }
+
+body.register-body .register-card { max-width:640px; }
+body.register-body .register-page { min-height:100svh; padding-bottom:calc(28px + env(safe-area-inset-bottom)); }
+body.register-body .register-form-section { min-width:0; }
+body.register-body .register-form-section input { min-width:0; max-width:100%; }
+.register-auth-links { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 18px; margin-top:16px; padding-bottom:env(safe-area-inset-bottom); }
+.register-auth-links a { min-height:44px; display:inline-flex; align-items:center; justify-content:center; padding:8px 10px; color:#A7F3D0; font-weight:800; text-align:center; text-underline-offset:4px; }
+.register-auth-links__login { flex-basis:100%; }
+.register-auth-links a:focus-visible { outline:2px solid #10B981; outline-offset:2px; border-radius:8px; }
+@media(max-width:420px) {
+  body.register-body .register-page { padding:16px 10px calc(20px + env(safe-area-inset-bottom)); }
+  body.register-body .register-brand { padding-inline:20px; }
+  body.register-body .register-form-section { padding:20px 18px calc(22px + env(safe-area-inset-bottom)); }
+  .register-auth-links { gap:4px 8px; }
+}

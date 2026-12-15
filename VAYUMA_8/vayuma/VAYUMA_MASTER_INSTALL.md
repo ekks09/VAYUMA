@@ -110,10 +110,12 @@ VAYUMA_PASSWORD_RESET_ENABLED=1
 BREVO_API_KEY=<Brevo API v3 key>
 BREVO_RESET_TEMPLATE_ID=2            # optional, defaults to 2
 VAYUMA_PUBLIC_URL=https://<your-domain>   # optional on Render (RENDER_EXTERNAL_URL is used)
-BREVO_SENDER_EMAIL=<verified sender>      # optional, enables the "password changed" notice
+BREVO_SENDER_EMAIL=<verified sender>      # used by inline OTP; also used by notices
 ```
 
 Links expire after 45 minutes and work once. Requesting a new link voids older ones. The page always shows the same neutral message, so it never reveals whether an email is registered. Deactivated accounts receive no link, cannot use one, and are never reactivated by a reset. In Brevo, turn **click tracking off** for this template so the link is not rewritten. The token is kept in the URL fragment (`#token=`), which browsers do not send to servers.
+
+Email-verification codes for registration and password recovery also use Brevo. For inline OTP mail, `BREVO_SENDER_EMAIL` (or legacy `BREVO_FROM_EMAIL`) must be an address verified in Brevo; a generated `no-reply@your-domain` address is not automatically verified. Alternatively, configure `BREVO_OTP_TEMPLATE_ID` with a verified sender on that Brevo template and set `VAYUMA_PUBLIC_URL`. Use **Admin → Database Setup → Email delivery** to send reset and OTP diagnostics; inspect the displayed Brevo response if either fails.
 
 ## Subscription lifecycle scheduling (required)
 Expiry must not depend on users visiting the dashboard. Schedule the lifecycle processor with cron (or an equivalent scheduler):

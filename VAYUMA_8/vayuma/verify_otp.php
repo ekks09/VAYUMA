@@ -1,10 +1,9 @@
 <?php
 /** VAYUMA — Verify an email OTP code (Brevo), for two purposes:
  *
- *  - 'registration': completes claiming a staff-onboarded account. The email +
- *    password registered on register.php are saved and the account is created
- *    and linked to the staff record once the code matches
- *    (includes/claim_registration.php).
+ *  - 'registration': verifies the email before creating a self-service
+ *    account, or completes a staff-onboarded claim after its separate claim
+ *    proof has already been checked (includes/claim_registration.php).
  *  - 'password_reset' (default): sets a new password, as before.
  *
  * Fails closed: invalid/expired codes are refused, deactivated accounts cannot
@@ -38,9 +37,11 @@ $isRegistration = $purpose === 'registration';
 $email = (string)($_SESSION['otp_pending_email'] ?? '');
 $code = ''; $password = ''; $confirm = ''; $error = ''; $resent = false;
 
-$pendingRegistration = $isRegistration ? ($_SESSION['claim_register'] ?? null) : null;
+$pendingRegistration = $isRegistration ? ($_SESSION['claim_register'] ?? $_SESSION['self_register'] ?? null) : null;
 if ($isRegistration && is_array($pendingRegistration)) {
     $email = (string)($pendingRegistration['email'] ?? $email);
+    $createdAt = (int)($pendingRegistration['created_at'] ?? 0);
+    if ($createdAt <= 0 || $createdAt < time() - 1800) $pendingRegistration = null;
 }
 $otpUnavailable = $otpConfig === null || $email === '' || ($isRegistration && !is_array($pendingRegistration));
 
@@ -56,7 +57,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$otpUnavailable) {
                 $purposeKey = $isRegistration ? 'registration' : 'password_reset';
                 $fresh = vayuma_otp_create($conn, $email, $purposeKey, $otpConfig);
                 if ($fresh === null) throw new DomainException('Too many verification codes requested. Please try again later.');
-                $resent = vayuma_otp_send($otpConfig, $email, $fresh, $purposeKey, (string)($pendingRegistration['record_name'] ?? ''));
+                $resent = vayuma_otp_send($otpConfig, $email, $fresh, $purposeKey, (string)($pendingRegistration['record_name'] ?? $pendingRegistration['full_name'] ?? ''));
                 if (!$resent) {
                     // A code that was never delivered must not stay usable.
                     $emailHash = vayuma_otp_email_hash($email, $otpConfig['key']);
@@ -92,8 +93,41 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$otpUnavailable) {
             if ($isRegistration) {
                 /* ---- Registration: verify the code, then create the account. ---- */
                 if (!vayuma_otp_verify($conn, $email, $code, 'registration', $otpConfig)) throw new DomainException('Invalid or expired code.');
-                $userId = vayuma_claim_registration_complete($conn, $pendingRegistration);
-                unset($_SESSION['claim_pending'], $_SESSION['claim_register'], $_SESSION['otp_pending_email'], $_SESSION['otp_purpose']);
+                if (isset($_SESSION['self_register']) && is_array($_SESSION['self_register'])) {
+                    $self = $_SESSION['self_register'];
+                    if (!hash_equals($email, (string)($self['email'] ?? '')) || !is_string($self['password_hash'] ?? null)) throw new DomainException('Invalid or expired code.');
+                    if (!$conn->begin_transaction()) throw new RuntimeException('Registration storage unavailable');
+                    $inTransaction = true;
+                    $phone = (string)$self['phone'];
+                    $stmt = $conn->prepare('SELECT id FROM users WHERE phone_identity=? OR email_identity=? LIMIT 1 FOR UPDATE');
+                    if (!$stmt) throw new RuntimeException('Registration check unavailable');
+                    $stmt->bind_param('ss', $phone, $email);
+                    if (!$stmt->execute()) throw new RuntimeException('Registration check unavailable');
+                    $duplicate = $stmt->get_result()->fetch_assoc(); $stmt->close();
+                    if ($duplicate) throw new DomainException('We could not complete account setup. use Claim Account with the phone number and National ID recorded by staff, or sign in/reset your password.');
+                    $tables = $conn->query("SHOW TABLES LIKE 'onboarding_records'");
+                    if ($tables && $tables->num_rows > 0) {
+                        $stmt = $conn->prepare('SELECT id FROM onboarding_records WHERE phone_identity=? LIMIT 1 FOR UPDATE');
+                        if (!$stmt) throw new RuntimeException('Registration reservation unavailable');
+                        $stmt->bind_param('s', $phone);
+                        if (!$stmt->execute()) throw new RuntimeException('Registration reservation unavailable');
+                        $reserved = $stmt->get_result()->fetch_assoc(); $stmt->close();
+                        if ($reserved) throw new DomainException('We could not complete account setup. use Claim Account with the phone number and National ID recorded by staff, or sign in/reset your password.');
+                    }
+                    $stmt = $conn->prepare("INSERT INTO users (full_name, phone, email, password, role) VALUES (?, ?, ?, ?, '')");
+                    if (!$stmt) throw new RuntimeException('Registration storage unavailable');
+                    $name = (string)$self['full_name']; $phone = (string)$self['phone']; $hash = (string)$self['password_hash'];
+                    $stmt->bind_param('ssss', $name, $phone, $email, $hash);
+                    if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('Registration storage unavailable'); }
+                    $stmt->close();
+                    if (!$conn->commit()) throw new RuntimeException('Registration storage unavailable');
+                    $inTransaction = false;
+                    unset($_SESSION['self_register']);
+                } else {
+                    $userId = vayuma_claim_registration_complete($conn, $pendingRegistration);
+                    unset($_SESSION['claim_pending'], $_SESSION['claim_register']);
+                }
+                unset($_SESSION['otp_pending_email'], $_SESSION['otp_purpose']);
                 session_regenerate_id(true);
                 $_SESSION['claim_success'] = true;
                 header('Location: login.php');

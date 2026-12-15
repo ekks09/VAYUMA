@@ -33,6 +33,8 @@ try {
     $range = (string)($_GET['range'] ?? 'all');
     $circle = strtolower((string)($_GET['circle'] ?? ''));
     $cursor = (string)($_GET['cursor'] ?? '');
+    $postType = (string)($_GET['type'] ?? '');
+    $query = trim((string)($_GET['q'] ?? ''));
     $limit = max(1, min(VAYUMA_CM_PAGE_MAX, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
 
     /* Screen Deck key (2026-12-12): every surface (tab + sort + circle) walks its
@@ -48,10 +50,20 @@ try {
         $screen .= '#' . $nonce;
     }
 
-    if ($tab === 'following') {
+    if (array_key_exists('since_id', $_GET)) {
+        $out = vayuma_cf_newer($conn, $profile, (int)$_GET['since_id'], $limit, $tab === 'circle' ? $circle : null, $postType, $query, $tab === 'following');
+    } elseif ($postType !== '' || $query !== '') {
+        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $tab === 'circle' ? $circle : null, $postType, $query, $sort, $range, $tab === 'following');
+        $out['tab'] = $tab;
+    } elseif ($tab === 'following') {
         $out = vayuma_cf_following($conn, $profile, $cursor, $limit, $screen);
+    } elseif ($tab === 'circle' && $circle !== '' && $sort === 'new') {
+        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $circle, $postType, $query);
+        $out['tab'] = 'circle';
     } elseif ($tab === 'circle' && $circle !== '') {
         $out = vayuma_cf_circle($conn, $profile, $circle, $sort, $range, $cursor, $limit, $screen);
+    } elseif ($sort === 'new') {
+        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, null, $postType, $query);
     } else {
         $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort, $screen);
     }

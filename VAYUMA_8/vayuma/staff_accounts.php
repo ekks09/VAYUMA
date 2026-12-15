@@ -64,41 +64,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $searchQuery = mb_substr(trim(is_string($_POST['q'] ?? null) ? $_POST['q'] : ''), 0, 120);
         $pageText = is_string($_POST['page'] ?? null) ? $_POST['page'] : '1';
         $searchPage = ctype_digit($pageText) ? max(1, min((int)$pageText, 100000)) : 1;
-    } elseif (in_array($action, ['ac_listing_state', 'ac_post_moderate', 'ac_community_seed', 'ac_feed_probe'], true)) {
-        /* 2026-12-13 (user: "redefine my Admin controlls ... Market control
-           and Community"): inline Admin Portal actions — admin-gated and
-           audited, statuses match the LIVE schema enums. */
-        require_once __DIR__ . '/includes/admin_console.php';
-        if (!vayuma_staff_admin_active($staffId)) {
-            http_response_code(403);
-            $error = $tr('Unlock admin tools first.', 'Fungua zana za msimamizi kwanza.');
-        } else {
-            try {
-                if ($action === 'ac_listing_state') {
-                    $res = vayuma_ac_listing_set_status($conn, $staffId, (int)($_POST['listing_id'] ?? 0), (string)($_POST['listing_status'] ?? ''));
-                    $flash($res['message'], $self);
-                } elseif ($action === 'ac_post_moderate') {
-                    $res = vayuma_ac_moderate_post($conn, $staffId, (int)($_POST['post_id'] ?? 0), (string)($_POST['mod_action'] ?? ''));
-                    $flash($res['message'], $self);
-                } elseif ($action === 'ac_community_seed') {
-                    // Fresh 2026-12-15 start: content ships as TiDB SQL. This
-                    // button runs convergence (schema self-heal + idempotent
-                    // starter field notes) — no files, repeatable, honest.
-                    $res = vayuma_ac_seed_starter($conn);
-                    $errs = implode('; ', array_slice($res['errors'], 0, 2));
-                    $flash('Starter content seeded from SQL: ' . $res['have'] . ' posts now in the database.' . ($errs !== '' ? ' — ' . $errs : ''), $self);
-                } else {
-                    $_SESSION['ac_probe'] = vayuma_ac_feed_probe($conn);
-                    $flash($tr('Feed check complete.', 'Ukaguzi wa mtiririko umekamilika.'), $self);
-                }
-            } catch (Throwable $acActionError) {
-                // 2026-12-14 (user: "most of those actions never even work"):
-                // the catch-all hid every real failure behind a generic 503.
-                error_log('VAYUMA admin console action failed: ' . $acActionError->getMessage());
-                http_response_code(503);
-                $error = $tr('That action failed', 'Kitendo hicho kimeshindwa') . ': ' . $acActionError->getMessage();
-            }
-        }
     } elseif ($action === 'admin_lock') {
         vayuma_staff_admin_clear();
         $flash($tr('Admin tools locked.', 'Zana za msimamizi zimefungwa.'), $self);
@@ -368,7 +333,7 @@ $badges = static function (array $row) use ($tr, $h): string {
     if ((int)($row['is_test'] ?? 0) !== 1 && vayuma_account_looks_like_test($row)) $out[] = ['hint', $tr('Looks like a test', 'Inaonekana ya majaribio')];
     return implode('', array_map(static fn($b) => '<span class="vy-acc-badge vy-acc-badge--' . $b[0] . '">' . $h($b[1]) . '</span>', $out));
 };
-?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($tr('Accounts', 'Akaunti')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/onboarding.css?v=19"><link rel="stylesheet" href="frontend/css/staff-accounts.css?v=2"></head><body>
+?><!doctype html><html lang="<?= $h($current_language) ?>"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($tr('Accounts', 'Akaunti')) ?> | VAYUMA TRIX</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/onboarding.css?v=19"><link rel="stylesheet" href="frontend/css/staff-accounts.css?v=3"></head><body>
 <?php vayuma_language_selector(); ?>
 <main class="onboard vy-acc"><?php $workspaceBackMenu = false; require __DIR__ . '/includes/workspace_back.php'; ?>
 <header class="onboard-header onboard-header--workspace"><div><span class="onboard-eyebrow">VAYUMA TRIX · STAFF ACCESS</span><h1><?= $h($tr('Accounts', 'Akaunti')) ?></h1><p><?= $h($tr('Every registered account and how it came in.', 'Kila akaunti iliyosajiliwa na jinsi ilivyoingia.')) ?></p></div></header>
@@ -392,134 +357,9 @@ $badges = static function (array $row) use ($tr, $h): string {
 </section>
 
 <?php if ($isAdmin): ?>
-<!-- 2026-12-13 (user: "I had an Admin Portal inside Staff Access ... where I
-     wanted those admin privileges added inside"): once the admin passphrase
-     unlocks, every admin feature is reachable from THIS page — big touch
-     targets, one tap each. The admin pages accept the same unlock. -->
-<section class="onboard-card" id="admin-portal" aria-labelledby="admin-portal-title">
-  <h2 id="admin-portal-title"><?= $h($tr('Admin Portal', 'Lango la Msimamizi')) ?></h2>
-  <p><?= $h($tr('Full administration, unlocked with your passphrase. These open the admin consoles directly.', 'Usimamizi kamili, umefunguliwa kwa nenosiri lako. Hivi hufungua mipangilio ya msimamizi moja kwa moja.')) ?></p>
-  <!-- 2026-12-13 (user: "redefine my Admin controlls ... im really missing
-       out on a lot considering things like Market control and Community"):
-       the portal is a real console — overview, inline market control and
-       community control with live diagnostics, then the deep links. -->
-  <?php
-  require_once __DIR__ . '/includes/admin_console.php';
-  $acStats = ['users' => 0, 'farmers' => 0, 'buyers' => 0, 'listings_active' => 0, 'listings_removed' => 0, 'orders' => 0, 'posts' => 0, 'posts_published' => 0, 'posts_pending' => 0, 'circles' => 0];
-  $acListings = []; $acCommunity = ['total' => 0, 'published' => 0, 'pending' => 0, 'hidden' => 0, 'circles' => 0]; $acPending = [];
-  try {
-      $acStats = vayuma_ac_overview($conn);
-      $acListings = vayuma_ac_listings($conn, 8);
-      $acCommunity = vayuma_ac_community_stats($conn);
-      $acPending = vayuma_ac_pending_posts($conn, 6);
-  } catch (Throwable $acLoadError) {
-      error_log('VAYUMA admin console overview unavailable.');
-  }
-  $acProbe = $_SESSION['ac_probe'] ?? null;
-  unset($_SESSION['ac_probe']);
-  $acE = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
-  ?>
-  <div class="vy-acc-stats" aria-label="<?= $h($tr('Platform totals', 'Jumla ya jukwaa')) ?>" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
-    <span class="vy-acc-id"><?= (int)$acStats['farmers'] ?> <?= $h($tr('farmers', 'wakulima')) ?></span>
-    <span class="vy-acc-id"><?= (int)$acStats['buyers'] ?> <?= $h($tr('buyers', 'wanunuzi')) ?></span>
-    <span class="vy-acc-id"><?= (int)$acStats['listings_active'] ?> <?= $h($tr('live listings', 'matangazo hai')) ?></span>
-    <span class="vy-acc-id"><?= (int)$acStats['orders'] ?> <?= $h($tr('orders', 'maagizo')) ?></span>
-    <span class="vy-acc-id"><?= (int)$acStats['posts_published'] ?> <?= $h($tr('posts', 'machapisho')) ?></span>
-    <span class="vy-acc-id"><?= (int)$acStats['posts_pending'] ?> <?= $h($tr('pending review', 'yanayosubiri')) ?></span>
-  </div>
-
-  <h3 style="margin-top:14px"><?= $h($tr('Market control', 'Udhibiti wa soko')) ?></h3>
-  <div style="overflow-x:auto">
-    <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
-      <thead><tr style="text-align:left;border-bottom:1px solid #DCE8DD">
-        <th style="padding:6px"><?= $h($tr('Listing', 'Bidhaa')) ?></th>
-        <th style="padding:6px"><?= $h($tr('Qty', 'Idadi')) ?></th>
-        <th style="padding:6px"><?= $h($tr('Price', 'Bei')) ?></th>
-        <th style="padding:6px"><?= $h($tr('Status', 'Hali')) ?></th>
-        <th style="padding:6px"><?= $h($tr('Actions', 'Vitendo')) ?></th>
-      </tr></thead>
-      <tbody>
-      <?php foreach ($acListings as $acL): ?>
-        <tr style="border-bottom:1px solid #EDF3EE">
-          <td style="padding:6px"><?= $acE($acL['produce_name']) ?><br><small><?= $acE($acL['location']) ?></small></td>
-          <td style="padding:6px"><?= $acE($acL['quantity']) ?> <?= $acE($acL['unit']) ?></td>
-          <td style="padding:6px">KES <?= $acE($acL['price_per_unit']) ?></td>
-          <td style="padding:6px"><?= $acE($acL['status']) ?></td>
-          <td style="padding:6px;white-space:nowrap">
-            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_listing_state"><input type="hidden" name="listing_id" value="<?= (int)$acL['id'] ?>"><input type="hidden" name="listing_status" value="removed"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Remove', 'Ondoa')) ?></button></form>
-            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_listing_state"><input type="hidden" name="listing_id" value="<?= (int)$acL['id'] ?>"><input type="hidden" name="listing_status" value="available"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Restore', 'Rudisha')) ?></button></form>
-            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_listing_state"><input type="hidden" name="listing_id" value="<?= (int)$acL['id'] ?>"><input type="hidden" name="listing_status" value="sold"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Sold', 'Imeuzwa')) ?></button></form>
-          </td>
-        </tr>
-      <?php endforeach; ?>
-      <?php if (!$acListings): ?><tr><td colspan="5" style="padding:8px"><?= $h($tr('No listings yet.', 'Hakuna matangazo bado.')) ?></td></tr><?php endif; ?>
-      </tbody>
-    </table>
-  </div>
-  <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="marketplace_orders.php"><?= $h($tr('Orders', 'Maagizo')) ?></a>
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="rfq.php"><?= $h($tr('RFQs', 'Maombi ya bei')) ?></a>
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="community_inbox.php"><?= $h($tr('Buyer inquiries', 'Maswali ya wanunuzi')) ?></a>
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="admin_categories.php"><?= $h($tr('Categories', 'Makundi')) ?></a>
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="admin_marketplace.php"><?= $h($tr('Bulletins', 'Matangazo')) ?></a>
-  </div>
-
-  <h3 style="margin-top:14px"><?= $h($tr('Community control', 'Udhibiti wa jamii')) ?></h3>
-  <p style="margin:4px 0"><?= (int)$acCommunity['total'] ?> <?= $h($tr('posts in the database', 'machapisho kwenye hifadhidata')) ?> — <?= (int)$acCommunity['published'] ?> <?= $h($tr('published', 'yaliyochapishwa')) ?>, <?= (int)$acCommunity['pending'] ?> <?= $h($tr('pending', 'yanayosubiri')) ?>, <?= (int)$acCommunity['circles'] ?> <?= $h($tr('circles', 'vikundi')) ?>.</p>
-  <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
-    <form method="post" style="flex:1 1 260px;min-width:0"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_community_seed"><button type="submit" class="vy-acc-btn"><?= $h($tr('Seed starter content (SQL)', 'Pata maudhui ya kuanzia (SQL)')) ?></button></form>
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="community.php"><?= $h($tr('Open Community', 'Fungua Jamii')) ?></a>
-    <a class="vy-acc-btn vy-acc-btn--ghost" href="community_inbox.php"><?= $h($tr('Community inbox', 'Kisanduku cha jamii')) ?></a>
-    <form method="post" style="flex:0 0 auto"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_feed_probe"><button type="submit" class="vy-acc-btn"><?= $h($tr('Check the feed', 'Angalia mtiririko')) ?></button></form>
-  </div>
-
-  <?php if (is_array($acProbe)): ?>
-  <p style="margin:8px 0;padding:8px 10px;border:1px solid <?= $acProbe['rows'] > 0 ? '#B7E4C7' : '#F5C2C2' ?>;border-radius:10px;font-size:13px">
-    <strong><?= $h($tr('Feed check', 'Ukaguzi wa mtiririko')) ?></strong> (<?= $acE($acProbe['at']) ?>):
-    <?= $acProbe['rows'] > 0 ? $h($tr('OK — the feed returned', 'Sawa — mtiririko umerudisha')) . ' ' . (int)$acProbe['rows'] . ' ' . $h($tr('posts.', 'machapisho.')) : $h($tr('the feed returned no posts.', 'mtiririko haurudishi machapisho.')) ?>
-    <?php if (($acProbe['error'] ?? '') !== ''): ?><br><?= $acE($acProbe['error']) ?><?php endif; ?>
-    <?php if (!empty($acProbe['facts'])): ?>
-      <br><small style="opacity:.85"><?php foreach ($acProbe['facts'] as $acFk => $acFv): ?><?= $acE($acFk) ?>: <strong><?= (int)$acFv ?></strong> &nbsp;<?php endforeach; ?></small>
-    <?php endif; ?>
-  </p>
-  <?php endif; ?>
-  <?php if ($acPending): ?>
-  <div style="overflow-x:auto;margin-top:8px">
-    <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:520px">
-      <thead><tr style="text-align:left;border-bottom:1px solid #DCE8DD">
-        <th style="padding:6px"><?= $h($tr('Pending post', 'Chapisho linalosubiri')) ?></th>
-        <th style="padding:6px"><?= $h($tr('Type', 'Aina')) ?></th>
-        <th style="padding:6px"><?= $h($tr('Actions', 'Vitendo')) ?></th>
-      </tr></thead>
-      <tbody>
-      <?php foreach ($acPending as $acP): ?>
-        <tr style="border-bottom:1px solid #EDF3EE">
-          <td style="padding:6px"><?= $acE(mb_substr((string)$acP['title'], 0, 70)) ?></td>
-          <td style="padding:6px"><?= $acE($acP['post_type']) ?> · <?= $acE($acP['circle_slug']) ?></td>
-          <td style="padding:6px;white-space:nowrap">
-            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$acP['id'] ?>"><input type="hidden" name="mod_action" value="publish"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Publish', 'Chapisha')) ?></button></form>
-            <form method="post" style="display:inline"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="ac_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$acP['id'] ?>"><input type="hidden" name="mod_action" value="reject"><button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($tr('Reject', 'Kataa')) ?></button></form>
-          </td>
-        </tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-  <?php endif; ?>
-
-  <h3 style="margin-top:14px"><?= $h($tr('All admin consoles', 'Konsoli zote za msimamizi')) ?></h3>
-  <div class="vy-acc-admin-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
-    <a class="vy-acc-btn" href="admin_dashboard.php"><?= $h($tr('Admin dashboard', 'Dashibodi ya msimamizi')) ?></a>
-    <a class="vy-acc-btn" href="admin_verification.php"><?= $h($tr('Verification centre', 'Kituo cha uthibitisho')) ?></a>
-    <a class="vy-acc-btn" href="admin.php"><?= $h($tr('Payments & bank transfers', 'Malipo na uhamishaji')) ?></a>
-    <a class="vy-acc-btn" href="admin_subscriptions.php"><?= $h($tr('Subscriptions & pricing', 'Vipindi na bei')) ?></a>
-    <a class="vy-acc-btn" href="admin_marketplace.php"><?= $h($tr('Marketplace console', 'Konsoli ya soko')) ?></a>
-    <a class="vy-acc-btn" href="admin_categories.php"><?= $h($tr('Categories', 'Makundi')) ?></a>
-    <a class="vy-acc-btn" href="admin_ai_dashboard.php"><?= $h($tr('AI dashboard', 'Dashibodi ya AI')) ?></a>
-    <a class="vy-acc-btn" href="admin_agro_knowledge.php"><?= $h($tr('Knowledge base', 'Maktaba ya maarifa')) ?></a>
-    <a class="vy-acc-btn" href="admin_agro_rules.php"><?= $h($tr('Scheduling rules', 'Sheria za ratiba')) ?></a>
-    <a class="vy-acc-btn" href="admin_setup.php" style="background:#176b3a;border-color:#176b3a;color:#fff"><?= $h($tr('Database Setup & community import', 'Usanidi wa hifadhidata na uingizaji wa machapisho')) ?></a>
-  </div>
+<section class="onboard-card vy-acc-control-room" id="admin-portal" aria-labelledby="admin-portal-title">
+  <div class="vy-acc-admin-row"><div><span class="vy-acc-eyebrow">VAYUMA TRIX · PLATFORM OPERATIONS</span><h2 id="admin-portal-title"><?= $h($tr('Admin Control Room', 'Chumba cha udhibiti wa msimamizi')) ?></h2><p><?= $h($tr('One central dashboard for Staff Access, Marketplace, Community, verification, accounts and system controls.', 'Dashibodi moja ya usimamizi wa Staff Access, Soko, Jamii, uthibitishaji, akaunti na mipangilio ya mfumo.')) ?></p></div><a class="vy-acc-btn" href="admin_dashboard.php"><?= $h($tr('Open Admin Control Room', 'Fungua chumba cha udhibiti')) ?> <span aria-hidden="true">↗</span></a></div>
+  <p class="vy-acc-help"><?= $h($tr('All admin modules use this same unlocked access. The dashboard highlights live users, onboarding status and pending platform work.', 'Moduli zote za msimamizi hutumia ufikiaji huu mmoja. Dashibodi huonyesha watumiaji hai, hali ya usajili na kazi zinazosubiri.')) ?></p>
 </section>
 <?php endif; ?>
 

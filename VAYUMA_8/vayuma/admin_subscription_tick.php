@@ -1,7 +1,7 @@
 <?php
 /**
  * VAYUMA — Admin subscription lifecycle endpoint.
- * Authenticated, administrator-allow-listed POST endpoint for hosts without
+ * Authenticated Admin Control Room POST endpoint for hosts without
  * cron: an authorised admin can trigger the same audited lifecycle processor
  * from the admin subscriptions page. Never exposes results beyond the admin UI.
  */
@@ -15,7 +15,7 @@ require_once __DIR__ . '/lib/subscription_commercial.php';
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
     header('Location: login.php'); exit;
 }
-if (!(is_vayuma_admin((int)$_SESSION['user_id']) || vayuma_staff_admin_active((int)$_SESSION['user_id']))) {
+if (!vayuma_admin_panel_access()) {
     http_response_code(403); exit('Access denied.');
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !vayuma_csrf_valid()) {

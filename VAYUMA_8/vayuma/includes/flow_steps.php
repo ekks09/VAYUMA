@@ -18,7 +18,7 @@ function vayuma_flow_steps(string $current): string
     $order = ['claim', 'register', 'verify', 'dashboard'];
     $steps = [
         // key => [href, label EN, label SW, helper EN, helper SW]
-        'claim' => ['claim_account.php', '1 · Verify identity', '1 · Thibitisha utambulisho', 'National ID + phone', 'Kitambulisho + simu'],
+        'claim' => ['claim_account.php', '1 · Verify account', '1 · Thibitisha akaunti', 'Phone + National ID', 'Simu + kitambulisho cha taifa'],
         'register' => ['register.php', '2 · Create sign-in', '2 · Tengeneza kuingia', 'Email + password', 'Barua pepe + nenosiri'],
         'verify' => ['verify_otp.php', '3 · Confirm email', '3 · Thibitisha barua pepe', '6-digit code', 'Nambari ya tarakimu 6'],
         'dashboard' => [null, '4 · Your dashboard', '4 · Dashibodi yako', 'Ready to farm', 'Tayari kwa ukulima'],

@@ -38,27 +38,13 @@ $conn = new FakeConn();
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
 
-test('registration stores a usable hash, signs out, and the new account can sign in', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vayuma-register-test-'));
-  try {
-    for (const sub of ['auth', 'config', 'includes']) fs.mkdirSync(path.join(dir, sub));
-    for (const file of ['auth/register_process.php', 'auth/login.php', 'includes/login_identity.php', 'includes/identity_errors.php', 'includes/auth_session_guard.php', 'includes/onboarding_policy.php']) fs.copyFileSync(path.join(root, file), path.join(dir, file));
-    fs.writeFileSync(path.join(dir, 'includes/csrf.php'), '<?php function vayuma_csrf_valid(): bool { return true; }');
-    fs.writeFileSync(path.join(dir, 'config/db.php'), `<?php
-$password = 'mock-db-password'; $user = 'mock-db-user';
-class FakeResult { public $num_rows=0; private $row; function __construct($row=null){$this->row=$row;} function fetch_assoc(){$row=$this->row;$this->row=null;return $row;} }
-class FakeStmt { public $insert_id=17; public $errno=0; private $query; private $vars; function __construct($q){$this->query=$q;} function bind_param($t,&...$v){$this->vars=&$v;} function execute(){if(strpos($this->query,'INSERT INTO users')!==false){[$name,$phone,$email,$password]=$this->vars; file_put_contents(getenv('TEST_ACCOUNT_FILE'),json_encode(['id'=>17,'full_name'=>$name,'phone'=>$phone,'email'=>$email,'password'=>$password,'role'=>'']));}return true;} function get_result(){if(strpos($this->query,'SELECT id, password FROM users')!==false){$u=json_decode(file_get_contents(getenv('TEST_ACCOUNT_FILE')),true);return new FakeResult(['id'=>17,'password'=>$u['password']]);} if(strpos($this->query,'SELECT id, full_name')!==false){$u=json_decode(file_get_contents(getenv('TEST_ACCOUNT_FILE')),true); $matches=strtolower(trim($this->vars[0]))===strtolower(trim($u['email'])) || $u['phone']===$this->vars[1]; return new FakeResult($matches?$u:null);} return new FakeResult();} function close(){} }
-class FakeConn { function prepare($q){return new FakeStmt($q);} function begin_transaction(){return true;} function commit(){return true;} function rollback(){return true;} } $conn=new FakeConn();`);
-    const env = {...process.env, TEST_ACCOUNT_FILE:path.join(dir,'account.json')};
-    const register = `$_SERVER['REQUEST_METHOD']='POST'; $_POST=['full_name'=>'Sample Farmer','phone'=>'+254 (712) 345.678','email'=>' Farmer@Example.COM ','password'=>'correct-password','confirm_password'=>'correct-password','terms'=>'accepted']; register_shutdown_function(function(){echo json_encode($_SESSION ?? []);}); require ${JSON.stringify(path.join(dir,'auth/register_process.php'))};`;
-    const r = spawnSync(php, ['-r', register], {encoding:'utf8', env});
-    assert.equal(r.status, 0, r.stderr); assert.ok(r.stdout.startsWith('{'), r.stdout); const session=JSON.parse(r.stdout);
-    assert.equal(session.registration_success, true); assert.notEqual(session.logged_in, true);
-    const stored=JSON.parse(fs.readFileSync(env.TEST_ACCOUNT_FILE, 'utf8'));assert.notEqual(stored.password, 'correct-password');assert.equal(stored.phone,'0712345678');assert.equal(stored.email,'farmer@example.com');
-    for (const [identifier,password,expected] of [['farmer@example.com','correct-password',true],['Farmer@Example.COM','correct-password',true],['+254 (712) 345.678','correct-password',true],['farmer@example.com','wrong-password',false]]) {
-      const login = `$_SERVER['REQUEST_METHOD']='POST'; $_POST=['identifier'=>${JSON.stringify(identifier)},'password'=>${JSON.stringify(password)}]; register_shutdown_function(function(){echo json_encode($_SESSION ?? []);}); require ${JSON.stringify(path.join(dir,'auth/login.php'))};`;
-      const result=spawnSync(php,['-r',login],{encoding:'utf8',env}); assert.equal(result.status,0,result.stderr); assert.equal(JSON.parse(result.stdout).logged_in === true,expected);
-    }
-    assert.match(fs.readFileSync(path.join(root,'auth/register_process.php'),'utf8'), /header\('Location: \.\.\/login\.php'\)/);
-  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+test('registration requires email verification before account creation', () => {
+  const process = fs.readFileSync(path.join(root, 'auth/register_process.php'), 'utf8');
+  const verify = fs.readFileSync(path.join(root, 'verify_otp.php'), 'utf8');
+  assert.match(process, /vayuma_otp_create\(\$conn, \$email, 'registration'/);
+  assert.match(process, /vayuma_otp_send\(\$otpConfig, \$email, \$otp, 'registration'/);
+  assert.match(process, /header\('Location: \.\.\/verify_otp\.php'\)/);
+  assert.doesNotMatch(process, /INSERT INTO users/);
+  assert.match(verify, /vayuma_otp_verify\(\$conn, \$email, \$code, 'registration'/);
+  assert.match(verify, /INSERT INTO users \(full_name, phone, email, password, role\)/);
 });

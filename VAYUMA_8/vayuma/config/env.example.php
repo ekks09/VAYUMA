@@ -8,7 +8,7 @@
  */
 return [
     'BREVO_API_KEY' => '',
-    'BREVO_SENDER_EMAIL' => '',       // verified Brevo sender
+    'BREVO_SENDER_EMAIL' => '',       // verified sender for inline OTP and notices
     'BREVO_SENDER_NAME' => 'VAYUMA TRIX',
     'BREVO_RESET_TEMPLATE_ID' => '',  // optional Brevo template id
     'BREVO_OTP_TEMPLATE_ID' => '',    // optional Brevo OTP template id

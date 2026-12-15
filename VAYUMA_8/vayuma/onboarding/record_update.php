@@ -40,12 +40,14 @@ try {
         if ($action === 'update_farmer_id') {
             $newId = is_string($_POST['farmer_id'] ?? null) ? vayuma_farmer_id_normalize(trim((string)$_POST['farmer_id'])) : '';
             if (!vayuma_farmer_id_valid($newId)) throw new DomainException('Enter a valid farmer ID number (5 to 20 digits).');
-            $update = $conn->prepare("UPDATE onboarding_records SET farmer_id=?, farmer_id_ciphertext=NULL, claim_attempts=0, claim_code_hash=NULL, claim_expires_at=NULL WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
+            try { $newCipher = vayuma_farmer_id_encrypt($newId); }
+            catch (Throwable $idEncryptError) { throw new DomainException('The secure National ID key is unavailable. The ID was not changed.'); }
+            $update = $conn->prepare("UPDATE onboarding_records SET farmer_id=NULL, farmer_id_ciphertext=?, claim_attempts=0 WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
             if (!$update) throw new RuntimeException('Record unavailable');
-            $update->bind_param('si', $newId, $recordId);
+            $update->bind_param('si', $newCipher, $recordId);
             $detail = 'Farmer ID ••••' . substr($newId, -4);
         } else {
-            $update = $conn->prepare("UPDATE onboarding_records SET claim_attempts=0, claim_code_hash=NULL, claim_expires_at=NULL WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
+            $update = $conn->prepare("UPDATE onboarding_records SET claim_attempts=0 WHERE id=? AND stakeholder_role='farmer' AND claimed_by_user_id IS NULL");
             if (!$update) throw new RuntimeException('Record unavailable');
             $update->bind_param('i', $recordId);
             $detail = null;
@@ -86,12 +88,17 @@ try {
     if ($check->get_result()->fetch_assoc()) { $check->close(); throw new DomainException($tr('That phone number is already recorded on another onboarding record.', 'Nambari hiyo tayari ipo kwenye rekodi nyingine ya usajili.')); }
     $check->close();
 
-    $farmerId = $data['role'] === 'farmer' ? $data['farmer_id'] : null;
+    $farmerIdCiphertext = null;
+    if ($data['role'] === 'farmer') {
+        if (!vayuma_onboarding_id_key_configured()) throw new DomainException('Farmer record cannot be updated until the secure National ID key is configured.');
+        try { $farmerIdCiphertext = vayuma_farmer_id_encrypt($data['farmer_id']); }
+        catch (Throwable $idEncryptError) { throw new DomainException('Farmer record cannot be updated because the National ID could not be stored securely.'); }
+    }
     $loc = $data['location'] ?? null;
     $sets = 'full_name=?, phone_identity=?, county=?, stakeholder_role=?, activity=?, farm_size=?, farm_size_unit=?, preferred_language=?, farmer_location=?';
     $types = 'sssssssss';
     $params = [$data['full_name'], $data['phone'], $data['county'], $data['role'], $data['activity'], $data['farm_size'], $data['farm_size_unit'], $data['preferred_language'], $data['farmer_location']];
-    if ($farmerId !== null && $farmerId !== '') { $sets .= ', farmer_id=?, farmer_id_ciphertext=NULL'; $types .= 's'; $params[] = $farmerId; }
+    $sets .= ', farmer_id=NULL, farmer_id_ciphertext=?, claim_attempts=0'; $types .= 's'; $params[] = $farmerIdCiphertext;
     if (is_array($loc) && vayuma_onboarding_has_column($conn, 'onboarding_records', 'sub_county')) {
         $sets .= ', sub_county=?, ward=?, county_unit_id=?, sub_county_unit_id=?, ward_unit_id=?, latitude=?, longitude=?, location_source=?';
         $types .= 'ssiiidds';

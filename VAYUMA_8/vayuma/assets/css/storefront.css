@@ -673,6 +673,36 @@
 /* 2026-12-13 mobile UI audit (user order): single 52px header, non-overlapping
    search glyph, two-row filter layout, legible tabs, auto-height banner, clean
    48px category squircles, safe bottom padding, no floating widget overlap. */
+/* 2026-12-14/15 PWA storefront refinement: never let search controls steal
+   the cart hit target on narrow installed-app viewports. */
+.vayuma-store .mkt-store-head__form { flex: 1 1 0; min-width: 0; }
+.vayuma-store .mkt-store-head__search { width: 100%; min-width: 0; box-sizing: border-box; }
+.vayuma-store .mkt-store-head__go { flex: 0 0 36px; }
+.vayuma-store .mkt-store-head__cart { z-index: 1; }
+@media (max-width: 420px) {
+  .vayuma-store .mkt-store-head {
+    display: grid; grid-template-columns: 36px minmax(0, 1fr) 40px;
+    gap: 6px; padding: 8px 10px;
+  }
+  .vayuma-store .mkt-store-head__back { grid-column: 1; grid-row: 1; }
+  .vayuma-store .mkt-store-head__form { grid-column: 2; grid-row: 1; width: 100%; }
+  .vayuma-store .mkt-store-head__search { padding-inline: 10px; font-size: 12px; }
+  .vayuma-store .mkt-store-head__go { width: 34px; height: 34px; flex-basis: 34px; }
+  .vayuma-store .mkt-store-head__cart { grid-column: 3; grid-row: 1; width: 40px; }
+  .vayuma-store .mkt-store-head__sell {
+    grid-column: 1 / -1; grid-row: 2; justify-self: stretch; min-height: 36px;
+    text-align: center; padding: 8px 12px;
+  }
+  .vayuma-store .mkt-bar { top: 106px; }
+}
+@media (max-width: 340px) {
+  .vayuma-store .mkt-store-head { grid-template-columns: 32px minmax(0, 1fr) 36px; gap: 5px; padding-inline: 8px; }
+  .vayuma-store .mkt-store-head__back { width: 32px; height: 36px; }
+  .vayuma-store .mkt-store-head__cart { width: 36px; flex-basis: 36px; height: 36px; }
+  .vayuma-store .mkt-store-head__go { width: 32px; flex-basis: 32px; }
+  .vayuma-store .mkt-bar { top: 106px; }
+}
+
 /* 2026-12-15 user polish: 40px cart button — 6px vertical padding keeps the
    pinned 52px header height intact. */
 .vayuma-store .mkt-store-head { height: 52px; padding: 6px 12px; box-sizing: border-box; }
@@ -775,3 +805,17 @@ body:has(.mkt-contact-bar):has(.m-nav) main { padding-bottom: calc(146px + env(s
 body:has(.mkt-contact-bar):has(.mkt-actionbar):has(.m-nav) main { padding-bottom: calc(214px + env(safe-area-inset-bottom)); }
 body:not(:has(.mkt-contact-bar)):has(.mkt-actionbar) main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 body:not(:has(.mkt-contact-bar)):has(.mkt-actionbar):has(.m-nav) main { padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
+
+/* Final narrow-screen override after legacy header dimensions: search and cart
+   occupy separate grid tracks, with no absolutely-positioned search glyph. */
+@media (max-width: 420px) {
+  .vayuma-store .mkt-store-head { height: auto; min-height: 98px; align-content: center; }
+  .vayuma-store .mkt-store-head__search { padding-right: 10px; }
+  .vayuma-store .mkt-store-head__go { position: static; inset: auto; }
+  .vayuma-store .mkt-store-head__sell { position: static; }
+}
+@media (max-width: 340px) {
+  .vayuma-store .mkt-store-head { min-height: 96px; }
+}
+.vayuma-store .mkt-store-head__search { padding-right: 14px; }
+@media (max-width: 420px) { .vayuma-store .mkt-store-head__search { padding-right: 10px; } }

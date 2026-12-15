@@ -1880,3 +1880,12 @@ SET @e := (SELECT COUNT(*) FROM information_schema.COLUMNS
     AND DATA_TYPE='enum' AND COLUMN_TYPE NOT LIKE '%''veterinary''%');
 SET @s := IF(@e>0, 'ALTER TABLE farm_expenses MODIFY COLUMN expense_category ENUM(''seed'',''fertilizer'',''pesticide'',''labor'',''fuel'',''equipment'',''irrigation'',''transport'',''veterinary'',''other'') NOT NULL DEFAULT ''other''', 'SELECT 1');
 PREPARE vayuma_fin_stmt FROM @s; EXECUTE vayuma_fin_stmt; DEALLOCATE PREPARE vayuma_fin_stmt;
+
+-- Admin control room: one last-seen timestamp per signed-in account (no IP,
+-- session identifier, route, or device data). "Online" means seen in 5 minutes.
+CREATE TABLE IF NOT EXISTS user_presence (
+  user_id INT NOT NULL,
+  last_seen DATETIME NOT NULL,
+  PRIMARY KEY (user_id),
+  KEY idx_user_presence_last_seen (last_seen)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

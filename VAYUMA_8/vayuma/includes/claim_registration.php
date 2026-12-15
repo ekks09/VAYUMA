@@ -2,14 +2,14 @@
 /**
  * VAYUMA — Claimed-account registration helpers (staff-onboarded accounts).
  *
- * Accounts are created ONLY from a staff onboarding record. The member first
- * proves the record is theirs (National ID + phone on claim_account.php), then
- * registers the email + password they will sign in with (register.php /
- * auth/register_process.php), verified by an email OTP (verify_otp.php).
+ * Staff-onboarded records are claimed by matching the exact normalized phone
+ * and National ID entered by the farmer against the staff intake record. No
+ * directory search or profile details are exposed before both match. The
+ * verified member then registers an email and password on register.php.
  *
  * Session contract (server-side only, never in a URL):
- *   $_SESSION['claim_pending']    = ['record_id' => int, 'created_at' => ts]
- *       Set by claim_account.php after the National ID + phone match.
+ *   $_SESSION['claim_pending']    = ['record_id' => int, 'created_at' => ts, 'verified_at' => ts]
+ *       Set by claim_account.php after the exact phone + National ID match.
  *       Consumed by register.php / auth/register_process.php / verify_otp.php.
  *   $_SESSION['claim_register']   = ['record_id' => int, 'email' => string,
  *                                    'password_hash' => string, 'created_at' => ts]
@@ -19,36 +19,56 @@
  *       Shared with the password-recovery OTP flow (includes/otp.php).
  */
 
-const VAYUMA_CLAIM_SESSION_TTL = 1800; // 30 minutes per step
+const VAYUMA_CLAIM_SESSION_TTL = 1800; // 30 minutes after code verification
 
-/** The pending claim record, or null when missing, stale or already claimed. */
+/** Only farmer records may be claimed through the public phone + National ID form. */
+function vayuma_claim_role_eligible(string $role): bool
+{
+    // Claim Account is for staff-onboarded farmers only. Staff/admin and all
+    // other stakeholder profiles require their authorized onboarding path.
+    return strtolower(trim($role)) === 'farmer';
+}
+
+function vayuma_claim_event($conn, int $recordId, ?int $actorId, string $action): void
+{
+    try {
+        $stmt = $conn->prepare('INSERT INTO onboarding_record_events (record_id,actor_user_id,action,detail) VALUES (?,?,?,?)');
+        if (!$stmt) return;
+        $detail = null;
+        $stmt->bind_param('iiss', $recordId, $actorId, $action, $detail);
+        $stmt->execute();
+        $stmt->close();
+    } catch (Throwable $e) { error_log('VAYUMA claim event log skipped.'); }
+}
+
+/** Minimal verified record, or null when the one-time session is stale/revoked. */
 function vayuma_claim_pending_record($conn): ?array
 {
     $pending = $_SESSION['claim_pending'] ?? null;
-    if (!is_array($pending) || !isset($pending['record_id'], $pending['created_at'])) return null;
+    if (!is_array($pending) || !isset($pending['record_id'], $pending['created_at'], $pending['verified_at'])) return null;
     $recordId = (int)$pending['record_id'];
     if ($recordId < 1 || (time() - (int)$pending['created_at']) > VAYUMA_CLAIM_SESSION_TTL) {
         unset($_SESSION['claim_pending']);
         return null;
     }
-    $stmt = $conn->prepare('SELECT id, full_name, phone_identity, stakeholder_role, claimed_by_user_id FROM onboarding_records WHERE id=? LIMIT 1');
+    $stmt = $conn->prepare('SELECT id, phone_identity, stakeholder_role, claimed_by_user_id FROM onboarding_records WHERE id=? LIMIT 1');
     if (!$stmt) throw new RuntimeException('Claim lookup unavailable');
     $stmt->bind_param('i', $recordId);
     if (!$stmt->execute()) throw new RuntimeException('Claim lookup unavailable');
     $record = $stmt->get_result()->fetch_assoc();
     $stmt->close();
-    if (!$record || $record['claimed_by_user_id'] !== null) {
+    if (!$record || $record['claimed_by_user_id'] !== null || !vayuma_claim_role_eligible((string)$record['stakeholder_role'])) {
         unset($_SESSION['claim_pending']);
         return null;
     }
     return $record;
 }
 
-/** Start the pending claim after the National ID + phone matched a record. */
+/** Start the short-lived claim after exact phone + National ID verification. */
 function vayuma_claim_pending_start(int $recordId): void
 {
     session_regenerate_id(true);
-    $_SESSION['claim_pending'] = ['record_id' => $recordId, 'created_at' => time()];
+    $_SESSION['claim_pending'] = ['record_id' => $recordId, 'created_at' => time(), 'verified_at' => time()];
     unset($_SESSION['claim_register']);
 }
 
@@ -63,8 +83,10 @@ function vayuma_claim_registration_complete($conn, array $register): int
     $recordId = (int)($register['record_id'] ?? 0);
     $email = strtolower(trim((string)($register['email'] ?? '')));
     $hash = (string)($register['password_hash'] ?? '');
+    $verifiedClaim = $_SESSION['claim_pending'] ?? null;
+    if (!is_array($verifiedClaim) || (int)($verifiedClaim['record_id'] ?? 0) !== $recordId || empty($verifiedClaim['verified_at'])) throw new DomainException('Claim verification expired. Start again.');
     if ($recordId < 1 || $email === '' || $hash === '') throw new DomainException('Registration session expired. Start again.');
-    if ((time() - (int)($register['created_at'] ?? 0)) > VAYUMA_CLAIM_SESSION_TTL) throw new DomainException('Registration session expired. Start again.');
+    if ((time() - (int)($register['created_at'] ?? 0)) > VAYUMA_CLAIM_SESSION_TTL || (time() - (int)($verifiedClaim['created_at'] ?? 0)) > VAYUMA_CLAIM_SESSION_TTL) throw new DomainException('Registration session expired. Start again.');
     if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new DomainException('Enter a valid email address.');
 
     require_once __DIR__ . '/onboarding_lock.php';
@@ -79,7 +101,7 @@ function vayuma_claim_registration_complete($conn, array $register): int
         if (!$stmt->execute()) throw new RuntimeException('Claim lookup unavailable');
         $record = $stmt->get_result()->fetch_assoc();
         $stmt->close();
-        if (!$record || $record['claimed_by_user_id'] !== null) throw new DomainException('This record was already claimed. Sign in or contact staff.');
+        if (!$record || $record['claimed_by_user_id'] !== null || !vayuma_claim_role_eligible((string)($record['stakeholder_role'] ?? ''))) throw new DomainException('Unable to complete the claim. Sign in or contact authorized staff.');
 
         $phone = (string)$record['phone_identity'];
         vayuma_onboarding_lock_phone($conn, $phone);
@@ -104,13 +126,14 @@ function vayuma_claim_registration_complete($conn, array $register): int
         $stmt->close();
         if ($userId < 1) throw new RuntimeException('Account creation failed');
 
-        $stmt = $conn->prepare('UPDATE onboarding_records SET claimed_by_user_id=?, claimed_at=UTC_TIMESTAMP(), claim_attempts=0, claim_code_hash=NULL, claim_expires_at=NULL WHERE id=? AND claimed_by_user_id IS NULL');
+        $stmt = $conn->prepare('UPDATE onboarding_records SET claimed_by_user_id=?, claimed_at=UTC_TIMESTAMP(), claim_attempts=0 WHERE id=? AND claimed_by_user_id IS NULL');
         if (!$stmt) throw new RuntimeException('Claim update unavailable');
         $stmt->bind_param('ii', $userId, $recordId);
         if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new RuntimeException('Claim update failed');
         $stmt->close();
         if (!$conn->commit()) throw new RuntimeException('Claim commit failed');
         $inTransaction = false;
+        vayuma_claim_event($conn, $recordId, $userId, 'claimed');
 
         // Measurement and AI events are best-effort: the account already
         // exists, so a failure here must never turn the claim into an error.

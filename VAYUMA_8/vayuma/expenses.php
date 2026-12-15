@@ -43,11 +43,26 @@ $tr = static fn(string $en, string $sw): string => $sw ? $sw : $en;
 $isSW = $sw;
 
 /* ---- ledger VM (2026-12-12 money UI spec §6) ---- */
+// This page is also the dashboard's direct Cashbook destination. Load and
+// validate the same owned workspace data as the dashboard before using a farm
+// query parameter; previously $farms was never initialized here and a normal
+// dashboard link with ?farm=<id> could fatal before the ledger rendered.
+$farms = vayuma_farmer_farms($conn, $userId) ?? [];
+$ownedFarmIds = array_map(static fn(array $farm): int => (int)($farm['id'] ?? 0), $farms);
 $farmId = (int)($_GET['farm'] ?? $_SESSION['fw_farm_id'] ?? 0);
-if ($farmId > 0) {
-    $ownedFarms = array_values(array_filter($farms, static fn($f): bool => (int)($f['farm_id'] ?? 0) === $farmId));
-    if (!$ownedFarms) $farmId = 0;
+if ($farmId < 1 || !in_array($farmId, $ownedFarmIds, true)) {
+    $farmId = in_array((int)($_SESSION['fw_farm_id'] ?? 0), $ownedFarmIds, true)
+        ? (int)$_SESSION['fw_farm_id']
+        : (int)($ownedFarmIds[0] ?? 0);
 }
+if ($farmId > 0) {
+    $_SESSION['fw_farm_id'] = $farmId;
+}
+$crops = $farmId > 0 ? vayuma_farm_crops($conn, $farmId) : [];
+foreach ($crops as &$ledgerCrop) {
+    $ledgerCrop['crop_id'] = (int)($ledgerCrop['id'] ?? 0);
+}
+unset($ledgerCrop);
 $period = in_array($_GET['period'] ?? '', ['season', 'month', 'all'], true) ? (string)$_GET['period'] : 'season';
 $filter = [
     'type' => in_array($_GET['type'] ?? '', ['sale', 'expense'], true) ? (string)$_GET['type'] : null,
@@ -58,9 +73,10 @@ $filter = [
     'to' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['to'] ?? '')) ? (string)$_GET['to'] : '',
     'payment' => in_array($_GET['payment'] ?? '', ['cash', 'mpesa', 'bank', 'other'], true) ? (string)$_GET['payment'] : '',
 ];
-$sum = vayuma_ledger_summary($conn, $userId, $farmId, $period === 'all' ? 'all' : ($period === 'month' ? 'month' : 'season'));
-$entriesRes = vayuma_ledger_entries($conn, $userId, $farmId, $filter, (string)($_GET['cursor'] ?? '') ?: null, 30);
-$filteredTotals = vayuma_ledger_filtered_totals($conn, $userId, $farmId, $filter);
+$ledgerFarmScope = $farmId > 0 ? $farmId : null;
+$sum = vayuma_ledger_summary($conn, $userId, $ledgerFarmScope, $period === 'all' ? 'all' : ($period === 'month' ? 'month' : 'season'));
+$entriesRes = vayuma_ledger_entries($conn, $userId, $ledgerFarmScope, $filter, (string)($_GET['cursor'] ?? '') ?: null, 30);
+$filteredTotals = vayuma_ledger_filtered_totals($conn, $userId, $ledgerFarmScope, $filter);
 $csrfToken = (string)($_SESSION['vayuma_csrf_token'] ?? '');
 
 /* ---- Dock money drawer + no-JS forms (2026-12-12 restore): save through the
@@ -117,7 +133,7 @@ $seasonUnits = vayuma_season_units();
     <title><?= $h($tr('Ledger', 'Leja')) ?> | VAYUMA TRIX</title>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
-    <link rel="stylesheet" href="assets/css/ledger.css?v=2">
+    <link rel="stylesheet" href="assets/css/ledger.css?v=3">
 </head>
 <body class="va-page">
     <div class="ch-page">

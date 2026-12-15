@@ -161,7 +161,7 @@ $jnArrow = '<svg class="vy-arrow" viewBox="0 0 24 24" width="16" height="16" fil
     </section>
 
     <main class="jn-choices">
-        <a class="jn-card jn-card--new" href="claim_account.php">
+        <a class="jn-card jn-card--new" href="register.php">
             <span class="jn-new__head">
                 <span class="jn-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></span>
                 <span>
@@ -190,6 +190,7 @@ $jnArrow = '<svg class="vy-arrow" viewBox="0 0 24 24" width="16" height="16" fil
         <p class="jn-fineprint">
             <?= htmlspecialchars(t('join_fineprint'), ENT_QUOTES, 'UTF-8') ?> <a href="subscription.php"><?= $jnH('join_plans_link') ?> <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </p>
+        <p class="jn-fineprint"><a href="claim_account.php"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Umesajiliwa na mfanyakazi? Dai Akaunti' : 'Already onboarded by staff? Claim Account', ENT_QUOTES, 'UTF-8') ?> <?= $jnArrow ?></a></p>
     </main>
 </div>
 </body>
