@@ -83,8 +83,10 @@ assert.ok(!cjs.includes("const post = el('button', 'cm-primary', '+ Post');"), '
 // ---------------- market: search, grid, rows, empty state ----------------
 const scss = read('assets/css/storefront.css');
 // Pin override 2026-12-15 user (market header collisions): the search input
-// keeps flex: 1 with min-width: 140px so the placeholder never truncates.
-assert.ok(scss.includes('flex: 1; min-width: 140px; height: 40px'), 'search input flexes');
+// T68 override: 140px overflowed the 360px store header once the 40px cart
+// joined the flex line (user: "The search button in market place overlaps with
+// the cart button") — 120px keeps every control in its own lane.
+assert.ok(scss.includes('flex: 1; min-width: 120px; height: 40px'), 'search input flexes');
 assert.ok(scss.includes('position: static; flex-shrink: 0; width: 36px'), 'search button in-flow');
 assert.ok(scss.includes('grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%'), 'category grid fits the viewport');
 // Pin override 2026-12-15 user: heading sliced behind the dock — clearance 120px.

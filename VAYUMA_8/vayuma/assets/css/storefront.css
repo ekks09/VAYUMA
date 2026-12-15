@@ -488,7 +488,11 @@
    "Search produce..." — input and button are now flex siblings. */
 .vayuma-store .mkt-store-head__form { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .vayuma-store .mkt-store-head__search {
-  flex: 1; min-width: 140px; height: 40px; border-radius: 9999px; border: 1px solid #24352C;
+  /* T68 (user: "The search button in market place overlaps with the cart
+     button") — the 140px min-width pin overflows the 360px header row once the
+     40px cart joins the flex line, pressing the GO button into the cart.
+     120px keeps every control in its own lane. */
+  flex: 1; min-width: 120px; height: 40px; border-radius: 9999px; border: 1px solid #24352C;
   background: #16211C; color: #E8F3EE; padding: 0 14px; font-size: 13px;
 }
 .vayuma-store .mkt-store-head__search::placeholder { color: #7C948A; }

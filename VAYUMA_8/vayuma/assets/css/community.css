@@ -459,3 +459,48 @@ body.community-route .cm-toolbar {
   .cm-cmt-pill { flex:0 1 auto; padding-inline:8px; gap:4px; white-space:nowrap; }
   .cm-actions .cm-right { gap:0; }
 }
+
+/* ==================== T68: stationary header stack + Post FAB ====================
+   The user: "the header bar is not stationery on all header options so it gets
+   hard to reach the first post" and "the post button scrolls same as the posts
+   so unreachable as one scrolls down". Fix: the whole top stack (header + tab
+   strip + toolbar) sticks together as one unit, the title tap returns to the
+   first post, and past 400px of scroll the header Post button swaps for a
+   fixed compose FAB — always exactly one + Post in reach. */
+.cm-topstack {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-hdr, 40);
+  background: var(--bg-glass, rgba(11, 18, 16, .92));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, .06));
+}
+.cm-topstack .cm-header { position: static; }
+.cm-title { cursor: pointer; }
+.cm-postbtn-away { display: none !important; }
+.cm-postfab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  width: 58px;
+  height: 58px;
+  border: 1px solid rgba(16, 185, 129, .45);
+  border-radius: 18px;
+  background: linear-gradient(155deg, #10B981 0%, #0E9F6E 58%, #0B875E 100%);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 14px 32px rgba(2, 8, 6, .55);
+  z-index: var(--z-hdr, 40);
+  cursor: pointer;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.cm-postfab:active { transform: scale(.96); }
+.cm-postfab.cm-fab-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px) scale(.96);
+}
+/* The composer owns the screen while open — the FAB steps aside. */
+body:has(#cmComposer:not([hidden])) .cm-postfab { display: none; }

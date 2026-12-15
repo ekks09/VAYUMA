@@ -297,6 +297,160 @@
   .ledger-actions { max-width: 520px; margin-inline: auto; }
 }
 
+/* ==========================================================================
+   T68 PWA renovation (2026-12-15) — the user: "the css of the major ledger
+   page needs Major css renovation so as to fit the overall PWA Design".
+   The ledger page now wears the same design language as the store and the
+   community: dark emerald canvas, glass chrome, glowing hero, pill chips,
+   press-tactile rows, and full clearance above the floating bottom dock.
+   ========================================================================== */
+
+/* ---- page canvas ---- */
+.ledger-page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(1100px 420px at 85% -10%, rgba(16, 185, 129, .10), transparent 60%),
+    radial-gradient(900px 380px at -10% 108%, rgba(16, 185, 129, .07), transparent 55%),
+    var(--bg-canvas, #07110C);
+  color: var(--text-1, #F3F7F5);
+  -webkit-font-smoothing: antialiased;
+  padding-inline: max(14px, env(safe-area-inset-left));
+  padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + env(safe-area-inset-bottom, 0px) + 12px);
+}
+.ledger-page .ch-page { background: transparent; }
+
+/* ---- glass chrome (matches community/store headers) ---- */
+.ledger-page .ch-header {
+  min-height: 56px;
+  margin-inline: -14px;
+  padding: calc(var(--safe-t, env(safe-area-inset-top, 0px)) + 10px) 16px 10px;
+  background: var(--bg-glass, rgba(11, 18, 16, .92));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, .06));
+}
+.ledger-page .ch-header h1 {
+  font-size: 20px; font-weight: 700; letter-spacing: -.01em;
+}
+.ledger-page .ch-back {
+  width: 36px; height: 36px; border: 1px solid var(--border-subtle, rgba(255, 255, 255, .08));
+  background: var(--bg-raised, #15362A);
+}
+.ledger-page .ch-header .btn--tonal {
+  border-radius: 999px; border: 1px solid rgba(16, 185, 129, .35);
+  background: rgba(16, 185, 129, .12); color: var(--emerald, #10B981);
+  font-weight: 600; padding: 0 16px;
+}
+
+/* ---- hero: the balance is the loudest thing on the page ---- */
+.ledger-hero {
+  margin-top: var(--s4, 16px);
+  background:
+    linear-gradient(155deg, rgba(16, 185, 129, .18), rgba(16, 185, 129, .04) 55%, rgba(20, 184, 166, .06)),
+    var(--bg-card, #0F2920);
+  border: 1px solid rgba(16, 185, 129, .30);
+  border-radius: var(--r-card, 20px);
+  box-shadow: 0 18px 48px rgba(2, 8, 6, .42), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.ledger-hero__label { letter-spacing: .08em; }
+.ledger-hero__balance {
+  font-weight: 800;
+  background: linear-gradient(120deg, #F3F7F5 30%, #A7F3D0 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ledger-hero__state {
+  background: rgba(16, 185, 129, .16); color: var(--emerald, #10B981);
+  border: 1px solid rgba(16, 185, 129, .35);
+}
+.ledger-tile {
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, .07));
+  transition: transform .12s ease, border-color .2s ease;
+}
+.ledger-tile:active { transform: translateY(1px); }
+.ledger-tile.is-in, .ledger-tile:has(.is-in) { border-color: rgba(16, 185, 129, .35); }
+.ledger-tile.is-out, .ledger-tile:has(.is-out) { border-color: rgba(245, 158, 11, .30); }
+
+/* ---- filter chips: the market chip language ---- */
+.ledger-filterbar { gap: var(--s2, 8px); }
+.ledger-filterbar .chip,
+.ledger-filters-active .chip {
+  height: 40px; border-radius: 999px; padding: 0 14px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, .10));
+  background: var(--bg-raised, #15362A);
+  color: var(--text-1, #F3F7F5); font-weight: 600; font-size: 13px;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+.ledger-filterbar .chip.is-on,
+.ledger-filters-active .chip.is-on {
+  background: rgba(16, 185, 129, .18); border-color: rgba(16, 185, 129, .55);
+  color: var(--emerald, #10B981);
+}
+
+/* ---- entries: press-tactile rows with tinted money tiles ---- */
+.ledger-entry {
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, .06));
+  background: linear-gradient(180deg, var(--bg-raised, #15362A), rgba(15, 41, 32, .82));
+  border-radius: 14px;
+  transition: transform .12s ease, border-color .2s ease;
+}
+.ledger-entry:active { transform: translateY(1px); border-color: rgba(16, 185, 129, .35); }
+.ledger-entry__tile { border: 1px solid var(--border-subtle, rgba(255, 255, 255, .06)); }
+.ledger-entry:has(.is-in) .ledger-entry__tile { background: rgba(16, 185, 129, .16); color: var(--emerald, #10B981); }
+.ledger-entry:has(.is-out) .ledger-entry__tile { background: rgba(245, 158, 11, .13); color: var(--gold, #F59E0B); }
+.ledger-entry__amt.is-out { color: var(--gold, #F59E0B); }
+.ledger-daygroup__head {
+  text-transform: uppercase; letter-spacing: .07em; font-size: 11px;
+}
+
+/* ---- action dock: glass bar with one clear primary ---- */
+.ledger-actions {
+  background: var(--bg-glass, rgba(11, 18, 16, .92));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(16, 185, 129, .22);
+  border-radius: 20px;
+  box-shadow: 0 -6px 24px rgba(2, 8, 6, .40);
+}
+.ledger-actions .btn {
+  border-radius: 999px; font-weight: 700; letter-spacing: .01em;
+}
+.ledger-actions .btn:first-child {
+  background: linear-gradient(155deg, #10B981, #0E9F6E 60%, #0B875E);
+  color: #fff; border: 0;
+}
+.ledger-actions .btn:last-child {
+  background: rgba(16, 185, 129, .12); color: var(--emerald, #10B981);
+  border: 1px solid rgba(16, 185, 129, .35);
+}
+
+/* ---- sheets & dialogs: bottom-sheet language ---- */
+.ledger-page dialog,
+.ledger-page .ch-sheet {
+  border-radius: 20px 20px 0 0;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, .08));
+  background: var(--bg-card, #0F2920);
+  color: var(--text-1, #F3F7F5);
+  padding: var(--s4, 16px);
+  width: min(560px, 100vw);
+}
+.ledger-page dialog::backdrop { background: rgba(2, 8, 6, .62); backdrop-filter: blur(3px); }
+
+/* ---- desktop: the PWA widens gracefully ---- */
+@media (min-width: 720px) {
+  .ledger-page { padding-inline: max(24px, calc((100vw - 1080px) / 2)); }
+  .ledger-page .ch-header { margin-inline: -24px; }
+  .ledger-page .ledger-grid-2col {
+    display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+    gap: var(--s5, 24px); align-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledger-entry, .ledger-tile, .ledger-filterbar .chip, .ledger-actions .btn { transition: none; }
+}
+
 /* PWA layout refinement: consistent readable width, soft card surfaces, and
    thumb-friendly ledger actions across small-screen installed-app viewports. */
 .ledger-page {

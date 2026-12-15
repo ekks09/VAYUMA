@@ -39,7 +39,7 @@ require_once __DIR__ . '/includes/svg_glyphs.php';
 require_once __DIR__ . '/lib/ledger.php';
 require_once __DIR__ . '/includes/components/ledger_sheets.php';
 
-$tr = static fn(string $en, string $sw): string => $sw ? $sw : $en;
+$tr = static fn(string $en, string $s): string => $sw ? $s : $en; // T68: honour the active language (was always Swahili)
 $isSW = $sw;
 
 /* ---- ledger VM (2026-12-12 money UI spec §6) ---- */
@@ -163,7 +163,7 @@ $seasonUnits = vayuma_season_units();
                 </a>
             </div>
             <div class="ledger-gauge-wrap">
-                <?= vayuma_ledger_gauge_markup($sum, 168, true, ['fd_money_state_profit' => $tr('Profit', 'Faida'), 'fd_money_state_loss' => $tr('Loss', 'Hasara'), 'fd_money_state_even' => $tr('Even', 'Sawa'), 'fd_money_state_none' => $tr('No records yet', 'Hakuna rekodi')]) ?>
+                <?= vayuma_ledger_gauge_markup($sum, 168, true, $sw ? 'sw' : 'en') /* T68: 4th arg is the lang string — an array here fataled the whole page (TypeError) */ ?>
             </div>
         </section>
 

@@ -24,7 +24,7 @@ test('feed engine runs the named shuffle algorithm stack', () => {
   assert.match(feed, /pow\(\$u, 1 \/ \$w\)/, 'Efraimidis-Spirakis keys');
   // A5 deterministic page permutation
   assert.match(feed, /function vayuma_cf_page_seed\(/);
-  assert.match(feed, /mt_srand\(vayuma_cf_page_seed\(/);
+  assert.match(feed, /mt_srand\((vayuma_cf_page_seed\(|\$ps\))/, 'page-seeded RNG stream position');
   assert.match(feed, /\['_k'\] = mt_rand\(\)/);
   // screen key persisted in the cursor
   assert.match(feed, /'s' => \$screen/);

@@ -115,6 +115,7 @@ $boot = [
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
 
+<div class="cm-topstack" id="cmTopStack">
 <header class="cm-header" id="cmHeader">
   <button class="cm-iconbtn cm-back" id="cmBack" aria-label="Back"></button>
   <h1 class="cm-title" id="cmTitle">Community</h1>
@@ -132,12 +133,12 @@ $boot = [
   <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">New</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg></button>
   <button class="cm-sortbtn cm-refreshbtn" id="cmRefreshBtn" type="button" aria-label="Refresh feed" title="Refresh feed"><svg width="16" height="16" aria-hidden="true"><use href="assets/icons.svg#i-refresh-cw"></use></svg></button>
 </section>
+</div><!-- /.cm-topstack (header + tabs + toolbar) -->
 <div class="cm-feed-controls" aria-label="Filter posts">
   <label class="cm-feed-search"><span class="cm-sr-only">Search posts in this feed</span><input id="cmFeedSearch" type="search" maxlength="80" placeholder="Search posts…" autocomplete="off"></label>
   <label class="cm-feed-type"><span class="cm-sr-only">Post type</span><select id="cmFeedType"><option value="">All posts</option><option value="farmer_live">Farmers</option><option value="vc_guide">Guides</option><option value="vc_alert">Alerts</option><option value="vc_market">Market</option></select></label>
 </div>
 <div class="cm-feed-sync" id="cmFeedStatus" role="status" aria-live="polite" hidden></div>
-
 <main class="cm-feedwrap" id="cm-feed" aria-live="polite">
   <div id="cmFeed"></div>
   <div id="cmSentinel" aria-hidden="true"></div>
