@@ -15,5 +15,6 @@ test('password recovery looks up a verified registered email only',()=>{
  const forgot=read('forgot_password.php');
  assert.match(forgot,/WHERE email_identity=\? LIMIT 2/);
  assert.doesNotMatch(forgot,/national_id|verify_email|recovery_show_verify/);
- assert.match(forgot,/If an account matches those details/);
+ assert.match(forgot,/If this address matches a registered account/);
+ assert.match(forgot,/email provider accepts the message/);
 });

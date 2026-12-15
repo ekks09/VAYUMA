@@ -110,7 +110,7 @@ test('T68 endless feed + stationary header + market/ledger fixes stay in place',
   assert.ok(js.includes('cm-postbtn-away'), 'header Post swaps out while FAB is up (one + Post at a time)');
   const page = read('vayuma/community.php');
   assert.ok(page.includes('class="cm-topstack"'), 'header + tabs + toolbar stick together');
-  assert.ok(page.includes('community.css?v=community-13') && page.includes('community.js?v=community-13'), 'cache-busted merged community assets');
+  assert.ok(page.includes('community.css?v=community-14') && page.includes('community.js?v=community-14'), 'cache-busted merged community assets');
   const css = read('vayuma/assets/css/community.css');
   assert.ok(css.includes('.cm-topstack') && css.includes('.cm-fab-hidden'), 'topstack + fab hide-state styled');
   const store = read('vayuma/assets/css/storefront.css');

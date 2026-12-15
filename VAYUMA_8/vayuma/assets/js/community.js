@@ -15,14 +15,14 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week', refresh: 'Refresh', refreshing: 'Refreshing…', load_more: 'Load older posts', loading_more: 'Loading older posts…', empty_filter: 'No posts match these filters.', clear_filters: 'Clear filters', search_posts: 'Search posts…', all_posts: 'All posts', farmers: 'Farmers', guides: 'Guides', alerts: 'Alerts', market: 'Market', show_new_count: 'Show {count} new posts', load_new: 'Loading new posts…', no_new_posts: 'No new posts right now' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii', refresh: 'Onyesha upya', refreshing: 'Inasasisha…', load_more: 'Machapisho ya zamani', loading_more: 'Inapakia machapisho ya zamani…', empty_filter: 'Hakuna machapisho yanayolingana na vichujio hivi.', clear_filters: 'Futa vichujio', search_posts: 'Tafuta machapisho…', all_posts: 'Machapisho yote', farmers: 'Wakulima', guides: 'Miongozo', alerts: 'Tahadhari', market: 'Soko', show_new_count: 'Onyesha machapisho {count} mapya', load_new: 'Inapakia machapisho mapya…', no_new_posts: 'Hakuna machapisho mapya kwa sasa' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week', refresh: 'Refresh', refreshing: 'Refreshing…', load_more: 'Load older posts', loading_more: 'Loading older posts…', empty_filter: 'No posts match these filters.', clear_filters: 'Clear filters', search_posts: 'Search posts…', all_posts: 'All posts', filters: 'Search and filters', farmers: 'Farmers', guides: 'Guides', alerts: 'Alerts', market: 'Market', show_new_count: 'Show {count} new posts', load_new: 'Loading new posts…', no_new_posts: 'No new posts right now' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii', refresh: 'Onyesha upya', refreshing: 'Inasasisha…', load_more: 'Machapisho ya zamani', loading_more: 'Inapakia machapisho ya zamani…', empty_filter: 'Hakuna machapisho yanayolingana na vichujio hivi.', clear_filters: 'Futa vichujio', search_posts: 'Tafuta machapisho…', all_posts: 'Machapisho yote', filters: 'Tafuta na uchuje', farmers: 'Wakulima', guides: 'Miongozo', alerts: 'Tahadhari', market: 'Soko', show_new_count: 'Onyesha machapisho {count} mapya', load_new: 'Inapakia machapisho mapya…', no_new_posts: 'Hakuna machapisho mapya kwa sasa' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
 
 const state = {
-  tab: 'foryou', sort: 'new', range: 'all', circle: null,
+  tab: 'foryou', sort: 'best', range: 'all', circle: null,
   cursor: null, loading: false, ended: false, autoRetries: 0,
   generation: 0, requestController: null, filterType: '', query: '',
   headId: Number((boot.feed && boot.feed.posts && boot.feed.posts[0] && boot.feed.posts[0].id) || 0),
@@ -43,6 +43,8 @@ $('#cmFeedType').options[3].textContent = t('alerts');
   $('#cmFeedType').options[4].textContent = t('market');
   $('#cmRefreshBtn').setAttribute('aria-label', t('refresh'));
 $('#cmRefreshBtn').title = t('refresh');
+const cmFilterToggle = $('#cmFilterToggle');
+if (cmFilterToggle) cmFilterToggle.setAttribute('aria-label', t('filters'));
 $('#cmLoadMore').textContent = t('load_more');
 $('#cmSearchBtn').innerHTML = ic('search');
 $('#cmBellBtn').insertAdjacentHTML('afterbegin', ic('bell'));
@@ -427,7 +429,7 @@ function buildVote(post, rerender) {
 // 2026-12-15: the nonce follows the boot screen (boot.screenNonce) so page 2+
 // keeps walking the same deck the server painted on page 1; a fresh random is
 // only the fallback (e.g. feed rendered without the boot payload).
-const screenNonce = (boot && boot.screenNonce) || Math.random().toString(36).slice(2, 8);
+let screenNonce = (boot && boot.screenNonce) || Math.random().toString(36).slice(2, 8);
 /* Feed freshness: since_id polling is read-only while scrolling. It never
  * changes the visible page until the reader taps the new-post pill. */
 let newPostPollBusy = false;
@@ -753,16 +755,23 @@ async function refreshFeedManually() {
   manualRefreshBusy = true;
   const button = $('#cmRefreshBtn');
   const status = $('#cmFeedStatus');
-  const previousHead = state.headId;
+  const previousOrder = [...state.rendered];
+  const previousIds = new Set(previousOrder);
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.classList.add('is-syncing'); }
   if (status) { status.textContent = t('refreshing'); status.hidden = false; }
   try {
     await smoothFeedToTop();
+    // A fresh screen seed reshuffles the For You deck instead of replaying the
+    // same cursor ordering. New remains chronological when explicitly selected.
+    screenNonce = Math.random().toString(36).slice(2, 12);
     resetFeedState();
     await renderFeed(false);
     const failed = !!$('#cmFeed .cm-errcard');
+    const nextOrder = [...state.rendered];
+    const changed = nextOrder.some((id) => !previousIds.has(id))
+      || (previousOrder.length === nextOrder.length && previousOrder.some((id, i) => id !== nextOrder[i]));
     if (failed) toast(t('feed_error'));
-    else if (state.headId <= previousHead) toast(t('no_new_posts'));
+    else if (!changed) toast(t('no_new_posts'));
     else toast(t('feed_updated'));
   } catch (e) {
     toast(t('feed_error'));
@@ -830,6 +839,14 @@ async function showNewPosts() {
 }
 newPostsPill.onclick = showNewPosts;
 $('#cmRefreshBtn').addEventListener('click', refreshFeedManually);
+if (cmFilterToggle) {
+  cmFilterToggle.addEventListener('click', () => {
+    const controls = $('#cmFeedControls');
+    const open = !controls.classList.contains('is-open');
+    controls.classList.toggle('is-open', open);
+    cmFilterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+}
 $('#cmLoadMore').addEventListener('click', () => { if (state.cursor && !state.loading) renderFeed(true); });
 function applyFeedFilters() {
   state.query = ($('#cmFeedSearch').value || '').trim();

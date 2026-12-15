@@ -49,10 +49,12 @@ function vayuma_recovery_config(): ?array {
     // off. Setting it to exactly '0' remains an explicit emergency stop.
     if (vayuma_env('VAYUMA_PASSWORD_RESET_ENABLED') === '0' || !defined('VAYUMA_SESSION_GUARD_ACTIVE')) return null;
     $key = trim((string)vayuma_env('BREVO_API_KEY'));
-    // 2026-12-12: Render dashboard keys arrive pasted with quotes,
-    // "Bearer " prefixes or whitespace (config/ai.php lesson) — strip them
-    // before the length gate so a set-but-messy key still enables recovery.
-    $key = (string)preg_replace('/^(?:Authorization:\s*)?Bearer\s+/i', '', $key);
+    // Render values are sometimes pasted with matching outer quotes or an
+    // Authorization/Bearer prefix. Normalize formatting only; never log it.
+    if (strlen($key) >= 2 && (($key[0] === '"' && substr($key, -1) === '"') || ($key[0] === "'" && substr($key, -1) === "'"))) {
+        $key = substr($key, 1, -1);
+    }
+    $key = (string)preg_replace('/^(?:Authorization:\s*)?Bearer\s+/i', '', trim($key));
     $key = (string)preg_replace('/\s+/', '', $key);
     $sender = trim((string)(vayuma_env('BREVO_SENDER_EMAIL') ?: vayuma_env('BREVO_FROM_EMAIL')));
     $senderName = trim((string)(vayuma_env('BREVO_SENDER_NAME') ?: 'VAYUMA TRIX'));
@@ -224,9 +226,10 @@ function vayuma_recovery_brevo_post_debug(array $config, array $body): array {
     curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
         CURLOPT_HTTPHEADER=>['accept: application/json','content-type: application/json','api-key: '.$config['key']],
         CURLOPT_POSTFIELDS=>json_encode($body,JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>15]);
-    $response=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
+    $response=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);$transportError=curl_error($ch);curl_close($ch);
     $ok = is_string($response) && $status>=200 && $status<300;
     $snippet = is_string($response) ? substr(preg_replace('/\s+/', ' ', $response), 0, 300) : '';
+    if (!is_string($response) && $transportError !== '') $snippet = 'Transport error: ' . substr(preg_replace('/[\r\n\t]+/', ' ', $transportError), 0, 180);
     return [$ok, $status, $snippet];
 }
 

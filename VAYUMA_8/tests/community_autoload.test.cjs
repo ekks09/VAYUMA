@@ -1,9 +1,6 @@
 'use strict';
-// 2026-12-13 (user: "no way to use the 50000 posts... feed totally fails...
-// it never reaches the DB; merge auto-deploys on Render"). The community feed
-// must SELF-HEAL after a plain merge/deploy: create missing tables from the
-// idempotent migrations and bulk-load the 50,000+ post corpus on ordinary
-// traffic — no admin button, no CLI, no pasted SQL. Every request answers the
+// Community setup self-heals required schema and converges distinct starter
+// content after deployment. Requests always answer the
 // JSON envelope (an HTML 500 misreads as "You're offline").
 const fs = require('fs');
 const path = require('path');
@@ -24,10 +21,10 @@ test('feed self-heals: autoload before serving, boot stats in every response', (
   assert.ok(feed.includes("vayuma_cm_fail('migrate'"), 'fallback envelope kept');
 });
 
-test('bulk seeder loads tens of thousands of posts fast and idempotently', () => {
+test('community setup uses the distinct-fact seed and converges idempotently', () => {
   const lib = read('lib/setup_databases.php');
   assert.ok(lib.includes('function vayuma_setup_autoload'), 'self-heal helper');
-  assert.ok(lib.includes('$target = 50000'), 'fills past the 50,000 target');
+  assert.ok(lib.includes('$target = 182'), 'reports the distinct knowledge seed target');
   // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the file-corpus batch importer is retired.
   assert.ok(!lib.includes('function vayuma_setup_seed_batch'), 'batch importer retired');
   assert.ok(lib.includes('function vayuma_setup_community_converge'), 'SQL convergence kept');

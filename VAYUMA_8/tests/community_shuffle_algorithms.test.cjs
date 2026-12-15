@@ -8,9 +8,8 @@ const repo = path.resolve(__dirname, '..');
 const php = process.env.VAYUMA_PHP || 'php';
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-/* 2026-12-12 T27: 50k+ community posts sourced from free internet content and
- * a multi-algorithm feed shuffle. Contract: a post never appears twice for a
- * viewer and two screens never show the same slice at the same time. */
+/* Community feed contracts: distinct curated facts, engagement-weighted
+ * discovery and duplicate-free per-screen pagination. */
 
 test('feed engine runs the named shuffle algorithm stack', () => {
   const feed = read('lib/community/Feed.php');
@@ -21,6 +20,9 @@ test('feed engine runs the named shuffle algorithm stack', () => {
   assert.match(feed, /\(\$bucket \+ 4\) % 64/, 'deck stride walk');
   // A4 weighted sampling without replacement
   assert.match(feed, /function vayuma_cf_weighted_pick\(/);
+  assert.match(feed, /function vayuma_cf_engagement_weight\(/, 'recency + engagement + quality score');
+  assert.match(feed, /function vayuma_cf_seed_unique_filter\(/, 'legacy county/edition seed copies are hidden');
+  assert.match(feed, /\$seenIds\[\$id\]/, 'UNION branches emit each post ID once');
   assert.match(feed, /pow\(\$u, 1 \/ \$w\)/, 'Efraimidis-Spirakis keys');
   // A5 deterministic page permutation
   assert.match(feed, /function vayuma_cf_page_seed\(/);
@@ -56,7 +58,7 @@ test('every surface derives its own screen deck key', () => {
   // the client ships the boot-screen nonce fix, cache bump to community-8.
   // Pin override 2026-12-15 user (T67 feed reality pass): the client ships the
   // image-proxy fallback + floating New posts control — cache bump community-9.
-  assert.ok(read('community.php').includes('community.js?v=community-13'), 'cache-busted client');
+  assert.ok(read('community.php').includes('community.js?v=community-14'), 'cache-busted client');
 });
 
 // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the gz payload + CLI loader are retired;

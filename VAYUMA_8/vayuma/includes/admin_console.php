@@ -158,7 +158,7 @@ function vayuma_ac_seed_starter(mysqli $conn): array
     $have = 0;
     $res = $conn->query('SELECT COUNT(*) AS n FROM community_posts');
     if ($res) { $row = $res->fetch_assoc(); $have = (int)($row['n'] ?? 0); $res->free(); }
-    /* T64: flood the feed with the real farming knowledge base (50k posts). */
+    /* One canonical post per distinct sourced knowledge fact. */
     require_once __DIR__ . '/../lib/community_knowledge_seed.php';
     $kn = vayuma_ck_seed($conn);
     $have = max($have, (int)($kn['have'] ?? 0));

@@ -85,14 +85,14 @@ assert.ok(js.includes("qp.get('circle')"), 'community honours ?circle= deep link
 const mjs = read('assets/js/market-store.js');
 assert.ok(mjs.includes("'farmer_dashboard.php' : 'market_connect.php'"), 'hub back goes to the dashboard, never itself');
 
-// ---------------- T64: 50,000-post real farming knowledge base ----------------
+// ---------------- T64: distinct, sourced farming knowledge feed ----------------
 const ksPath = path.join(root, 'database', 'migrations', 'community', 'community_knowledge_seed.sql');
 assert.ok(fs.existsSync(ksPath), 'community_knowledge_seed.sql exists');
 const ks = read('database/migrations/community/community_knowledge_seed.sql');
 const factRows = (ks.match(/^.*'assets\/images\/[^']+'\)[,;]?$/gm) || []).length;
 assert.ok(factRows >= 180, `knowledge seed carries >=180 real facts (got ${factRows})`);
-assert.ok(factRows * 47 * 6 >= 50000, `fact base covers 50,000 posts (${factRows} x 47 x 6 = ${factRows * 47 * 6})`);
-assert.ok(ks.includes('LIMIT 50000'), 'generator caps at 50,000 posts');
+assert.ok(ks.includes('LIMIT 182'), 'generator seeds one post per distinct source fact');
+assert.ok(ks.includes("'All Kenya', f.title"), 'seed rows are national guides, not county duplicates');
 assert.ok(ks.includes("handle_lc = 'vayuma_vc'"), 'knowledge posts author as @Vayuma_VC');
 assert.ok(ks.includes('kn:'), 'seed_key namespaced kn: for idempotency');
 ['KALRO', 'ILRI', 'CIMMYT', 'CIP', 'ICRISAT', 'IITA', 'icipe', 'IWMI', 'KEFRI', 'KMFRI', 'Farmers Trend'].forEach((org) => {
@@ -104,7 +104,7 @@ kImgs.forEach((img) => {
   assert.ok(fs.existsSync(path.join(root, img)), `knowledge image exists: ${img}`);
 });
 assert.ok(!/card-/.test(ks), 'no banned card art in knowledge seed');
-assert.ok(read('includes/admin_console.php').includes('vayuma_ck_seed('), 'seed button runs the 50k knowledge flood');
+assert.ok(read('includes/admin_console.php').includes('vayuma_ck_seed('), 'seed button loads the knowledge facts');
 const ckLib = read('lib/community_knowledge_seed.php');
 assert.ok(ckLib.includes('function vayuma_ck_seed('), 'knowledge seeder lib defines vayuma_ck_seed');
 assert.ok(ckLib.includes('community_knowledge_seed.sql'), 'seeder executes the shared SQL');

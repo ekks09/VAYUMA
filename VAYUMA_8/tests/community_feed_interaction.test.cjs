@@ -58,6 +58,11 @@ test('refresh and filters remain PWA-reachable and the Post action is never hidd
   const html = read('community.php');
   const css = read('assets/css/community.css');
   assert.ok(html.includes('id="cmRefreshBtn"'), 'explicit refresh control is available');
+  assert.ok(html.includes('id="cmFilterToggle"') && html.includes('aria-controls="cmFeedControls"'), 'mobile search/filter row is collapsible');
+  assert.ok(html.includes('id="cmFeedControls"'), 'filters have a controlled disclosure panel');
+  assert.match(read('assets/css/community.css'), /cm-refreshbtn\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/s, 'refresh button is a fixed square');
+  assert.ok(js.includes("screenNonce = Math.random().toString(36).slice(2, 12)"), 'manual refresh re-seeds the discovery deck');
+  assert.ok(js.includes('previousOrder.some((id, i) => id !== nextOrder[i])'), 'a reshuffled identical set still reports a visible feed change');
   assert.ok(html.includes('id="cmPostFab"'), 'dedicated floating Post action is present');
   assert.ok(js.includes("$('#cmPostFab').onclick = openComposer"), 'floating action opens the composer');
   assert.ok(js.includes('t(\'no_new_posts\')'), 'successful refresh reports when no newer rows exist');

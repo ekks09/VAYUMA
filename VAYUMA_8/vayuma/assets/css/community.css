@@ -504,3 +504,28 @@ body.community-route .cm-toolbar {
 }
 /* The composer owns the screen while open — the FAB steps aside. */
 body:has(#cmComposer:not([hidden])) .cm-postfab { display: none; }
+
+/* Mobile feed controls stay compact until a reader opens search/filter tools. */
+body.community-route .cm-toolbar { gap: 6px; }
+body.community-route .cm-refreshbtn {
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px;
+  flex: 0 0 36px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border-radius: 8px;
+}
+body.community-route .cm-refreshbtn svg { width: 16px; height: 16px; flex: 0 0 16px; }
+body.community-route .cm-filter-toggle {
+  display: none; width: 36px; height: 36px; min-width: 36px; min-height: 36px;
+  flex: 0 0 36px; align-items: center; justify-content: center; padding: 0; border-radius: 8px;
+}
+body.community-route .cm-filter-toggle svg { flex: 0 0 16px; }
+@media (max-width: 640px) {
+  body.community-route .cm-toolbar { min-height: 42px; padding-block: 3px; }
+  body.community-route .cm-filter-toggle { display: inline-flex; }
+  body.community-route .cm-feed-controls { display: none; width: calc(100% - 20px); margin: 4px auto 8px; }
+  body.community-route .cm-feed-controls.is-open { display: grid; }
+  body.community-route .cm-feed-controls input,
+  body.community-route .cm-feed-controls select { min-height: 40px; }
+}
+@media (min-width: 641px) {
+  body.community-route .cm-feed-controls { display: grid; }
+}

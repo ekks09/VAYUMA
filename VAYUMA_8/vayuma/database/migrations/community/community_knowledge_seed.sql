@@ -1,6 +1,6 @@
--- ================= VAYUMA community knowledge base: 50,000 real farming posts =================
--- Source SQL for both: Staff Access > Seed community button AND this paste. Idempotent.
--- 182 real facts x 47 counties x 6 season editions = 51324 possible rows, capped at 50,000.
+-- ================= VAYUMA community knowledge base: distinct field guides =================
+-- Source SQL for Staff Access > Seed community button and direct TiDB setup. Idempotent.
+-- Each curated source fact produces one canonical feed post; no county/season multiplication.
 USE vayuma_db;
 
 CREATE TABLE IF NOT EXISTS community_knowledge_facts (
@@ -283,26 +283,28 @@ INSERT IGNORE INTO community_knowledge_editions (id,label,edition_lead) VALUES
 (5,'After harvest','After harvest, this is how the value is kept.'),
 (6,'Dry season & market','In the dry spell and at the market, this pays.');
 
--- ================= generator: facts x counties x editions -> 50,000 posts =================
+-- ================= one canonical feed post per distinct fact =================
+-- Preserve historical kn:<fact>:<county>:<edition> keys for idempotency. The
+-- canonical suffix preserves the old first county/edition key so existing
+-- installs remain idempotent; new rows use the national 'All Kenya' label.
+-- Feed SQL filters older county/edition variants that may already exist in TiDB.
 INSERT IGNORE INTO community_posts
  (author_id, post_type, circle_slug, flair, county_tag, title, body, search_text,
   image_url, image_kind, image_credit, source_name, source_title, source_url,
   source_license, source_year, content_hash, seed_key, risk_tier, quality_score,
   shuffle_bucket, upvotes, downvotes, score, comment_count, status, valid_until, created_at)
-SELECT p.id, 'vc_guide', f.circle_slug, f.flair, c.name,
- CONCAT(f.title, ' · ', e.label),
- CONCAT(e.edition_lead, ' ', f.body, '\n\nCounty focus: ', c.name, '. Source: ', f.source_name, '.'),
- CONCAT(f.title, ' ', f.body, ' ', c.name),
+SELECT p.id, 'vc_guide', f.circle_slug, f.flair, 'All Kenya', f.title,
+ CONCAT(f.body, '\n\nSource: ', f.source_name, '.'),
+ CONCAT(f.title, ' ', f.body),
  f.image, 'photo', f.source_name,
- f.source_name, f.title, f.source_url, '', 2024, NULL,
- CONCAT('kn:', f.id, ':', c.id, ':', e.id),
- 'A', 0.85, MOD(f.id * 7 + c.id * 5 + e.id * 13, 64),
+ f.source_name, f.title, f.source_url, '', 2024, SHA1(CONCAT('kn:', f.id)),
+ CONCAT('kn:', f.id, ':1:1'),
+ 'A', 0.85, MOD(f.id * 7, 64),
  0, 0, 0, 0, 'published', NULL,
- TIMESTAMPADD(DAY, -(f.id * 3 + c.id * 2 + e.id * 10), UTC_TIMESTAMP())
+ TIMESTAMPADD(DAY, -(f.id * 3), UTC_TIMESTAMP())
 FROM community_knowledge_facts f
-CROSS JOIN community_knowledge_counties c
-CROSS JOIN community_knowledge_editions e
 JOIN community_profiles p ON p.handle_lc = 'vayuma_vc'
-LIMIT 50000;
+ORDER BY f.id
+LIMIT 182;
 
 SELECT COUNT(*) AS community_posts_total FROM community_posts;

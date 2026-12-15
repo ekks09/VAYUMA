@@ -57,7 +57,7 @@ if ($profile) {
     }
 }
 // 2026-12-13 self-heal: create missing community tables + bulk-load the
-// 50,000+ post corpus on ordinary traffic (merge -> deploy -> works).
+// Seeded content is distinct per fact; legacy county/season copies are filtered in Feed.php.
 vayuma_setup_autoload($conn, 700);
 $res = null;
 try {
@@ -110,7 +110,7 @@ $boot = [
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
-<link rel="stylesheet" href="assets/css/community.css?v=community-13">
+<link rel="stylesheet" href="assets/css/community.css?v=community-14">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
@@ -132,9 +132,10 @@ $boot = [
   <button class="cm-sortbtn" id="cmMeBtn" aria-label="Me"><?= $h($boot['lang'] === 'sw' ? 'Mimi' : 'Me') ?></button>
   <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">New</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg></button>
   <button class="cm-sortbtn cm-refreshbtn" id="cmRefreshBtn" type="button" aria-label="Refresh feed" title="Refresh feed"><svg width="16" height="16" aria-hidden="true"><use href="assets/icons.svg#i-refresh-cw"></use></svg></button>
+  <button class="cm-sortbtn cm-filter-toggle" id="cmFilterToggle" type="button" aria-label="Search and filters" aria-expanded="false" aria-controls="cmFeedControls"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M6 10h8m-5 5h2"/></svg></button>
 </section>
 </div><!-- /.cm-topstack (header + tabs + toolbar) -->
-<div class="cm-feed-controls" aria-label="Filter posts">
+<div class="cm-feed-controls" id="cmFeedControls" aria-label="Search and filter posts">
   <label class="cm-feed-search"><span class="cm-sr-only">Search posts in this feed</span><input id="cmFeedSearch" type="search" maxlength="80" placeholder="Search posts…" autocomplete="off"></label>
   <label class="cm-feed-type"><span class="cm-sr-only">Post type</span><select id="cmFeedType"><option value="">All posts</option><option value="farmer_live">Farmers</option><option value="vc_guide">Guides</option><option value="vc_alert">Alerts</option><option value="vc_market">Market</option></select></label>
 </div>
@@ -267,7 +268,7 @@ $boot = [
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<script type="module" src="assets/js/community.js?v=community-13"></script>
+<script type="module" src="assets/js/community.js?v=community-14"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

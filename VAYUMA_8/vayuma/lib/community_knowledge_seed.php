@@ -2,11 +2,10 @@
 /**
  * VAYUMA community knowledge seeder (T64).
  *
- * Ships the SAME idempotent SQL that is delivered in chat: 182 real farming
- * facts (KALRO, ILRI, CIMMYT, CIP, ICRISAT, IITA, icipe, IWMI, CIFOR-ICRAF,
- * KEFRI, KMFRI, Farmers Trend) x 47 counties x 6 season editions -> 50,000
- * community posts with credited photography. Seed once via Staff Access >
- * "Seed community"; safe to re-run (seed_key unique keys).
+ * Ships 182 distinct, sourced farming facts as one canonical feed post each.
+ * Earlier county × season expansion repeated the same advice up to 282 times;
+ * the feed now hides those legacy variants and the seeder no longer creates them.
+ * Safe to re-run (seed_key unique keys).
  */
 declare(strict_types=1);
 
@@ -16,11 +15,11 @@ function vayuma_ck_sql(): string
     return $sql === false ? '' : $sql;
 }
 
-function vayuma_ck_seed(mysqli $conn, int $target = 50000): array
+function vayuma_ck_seed(mysqli $conn, int $target = 182): array
 {
     $out = ['seeded' => 0, 'have' => 0, 'errors' => []];
-    if ($target > 50000) {
-        $target = 50000;
+    if ($target > 182) {
+        $target = 182;
     }
     $before = 0;
     $res = $conn->query('SELECT COUNT(*) AS c FROM community_posts');

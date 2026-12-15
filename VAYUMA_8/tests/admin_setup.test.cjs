@@ -2,7 +2,7 @@
 // 2026-12-13 (user report: community empty, photos dead, marketplace bricked at
 // verification, profile saves failing). Pins the one-tap repair path: an
 // admin-only Database Setup page that applies the repo's idempotent migrations,
-// imports the 50,000+ community seed posts in web batches, and loads sample
+// seeds distinct community guide facts, and loads sample
 // produce listings — plus the migrate-aware feed error that points at it.
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +13,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('admin setup page is admin-only, CSRF-protected and idempotent', () => {
   const page = read('admin_setup.php');
-  assert.ok(page.includes('is_vayuma_admin('), 'admin gate');
+  assert.ok(page.includes('vayuma_admin_panel_access()'), 'shared Staff Access admin gate');
   assert.ok(page.includes("header('Location: login.php')"), 'guests sent to login');
   assert.ok(page.includes('vayuma_csrf_valid()'), 'CSRF on every action');
   for (const label of ['Apply Database Setup', 'Seed starter content (SQL)']) {

@@ -1,10 +1,9 @@
 <?php
 /**
  * VAYUMA — Admin > Database Setup (2026-12-13). One-tap repair for the live
- * TiDB: apply the repo's idempotent migrations, self-heal the community
- * schema and starter content (2026-12-15: TiDB SQL, no corpus files); legacy
- * seed posts in web-sized batches so the
- * store grid is visible immediately. Admin-only; every action is POST + CSRF
+ * TiDB: apply idempotent migrations, seed distinct community guide facts,
+ * and run authorized Brevo delivery diagnostics. Admin-only; actions are
+ * POST + CSRF
  * and idempotent — safe to press repeatedly.
  */
 declare(strict_types=1);
@@ -86,15 +85,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } elseif ($do === 'seed') {
         set_time_limit(300);
         // 2026-12-15 fresh start: content ships as TiDB SQL. Convergence
-        // self-heals the schema and idempotently seeds the starter posts;
-        // the knowledge seeder then floods the feed to 50,000 real posts.
+        // self-heals the schema and idempotently seeds starter posts;
+        // the knowledge seeder adds one canonical row per distinct fact.
         $conv = vayuma_setup_community_converge($conn);
         require_once __DIR__ . '/lib/community_knowledge_seed.php';
         $kn = vayuma_ck_seed($conn);
         $have = 0;
         if ($q = $conn->query('SELECT COUNT(*) AS n FROM community_posts')) { $row = $q->fetch_assoc(); $have = (int)($row['n'] ?? 0); $q->free(); }
         $seedResult = ['have' => $have, 'errors' => $conv['errors'] ?? []];
-        $actions[] = ['file' => 'community starter seed (SQL) → 50k real farming posts', 'ok' => 0 === count($kn['errors']),
+        $actions[] = ['file' => 'community starter seed (SQL) → distinct sourced field guides', 'ok' => 0 === count($kn['errors']),
             'error' => $have . ' posts in the database' . (($kn['errors'] ?? []) ? ' — ' . implode('; ', array_slice($kn['errors'], 0, 2)) : '')];
     }
 }

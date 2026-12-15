@@ -16,6 +16,28 @@ const assert = require('node:assert');
 const ROOT = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 
+test('recovery page confirms only provider acceptance, guides phone-only users and has a visible submit state', () => {
+  const page = read('vayuma/forgot_password.php');
+  const css = read('vayuma/assets/css/auth-premium.css');
+  assert.ok(page.includes("'Request received'"), 'neutral result avoids account enumeration');
+  assert.ok(page.includes('email provider accepts the message'), 'does not falsely promise delivery');
+  assert.ok(page.includes('phone number alone cannot receive this link'), 'explains email-only recovery');
+  assert.ok(page.includes('type="email" inputmode="email"'), 'browser validates email input');
+  assert.ok(page.includes('recoveryWait') && page.includes('aria-busy'), 'shows progress during the protected response delay');
+  assert.ok(page.includes('auth-premium.css?v=3'), 'recovery UI styles are cache-busted');
+  assert.ok(css.includes('.recovery-result') && css.includes('.recovery-spinner'), 'result and sending states are styled');
+});
+
+test('verified self-registration and staff claims send a best-effort welcome email', () => {
+  const verify = read('vayuma/verify_otp.php');
+  assert.ok(verify.includes("require_once __DIR__ . '/includes/welcome_email.php'"), 'verification completion loads the welcome sender');
+  assert.ok(verify.includes('vayuma_welcome_send($welcomeConfig, $email, $welcomeName)'), 'welcome reaches self-register and claim completion');
+  assert.ok(verify.includes('never roll back a verified account'), 'email failure does not undo account creation');
+  const welcome = read('vayuma/includes/welcome_email.php');
+  assert.ok(welcome.includes("$sender === ''"), 'welcome messages require an explicit Brevo sender');
+  assert.ok(welcome.includes('CURLOPT_TIMEOUT => 15'), 'welcome send has a realistic HTTPS timeout');
+});
+
 test('TiDB sync creates the password recovery tables the app needs', () => {
   for (const f of ['vayuma/database/TIDB_SYNC_2026-12-10_ALL_IN_ONE.sql', 'vayuma/database/TIDB_SYNC_2026-12-10.sql']) {
     const sql = read(f);
@@ -87,6 +109,8 @@ test('OTP codes generate whenever Brevo is configured (2026-12-12 onboarding ord
   // template may use its own verified sender; a URL-derived no-reply is never trusted.
   const cfg = JSON.parse(run(cfgCode, base));
   assert.ok(cfg && cfg.key === 'fake-key-not-real' && cfg.url === '' && cfg.sender === 'verified@example.test', 'verified sender permits link-less codes');
+  const wrappedKeyCfg = JSON.parse(run(cfgCode, { ...base, BREVO_API_KEY: '"Authorization: Bearer fake-key-not-real"' }));
+  assert.ok(wrappedKeyCfg && wrappedKeyCfg.key === 'fake-key-not-real', 'matching quotes and an Authorization/Bearer prefix are normalized');
   assert.equal(JSON.parse(run(cfgCode, { BREVO_API_KEY: 'fake-key-not-real' })), null, 'no sender and no public URL fails closed');
   assert.equal(JSON.parse(run(cfgCode, { BREVO_API_KEY: 'fake-key-not-real', VAYUMA_PUBLIC_URL: 'https://app.example.test' })), null, 'public URL does not substitute for verified sender');
   const templateCfg = JSON.parse(run(cfgCode, { BREVO_API_KEY: 'fake-key-not-real', BREVO_OTP_TEMPLATE_ID: '42', VAYUMA_PUBLIC_URL: 'https://app.example.test' }));
@@ -106,6 +130,8 @@ test('OTP codes generate whenever Brevo is configured (2026-12-12 onboarding ord
   assert.ok(otp.includes("if ($sender !== null) $body['sender'] = $sender;"), 'never send an empty sender object');
   assert.ok(otp.includes("if ($sender !== null) $body['sender'] = $sender;"), 'sender is only emitted when explicitly configured');
   assert.ok(otp.includes("$sender === ''"), 'unverified inferred sender is rejected instead of sent');
+  assert.ok(otp.includes('$transportError = curl_error($ch)'), 'authorized OTP diagnostics distinguish transport failures');
+  assert.ok(otp.includes("preg_replace('/\\\\s+/'"), 'provider error snippets collapse whitespace safely');
   assert.doesNotMatch(otp, /no-reply@'\s*\.\s*\$host/, 'no-reply sender is never guessed from the public URL');
 });
 
