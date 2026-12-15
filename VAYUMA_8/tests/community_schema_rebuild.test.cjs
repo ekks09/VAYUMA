@@ -73,10 +73,12 @@ const page = read('community.php');
 assert.ok(page.includes("require __DIR__ . '/includes/pwa.php'"), 'community boots through the shared PWA head');
 assert.ok(!page.includes('content="#05110B"'), 'no duplicate theme-color outside the shared head');
 
-// staff portal keeps its community controls (inspect: admin roles -> community)
+// One Admin Control Room, entered from the Staff Access portal.
 const staff = read('staff_accounts.php');
-for (const a of ['ac_community_seed', 'ac_post_moderate', 'ac_feed_probe']) {
-  assert.ok(staff.includes(a), 'staff portal action ' + a + ' linked');
+assert.ok(staff.includes('href="admin_dashboard.php"'), 'Staff Access links to the central dashboard');
+const dashboard = read('admin_dashboard.php');
+for (const a of ['ad_seed', 'ad_post_moderate', 'ad_probe']) {
+  assert.ok(dashboard.includes(a), 'central dashboard action ' + a + ' linked');
 }
 
 console.log('community_schema_rebuild: OK');

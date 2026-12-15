@@ -15,15 +15,18 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week', refresh: 'Refresh', refreshing: 'Refreshing…', load_more: 'Load older posts', loading_more: 'Loading older posts…', empty_filter: 'No posts match these filters.', clear_filters: 'Clear filters', search_posts: 'Search posts…', all_posts: 'All posts', farmers: 'Farmers', guides: 'Guides', alerts: 'Alerts', market: 'Market', show_new_count: 'Show {count} new posts', load_new: 'Loading new posts…', no_new_posts: 'No new posts right now' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Buruta kusasisha', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii', refresh: 'Onyesha upya', refreshing: 'Inasasisha…', load_more: 'Machapisho ya zamani', loading_more: 'Inapakia machapisho ya zamani…', empty_filter: 'Hakuna machapisho yanayolingana na vichujio hivi.', clear_filters: 'Futa vichujio', search_posts: 'Tafuta machapisho…', all_posts: 'Machapisho yote', farmers: 'Wakulima', guides: 'Miongozo', alerts: 'Tahadhari', market: 'Soko', show_new_count: 'Onyesha machapisho {count} mapya', load_new: 'Inapakia machapisho mapya…', no_new_posts: 'Hakuna machapisho mapya kwa sasa' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
 
 const state = {
-  tab: 'foryou', sort: 'best', range: 'all', circle: null,
+  tab: 'foryou', sort: 'new', range: 'all', circle: null,
   cursor: null, loading: false, ended: false, autoRetries: 0,
+  generation: 0, requestController: null, filterType: '', query: '',
+  headId: Number((boot.feed && boot.feed.posts && boot.feed.posts[0] && boot.feed.posts[0].id) || 0),
+  newerCount: 0, lastNewCheck: 0,
   scrollPos: {}, rendered: new Set(), seen: new Set(), seenTimer: null,
   currentPost: null, handleDismissals: (boot.profile && boot.profile.handle_dismissals) || 0,
   dataSaver: !!(boot.profile && boot.profile.data_saver),
@@ -31,9 +34,22 @@ const state = {
 
 /* -------------------------------------------------------- icons into shell */
 $('#cmBack').innerHTML = ic('arrow-left');
+$('#cmSortLabel').textContent = t(state.sort);
+$('#cmFeedSearch').placeholder = t('search_posts');
+$('#cmFeedType').options[0].textContent = t('all_posts');
+$('#cmFeedType').options[1].textContent = t('farmers');
+$('#cmFeedType').options[2].textContent = t('guides');
+$('#cmFeedType').options[3].textContent = t('alerts');
+  $('#cmFeedType').options[4].textContent = t('market');
+  $('#cmRefreshBtn').setAttribute('aria-label', t('refresh'));
+$('#cmRefreshBtn').title = t('refresh');
+$('#cmLoadMore').textContent = t('load_more');
 $('#cmSearchBtn').innerHTML = ic('search');
 $('#cmBellBtn').insertAdjacentHTML('afterbegin', ic('bell'));
 $('#cmPostBtn .cm-postbtn-plus').innerHTML = ic('plus', 16);
+$('#cmPostFab .cm-postfab__icon').innerHTML = ic('plus', 20);
+$('#cmPostFab .cm-postfab__label').textContent = t('post');
+$('#cmPostFab').setAttribute('aria-label', t('post'));
 $('#cmComposerClose').innerHTML = ic('x');
 $('#cmDetailBack').innerHTML = ic('arrow-left');
 $('#cmDetailMenu').innerHTML = ic('more-horizontal');
@@ -64,16 +80,35 @@ function avatarNode(handle, official, size) {
 
 /* --------------------------------------------------------------- history §5.1 */
 function pushOverlay(id) { history.pushState({ overlay: id }, ''); }
-window.addEventListener('popstate', () => { closeTopOverlay(); });
+window.addEventListener('popstate', () => { closeTopOverlay(true); });
 
-function closeTopOverlay() {
+const overlayReturnFocus = new WeakMap();
+function dismissOverlay(node, historyAlreadyPopped = false) {
+  if (!node) return false;
+  node.hidden = true;
+  if (!historyAlreadyPopped && history.state && history.state.overlay) history.replaceState({}, document.title, location.href);
+  const returnTo = overlayReturnFocus.get(node);
+  if (returnTo && returnTo.isConnected && typeof returnTo.focus === 'function') returnTo.focus({ preventScroll: true });
+  overlayReturnFocus.delete(node);
+  return true;
+}
+function closeTopOverlay(historyAlreadyPopped = false) {
   const open = ['#cmLightbox', '#cmDetail', '#cmComposer', '#cmSearch', '#cmHandleSheet', '#cmMeSheet', '#cmPostMenu', '#cmSortSheet']
     .map((s) => $(s)).find((n) => n && !n.hidden);
-  if (open) { open.hidden = true; return true; }
-  return false;
+  return open ? dismissOverlay(open, historyAlreadyPopped) : false;
 }
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && closeTopOverlay()) event.stopPropagation();
+});
+document.addEventListener('click', (event) => {
+  const closer = event.target.closest('[data-close]');
+  if (!closer) return;
+  const sheet = closer.closest('.cm-sheet, .cm-full');
+  if (sheet) dismissOverlay(sheet);
+});
 function openOverlay(sel) {
   const node = $(sel);
+  overlayReturnFocus.set(node, document.activeElement);
   node.hidden = false;
   pushOverlay(sel);
   return node;
@@ -96,12 +131,13 @@ function toast(msg, actionLabel, action) {
 
 /* ------------------------------------------------------------------- API */
 function csrf() { return boot.csrf || ''; }
-async function api(path, body, method = 'GET') {
+async function api(path, body, method = 'GET', signal = null) {
   const opts = method === 'GET' ? { credentials: 'same-origin' } : {
     method, credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
     body: JSON.stringify(body || {}),
   };
+  if (signal) opts.signal = signal;
   const url = path.includes('?') || method === 'GET'
     ? API + path + (method === 'GET' && body ? '?' + new URLSearchParams(body) : '')
     : API + path;
@@ -109,6 +145,7 @@ async function api(path, body, method = 'GET') {
   try {
     res = await fetch(url, opts);
   } catch (e) {
+    if (e && e.name === 'AbortError') return { ok: false, error: { code: 'aborted', message: 'Request superseded' } };
     // Factual trigger only (2026-12-13 user: "it openly says offline" while
     // loading): the strip appears when a request ACTUALLY fails — never just
     // because navigator.onLine is false (proxied webviews often lie about it).
@@ -280,18 +317,7 @@ function buildCard(post) {
       img.loading = $$('.cm-card img').length === 0 ? 'eager' : 'lazy';
       if (img.loading === 'eager') img.fetchPriority = 'high';
       img.decoding = 'async';
-      img.onerror = () => {
-        // 2026-12-15 user ("says image not available"): some deployments
-        // never serve the static uploads/ folder — retry through the PHP
-        // fallback once before giving up on the photo.
-        const u = String(post.image.url || '');
-        if (u.indexOf('uploads/') === 0 && !img.dataset.proxyTried) {
-          img.dataset.proxyTried = '1';
-          img.src = 'community_image.php?f=' + encodeURIComponent(u);
-          return;
-        }
-        frame.replaceWith(imgLoadError(card));
-      };
+      setCommunityImageFallback(img, post.image.url, () => frame.replaceWith(imgLoadError(card)));
       img.onclick = (e) => { e.stopPropagation(); openLightbox(post); };
       frame.appendChild(img);
       if (post.image.credit) {
@@ -330,6 +356,20 @@ function buildCard(post) {
   return card;
 }
 
+function setCommunityImageFallback(img, rawUrl, onFail) {
+  img.onerror = () => {
+    if (!img.dataset.proxyTried) {
+      let path = String(rawUrl || '');
+      try { path = new URL(path, location.href).pathname.replace(/^\//, ''); } catch (e) {}
+      if (/^uploads\/u\/\d{4}\/\d{2}\/[a-f0-9]{40}\.(?:webp|jpe?g|png)$/i.test(path)) {
+        img.dataset.proxyTried = '1';
+        img.src = 'community_image.php?f=' + encodeURIComponent(path);
+        return;
+      }
+    }
+    if (onFail) onFail();
+  };
+}
 function imgLoadError(card) {
   const d = el('div', 'cm-datasaver');
   d.innerHTML = ic('image', 24) + '<span>' + t('photo_failed') + '</span>';
@@ -388,50 +428,86 @@ function buildVote(post, rerender) {
 // keeps walking the same deck the server painted on page 1; a fresh random is
 // only the fallback (e.g. feed rendered without the boot payload).
 const screenNonce = (boot && boot.screenNonce) || Math.random().toString(36).slice(2, 8);
-/* Feed freshness (2026-12-13 user: "feed refresh for new feed updates"):
- * the feed refreshes on tab refocus, on a light interval, and by pull-to-
- * refresh — but never mid-scroll and never while a load is running. */
-let lastFeedAt = 0;
-function refreshIfStale() {
-  if (state.loading || document.hidden) return;
-  if (Date.now() - lastFeedAt < 90000) return;
-  if ((window.scrollY || 0) > 400) return;
-  // 2026-12-15 user ("community refreshing bug"): auto-refresh is SILENT —
-  // no skeleton flash, no scroll jump; the feed repaints only when the first
-  // page actually changed. Pull-to-refresh below stays the explicit path.
-  renderFeed(false, true);
+/* Feed freshness: since_id polling is read-only while scrolling. It never
+ * changes the visible page until the reader taps the new-post pill. */
+let newPostPollBusy = false;
+function newPostButtonLabel(count) {
+  const shown = count > 20 ? '20+' : String(count);
+  return t('show_new_count').replace('{count}', shown);
 }
-window.addEventListener('focus', refreshIfStale);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfStale(); });
-setInterval(refreshIfStale, 60000);
+function feedRequestParams() {
+  return {
+    tab: state.tab, sort: 'new', circle: state.circle || '',
+    type: state.filterType || '', q: state.query || '',
+    limit: 20, nonce: screenNonce,
+  };
+}
+async function checkForNewPosts(force = false) {
+  if (newPostPollBusy || state.loading || document.hidden || !state.headId || state.tab === 'following' || state.sort !== 'new') return;
+  if (!force && Date.now() - state.lastNewCheck < 20000) return;
+  state.lastNewCheck = Date.now();
+  newPostPollBusy = true;
+  const params = Object.assign(feedRequestParams(), { since_id: state.headId });
+  try {
+    const j = await api('feed.php', params, 'GET');
+    if (j && j.ok && j.data) {
+      state.newerCount = Math.max(0, Number(j.data.new_count) || 0);
+      if (state.newerCount > 0) {
+        newPostsPill.textContent = newPostButtonLabel(state.newerCount);
+        newPostsPill.hidden = false;
+      } else {
+        newPostsPill.hidden = true;
+      }
+    }
+  } finally {
+    newPostPollBusy = false;
+  }
+}
+window.addEventListener('focus', () => checkForNewPosts(true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNewPosts(true); });
+setInterval(checkForNewPosts, 30000);
 (function pullToRefresh() {
-  let startY = 0, pulling = false;
   const zone = document.getElementById('cm-feed');
   if (!zone) return;
-  zone.addEventListener('touchstart', (e) => {
-    startY = e.touches[0].clientY;
-    pulling = (window.scrollY || 0) <= 0;
+  let startY = 0;
+  let pulling = false;
+  zone.addEventListener('touchstart', (event) => {
+    startY = event.touches[0].clientY;
+    pulling = window.scrollY <= 2 && !state.loading;
   }, { passive: true });
-  zone.addEventListener('touchmove', (e) => {
+  zone.addEventListener('touchmove', (event) => {
     if (!pulling || state.loading) return;
-    if (e.touches[0].clientY - startY > 110) {
+    if (event.touches[0].clientY - startY > 96) {
       pulling = false;
-      renderFeed(false);
+      refreshFeedManually();
     }
   }, { passive: true });
   zone.addEventListener('touchend', () => { pulling = false; }, { passive: true });
+  zone.addEventListener('touchcancel', () => { pulling = false; }, { passive: true });
 })();
+
 function skeleton() {
   const s = el('div', 'cm-skeleton');
   s.innerHTML = '<div class="sk" style="width:55%;height:14px;margin-bottom:10px"></div><div class="sk" style="height:18px;margin-bottom:8px"></div><div class="sk" style="height:18px;width:80%;margin-bottom:12px"></div><div class="sk" style="aspect-ratio:16/10;border-radius:12px;margin-bottom:12px"></div><div class="sk" style="width:60%;height:16px"></div>';
   return s;
 }
 
-// 2026-12-13 (user: "one post per page ... then crashes"): a post missing its
-// author/circle (or any render error) used to throw inside the paint loop and
-// freeze the feed at one card. Bad posts are now skipped, never fatal.
+// Be tolerant of older rows with incomplete optional metadata: malformed
+// cards used to be skipped after marking their ids rendered, which could make
+// the visible count smaller than the API page and permanently lose those rows.
 function safeCard(post) {
-  if (!post || post.id == null || !post.author || !post.circle) return null;
+  if (!post || post.id == null) return null;
+  post.author = post.author || {};
+  post.author.handle = post.author.handle || 'farmer';
+  post.author.display_name = post.author.display_name || post.author.handle;
+  post.circle = post.circle || {};
+  post.circle.slug = post.circle.slug || '';
+  post.circle.name = post.circle.name || t('community');
+  post.type = post.type || 'farmer_live';
+  post.title = post.title || t('community');
+  post.body = post.body || '';
+  post.score = Number(post.score) || 0;
+  post.comment_count = Number(post.comment_count) || 0;
   try {
     return buildCard(post);
   } catch (e) {
@@ -439,140 +515,160 @@ function safeCard(post) {
   }
 }
 
-let lastFirstPageSig = '';
-async function renderFeed(append = false, silent = false) {
+function syncLoadMore() {
+  const button = $('#cmLoadMore');
+  if (!button) return;
+  button.hidden = !state.cursor && !state.loadingAppend;
+  button.disabled = !!state.loadingAppend;
+  button.setAttribute('aria-busy', state.loadingAppend ? 'true' : 'false');
+  button.textContent = state.loadingAppend ? t('loading_more') : t('load_more');
+}
+function resetEndNote() {
+  const note = $('#cmEndNote');
+  if (!note) return;
+  note.hidden = true;
+  note.dataset.built = '';
+  note.textContent = '';
+}
+function resetFeedState() {
+  state.generation++;
+  if (state.requestController) state.requestController.abort();
+  state.requestController = null;
+  state.loading = false;
+  state.loadingAppend = false;
+  state.cursor = null;
+  state.ended = false;
+  state.emptyStreak = 0;
+  state.autoRetries = 0;
+  state.rendered.clear();
+  state.headId = 0;
+  state.newerCount = 0;
+  newPostsPill.hidden = true;
+  newPostsPill.disabled = false;
+  resetEndNote();
+  syncLoadMore();
+}
+async function renderFeed(append = false) {
   if (state.loading) return;
   state.loading = true;
+  state.loadingAppend = !!append;
+  const generation = state.generation;
+  const controller = new AbortController();
+  state.requestController = controller;
+  syncLoadMore();
+  const finish = () => {
+    if (generation !== state.generation) return;
+    state.loading = false;
+    state.loadingAppend = false;
+    if (state.requestController === controller) state.requestController = null;
+    syncLoadMore();
+  };
   const mount = $('#cmFeed');
   if (!append) {
-    if (!silent) {
-      mount.textContent = '';
-      const sk = el('div');
-      for (let i = 0; i < 4; i++) sk.appendChild(skeleton());
-      mount.appendChild(sk);
-    }
+    mount.textContent = '';
+    const stack = el('div', 'cm-skeleton-stack');
+    for (let i = 0; i < 4; i++) stack.appendChild(skeleton());
+    mount.appendChild(stack);
     state.ended = false;
+    resetEndNote();
   }
   const params = {
     tab: state.tab, sort: state.sort, range: state.range,
     cursor: append ? state.cursor || '' : '',
     limit: 15,
     circle: state.circle || '',
+    type: state.filterType || '', q: state.query || '',
     nonce: screenNonce,
   };
   let j;
-  if (!append && state.tab === 'foryou' && state.sort === 'best' && boot.feed && boot.feed.posts && boot.feed.posts.length > 0) {
-    j = { ok: true, data: boot.feed };   // paint the embedded first page (§11.1)
+  const useBootPage = !append && state.tab === 'foryou' && state.sort === 'new'
+    && !state.filterType && !state.query && boot.feed && Array.isArray(boot.feed.posts) && boot.feed.posts.length > 0;
+  if (useBootPage) {
+    j = { ok: true, data: boot.feed };
     boot.feed = null;
   } else {
-    // Empty/absent boot feed must never trap the user on an empty screen —
-    // fetch the first page live (2026-12-13: "opens to offline/saved posts").
-    boot.feed = null;
-    j = await api('feed.php', params, 'GET').catch(() => ({ ok: false }));
+    // One request generation owns one result. A superseded tab/filter request
+    // is aborted and can never paint stale rows into the newly-selected view.
+    j = await api('feed.php', params, 'GET', controller.signal);
   }
-  if (!append && !silent) mount.textContent = '';
+  if (generation !== state.generation) return;
+  if (!append) mount.textContent = '';
   if (!j.ok) {
-    if (silent) { state.loading = false; return; }
-    // 2026-12-13 (user: "reports offline and shows no posts"): say what is
-    // actually wrong (offline vs server) and retry on our own a few times.
+    if (j.error && j.error.code === 'aborted') { finish(); return; }
     const offline = j && j.error && j.error.code === 'offline';
     const migrate = j && j.error && j.error.code === 'migrate';
-    const err = el('div', 'cm-errcard');
-    err.innerHTML = '<div>' + (migrate ? t('feed_error_migrate') : (offline ? t('feed_error_offline') : t('feed_error'))) + '</div>';
-    const retry = el('button', null, t('retry'));
-    retry.onclick = () => renderFeed(false);
+    const err = el('div', 'cm-errcard' + (append ? ' cm-load-error' : ''));
+    err.appendChild(el('div', null, migrate ? t('feed_error_migrate') : (offline ? t('feed_error_offline') : t('feed_error'))));
+    const retry = el('button', null, append ? t('load_more') : t('retry'));
+    retry.onclick = () => {
+      err.remove();
+      renderFeed(append);
+    };
     err.appendChild(retry);
     mount.appendChild(err);
-    state.loading = false;
-    if (!offline && state.autoRetries < 3) {
+    finish();
+    if (!append && !offline && state.autoRetries < 3) {
       state.autoRetries++;
       const wait = 4000 * state.autoRetries;
-      retry.textContent = t('retrying');
-      setTimeout(() => { if (!state.loading) renderFeed(false); }, wait);
+      setTimeout(() => { if (!state.loading && generation === state.generation) renderFeed(false); }, wait);
     }
     return;
   }
   state.autoRetries = 0;
-  lastFeedAt = Date.now();
-  const posts = (j.data && j.data.posts) || [];
-  const firstSig = posts.map((p) => String(p.id) + ':' + String(p.display_time || '')).join('|');
-  if (silent) {
-    // Silent repaint: keep the current cards unless the first page changed.
-    // 2026-12-15 user ("recycles the first 2 posts ... refresh floating button
-    // for new posts"): while the reader is deep in the scroll, never repaint —
-    // surface the floating New posts control instead.
-    if (firstSig && firstSig !== lastFirstPageSig && (window.scrollY || 0) > 400) {
-      showNewPostsPill();
-      state.loading = false;
-      return;
-    }
-    if (firstSig && firstSig !== lastFirstPageSig) {
-      lastFirstPageSig = firstSig;
-      mount.textContent = '';
-      state.rendered.clear();
-      for (const post of posts) {
-        if (state.rendered.has(post.id)) continue;
-        state.rendered.add(post.id);
-        const node = safeCard(post);
-        if (!node) continue;
-        mount.appendChild(node);
-        observeCard(post.id, node);
-      }
-      state.cursor = j.data && j.data.next_cursor;
-    }
-    state.loading = false;
-    return;
-  }
-  if (!append) lastFirstPageSig = firstSig;
+  const posts = (j.data && Array.isArray(j.data.posts)) ? j.data.posts : [];
   if (!posts.length && !append) {
-    // 2026-12-14 (user: "contradictory stacked states ... fake counter"): an
-    // empty feed shows exactly ONE card — the counter box and the "all caught
-    // up" note are gone when nothing ever painted.
     const invite = el('div', 'cm-empty-invite');
-    invite.textContent = t('empty_feed');
-    const b = el('button', 'cm-primary', '+ Post Update');
-    b.onclick = () => openComposer();
-    invite.appendChild(b);
+    invite.appendChild(el('div', null, (state.filterType || state.query) ? t('empty_filter') : t('empty_feed')));
+    if (state.filterType || state.query) {
+      const clear = el('button', 'cm-primary', t('clear_filters'));
+      clear.onclick = clearFeedFilters;
+      invite.appendChild(clear);
+    } else {
+      const post = el('button', 'cm-primary', '+ Post Update');
+      post.onclick = () => openComposer();
+      invite.appendChild(post);
+    }
     mount.appendChild(invite);
-    // One + Post at a time (2026-12-14 audit): while the empty card's
-    // + Post Update is on screen, the header + Post steps aside.
-    const hp = $('#cmPostBtn');
-    if (hp) hp.hidden = true;
-  } else {
-    const hp = $('#cmPostBtn');
-    if (hp) hp.hidden = false;
+    state.cursor = null;
+    state.ended = true;
+    finish();
+    return;
   }
   let painted = 0;
   for (const post of posts) {
-    if (state.rendered.has(post.id)) continue;
-    state.rendered.add(post.id);
+    if (!post || post.id == null) continue;
+    const key = String(post.id);
+    if (state.rendered.has(key)) continue;
     const node = safeCard(post);
     if (!node) continue;
+    state.rendered.add(key);
     mount.appendChild(node);
     painted++;
     observeCard(post.id, node);
   }
-  state.cursor = j.data && j.data.next_cursor;
+  const topId = posts.reduce((max, post) => Math.max(max, Number(post && post.id) || 0), 0);
+  if (!append && topId) state.headId = topId;
+  state.cursor = (j.data && j.data.next_cursor) || null;
   if (painted > 0) state.emptyStreak = 0;
-  if (!posts.length || painted === 0) {
-    // 2026-12-15 user ("only 13 posts then it stops"): a page can return only
-    // already-rendered rows (dedupe/rotation) while the cursor still advances
-    // — keep walking instead of ending the feed. Only real exhaustion (no
-    // cursor) or twelve empty pages in a row ends the scroll (T68: raised 6→12;
-    // a 50k corpus turns over the bucket walk over several duplicate-stretch
-    // pages and six was giving up far too early).
-    const nextCursor = j.data && j.data.next_cursor;
+  if ((!posts.length || painted === 0) && state.cursor) {
+    // Deduped or shuffled pages can contain no new cards while the cursor still
+    // advances. Continue walking, but cap the streak so a broken cursor cannot
+    // loop forever; twelve pages accommodates the large feed buckets.
     state.emptyStreak = (state.emptyStreak || 0) + 1;
-    if (nextCursor && state.emptyStreak <= 12) {
+    if (state.emptyStreak <= 12) {
       state.loading = false;
       renderFeed(true);
       return;
     }
-    state.ended = true;
-    // "You're all caught up" only after real posts were shown (2026-12-14).
-    if (state.rendered.size > 0) renderEndModule();
   }
-  state.loading = false;
+  if (!state.cursor) {
+    state.ended = true;
+    if (state.rendered.size > 0) renderEndModule();
+  } else {
+    state.ended = false;
+    resetEndNote();
+  }
+  finish();
 }
 
 function renderEndModule() {
@@ -622,19 +718,6 @@ if (window.IntersectionObserver) {
   }, { rootMargin: '600px' }).observe(sentinel);
 }
 
-/* --------------------------------------------------------- pull-to-refresh §4.18 */
-let pullStart = null;
-$('#cm-feed').addEventListener('touchstart', (e) => {
-  if (window.scrollY === 0) pullStart = e.touches[0].clientY;
-}, { passive: true });
-$('#cm-feed').addEventListener('touchmove', (e) => {
-  if (pullStart !== null && e.touches[0].clientY - pullStart > 70) {
-    pullStart = null;
-    state.rendered.clear();
-    renderFeed(false);
-  }
-}, { passive: true });
-
 /* --------------------------------------------- floating New posts §5.3b */
 // 2026-12-15 user: a floating refresh control for new posts — it appears when
 // the background poll finds fresh content while the reader is scrolled down;
@@ -646,22 +729,128 @@ document.body.appendChild(newPostsPill);
 (function newPostsStyles() {
   const st = document.createElement('style');
   st.textContent = '.cm-newposts{position:fixed;left:50%;transform:translateX(-50%);'
-    + 'bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;padding:10px 18px;'
+    + 'bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + env(safe-area-inset-bottom) + 76px);z-index:60;padding:10px 18px;'
     + 'border-radius:999px;background:#10B981;color:#04120C;font:700 13px/1 var(--font-sans,sans-serif);'
     + 'border:0;box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer}'
     + '.cm-newposts[hidden]{display:none}';
   document.head.appendChild(st);
 })();
-function showNewPostsPill() {
-  newPostsPill.textContent = t('show_new');
-  newPostsPill.hidden = false;
+function smoothFeedToTop() {
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const check = () => {
+      if (window.scrollY <= 4 || Date.now() - started > 900) { resolve(); return; }
+      requestAnimationFrame(check);
+    };
+    check();
+  });
 }
-newPostsPill.onclick = () => {
+let manualRefreshBusy = false;
+async function refreshFeedManually() {
+  if (manualRefreshBusy) return;
+  manualRefreshBusy = true;
+  const button = $('#cmRefreshBtn');
+  const status = $('#cmFeedStatus');
+  const previousHead = state.headId;
+  if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.classList.add('is-syncing'); }
+  if (status) { status.textContent = t('refreshing'); status.hidden = false; }
+  try {
+    await smoothFeedToTop();
+    resetFeedState();
+    await renderFeed(false);
+    const failed = !!$('#cmFeed .cm-errcard');
+    if (failed) toast(t('feed_error'));
+    else if (state.headId <= previousHead) toast(t('no_new_posts'));
+    else toast(t('feed_updated'));
+  } catch (e) {
+    toast(t('feed_error'));
+  } finally {
+    manualRefreshBusy = false;
+    if (button) { button.disabled = false; button.setAttribute('aria-busy', 'false'); button.classList.remove('is-syncing'); }
+    if (status) status.hidden = true;
+  }
+}
+async function showNewPosts() {
+  if (state.loading || !state.headId) return;
+  newPostsPill.disabled = true;
+  newPostsPill.textContent = t('load_new');
+  await smoothFeedToTop();
+  const generation = state.generation;
+  state.loading = true;
+  const controller = new AbortController();
+  state.requestController = controller;
+  const params = Object.assign(feedRequestParams(), { since_id: state.headId });
+  const j = await api('feed.php', params, 'GET', controller.signal);
+  if (generation !== state.generation) return;
+  if (!j || !j.ok || !j.data) {
+    state.loading = false;
+    state.requestController = null;
+    syncLoadMore();
+    newPostsPill.disabled = false;
+    newPostsPill.textContent = newPostButtonLabel(state.newerCount);
+    toast((j && j.error && j.error.message) || t('feed_error'));
+    return;
+  }
+  const posts = Array.isArray(j.data.posts) ? j.data.posts : [];
+  const exactCount = Number(j.data.new_count) || 0;
+  if (exactCount > posts.length) {
+    // There are more updates than the bounded prepend batch. Rebase at the
+    // latest first page; the normal keyset cursor will then cover every row.
+    newPostsPill.hidden = true;
+    newPostsPill.disabled = false;
+    resetFeedState();
+    await renderFeed(false);
+    toast(t('feed_updated'));
+    return;
+  }
+  const mount = $('#cmFeed');
+  let inserted = 0;
+  for (let i = posts.length - 1; i >= 0; i--) {
+    const post = posts[i];
+    const key = String(post && post.id);
+    if (!post || post.id == null || state.rendered.has(key)) continue;
+    const node = safeCard(post);
+    if (!node) continue;
+    state.rendered.add(key);
+    mount.prepend(node);
+    observeCard(post.id, node);
+    inserted++;
+  }
+  if (posts.length) state.headId = Math.max(state.headId, ...posts.map((post) => Number(post.id) || 0));
+  state.newerCount = 0;
+  state.lastNewCheck = Date.now();
   newPostsPill.hidden = true;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  renderFeed(false, true);
-  toast(t('feed_updated'));
-};
+  newPostsPill.disabled = false;
+  state.loading = false;
+  state.requestController = null;
+  syncLoadMore();
+  if (inserted) toast(t('feed_updated'));
+}
+newPostsPill.onclick = showNewPosts;
+$('#cmRefreshBtn').addEventListener('click', refreshFeedManually);
+$('#cmLoadMore').addEventListener('click', () => { if (state.cursor && !state.loading) renderFeed(true); });
+function applyFeedFilters() {
+  state.query = ($('#cmFeedSearch').value || '').trim();
+  state.filterType = $('#cmFeedType').value || '';
+  state.sort = 'new';
+  $('#cmSortLabel').textContent = t('new');
+  buildStrip();
+  resetFeedState();
+  renderFeed(false);
+}
+function clearFeedFilters() {
+  $('#cmFeedSearch').value = '';
+  $('#cmFeedType').value = '';
+  applyFeedFilters();
+}
+let feedSearchTimer = null;
+$('#cmFeedSearch').addEventListener('input', () => {
+  clearTimeout(feedSearchTimer);
+  feedSearchTimer = setTimeout(applyFeedFilters, 320);
+});
+$('#cmFeedType').addEventListener('change', applyFeedFilters);
 
 /* ------------------------------------------------- stationary header §4.1 */
 // 2026-12-15 user ("make it stationary so people can post easily"): the
@@ -740,8 +929,7 @@ function switchTab(tab, circle) {
   state.scrollPos[state.tab + (state.circle || '')] = window.scrollY;
   state.tab = tab;
   state.circle = circle || null;
-  state.cursor = null;
-  state.rendered.clear();
+  resetFeedState();
   buildStrip();
   const key = tab + (circle || '');
   renderFeed(false).then(() => window.scrollTo(0, state.scrollPos[key] || 0));
@@ -757,9 +945,8 @@ $('#cmSortBtn').onclick = () => {
     r.onclick = () => {
       state.sort = key;
       $('#cmSortLabel').textContent = label;
-      $('#cmSortSheet').hidden = true;
-      state.cursor = null;
-      state.rendered.clear();
+      dismissOverlay($('#cmSortSheet'));
+      resetFeedState();
       renderFeed(false);
     };
     rows.appendChild(r);
@@ -769,8 +956,8 @@ $('#cmSortBtn').onclick = () => {
         rr.onclick = () => {
           state.sort = 'top'; state.range = rng;
           $('#cmSortLabel').textContent = `${t('top')} · ${rng}`;
-          $('#cmSortSheet').hidden = true;
-          state.cursor = null; state.rendered.clear();
+          dismissOverlay($('#cmSortSheet'));
+          resetFeedState();
           renderFeed(false);
         };
         rows.appendChild(rr);
@@ -794,15 +981,15 @@ if ($('#cmMeBtn')) $('#cmMeBtn').onclick = () => {
     b.onclick = fn;
     rows.appendChild(b);
   };
-  row('My profile', () => { $('#cmMeSheet').hidden = true; openProfile(p && p.handle); });
-  row('Saved posts (Playbook)', () => { $('#cmMeSheet').hidden = true; openProfile(p && p.handle, 'saved'); });
-  row('My circles', () => { $('#cmMeSheet').hidden = true; openCircles(); });
+  row('My profile', () => { dismissOverlay($('#cmMeSheet')); openProfile(p && p.handle); });
+  row('Saved posts (Playbook)', () => { dismissOverlay($('#cmMeSheet')); openProfile(p && p.handle, 'saved'); });
+  row('My circles', () => { dismissOverlay($('#cmMeSheet')); openCircles(); });
   row('Language: ' + (boot.lang === 'sw' ? 'Kiswahili' : 'English'), () => {
     boot.lang = boot.lang === 'sw' ? 'en' : 'sw';
     L = I18N[boot.lang];
     api('profile_update.php', { lang: boot.lang }, 'POST');
     buildStrip();
-    $('#cmMeSheet').hidden = true;
+    dismissOverlay($('#cmMeSheet'));
     toast(boot.lang === 'sw' ? 'Limebadilishwa' : 'Language changed');
   });
   const dsRow = el('button', 'cm-row', 'Data saver: ' + (state.dataSaver ? 'On' : 'Off'));
@@ -825,14 +1012,33 @@ function openPostMenu(post) {
   rows.textContent = '';
   const row = (label, fn, danger) => {
     const b = el('button', 'cm-row' + (danger ? ' cm-row--danger' : ''), label);
-    b.onclick = () => { $('#cmPostMenu').hidden = true; fn(); };
+    b.onclick = () => { dismissOverlay($('#cmPostMenu')); fn(); };
     rows.appendChild(b);
   };
   row(post.saved ? 'Unsave' : 'Save', () => toggleSave(post, null));
   row('Share', () => sharePost(post));
-  row('Copy link', () => {
-    navigator.clipboard && navigator.clipboard.writeText(location.origin + '/community.php?view=post&id=' + post.id);
-    toast('Link copied');
+  row('Copy link', async () => {
+    const url = new URL('community.php', location.href);
+    url.searchParams.set('view', 'post');
+    url.searchParams.set('id', String(post.id));
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(url.href); copied = true; } catch (error) {}
+    }
+    if (!copied) {
+      const field = el('textarea', 'cm-copy-fallback');
+      field.value = url.href;
+      field.setAttribute('readonly', '');
+      field.style.position = 'fixed'; field.style.opacity = '0';
+      document.body.appendChild(field); field.select();
+      try { copied = document.execCommand('copy'); } catch (error) { copied = false; }
+      field.remove();
+    }
+    if (copied) toast('Link copied');
+    else {
+      try { window.prompt('Copy this post link', url.href); } catch (error) {}
+      toast('Select and copy the post link from the dialog, or use Share.');
+    }
   });
   if (!post.author.is_official) {
     row((post.author.is_following ? 'Unfollow @' : 'Follow @') + post.author.handle, () => toggleFollow(post.author, null));
@@ -862,12 +1068,12 @@ function reportFlow(post) {
   for (const r of reasons) {
     const b = el('button', 'cm-row cm-row--danger', r);
     b.onclick = () => {
-      $('#cmPostMenu').hidden = true;
+      dismissOverlay($('#cmPostMenu'));
       api('report.php', { target_type: 'post', target_id: post.id, reason: r }, 'POST').then(() => toast('Reported. Thank you.'));
     };
     rows.appendChild(b);
   }
-  $('#cmPostMenu').hidden = false;
+  openOverlay('#cmPostMenu');
 }
 
 function openCreditSheet(post) {
@@ -882,21 +1088,27 @@ function openCreditSheet(post) {
     a.rel = 'noopener noreferrer';
     rows.appendChild(a);
   }
-  $('#cmPostMenu').hidden = false;
-  pushOverlay('#cmPostMenu');
+  openOverlay('#cmPostMenu');
 }
 
 /* ---------------------------------------------------- optimistic actions */
-function toggleSave(post, btn) {
-  const next = !post.saved;
+async function toggleSave(post, btn) {
+  const previous = !!post.saved;
+  const next = !previous;
   post.saved = next;
   if (btn) {
     btn.innerHTML = ic(next ? 'bookmark-check' : 'bookmark');
     btn.classList.toggle('is-saved', next);
   }
-  api('bookmark.php', { post_id: post.id, saved: next }, 'POST').catch(() =>
-    outboxPush({ endpoint: 'bookmark.php', body: { post_id: post.id, saved: next }, ts: Date.now() }));
-  toast(next ? 'Saved to your Playbook' : 'Removed from Playbook');
+  const result = await api('bookmark.php', { post_id: post.id, saved: next }, 'POST');
+  if (result && result.ok) { toast(next ? 'Saved to your Playbook' : 'Removed from Playbook'); return; }
+  if (result && result.error && result.error.code === 'offline') {
+    outboxPush({ endpoint: 'bookmark.php', body: { post_id: post.id, saved: next }, ts: Date.now() });
+    return;
+  }
+  post.saved = previous;
+  if (btn) { btn.innerHTML = ic(previous ? 'bookmark-check' : 'bookmark'); btn.classList.toggle('is-saved', previous); }
+  toast('Could not update saved post. Please try again.');
 }
 
 function toggleFollow(author, btn) {
@@ -915,12 +1127,16 @@ function muteCircle(slug) {
   });
 }
 
-function sharePost(post) {
-  const url = location.origin + '/community.php?view=post&id=' + post.id;
+async function sharePost(post) {
+  const url = new URL('community.php', location.href);
+  url.searchParams.set('view', 'post');
+  url.searchParams.set('id', String(post.id));
   if (navigator.share) {
-    navigator.share({ title: post.title, text: post.title + ' on Vayuma', url }).catch(() => {});
+    try { await navigator.share({ title: post.title, text: post.title + ' on Vayuma', url: url.href }); toast('Share sheet opened'); }
+    catch (error) { if (!error || error.name !== 'AbortError') toast('Could not share this post. Try Copy link.'); }
   } else {
-    location.href = 'https://wa.me/?text=' + encodeURIComponent(post.title + ' ' + url);
+    window.open('https://wa.me/?text=' + encodeURIComponent(post.title + ' ' + url.href), '_blank', 'noopener');
+    toast('Choose a contact to share this post');
   }
 }
 
@@ -966,14 +1182,14 @@ function openHandleSheet(force) {
     }, 350);
   };
   $('#cmHandleNotNow').onclick = () => {
-    sheet.hidden = true;
+    dismissOverlay(sheet);
     state.handleDismissals++;
   };
   $('#cmHandleSave').onclick = () => {
     api('set_handle.php', { handle: input.value, county: countySel.value, circles: [...chosen] }, 'POST').then((j) => {
       if (!j.ok) { hint.textContent = (j.error && j.error.message) || 'Could not save'; hint.className = 'cm-hint is-bad'; return; }
       boot.profile = Object.assign(boot.profile || {}, j.data.profile, { handle: j.data.profile.handle });
-      sheet.hidden = true;
+      dismissOverlay(sheet);
       toast(j.data.welcome || 'Welcome');
       renderFeed(false);
     });
@@ -997,21 +1213,25 @@ function openComposer() {
   if (!boot.profile || !boot.profile.handle) { openHandleSheet(true); return; }
   openOverlay('#cmComposer');
   const body = $('#cmComposerBody');
+  const title = $('#cmComposerTitle');
   const photoRow = $('#cmComposerPhotoRow');
-  const draft = JSON.parse(localStorage.getItem(composerDraftKey) || '{}');
+  let draft = {};
+  try { draft = JSON.parse(localStorage.getItem(composerDraftKey) || '{}') || {}; } catch (e) { draft = {}; }
   body.value = draft.body || '';
+  title.value = draft.title || '';
   body.style.height = 'auto';
-  const saveDraft = () => localStorage.setItem(composerDraftKey, JSON.stringify({ body: body.value }));
+  const saveDraft = () => localStorage.setItem(composerDraftKey, JSON.stringify({ title: title.value, body: body.value }));
   setInterval(() => { if (!$('#cmComposer').hidden) saveDraft(); }, 2000);
 
   function derivedTitle() {
-    const first = (body.value.trim().split(/\n|[.!?]\s/)[0] || '').trim();
-    return (first || (compressedBlob ? 'Photo update' : '')).slice(0, 120);
+    const supplied = title.value.trim();
+    if (supplied) return supplied.slice(0, 120);
+    return compressedBlob ? 'Photo update' : 'Farm update';
   }
   function validate() {
     $('#cmComposerBodyCount').textContent = body.value.length >= 400 ? body.value.length + '/500' : '';
     // Image + caption: any text OR any photo is enough — no circle gate.
-    const ok = body.value.trim().length > 0 || compressedBlob;
+    const ok = title.value.trim().length > 0 || body.value.trim().length > 0 || compressedBlob;
     $('#cmComposerPost').disabled = !ok;
     $('#cmComposerSafety').hidden = !/\b\d+(\.\d+)?\s*(ml|l|kg|g|mg|%)|dose|dilut|pesticid|vaccin/i.test(body.value);
     $('#cmComposerMarket').hidden = !/\bmarket\b/i.test(body.value);
@@ -1021,6 +1241,7 @@ function openComposer() {
     body.style.height = Math.min(body.scrollHeight, 168) + 'px';
     validate();
   };
+  title.oninput = validate;
 
   // photo capture + client compression (mandatory §4.9)
   let compressedBlob = null;
@@ -1097,13 +1318,14 @@ function openComposer() {
       bar.hidden = true;
       bar.querySelector('i').style.width = '0%';
       localStorage.removeItem(composerDraftKey);
-      $('#cmComposer').hidden = true;
+      dismissOverlay($('#cmComposer'));
       $('#cmComposerPost').textContent = 'Post';
       let j = {};
       try { j = JSON.parse(xhr.responseText); } catch (e) {}
       const fresh = j && j.ok && j.data ? safeCard(j.data.post) : null;
       if (fresh) {
-        state.rendered.delete(j.data.post.id);
+        state.rendered.add(String(j.data.post.id));
+        state.headId = Math.max(state.headId, Number(j.data.post.id) || 0);
         $('#cmFeed').prepend(fresh);
         toast(j.data.notice || 'Posted');
       } else {
@@ -1118,9 +1340,11 @@ function openComposer() {
     xhr.send(fd);
   };
   validate();
+  requestAnimationFrame(() => { if (!$('#cmComposer').hidden) title.focus({ preventScroll: true }); });
 }
 $('#cmPostBtn').onclick = openComposer;
-$('#cmComposerClose').onclick = () => { $('#cmComposer').hidden = true; };
+$('#cmPostFab').onclick = openComposer;
+$('#cmComposerClose').onclick = () => dismissOverlay($('#cmComposer'));
 
 /* ------------------------------------------------------------ post detail §4.11 */
 function openDetail(id, toComments) {
@@ -1143,6 +1367,7 @@ function openDetail(id, toComments) {
       const img = el('img');
       img.src = post.image.url; img.alt = post.title;
       img.width = post.image.w || 640; img.height = post.image.h || 400;
+      setCommunityImageFallback(img, post.image.url, () => frame.replaceWith(imgLoadError()));
       img.onclick = () => openLightbox(post);
       frame.appendChild(img);
       body.appendChild(frame);
@@ -1295,6 +1520,7 @@ function openLightbox(post) {
   const img = $('#cmLightboxImg');
   img.src = post.image.url;
   img.alt = post.title;
+  setCommunityImageFallback(img, post.image.url, () => toast(t('photo_failed')));
   $('#cmLightboxCap').textContent = post.title + (post.image.credit ? ' · ' + post.image.credit : '');
   let scale = 1;
   img.style.transform = 'scale(1)';
@@ -1453,7 +1679,7 @@ $('#cmSearchBtn').onclick = () => {
           const e = el('div', 'cm-errcard');
           e.innerHTML = `<div>No matches for "${q.replace(/[<>&]/g, '')}. Try a simpler word, or ask the community.</div>`;
           const b = el('button', 'cm-primary', 'Ask in Community');
-          b.onclick = () => { $('#cmSearch').hidden = true; openComposer(); };
+          b.onclick = () => { dismissOverlay($('#cmSearch')); openComposer(); };
           e.appendChild(b);
           body.appendChild(e);
           return;

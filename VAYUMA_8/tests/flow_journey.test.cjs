@@ -19,7 +19,7 @@ test('shared journey stepper + install chip exist and speak EN + SW', () => {
     assert.ok(inc.includes(key), `step ${key}`);
   }
   assert.ok(inc.includes('data-pwa-install'), 'chip wired to the PWA install flow');
-  assert.ok(inc.includes('Thibitisha utambulisho') && inc.includes('Verify identity'), 'bilingual labels');
+  assert.ok(inc.includes('Thibitisha akaunti') && inc.includes('Verify account'), 'bilingual labels');
   assert.ok(inc.includes('aria-current="step"'), 'accessible current step');
 });
 

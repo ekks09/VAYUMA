@@ -16,7 +16,7 @@ require_once __DIR__ . '/config/admin.php';
 require_once __DIR__ . '/includes/account_admin.php';
 require_once __DIR__ . '/lib/setup_databases.php';
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !(is_vayuma_admin((int)$_SESSION['user_id']) || vayuma_staff_admin_active((int)$_SESSION['user_id']))) {
+if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !vayuma_admin_panel_access()) {
     header('Location: login.php');
     exit;
 }
@@ -34,6 +34,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     } elseif ($do === 'mail_test') {
         require_once __DIR__ . '/includes/password_recovery.php';
+        require_once __DIR__ . '/includes/otp.php';
         $mailTo = trim((string)($_POST['mail_to'] ?? ''));
         $recCfg = vayuma_recovery_config();
         if ($recCfg === null) {
@@ -62,6 +63,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             $actions[] = ['file' => 'email delivery test → ' . $mailTo, 'ok' => $mailOk,
                 'error' => 'Brevo HTTP ' . $mailStatus . ($mailSnippet !== '' ? ' · ' . $mailSnippet : '')];
+        }
+        // Exercise the separate OTP/template sender used by account creation.
+        // The diagnostic code is intentionally not stored and cannot verify.
+        if (!filter_var($mailTo, FILTER_VALIDATE_EMAIL)) {
+            $actions[] = ['file' => 'verification-code email test', 'ok' => false, 'error' => 'Enter a valid recipient email address.'];
+        } else {
+            $otpCfg = vayuma_otp_config();
+            if ($otpCfg === null) {
+                $actions[] = ['file' => 'verification-code email test', 'ok' => false, 'error' => 'OTP mail config is unavailable. Configure BREVO_API_KEY and either BREVO_SENDER_EMAIL (or BREVO_FROM_EMAIL) as a sender verified in Brevo, or a BREVO_OTP_TEMPLATE_ID whose sender is verified in Brevo plus a valid HTTPS public URL. A public URL alone cannot verify a sender.'];
+            } else {
+                $otpBody = vayuma_otp_message_payload($otpCfg, $mailTo, '123456', 'diagnostic_test', 'Brevo diagnostic');
+                [$otpOk, $otpStatus, $otpSnippet] = vayuma_otp_brevo_post_debug($otpCfg, $otpBody);
+                if (!$otpOk && isset($otpBody['templateId'])) {
+                    $otpFallback = vayuma_otp_inline_mail($otpCfg, $otpBody, 'VAYUMA TRIX diagnostic verification code');
+                    if ($otpFallback !== null) [$otpOk, $otpStatus, $otpSnippet] = vayuma_otp_brevo_post_debug($otpCfg, $otpFallback);
+                }
+                $actions[] = ['file' => 'verification-code email test → ' . $mailTo, 'ok' => $otpOk,
+                    'error' => 'Brevo HTTP ' . $otpStatus . ($otpSnippet !== '' ? ' · ' . $otpSnippet : '') . ' · Diagnostic code is not stored and cannot verify.'];
+            }
         }
     } elseif ($do === 'seed') {
         set_time_limit(300);
@@ -125,14 +145,14 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
     </section>
 
     <section class="mkt-cart-checkout" aria-label="Email delivery">
-      <h2 class="mkt-cart-h2">Email delivery (Brevo) — password reset</h2>
+      <h2 class="mkt-cart-h2">Email delivery (Brevo) — reset links and verification codes</h2>
       <?php require_once __DIR__ . '/includes/password_recovery.php'; $recCfg = vayuma_recovery_config(); ?>
-      <p class="mkt-cart-pay">Status: <?= $recCfg === null ? 'NOT CONFIGURED (reset emails cannot send)' : 'configured · sender: ' . h($recCfg['sender'] !== '' ? $recCfg['sender'] : 'auto (no-reply@' . parse_url($recCfg['url'], PHP_URL_HOST) . ')') ?>. Sends a real test through the exact production path and shows Brevo's answer, so delivery problems are visible instead of silent.</p>
+      <p class="mkt-cart-pay">Status: <?= $recCfg === null ? 'NOT CONFIGURED (reset emails cannot send)' : 'configured · sender: ' . h($recCfg['sender'] !== '' ? $recCfg['sender'] : 'not explicitly set; template sender may apply') ?>. Sends a reset-link test and a separate diagnostic OTP email through the production Brevo payload paths; the OTP diagnostic is not stored and cannot verify. Provider responses are shown. Set <code>BREVO_SENDER_EMAIL</code> (or <code>BREVO_FROM_EMAIL</code>) to an address verified in Brevo; OTP sends fail closed unless a verified sender is set directly or on the configured OTP template. A provider HTTP success confirms acceptance, not inbox placement; check Brevo transactional logs, sender/domain authentication and recipient suppression/spam after testing.</p>
       <form method="post" style="margin-top:8px">
         <?= vayuma_csrf_field() ?>
         <input type="hidden" name="setup_action" value="mail_test">
         <input type="email" name="mail_to" required placeholder="Send a test to…" style="padding:10px;border:1px solid #E6EDE9;border-radius:10px;min-width:220px">
-        <button type="submit" class="mkt-card-order mkt-buyrow__cart">Send test email</button>
+        <button type="submit" class="mkt-card-order mkt-buyrow__cart">Send reset + verification tests</button>
       </form>
     </section>
     <section class="mkt-cart-checkout" aria-label="Current status">

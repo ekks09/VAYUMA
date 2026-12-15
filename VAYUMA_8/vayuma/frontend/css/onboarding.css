@@ -170,3 +170,10 @@ body:has(.onboard) .va-language-selector a.active { background: #205732; border-
 .onboard-loc-mode-btn:focus-visible{outline:2px solid #087d42;outline-offset:2px}
 .onboard-loc-map{margin-top:10px}
 .onboard-loc-map[hidden]{display:none}
+
+.claim-page { padding-bottom:calc(32px + env(safe-area-inset-bottom)); }
+.claim-card { width:min(100%,620px); }
+.claim-card .onboard-grid { grid-template-columns:minmax(0,1fr); }
+.claim-card input { min-width:0; width:100%; min-height:48px; }
+.auth-flow-links { display:flex; justify-content:center; flex-wrap:wrap; gap:10px 20px; margin-top:20px; padding-bottom:env(safe-area-inset-bottom); }
+.auth-flow-links a { min-height:44px; display:inline-flex; align-items:center; padding:8px; color:#a7f3d0; font-weight:800; text-underline-offset:4px; }

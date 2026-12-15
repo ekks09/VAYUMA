@@ -81,12 +81,13 @@ test('PWA welcome screen is the sliding-tiles welcome workflow', () => {
   assert.match(pw, /class="pw-pill"/);
 });
 
-test('web welcome is classified and links to the getting-started choice screen', () => {
+test('web welcome is classified and directly exposes account actions', () => {
   const welcome = read('welcome.php');
   assert.match(welcome, /vayuma_build_force\('web'\)/);
   assert.match(welcome, /vayuma_build_html_attr/);
-  assert.ok(welcome.includes('href="join.php"'));
-  assert.ok(welcome.includes('href="login.php"'));
+  assert.ok(welcome.includes('href="register.php"'), 'Create Account destination');
+  assert.ok(welcome.includes('href="claim_account.php"'), 'Claim Account destination');
+  assert.ok(welcome.includes('href="login.php"'), 'Login destination');
 });
 
 test('shared screens link back to the welcome screen of the current build', () => {

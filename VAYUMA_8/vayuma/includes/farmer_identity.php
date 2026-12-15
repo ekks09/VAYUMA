@@ -1,6 +1,5 @@
 <?php
-/** National IDs are stored as plain strings for new records. The encryption
- * helpers below remain only to read older rows created by the legacy flow. */
+/** National IDs are normalized for comparison and encrypted at rest. */
 function vayuma_farmer_id_normalize(string $value): string {
     // Accept IDs typed or pasted with spaces, dashes or other separators
     // (e.g. "12345678 001", "1234-5678") and keep the digits only.

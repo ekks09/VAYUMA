@@ -2,7 +2,7 @@
 session_start();
 require_once __DIR__ . '/includes/language.php';require_once __DIR__.'/config/db.php';require_once __DIR__.'/config/admin.php';
 require_once __DIR__ . '/includes/account_admin.php';require_once __DIR__.'/includes/csrf.php';
-if(!isset($_SESSION['user_id'])||($_SESSION['logged_in']??false)!==true||!(is_vayuma_admin((int)$_SESSION['user_id']) || vayuma_staff_admin_active((int)$_SESSION['user_id']))){http_response_code(403);die('VAYUMA admin access is not enabled for this account. Set VAYUMA_ADMIN_USER_IDS in your server environment for the designated administrator.');}
+if(!isset($_SESSION['user_id'])||($_SESSION['logged_in']??false)!==true||!vayuma_admin_panel_access()){http_response_code(403);die('Admin access is not enabled. Open Staff Access and unlock Admin tools, or sign in with a designated site administrator account.');}
 $profiles=$conn->query("SELECT sp.*,u.full_name,u.email FROM stakeholder_profiles sp INNER JOIN users u ON u.id=sp.user_id ORDER BY sp.verification_status='pending' DESC,sp.updated_at DESC");
 $bankNotice=(string)($_SESSION['bank_admin_notice']??'');unset($_SESSION['bank_admin_notice']);
 function h($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}

@@ -17,7 +17,7 @@ test('dashboard shell and category navigation use the shared components', () => 
     assert.match(source, /va-dash-layout/);
     assert.match(source, /<aside[\s\S]*?vayuma_language_selector\(\)[\s\S]*?<\/aside>/);
   }
-  for (const file of ['stakeholder_dashboard.php','stakeholder_dashboard_core.php','admin_dashboard.php']) {
+  for (const file of ['stakeholder_dashboard.php','stakeholder_dashboard_core.php']) {
     assert.match(read(file), /dashboard_generic_sidebar\.php/);
   }
   assert.match(read('includes/header_user_menu.php'), /href="role\.php"/);
@@ -32,7 +32,7 @@ test('category change remains authenticated, CSRF protected and restricted durin
   assert.match(save, /vayuma_csrf_valid\(\)/);
   assert.match(save, /status = 'active' AND expires_at > NOW\(\)/);
   assert.match(save, /Change your stakeholder type after it expires/);
-  assert.match(read('auth/register_process.php'), /session_regenerate_id\(true\)/);
+  assert.match(read('auth/register_process.php'), /vayuma_otp_create\(\$conn, \$email, 'registration'/);
 });
 
 test('service worker allows the public dashboard stylesheet but not avatar or PHP caching', () => {

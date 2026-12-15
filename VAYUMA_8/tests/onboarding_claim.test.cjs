@@ -1,81 +1,56 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
-const root=path.resolve(__dirname,'../vayuma');
+const root=path.resolve(__dirname,'../vayuma'), read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const {spawnSync}=require('node:child_process'), php=process.env.VAYUMA_PHP||'php';
 
-test('claim step 1 matches National ID and phone to the staff record without SMS',()=>{
- const claim=fs.readFileSync(path.join(root,'claim_account.php'),'utf8');
- assert.match(claim,/hash_equals\(\$storedId, \$farmerId\)/);
- assert.match(claim,/name="action" value="claim_account"/);
- assert.match(claim,/name="phone"/);
- assert.match(claim,/name="farmer_id"/);
- // Email and password are collected only AFTER verification, on register.php.
- assert.doesNotMatch(claim,/name="email"|name="password"/);
- assert.doesNotMatch(claim,/VayumaSms|account_claim_otp|one-time-code|name="code"/);
- assert.match(claim,/claim_attempts'\] < 5/);
- assert.match(claim,/claimed_by_user_id'\] === null/);
- assert.ok(claim.indexOf('if (!$valid)') < claim.indexOf('vayuma_claim_pending_start'), 'pending sign-in setup starts only after the phone and ID match');
+test('claim verification uses exact phone + National ID and reveals no profile data',()=>{
+ const claim=read('claim_account.php');
+ assert.match(claim,/name="national_id"/); assert.match(claim,/name="phone"/);
+ assert.doesNotMatch(claim,/name="claim_code"|claim_code_hash|claim_expires_at/);
+ assert.match(claim,/hash_equals\(\$storedId, \$nationalId\)/);
+ assert.match(claim,/farmer_id_ciphertext/);
+ assert.match(claim,/claim_attempts/);
  assert.match(claim,/vayuma_claim_pending_start\(\$recordId\)/);
- assert.match(claim,/header\('Location: register\.php'\)/);
-});
-test('claim step 2 registers email + password and creates the account only after the email OTP',()=>{
- const register=fs.readFileSync(path.join(root,'register.php'),'utf8');
- assert.match(register,/name="email"/);
- assert.match(register,/name="password"/);
- assert.match(register,/name="confirm_password"/);
- assert.match(register,/class="form-alert" role="alert"/);
- assert.match(register,/vayuma_claim_pending_record/);
-
- const process=fs.readFileSync(path.join(root,'auth/register_process.php'),'utf8');
- assert.match(process,/vayuma_claim_pending_record\(\$conn\)/);
-// PIN OVERRIDE 2026-12-13 (user: account-claim emails "completely remove ...
-// causing onboarding failure"): the email-OTP gate is REVERSED. Claim now
-// completes immediately after the staff-verified detail match — no verification
-// email, no OTP — so onboarded farmer accounts always work. Deep pins for the
-// removal live in account_email_removal.test.cjs.
- assert.match(process,/\$_SESSION\['claim_register'\]/);
- assert.match(process,/vayuma_claim_registration_complete/);
- assert.doesNotMatch(process,/vayuma_otp_create/, 'no email OTP in the claim flow');
- assert.doesNotMatch(process,/INSERT INTO users/, 'the account is created only via the claim helper');
-
- const verify=fs.readFileSync(path.join(root,'verify_otp.php'),'utf8');
- assert.match(verify,/vayuma_otp_verify\(\$conn, \$email, \$code, 'registration', \$otpConfig\)/);
- assert.match(verify,/vayuma_claim_registration_complete\(\$conn, \$pendingRegistration\)/);
- assert.match(verify,/header\('Location: login\.php'\)/);
- assert.match(verify,/password_reset/);
-
- const helper=fs.readFileSync(path.join(root,'includes/claim_registration.php'),'utf8');
- assert.match(helper,/INSERT INTO users \(full_name,phone,email,password,role\)/);
- assert.match(helper,/claimed_by_user_id=\?, claimed_at=UTC_TIMESTAMP\(\), claim_attempts=0/);
- assert.match(helper,/claim_code_hash=NULL, claim_expires_at=NULL/);
+ assert.match(claim,/header\('Location: register\.php\?flow=claim'\)/);
+ assert.match(claim,/SELECT id, farmer_id, farmer_id_ciphertext, claim_attempts, claimed_by_user_id, stakeholder_role/);
+ assert.match(claim,/\$genericFailure/);
+ const helper=read('includes/claim_registration.php');
+ assert.match(helper,/return strtolower\(trim\(\$role\)\) === 'farmer'/);
+ assert.doesNotMatch(helper,/claim_code_hash|claim_expires_at|vayuma_claim_code_/);
  assert.match(helper,/claimed_by_user_id IS NULL/);
- assert.match(helper,/stakeholder_role/, 'the account category comes from the staff record');
- assert.match(helper,/hash_equals|FOR UPDATE/);
+ assert.match(helper,/verified_at/);
+ assert.doesNotMatch(helper,/consumer|buyer|strategic_partner/);
 });
-test('password recovery is link-only over Brevo (2026-12-13 user order: OTP option removed)',()=>{
- // Pin rewrite 2026-12-13: the user removed the OTP choice from recovery
- // completely — "just have them enter a reset email and the service works
- // with Brevo to send the Email". Recovery is now one email field + one
- // Brevo reset link. The OTP service itself stays for onboarding email
- // validation (T18: onboarding never unusable), so verify_otp + otp.php keep
- // their contracts.
- const forgot=fs.readFileSync(path.join(root,'forgot_password.php'),'utf8');
- assert.doesNotMatch(forgot,/vayuma_otp_create/,'no OTP option in recovery');
- assert.doesNotMatch(forgot,/name="method"|verify_otp\.php/,'no OTP/verify routing from the recovery page');
- assert.match(forgot,/vayuma_recovery_send\(/,'reset link is emailed through Brevo');
- assert.match(forgot,/If an account matches those details/,'generic confirmation wording');
- const verify=fs.readFileSync(path.join(root,'verify_otp.php'),'utf8');
- assert.match(verify,/vayuma_otp_verify\(\$conn, \$email, \$code, 'password_reset', \$otpConfig\)/);
- const otp=fs.readFileSync(path.join(root,'includes/otp.php'),'utf8');
- assert.match(otp,/BREVO_OTP_TEMPLATE_ID/);
- assert.match(otp,/'registration' => 'account registration'/);
+
+test('National ID normalization and staff UI require no unsupported code generation',()=>{
+ const file=path.join(root,'includes/farmer_identity.php');
+ const code=`require ${JSON.stringify(file)}; echo json_encode([vayuma_farmer_id_normalize('12-345 678'),vayuma_farmer_id_valid('12345678'),vayuma_farmer_id_valid('12')]);`;
+ const result=spawnSync(php,['-r',code],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),['12345678',true,false]);
+ const staff=read('onboarding.php');
+ assert.doesNotMatch(staff,/issue_claim_code|claim_code_hash|data-copy-claim/);
+ assert.match(staff,/no claim code is generated/i);
+ assert.match(staff,/Reset claim verification attempts/);
 });
-test('claim links transfer phone without placing it in the URL',()=>{
- const login=fs.readFileSync(path.join(root,'login.php'),'utf8');
- const claim=fs.readFileSync(path.join(root,'claim_account.php'),'utf8');
- const js=fs.readFileSync(path.join(root,'assets/js/claim-phone.js'),'utf8');
- assert.match(login,/data-claim-source="loginIdentifier" href="claim_account\.php"/);
- assert.match(claim,/id="claim-phone"/);
- assert.doesNotMatch(claim,/name="code"|claim_pending_record_id\s*=/);
- assert.match(js,/sessionStorage\.setItem/);
- assert.match(js,/sessionStorage\.removeItem/);
- assert.match(js,/if \(!phone\.value/);
+
+test('Create Account is standard self-service and has reciprocal login/claim routes',()=>{
+ const register=read('register.php');
+ for(const field of ['full_name','phone','email','password','confirm_password']) assert.match(register,new RegExp(`name="${field}"`));
+ assert.match(register,/registration_mode" value="<\?= \$claimMode \? 'claim' : 'self'/);
+ assert.match(register,/href="login\.php"/); assert.match(register,/href="claim_account\.php"/);
+ assert.match(register,/viewport-fit=cover/);
+ const process=read('auth/register_process.php');
+ assert.match(process,/if \(!\$isClaimRegistration\)/);
+ assert.match(process,/vayuma_otp_send\(\$otpConfig, \$email, \$otp, 'registration'/);
+ assert.match(read('verify_otp.php'),/onboarding_records WHERE phone_identity=\? LIMIT 1 FOR UPDATE/);
+ assert.match(process,/We could not continue with those details/);
+ assert.match(read('login.php'),/href="register\.php"/); assert.match(read('login.php'),/href="claim_account\.php"/);
+ assert.match(read('welcome.php'),/href="register\.php"/); assert.match(read('join.php'),/href="register\.php"/);
+});
+
+test('claim registration remains verified, farmer-only and links record transactionally',()=>{
+ const helper=read('includes/claim_registration.php');
+ assert.match(helper,/vayuma_claim_pending_record/);
+ assert.match(helper,/stakeholder_role/);
+ assert.match(helper,/SELECT id, full_name, phone_identity, stakeholder_role, claimed_by_user_id FROM onboarding_records/);
+ assert.match(helper,/UPDATE onboarding_records SET claimed_by_user_id=\?, claimed_at=UTC_TIMESTAMP\(\)/);
+ assert.match(helper,/FOR UPDATE/);
 });

@@ -73,29 +73,12 @@ if (!in_array($flair, ['question','guide','alert','success','market','tip'], tru
 // text (or a photo with a caption) is enough. The title is derived from the
 // text so posting stays one box + one tap.
 $hasImage = !empty($_FILES['image']['tmp_name']) && is_uploaded_file($_FILES['image']['tmp_name']);
-if (mb_strlen($title) < 10) {
-    $derived = mb_substr(trim((string)preg_replace('/\s+/', ' ', $body)), 0, 120);
-    if ($derived === '' && $hasImage) { $derived = 'Photo update'; }
-    if ($derived === '') { vayuma_cm_fail('validation', 'Say something — text or a photo.', 422); }
-    if (mb_strlen($derived) > 180) { $derived = mb_substr($derived, 0, 180); }
-    $title = $derived;
-    if ($body !== '' && str_starts_with($body, $derived)) { $body = ltrim(mb_substr($body, mb_strlen($derived))); }
+if (trim($title) === '' && !$hasImage && trim($body) === '') {
+    vayuma_cm_fail('validation', 'Say something — text or a photo.', 422);
 }
-if (trim($title) === '' && !$hasImage) { vayuma_cm_fail('validation', 'Say something — text or a photo.', 422); }
-if (trim($title) === '') { $title = 'Photo update'; }
-// 2026-12-15 user fix ("it uses the post description as title and still
-// replicates the description"): the composer sends the first sentence as
-// title AND the full caption as body. When the title is a prefix of the body,
-// keep only the remainder as the body — a card never shows the same words
-// twice. Whitespace is normalized on both sides so newlines/indentation in
-// the caption cannot defeat the match.
-if ($title !== '' && $body !== '') {
-    $titleNorm = trim((string)preg_replace('/\s+/u', ' ', $title));
-    $bodyNorm = trim((string)preg_replace('/\s+/u', ' ', $body));
-    if ($titleNorm !== '' && mb_strpos($bodyNorm, $titleNorm) === 0) {
-        $body = ltrim(mb_substr($bodyNorm, mb_strlen($titleNorm)), " \t.,;:!?\u{2014}-");
-    }
-}
+if (trim($title) === '') { $title = $hasImage ? 'Photo update' : 'Farm update'; }
+// Never rewrite the farmer's description based on title text. These fields
+// have separate meanings and are persisted/rendered independently.
 $guard = vayuma_cm_link_guard($conn, $pid, $title . ' ' . $body);
 if ($guard !== null) { vayuma_cm_fail('validation', $guard, 422); }
 

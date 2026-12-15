@@ -46,7 +46,9 @@ assert.ok(ac.includes("'circles' =>"), 'probe counts circles');
 // ---------------- admin: honest unlock + honest errors ----------------
 const staff = read('staff_accounts.php');
 assert.ok(staff.includes("elseif ($result !== 'ok')"), 'successful unlock never falls into "not accepted"');
-assert.ok(staff.includes("$acActionError->getMessage()"), 'action failures surface their real message');
+const adminDash = read('admin_dashboard.php');
+assert.ok(adminDash.includes("error_log('VAYUMA admin dashboard action failed: ' . $action)"), 'dashboard logs failed admin action names');
+assert.ok(adminDash.includes('The action failed safely.'), 'dashboard gives a safe, actionable failure state');
 
 // ---------------- content: SQL-first, no AI art, real photos only ----------------
 // Pin override (2026-12-15 fresh start (user): file corpus retired): the wave
@@ -69,7 +71,8 @@ for (const a of ['ad_seed', 'ad_probe', 'ad_post_moderate', 'ad_listing_state'])
   assert.ok(dash.includes(a), 'dashboard action ' + a);
 }
 assert.ok(dash.includes('vayuma_ac_moderate_post($conn, $adminId'), 'dashboard moderates with the acting admin');
-assert.ok(dash.includes('class="va-dash-act"'), 'destination cards are real buttons');
+assert.ok(dash.includes('class="ac-button'), 'admin dashboard actions are real, styled controls');
+assert.ok(dash.includes('<a class="ac-metric'), 'metric cards are clickable links');
 
 // ---------------- marketplace integration ----------------
 const page = read('market_connect.php');

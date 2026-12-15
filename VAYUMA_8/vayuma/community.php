@@ -77,7 +77,7 @@ $feedProfile = $profile ?: ['id' => 0, 'county' => null];
 // nonce (boot.screenNonce) so page 2+ stays on the same deck.
 $bootScreen = bin2hex(random_bytes(4));
 try {
-    $firstPage = vayuma_cf_foryou($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT, 'best', $bootScreen);
+    $firstPage = vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT);
 } catch (Throwable $bootFeedError) {
     // 2026-12-13 (user: community "shows no posts"): the page must always
     // render — the client fetches the feed live and offers retry states.
@@ -110,7 +110,7 @@ $boot = [
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
-<link rel="stylesheet" href="assets/css/community.css?v=community-8">
+<link rel="stylesheet" href="assets/css/community.css?v=community-13">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
@@ -128,18 +128,27 @@ $boot = [
 
 <div class="cm-offline" id="cmOffline" hidden></div>
 
-<section class="cm-toolbar" id="cmToolbar">
+<section class="cm-toolbar" id="cmToolbar" aria-label="Feed controls">
   <button class="cm-sortbtn" id="cmMeBtn" aria-label="Me"><?= $h($boot['lang'] === 'sw' ? 'Mimi' : 'Me') ?></button>
-  <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">Best</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg></button>
+  <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">New</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg></button>
+  <button class="cm-sortbtn cm-refreshbtn" id="cmRefreshBtn" type="button" aria-label="Refresh feed" title="Refresh feed"><svg width="16" height="16" aria-hidden="true"><use href="assets/icons.svg#i-refresh-cw"></use></svg></button>
 </section>
-</div><!-- /.cm-topstack (T68: header + tabs + toolbar stick together) -->
-
+</div><!-- /.cm-topstack (header + tabs + toolbar) -->
+<div class="cm-feed-controls" aria-label="Filter posts">
+  <label class="cm-feed-search"><span class="cm-sr-only">Search posts in this feed</span><input id="cmFeedSearch" type="search" maxlength="80" placeholder="Search posts…" autocomplete="off"></label>
+  <label class="cm-feed-type"><span class="cm-sr-only">Post type</span><select id="cmFeedType"><option value="">All posts</option><option value="farmer_live">Farmers</option><option value="vc_guide">Guides</option><option value="vc_alert">Alerts</option><option value="vc_market">Market</option></select></label>
+</div>
+<div class="cm-feed-sync" id="cmFeedStatus" role="status" aria-live="polite" hidden></div>
 <main class="cm-feedwrap" id="cm-feed" aria-live="polite">
   <div id="cmFeed"></div>
   <div id="cmSentinel" aria-hidden="true"></div>
+  <button class="cm-loadmore" id="cmLoadMore" type="button" hidden>Load older posts</button>
   <div id="cmEndNote" class="cm-endnote" hidden></div>
 </main>
 
+<button class="cm-postfab" id="cmPostFab" type="button" aria-label="Post">
+  <span class="cm-postfab__icon" aria-hidden="true"></span><span class="cm-postfab__label">Post</span>
+</button>
 <div class="cm-toast" id="cmToast" role="status" hidden></div>
 
 <!-- Handle sheet (§4.8) -->
@@ -176,7 +185,7 @@ $boot = [
 <!-- Post menu (§4.7) -->
 <div class="cm-sheet" id="cmPostMenu" role="dialog" aria-modal="true" hidden>
   <div class="cm-scrim" data-close></div>
-  <div class="cm-sheet__panel"><div class="cm-drag"></div><div id="cmPostMenuRows"></div></div>
+  <div class="cm-sheet__panel"><div class="cm-drag"></div><button type="button" class="cm-iconbtn cm-sheet-close" data-close aria-label="Close menu">×</button><div id="cmPostMenuRows"></div></div>
 </div>
 
 <!-- Sort sheet (§4.3) -->
@@ -209,9 +218,12 @@ $boot = [
       </div>
     </div>
     <div class="cm-preview__bar" id="cmComposerProgress" hidden><i></i></div>
-    <!-- Caption (tweet-style, auto-expanding to 500 chars) -->
+    <!-- Keep title and description as distinct fields all the way to storage. -->
     <div class="cm-composer__hero">
-      <textarea class="cm-input cm-textarea cm-composer__tweet" id="cmComposerBody" maxlength="500" rows="3" placeholder="Share what's happening on your farm..."></textarea>
+      <label class="cm-sr-only" for="cmComposerTitle">Post title</label>
+      <input class="cm-input" id="cmComposerTitle" maxlength="120" placeholder="Add a clear title (optional)">
+      <label class="cm-sr-only" for="cmComposerBody">Post description</label>
+      <textarea class="cm-input cm-textarea cm-composer__tweet" id="cmComposerBody" maxlength="500" rows="3" placeholder="Describe what's happening on your farm..."></textarea>
       <div class="cm-counter" id="cmComposerBodyCount"></div>
     </div>
     <p class="cm-safety" id="cmComposerSafety" hidden>Always read the label. Use only products registered by PCPB. Wear protective gear.</p>
@@ -255,7 +267,7 @@ $boot = [
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<script type="module" src="assets/js/community.js?v=community-10"></script>
+<script type="module" src="assets/js/community.js?v=community-13"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

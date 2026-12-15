@@ -1,7 +1,7 @@
 <?php
 /**
  * VAYUMA — AI reliability & cost dashboard (Phase 7, Milestone 7.1).
- * Authorised administrators only (VAYUMA_ADMIN_USER_IDS allow-list).
+ * Authorized through the single Admin Control Room access gate (allow-list or Staff Access unlock).
  * Aggregate metrics ONLY — no per-member records, no prompt/response bodies
  * (ai_request_log stores metadata by design). Every metric distinguishes
  * "unavailable" (migration not applied / query failed) from a real zero.
@@ -14,9 +14,9 @@ require_once __DIR__ . '/config/admin.php';
 require_once __DIR__ . '/includes/account_admin.php';
 require_once __DIR__ . '/includes/csrf.php';
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !(is_vayuma_admin((int)$_SESSION['user_id']) || vayuma_staff_admin_active((int)$_SESSION['user_id']))) {
+if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !vayuma_admin_panel_access()) {
     http_response_code(403);
-    die('VAYUMA admin access is not enabled for this account. Set VAYUMA_ADMIN_USER_IDS in your server environment for the designated administrator.');
+    die('Admin access is not enabled. Open Staff Access and unlock Admin tools, or sign in with a designated site administrator account.');
 }
 
 function vayuma_ai_metric($conn, string $sql, array $params = [], string $types = '')

@@ -47,7 +47,7 @@ test('claim-card CTA stacks full-width in auth-premium.css and is cache-busted',
   assert.match(prem, /min-height: 52px/, 'tap target height');
   assert.ok(prem.includes('grid-template-columns: minmax(0, 0.92fr) minmax(420px, 1.08fr)'), 'hero split untouched');
   for (const f of ['vayuma/login.php', 'vayuma/register.php']) {
-    assert.ok(read(f).includes('assets/css/auth-premium.css?v=2'), f + ' cache-busted');
+    assert.match(read(f), /assets\/css\/auth-premium\.css\?v=[0-9]+/, f + ' cache-busted');
   }
 });
 
@@ -82,10 +82,19 @@ test('OTP codes generate whenever Brevo is configured (2026-12-12 onboarding ord
     assert.equal(r.status, 0, r.stderr);
     return r.stdout.trim();
   };
-  const base = { BREVO_API_KEY: 'fake-key-not-real' };
-  // Brevo key alone is enough: onboarding email validation must not go dark.
+  const base = { BREVO_API_KEY: 'fake-key-not-real', BREVO_SENDER_EMAIL: 'verified@example.test' };
+  // Inline OTP requires an explicitly verified sender. A configured Brevo
+  // template may use its own verified sender; a URL-derived no-reply is never trusted.
   const cfg = JSON.parse(run(cfgCode, base));
-  assert.ok(cfg && cfg.key === 'fake-key-not-real' && cfg.url === '', 'codes generate without a public URL');
+  assert.ok(cfg && cfg.key === 'fake-key-not-real' && cfg.url === '' && cfg.sender === 'verified@example.test', 'verified sender permits link-less codes');
+  assert.equal(JSON.parse(run(cfgCode, { BREVO_API_KEY: 'fake-key-not-real' })), null, 'no sender and no public URL fails closed');
+  assert.equal(JSON.parse(run(cfgCode, { BREVO_API_KEY: 'fake-key-not-real', VAYUMA_PUBLIC_URL: 'https://app.example.test' })), null, 'public URL does not substitute for verified sender');
+  const templateCfg = JSON.parse(run(cfgCode, { BREVO_API_KEY: 'fake-key-not-real', BREVO_OTP_TEMPLATE_ID: '42', VAYUMA_PUBLIC_URL: 'https://app.example.test' }));
+  assert.ok(templateCfg && templateCfg.template_id === '42', 'a configured OTP template may supply its own Brevo-verified sender');
+  const payloadCode = `require ${JSON.stringify(otpFile)}; $cfg=vayuma_otp_config(); echo json_encode(vayuma_otp_message_payload($cfg, 'person@example.test', '123456', 'registration'));`;
+  const templatePayload = JSON.parse(run(payloadCode, { BREVO_API_KEY: 'fake-key-not-real', BREVO_OTP_TEMPLATE_ID: '42', VAYUMA_PUBLIC_URL: 'https://app.example.test' }));
+  assert.equal(templatePayload.templateId, 42);
+  assert.equal('sender' in templatePayload, false, 'template retains its configured Brevo sender');
   assert.match(run(genCode, base), /^[0-9]{6}$/, '6-digit numeric code');
   // Emergency stop and a configured-but-invalid URL still fail closed.
   assert.equal(JSON.parse(run(cfgCode, { ...base, VAYUMA_OTP_ENABLED: '0' })), null, 'kill switch');
@@ -94,6 +103,10 @@ test('OTP codes generate whenever Brevo is configured (2026-12-12 onboarding ord
   const otp = read('vayuma/includes/otp.php');
   assert.ok(otp.includes("It expires in"), 'fallback keeps the expiry line');
   assert.ok(otp.includes("$config['template_id'] !== null && $config['url'] !== ''"), 'template only with a trusted URL');
+  assert.ok(otp.includes("if ($sender !== null) $body['sender'] = $sender;"), 'never send an empty sender object');
+  assert.ok(otp.includes("if ($sender !== null) $body['sender'] = $sender;"), 'sender is only emitted when explicitly configured');
+  assert.ok(otp.includes("$sender === ''"), 'unverified inferred sender is rejected instead of sent');
+  assert.doesNotMatch(otp, /no-reply@'\s*\.\s*\$host/, 'no-reply sender is never guessed from the public URL');
 });
 
 test('session guard loads before session_start on every OTP/recovery entry point', () => {

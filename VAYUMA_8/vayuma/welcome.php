@@ -49,7 +49,8 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
             </nav>
             <div class="ld-nav-cta">
                 <a class="ld-btn ld-btn--outline ld-btn--sm" href="login.php">Login</a>
-                <a class="ld-btn ld-btn--primary ld-btn--sm" href="claim_account.php">Claim your account</a>
+                <a class="ld-btn ld-btn--outline ld-btn--sm" href="claim_account.php">Claim Account</a>
+                <a class="ld-btn ld-btn--primary ld-btn--sm" href="register.php">Create Account</a>
                 <button class="ld-burger" type="button" aria-label="Open menu" onclick="var m=document.getElementById('ldMobile'); m.open=!m.open;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
             </div>
         </div>
@@ -63,7 +64,8 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                 <a href="#how">How it works</a>
                 <a href="#contact">Contact</a>
                 <a href="login.php">Login</a>
-                <a href="claim_account.php">Claim your account</a>
+                <a href="register.php">Create Account</a>
+                <a href="claim_account.php">Claim Account</a>
                 <button class="ld-menu-install" type="button" data-pwa-install aria-label="Install VAYUMA TRIX app">
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg>
                     <span>Install app</span>
@@ -90,7 +92,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                          <h1>Everything farming needs, in one place.</h1> -->
                     <p>Manage your farm, get daily crop and weather guidance, reach buyers, and book agricultural services on VAYUMA TRIX.</p>
                     <div class="ld-hero-ctas">
-                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="login.php">Get Started</a>
+                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="register.php">Create Account</a>
                         <a class="ld-btn ld-btn--outline ld-btn--lg" href="#solutions">Explore</a>
                         <button class="ld-btn ld-btn--install" type="button" data-pwa-install aria-label="Install VAYUMA TRIX app"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg><span>Install app</span></button>
                     </div>
@@ -300,9 +302,9 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
                         <p>Start free in minutes—set up your farm or business once, save your progress, and grow at your pace.</p>
                     </div>
                     <div class="ld-hero-ctas">
-                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="login.php">Get Started</a>
+                        <a class="ld-btn ld-btn--primary ld-btn--lg" href="register.php">Create Account</a>
                         <a class="ld-btn ld-btn--outline ld-btn--lg" href="login.php">Login</a>
-                        <a class="ld-btn ld-btn--outline ld-btn--lg" href="join.php">Claim or sign in</a>
+                        <a class="ld-btn ld-btn--outline ld-btn--lg" href="claim_account.php">Claim Account</a>
                     </div>
                 </div>
             </div>

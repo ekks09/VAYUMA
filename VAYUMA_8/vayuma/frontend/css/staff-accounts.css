@@ -10,6 +10,12 @@
 .vy-acc-admin p{margin:0 0 8px;color:var(--acc-muted)}
 .vy-acc-admin-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .vy-acc-admin-row form{margin:0}
+.vy-acc-control-room{border-color:rgba(30,140,75,.3);background:linear-gradient(135deg,#fff 0%,#f1fbf3 100%)}
+.vy-acc-control-room .vy-acc-eyebrow{display:block;margin-bottom:5px;color:#16804b;font-size:.68rem;font-weight:800;letter-spacing:.14em}
+.vy-acc-control-room .vy-acc-admin-row>div{flex:1 1 260px}
+.vy-acc-control-room .vy-acc-admin-row>div p{max-width:640px}
+.vy-acc-control-room .vy-acc-admin-row>a{min-height:48px}
+.vy-acc-control-room .vy-acc-help{margin:.75rem 0 0;color:#637468;font-size:.85rem}
 .vy-acc-dot{width:10px;height:10px;border-radius:50%;background:#9aa7a0;flex:none}
 .vy-acc-dot--on{background:#22a35a;box-shadow:0 0 0 3px rgba(34,163,90,.18)}
 .vy-acc-inline{display:flex;gap:8px;align-items:stretch}

@@ -114,6 +114,12 @@ if (!function_exists('vayuma_schema_columns')) {
                     'user_subscriptions' => ['billing_interval', 'negotiated_approved', 'grace_period_ends_at', 'next_billing_date', 'payment_provider'],
                 ],
             ],
+            '2026_12_account_creation_support.sql' => [
+                'tables' => ['auth_rate_limits', 'password_reset_tokens', 'password_reset_limits'],
+                'columns' => [
+                    'users' => ['phone_identity', 'email_identity'],
+                ],
+            ],
             'identity_and_onboarding.sql' => [
                 'tables' => ['onboarding_records', 'onboarding_phone_locks', 'onboarding_unlock_limits'],
                 'columns' => [

@@ -13,10 +13,16 @@ declare(strict_types=1);
 function vayuma_setup_files(): array
 {
     return [
-        // 2026-12-14 (user: "email for password recovery sends nothing"): the
-        // reset/OTP tables were never in this list, so fresh databases died
-        // silently at the rate-limit step. Self-heal creates them on load.
+        // Core-account adjuncts first: generated normalized identities and
+        // auth rate limits are prerequisites for self-service registration.
+        'database/migrations/2026_12_account_creation_support.sql',
+        // Minimal last-seen presence powers accurate "active in last 5 minutes"
+        // metrics on the admin control room; no session/IP data is stored.
+        'database/migrations/2026_12_user_presence.sql',
+        // Reset links/OTP tables; the second reset migration upgrades the old
+        // one-row-per-user token-table shape without deleting account data.
         'database/migrations/password_recovery.sql',
+        'database/migrations/2026_12_password_reset_tokens.sql',
         'database/migrations/2026_12_otp_codes.sql',
         'database/migrations/community/001_core.sql',
         'database/migrations/community/002_seed.sql',

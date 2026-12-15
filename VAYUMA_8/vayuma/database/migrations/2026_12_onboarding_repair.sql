@@ -98,8 +98,6 @@ CREATE TABLE IF NOT EXISTS onboarding_records (
     onboarded_by_user_id INT NOT NULL,
     farmer_id_ciphertext VARCHAR(255) NULL,
     farmer_location VARCHAR(255) NULL,
-    claim_code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
-    claim_expires_at DATETIME NULL,
     claim_attempts INT NOT NULL DEFAULT 0,
     claimed_by_user_id INT NULL,
     claimed_at DATETIME NULL,

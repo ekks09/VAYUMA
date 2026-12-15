@@ -277,8 +277,50 @@ body.community-route [data-vayuma-fab]{display:none!important}
 #boot{display:none}
 
 /* ============================ T28 premium pass ============================ */
+/* PWA polish / accessibility pass (2026-12): keep feed navigation and actions
+   reachable while scrolling, and give the long-form social feed a calm reading
+   column on tablets and desktop without changing its full-bleed mobile cards. */
+html:has(body.community-route) { scroll-padding-top: calc(var(--hdr-h) + var(--strip-h) + var(--safe-t)); }
+body.community-route { min-height: 100dvh; }
+body.community-route > .cm-header {
+  position: sticky; top: 0; z-index: var(--z-hdr); transform: none;
+  padding-top: max(var(--safe-t), env(safe-area-inset-top, 0px));
+  min-height: calc(var(--hdr-h) + var(--safe-t));
+  flex: 0 0 auto;
+}
+body.community-route .cm-header.is-hidden,
+body.community-route .cm-strip.is-hidden { transform: none; }
+body.community-route .cm-strip {
+  top: calc(var(--hdr-h) + var(--safe-t));
+  z-index: calc(var(--z-hdr) - 1);
+  border-bottom: 1px solid var(--edge);
+  backdrop-filter: blur(16px);
+}
+body.community-route .cm-postbtn { flex: 0 0 auto; min-width: 72px; min-height: 40px; }
+body.community-route .cm-toolbar { max-width: 760px; margin-inline: auto; }
+body.community-route .cm-feedwrap { width: min(100%, 760px); margin-inline: auto; }
+body.community-route .cm-card {
+  border: 1px solid color-mix(in srgb, var(--edge) 78%, transparent);
+  border-radius: 16px; margin: 8px 10px; padding: 14px 16px 8px;
+  box-shadow: 0 5px 20px rgb(0 0 0 / .08);
+}
+body.community-route .cm-newposts { z-index: var(--z-toast); }
+@media (max-width: 380px) {
+  body.community-route .cm-header { gap: 2px; padding-inline: 3px; }
+  body.community-route .cm-title { font-size: 15px; }
+  body.community-route .cm-iconbtn { width: 36px; min-width: 36px; }
+  body.community-route .cm-postbtn { min-width: 40px; padding-inline: 8px; }
+  body.community-route .cm-card { margin-inline: 6px; padding-inline: 12px; }
+}
+@media (min-width: 900px) {
+  body.community-route .cm-card { margin-block: 12px; padding: 18px 20px 10px; }
+}
+
 /* ---- Image + Tweet composer ---- */
-.cm-composer__hero{position:relative}
+.cm-composer__hero{position:relative;display:grid;gap:10px}
+#cmComposerTitle{width:100%;min-height:48px;font-size:17px;font-weight:700;padding:12px 14px;border-radius:12px;border:1px solid var(--edge);background:var(--bg-surface);color:var(--text)}
+#cmComposerTitle:focus-visible{outline:2px solid var(--accent-emerald);outline-offset:2px}
+.cm-sheet-close{display:flex;align-items:center;justify-content:center;float:right;width:40px;height:40px;font-size:24px}
 .cm-composer__tweet{
   font:400 16px/1.55 var(--font-sans);min-height:118px;padding:14px 16px 30px;
   border-radius:18px;background:var(--bg-surface);border:1px solid var(--edge);
@@ -354,6 +396,69 @@ body.community-route [data-vayuma-fab]{display:none!important}
 .cm-who__sub .cm-circle-link{font-weight:700}
 .cm-name{font:700 14px/18px var(--font-sans);color:var(--text-primary);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
 .cm-dot{color:var(--text-secondary)}
+
+/* Feed controls: persistent refresh/sort actions, compact filters and an
+   explicit older-post fallback complement the IntersectionObserver rail. */
+.cm-sr-only { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip:rect(0,0,0,0)!important; white-space:nowrap!important; border:0!important; }
+body.community-route .cm-toolbar {
+  position: sticky; top: calc(var(--hdr-h) + var(--safe-t) + var(--strip-h));
+  z-index: calc(var(--z-hdr) - 2); min-height:48px; height:auto;
+  background: color-mix(in srgb, var(--bg-base) 94%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.cm-refreshbtn { width:42px; min-width:42px; padding:0; }
+.cm-refreshbtn.is-syncing { animation: cm-spin 1s linear infinite; }
+@keyframes cm-spin { to { transform:rotate(360deg); } }
+.cm-feed-controls {
+  width:min(100% - 20px, 736px); margin:4px auto 8px; display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(118px,auto); gap:8px;
+}
+.cm-feed-search input,.cm-feed-type select {
+  width:100%; min-width:0; height:42px; border:1px solid var(--edge);
+  border-radius:var(--radius-control); background:var(--bg-surface-elevated);
+  color:var(--text-primary); padding:0 12px; font:500 13px/18px var(--font-sans);
+}
+.cm-feed-search input:focus,.cm-feed-type select:focus { outline:2px solid var(--accent-emerald); outline-offset:1px; }
+.cm-feed-sync { width:min(100% - 28px,736px); margin:0 auto 6px; color:var(--text-muted); font:500 12px/18px var(--font-sans); }
+.cm-loadmore {
+  display:flex; width:calc(100% - 28px); max-width:520px; min-height:46px;
+  align-items:center; justify-content:center; margin:14px auto 24px; padding:0 16px;
+  border:1px solid var(--accent-emerald-soft); border-radius:var(--radius-pill);
+  background:var(--bg-surface-elevated); color:var(--accent-emerald);
+  font:700 14px/20px var(--font-sans); cursor:pointer;
+}
+.cm-loadmore[hidden] { display:none; }
+.cm-loadmore:disabled { opacity:.72; cursor:wait; }
+.cm-load-error { margin-bottom:12px; }
+.cm-skeleton-stack { display:grid; gap:8px; }
+@media(max-width:380px) {
+  .cm-feed-controls { width:calc(100% - 12px); grid-template-columns:minmax(0,1fr) 112px; gap:6px; }
+  .cm-feed-search input,.cm-feed-type select { padding-inline:8px; font-size:12px; }
+}
+
+/* Floating composer stays reachable without competing with the shared PWA dock. */
+.cm-postfab {
+  position:fixed; right:max(16px, env(safe-area-inset-right), calc((100vw - 760px)/2 + 16px));
+  bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + var(--safe-b) + 12px);
+  z-index:var(--z-hdr); display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-width:56px; min-height:52px; padding:0 18px; border:1px solid color-mix(in srgb,var(--accent-emerald) 45%,transparent);
+  border-radius:var(--radius-pill); background:var(--accent-emerald); color:var(--text-on-accent);
+  box-shadow:0 8px 24px rgb(0 0 0 / .28); font:800 14px/20px var(--font-sans);
+}
+.cm-postfab__icon { display:inline-flex; align-items:center; justify-content:center; }
+.cm-postfab:active { transform:scale(.97); }
+.cm-newposts { max-width:calc(100vw - 32px); white-space:nowrap; }
+.cm-feed-sync { min-height:18px; }
+.cm-actions,.cm-vote,.cm-cmt-pill,.cm-actions .cm-right { min-width:0; }
+.cm-score,.cm-cmt-pill span { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.cm-actions .cm-right { flex:0 0 auto; }
+@media(max-width:380px) {
+  .cm-actions { gap:4px; }
+  .cm-vote button { width:44px; min-width:44px; }
+  .cm-score { min-width:22px; }
+  .cm-cmt-pill { flex:0 1 auto; padding-inline:8px; gap:4px; white-space:nowrap; }
+  .cm-actions .cm-right { gap:0; }
+}
 
 /* ==================== T68: stationary header stack + Post FAB ====================
    The user: "the header bar is not stationery on all header options so it gets

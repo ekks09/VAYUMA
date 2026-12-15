@@ -12,12 +12,9 @@ const zlib = require('node:zlib');
 const ROOT = path.resolve(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 
-// PIN OVERRIDE (2026-12-13, user-ordered composer strip-down): the circle
-// picker, category pills, flair picker, title field and the "Add a title or
-// flair" toggle are REMOVED from the UI — posting is photo + caption only and
-// the server derives the title + auto-tags the feed. The old pins asserted the
-// removed picker elements, so they are replaced with pins for the new layout.
-test('photo + caption composer: no circles/flair/title, derived title, paste & drop', () => {
+// The composer keeps optional circle/flair choices out of the posting path,
+// but title and description have distinct controls and storage semantics.
+test('photo + title + description composer, paste & drop', () => {
   const page = read('vayuma/community.php');
   const body = page.indexOf('id="cmComposerBody"');
   const photoRow = page.indexOf('id="cmComposerPhotoRow"');
@@ -26,20 +23,21 @@ test('photo + caption composer: no circles/flair/title, derived title, paste & d
   assert.ok(!page.includes('id="cmComposerCircles"'), 'circle picker removed');
   assert.ok(!page.includes('id="cmComposerTypes"'), 'flair picker removed');
   assert.ok(!page.includes('id="cmComposerMore"'), 'title/flair toggle removed');
-  assert.ok(!page.includes('id="cmComposerTitle"'), 'title field removed');
+  assert.ok(page.includes('id="cmComposerTitle"'), 'independent title field exists');
+  assert.ok(page.includes('id="cmComposerBody"'), 'independent description field exists');
   assert.ok(page.includes('id="cmComposerProgress"'), 'upload progress bar');
   assert.ok(page.includes('Take Photo') && page.includes('Gallery'), 'two clear photo tap buttons');
   assert.ok(page.includes('capture="environment"'), 'camera button captures live');
   assert.ok(page.includes('maxlength="500"'), 'caption capped at 500 chars');
-  assert.ok(page.includes("Share what's happening on your farm..."), 'spec caption placeholder');
+  assert.ok(page.includes('Describe what\'s happening on your farm...'), 'description placeholder');
 
   const js = read('vayuma/assets/js/community.js');
   assert.ok(js.includes('function derivedTitle()'), 'client auto-title');
   assert.ok(js.includes('acceptImageFile'), 'shared image acceptor');
   assert.ok(js.includes("addEventListener('paste'"), 'paste-to-attach photo');
   assert.ok(js.includes("addEventListener('drop'"), 'drag-and-drop photo');
-  assert.ok(js.includes("body.value.trim().length > 0 || compressedBlob"),
-    'validation: any text OR any photo is enough');
+  assert.ok(js.includes("title.value.trim().length > 0 || body.value.trim().length > 0 || compressedBlob"),
+    'validation: title, description OR photo is enough');
   assert.ok(js.includes('fd.append(\'title\', derivedTitle())'), 'derived title is posted');
   assert.ok(!js.includes('chosenCircle'), 'no circle requirement anywhere');
   assert.ok(js.includes('toggleInlineComments'), 'every post gets an inline comments section');
@@ -68,6 +66,8 @@ test('feed health: offline strip is factual, boot fallback + endless cursor live
 test('create_post: short text or photo accepted, EXIF corners fixed, color plate', () => {
   const api = read('vayuma/api/community/create_post.php');
   assert.ok(api.includes('Say something — text or a photo.'), 'empty input rejected');
+  assert.ok(api.includes('Never rewrite the farmer\'s description based on title text.'), 'title does not strip or mutate description');
+  assert.ok(!api.includes('$body = ltrim(mb_substr($bodyNorm'), 'title-prefix stripping removed');
   assert.ok(!api.includes('Title needs 10-180 characters.'), 'old title gate removed');
   assert.ok(!/mb_strlen\(\$derived\) < 10 && !\$hasImage/.test(api),
     'short text is still valid (tweet-sized posts)');

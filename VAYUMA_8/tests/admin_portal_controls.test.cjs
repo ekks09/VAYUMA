@@ -17,24 +17,21 @@ const assert = require('assert');
 const root = path.join(__dirname, '..', 'vayuma');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-// ---- 1. portal console ----
+// ---- 1. one central Admin Control Room inside Staff Access ----
 const staff = read('staff_accounts.php');
+const dashboard = read('admin_dashboard.php');
 assert.ok(staff.includes('id="admin-portal"'), 'portal kept');
-// Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): ac_community_import -> ac_community_seed (SQL).
-for (const a of ['ac_listing_state', 'ac_post_moderate', 'ac_community_seed', 'ac_feed_probe']) {
-  assert.ok(staff.includes("'" + a + "'"), 'handler for ' + a);
+assert.ok(staff.includes('href="admin_dashboard.php"'), 'Staff Access opens the single Admin Control Room');
+assert.ok(staff.includes('name="admin_passphrase"'), 'existing protected admin unlock retained');
+for (const action of ['ad_seed', 'ad_probe', 'ad_post_moderate', 'ad_listing_state']) {
+  assert.ok(dashboard.includes(action), 'dashboard action ' + action);
 }
-assert.ok(staff.includes('vayuma_staff_admin_active($staffId)'), 'console actions admin-gated');
-assert.ok(staff.includes("Market control"), 'market control section');
-assert.ok(staff.includes("Community control"), 'community control section');
-assert.ok(staff.includes('vayuma_ac_listing_set_status'), 'inline listing actions');
-assert.ok(staff.includes('vayuma_ac_feed_probe'), 'feed health probe');
-assert.ok(staff.includes('vayuma_ac_seed_starter'), 'one-tap SQL seeding');
-assert.ok(staff.includes('vayuma_ac_moderate_post'), 'moderation queue wired');
-assert.ok(staff.includes('name="admin_passphrase"'), 'unlock kept');
-// every deep link from T47 survives
-for (const page of ['admin_dashboard.php', 'admin_verification.php', 'admin.php', 'admin_subscriptions.php', 'admin_marketplace.php', 'admin_categories.php', 'admin_ai_dashboard.php', 'admin_agro_knowledge.php', 'admin_agro_rules.php', 'admin_setup.php']) {
-  assert.ok(staff.includes('href="' + page + '"'), 'portal reaches ' + page);
+for (const text of ['Marketplace', 'Community', 'Onboarding staff active', 'Online users', 'Platform controls']) {
+  assert.ok(dashboard.includes(text), 'dashboard includes ' + text);
+}
+// Every admin module is reachable from the central Control Room.
+for (const page of ['admin_dashboard.php', 'admin_verification.php', 'admin.php', 'admin_subscriptions.php', 'admin_marketplace.php', 'admin_categories.php', 'admin_ai_dashboard.php', 'admin_agro_knowledge.php', 'admin_agro_rules.php', 'admin_setup.php', 'onboarding.php', 'staff_accounts.php']) {
+  assert.ok(dashboard.includes("'href' => '" + page + "'") || dashboard.includes('href="' + page + '"'), 'dashboard reaches ' + page);
 }
 
 // ---- 2. helper lib ----

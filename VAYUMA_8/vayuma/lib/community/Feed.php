@@ -109,8 +109,8 @@ function vayuma_cf_cursor_decode(?string $raw): array
         return ['v' => 1, 'c' => [], 'fa' => 0, 'n' => 0];
     }
     $j = json_decode(base64_decode(strtr((string)$raw, '-_', '+/'), true) ?: '', true);
-    return is_array($j) ? ['v' => 1, 'c' => $j['c'] ?? [], 'fa' => (int)($j['fa'] ?? 0), 'n' => (int)($j['n'] ?? 0)]
-        : ['v' => 1, 'c' => [], 'fa' => 0, 'n' => 0];
+    return is_array($j) ? ['v' => 1, 'c' => $j['c'] ?? [], 'fa' => (int)($j['fa'] ?? 0), 'score' => (int)($j['score'] ?? 0), 'n' => (int)($j['n'] ?? 0)]
+        : ['v' => 1, 'c' => [], 'fa' => 0, 'score' => 0, 'n' => 0];
 }
 
 /**
@@ -334,6 +334,120 @@ function vayuma_cf_fallback_posts(mysqli $conn, int $pid, int $limit, ?string $c
         $posts[] = vayuma_cm_post_object($r, $names, $accents);
     }
     return $posts;
+}
+
+/**
+ * Exhaustive, cursor-paged social feed. The discovery/shuffle feed is useful
+ * for browsing, but its bounded bucket walk is not a complete archive: older
+ * farmer_live posts and rows outside a viewer's current shuffle deck could be
+ * stranded. New uses a post-id keyset; filtered Top/Best and Following views
+ * retain predicates with score/id or id keysets. No OFFSET or fixed first-page
+ * fallback: 50k+ rows remain reachable.
+ */
+function vayuma_cf_archive_where(mysqli $conn, int $pid, ?string $circle = null, string $postType = '', string $query = '', bool $followingOnly = false): string
+{
+    $where = "WHERE (p.status = 'published' OR (p.status = 'pending_review' AND p.author_id = {$pid}))";
+    if ($circle !== null && trim($circle) !== '') {
+        $where .= ' AND ' . vayuma_cf_circle_pred($conn, $circle);
+    }
+    if ($followingOnly) {
+        $where .= $pid > 0
+            ? " AND EXISTS (SELECT 1 FROM community_follows cf WHERE cf.follower_id = {$pid} AND cf.following_id = p.author_id)"
+            : ' AND 1=0';
+    }
+    $allowedTypes = ['farmer_live', 'vc_guide', 'vc_alert', 'vc_market'];
+    if (in_array($postType, $allowedTypes, true)) {
+        $where .= " AND p.post_type = '" . $conn->real_escape_string($postType) . "'";
+    }
+    $query = trim(mb_substr($query, 0, 80));
+    if ($query !== '') {
+        $needle = $conn->real_escape_string(mb_strtolower($query));
+        $where .= " AND LOCATE('{$needle}', LOWER(CONCAT_WS(' ', p.search_text, p.title, p.body))) > 0";
+    }
+    if ($pid > 0 && vayuma_cm_table_exists($conn, 'community_hidden_posts')) {
+        $where .= " AND (p.author_id = {$pid} OR NOT EXISTS (SELECT 1 FROM community_hidden_posts h WHERE h.profile_id = {$pid} AND h.post_id = p.id))";
+    }
+    if ($pid > 0 && vayuma_cm_table_exists($conn, 'community_blocks')) {
+        $where .= " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$pid})";
+    }
+    return $where;
+}
+
+function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, ?string $circle = null, string $postType = '', string $query = '', string $sort = 'new', string $range = 'all', bool $followingOnly = false): array
+{
+    $pid = max(0, (int)($profile['id'] ?? 0));
+    $cursor = vayuma_cf_cursor_decode($cursorRaw);
+    $before = max(0, (int)($cursor['fa'] ?? 0));
+    $scoreBefore = (int)($cursor['score'] ?? 0);
+    $sort = in_array($sort, ['top', 'best'], true) ? $sort : 'new';
+    $where = vayuma_cf_archive_where($conn, $pid, $circle, $postType, $query, $followingOnly);
+    if ($sort === 'top' || $sort === 'best') {
+        if ($range === 'day') $where .= ' AND p.created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY)';
+        elseif ($range === 'week') $where .= ' AND p.created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY)';
+        elseif ($range === 'month') $where .= ' AND p.created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 DAY)';
+        if ($before > 0) {
+            $where .= ' AND (p.score < ' . $scoreBefore . ' OR (p.score = ' . $scoreBefore . ' AND p.id < ' . $before . '))';
+        }
+        $order = 'p.score DESC, p.id DESC';
+    } else {
+        if ($before > 0) $where .= ' AND p.id < ' . $before;
+        $order = 'p.id DESC';
+    }
+    $take = max(1, min(50, (int)$limit));
+    $res = $conn->query("SELECT 'P' AS src, " . vayuma_cf_hydrate_cols($conn, $pid) . " {$where} ORDER BY {$order} LIMIT " . ($take + 1));
+    if (!$res) {
+        throw new RuntimeException('Community archive query failed: ' . $conn->error);
+    }
+    $rows = [];
+    while ($row = $res->fetch_assoc()) {
+        $rows[] = $row;
+    }
+    $hasMore = count($rows) > $take;
+    $rows = array_slice($rows, 0, $take);
+    [$names, $accents] = vayuma_cm_circle_maps($conn);
+    $posts = array_map(static function ($row) use ($names, $accents) {
+        return vayuma_cm_post_object($row, $names, $accents);
+    }, $rows);
+    $next = null;
+    if ($hasMore && $rows) {
+        $lastRow = end($rows);
+        $next = vayuma_cf_cursor_encode([
+            'v' => 2,
+            'fa' => (int)($lastRow['id'] ?? 0),
+            'score' => $sort === 'top' || $sort === 'best' ? (int)($lastRow['score'] ?? 0) : 0,
+            'n' => (int)($cursor['n'] ?? 0) + 1,
+            's' => 'recent',
+        ]);
+    }
+    return ['posts' => $posts, 'next_cursor' => $next, 'tab' => 'foryou'];
+}
+
+/** Lightweight X-style since_id check; does not repaint or mutate a scroll feed. */
+function vayuma_cf_newer(mysqli $conn, array $profile, int $sinceId, int $limit, ?string $circle = null, string $postType = '', string $query = '', bool $followingOnly = false): array
+{
+    $pid = max(0, (int)($profile['id'] ?? 0));
+    $sinceId = max(0, $sinceId);
+    $where = vayuma_cf_archive_where($conn, $pid, $circle, $postType, $query, $followingOnly) . ' AND p.id > ' . $sinceId;
+    $countRes = $conn->query('SELECT COUNT(*) AS n FROM community_posts p JOIN community_profiles a ON a.id = p.author_id ' . $where);
+    if (!$countRes) {
+        throw new RuntimeException('Community newer-post count failed: ' . $conn->error);
+    }
+    $countRow = $countRes->fetch_assoc() ?: ['n' => 0];
+    $newCount = (int)($countRow['n'] ?? 0);
+    $take = max(1, min(50, (int)$limit));
+    $res = $conn->query("SELECT 'P' AS src, " . vayuma_cf_hydrate_cols($conn, $pid) . " {$where} ORDER BY p.id DESC LIMIT {$take}");
+    if (!$res) {
+        throw new RuntimeException('Community newer-post query failed: ' . $conn->error);
+    }
+    $rows = [];
+    while ($row = $res->fetch_assoc()) {
+        $rows[] = $row;
+    }
+    [$names, $accents] = vayuma_cm_circle_maps($conn);
+    $posts = array_map(static function ($row) use ($names, $accents) {
+        return vayuma_cm_post_object($row, $names, $accents);
+    }, $rows);
+    return ['posts' => $posts, 'new_count' => $newCount, 'head_id' => $posts ? (int)$posts[0]['id'] : $sinceId];
 }
 
 function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, string $sort = 'best', string $screen = ''): array

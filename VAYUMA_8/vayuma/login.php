@@ -179,9 +179,10 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 
                 <div class="login-create-account">
                     <div class="login-create-account__copy">
-                        <strong><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Huna akaunti bado?' : 'No account yet?', ENT_QUOTES, 'UTF-8') ?></strong>
-                        <span><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Akaunti hufunguliwa kupitia usajili wa wafanyakazi wa VAYUMA. Dai yako kwa nambari ya kitambulisho na simu yako.' : 'Accounts are created through VAYUMA staff onboarding. Claim yours with your National ID and phone number.', ENT_QUOTES, 'UTF-8') ?></span>
+                        <strong><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Mpya kwa VAYUMA?' : 'New to VAYUMA?', ENT_QUOTES, 'UTF-8') ?></strong>
+                        <span><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Fungua akaunti mpya au dai wasifu uliosajiliwa na wafanyakazi kwa msimbo wa mara moja.' : 'Create a new account, or claim a staff-onboarded profile with your phone number and National ID.', ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
+                    <a class="login-create-account__link" href="register.php"><?= htmlspecialchars(vayuma_lang_is_sw() ? 'Fungua Akaunti' : 'Create Account', ENT_QUOTES, 'UTF-8') ?></a>
                     <a class="login-create-account__link" data-claim-source="loginIdentifier" href="claim_account.php">
                         <?= htmlspecialchars(vayuma_lang_is_sw() ? 'Dai akaunti yako' : 'Claim your account', ENT_QUOTES, 'UTF-8') ?>
                         <svg class="vy-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>

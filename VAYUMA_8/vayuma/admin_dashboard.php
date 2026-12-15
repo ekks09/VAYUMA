@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/auth_session_guard.php';
 session_start();
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/admin.php';
@@ -6,200 +7,191 @@ require_once __DIR__ . '/includes/account_admin.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/admin_console.php';
-if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !(is_vayuma_admin((int)$_SESSION['user_id']) || vayuma_staff_admin_active((int)$_SESSION['user_id']))) {
-    http_response_code(403); exit('Administrator access is not enabled for this account. Configure config/admin.local.php first.');
+if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !vayuma_admin_panel_access()) {
+    http_response_code(403);
+    exit('Administrator access is not enabled for this account. Open Admin from Staff Access after unlocking admin tools.');
 }
-function ad_h($v){ return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
-$counts = ['pending'=>0,'verified'=>0,'rejected'=>0,'government'=>0];
-$res = $conn->query("SELECT verification_status, COUNT(*) AS total FROM stakeholder_profiles GROUP BY verification_status");
-if ($res) while ($r=$res->fetch_assoc()) { $key=$r['verification_status']; if(isset($counts[$key])) $counts[$key]=(int)$r['total']; }
-$res = $conn->query("SELECT COUNT(*) AS total FROM stakeholder_profiles WHERE role='government_officer' AND verification_status='pending'");
-if($res) $counts['government']=(int)$res->fetch_assoc()['total'];
-/* Operations queues: real counts from the Step 4 knowledge base and Step 3
-   negotiated approvals, so staff see outstanding review work at a glance. */
-$queueKnowledge = 0;
-$res = $conn->query("SELECT COUNT(*) AS total FROM agro_knowledge_records WHERE verification_status='pending_review' AND is_active=1");
-if ($res) $queueKnowledge = (int)$res->fetch_assoc()['total'];
-$queueNegotiated = 0;
-$res = $conn->query("SELECT COUNT(*) AS total FROM user_subscriptions s INNER JOIN subscription_plans p ON p.id=s.plan_id WHERE p.plan_type='negotiated' AND s.negotiated_approved=0 AND s.status='negotiated_plan'");
-if ($res) $queueNegotiated = (int)$res->fetch_assoc()['total'];
-
+$adminId = (int)$_SESSION['user_id'];
+$h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$scalar = static function (string $sql) use ($conn): ?int {
+    try {
+        $res = $conn->query($sql);
+        if (!$res) return null;
+        $row = $res->fetch_row();
+        $res->free();
+        return isset($row[0]) ? (int)$row[0] : null;
+    } catch (Throwable $ignored) { return null; }
+};
 $adminName = 'Administrator';
-$stmt=$conn->prepare('SELECT full_name FROM users WHERE id=? LIMIT 1');
-$adminId=(int)$_SESSION['user_id']; $stmt->bind_param('i',$adminId); $stmt->execute(); $adminName=$stmt->get_result()->fetch_assoc()['full_name'] ?? $adminName; $stmt->close();
+try {
+    $stmt = $conn->prepare('SELECT full_name FROM users WHERE id=? LIMIT 1');
+    if ($stmt) { $stmt->bind_param('i', $adminId); $stmt->execute(); $adminName = (string)($stmt->get_result()->fetch_assoc()['full_name'] ?? $adminName); $stmt->close(); }
+} catch (Throwable $ignored) {}
 
-/* One-tap admin actions (2026-12-15 rebuild): every button on this page runs a
-   real privileged operation server-side — CSRF-checked, audited, idempotent. */
-$adFlash = '';
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+// One admin entry point: actions stay here, deep tools are grouped below.
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    $message = 'That action could not be completed. Refresh and try again.';
+    $tone = 'error';
     if (!vayuma_csrf_valid()) {
-        $adFlash = 'That action failed: the security token was invalid. Try again.';
+        $message = 'Your security token expired. Refresh the page and retry.';
     } else {
-        $adAction = (string)($_POST['ad_action'] ?? '');
-        if ($adAction === 'ad_seed') {
-            $r = vayuma_ac_seed_starter($conn);
-            $adFlash = 'Community flooded: ' . $r['have'] . ' real farming posts in the database.' . ($r['errors'] ? ' — ' . ad_h(implode('; ', array_slice($r['errors'], 0, 2))) : '');
-        } elseif ($adAction === 'ad_probe') {
-            $_SESSION['ad_probe'] = vayuma_ac_feed_probe($conn);
-            $adFlash = 'Feed check complete — see the Feed health card below.';
-        } elseif ($adAction === 'ad_post_moderate') {
-            $r = vayuma_ac_moderate_post($conn, $adminId, (int)($_POST['post_id'] ?? 0), (string)($_POST['mod_action'] ?? ''));
-            $adFlash = ad_h($r['message'] ?? 'Done.');
-        } elseif ($adAction === 'ad_listing_state') {
-            $r = vayuma_ac_listing_set_status($conn, $adminId, (int)($_POST['listing_id'] ?? 0), (string)($_POST['listing_status'] ?? 'removed'));
-            $adFlash = ad_h($r['message'] ?? ($r['ok'] ?? false) ? 'Listing updated.' : 'That action failed.');
+        $action = is_string($_POST['ad_action'] ?? null) ? $_POST['ad_action'] : '';
+        try {
+            if ($action === 'ad_seed') {
+                $r = vayuma_ac_seed_starter($conn);
+                $message = 'Community seed complete: ' . (int)($r['have'] ?? 0) . ' posts available.';
+                if (!empty($r['errors'])) $message .= ' ' . implode('; ', array_slice($r['errors'], 0, 2));
+                $tone = empty($r['errors']) ? 'success' : 'warning';
+            } elseif ($action === 'ad_probe') {
+                $_SESSION['admin_dashboard_probe'] = vayuma_ac_feed_probe($conn);
+                $message = 'Community health check complete. Review the result below.';
+                $tone = 'success';
+            } elseif ($action === 'ad_post_moderate') {
+                $r = vayuma_ac_moderate_post($conn, $adminId, (int)($_POST['post_id'] ?? 0), (string)($_POST['mod_action'] ?? ''));
+                $message = (string)($r['message'] ?? 'Community post action completed.');
+                $tone = !empty($r['ok']) ? 'success' : 'error';
+            } elseif ($action === 'ad_listing_state') {
+                $r = vayuma_ac_listing_set_status($conn, $adminId, (int)($_POST['listing_id'] ?? 0), (string)($_POST['listing_status'] ?? 'removed'));
+                $message = (string)($r['message'] ?? 'Marketplace action completed.');
+                $tone = !empty($r['ok']) ? 'success' : 'error';
+            } else {
+                $message = 'That admin action is not available.';
+            }
+        } catch (Throwable $e) {
+            error_log('VAYUMA admin dashboard action failed: ' . $action);
+            $message = 'The action failed safely. Check setup status and try again.';
         }
     }
+    $_SESSION['admin_dashboard_flash'] = ['message' => $message, 'tone' => $tone];
+    header('Location: admin_dashboard.php', true, 303);
+    exit;
 }
-/* Live operational stats — every number below is read from the live database. */
-$adStats = ['users' => 0, 'listings' => 0, 'orders' => 0, 'posts' => 0, 'postsPending' => 0, 'postsCircles' => 0];
-if ($r = $conn->query("SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM produce_listings WHERE status='available') AS listings, (SELECT COUNT(*) FROM market_orders) AS orders, (SELECT COUNT(*) FROM community_posts WHERE status='published') AS posts, (SELECT COUNT(*) FROM community_posts WHERE status='pending_review') AS postsPending, (SELECT COUNT(*) FROM community_circles) AS circles")) {
-    $row = $r->fetch_assoc();
-    $adStats['users'] = (int)($row['users'] ?? 0); $adStats['listings'] = (int)($row['listings'] ?? 0);
-    $adStats['orders'] = (int)($row['orders'] ?? 0); $adStats['posts'] = (int)($row['posts'] ?? 0);
-    $adStats['postsPending'] = (int)($row['postsPending'] ?? 0); $adStats['postsCircles'] = (int)($row['circles'] ?? 0);
-    $r->free();
-}
-$adPending = vayuma_ac_pending_posts($conn, 6);
-$adListings = vayuma_ac_listings($conn, 6);
-$adProbe = $_SESSION['ad_probe'] ?? null;
-?><!doctype html><html lang="<?= vayuma_html_lang() ?>" data-va-boot="staff"><head><?php require __DIR__ . '/includes/pwa.php'; ?><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title>VAYUMA TRIX Administrator Dashboard</title><link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
-<link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
-<link rel="stylesheet" href="frontend/css/layout.css">
-<link rel="stylesheet" href="frontend/css/pages.css">
-<style>
-.va-dash-sidebar { width: 260px; background: var(--va-surface); border-right: 1px solid var(--va-border); position: fixed; left: 0; top: 0; bottom: 0; padding: var(--va-space-5); overflow-y: auto; z-index: 100; }
-.va-dash-sidebar--logo { padding: 0 var(--va-space-4) var(--va-space-6); }
-.va-dash-sidebar--logo h1 { color: var(--va-primary); font-size: var(--va-font-size-xl); font-weight: var(--va-font-weight-bold); letter-spacing: 0.05em; margin: 0; }
-.va-dash-sidebar--logo p { color: var(--va-text-muted); font-size: var(--va-font-size-xs); letter-spacing: 0.05em; margin-top: var(--va-space-1); }
-.va-dash-sidebar--section { font-size: var(--va-font-size-xs); font-weight: var(--va-font-weight-bold); text-transform: uppercase; letter-spacing: 0.1em; color: var(--va-text-muted); margin: var(--va-space-6) var(--va-space-4) var(--va-space-2); }
-.va-dash-sidebar--nav-item { display: flex; align-items: center; gap: var(--va-space-3); padding: var(--va-space-3) var(--va-space-4); margin: var(--va-space-1) 0; border-radius: var(--va-radius-md); text-decoration: none; color: var(--va-text-secondary); font-size: var(--va-font-size-sm); transition: all var(--va-transition); }
-.va-dash-sidebar--nav-item:hover, .va-dash-sidebar--nav-item--active { background: var(--va-primary-light); color: var(--va-primary); }
-.va-dash-sidebar--nav-item--active { font-weight: var(--va-font-weight-semibold); }
-.va-dash-sidebar--icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: var(--va-font-size-sm); flex-shrink: 0; }
-.va-dash-main { margin-left: 260px; padding: var(--va-space-6); }
-.va-dash-topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--va-space-6); }
-.va-dash-search { width: 340px; background: var(--va-surface); border: 1px solid var(--va-border); border-radius: var(--va-radius-md); padding: var(--va-space-3) var(--va-space-4); color: var(--va-text-muted); font-size: var(--va-font-size-sm); }
-.va-dash-profile { display: flex; align-items: center; gap: var(--va-space-3); }
-.va-dash-profile-info { text-align: right; }
-.va-dash-profile-info strong { display: block; font-size: var(--va-font-size-sm); color: var(--va-text-primary); }
-.va-dash-profile-info small { color: var(--va-text-muted); font-size: var(--va-font-size-xs); }
-.va-dash-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--va-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: var(--va-font-weight-bold); font-size: var(--va-font-size-sm); }
-.va-dash-role-label { color: var(--va-primary); font-size: var(--va-font-size-xs); font-weight: var(--va-font-weight-bold); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: var(--va-space-2); }
-.va-dash-page-title { font-size: var(--va-font-size-3xl); margin-bottom: var(--va-space-2); color: var(--va-text-primary); }
-.va-dash-subtitle { color: var(--va-text-secondary); font-size: var(--va-font-size-base); line-height: var(--va-line-height-relaxed); margin-bottom: var(--va-space-6); }
-.va-dash-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--va-space-4); margin-bottom: var(--va-space-6); }
-.va-dash-stat { background: var(--va-surface); border: 1px solid var(--va-border); border-radius: var(--va-radius-lg); padding: var(--va-space-5); }
-.va-dash-stat-icon { font-size: var(--va-font-size-xl); margin-bottom: var(--va-space-3); }
-.va-dash-stat h3 { color: var(--va-text-muted); font-size: var(--va-font-size-xs); margin-bottom: var(--va-space-2); font-weight: var(--va-font-weight-semibold); text-transform: uppercase; letter-spacing: 0.05em; }
-.va-dash-number { color: var(--va-primary); font-size: var(--va-font-size-2xl); font-weight: var(--va-font-weight-bold); }
-.va-dash-description { color: var(--va-text-muted); font-size: var(--va-font-size-xs); margin-top: var(--va-space-1); }
-.va-dash-content-grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--va-space-6); }
-.va-dash-panel { background: var(--va-surface); border: 1px solid var(--va-border); border-radius: var(--va-radius-lg); padding: var(--va-space-5); }
-.va-dash-panel h2 { font-size: var(--va-font-size-lg); margin-bottom: var(--va-space-4); color: var(--va-text-primary); }
-.va-dash-feature { display: flex; align-items: center; gap: var(--va-space-3); padding: var(--va-space-3) 0; border-bottom: 1px solid var(--va-border-light); }
-.va-dash-feature:last-child { border-bottom: none; }
-.va-dash-feature-icon { width: 40px; height: 40px; border-radius: var(--va-radius-md); background: var(--va-primary-light); color: var(--va-primary); display: flex; align-items: center; justify-content: center; font-size: var(--va-font-size-sm); }
-.va-dash-feature strong { display: block; margin-bottom: var(--va-space-1); color: var(--va-text-primary); font-size: var(--va-font-size-sm); }
-.va-dash-feature span { color: var(--va-text-secondary); font-size: var(--va-font-size-xs); line-height: var(--va-line-height-relaxed); }
-.va-dash-info { margin-top: var(--va-space-5); padding: var(--va-space-4); background: var(--va-primary-light); border-radius: var(--va-radius-md); }
-.va-dash-info h3 { color: var(--va-primary); margin-bottom: var(--va-space-2); font-size: var(--va-font-size-sm); }
-.va-dash-info p { color: var(--va-text-secondary); font-size: var(--va-font-size-xs); line-height: var(--va-line-height-relaxed); }
-.va-dash-action { display: flex; align-items: center; gap: var(--va-space-3); padding: var(--va-space-3); margin-bottom: var(--va-space-2); border: 1px solid var(--va-border); border-radius: var(--va-radius-md); text-decoration: none; color: var(--va-text-secondary); font-size: var(--va-font-size-sm); transition: all var(--va-transition); }
-.va-dash-action:hover { background: var(--va-primary-light); color: var(--va-primary); border-color: var(--va-primary); }
-@media (max-width: 800px) { .va-dash-sidebar { width: 220px; } .va-dash-main { margin-left: 220px; } }
-@media (max-width: 650px) { .va-dash-sidebar { position: fixed; left: -260px; transition: left 0.3s; box-shadow: var(--va-shadow-lg); z-index: 200; } .va-dash-sidebar--open { left: 0; } .va-dash-main { margin-left: 0; width: 100%; padding: var(--va-space-4); } .va-dash-stats { grid-template-columns: 1fr; } }
-.va-dash-act { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:8px 14px; border:1px solid var(--va-primary); border-radius:10px; background: var(--va-primary); color:#fff; font-size:13px; font-weight:600; cursor:pointer; text-decoration:none; transition: transform .12s ease, filter .12s ease; }
-.va-dash-act:hover { filter: brightness(1.08); }
-.va-dash-act:active { transform: translateY(1px); }
-.va-dash-act--ghost { background: transparent; color: var(--va-primary); }
-.va-dash-act--danger { background: #b42318; border-color: #b42318; }
-</style><link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6"></head><body class="va-admin-surface"><div class="va-dash-layout"><?php
-$dashboardLinks = ['Admin dashboard' => 'admin_dashboard.php', 'Verification centre' => 'admin_verification.php', 'Subscription and pricing' => 'admin_subscriptions.php', 'Knowledge base' => 'admin_agro_knowledge.php', 'Scheduling rules' => 'admin_agro_rules.php', 'Legacy admin centre' => 'admin.php', 'Main website dashboard' => 'dashboard.php'];
-require __DIR__ . '/includes/dashboard_generic_sidebar.php'; ?><main class="wrap va-generic-main">
-  <header class="top vy-user-menu__stakeholder-header">
-    <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-    <div class="brand">VAYUMA <small style="display:block;font-size:9px;color:#7a8a80;letter-spacing:1px">ADMINISTRATION</small></div>
-    <?php require __DIR__ . "/includes/header_user_menu.php"; ?>
-  </header>
-  <section class="hero">
-    <h1>Administrator Dashboard</h1>
-    <p>Welcome, <?=ad_h($adminName)?>. Every control on this page runs a real privileged action — one tap, recorded in the audit log.</p>
-  </section>
-  <?php if ($adFlash !== ''): ?><p class="va-dash-info" role="status" aria-live="polite"><strong>Action result</strong> — <?= $adFlash ?></p><?php endif; ?>
-  <section class="va-dash-stats" aria-label="Live platform numbers">
-    <div class="va-dash-stat"><h3>Registered users</h3><div class="va-dash-number"><?= number_format($adStats['users']) ?></div><p class="va-dash-description">accounts in TiDB</p></div>
-    <div class="va-dash-stat"><h3>Live listings</h3><div class="va-dash-number"><?= number_format($adStats['listings']) ?></div><p class="va-dash-description">produce available now</p></div>
-    <div class="va-dash-stat"><h3>Community posts</h3><div class="va-dash-number"><?= number_format($adStats['posts']) ?></div><p class="va-dash-description"><?= $adStats['postsCircles'] ?> circles · <?= $adStats['postsPending'] ?> pending review</p></div>
-    <div class="va-dash-stat"><h3>Market orders</h3><div class="va-dash-number"><?= number_format($adStats['orders']) ?></div><p class="va-dash-description">on the sale queue</p></div>
-    <div class="va-dash-stat"><h3>Verifications pending</h3><div class="va-dash-number"><?= number_format($counts['pending']) ?></div><p class="va-dash-description"><?= $counts['government'] ?> government officers</p></div>
-    <div class="va-dash-stat"><h3>Knowledge reviews</h3><div class="va-dash-number"><?= number_format($queueKnowledge) ?></div><p class="va-dash-description">agro records awaiting review</p></div>
-  </section>
-  <section class="grid">
-    <article class="card">
-      <h2><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Community control — real moderation</h2>
-      <p>Content ships as TiDB SQL. Seed the starter field notes, run the feed diagnostic, and decide on pending posts here in one tap.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
-        <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_seed"><button type="submit" class="va-dash-act">Seed starter content (SQL)</button></form>
-        <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_probe"><button type="submit" class="va-dash-act">Check the feed</button></form>
-        <a class="va-dash-act va-dash-act--ghost" href="staff_accounts.php#acc-admin-title">Staff accounts admin section</a>
-      </div>
-      <?php if (is_array($adProbe) && isset($adProbe['facts'])): ?>
-        <p style="font-size:12px;opacity:.85"><strong>Feed health:</strong> <?php foreach (array_slice($adProbe['facts'], 0, 4) as $fact => $ok): ?><?= ad_h((string)$fact) ?> <?= $ok ? '✓' : '✗' ?> · <?php endforeach; ?></p>
-      <?php endif; ?>
-      <h3 style="margin-top:12px;font-size:13px">Pending posts (<?= count($adPending) ?> shown)</h3>
-      <?php if (!$adPending): ?><p style="font-size:12px;opacity:.8">Nothing is waiting for review.</p><?php endif; ?>
-      <?php foreach ($adPending as $pp): ?>
-        <div class="va-dash-feature"><div class="va-dash-feature-icon" aria-hidden="true">P</div><div style="flex:1;min-width:0"><strong><?= ad_h($pp['title'] ?? 'Untitled') ?></strong><span><?= ad_h($pp['circle_slug'] ?? '') ?> · <?= ad_h($pp['status'] ?? '') ?></span></div>
-          <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)($pp['id'] ?? 0) ?>"><input type="hidden" name="mod_action" value="publish"><button type="submit" class="va-dash-act">Publish</button></form>
-          <form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)($pp['id'] ?? 0) ?>"><input type="hidden" name="mod_action" value="reject"><button type="submit" class="va-dash-act va-dash-act--danger">Reject</button></form>
-        </div>
-      <?php endforeach; ?>
-    </article>
-    <article class="card">
-      <h2><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Marketplace control — listing state</h2>
-      <p>Restore or remove listings directly from this dashboard. Every change is audited with your name.</p>
-      <?php foreach ($adListings as $li): ?>
-        <div class="va-dash-feature"><div class="va-dash-feature-icon" aria-hidden="true">M</div><div style="flex:1;min-width:0"><strong><?= ad_h($li['produce_name'] ?? 'Listing #' . (int)($li['id'] ?? 0)) ?></strong><span><?= ad_h($li['status'] ?? '') ?> · <?= ad_h($li['location'] ?? '') ?></span></div>
-          <?php if (($li['status'] ?? '') !== 'available'): ?><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_listing_state"><input type="hidden" name="listing_id" value="<?= (int)($li['id'] ?? 0) ?>"><input type="hidden" name="listing_status" value="available"><button type="submit" class="va-dash-act">Restore</button></form><?php endif; ?>
-          <?php if (($li['status'] ?? '') !== 'removed'): ?><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_listing_state"><input type="hidden" name="listing_id" value="<?= (int)($li['id'] ?? 0) ?>"><input type="hidden" name="listing_status" value="removed"><button type="submit" class="va-dash-act va-dash-act--danger">Remove</button></form><?php endif; ?>
-        </div>
-      <?php endforeach; ?>
-      <?php if (!$adListings): ?><p style="font-size:12px;opacity:.8">No listings yet.</p><?php endif; ?>
-      <p style="margin-top:10px"><a class="va-dash-act va-dash-act--ghost" href="admin_marketplace.php">Open full marketplace review</a></p>
-    </article>
-  </section>
-  <section class="grid" style="margin-top:18px">
-    <article class="card"><h2>Government Officer Verification</h2><p>Review government officer organisations, registration details and contact information. Approve only after checking the submitted credentials.</p><a class="va-dash-act" href="admin_verification.php?role=government_officer&status=pending">Review government officers</a></article>
-    <article class="card"><h2>All Stakeholder Verification</h2><p>Verification for extension, veterinary, finance, transport and partner organisations.</p><a class="va-dash-act" href="admin_verification.php">Open verification centre</a></article>
-    <article class="card"><h2>Bank Transfer Reviews</h2><p>Review submitted bank transfer proof and payment status.</p><a class="va-dash-act" href="admin.php">Open payment and legacy admin centre</a></article>
-    <article class="card"><h2>Knowledge Reviews Pending</h2><p><?= (int)$queueKnowledge ?> record(s) awaiting review before the advisor uses them.</p><a class="va-dash-act" href="admin_agro_knowledge.php?status=pending_review">Review knowledge records</a></article>
-    <article class="card"><h2>Negotiated Approvals Waiting</h2><p><?= (int)$queueNegotiated ?> negotiated membership(s) awaiting an approval decision.</p><a class="va-dash-act" href="admin_subscriptions.php">Open subscriptions &amp; pricing</a></article>
-    <article class="card"><h2>Verification Audit Trail</h2><p>Every verification decision is recorded with the administrator, previous status, new status and decision note.</p><a class="va-dash-act" href="admin_verification.php#decision-history">Open decision history</a></article>
-  </section>
-</main></div><?php
-/* Administrators are an account flag (config/admin.php), not a session role,
-   so the shared role map has no entry for them: the dock is declared here.
-   Each destination re-checks is_vayuma_admin() server-side. */
-require_once __DIR__ . '/includes/components/floating_nav.php';
-echo vayuma_floating_nav([
-    'primary' => [
-        'Home' => ['admin_dashboard.php', 'dashboard'],
-        'Verify' => ['admin_verification.php', 'checkmark'],
-        'Billing' => ['admin_subscriptions.php', 'subscription'],
-        'Library' => ['admin_agro_knowledge.php', 'education'],
-        'Profile' => ['profile.php', 'profile'],
-    ],
-    'more' => [
-        'Payments' => ['admin.php', 'money'],
-        'Categories' => ['admin_categories.php', 'tag'],
-        'Agronomy Rules' => ['admin_agro_rules.php', 'crops'],
-        'Marketplace Review' => ['admin_marketplace.php', 'marketplace'],
-        'AI Operations' => ['admin_ai_dashboard.php', 'ai'],
-        'Database Setup' => ['admin_setup.php', 'flask-conical'],
-        'Staff Access' => ['onboarding.php', 'users'],
-        'Staff accounts' => ['staff_accounts.php', 'profile'],
-        'Help & Support' => ['help_support.php', 'help'],
-    ],
-], 'admin_dashboard.php'); ?><script src="frontend/js/vayuma-ui.js?v=2" defer></script></body></html>
+$flash = is_array($_SESSION['admin_dashboard_flash'] ?? null) ? $_SESSION['admin_dashboard_flash'] : null;
+unset($_SESSION['admin_dashboard_flash']);
+$probe = is_array($_SESSION['admin_dashboard_probe'] ?? null) ? $_SESSION['admin_dashboard_probe'] : null;
+unset($_SESSION['admin_dashboard_probe']);
+
+$stats = [
+    'users' => $scalar('SELECT COUNT(*) FROM users'),
+    'online' => $scalar("SELECT COUNT(*) FROM user_presence WHERE last_seen >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE)"),
+    'staffOnline' => $scalar("SELECT COUNT(DISTINCT p.user_id) FROM user_presence p INNER JOIN onboarding_records r ON r.onboarded_by_user_id=p.user_id WHERE p.last_seen >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE)"),
+    'records' => $scalar('SELECT COUNT(*) FROM onboarding_records'),
+    'unclaimed' => $scalar('SELECT COUNT(*) FROM onboarding_records WHERE claimed_by_user_id IS NULL'),
+    'claimed' => $scalar('SELECT COUNT(*) FROM onboarding_records WHERE claimed_by_user_id IS NOT NULL'),
+    'staffTotal' => $scalar('SELECT COUNT(DISTINCT onboarded_by_user_id) FROM onboarding_records WHERE onboarded_by_user_id IS NOT NULL'),
+    'listings' => $scalar("SELECT COUNT(*) FROM produce_listings WHERE status='available'"),
+    'orders' => $scalar('SELECT COUNT(*) FROM marketplace_orders'),
+    'community' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='published'"),
+    'communityPending' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='pending_review'"),
+    'verificationPending' => $scalar("SELECT COUNT(*) FROM stakeholder_profiles WHERE verification_status='pending'"),
+    'knowledgePending' => $scalar("SELECT COUNT(*) FROM agro_knowledge_records WHERE verification_status='pending_review' AND is_active=1"),
+    'negotiatedPending' => $scalar("SELECT COUNT(*) FROM user_subscriptions s INNER JOIN subscription_plans p ON p.id=s.plan_id WHERE p.plan_type='negotiated' AND s.negotiated_approved=0 AND s.status='negotiated_plan'"),
+    'bankPending' => $scalar("SELECT COUNT(*) FROM payments WHERE payment_method='bank' AND status='pending'"),
+];
+$queueKeys = ['communityPending','verificationPending','knowledgePending','negotiatedPending','bankPending'];
+$queueTotal = 0;
+foreach ($queueKeys as $key) $queueTotal += (int)($stats[$key] ?? 0);
+$listings = vayuma_ac_listings($conn, 6);
+$pendingPosts = vayuma_ac_pending_posts($conn, 6);
+$adminLinks = [
+    ['group' => 'Platform', 'label' => 'Overview', 'href' => 'admin_dashboard.php', 'icon' => 'grid'],
+    ['group' => 'Platform', 'label' => 'Staff onboarding', 'href' => 'onboarding.php', 'icon' => 'users'],
+    ['group' => 'Platform', 'label' => 'Accounts & access', 'href' => 'staff_accounts.php', 'icon' => 'shield'],
+    ['group' => 'Operations', 'label' => 'Marketplace', 'href' => 'admin_marketplace.php', 'icon' => 'market'],
+    ['group' => 'Operations', 'label' => 'Orders & payments', 'href' => 'admin.php', 'icon' => 'money'],
+    ['group' => 'Operations', 'label' => 'Community', 'href' => 'community.php', 'icon' => 'chat'],
+    ['group' => 'Trust & growth', 'label' => 'Verification queue', 'href' => 'admin_verification.php', 'icon' => 'check'],
+    ['group' => 'Trust & growth', 'label' => 'Subscriptions & pricing', 'href' => 'admin_subscriptions.php', 'icon' => 'card'],
+    ['group' => 'Trust & growth', 'label' => 'Categories', 'href' => 'admin_categories.php', 'icon' => 'tag'],
+    ['group' => 'Intelligence', 'label' => 'Knowledge base', 'href' => 'admin_agro_knowledge.php', 'icon' => 'book'],
+    ['group' => 'Intelligence', 'label' => 'Scheduling rules', 'href' => 'admin_agro_rules.php', 'icon' => 'calendar'],
+    ['group' => 'Intelligence', 'label' => 'AI operations', 'href' => 'admin_ai_dashboard.php', 'icon' => 'spark'],
+    ['group' => 'System', 'label' => 'Database & email setup', 'href' => 'admin_setup.php', 'icon' => 'settings'],
+];
+$groups = [];
+foreach ($adminLinks as $link) $groups[$link['group']][] = $link;
+$icons = [
+    'grid'=>'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    'users'=>'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    'shield'=>'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
+    'market'=>'<path d="M3 9h18l-2-6H5L3 9Z"/><path d="M5 9v12h14V9M9 21v-7h6v7"/>',
+    'money'=>'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M7 15h.01M17 15h.01"/>',
+    'chat'=>'<path d="M21 11.5a8.5 8.5 0 0 1-12.8 7.3L3 20l1.2-4.2A8.5 8.5 0 1 1 21 11.5Z"/>',
+    'check'=>'<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+    'card'=>'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+    'tag'=>'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1"/>',
+    'book'=>'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
+    'calendar'=>'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    'spark'=>'<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1 2.5 2 1-2 1-1 2.5-1-2.5-2-1 2-1 1-2.5Z"/>',
+    'settings'=>'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4L7.1 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4L19.4 13a8 8 0 0 1 0 2Z"/>',
+];
+?><!doctype html>
+<html lang="<?= $h(vayuma_html_lang()) ?>" data-va-boot="staff">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#07140f"><meta name="robots" content="noindex,nofollow">
+<title>Admin Control Room | VAYUMA TRIX</title>
+<?php require __DIR__ . '/includes/pwa.php'; ?>
+<link rel="stylesheet" href="assets/css/admin-control.css?v=1">
+</head>
+<body class="admin-control-page">
+<div class="ac-shell">
+  <button class="ac-scrim" type="button" data-admin-close aria-label="Close navigation" hidden></button>
+  <aside class="ac-sidebar" id="adminNavigation" aria-label="Admin navigation">
+    <a class="ac-brand" href="admin_dashboard.php"><span class="ac-brand-mark" aria-hidden="true">V</span><span><strong>VAYUMA</strong><small>CONTROL ROOM</small></span></a>
+    <div class="ac-side-status"><i aria-hidden="true"></i><span>Admin access active</span></div>
+    <?php foreach ($groups as $group => $links): ?><div class="ac-nav-group"><p><?= $h($group) ?></p><?php foreach ($links as $link): ?><a class="ac-nav-link<?= $link['href'] === 'admin_dashboard.php' ? ' is-active' : '' ?>" href="<?= $h($link['href']) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$link['icon']] ?? '' ?></svg><span><?= $h($link['label']) ?></span><?php if ($link['href'] === 'admin_verification.php' && (int)($stats['verificationPending'] ?? 0) > 0): ?><b><?= (int)$stats['verificationPending'] ?></b><?php endif; ?></a><?php endforeach; ?></div><?php endforeach; ?>
+    <a class="ac-sidebar-back" href="onboarding.php">← Return to Staff Access</a>
+  </aside>
+  <main class="ac-main">
+    <header class="ac-topbar">
+      <button class="ac-menu-toggle" type="button" aria-controls="adminNavigation" aria-expanded="false" data-admin-open><span class="sr-only">Open admin navigation</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="ac-topbar-title"><span>VAYUMA TRIX</span><b>Platform administration</b></div>
+      <div class="ac-topbar-user"><span class="ac-user-avatar"><?= $h(strtoupper(substr($adminName, 0, 1))) ?></span><span><strong><?= $h($adminName) ?></strong><small>Administrator</small></span><a href="auth/logout.php">Sign out</a></div>
+    </header>
+    <div class="ac-content">
+      <section class="ac-hero">
+        <div><p class="ac-eyebrow">PLATFORM OVERVIEW <span><?= gmdate('D, d M Y · H:i') ?> UTC</span></p><h1>Good to see you, <?= $h(explode(' ', trim($adminName))[0] ?: 'Admin') ?>.</h1><p>One place to monitor VAYUMA and take action across onboarding, marketplace, community and trust.</p></div>
+        <div class="ac-hero-actions"><a class="ac-button ac-button--light" href="onboarding.php">Open Staff Access <span aria-hidden="true">↗</span></a><a class="ac-button ac-button--outline" href="admin_setup.php">System setup</a></div>
+        <div class="ac-hero-glow" aria-hidden="true"></div>
+      </section>
+      <?php if ($flash): ?><div class="ac-flash ac-flash--<?= $h($flash['tone'] ?? 'success') ?>" role="status" aria-live="polite"><?= $h($flash['message'] ?? '') ?></div><?php endif; ?>
+      <section class="ac-section-head"><div><p class="ac-eyebrow">AT A GLANCE</p><h2>Platform pulse</h2></div><span class="ac-update-note"><i aria-hidden="true"></i> Live database · Online = active in last 5 minutes</span></section>
+      <section class="ac-metrics" aria-label="Platform metrics">
+        <a class="ac-metric ac-metric--online" href="staff_accounts.php"><span class="ac-metric-top"><span>Online users</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><strong><?= $stats['online'] === null ? '—' : number_format($stats['online']) ?></strong><small><?= $stats['users'] === null ? 'Presence setup required' : number_format($stats['users']) . ' registered accounts' ?></small></a>
+        <a class="ac-metric" href="staff_accounts.php"><span class="ac-metric-top"><span>Onboarding staff active</span><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['users'] ?></svg></span><strong><?= $stats['staffOnline'] === null ? '—' : number_format($stats['staffOnline']) ?></strong><small><?= $stats['staffOnline'] === null ? 'Apply presence setup in System setup' : number_format((int)$stats['staffTotal']) . ' staff accounts on record' ?></small></a>
+        <a class="ac-metric" href="onboarding.php#records"><span class="ac-metric-top"><span>Staff onboarding</span><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['shield'] ?></svg></span><strong><?= $stats['records'] === null ? '—' : number_format($stats['records']) ?></strong><small><?= $stats['unclaimed'] === null ? 'Record status unavailable' : number_format($stats['unclaimed']) . ' unclaimed · ' . number_format((int)$stats['claimed']) . ' claimed' ?></small></a>
+        <a class="ac-metric ac-metric--queue" href="#action-queue"><span class="ac-metric-top"><span>Needs attention</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg></span><strong><?= number_format($queueTotal) ?></strong><small>across reviews and approvals</small></a>
+      </section>
+      <section class="ac-section-head" id="action-queue"><div><p class="ac-eyebrow">WORK QUEUE</p><h2>What needs attention</h2></div><span class="ac-update-note">Open a queue to review and resolve</span></section>
+      <section class="ac-queue-grid">
+        <a class="ac-queue-card" href="admin_verification.php?status=pending"><span class="ac-queue-icon ac-queue-icon--gold"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['check'] ?></svg></span><span><strong>Stakeholder verification</strong><small>Review identity and organization submissions</small></span><b><?= $stats['verificationPending'] === null ? '—' : number_format($stats['verificationPending']) ?></b><span class="ac-arrow">↗</span></a>
+        <a class="ac-queue-card" href="community.php"><span class="ac-queue-icon ac-queue-icon--blue"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['chat'] ?></svg></span><span><strong>Community moderation</strong><small>Pending posts, circles and feed operations</small></span><b><?= $stats['communityPending'] === null ? '—' : number_format($stats['communityPending']) ?></b><span class="ac-arrow">↗</span></a>
+        <a class="ac-queue-card" href="admin_agro_knowledge.php?status=pending_review"><span class="ac-queue-icon ac-queue-icon--green"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['book'] ?></svg></span><span><strong>Knowledge review</strong><small>Approve trusted agronomy content</small></span><b><?= $stats['knowledgePending'] === null ? '—' : number_format($stats['knowledgePending']) ?></b><span class="ac-arrow">↗</span></a>
+        <a class="ac-queue-card" href="admin_subscriptions.php"><span class="ac-queue-icon ac-queue-icon--violet"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['card'] ?></svg></span><span><strong>Plans &amp; payment review</strong><small>Negotiated plans and bank transfers</small></span><b><?= number_format((int)($stats['negotiatedPending'] ?? 0) + (int)($stats['bankPending'] ?? 0)) ?></b><span class="ac-arrow">↗</span></a>
+      </section>
+      <section class="ac-ops-grid">
+        <article class="ac-panel ac-panel--market">
+          <div class="ac-panel-heading"><div><p class="ac-eyebrow">COMMERCE</p><h2>Marketplace</h2><p>Keep listings and trade moving.</p></div><a class="ac-icon-link" href="admin_marketplace.php" aria-label="Open marketplace control">↗</a></div>
+          <div class="ac-panel-stats"><div><strong><?= $stats['listings'] === null ? '—' : number_format($stats['listings']) ?></strong><small>live listings</small></div><div><strong><?= $stats['orders'] === null ? '—' : number_format($stats['orders']) ?></strong><small>market orders</small></div></div>
+          <div class="ac-list"><h3>Recent listings</h3><?php if (!$listings): ?><p class="ac-empty">No marketplace listings yet.</p><?php endif; ?><?php foreach ($listings as $listing): ?><div class="ac-list-row"><span class="ac-list-avatar"><?= $h(strtoupper(substr((string)($listing['produce_name'] ?? 'M'), 0, 1))) ?></span><span class="ac-list-copy"><strong><?= $h($listing['produce_name'] ?? 'Listing') ?></strong><small><?= $h($listing['location'] ?? 'Location not supplied') ?> · <?= $h(($listing['quantity'] ?? '') . ' ' . ($listing['unit'] ?? '')) ?></small></span><span class="ac-status ac-status--<?= $h($listing['status'] ?? 'available') ?>"><?= $h(ucfirst((string)($listing['status'] ?? 'available'))) ?></span><?php if (($listing['status'] ?? '') !== 'available'): ?><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_listing_state"><input type="hidden" name="listing_id" value="<?= (int)$listing['id'] ?>"><input type="hidden" name="listing_status" value="available"><button class="ac-mini-action" type="submit">Restore</button></form><?php endif; ?><?php if (($listing['status'] ?? '') !== 'removed'): ?><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_listing_state"><input type="hidden" name="listing_id" value="<?= (int)$listing['id'] ?>"><input type="hidden" name="listing_status" value="removed"><button class="ac-mini-action ac-mini-action--danger" type="submit">Remove</button></form><?php endif; ?></div><?php endforeach; ?></div>
+          <a class="ac-panel-link" href="admin_marketplace.php">Open marketplace console <span>→</span></a>
+        </article>
+        <article class="ac-panel ac-panel--community">
+          <div class="ac-panel-heading"><div><p class="ac-eyebrow">MEMBER EXPERIENCE</p><h2>Community</h2><p>Moderate content and monitor feed health.</p></div><a class="ac-icon-link" href="community.php" aria-label="Open community">↗</a></div>
+          <div class="ac-panel-stats"><div><strong><?= $stats['community'] === null ? '—' : number_format($stats['community']) ?></strong><small>published posts</small></div><div><strong><?= $stats['communityPending'] === null ? '—' : number_format($stats['communityPending']) ?></strong><small>pending review</small></div></div>
+          <div class="ac-panel-actions"><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_probe"><button class="ac-button ac-button--soft" type="submit">Run feed health check</button></form><form method="post" onsubmit="return confirm('Seed community starter material? This is safe to repeat.');"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_seed"><button class="ac-button ac-button--soft" type="submit">Seed starter content</button></form><a class="ac-button ac-button--soft" href="community_inbox.php">Open community inbox</a></div>
+          <?php if ($probe): ?><div class="ac-health" role="status"><strong>Feed check · <?= (int)($probe['rows'] ?? 0) ?> posts returned</strong><p><?= $h($probe['error'] ?? 'Feed returned posts successfully.') ?></p><?php if (!empty($probe['facts'])): ?><small><?php foreach (array_slice($probe['facts'], 0, 4, true) as $fact => $value): ?><?= $h($fact) ?>: <?= (int)$value ?> · <?php endforeach; ?></small><?php endif; ?></div><?php endif; ?>
+          <div class="ac-list"><h3>Pending posts</h3><?php if (!$pendingPosts): ?><p class="ac-empty">No posts awaiting moderation.</p><?php endif; ?><?php foreach ($pendingPosts as $post): ?><div class="ac-list-row"><span class="ac-list-avatar ac-list-avatar--blue">C</span><span class="ac-list-copy"><strong><?= $h($post['title'] ?? 'Community post') ?></strong><small><?= $h($post['circle_slug'] ?? 'Community') ?> · <?= $h($post['post_type'] ?? '') ?></small></span><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><input type="hidden" name="mod_action" value="publish"><button class="ac-mini-action" type="submit">Publish</button></form><form method="post" onsubmit="return confirm('Reject this community post?');"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><input type="hidden" name="mod_action" value="reject"><button class="ac-mini-action ac-mini-action--danger" type="submit">Reject</button></form></div><?php endforeach; ?></div>
+          <a class="ac-panel-link" href="community.php">Open Community <span>→</span></a>
+        </article>
+      </section>
+      <section class="ac-section-head"><div><p class="ac-eyebrow">ADMIN TOOLKIT</p><h2>Platform controls</h2></div><span class="ac-update-note">All destinations are protected by the same Admin access</span></section>
+      <section class="ac-tool-grid"><?php foreach ($adminLinks as $link): if ($link['href'] === 'admin_dashboard.php') continue; ?><a class="ac-tool-card" href="<?= $h($link['href']) ?>"><span class="ac-tool-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$link['icon']] ?? '' ?></svg></span><span><small><?= $h($link['group']) ?></small><strong><?= $h($link['label']) ?></strong></span><span class="ac-arrow">↗</span></a><?php endforeach; ?></section>
+      <footer class="ac-footer"><span>VAYUMA TRIX · ADMIN CONTROL ROOM</span><a href="onboarding.php">Staff Access</a><a href="auth/logout.php">Sign out</a></footer>
+    </div>
+  </main>
+</div>
+<nav class="ac-mobile-nav" aria-label="Quick admin navigation"><a href="admin_dashboard.php" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1V10Z"/></svg><small>Home</small></a><a href="admin_marketplace.php"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['market'] ?></svg><small>Market</small></a><a href="community.php"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['chat'] ?></svg><small>Community</small></a><a href="staff_accounts.php"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['users'] ?></svg><small>Accounts</small></a></nav>
+<script src="frontend/js/vayuma-ui.js?v=2" defer></script>
+<script src="assets/js/admin-control.js?v=1" defer></script>
+</body></html>
