@@ -2,13 +2,9 @@
 /**
  * VAYUMA — Smart Farm Log hub.
  *
- * 2026-12-11 rebuild: replaces the old long-form logging method. One tap on
- * the dock + lands here. The page leads with the long-season path (Kenyan
- * planting/harvest times from the KALRO catalog), then one-tap smart prompts,
- * then compact quick-log flows — activity, money, harvest, livestock, note —
- * with 2-3 fields each and smart defaults. Money entries write the journal
- * AND the expense ledger. The analysis card and personal strip come from the
- * data-analysis model (lib/farm_data_analysis.php) via the season engine.
+ * One-tap Smart Farm Log: the four core farmer-log types are placed directly
+ * under the header; money stays in the canonical expenses ledger. Season
+ * guidance is available in a collapsed, accessible timeline below the form.
  */
 session_start();
 require_once __DIR__ . '/includes/escape.php';
@@ -42,18 +38,15 @@ if ($farm === null && $farms) {
     $farm = $farms[0];
     $farmId = (int)($farm['id'] ?? 0);
 }
-$county = trim((string)($farm['county'] ?? ''));
-$zone = vayuma_se_aez_for_county($county);
-$acres = null;
-foreach (['acreage', 'acres', 'farm_size_acres'] as $key) {
-    if (isset($farm[$key]) && is_numeric($farm[$key])) {
-        $acres = (float)$farm[$key];
-        break;
-    }
-}
-
 /* ---------- POST handlers: the compact smart flows ---------- */
 $logType = (string)($_GET['type'] ?? 'activity');
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' && in_array($logType, ['money', 'expense', 'income'], true)) {
+    $ledgerUrl = 'expenses.php' . ($farmId > 0 ? '?farm=' . $farmId : '');
+    header('Location: ' . $ledgerUrl, true, 302);
+    exit;
+}
+if ($logType === 'input') $logType = 'activity';
+if (!in_array($logType, ['activity', 'harvest', 'livestock', 'note'], true)) $logType = 'activity';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!vayuma_csrf_valid()) {
         header('Location: farm_log.php');
@@ -143,8 +136,6 @@ if ($farmId > 0) {
     }
 }
 $summary = $farmId > 0 ? vayuma_se_journal_summary($conn, $farmId) : ['entries' => 0, 'by_type' => [], 'money_by_category' => [], 'recent' => []];
-$spend = $farmId > 0 ? vayuma_se_spending_insights($conn, $farmId, $acres) : ['total' => 0, 'breakdown' => [], 'monthly' => [], 'trend_slope' => 0, 'anomalies' => [], 'per_acre' => 0];
-
 // Long-season path from the first crop's planting date (KALRO maturity).
 $kalroCatalog = vayuma_se_catalog($conn);
 $kalroByCrop = [];
@@ -172,29 +163,17 @@ if ($pathCrop !== null) {
     }
 }
 $prompts = vayuma_se_next_actions($path, $summary, date('Y-m-d'));
-$profileLines = vayuma_se_personal_profile($summary, $spend, $path);
-// 2026-12-11: the farmer's OWN experience — their zone, their crops'
-// stages (KALRO calendar), their money style, their name.
-$experience = null;
-try {
-    $experience = vayuma_se_experience($conn, $userId, $farmId, $county, $crops, $fdLang, $_SESSION['full_name'] ?? $_SESSION['name'] ?? null);
-} catch (Throwable $e) {
-    $experience = null;
-}
-$experienceLines = is_array($experience) ? array_merge($experience['lines'], $profileLines) : $profileLines;
-
-// KALRO picker advisory (seeded from ?kalro_crop=).
-$kalroPick = (string)($_GET['kalro_crop'] ?? 'Maize');
-$kalroAdvice = null;
-foreach ($kalroByCrop[$kalroPick] ?? [] as $row) {
-    $kalroAdvice = vayuma_se_window_fit($row, $zone, date('Y-m-d'));
-    $kalroAdvice['variety'] = (string)$row['variety_name'];
-    break;
-}
+$pathCropName = (string)($pathCrop['crop_name'] ?? $pathCrop['name'] ?? '');
+$stageKey = (string)($path['current']['key'] ?? 'planting');
+$stageLabels = [
+    'en' => ['land_prep' => 'Land preparation', 'planting' => 'Planting', 'emergence' => 'Emergence', 'topdress' => 'Top-dress window', 'flowering' => 'Flowering', 'grain_fill' => 'Grain fill', 'harvest' => 'Harvest'],
+    'sw' => ['land_prep' => 'Maandalizi ya shamba', 'planting' => 'Kupanda', 'emergence' => 'Kuota', 'topdress' => 'Kuweka mbolea', 'flowering' => 'Kuchanua', 'grain_fill' => 'Kujaza punje', 'harvest' => 'Kuvuna'],
+];
+$seasonStageLabel = $stageLabels[$fdLang][$stageKey] ?? ($path['current']['label'] ?? ($fdLang === 'sw' ? 'Kupanda' : 'Planting'));
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/farm-log.css?v=1">
+<link rel="stylesheet" href="assets/css/farm-log.css?v=2">
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid" data-va-drawer-until="1023">
     <?php $dashboardIconPartial = 'dashboard_farmer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
@@ -204,110 +183,33 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <h1 class="vy-workspace-bar__title"><?= $h($fdLang === 'sw' ? 'Kumbukumbu za Shamba' : 'Smart Farm Log') ?></h1>
           <p class="vy-card-sub"><?= $h($fdLang === 'sw' ? 'Andika kwa haraka — ratiba ya msimu inakufahamu' : 'Quick to log — your season path knows your farm') ?></p>
         </div>
+        <a class="fl-back-link" href="<?= $h($dashboardLink) ?>"><span aria-hidden="true">←</span> <?= $h($fdLang === 'sw' ? 'Rudi kwenye moduli' : 'Back to modules') ?></a>
       </header>
-
-      <!-- personal strip (farmer-aware profile) -->
-      <?php if ($experienceLines): ?>
-      <section class="fl-strip" aria-label="<?= $h($fdLang === 'sw' ? 'Muhtasari wako' : 'Your profile') ?>">
-        <?php foreach ($experienceLines as $line): ?>
-          <p class="fl-strip__line"><?= $h($line) ?></p>
-        <?php endforeach; ?>
-      </section>
-      <?php endif; ?>
-
-      <!-- my crops: stage + KALRO window, one card each -->
-      <?php if (!empty($experience['crops'])): ?>
-      <section class="fl-croprow" aria-label="<?= $h($fdLang === 'sw' ? 'Mazao yangu' : 'My crops') ?>">
-        <?php foreach ($experience['crops'] as $card): ?>
-          <article class="fl-cropcard">
-            <h3><?= $h($card['name']) ?><?= $card['variety'] !== '' ? ' <small>' . $h($card['variety']) . '</small>' : '' ?></h3>
-            <?php if ($card['stage'] !== ''): ?>
-              <p class="fl-cropcard__stage"><?= $h($card['stage']) ?><?= isset($card['progress']) ? ' · ' . (int)$card['progress'] . '%' : '' ?></p>
-            <?php endif; ?>
-            <?php if (!empty($card['window']) && ($card['window']['advice'] ?? '') !== ''): ?>
-              <p class="fl-cropcard__window fl-advice--<?= $h((string)$card['window']['status']) ?>"><?= $h((string)$card['window']['advice']) ?></p>
-            <?php endif; ?>
-          </article>
-        <?php endforeach; ?>
-      </section>
-      <?php endif; ?>
-
-      <!-- long-season path -->
-      <section class="fl-card" aria-label="<?= $h($fdLang === 'sw' ? 'Msimu wako' : 'Your season path') ?>">
-        <h2 class="fl-card__title"><?= $h($fdLang === 'sw' ? 'Njia ya Msimu Mrefu' : 'Your Long-Season Path') ?></h2>
-        <?php if ($path['milestones']): ?>
-          <div class="fl-path">
-            <div class="fl-path__bar"><span style="width: <?= (int)$path['progress'] ?>%"></span></div>
-            <p class="fl-path__now"><?= $h($path['current']['label'] ?? 'Season start') ?> · <?= (int)$path['progress'] ?>%</p>
-            <ol class="fl-path__list">
-              <?php foreach ($path['milestones'] as $milestone): ?>
-                <li class="<?= strtotime($milestone['date']) <= time() ? 'is-done' : '' ?>">
-                  <strong><?= $h($milestone['label']) ?></strong><span><?= $h($milestone['date']) ?></span>
-                </li>
-              <?php endforeach; ?>
-            </ol>
-          </div>
-        <?php else: ?>
-          <p class="fl-hint"><?= $h($fdLang === 'sw' ? 'Ongeza tarehe ya kupanda kwenye shamba lako ili tuonyeshe njia ya msimu.' : 'Add a planting date to your farm crop and the season path appears here.') ?></p>
-        <?php endif; ?>
-      </section>
-
-      <!-- smart prompts -->
-      <?php if ($prompts): ?>
-      <section class="fl-card" aria-label="<?= $h($fdLang === 'sw' ? 'Vitendo vinavyofuata' : 'Smart prompts') ?>">
-        <h2 class="fl-card__title"><?= $h($fdLang === 'sw' ? 'Fanya Hivi Leo' : 'Do These Next') ?></h2>
-        <div class="fl-prompts">
-          <?php foreach ($prompts as [$score, $label, $type]): ?>
-            <a class="fl-prompt" href="farm_log.php?type=<?= $h($type) ?>&farm_id=<?= $farmId ?>"><?= $h($label) ?></a>
-          <?php endforeach; ?>
-        </div>
-      </section>
-      <?php endif; ?>
 
       <!-- compact quick-log flows -->
       <section class="fl-card" id="fl-log" aria-label="<?= $h($fdLang === 'sw' ? 'Andika kumbukumbu' : 'Quick log') ?>">
         <h2 class="fl-card__title"><?= $h($fdLang === 'sw' ? 'Andika kwa Haraka' : 'Quick Log') ?></h2>
-        <nav class="fl-tabs" aria-label="Log types">
-          <?php foreach (['activity' => 'Activity', 'money' => 'Money', 'harvest' => 'Harvest', 'livestock' => 'Livestock', 'note' => 'Note'] as $key => $label): ?>
-            <a class="fl-tab<?= $logType === $key || ($key === 'money' && ($logType === 'expense' || $logType === 'income')) ? ' is-active' : '' ?>" href="farm_log.php?type=<?= $key ?>&farm_id=<?= $farmId ?>#fl-log"><?= $h($label) ?></a>
+        <nav class="fl-tabs" aria-label="<?= $h($fdLang === 'sw' ? 'Aina za kumbukumbu' : 'Log types') ?>">
+          <?php $logLabels = $fdLang === 'sw' ? ['activity' => 'Shughuli', 'harvest' => 'Mavuno', 'livestock' => 'Mifugo', 'note' => 'Dokezo'] : ['activity' => 'Activity', 'harvest' => 'Harvest', 'livestock' => 'Livestock', 'note' => 'Note']; ?>
+          <?php foreach ($logLabels as $key => $label): ?>
+            <a class="fl-tab<?= $logType === $key ? ' is-active' : '' ?>" href="farm_log.php?type=<?= $key ?>&farm_id=<?= $farmId ?>#fl-log"<?= $logType === $key ? ' aria-current="page"' : '' ?>><?= $h($label) ?></a>
           <?php endforeach; ?>
         </nav>
         <form method="post" action="farm_log.php?type=<?= $h($logType) ?>&farm_id=<?= $farmId ?>" class="fl-form">
           <input type="hidden" name="log_action" value="entry">
           <input type="hidden" name="farm_id" value="<?= $farmId ?>">
           <?= vayuma_csrf_field() ?>
-          <?php $isMoney = ($logType === 'money' || $logType === 'expense' || $logType === 'income'); ?>
-          <input type="hidden" name="entry_type" value="<?= $h($isMoney ? 'expense' : ($logType === 'harvest' ? 'harvest' : ($logType === 'livestock' ? 'livestock' : ($logType === 'note' ? 'note' : 'activity')))) ?>">
+          <input type="hidden" name="entry_type" value="<?= $h($logType) ?>">
           <div class="fl-form__row">
             <label class="fl-field">
-              <span><?= $h($fdLang === 'sw' ? 'Kichwa' : 'What did you do?') ?></span>
-              <input type="text" name="title" maxlength="160" placeholder="<?= $h($isMoney ? 'e.g. Fertilizer top-dress' : ($logType === 'harvest' ? 'e.g. Maize harvest, plot A' : 'e.g. Weeding, plot B')) ?>">
+              <span><?= $h($fdLang === 'sw' ? 'Umefanya nini?' : 'What did you do?') ?></span>
+              <input type="text" name="title" maxlength="160" placeholder="<?= $h($logType === 'harvest' ? ($fdLang === 'sw' ? 'mf. Kuvuna mahindi, shamba A' : 'e.g. Maize harvest, plot A') : ($logType === 'livestock' ? ($fdLang === 'sw' ? 'mf. Chanjo ya mbuzi' : 'e.g. Goat vaccination') : ($logType === 'note' ? ($fdLang === 'sw' ? 'mf. Mvua ya asubuhi' : 'e.g. Morning rain') : ($fdLang === 'sw' ? 'mf. Kupalilia, shamba B' : 'e.g. Weeding, plot B')))) ?>">
             </label>
             <label class="fl-field">
               <span><?= $h($fdLang === 'sw' ? 'Tarehe' : 'Date') ?></span>
               <input type="date" name="happened_on" value="<?= date('Y-m-d') ?>">
             </label>
           </div>
-          <?php if ($isMoney): ?>
-          <div class="fl-form__row">
-            <label class="fl-field">
-              <span><?= $h($fdLang === 'sw' ? 'Aina' : 'Type') ?></span>
-              <select name="entry_type">
-                <option value="expense"><?= $h($fdLang === 'sw' ? 'Matumizi' : 'Expense') ?></option>
-                <option value="income"><?= $h($fdLang === 'sw' ? 'Mapato' : 'Income') ?></option>
-              </select>
-            </label>
-            <label class="fl-field">
-              <span><?= $h($fdLang === 'sw' ? 'Kiasi (KES)' : 'Amount (KES)') ?></span>
-              <input type="number" name="amount_kes" step="0.01" min="1" inputmode="decimal" placeholder="0" class="tnum">
-            </label>
-          </div>
-          <div class="fl-chips" role="group" aria-label="Money category">
-            <?php foreach (['seeds', 'fertilizer', 'chemicals', 'labour', 'transport', 'fuel', 'equipment', 'vet', 'feed', 'other'] as $cat): ?>
-              <label class="fl-chip"><input type="radio" name="category" value="<?= $h($cat) ?>"<?= $cat === 'other' ? ' checked' : '' ?>> <?= $h(ucfirst($cat)) ?></label>
-            <?php endforeach; ?>
-          </div>
-          <?php else: ?>
           <div class="fl-form__row">
             <label class="fl-field">
               <span><?= $h($fdLang === 'sw' ? 'Idadi' : 'Quantity') ?></span>
@@ -318,7 +220,6 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <input type="text" name="unit" maxlength="24" placeholder="kg / acre / hrs">
             </label>
           </div>
-          <?php endif; ?>
           <?php if ($crops): ?>
           <label class="fl-field">
             <span><?= $h($fdLang === 'sw' ? 'Mazao' : 'Crop') ?></span>
@@ -338,55 +239,65 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </form>
       </section>
 
-      <!-- KALRO crop picker with planting-window advice -->
-      <section class="fl-card" aria-label="<?= $h($fdLang === 'sw' ? 'Mazao ya KALRO' : 'KALRO crop options') ?>">
-        <h2 class="fl-card__title"><?= $h($fdLang === 'sw' ? 'Mazao kwa Ratiba ya KALRO' : 'Crops by KALRO Calendar') ?></h2>
-        <form method="get" action="farm_log.php" class="fl-form__row">
-          <input type="hidden" name="farm_id" value="<?= $farmId ?>">
-          <label class="fl-field">
-            <span><?= $h($fdLang === 'sw' ? 'Zao' : 'Crop') ?></span>
-            <select name="kalro_crop">
-              <?php foreach (array_keys($kalroByCrop) as $cropName): ?>
-                <option value="<?= $h($cropName) ?>"<?= $kalroPick === $cropName ? ' selected' : '' ?>><?= $h($cropName) ?></option>
-              <?php endforeach; ?>
-            </select>
-          </label>
-          <button type="submit" class="vc-btn vc-btn--ghost fl-submit"><?= $h($fdLang === 'sw' ? 'Angalia ratiba' : 'Check window') ?></button>
-        </form>
-        <?php if ($kalroAdvice): ?>
-          <p class="fl-advice fl-advice--<?= $h($kalroAdvice['status']) ?>">
-            <?= $h($kalroAdvice['advice']) ?>
-            <?php if (!empty($kalroAdvice['variety'])): ?>
-              <span class="fl-advice__variety"><?= $h($kalroPick) ?> · <?= $h($kalroAdvice['variety']) ?></span>
-            <?php endif; ?>
-          </p>
-        <?php endif; ?>
-      </section>
 
-      <!-- spend analysis (data-analysis model) -->
-      <section class="fl-card" aria-label="<?= $h($fdLang === 'sw' ? 'Uchambuzi wa matumizi' : 'Spend analysis') ?>">
-        <h2 class="fl-card__title"><?= $h($fdLang === 'sw' ? 'Uchambuzi wa Fedha' : 'Spend Analysis') ?></h2>
-        <div class="fl-stats">
-          <div class="fl-stat"><span><?= $h($fdLang === 'sw' ? 'Jumla' : 'Total spent') ?></span><strong class="tnum">KES <?= number_format((float)$spend['total']) ?></strong></div>
-          <div class="fl-stat"><span><?= $h($fdLang === 'sw' ? 'Kwa ekari' : 'Per acre') ?></span><strong class="tnum">KES <?= number_format((float)$spend['per_acre']) ?></strong></div>
-          <div class="fl-stat"><span><?= $h($fdLang === 'sw' ? 'Wastani' : 'Average') ?></span><strong class="tnum">KES <?= number_format((float)($spend['mean'] ?? 0)) ?></strong></div>
+      <!-- compact, collapsed season path -->
+      <details class="fl-season fl-card">
+        <summary class="fl-season__summary">
+          <span class="fl-season__status">
+            <?php if ($path['milestones']): ?>
+              <strong><?= $h($pathCropName !== '' ? $pathCropName : ($fdLang === 'sw' ? 'Zao' : 'Crop')) ?> · <?= $h($seasonStageLabel) ?> (<?= (int)$path['progress'] ?>%)</strong>
+              <small><?= $h($fdLang === 'sw' ? 'Gusa kuona hatua 7 za msimu' : 'Tap to view 7-stage timeline') ?></small>
+            <?php else: ?>
+              <strong><?= $h($fdLang === 'sw' ? 'Njia ya msimu' : 'Season path') ?></strong>
+              <small><?= $h($fdLang === 'sw' ? 'Ongeza tarehe ya kupanda ili kuona hatua za msimu' : 'Add a crop planting date to see its timeline') ?></small>
+            <?php endif; ?>
+          </span>
+          <span class="fl-season__chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="fl-season__details">
+          <?php if ($path['milestones']): ?>
+            <div class="fl-path__bar" role="progressbar" aria-label="<?= $h($fdLang === 'sw' ? 'Maendeleo ya msimu' : 'Season progress') ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= (int)$path['progress'] ?>"><span style="width: <?= (int)$path['progress'] ?>%"></span></div>
+            <ol class="fl-path__list">
+              <?php foreach ($path['milestones'] as $milestone): ?>
+                <li class="<?= strtotime($milestone['date']) <= time() ? 'is-done' : '' ?>">
+                  <strong><?= $h($fdLang === 'sw' ? ($stageLabels['sw'][$milestone['key']] ?? $milestone['label']) : $milestone['label']) ?></strong><span><?= $h($milestone['date']) ?></span>
+                </li>
+              <?php endforeach; ?>
+            </ol>
+          <?php else: ?>
+            <p class="fl-hint"><?= $h($fdLang === 'sw' ? 'Ongeza tarehe ya kupanda kwenye zao lako ili tuonyeshe hatua saba za msimu.' : 'Add a planting date to a crop in Crops to see its seven-stage season path here.') ?></p>
+          <?php endif; ?>
         </div>
-        <?php if (!empty($spend['breakdown'])): ?>
-          <ul class="fl-breakdown">
-            <?php foreach (array_slice($spend['breakdown'], 0, 5) as $row): ?>
-              <li>
-                <span><?= $h(ucfirst((string)$row['category'])) ?></span>
-                <span class="fl-breakdown__bar"><span style="width: <?= (float)$row['share'] ?>%"></span></span>
-                <span class="tnum"><?= (float)$row['share'] ?>%</span>
-              </li>
-            <?php endforeach; ?>
-          </ul>
-        <?php endif; ?>
-        <?php if (!empty($spend['anomalies'])): ?>
-          <p class="fl-hint"><?= $h($fdLang === 'sw' ? 'Baadhi ya matumizi ni ya kawaida — angalia kwenye orodha.' : 'Some expenses look unusual versus your pattern — review them.') ?></p>
-        <?php endif; ?>
-        <a class="fl-prompt" href="farm_analysis.php<?= $farmId > 0 ? '?farm_id=' . $farmId : '' ?>"><?= $h($fdLang === 'sw' ? 'Uchambuzi kamili wa fedha →' : 'Full money analysis →') ?></a>
+      </details>
+
+      <!-- smart prompts -->
+      <?php if ($prompts): ?>
+      <section class="fl-card" aria-label="<?= $h($fdLang === 'sw' ? 'Vitendo vinavyofuata' : 'Smart prompts') ?>">
+        <h2 class="fl-card__title"><?= $h($fdLang === 'sw' ? 'Fanya Hivi Leo' : 'Do These Next') ?></h2>
+        <div class="fl-prompts">
+          <?php foreach ($prompts as [$score, $label, $type]): ?>
+            <?php
+              $promptSw = [
+                  'Log planting activity for this season' => 'Rekodi upandaji wa msimu huu',
+                  'Log fertilizer / top-dress application' => 'Rekodi uwekaji wa mbolea',
+                  'Add a scouting note (pests, disease, rainfall)' => 'Andika kuhusu wadudu, magonjwa au mvua',
+                  'Log your harvest' => 'Rekodi mavuno yako',
+                  'Start your season log with today\'s activity' => 'Anza kumbukumbu ya msimu kwa shughuli ya leo',
+              ];
+              $promptText = $fdLang === 'sw' ? ($promptSw[$label] ?? $label) : $label;
+              $promptType = $type === 'input' ? 'activity' : $type;
+            ?>
+            <a class="fl-prompt" href="farm_log.php?type=<?= $h($promptType) ?>&farm_id=<?= $farmId ?>"><?= $h($promptText) ?></a>
+          <?php endforeach; ?>
+        </div>
       </section>
+      <?php endif; ?>
+
+      <!-- compact money summary; all entry flows continue in the main ledger -->
+      <a class="fl-money-summary" href="expenses.php<?= $farmId > 0 ? '?farm=' . $farmId : '' ?>">
+        <span><?= $h($fdLang === 'sw' ? 'Fedha na matumizi' : 'Money & expenses') ?></span>
+        <strong><?= $h($fdLang === 'sw' ? 'Fungua leja' : 'Open ledger') ?> <span aria-hidden="true">→</span></strong>
+      </a>
 
       <!-- recent journal -->
       <section class="fl-card" aria-label="<?= $h($fdLang === 'sw' ? 'Kumbukumbu za karibuni' : 'Recent entries') ?>">
@@ -396,11 +307,19 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <?php else: ?>
           <ul class="fl-entries">
             <?php foreach ($summary['recent'] as $entry): ?>
+              <?php
+                $entryType = (string)($entry['entry_type'] ?? 'note');
+                $entryTypes = $fdLang === 'sw'
+                    ? ['activity' => 'Shughuli', 'input' => 'Ingizo la shamba', 'harvest' => 'Mavuno', 'livestock' => 'Mifugo', 'note' => 'Dokezo']
+                    : ['activity' => 'Activity', 'input' => 'Farm input', 'harvest' => 'Harvest', 'livestock' => 'Livestock', 'note' => 'Note'];
+                $entryTitle = trim((string)($entry['title'] ?? ''));
+                if ($entryTitle === '') $entryTitle = $entryTypes[$entryType] ?? ($fdLang === 'sw' ? 'Kumbukumbu' : 'Farm entry');
+                $entryDate = (string)($entry['happened_on'] ?? '');
+              ?>
               <li>
-                <span class="fl-entry__type"><?= $h((string)($entry['entry_type'] ?? 'note')) ?></span>
-                <span class="fl-entry__title"><?= $h((string)($entry['title'] ?? '')) ?></span>
-                <?php if ($entry['amount_kes'] !== null): ?><span class="tnum">KES <?= number_format((float)$entry['amount_kes']) ?></span><?php endif; ?>
-                <span class="fl-entry__date"><?= $h((string)($entry['happened_on'] ?? '')) ?></span>
+                <span class="fl-entry__type"><?= $h($entryTypes[$entryType] ?? ($fdLang === 'sw' ? 'Kumbukumbu' : 'Farm log')) ?></span>
+                <span class="fl-entry__title" title="<?= $h($entryTitle) ?>"><?= $h($entryTitle) ?></span>
+                <time class="fl-entry__date" datetime="<?= $h($entryDate) ?>"><?= $h($entryDate) ?></time>
               </li>
             <?php endforeach; ?>
           </ul>

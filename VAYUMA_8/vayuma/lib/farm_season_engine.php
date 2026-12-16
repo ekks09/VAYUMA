@@ -176,7 +176,7 @@ if (!function_exists('vayuma_se_journal_summary')) {
     {
         $out = ['entries' => 0, 'by_type' => [], 'money_by_category' => [], 'recent' => []];
         try {
-            $stmt = $conn->prepare('SELECT entry_type, category, amount_kes, title, happened_on FROM farm_log_entries WHERE farm_id = ? ORDER BY happened_on DESC, id DESC LIMIT 200');
+            $stmt = $conn->prepare("SELECT entry_type, category, amount_kes, title, happened_on FROM farm_log_entries WHERE farm_id = ? AND entry_type IN ('activity','harvest','livestock','input','note') AND LOWER(REPLACE(COALESCE(title, ''), ' ', '_')) NOT LIKE 'farm_location_updated%' AND LOWER(REPLACE(COALESCE(title, ''), ' ', '_')) NOT LIKE 'enterprise_added%' ORDER BY happened_on DESC, id DESC LIMIT 200");
             if ($stmt) {
                 $stmt->bind_param('i', $farmId);
                 $stmt->execute();
@@ -262,10 +262,6 @@ if (!function_exists('vayuma_se_next_actions')) {
         }
         if ($currentKey === 'harvest') {
             $prompts[] = [96, 'Log your harvest', 'harvest'];
-        }
-        $expenses = (int)($summary['by_type']['expense'] ?? 0);
-        if ($expenses < 2) {
-            $prompts[] = [70, 'Record money spent on inputs or labour', 'money'];
         }
         if ((int)($summary['entries'] ?? 0) === 0) {
             $prompts[] = [60, 'Start your season log with today\'s activity', 'activity'];

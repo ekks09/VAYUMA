@@ -112,7 +112,7 @@ test('quick-add Tier 4 actions: List Produce + Record Expense/Sale', () => {
   const dock = read('includes/components/floating_nav.php');
   assert.ok(dock.includes("'List Produce'") && dock.includes('add_produce.php'), 'list action reachable');
   // 2026-12-12 master-spec §8.4 override: quick-add rows renamed.
-  assert.ok(dock.includes("'Record expense'") && dock.includes('farm_log.php?type=money'), 'record money action reachable');
+  assert.ok(dock.includes("'Record expense'") && dock.includes("'expenses.php'"), 'record money action goes to the main ledger');
   const lang = read('includes/lang_dashboard.php');
   assert.ok(lang.includes("'fd_pulse_list' => 'List Produce'"), 'EN list');
   assert.ok(lang.includes("'fd_pulse_record' => 'Rekodi Gharama / Mauzo'"), 'SW record');

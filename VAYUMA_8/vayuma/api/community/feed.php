@@ -46,7 +46,7 @@ try {
     }
 
     if (array_key_exists('since_id', $_GET)) {
-        $out = vayuma_cf_newer($conn, $profile, (int)$_GET['since_id'], $limit, $tab === 'circle' ? $circle : null, $postType, $query, $tab === 'following');
+        $out = vayuma_cf_newer($conn, $profile, (int)$_GET['since_id'], $limit, $tab === 'circle' ? $circle : null, $postType, $query, $tab === 'following', (int)($_GET['before_id'] ?? 0));
     } elseif ($postType !== '' || $query !== '') {
         $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $tab === 'circle' ? $circle : null, $postType, $query, $sort, $range, $tab === 'following');
         $out['tab'] = $tab;

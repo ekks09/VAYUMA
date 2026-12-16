@@ -36,7 +36,7 @@ test('T67 feed reality pass (2026-12-15 user): photo never lost, endless feed, f
   assert.ok(js.includes('checkForNewPosts') && js.includes('async function showNewPosts()'), 'poll and explicit pill action are separate');
   assert.ok(js.includes("since_id: state.headId"), 'poll only checks ids newer than the displayed head');
   assert.ok(js.includes('newPostButtonLabel(state.newerCount)'), 'pill reports the number of new rows');
-  assert.ok(js.includes('await smoothFeedToTop();') && js.includes('mount.prepend(node)'), 'tap action brings fresh rows to the top without background repaint');
+  assert.ok(js.includes('captureFeedAnchor()') && js.includes('mount.prepend(node)') && js.includes('restoreFeedAnchor(anchor)'), 'new rows prepend without moving the reading position');
   assert.ok(js.includes("$('#cmRefreshBtn').addEventListener('click', refreshFeedManually)"), 'manual refresh action stays available');
 
   const create = read('vayuma/api/community/create_post.php');
@@ -106,7 +106,7 @@ test('T68 endless feed + stationary header + market/ledger fixes stay in place',
   assert.ok(feed.includes('MOD(p.id * 13 + '), 'fallback topups rotate');
   const js = read('vayuma/assets/js/community.js');
   assert.ok(js.includes('emptyStreak <= 12'), 'duplicate-stretch patience raised');
-  assert.ok(js.includes('cm-postfab cm-fab-hidden'), 'floating Post FAB exists');
+  assert.ok(read('vayuma/community.php').includes('cm-postfab cm-fab-hidden') && js.includes('postFabVisibility'), 'one fixed Post FAB appears when scrolling');
   assert.ok(js.includes('cm-postbtn-away'), 'header Post swaps out while FAB is up (one + Post at a time)');
   const page = read('vayuma/community.php');
   assert.ok(page.includes('class="cm-topstack"'), 'header + tabs + toolbar stick together');

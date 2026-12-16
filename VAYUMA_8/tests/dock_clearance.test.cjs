@@ -27,7 +27,7 @@ test('dock labels visible (D02), every slot has aria-label + title', () => {
   // 2026-12-11 user override: the log sheet now opens the smart farm-log
   // flows (money logging is a first-class action).
   // 2026-12-12 master-spec §8.4 override: quick-add rows.
-  assert.ok(dock.includes("['Record expense', 'farm_log.php?type=money', 'money', 'money']"), 'log sheet actions carry scannable icons');
+  assert.ok(dock.includes("['Record expense', 'expenses.php', 'money', 'money']"), 'log sheet actions carry scannable icons and route money to the ledger');
   assert.ok(read('assets/css/farmer-dashboard.css').includes('.m-nav > a, html body .m-nav > .m-sheet > summary { min-height: 48px; }'), '48px targets');
   // More-sheet list labels stay visible (only direct dock slots hide text).
   assert.ok(dock.includes("'<li><a href="), 'more list still renders text links');

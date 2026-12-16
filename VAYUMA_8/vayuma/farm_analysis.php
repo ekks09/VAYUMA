@@ -73,7 +73,7 @@ try {
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/farm-log.css?v=1">
+<link rel="stylesheet" href="assets/css/farm-log.css?v=2">
 <style>
   .fa-print { float: right; padding: 6px 12px; border: 1px solid var(--va-border, #DDE7E0); border-radius: 8px; background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
   .fa-months { display: flex; gap: 4px; align-items: flex-end; height: 90px; margin: 8px 0; }

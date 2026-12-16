@@ -100,7 +100,7 @@ img{display:block;max-width:100%}
 /* 2026-12-13 (user: feed "overlaps with the posting UI"): the floating dock
    (--dock-height + --dock-gap + safe area) is taller than the old --nav-h
    reserve, so the last card/end note slid under it. Reserve the true height. */
-.cm-feedwrap{padding-bottom:max(92px,calc(var(--dock-height, 66px) + var(--dock-gap, 14px) + var(--safe-b) + 28px))}
+.cm-feedwrap{padding-bottom:max(152px,calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + var(--safe-b) + 58px))}
 /* 2026-12-14: sub-views (circles/profile/inbox) replace the feed in place and
    need the same dock clearance — their rows used to bleed behind the nav. */
 .cm-view{padding-bottom:max(92px,calc(var(--dock-height, 66px) + var(--dock-gap, 14px) + var(--safe-b) + 28px))}
@@ -281,7 +281,7 @@ body.community-route [data-vayuma-fab]{display:none!important}
    reachable while scrolling, and give the long-form social feed a calm reading
    column on tablets and desktop without changing its full-bleed mobile cards. */
 html:has(body.community-route) { scroll-padding-top: calc(var(--hdr-h) + var(--strip-h) + var(--safe-t)); }
-body.community-route { min-height: 100dvh; }
+body.community-route { min-height: 100dvh; overscroll-behavior-y: auto; touch-action: pan-y; }
 body.community-route > .cm-header {
   position: sticky; top: 0; z-index: var(--z-hdr); transform: none;
   padding-top: max(var(--safe-t), env(safe-area-inset-top, 0px));
@@ -481,8 +481,8 @@ body.community-route .cm-toolbar {
 .cm-postbtn-away { display: none !important; }
 .cm-postfab {
   position: fixed;
-  right: 16px;
-  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px), calc((100vw - 760px) / 2 + 16px));
+  bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px);
   width: 58px;
   height: 58px;
   border: 1px solid rgba(16, 185, 129, .45);

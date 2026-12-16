@@ -135,7 +135,7 @@ test('dock centre + opens the quick-add sheet', () => {
   for (const act of ['Log activity', 'Record expense', 'Record sale', 'Add task', 'List Produce']) {
     assert.ok(dock.includes(`'${act}'`), act);
   }
-  assert.ok(dock.includes('farm_log.php?type=money'), 'money logging reachable');
+  assert.ok(dock.includes("'expenses.php'"), 'money logging stays in the main ledger');
   assert.ok(dock.includes('vy-dock__logsheet'), 'log sheet class');
   assert.ok(dock.includes('m-sheet--panel'), 'sheet panel');
 });
