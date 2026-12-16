@@ -402,7 +402,7 @@ function vayuma_cf_archive_where(mysqli $conn, int $pid, ?string $circle = null,
     return $where;
 }
 
-function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, ?string $circle = null, string $postType = '', string $query = '', string $sort = 'new', string $range = 'all', bool $followingOnly = false): array
+function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, ?string $circle = null, string $postType = '', string $query = '', string $sort = 'new', string $range = 'all', bool $followingOnly = false, bool $excludeSeen = false): array
 {
     $pid = max(0, (int)($profile['id'] ?? 0));
     $cursor = vayuma_cf_cursor_decode($cursorRaw);
@@ -410,6 +410,11 @@ function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int 
     $scoreBefore = (int)($cursor['score'] ?? 0);
     $sort = in_array($sort, ['top', 'best'], true) ? $sort : 'new';
     $where = vayuma_cf_archive_where($conn, $pid, $circle, $postType, $query, $followingOnly);
+    if ($excludeSeen && $pid > 0 && vayuma_cm_table_exists($conn, 'community_post_views')) {
+        // Latest is a viewer-history feed: once any post (including the
+        // viewer's own) has been read, don't put it back at the top on refresh.
+        $where .= " AND NOT EXISTS (SELECT 1 FROM community_post_views seen WHERE seen.profile_id = {$pid} AND seen.post_id = p.id)";
+    }
     if ($sort === 'top' || $sort === 'best') {
         if ($range === 'day') $where .= ' AND p.created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY)';
         elseif ($range === 'week') $where .= ' AND p.created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY)';

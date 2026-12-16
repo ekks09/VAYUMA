@@ -127,16 +127,25 @@ if ($hasImage) {
             $imageColor = sprintf('#%02x%02x%02x', ($rgb >> 16) & 0xFF, ($rgb >> 8) & 0xFF, $rgb & 0xFF);
         }
         imagedestroy($thumb);
+        $storedExt = 'webp';
         ob_start();
-        (function_exists('imagewebp')) ? imagewebp($dst, null, 78) : imagejpeg($dst, null, 75);
+        $encoded = function_exists('imagewebp') && @imagewebp($dst, null, 78);
+        if (!$encoded) {
+            // Do not label JPEG bytes as WebP: some hosts lack GD's WebP
+            // encoder even though they can decode the uploaded source.
+            ob_end_clean();
+            $storedExt = 'jpg';
+            ob_start();
+            $encoded = function_exists('imagejpeg') && @imagejpeg($dst, null, 82);
+        }
         $blob = (string)ob_get_clean();
         imagedestroy($src); imagedestroy($dst);
         $hash = sha1($blob);
         $dir = 'u/' . gmdate('Y/m');
         $abs = __DIR__ . '/../../uploads/' . $dir;
         if (!is_dir($abs)) { @mkdir($abs, 0775, true); }
-        $rel = $dir . '/' . $hash . '.webp';
-        if (@file_put_contents(__DIR__ . '/../../uploads/' . $rel, $blob) !== false) {
+        $rel = $dir . '/' . $hash . '.' . $storedExt;
+        if ($encoded && $blob !== '' && @file_put_contents(__DIR__ . '/../../uploads/' . $rel, $blob) !== false) {
             $imageUrl = 'uploads/' . $rel;
             $imageW = $nw; $imageH = $nh;
         }

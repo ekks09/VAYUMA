@@ -18,6 +18,11 @@ test('composer + uploads: client compression and server re-encode (spec §4.9/§
   assert.ok(js.includes('localStorage.setItem(composerDraftKey'), 'draft autosave');
   const api = read('vayuma/api/community/create_post.php');
   assert.ok(api.includes('imagewebp'), 'server re-encode strips EXIF');
+  assert.ok(api.includes("$storedExt = 'jpg'"), 'JPEG fallback is given a truthful filename when GD lacks WebP encoding');
+  assert.ok(api.includes("$hash . '.' . $storedExt"), 'stored extension matches the encoded bytes');
+  assert.ok(api.includes("$encoded && $blob !== ''"), 'failed/empty image encodes never get saved as successful uploads');
+  const proxy = read('vayuma/community_image.php');
+  assert.ok(proxy.includes('webp|jpg|jpeg|png'), 'image proxy accepts each truthful stored image type');
   assert.ok(api.includes('random_int(0, 63)'), 'shuffle_bucket assigned');
   assert.ok(api.includes("pending_review"), 'risk tier gates');
 });
