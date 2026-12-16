@@ -24,7 +24,7 @@ try {
         $profile = ['id' => 0, 'county' => null];
     }
     $tab = (string)($_GET['tab'] ?? 'foryou');
-    $sort = (string)($_GET['sort'] ?? 'best');
+    $sort = (string)($_GET['sort'] ?? 'new');
     $range = (string)($_GET['range'] ?? 'all');
     $circle = strtolower((string)($_GET['circle'] ?? ''));
     $cursor = (string)($_GET['cursor'] ?? '');
@@ -48,17 +48,17 @@ try {
     if (array_key_exists('since_id', $_GET)) {
         $out = vayuma_cf_newer($conn, $profile, (int)$_GET['since_id'], $limit, $tab === 'circle' ? $circle : null, $postType, $query, $tab === 'following', (int)($_GET['before_id'] ?? 0));
     } elseif ($postType !== '' || $query !== '') {
-        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $tab === 'circle' ? $circle : null, $postType, $query, $sort, $range, $tab === 'following');
+        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $tab === 'circle' ? $circle : null, $postType, $query, $sort, $range, $tab === 'following', $sort === 'new');
         $out['tab'] = $tab;
     } elseif ($tab === 'following') {
         $out = vayuma_cf_following($conn, $profile, $cursor, $limit, $screen);
     } elseif ($tab === 'circle' && $circle !== '' && $sort === 'new') {
-        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $circle, $postType, $query);
+        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $circle, $postType, $query, 'new', 'all', false, true);
         $out['tab'] = 'circle';
     } elseif ($tab === 'circle' && $circle !== '') {
         $out = vayuma_cf_circle($conn, $profile, $circle, $sort, $range, $cursor, $limit, $screen);
     } elseif ($sort === 'new') {
-        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, null, $postType, $query);
+        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, null, $postType, $query, 'new', 'all', false, true);
     } else {
         $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort, $screen);
     }

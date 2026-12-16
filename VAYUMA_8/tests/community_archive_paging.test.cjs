@@ -27,7 +27,8 @@ test('default Community feed pages the complete published archive by stable keys
   const page = read('community.php');
   assert.ok(page.includes('vayuma_cf_recent($conn, $feedProfile'), 'server-rendered first page uses same archive');
   const js = read('assets/js/community.js');
-  assert.ok(js.includes("sort: 'best'"), 'engagement-weighted For You is the default feed');
+  assert.ok(js.includes("tab: 'foryou', sort: 'new'"), 'the default For You feed reads the chronological DB archive');
+  assert.ok(page.includes("'new', 'all', false, true"), 'server first page omits already-viewed rows');
   assert.ok(js.includes('nonce: screenNonce'), 'existing page nonce remains supported');
   assert.ok(js.includes('state.generation++'), 'filter/tab reset invalidates stale responses');
   assert.ok(js.includes('state.requestController.abort()'), 'superseded fetches are cancelled');

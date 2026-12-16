@@ -420,6 +420,8 @@ body.community-route .cm-toolbar {
 }
 .cm-feed-search input:focus,.cm-feed-type select:focus { outline:2px solid var(--accent-emerald); outline-offset:1px; }
 .cm-feed-sync { width:min(100% - 28px,736px); margin:0 auto 6px; color:var(--text-muted); font:500 12px/18px var(--font-sans); }
+.cm-pullhint { display:flex; justify-content:center; gap:4px; min-height:24px; padding:3px 12px; color:var(--text-muted); font:500 11px/18px var(--font-sans); }
+.cm-pullhint.is-pulling { color:var(--accent-emerald); font-weight:700; }
 .cm-loadmore {
   display:flex; width:calc(100% - 28px); max-width:520px; min-height:46px;
   align-items:center; justify-content:center; margin:14px auto 24px; padding:0 16px;

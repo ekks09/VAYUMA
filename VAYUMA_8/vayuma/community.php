@@ -77,7 +77,7 @@ $feedProfile = $profile ?: ['id' => 0, 'county' => null];
 // nonce (boot.screenNonce) so page 2+ stays on the same deck.
 $bootScreen = bin2hex(random_bytes(4));
 try {
-    $firstPage = vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT);
+    $firstPage = vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT, null, '', '', 'new', 'all', false, true);
 } catch (Throwable $bootFeedError) {
     // 2026-12-13 (user: community "shows no posts"): the page must always
     // render — the client fetches the feed live and offers retry states.
@@ -110,7 +110,7 @@ $boot = [
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
-<link rel="stylesheet" href="assets/css/community.css?v=community-14">
+<link rel="stylesheet" href="assets/css/community.css?v=community-15">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
@@ -135,6 +135,7 @@ $boot = [
   <button class="cm-sortbtn cm-filter-toggle" id="cmFilterToggle" type="button" aria-label="Search and filters" aria-expanded="false" aria-controls="cmFeedControls"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M6 10h8m-5 5h2"/></svg></button>
 </section>
 </div><!-- /.cm-topstack (header + tabs + toolbar) -->
+<p class="cm-pullhint" id="cmPullHint" role="status" aria-live="polite"><span id="cmPullHintText">Pull down to refresh</span><span class="cm-pullhint__alt">· use Refresh feed above</span></p>
 <div class="cm-feed-controls" id="cmFeedControls" aria-label="Search and filter posts">
   <label class="cm-feed-search"><span class="cm-sr-only">Search posts in this feed</span><input id="cmFeedSearch" type="search" maxlength="80" placeholder="Search posts…" autocomplete="off"></label>
   <label class="cm-feed-type"><span class="cm-sr-only">Post type</span><select id="cmFeedType"><option value="">All posts</option><option value="farmer_live">Farmers</option><option value="vc_guide">Guides</option><option value="vc_alert">Alerts</option><option value="vc_market">Market</option></select></label>
@@ -268,7 +269,7 @@ $boot = [
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
-<script type="module" src="assets/js/community.js?v=community-14"></script>
+<script type="module" src="assets/js/community.js?v=community-15"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

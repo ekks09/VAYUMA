@@ -24,6 +24,12 @@ test('feed requests cannot overwrite a newly-selected tab, sort, or search', () 
   assert.ok(feed.includes('(p.score < '), 'ranked archive uses stable score plus id keyset');
   assert.ok(api.includes("elseif ($postType !== '' || $query !== '')"), 'API routes filtered pages to the archive query');
   assert.ok(api.includes('$postType, $query, $sort, $range'), 'API passes search/type through regardless of selected sort');
+  assert.ok(js.includes("tab: 'foryou', sort: 'new'"), 'the default feed is the chronological DB archive');
+  assert.ok(api.includes("'new', 'all', false, true"), 'Latest archive reads exclude already-viewed posts');
+  assert.ok(feed.includes('bool $excludeSeen = false') && feed.includes('community_post_views seen'), 'seen IDs are filtered in the database query');
+  assert.ok(feed.includes('Latest is a viewer-history feed') && !feed.includes('p.author_id = {$pid} OR NOT EXISTS (SELECT 1 FROM community_post_views seen'), 'read posts do not recycle even when they were authored by the viewer');
+  assert.ok(js.includes('useBootPage = !append && state.tab === \'foryou\' && state.sort === \'new\''), 'first paint uses the same chronological database feed');
+  assert.ok(js.includes('const readableHeight = () =>') && js.includes('entry.intersectionRect'), 'seen tracking works for tall photo cards');
 });
 
 test('new-post pill polls by since_id and prepends keyset batches without moving the reading position', () => {
@@ -69,8 +75,9 @@ test('refresh and filters remain PWA-reachable and the Post action is never hidd
   assert.ok(js.includes('t(\'no_new_posts\')'), 'successful refresh reports when no newer rows exist');
   assert.ok(js.includes('button.setAttribute(\'aria-busy\', \'true\')'), 'refresh exposes an accessible syncing state');
   assert.ok(js.includes('refreshFeedManually'), 'manual refresh action is wired');
-  assert.ok(!js.includes('function pullToRefresh()'), 'native PWA pull-to-refresh is not intercepted by custom touch handlers');
-  assert.ok(css.includes('overscroll-behavior-y: auto') && css.includes('touch-action: pan-y'), 'the document keeps native vertical scrolling and overscroll');
+  assert.ok(html.includes('id="cmPullHint"') && html.includes('Pull down to refresh'), 'farmers can see the pull-down refresh affordance');
+  assert.ok(js.includes('function enablePullDownRefresh()') && js.includes('distance >= 72'), 'a top-of-feed pull gesture triggers refresh');
+  assert.ok(css.includes('overscroll-behavior-y: auto') && css.includes('touch-action: pan-y'), 'the document keeps normal vertical scrolling and native overscroll');
   assert.ok(js.includes('function captureFeedAnchor()') && js.includes('restoreFeedAnchor(anchor)'), 'new posts retain the visible card and viewport offset');
   assert.ok(js.includes('before_id = beforeId') && js.includes('params.before_id = beforeId'), 'newer batches page by key without replacing the feed');
   assert.ok(!js.includes('hp.hidden = true'), 'primary Post stays available on empty and filtered feeds');

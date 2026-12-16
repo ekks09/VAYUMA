@@ -75,7 +75,7 @@ test('T66 feed behaviour fixes (2026-12-15 user): rotation, own-post visibility,
   // Boot page runs the shuffle with a per-login screen nonce and hands it to
   // the client so page 2+ stays on the same deck.
   assert.ok(page.includes("$bootScreen = bin2hex(random_bytes(4))"), 'per-login boot screen');
-  assert.ok(page.includes('vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT)'), 'boot feed starts from the complete chronological archive');
+  assert.ok(page.includes("vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT, null, '', '', 'new', 'all', false, true)"), 'boot feed starts from the complete chronological archive');
   assert.ok(page.includes("'screenNonce' => $bootScreen"), 'screen nonce in boot payload');
 
   const js = read('vayuma/assets/js/community.js');
@@ -110,7 +110,7 @@ test('T68 endless feed + stationary header + market/ledger fixes stay in place',
   assert.ok(js.includes('cm-postbtn-away'), 'header Post swaps out while FAB is up (one + Post at a time)');
   const page = read('vayuma/community.php');
   assert.ok(page.includes('class="cm-topstack"'), 'header + tabs + toolbar stick together');
-  assert.ok(page.includes('community.css?v=community-14') && page.includes('community.js?v=community-14'), 'cache-busted merged community assets');
+  assert.ok(page.includes('community.css?v=community-15') && page.includes('community.js?v=community-15'), 'cache-busted merged community assets');
   const css = read('vayuma/assets/css/community.css');
   assert.ok(css.includes('.cm-topstack') && css.includes('.cm-fab-hidden'), 'topstack + fab hide-state styled');
   const store = read('vayuma/assets/css/storefront.css');
