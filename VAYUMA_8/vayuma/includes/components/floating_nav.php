@@ -115,13 +115,13 @@ if (!function_exists('vayuma_floating_nav')) {
                 $cShort = $h($shortLabels[(string)$cLabel] ?? $label((string)$cLabel));
                 // 2026-12-11 smart farm log: the centre + is the flat third
                 // dock button; its 4 actions open the compact smart flows on
-                // farm_log.php (activity, money, harvest, note). No-JS still
-                // lands on the hub, so the control never dies.
+                // farm_log.php for activity; money actions go directly to
+                // the main ledger. No-JS still lands on a working page.
                 // 2026-12-12 master spec §8.4 quick-add rows ('List Produce'
                 // kept for the Tier-4 one-tap produce listing mandate).
                 $logActions = [
                     ['Log activity', 'farm_log.php?type=activity', 'activity', 'calendar-days'],
-                    ['Record expense', 'farm_log.php?type=money', 'money', 'money'],
+                    ['Record expense', 'expenses.php', 'money', 'money'],
                     ['Record sale', 'expenses.php#sales', '', 'money'],
                     ['Add task', 'calendar.php?view=day#fc-add-h', '', 'calendar-days'],
                     ['List Produce', 'add_produce.php', 'produce', 'produce'],

@@ -1,11 +1,8 @@
 // 2026-12-11 — Smart Farm Log model contract (user spec).
 //
 // The old long-form logging method is replaced by a farmer-aware model:
-// flat third dock button +, compact quick-log flows on farm_log.php (with
-// money logging), a KALRO-sourced crop catalog tied to Kenyan planting and
-// harvesting times, planting-window advice when dates are off, a
-// long-season path, and an explicit data-analysis layer that powers the
-// personalized experience.
+// flat third dock button +, a compact four-type quick log above optional
+// season details, and a direct link to the canonical Money/Expenses ledger.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -50,25 +47,32 @@ test('season engine: Kenyan zones, KALRO windows, season path, prompts, profile'
   assert.ok(se.includes('farm_data_analysis.php'), 'uses the analysis model');
 });
 
-test('smart log hub: compact flows incl. money, KALRO picker, analysis card', () => {
+test('smart log hub: four quick types lead, season details collapse, and money routes to ledger', () => {
   const page = read('farm_log.php');
   assert.ok(page.includes('name="log_action"'), 'log handler');
-  assert.ok(page.includes("name=\"entry_type\""), 'typed entries');
-  assert.ok(page.includes('name="amount_kes"'), 'money amount field');
-  assert.ok(page.includes('name="category"'), 'money category chips');
-  assert.ok(page.includes('vayuma_expense_save('), 'money writes the real ledger');
+  assert.ok(page.includes('name="entry_type"'), 'typed entries');
+  assert.doesNotMatch(page, /name="amount_kes"|name="category"/, 'money form is not duplicated in quick log');
+  assert.ok(page.includes('expenses.php'), 'main ledger remains the money destination');
+  assert.ok(page.includes("in_array($logType, ['money', 'expense', 'income'], true)"), 'legacy money Quick Log URLs redirect to the ledger');
   assert.ok(page.includes('farm_log_entries'), 'journal writes');
-  assert.ok(page.includes('kalro_crop'), 'KALRO crop picker');
-  assert.ok(page.includes('vayuma_se_window_fit('), 'planting-window advice');
-  assert.ok(page.includes('vayuma_se_season_path('), 'long-season path');
-  assert.ok(page.includes('vayuma_se_next_actions('), 'smart prompts');
-  assert.ok(page.includes('vayuma_se_personal_profile('), 'personal strip');
-  assert.ok(page.includes('vayuma_se_spending_insights('), 'spend analysis card');
+  assert.ok(page.includes("['activity' => 'Activity', 'harvest' => 'Harvest', 'livestock' => 'Livestock', 'note' => 'Note']"), 'four core log types');
+  assert.ok(page.indexOf('id="fl-log"') < page.indexOf('class="fl-season fl-card"'), 'Quick Log precedes season details');
+  assert.ok(page.includes('<details class="fl-season fl-card">'), 'season path is collapsed by default');
+  assert.ok(page.includes('7-stage timeline'), 'compact summary discloses timeline length');
+  assert.doesNotMatch(page, /Crops by KALRO Calendar|fl-strip__line|vayuma_se_personal_profile\(/, 'redundant calendar and AI profile intro removed');
+  assert.ok(page.includes('class="fl-money-summary"'), 'compact ledger row replaces spend analysis');
+  const seasonEngine = read('lib/farm_season_engine.php');
+  assert.ok(seasonEngine.includes("entry_type IN ('activity','harvest','livestock','input','note')"), 'recent entries only include farmer logs');
+  assert.ok(seasonEngine.includes("NOT LIKE 'farm_location_updated%'"), 'farm-location audit events are excluded');
+  assert.ok(seasonEngine.includes("NOT LIKE 'enterprise_added%'"), 'enterprise audit events are excluded');
   assert.ok(page.includes('data-busy-label="Saving…"'), 'submit busy lock');
   const css = read('assets/css/farm-log.css');
-  assert.ok(css.includes('.fl-path__bar'), 'season progress bar');
-  assert.ok(css.includes('.fl-chip'), 'compact category chips');
-  assert.ok(css.includes('tnum'), 'tabular money');
+  assert.ok(css.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'), 'four tabs fit without horizontal overflow');
+  assert.ok(css.includes('color: #d1fae5;') && css.includes('color: #052e16;'), 'inactive and active tabs maintain high contrast');
+  assert.ok(css.includes('grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr)'), 'title/date row prioritizes title space');
+  assert.ok(css.includes('grid-template-columns: minmax(0, 1fr);'), 'narrow phones stack form inputs');
+  assert.ok(css.includes('.fl-back-link') && css.includes("content: '→'"), 'back and next actions remain visibly contrasted and directional');
+  assert.ok(css.includes('text-overflow: ellipsis;') && css.includes('flex: 0 0 auto;'), 'recent titles truncate while dates stay fixed-width');
 });
 
 test('dock: flat third + button, no floating elevation, smart actions', () => {

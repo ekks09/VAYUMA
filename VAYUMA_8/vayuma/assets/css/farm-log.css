@@ -1,8 +1,7 @@
 /*
  * VAYUMA — Smart Farm Log hub (2026-12-11).
- * Compact, farmer-first cards: season path, one-tap prompts, quick-log
- * flows (2-3 fields), KALRO window advice, spend analysis. Mobile-first —
- * small controls, tabular money, no walls of inputs.
+ * Compact farmer-first log controls; four fixed-width tabs, a collapsed
+ * season path, and collision-safe recent entries for mobile screens.
  */
 .fl-strip {
   margin: 0 0 10px;
@@ -79,46 +78,81 @@
 .fl-prompts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .fl-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 40px;
   padding: 8px 12px;
-  border: 1px solid #B7D8C2;
-  border-radius: 999px;
-  background: #EAF4EC;
-  color: #1F6B42;
+  border: 1px solid #346347;
+  border-radius: 10px;
+  background: #13261b;
+  color: #e6f4ea;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
   text-decoration: none;
 }
+.fl-prompt::after { content: '→'; flex: 0 0 auto; color: #8de0aa; }
+.fl-prompt:hover { background: #1a3827; color: #fff; border-color: #5a946d; }
+.fl-back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #346347;
+  border-radius: 10px;
+  background: #13261b;
+  color: #e6f4ea;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.fl-back-link:hover { background: #1a3827; color: #fff; border-color: #5a946d; }
 
 /* quick-log tabs + form */
 .fl-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  overflow-x: auto;
-  margin-bottom: 10px;
-  scrollbar-width: none;
+  margin-bottom: 12px;
 }
-.fl-tabs::-webkit-scrollbar { display: none; }
 .fl-tab {
-  flex: 0 0 auto;
-  padding: 6px 12px;
-  border: 1px solid var(--va-border, #DDE7E0);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--va-ink, #13271C);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 4px;
+  border: 1px solid #2e4d3a;
+  border-radius: 9px;
+  background: #13261b;
+  color: #d1fae5;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 .fl-tab.is-active {
-  background: #0F2B1D;
-  border-color: #0F2B1D;
-  color: #fff;
+  background: #10b981;
+  border-color: #10b981;
+  color: #052e16;
+}
+.fl-tab:focus-visible, .fl-back-link:focus-visible, .fl-prompt:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
 }
 .fl-form__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 8px;
   margin-bottom: 8px;
 }
@@ -137,13 +171,17 @@
 .fl-field input,
 .fl-field select,
 .fl-field textarea {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  min-height: 42px;
   padding: 8px 10px;
   border: 1px solid var(--va-border, #DDE7E0);
   border-radius: 8px;
   font: inherit;
   font-size: 14px;
 }
+.fl-field input[type="date"] { padding-inline: 6px; }
 .fl-chips {
   display: flex;
   flex-wrap: wrap;
@@ -243,27 +281,92 @@
 }
 .fl-entries li {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: 8px;
-  align-items: baseline;
-  padding: 6px 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 8px 0;
   border-bottom: 1px solid var(--va-border, #DDE7E0);
   font-size: 12px;
 }
 .fl-entries li:last-child { border-bottom: 0; }
 .fl-entry__type {
-  padding: 1px 8px;
+  flex: 0 0 auto;
+  padding: 3px 7px;
   border-radius: 999px;
   background: #EAF4EC;
   color: #1F6B42;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   text-transform: uppercase;
 }
-.fl-entry__title { flex: 1; min-width: 0; }
-.fl-entry__date { color: var(--va-muted, #5A6B60); }
+.fl-entry__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fl-entry__date {
+  flex: 0 0 auto;
+  color: var(--va-muted, #5A6B60);
+  white-space: nowrap;
+  font-size: 11px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .fl-path__bar span, .fl-breakdown__bar span { transition: none !important; }
+}
+
+/* Compact, collapsed season timeline and ledger link. */
+.fl-season { padding: 0; overflow: hidden; }
+.fl-season__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.fl-season__summary::-webkit-details-marker { display: none; }
+.fl-season__status { display: grid; gap: 3px; min-width: 0; }
+.fl-season__status strong { color: #13261b; font-size: 13px; line-height: 1.35; }
+.fl-season__status small { color: #52685a; font-size: 11px; line-height: 1.35; }
+.fl-season__chevron { flex: 0 0 auto; color: #1F6B42; font-size: 22px; transition: transform .16s ease; }
+.fl-season[open] .fl-season__chevron { transform: rotate(180deg); }
+.fl-season__details { padding: 0 14px 12px; }
+.fl-season__details .fl-path__bar { margin: 2px 0 8px; }
+.fl-money-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin: 0 0 10px;
+  padding: 10px 13px;
+  border: 1px solid #B7D8C2;
+  border-radius: 11px;
+  background: #EAF4EC;
+  color: #14532d;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.fl-money-summary strong { flex: 0 0 auto; white-space: nowrap; }
+.fl-money-summary:hover { background: #dff0e4; border-color: #76ad87; }
+.va-main--content > .vy-workspace-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.va-main--content > .vy-workspace-bar .vy-workspace-bar__left { min-width: 0; }
+
+@media (max-width: 360px) {
+  .fl-form__row { grid-template-columns: minmax(0, 1fr); }
+  .fl-tabs { gap: 5px; }
+  .fl-tab { padding-inline: 3px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-season__chevron { transition: none; }
 }
 
 /* my-crops experience row (2026-12-11 personalization) */
