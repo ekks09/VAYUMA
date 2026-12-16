@@ -452,11 +452,15 @@ function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int 
 }
 
 /** Lightweight X-style since_id check; does not repaint or mutate a scroll feed. */
-function vayuma_cf_newer(mysqli $conn, array $profile, int $sinceId, int $limit, ?string $circle = null, string $postType = '', string $query = '', bool $followingOnly = false): array
+function vayuma_cf_newer(mysqli $conn, array $profile, int $sinceId, int $limit, ?string $circle = null, string $postType = '', string $query = '', bool $followingOnly = false, int $beforeId = 0): array
 {
     $pid = max(0, (int)($profile['id'] ?? 0));
     $sinceId = max(0, $sinceId);
+    $beforeId = max(0, $beforeId);
     $where = vayuma_cf_archive_where($conn, $pid, $circle, $postType, $query, $followingOnly) . ' AND p.id > ' . $sinceId;
+    if ($beforeId > 0) {
+        $where .= ' AND p.id < ' . $beforeId;
+    }
     $countRes = $conn->query('SELECT COUNT(*) AS n FROM community_posts p JOIN community_profiles a ON a.id = p.author_id ' . $where);
     if (!$countRes) {
         throw new RuntimeException('Community newer-post count failed: ' . $conn->error);

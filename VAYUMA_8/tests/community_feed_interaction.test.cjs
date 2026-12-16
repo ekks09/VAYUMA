@@ -26,7 +26,7 @@ test('feed requests cannot overwrite a newly-selected tab, sort, or search', () 
   assert.ok(api.includes('$postType, $query, $sort, $range'), 'API passes search/type through regardless of selected sort');
 });
 
-test('new-post pill polls by since_id, preserves scroll until tapped, and prepends only after top transition', () => {
+test('new-post pill polls by since_id and prepends keyset batches without moving the reading position', () => {
   const feed = read('lib/community/Feed.php');
   const api = read('api/community/feed.php');
   const js = read('assets/js/community.js');
@@ -36,9 +36,9 @@ test('new-post pill polls by since_id, preserves scroll until tapped, and prepen
   assert.ok(api.includes("array_key_exists('since_id', $_GET)"), 'API distinguishes polls from archive paging');
   assert.ok(js.includes('setInterval(checkForNewPosts, 30000)'), 'new-post checks run regularly');
   assert.ok(js.includes('newPostButtonLabel(state.newerCount)'), 'pill shows the count');
-  assert.ok(js.includes('await smoothFeedToTop();'), 'tap action waits for the scroll transition');
+  assert.ok(js.includes('captureFeedAnchor()') && js.includes('restoreFeedAnchor(anchor)'), 'tap action restores the reader position after insertion');
   assert.ok(js.includes('mount.prepend(node)'), 'tap action prepends newest cards');
-  assert.ok(js.includes('if (exactCount > posts.length)'), 'large update batches rebase on page one without leaving a gap');
+  assert.ok(js.includes('params.before_id = beforeId') && js.includes('posts.length >= expectedCount'), 'large update batches continue with stable keyset pages');
 });
 
 test('infinite scroll has a manual fallback, append errors keep the cursor, and only null cursor ends archive', () => {
@@ -61,16 +61,22 @@ test('refresh and filters remain PWA-reachable and the Post action is never hidd
   assert.ok(html.includes('id="cmFilterToggle"') && html.includes('aria-controls="cmFeedControls"'), 'mobile search/filter row is collapsible');
   assert.ok(html.includes('id="cmFeedControls"'), 'filters have a controlled disclosure panel');
   assert.match(read('assets/css/community.css'), /cm-refreshbtn\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/s, 'refresh button is a fixed square');
-  assert.ok(js.includes("screenNonce = Math.random().toString(36).slice(2, 12)"), 'manual refresh re-seeds the discovery deck');
-  assert.ok(js.includes('previousOrder.some((id, i) => id !== nextOrder[i])'), 'a reshuffled identical set still reports a visible feed change');
+  assert.ok(js.includes('const count = await checkForNewPosts(true)'), 'manual refresh checks for newer feed rows without resetting the reader');
+  assert.ok(js.includes('count > 0 && (window.scrollY || 0) <= 2'), 'only a reader already at the top auto-loads refreshed posts');
+  assert.ok(js.includes('newerCount > 0') && js.includes('newPostsPill.hidden = false'), 'newer posts appear in the unobtrusive pill while scrolled');
   assert.ok(html.includes('id="cmPostFab"'), 'dedicated floating Post action is present');
   assert.ok(js.includes("$('#cmPostFab').onclick = openComposer"), 'floating action opens the composer');
   assert.ok(js.includes('t(\'no_new_posts\')'), 'successful refresh reports when no newer rows exist');
   assert.ok(js.includes('button.setAttribute(\'aria-busy\', \'true\')'), 'refresh exposes an accessible syncing state');
   assert.ok(js.includes('refreshFeedManually'), 'manual refresh action is wired');
-  assert.ok(js.includes('function pullToRefresh()'), 'touch pull refresh is implemented once');
+  assert.ok(!js.includes('function pullToRefresh()'), 'native PWA pull-to-refresh is not intercepted by custom touch handlers');
+  assert.ok(css.includes('overscroll-behavior-y: auto') && css.includes('touch-action: pan-y'), 'the document keeps native vertical scrolling and overscroll');
+  assert.ok(js.includes('function captureFeedAnchor()') && js.includes('restoreFeedAnchor(anchor)'), 'new posts retain the visible card and viewport offset');
+  assert.ok(js.includes('before_id = beforeId') && js.includes('params.before_id = beforeId'), 'newer batches page by key without replacing the feed');
   assert.ok(!js.includes('hp.hidden = true'), 'primary Post stays available on empty and filtered feeds');
   assert.ok(css.includes('position: sticky; top: calc(var(--hdr-h) + var(--safe-t) + var(--strip-h))'), 'sort and refresh controls stay reachable under sticky header');
-  assert.ok(css.includes('.cm-postfab {\n  position:fixed;'), 'Post action is anchored above the safe-area-aware dock');
+  assert.ok(css.includes('.cm-postfab {\n  position: fixed;') && css.includes('var(--dock-height, 66px) + var(--dock-gap, 14px) * 2'), 'Post action clears the shared dock and safe area');
+  assert.ok(html.includes('class="cm-postfab cm-fab-hidden"'), 'floating Post starts hidden until the reader scrolls');
+  assert.ok(js.includes("fab.classList.toggle('cm-fab-hidden', !scrolled)"), 'the fixed Post action appears only after scrolling');
   assert.ok(css.includes('.cm-score,.cm-cmt-pill span { white-space:nowrap;'), 'counts stay compact and never wrap');
 });

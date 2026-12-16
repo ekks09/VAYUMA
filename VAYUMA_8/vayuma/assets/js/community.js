@@ -445,22 +445,22 @@ function feedRequestParams() {
   };
 }
 async function checkForNewPosts(force = false) {
-  if (newPostPollBusy || state.loading || document.hidden || !state.headId || state.tab === 'following' || state.sort !== 'new') return;
-  if (!force && Date.now() - state.lastNewCheck < 20000) return;
+  if (newPostPollBusy || state.loading || document.hidden || !state.headId) return null;
+  if (!force && Date.now() - state.lastNewCheck < 20000) return null;
   state.lastNewCheck = Date.now();
   newPostPollBusy = true;
   const params = Object.assign(feedRequestParams(), { since_id: state.headId });
   try {
     const j = await api('feed.php', params, 'GET');
-    if (j && j.ok && j.data) {
-      state.newerCount = Math.max(0, Number(j.data.new_count) || 0);
-      if (state.newerCount > 0) {
-        newPostsPill.textContent = newPostButtonLabel(state.newerCount);
-        newPostsPill.hidden = false;
-      } else {
-        newPostsPill.hidden = true;
-      }
+    if (!j || !j.ok || !j.data) return false;
+    state.newerCount = Math.max(0, Number(j.data.new_count) || 0);
+    if (state.newerCount > 0) {
+      newPostsPill.textContent = newPostButtonLabel(state.newerCount);
+      newPostsPill.hidden = false;
+    } else {
+      newPostsPill.hidden = true;
     }
+    return state.newerCount;
   } finally {
     newPostPollBusy = false;
   }
@@ -468,26 +468,6 @@ async function checkForNewPosts(force = false) {
 window.addEventListener('focus', () => checkForNewPosts(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNewPosts(true); });
 setInterval(checkForNewPosts, 30000);
-(function pullToRefresh() {
-  const zone = document.getElementById('cm-feed');
-  if (!zone) return;
-  let startY = 0;
-  let pulling = false;
-  zone.addEventListener('touchstart', (event) => {
-    startY = event.touches[0].clientY;
-    pulling = window.scrollY <= 2 && !state.loading;
-  }, { passive: true });
-  zone.addEventListener('touchmove', (event) => {
-    if (!pulling || state.loading) return;
-    if (event.touches[0].clientY - startY > 96) {
-      pulling = false;
-      refreshFeedManually();
-    }
-  }, { passive: true });
-  zone.addEventListener('touchend', () => { pulling = false; }, { passive: true });
-  zone.addEventListener('touchcancel', () => { pulling = false; }, { passive: true });
-})();
-
 function skeleton() {
   const s = el('div', 'cm-skeleton');
   s.innerHTML = '<div class="sk" style="width:55%;height:14px;margin-bottom:10px"></div><div class="sk" style="height:18px;margin-bottom:8px"></div><div class="sk" style="height:18px;width:80%;margin-bottom:12px"></div><div class="sk" style="aspect-ratio:16/10;border-radius:12px;margin-bottom:12px"></div><div class="sk" style="width:60%;height:16px"></div>';
@@ -755,24 +735,15 @@ async function refreshFeedManually() {
   manualRefreshBusy = true;
   const button = $('#cmRefreshBtn');
   const status = $('#cmFeedStatus');
-  const previousOrder = [...state.rendered];
-  const previousIds = new Set(previousOrder);
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.classList.add('is-syncing'); }
   if (status) { status.textContent = t('refreshing'); status.hidden = false; }
   try {
-    await smoothFeedToTop();
-    // A fresh screen seed reshuffles the For You deck instead of replaying the
-    // same cursor ordering. New remains chronological when explicitly selected.
-    screenNonce = Math.random().toString(36).slice(2, 12);
-    resetFeedState();
-    await renderFeed(false);
-    const failed = !!$('#cmFeed .cm-errcard');
-    const nextOrder = [...state.rendered];
-    const changed = nextOrder.some((id) => !previousIds.has(id))
-      || (previousOrder.length === nextOrder.length && previousOrder.some((id, i) => id !== nextOrder[i]));
-    if (failed) toast(t('feed_error'));
-    else if (!changed) toast(t('no_new_posts'));
-    else toast(t('feed_updated'));
+    const count = await checkForNewPosts(true);
+    if (count === false || count === null) toast(t('feed_error'));
+    else if (count > 0 && (window.scrollY || 0) <= 2) await showNewPosts();
+    else if (count === 0) toast(t('no_new_posts'));
+    // When scrolled, leave the new-post pill in place: the reader decides when
+    // to insert updates, and showNewPosts restores their visible card anchor.
   } catch (e) {
     toast(t('feed_error'));
   } finally {
@@ -781,61 +752,96 @@ async function refreshFeedManually() {
     if (status) status.hidden = true;
   }
 }
+function captureFeedAnchor() {
+  const cards = $$('#cmFeed .cm-card');
+  const card = cards.find((node) => {
+    const rect = node.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < window.innerHeight;
+  });
+  if (!card) return { scrollY: window.scrollY || 0, card: null, top: 0 };
+  return { scrollY: window.scrollY || 0, card, top: card.getBoundingClientRect().top };
+}
+function restoreFeedAnchor(anchor) {
+  requestAnimationFrame(() => {
+    if (anchor.card && anchor.card.isConnected) {
+      const shift = anchor.card.getBoundingClientRect().top - anchor.top;
+      if (Math.abs(shift) > 1) window.scrollBy(0, shift);
+    } else {
+      const shift = (window.scrollY || 0) - anchor.scrollY;
+      if (Math.abs(shift) > 1) window.scrollBy(0, -shift);
+    }
+  });
+}
 async function showNewPosts() {
   if (state.loading || !state.headId) return;
-  newPostsPill.disabled = true;
-  newPostsPill.textContent = t('load_new');
-  await smoothFeedToTop();
   const generation = state.generation;
+  const sinceId = state.headId;
+  const anchor = captureFeedAnchor();
+  newPostsPill.disabled = true;
+  newPostsPill.setAttribute('aria-busy', 'true');
+  newPostsPill.textContent = t('load_new');
   state.loading = true;
-  const controller = new AbortController();
-  state.requestController = controller;
-  const params = Object.assign(feedRequestParams(), { since_id: state.headId });
-  const j = await api('feed.php', params, 'GET', controller.signal);
-  if (generation !== state.generation) return;
-  if (!j || !j.ok || !j.data) {
-    state.loading = false;
-    state.requestController = null;
-    syncLoadMore();
-    newPostsPill.disabled = false;
-    newPostsPill.textContent = newPostButtonLabel(state.newerCount);
-    toast((j && j.error && j.error.message) || t('feed_error'));
-    return;
-  }
-  const posts = Array.isArray(j.data.posts) ? j.data.posts : [];
-  const exactCount = Number(j.data.new_count) || 0;
-  if (exactCount > posts.length) {
-    // There are more updates than the bounded prepend batch. Rebase at the
-    // latest first page; the normal keyset cursor will then cover every row.
+  const posts = [];
+  let beforeId = 0;
+  let expectedCount = 0;
+  let failed = null;
+  try {
+    // Newer results are keyset-paged as well; even a large burst is prepended
+    // without replacing the reader's current cards or moving their viewport.
+    for (let page = 0; page < 1000; page++) {
+      const controller = new AbortController();
+      state.requestController = controller;
+      const params = Object.assign(feedRequestParams(), { since_id: sinceId, limit: 20 });
+      if (beforeId) params.before_id = beforeId;
+      const j = await api('feed.php', params, 'GET', controller.signal);
+      if (generation !== state.generation) return;
+      if (!j || !j.ok || !j.data) {
+        failed = (j && j.error && j.error.message) || t('feed_error');
+        break;
+      }
+      const batch = Array.isArray(j.data.posts) ? j.data.posts : [];
+      if (page === 0) expectedCount = Number(j.data.new_count) || 0;
+      if (!batch.length) break;
+      posts.push(...batch);
+      beforeId = Number(batch[batch.length - 1].id) || 0;
+      if (!beforeId || posts.length >= expectedCount || batch.length < 20) break;
+    }
+    if (generation !== state.generation) return;
+    if (!failed && expectedCount > posts.length) failed = t('feed_error');
+    if (failed) {
+      toast(failed);
+      return;
+    }
+    const mount = $('#cmFeed');
+    let inserted = 0;
+    for (let i = posts.length - 1; i >= 0; i--) {
+      const post = posts[i];
+      const key = String(post && post.id);
+      if (!post || post.id == null || state.rendered.has(key)) continue;
+      const node = safeCard(post);
+      if (!node) continue;
+      state.rendered.add(key);
+      mount.prepend(node);
+      observeCard(post.id, node);
+      inserted++;
+    }
+    if (posts.length) state.headId = Math.max(state.headId, ...posts.map((post) => Number(post.id) || 0));
+    state.newerCount = 0;
+    state.lastNewCheck = Date.now();
     newPostsPill.hidden = true;
-    newPostsPill.disabled = false;
-    resetFeedState();
-    await renderFeed(false);
-    toast(t('feed_updated'));
-    return;
+    if (anchor.scrollY > 2) restoreFeedAnchor(anchor);
+    if (inserted) toast(t('feed_updated'));
+    else toast(t('no_new_posts'));
+  } finally {
+    if (generation === state.generation) {
+      state.loading = false;
+      state.requestController = null;
+      syncLoadMore();
+      newPostsPill.disabled = false;
+      newPostsPill.setAttribute('aria-busy', 'false');
+      if (!newPostsPill.hidden) newPostsPill.textContent = newPostButtonLabel(state.newerCount);
+    }
   }
-  const mount = $('#cmFeed');
-  let inserted = 0;
-  for (let i = posts.length - 1; i >= 0; i--) {
-    const post = posts[i];
-    const key = String(post && post.id);
-    if (!post || post.id == null || state.rendered.has(key)) continue;
-    const node = safeCard(post);
-    if (!node) continue;
-    state.rendered.add(key);
-    mount.prepend(node);
-    observeCard(post.id, node);
-    inserted++;
-  }
-  if (posts.length) state.headId = Math.max(state.headId, ...posts.map((post) => Number(post.id) || 0));
-  state.newerCount = 0;
-  state.lastNewCheck = Date.now();
-  newPostsPill.hidden = true;
-  newPostsPill.disabled = false;
-  state.loading = false;
-  state.requestController = null;
-  syncLoadMore();
-  if (inserted) toast(t('feed_updated'));
 }
 newPostsPill.onclick = showNewPosts;
 $('#cmRefreshBtn').addEventListener('click', refreshFeedManually);
@@ -870,40 +876,26 @@ $('#cmFeedSearch').addEventListener('input', () => {
 $('#cmFeedType').addEventListener('change', applyFeedFilters);
 
 /* ------------------------------------------------- stationary header §4.1 */
-// 2026-12-15 user ("make it stationary so people can post easily"): the
-// header and category strip NEVER hide on scroll — posting stays reachable.
-/* T68: floating Post FAB. The header Post button scrolls away on long feeds
-   ("the post button scrolls same as the posts so unreachable as one scrolls
-   down") — past 400px we swap the header button for a fixed compose FAB so
-   there is always exactly one + Post in reach. */
-(function postFabSwap() {
-  const fab = document.createElement('button');
-  fab.className = 'cm-postfab cm-fab-hidden';
-  fab.type = 'button';
-  fab.setAttribute('aria-label', 'Post');
-  fab.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-  fab.addEventListener('click', () => { openComposer(); });
-  document.body.appendChild(fab);
-  let hdrBtn = null;
+// Keep one Post action visible: the sticky header action at the top, then the
+// existing fixed FAB once the reader scrolls into the archive. This avoids
+// duplicate controls and keeps the floating target above the shared dock.
+(function postFabVisibility() {
+  const fab = $('#cmPostFab');
+  const hdrBtn = $('#cmPostBtn');
   function syncFab() {
-    hdrBtn = hdrBtn || document.getElementById('cmPostBtn');
-    if ((window.scrollY || 0) > 400) {
-      fab.classList.remove('cm-fab-hidden');
-      if (hdrBtn) hdrBtn.classList.add('cm-postbtn-away');
-    } else {
-      fab.classList.add('cm-fab-hidden');
-      if (hdrBtn) hdrBtn.classList.remove('cm-postbtn-away');
-    }
+    const scrolled = (window.scrollY || 0) > 400;
+    fab.classList.toggle('cm-fab-hidden', !scrolled);
+    fab.setAttribute('aria-hidden', scrolled ? 'false' : 'true');
+    fab.tabIndex = scrolled ? 0 : -1;
+    if (hdrBtn) hdrBtn.classList.toggle('cm-postbtn-away', scrolled);
   }
   window.addEventListener('scroll', syncFab, { passive: true });
   window.addEventListener('resize', syncFab);
   syncFab();
-  // T68: tapping the community title returns to the first post — with the whole
-  // top stack sticky, "reach the first post" is one tap away at any depth.
   document.addEventListener('click', (ev) => {
-    const t2 = ev.target;
-    if (!(t2 instanceof Element)) return;
-    if (t2.closest('.cm-screen-title, .cm-title') && !t2.closest('button, a, input, select, textarea, label')) {
+    const target = ev.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest('.cm-screen-title, .cm-title') && !target.closest('button, a, input, select, textarea, label')) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   });

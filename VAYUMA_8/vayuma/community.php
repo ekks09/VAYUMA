@@ -147,7 +147,7 @@ $boot = [
   <div id="cmEndNote" class="cm-endnote" hidden></div>
 </main>
 
-<button class="cm-postfab" id="cmPostFab" type="button" aria-label="Post">
+<button class="cm-postfab cm-fab-hidden" id="cmPostFab" type="button" aria-label="Post" aria-hidden="true" tabindex="-1">
   <span class="cm-postfab__icon" aria-hidden="true"></span><span class="cm-postfab__label">Post</span>
 </button>
 <div class="cm-toast" id="cmToast" role="status" hidden></div>

@@ -33,7 +33,9 @@ test('default Community feed pages the complete published archive by stable keys
   assert.ok(js.includes('state.requestController.abort()'), 'superseded fetches are cancelled');
   assert.ok(js.includes("since_id: state.headId"), 'newer-post polling is relative to the feed head');
   assert.ok(js.includes('newPostButtonLabel(state.newerCount)'), 'pill includes the count of newer posts');
-  assert.ok(js.includes('async function showNewPosts()') && js.includes('await smoothFeedToTop()'), 'tap prepends/refreshes only after a smooth top transition');
+  assert.ok(js.includes('async function showNewPosts()') && js.includes('captureFeedAnchor()') && js.includes('restoreFeedAnchor(anchor)'), 'newer posts prepend while preserving the reader anchor');
+  assert.ok(feed.includes('int $beforeId = 0') && feed.includes("$where .= ' AND p.id < ' . $beforeId"), 'newer feed supports keyset paging for large refresh batches');
+  assert.ok(api.includes("(int)($_GET['before_id'] ?? 0)"), 'API passes the newer-page key through to the feed query');
   assert.ok(js.includes("$('#cmLoadMore').addEventListener('click'"), 'manual Load older fallback complements the observer');
   assert.ok(js.includes('setTimeout(applyFeedFilters, 320)'), 'feed search is debounced');
   assert.ok(js.includes("$('#cmFeedType').addEventListener('change', applyFeedFilters)"), 'type filter resets the feed');
