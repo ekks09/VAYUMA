@@ -7,6 +7,7 @@ session_start();
 require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/payment_gate.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/market_store.php';
 require_once __DIR__ . '/lib/market_orders.php';
@@ -17,6 +18,9 @@ $tr = static fn($en, $kiswahili) => $sw ? $kiswahili : $en;
 $userId = (int)($_SESSION['user_id'] ?? 0);
 if ($userId < 1 || empty($_SESSION['logged_in'])) { header('Location: login.php'); exit; }
 $csrf = (string)($_SESSION['vayuma_csrf_token'] ?? '');
+$paymentProcessingEnabled = vayuma_payment_processing_enabled();
+$paymentNotice = (string)($_SESSION['market_payment_notice'] ?? '');
+unset($_SESSION['market_payment_notice']);
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['mkt_mark_notifications'] ?? '') === '1' && vayuma_csrf_valid()) {
     vayuma_mo_mark_notifications_read($conn, $userId);
 }
@@ -32,6 +36,22 @@ $stmt->execute();
 $res = $stmt->get_result();
 while ($res && ($r = $res->fetch_assoc())) $orders[] = $r;
 $stmt->close();
+$latestPaystackPayment = [];
+if ($paymentProcessingEnabled) {
+    try {
+        $paymentStmt = $conn->prepare('SELECT order_id, reference, authorization_url, status FROM mp_paystack_payments WHERE buyer_id=? ORDER BY id DESC LIMIT 100');
+        $paymentStmt->bind_param('i', $userId);
+        $paymentStmt->execute();
+        $paymentRows = $paymentStmt->get_result();
+        while ($paymentRows && ($paymentRow = $paymentRows->fetch_assoc())) {
+            $paymentOrderId = (int)$paymentRow['order_id'];
+            if (!isset($latestPaystackPayment[$paymentOrderId])) $latestPaystackPayment[$paymentOrderId] = $paymentRow;
+        }
+        $paymentStmt->close();
+    } catch (Throwable $e) {
+        error_log('VAYUMA marketplace payment status lookup unavailable.');
+    }
+}
 
 $favourites = [];
 $stmt = $conn->prepare("SELECT pl.*, u.full_name AS farmer_name, sp.verification_status AS farmer_verification
@@ -65,6 +85,7 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
   <h1 class="mkt-topbar__title"><?= $h($tr('My Orders', 'Maagizo Yangu')) ?></h1>
 </header>
 <main class="mkt-orders">
+  <?php if ($paymentNotice !== ''): ?><p class="mkt-cart-pay" role="status"><?= $h($paymentNotice) ?></p><?php endif; ?>
   <section aria-labelledby="mkt-orders-h">
     <h2 id="mkt-orders-h" class="mkt-shop__section"><?= $h($tr('Requests to buy', 'Maombi ya kununua')) ?></h2>
     <?php if (!$orders): ?>
@@ -79,7 +100,7 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
       <div class="mkt-order-row__body">
         <div class="mkt-order-row__title"><?= $h($o['produce_name'] ?? 'Produce') ?></div>
         <div class="mkt-order-row__meta"><?= $h($o['order_code']) ?> · <?= $h($o['quantity']) ?> <?= $h($o['unit']) ?> · KES <?= number_format((float)$o['total_amount'], 2) ?></div>
-        <div class="mkt-order-row__meta"><?= $h($tr('Seller', 'Muuza')) ?>: <?= $h($o['seller_name'] ?? '—') ?> · <?= $h($statusLabels[(string)$o['status']] ?? ucfirst((string)$o['status'])) ?></div>
+        <div class="mkt-order-row__meta"><?= $h($tr('Seller', 'Muuza')) ?>: <?= $h($o['seller_name'] ?? '—') ?> · <?= $h($statusLabels[(string)$o['status']] ?? ucfirst((string)$o['status'])) ?> · <?= $h('Payment: ' . ucfirst(str_replace('_', ' ', (string)($o['payment_status'] ?? 'unpaid')))) ?></div>
       </div>
       <div class="mkt-timeline" aria-label="<?= $h($tr('Order progress', 'Maendeleo ya agizo')) ?>">
         <?php
@@ -94,6 +115,14 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
       </div>
       <div class="mkt-order-row__actions">
         <a class="mkt-btn mkt-btn--ghost mkt-btn--sm" href="produce_details.php?id=<?= (int)$o['listing_id'] ?>"><?= $h($tr('View', 'Tazama')) ?></a>
+        <?php if ($paymentProcessingEnabled && (string)$o['status'] === 'pending' && in_array((string)($o['payment_status'] ?? 'unpaid'), ['unpaid', 'pending'], true)): ?>
+          <form method="post" action="api/market/paystack_resume.php" style="display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <?= vayuma_csrf_field() ?><input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
+            <label class="sr-only" for="mp-pay-email-<?= (int)$o['id'] ?>">Email for Paystack receipt</label>
+            <input id="mp-pay-email-<?= (int)$o['id'] ?>" name="email" type="email" maxlength="254" required autocomplete="email" value="<?= $h($_SESSION['email'] ?? '') ?>" placeholder="Receipt email">
+            <button type="submit" class="mkt-btn mkt-btn--primary mkt-btn--sm"><?= ($o['payment_status'] ?? '') === 'pending' ? 'Resume Paystack' : 'Pay with Paystack' ?></button>
+          </form>
+        <?php endif; ?>
         <?php if (in_array((string)$o['status'], ['pending', 'accepted'], true)): ?>
         <button class="mkt-btn mkt-btn--danger mkt-btn--sm" data-cancel-order="<?= (int)$o['id'] ?>"><?= $h($tr('Cancel', 'Ghairi')) ?></button>
         <?php endif; ?>

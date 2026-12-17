@@ -130,14 +130,14 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                 <form action="auth/login.php" method="POST" class="login-form">
                     <div class="login-field">
                         <label for="loginIdentifier">
-                            <?= htmlspecialchars(vayuma_lang_is_sw() ? 'Nambari ya simu' : 'Phone number', ENT_QUOTES, 'UTF-8') ?>
+                            <?= htmlspecialchars(t('email_phone'), ENT_QUOTES, 'UTF-8') ?>
                         </label>
                         <input
-                            type="tel"
+                            type="text"
                             id="loginIdentifier"
                             name="identifier"
                             autofocus
-                            placeholder="<?= htmlspecialchars(vayuma_lang_is_sw() ? 'Weka nambari yako ya simu' : 'Enter your phone number', ENT_QUOTES, 'UTF-8') ?>"
+                            placeholder="<?= htmlspecialchars(t('enter_email_phone'), ENT_QUOTES, 'UTF-8') ?>"
                             autocomplete="username"
                             required
                         >

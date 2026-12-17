@@ -11,6 +11,7 @@
  */
 declare(strict_types=1);
 require __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/payment_gate.php';
 require_once __DIR__ . '/../../lib/market_api.php';
 require_once __DIR__ . '/../../lib/market_orders.php';
 
@@ -27,6 +28,25 @@ $note = (string)($input['note'] ?? '');
 if (!is_array($items) || count($items) < 1 || count($items) > 20) {
     vayuma_mp_fail('validation', 'Your cart needs between 1 and 20 items.', 422);
 }
+$paymentMethod = (string)($input['payment_method'] ?? 'cash');
+if (!in_array($paymentMethod, ['cash', 'paystack'], true)) {
+    vayuma_mp_fail('validation', 'Choose a supported marketplace payment method.', 422);
+}
+if ($paymentMethod === 'paystack') {
+    if (!vayuma_payment_processing_enabled()) {
+        vayuma_mp_fail('payments_unavailable', 'Paystack marketplace checkout is not enabled.', 503);
+    }
+    foreach ($items as $item) {
+        $listingId = (int)($item['listing_id'] ?? 0);
+        $readyStmt = $conn->prepare("SELECT pl.id FROM produce_listings pl INNER JOIN mp_seller_profiles sp ON sp.user_id=pl.farmer_id WHERE pl.id=? AND pl.status='available' AND sp.paystack_subaccount_status='verified' AND sp.paystack_subaccount_code IS NOT NULL AND sp.paystack_subaccount_code<>'' LIMIT 1");
+        if (!$readyStmt) vayuma_mp_fail('payment_setup', 'Seller payment accounts are not configured.', 503);
+        $readyStmt->bind_param('i', $listingId);
+        $readyStmt->execute();
+        $ready = $readyStmt->get_result()->fetch_assoc();
+        $readyStmt->close();
+        if (!$ready) vayuma_mp_fail('seller_not_ready', 'Every seller in this cart must have a verified Paystack settlement account before checkout.', 409);
+    }
+}
 
 $orders = [];
 $failed = [];
@@ -40,6 +60,7 @@ foreach ($items as $item) {
     try {
         $created = vayuma_mo_create($conn, $listingId, $buyerId, $qty, $fulfilment, $address, $note);
         $orders[] = [
+            'id' => (int)$created['id'],
             'order_code' => (string)$created['order_code'],
             'listing_id' => $listingId,
             'total_amount' => round((float)$created['total_amount'], 2),

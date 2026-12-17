@@ -17,6 +17,8 @@
  * mp_payments exists for the M-Pesa STK Phase 2.
  */
 
+require_once __DIR__ . '/paystack_marketplace.php';
+
 const VAYUMA_MO_MAX_PRICE = 10000000.00;      // sanity ceiling, KES
 const VAYUMA_MO_MAX_QTY = 999999.00;
 
@@ -136,7 +138,12 @@ function vayuma_mo_transition(mysqli $conn, int $orderId, int $actorId, string $
         $status = (string)$order['status'];
         // Role + transition matrix (spec §8.3): reject anything else.
         $next = null;
-        if ($action === 'accept' && $isSeller && $status === 'pending') $next = 'accepted';
+        if ($action === 'accept' && $isSeller && $status === 'pending') {
+            if (($order['payment_method'] ?? 'cash') === 'paystack' && ($order['payment_status'] ?? '') !== 'paid') {
+                throw new DomainException('This order can be accepted only after Paystack confirms payment.');
+            }
+            $next = 'accepted';
+        }
         elseif ($action === 'decline' && $isSeller && $status === 'pending') $next = 'declined';
         elseif ($action === 'complete' && $isSeller && $status === 'accepted') $next = 'completed';
         elseif ($action === 'cancel' && ($isSeller || $isBuyer) && ($status === 'pending' || $status === 'accepted')) $next = 'cancelled';
@@ -168,11 +175,28 @@ function vayuma_mo_transition(mysqli $conn, int $orderId, int $actorId, string $
         $stmt->bind_param('si', $next, $orderId);
         if (!$stmt->execute()) throw new RuntimeException('Order update unavailable');
         $stmt->close();
+        $refundRequired = in_array($action, ['decline', 'cancel'], true)
+            && ($order['payment_method'] ?? '') === 'paystack'
+            && ($order['payment_status'] ?? '') === 'paid';
+        if ($refundRequired) {
+            $stmt = $conn->prepare("UPDATE mp_orders SET payment_status='refund_pending' WHERE id=? AND payment_method='paystack' AND payment_status='paid'");
+            if (!$stmt) throw new RuntimeException('Refund state unavailable');
+            $stmt->bind_param('i', $orderId);
+            if (!$stmt->execute()) throw new RuntimeException('Refund state unavailable');
+            $stmt->close();
+        }
         if (!$conn->commit()) throw new RuntimeException('Order commit unavailable');
+        if ($refundRequired) {
+            try {
+                vayuma_mp_paystack_request_refund($conn, $orderId, 'Marketplace order ' . $next . '.');
+            } catch (Throwable $refundError) {
+                error_log('VAYUMA marketplace refund needs reconciliation for order ' . $orderId);
+            }
+        }
         $other = $isSeller ? (int)$order['buyer_id'] : (int)$order['seller_id'];
         $labels = ['accepted' => 'accepted', 'declined' => 'declined', 'completed' => 'marked complete', 'cancelled' => 'cancelled'];
         vayuma_mo_notify($conn, $other, 'order_' . $next, 'Order ' . $order['order_code'] . ' was ' . ($labels[$next] ?? $next) . '.', 'marketplace_orders.php');
-        return ['id' => $orderId, 'order_code' => $order['order_code'], 'status' => $next];
+        return ['id' => $orderId, 'order_code' => $order['order_code'], 'status' => $next, 'payment_status' => $refundRequired ? 'refund_pending' : (string)($order['payment_status'] ?? 'unpaid')];
     } catch (Throwable $e) {
         try { $conn->rollback(); } catch (Throwable $ignored) {}
         throw $e;

@@ -16,6 +16,7 @@ vayuma_require_payment_processing();
 
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/paystack_webhook_security.php';
+require_once __DIR__ . '/lib/paystack_marketplace.php';
 
 header('Content-Type: application/json');
 http_response_code(200);
@@ -54,6 +55,67 @@ if (!is_array($event) || empty($event['event'])) {
 $eventName = $event['event'];
 $data = is_array($event['data'] ?? null) ? $event['data'] : [];
 $metadata = is_array($data['metadata'] ?? null) ? $data['metadata'] : [];
+$marketTransaction = is_array($data['transaction'] ?? null) ? $data['transaction'] : [];
+$marketReference = (string)($data['reference'] ?? $data['transaction_reference'] ?? $marketTransaction['reference'] ?? '');
+if ($marketReference !== '' && in_array($eventName, ['charge.success', 'charge.failed', 'refund.processed', 'refund.failed'], true)) {
+    try {
+        $marketLookup = $conn->prepare('SELECT id FROM mp_paystack_payments WHERE reference=? OR refund_reference=? LIMIT 1');
+        $marketLookup->bind_param('ss', $marketReference, $marketReference);
+        $marketLookup->execute();
+        $marketPayment = $marketLookup->get_result()->fetch_assoc();
+        $marketLookup->close();
+        if ($marketPayment) {
+            $rawDigest = hash('sha256', $raw);
+            $eventStmt = $conn->prepare('INSERT IGNORE INTO mp_paystack_events(event_hash,event_type,reference) VALUES(?,?,?)');
+            $eventStmt->bind_param('sss', $rawDigest, $eventName, $marketReference);
+            $eventStmt->execute();
+            $newEvent = $eventStmt->affected_rows === 1;
+            $eventStmt->close();
+            if (!$newEvent) {
+                $eventCheck = $conn->prepare('SELECT processed FROM mp_paystack_events WHERE event_hash=? LIMIT 1');
+                $eventCheck->bind_param('s', $rawDigest);
+                $eventCheck->execute();
+                $eventState = $eventCheck->get_result()->fetch_assoc();
+                $eventCheck->close();
+                if ($eventState && (int)$eventState['processed'] === 1) {
+                    http_response_code(200);
+                    echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'Duplicate marketplace event ignored']);
+                    exit;
+                }
+            }
+            if ($eventName === 'charge.success') {
+                $verifiedMarketTransaction = paystack_verify($marketReference);
+                vayuma_mp_paystack_settle($conn, $marketReference, $verifiedMarketTransaction);
+            } elseif ($eventName === 'charge.failed') {
+                $conn->begin_transaction();
+                $failStmt = $conn->prepare("UPDATE mp_paystack_payments SET status='failed', failure_reason='Provider reported charge failure' WHERE reference=? AND status='pending'");
+                $failStmt->bind_param('s', $marketReference);
+                $failStmt->execute();
+                $failStmt->close();
+                $orderStmt = $conn->prepare("UPDATE mp_orders o INNER JOIN mp_paystack_payments p ON p.order_id=o.id SET o.payment_status='unpaid', o.payment_method='cash' WHERE p.reference=? AND p.status='failed' AND o.payment_status='pending'");
+                $orderStmt->bind_param('s', $marketReference);
+                $orderStmt->execute();
+                $orderStmt->close();
+                $conn->commit();
+            } else {
+                vayuma_mp_paystack_refund_event($conn, $marketReference, $eventName);
+            }
+            $doneStmt = $conn->prepare('UPDATE mp_paystack_events SET processed=1, processed_at=NOW() WHERE event_hash=?');
+            $doneStmt->bind_param('s', $rawDigest);
+            $doneStmt->execute();
+            $doneStmt->close();
+            http_response_code(200);
+            echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'Marketplace event processed']);
+            exit;
+        }
+    } catch (Throwable $marketEventError) {
+        try { if ($conn->errno === 0) $conn->rollback(); } catch (Throwable $ignored) {}
+        error_log('VAYUMA marketplace Paystack webhook reconciliation failed.');
+        http_response_code(500);
+        echo json_encode(['ResultCode' => 1, 'ResultDesc' => 'Marketplace event processing failed']);
+        exit;
+    }
+}
 $subscriptionData = is_array($data['subscription'] ?? null) ? $data['subscription'] : [];
 $eventReference = (string)($data['reference'] ?? '');
 $isSubscriptionEvent = in_array($eventName, [
@@ -180,7 +242,7 @@ try {
     echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'Webhook processed']);
 } catch (Throwable $e) {
     $conn->rollback();
-    error_log('VAYUMA Paystack webhook error: ' . $e->getMessage());
+    error_log('VAYUMA Paystack webhook processing failed.');
     http_response_code(500);
     echo json_encode(['ResultCode' => 1, 'ResultDesc' => 'Processing failed']);
 }

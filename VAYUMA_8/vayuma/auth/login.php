@@ -16,11 +16,28 @@ if ($identifier === "" || $submittedPassword === "") {
 
 require_once __DIR__ . '/../includes/login_identity.php';
 require_once __DIR__ . '/../config/db.php';
-[$phone1, $phone2, $phone3] = vayuma_login_phone_variants($identifier);
+$isEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false && strlen($identifier) <= 190;
+if ($isEmail) {
+    // Restore the established email sign-in path while retaining phone login
+    // for new accounts that intentionally do not collect email at signup.
+    $emailIdentity = strtolower(trim($identifier));
+    $lookupSql = "SELECT id, full_name, phone, email, password, role FROM users WHERE email_identity = ? OR LOWER(TRIM(email)) = ? LIMIT 2";
+} else {
+    [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($identifier);
+    if ($phone1 === null) {
+        header("Location: ../login.php?error=invalid");
+        exit;
+    }
+    $lookupSql = "SELECT id, full_name, phone, email, password, role FROM users WHERE phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 2";
+}
 try {
-    $stmt = $conn->prepare("SELECT id, full_name, phone, email, password, role FROM users WHERE phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 2");
+    $stmt = $conn->prepare($lookupSql);
     if (!$stmt) throw new RuntimeException('Login query unavailable');
-    $stmt->bind_param("ssss", $phone1, $phone1, $phone2, $phone3);
+    if ($isEmail) {
+        $stmt->bind_param('ss', $emailIdentity, $emailIdentity);
+    } else {
+        $stmt->bind_param("ssss", $phone1, $phone1, $phone2, $phone3);
+    }
     if (!$stmt->execute()) throw new RuntimeException('Login query unavailable');
     $result = $stmt->get_result();
     if (!$result) throw new RuntimeException('Login query unavailable');

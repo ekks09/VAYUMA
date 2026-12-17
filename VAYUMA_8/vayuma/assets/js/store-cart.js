@@ -150,6 +150,14 @@
         var fulfil = app.querySelector('input[name="fulfilment"]:checked').value;
         var address = (document.getElementById('mktCartAddress') || {}).value || '';
         var note = (document.getElementById('mktCartNote') || {}).value || '';
+        var paystackEnabled = app.getAttribute('data-payments-enabled') === '1';
+        var receiptEmail = (document.getElementById('mktCartPaymentEmail') || {}).value || '';
+        var atPos = receiptEmail.indexOf('@');
+        var dotPos = receiptEmail.lastIndexOf('.');
+        if (paystackEnabled && (atPos < 1 || dotPos <= atPos + 1 || dotPos >= receiptEmail.length - 1 || receiptEmail.indexOf(' ') >= 0)) {
+          (document.getElementById('mktCartPaymentEmail') || {}).focus();
+          return;
+        }
         if (fulfil === 'delivery' && address.trim().length < 4) {
           addressWrap.hidden = false;
           (document.getElementById('mktCartAddress') || {}).focus();
@@ -159,9 +167,44 @@
         placeBtn.textContent = 'Placing order…';
         api('api/market/checkout.php', {
           items: lines.map(function (x) { return { listing_id: Number(x.id), quantity: Number(x.qty) }; }),
-          fulfilment: fulfil, address: address, note: note
+          fulfilment: fulfil, address: address, note: note, payment_method: paystackEnabled ? 'paystack' : 'cash'
         }).then(function (j) {
           if (j && j.ok && j.data && Array.isArray(j.data.orders) && j.data.orders.length) {
+            if (paystackEnabled) {
+              writeCart([]); // Orders now exist; avoid duplicate placement while hosted checkout runs.
+              var batchId = '';
+              if (window.crypto && window.crypto.getRandomValues) {
+                var bytes = new Uint8Array(16); window.crypto.getRandomValues(bytes);
+                batchId = Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+              } else {
+                batchId = (Date.now().toString(16) + Math.random().toString(16).slice(2)).padEnd(32, '0').slice(0, 32);
+              }
+              var paymentQueue = [];
+              var starts = Promise.resolve();
+              j.data.orders.forEach(function (order) {
+                starts = starts.then(function () {
+                  return api('api/market/paystack_start.php', { order_id: Number(order.id), email: receiptEmail.trim(), batch_id: batchId })
+                    .then(function (result) {
+                      if (!result || !result.ok || !result.data || !result.data.checkout) {
+                        throw new Error((result && result.error && result.error.message) || 'Could not start a seller payment.');
+                      }
+                      paymentQueue.push(result.data.checkout);
+                    });
+                });
+              });
+              starts.then(function () {
+                if (paymentQueue.length) { window.location.assign(paymentQueue[0].authorization_url); return; }
+                alert('Orders were created but no payment checkout started. Review them under My Orders before retrying.');
+              }).catch(function (err) {
+                if (paymentQueue.length) {
+                  alert('Some seller payment checkouts could not be prepared. Complete the available checkout, then review all orders.');
+                  window.location.assign(paymentQueue[0].authorization_url);
+                } else {
+                  alert(err.message || 'Could not start checkout. Review your orders before retrying.');
+                }
+              });
+              return;
+            }
             var codes = document.getElementById('mktCartCodes');
             codes.innerHTML = j.data.orders.map(function (o) {
               return '<div class="mkt-cart-codero"><strong class="tnum">' + o.order_code + '</strong><span>' + kes(o.total_amount) + '</span></div>';

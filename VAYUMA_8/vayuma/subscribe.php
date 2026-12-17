@@ -82,6 +82,13 @@ $monthlyAmount = is_numeric($priceCandidate) && (float)$priceCandidate > 0
     : null;
 $planReady = $plan !== null && (($plan['plan_type'] ?? '') !== 'paid' || $monthlyAmount !== null);
 $kesMonthlyFormatted = $monthlyAmount !== null ? number_format($monthlyAmount, 2) : '';
+$billingInterval = strtolower((string)($plan['billing_interval'] ?? 'monthly'));
+$billingIntervalLabel = match ($billingInterval) {
+    'quarterly' => 'quarter',
+    'biannually' => 'six months',
+    'annually' => 'year',
+    default => 'month',
+};
 if (!$planReady && $plan !== null) {
     $trialClaimable = false;
     if ($subscriptionError === '') {
@@ -144,7 +151,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <div class="vs-trial-pill" role="status">
         <span class="vs-trial-pill__dot" aria-hidden="true"></span>
         <strong>Free Trial: <?= $daysLeft ?> day<?= $daysLeft === 1 ? '' : 's' ?> left</strong>
-        <span>· Standard KES <?= h($kesMonthlyFormatted) ?>/month starts <?= h($activeTrialEndFormatted) ?></span>
+        <span>· Standard KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?> starts <?= h($activeTrialEndFormatted) ?></span>
         <a class="vs-trial-pill__link" href="subscription.php">Manage Plan</a>
       </div>
     <?php endif; ?>
@@ -204,9 +211,9 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <div class="vs-price-row">
           <span class="vs-price-currency">KES</span>
           <span class="vs-price-amount" id="vsPriceAmount"><?= h($kesMonthlyFormatted) ?></span>
-          <span class="vs-price-period">/ month</span>
+          <span class="vs-price-period">/ <?= h($billingIntervalLabel) ?></span>
         </div>
-        <p class="vs-price-caption">Billed monthly in Kenya Shillings. Longer billing periods can be added from Admin Subscription &amp; Pricing.</p>
+        <p class="vs-price-caption">One-time payment of Kenya Shillings per <?= h($billingIntervalLabel) ?>. Renew manually; no automatic billing.</p>
 
         <ul class="vs-features" aria-label="Included capabilities">
           <?php foreach ($planFeatures as $feat): ?>
@@ -226,7 +233,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <span class="vs-offer-tag">1st Month Free</span>
             </div>
             <p class="vs-offer-terms">
-              First <?= $trialDays ?> days <strong>FREE</strong>, then <strong>KES <?= h($kesMonthlyFormatted) ?>/month</strong> starting <strong><?= h($projectedBillingDate) ?></strong>. Cancel anytime. No M-Pesa PIN or card required today.
+              First <?= $trialDays ?> days <strong>FREE</strong>, then <strong>KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong> starting <strong><?= h($projectedBillingDate) ?></strong>. Renew manually; no payment method is stored for automatic billing.
             </p>
             <form method="post" action="claim_trial.php">
               <?= vayuma_csrf_field() ?>
@@ -257,7 +264,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <span class="vs-step__icon">3</span>
               <div>
                 <strong>Day <?= $trialDays ?> — <?= h($projectedBillingDate) ?></strong>
-                <p>Continue seamlessly at standard KES <?= h($kesMonthlyFormatted) ?>/month, or cancel beforehand at zero cost.</p>
+                <p>Continue with a one-time payment of KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?>, or do not renew.</p>
               </div>
             </div>
           </div>
@@ -270,7 +277,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <span class="vs-offer-tag"><?= (int)$daysLeft ?> Days Remaining</span>
             </div>
             <p class="vs-offer-terms">
-              You have full access until <strong><?= h($activeTrialEndFormatted) ?></strong>. Standard rate after trial: <strong>KES <?= h($kesMonthlyFormatted) ?>/month</strong>.
+              You have full access until <strong><?= h($activeTrialEndFormatted) ?></strong>. Standard one-time term payment after trial: <strong>KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong>.
             </p>
             <a class="vs-cta-btn" href="<?= h($dashboardRoute) ?>">
               <span>Open Your Workspace</span>
@@ -298,34 +305,35 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <!-- Trial already claimed: standard paid subscribe flow -->
           <div class="vs-offer-box">
             <div class="vs-offer-top">
-              <span class="vs-zero-due">Standard Monthly Access</span>
-              <span class="vs-offer-tag">KES <?= h($kesMonthlyFormatted) ?>/mo</span>
+              <span class="vs-zero-due">Standard Paid Access</span>
+              <span class="vs-offer-tag">KES <?= h($kesMonthlyFormatted) ?> / <?= h($billingIntervalLabel) ?></span>
             </div>
             <p class="vs-offer-terms">
-              Your one-time 30-day free trial has already been used on this account. Activate or renew your standard plan at <strong>KES <?= h($kesMonthlyFormatted) ?>/month</strong> to restore full access. All your farms, crops, and calendar records are safely preserved.
+              Your free trial has already been used on this account. Restore full access with a one-time payment of <strong>KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong>. All your farms, crops, and calendar records are safely preserved.
             </p>
             <?php if ($paymentLiveEnabled): ?>
-              <form method="post" action="subscription_stkpush.php" style="display:grid;gap:10px;">
+              <form method="post" action="paystack_subscribe.php" style="display:grid;gap:10px;">
                 <?= vayuma_csrf_field() ?>
-                <label class="sr-only" for="vsMpesaPhone">M-Pesa Phone Number</label>
+                <label class="sr-only" for="vsPaystackEmail">Email for Paystack receipt</label>
                 <input
-                  type="tel"
-                  id="vsMpesaPhone"
-                  name="phone"
+                  type="email"
+                  id="vsPaystackEmail"
+                  name="email"
+                  maxlength="254"
                   required
-                  autocomplete="tel"
-                  inputmode="tel"
-                  pattern="[0-9+ ]{9,15}"
-                  placeholder="Enter M-Pesa number (07XX XXX XXX)"
+                  autocomplete="email"
+                  value="<?= h($_SESSION['email'] ?? '') ?>"
+                  placeholder="Email for payment receipt"
                   style="background:#0A120E;border:1px solid rgba(167,243,208,0.24);border-radius:12px;padding:12px 14px;color:#FFF;font-size:0.95rem;"
                 >
                 <button type="submit" class="vs-cta-btn" id="vsSubscribeNowBtn">
-                  Subscribe Now — KES <?= h($kesMonthlyFormatted) ?>/mo
+                  Pay once — KES <?= h($kesMonthlyFormatted) ?> / <?= h(str_replace('_', ' ', (string)($plan['billing_interval'] ?? 'monthly'))) ?>
                 </button>
+                <small>Manual renewal only; no automatic charges.</small>
               </form>
             <?php else: ?>
               <a class="vs-cta-btn" href="subscription.php#subscription-details" id="vsSubscribeNowBtn">
-                View plan &amp; payment status — KES <?= h($kesMonthlyFormatted) ?>/mo
+                View plan &amp; payment status — KES <?= h($kesMonthlyFormatted) ?> / <?= h($billingIntervalLabel) ?>
               </a>
             <?php endif; ?>
           </div>
@@ -369,7 +377,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </details>
         <details class="vs-faq-item">
           <summary>What happens to my farm &amp; calendar data if my plan expires?</summary>
-          <p>Your farms, crop histories, calendar events, and marketplace records are never deleted when a trial or monthly cycle ends. Renewing at KES <?= h($kesMonthlyFormatted) ?>/month reopens everything immediately.</p>
+          <p>Your farms, crop histories, calendar events, and marketplace records are never deleted when a trial or paid term ends. A confirmed manual renewal at KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?> restores access.</p>
         </details>
         <details class="vs-faq-item">
           <summary>Which payment methods are supported in Kenya?</summary>

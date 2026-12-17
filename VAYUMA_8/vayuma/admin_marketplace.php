@@ -34,6 +34,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $action = (string)($_POST['action'] ?? '');
 
+    if ($action === 'paystack_seller_account') {
+        $sellerId = filter_var($_POST['seller_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $subaccount = strtoupper(trim((string)($_POST['subaccount_code'] ?? '')));
+        $accountStatus = (string)($_POST['subaccount_status'] ?? 'unconfigured');
+        if ($sellerId === false || !in_array($accountStatus, ['pending', 'verified', 'disabled', 'unconfigured'], true)
+            || ($subaccount !== '' && !preg_match('/^ACCT_[A-Z0-9]+$/', $subaccount))
+            || ($accountStatus === 'verified' && $subaccount === '')) {
+            $_SESSION['market_flash_error'] = 'Enter a valid Paystack subaccount code and review status.';
+        } else {
+            try {
+                $conn->begin_transaction();
+                $existsStmt = $conn->prepare('SELECT user_id, paystack_subaccount_code, paystack_subaccount_status FROM mp_seller_profiles WHERE user_id=? LIMIT 1 FOR UPDATE');
+                if (!$existsStmt) throw new RuntimeException('seller payment setup unavailable');
+                $existsStmt->bind_param('i', $sellerId);
+                $existsStmt->execute();
+                $sellerBefore = $existsStmt->get_result()->fetch_assoc();
+                $existsStmt->close();
+                if (!$sellerBefore) throw new DomainException('Seller profile not found.');
+                $oldCode = (string)($sellerBefore['paystack_subaccount_code'] ?? '');
+                $oldStatus = (string)($sellerBefore['paystack_subaccount_status'] ?? 'unconfigured');
+                $stmt = $conn->prepare('UPDATE mp_seller_profiles SET paystack_subaccount_code=NULLIF(?, \'\'), paystack_subaccount_status=? WHERE user_id=?');
+                if (!$stmt) throw new RuntimeException('seller payment setup unavailable');
+                $stmt->bind_param('ssi', $subaccount, $accountStatus, $sellerId);
+                $stmt->execute();
+                $stmt->close();
+                $audit = $conn->prepare('INSERT INTO mp_seller_paystack_audit(seller_id,actor_id,old_subaccount_code,new_subaccount_code,old_status,new_status) VALUES(?,?,?,?,?,?)');
+                if (!$audit) throw new RuntimeException('seller payment audit unavailable');
+                $audit->bind_param('iissss', $sellerId, $userId, $oldCode, $subaccount, $oldStatus, $accountStatus);
+                $audit->execute();
+                $audit->close();
+                $conn->commit();
+                $_SESSION['market_flash'] = 'Seller Paystack settlement details saved. Verify the account in Paystack before marking it verified.';
+            } catch (Throwable $e) {
+                try { $conn->rollback(); } catch (Throwable $ignored) {}
+                error_log('VAYUMA seller Paystack account update unavailable.');
+                $_SESSION['market_flash_error'] = 'Seller Paystack setup is unavailable; check that the marketplace payment migration is applied.';
+            }
+        }
+        header('Location: admin_marketplace.php');
+        exit;
+    }
+
     if ($action === 'bulletin_create') {
         $title = mb_substr(trim((string)($_POST['title'] ?? '')), 0, 160);
         $produce = mb_substr(trim((string)($_POST['produce_name'] ?? '')), 0, 120);
@@ -174,6 +216,14 @@ try {
 } catch (Throwable $e) {
     $bulletins = null; // migration not applied
 }
+$paystackSellers = [];
+$paystackSellerSetupAvailable = true;
+try {
+    $stmt = $conn->query('SELECT user_id, shop_name, county, paystack_subaccount_code, paystack_subaccount_status FROM mp_seller_profiles ORDER BY shop_name LIMIT 100');
+    if ($stmt) $paystackSellers = $stmt->fetch_all(MYSQLI_ASSOC);
+} catch (Throwable $e) {
+    $paystackSellerSetupAvailable = false;
+}
 $listings = [];
 try {
     $stmt = $conn->query("SELECT id, produce_name, quantity, unit, price_per_unit, location, status, created_at FROM produce_listings ORDER BY created_at DESC LIMIT 20");
@@ -207,6 +257,32 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
     <?php if ($flash !== ''): ?><div class="va-toast va-toast--success" role="status"><div class="va-toast--msg"><?= h($flash) ?></div></div><?php endif; ?>
     <?php if ($flashError !== ''): ?><div class="va-toast va-toast--error" role="alert"><div class="va-toast--msg"><?= h($flashError) ?></div></div><?php endif; ?>
+
+    <section class="fc-panel" style="margin-bottom:18px;">
+      <h2 class="va-section--title">Seller Paystack settlement accounts</h2>
+      <p class="va-text-sm va-text-muted">Payments stay locked until reconciliation review. Add a seller's Paystack subaccount code only after verifying the seller and account in Paystack. VAYUMA's platform fee is 2% of the order total; provider fees are separate.</p>
+      <?php if (!$paystackSellerSetupAvailable): ?>
+        <p class="va-text-sm va-text-muted">Apply <code>database/migrations/paystack_marketplace_split.sql</code> after the marketplace-store migration to manage seller settlement codes.</p>
+      <?php elseif (!$paystackSellers): ?>
+        <p class="va-text-sm va-text-muted">No seller profiles are available yet.</p>
+      <?php else: ?>
+        <div class="va-table-scroll" tabindex="0" role="region" aria-label="Seller settlement accounts"><table class="va-table">
+          <thead><tr><th>Seller</th><th>Paystack subaccount</th><th>Status</th><th>Save</th></tr></thead>
+          <tbody><?php foreach ($paystackSellers as $seller): $sellerFormId = 'paystack-seller-' . (int)$seller['user_id']; ?>
+            <tr>
+              <td><?= h($seller['shop_name']) ?> · <?= h($seller['county']) ?></td>
+              <td><input form="<?= h($sellerFormId) ?>" name="subaccount_code" maxlength="100" pattern="ACCT_[A-Za-z0-9]+" value="<?= h($seller['paystack_subaccount_code'] ?? '') ?>" aria-label="Paystack subaccount code for <?= h($seller['shop_name']) ?>"></td>
+              <td><select form="<?= h($sellerFormId) ?>" name="subaccount_status" aria-label="Settlement status for <?= h($seller['shop_name']) ?>">
+                <?php foreach (['unconfigured' => 'Unconfigured', 'pending' => 'Pending verification', 'verified' => 'Verified', 'disabled' => 'Disabled'] as $key => $label): ?>
+                  <option value="<?= h($key) ?>" <?= ($seller['paystack_subaccount_status'] ?? 'unconfigured') === $key ? 'selected' : '' ?>><?= h($label) ?></option>
+                <?php endforeach; ?>
+              </select></td>
+              <td><form id="<?= h($sellerFormId) ?>" method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="paystack_seller_account"><input type="hidden" name="seller_id" value="<?= (int)$seller['user_id'] ?>"><button type="submit" class="va-btn va-btn--outline va-btn--sm">Save</button></form></td>
+            </tr>
+          <?php endforeach; ?></tbody>
+        </table></div>
+      <?php endif; ?>
+    </section>
 
     <section class="fc-panel" style="margin-bottom:18px;">
       <h2 class="va-section--title">Add a market bulletin</h2>

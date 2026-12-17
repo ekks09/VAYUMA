@@ -19,6 +19,7 @@ if (!function_exists('subscription_status_label')) {
 }
 require_once __DIR__ . '/lib/trial_reminders.php';
 require_once __DIR__ . '/mpesa_lib.php';
+require_once __DIR__ . '/includes/payment_gate.php';
 require_once __DIR__ . '/includes/role_routes.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
@@ -78,6 +79,8 @@ unset($_SESSION['onboarding_notice'], $_SESSION['onboarding_notice_key']);
 $onboardingNotice = $onboardingNoticeKey !== '' ? t($onboardingNoticeKey) : '';
 try { vayuma_trial_reminders_sync($conn, (int)$_SESSION['user_id']); } catch (Throwable $reminderSyncError) { /* reminders never block the page */ }
 $paid = $subscription && $subscription['plan_type'] === 'paid';
+$paymentProcessingEnabled = vayuma_payment_processing_enabled();
+$paystackRenewalDue = $paid && in_array((string)($subscription['status'] ?? 'payment_due'), ['payment_due', 'expired'], true);
 $priceCandidate = $subscription['monthly_price'] ?? null;
 $priceConfigured = !$paid || (is_numeric($priceCandidate) && (float)$priceCandidate > 0);
 $monthlyPriceFormatted = $paid && $priceConfigured ? number_format((float)$priceCandidate, 2) : null;
@@ -338,15 +341,25 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <section class="vy-payment-options" aria-labelledby="vy-payment-options-title" role="status">
       <h3 id="vy-payment-options-title"><?= h($L('Payment options', 'Chaguo za malipo')) ?></h3>
       <div class="vy-payment-options__row">
-        <span class="vy-payment-options__label">M-Pesa</span>
-        <span class="vy-payment-options__state"><?= h($L('Temporarily unavailable', 'Haipatikani kwa sasa')) ?></span>
+        <span class="vy-payment-options__label">Paystack · one-time term payment</span>
+        <span class="vy-payment-options__state"><?= h($paymentProcessingEnabled ? 'Available' : 'Temporarily unavailable') ?></span>
       </div>
-      <p><?= h($L('M-Pesa payment is temporarily unavailable while VAYUMA completes payment reconciliation checks. Your status changes to active only after a provider-confirmed payment.', 'Malipo ya M-Pesa hayapatikani kwa sasa wakati VAYUMA inakamilisha ukaguzi wa ulinganishaji wa malipo. Hali yako itabadilika kuwa hai baada tu ya malipo kuthibitishwa na mtoa huduma.')) ?></p>
+      <?php if ($paystackRenewalDue && $priceConfigured && $paymentProcessingEnabled): ?>
+        <form method="post" action="paystack_subscribe.php" style="display:grid;gap:10px;margin-top:12px;">
+          <?= vayuma_csrf_field() ?>
+          <label for="paystackReceiptEmail">Email for your Paystack receipt</label>
+          <input id="paystackReceiptEmail" name="email" type="email" maxlength="254" required autocomplete="email" value="<?= h($_SESSION['email'] ?? '') ?>">
+          <button type="submit" class="va-btn va-btn--primary">Pay KSh <?= h($monthlyPriceFormatted ?? '0.00') ?> for <?= h(str_replace('_', ' ', $billingInterval)) ?></button>
+          <small class="va-text-muted">Manual renewal only. This payment does not authorize automatic future charges.</small>
+        </form>
+      <?php else: ?>
+        <p><?= h($L('Paystack one-time renewal is not enabled while VAYUMA completes sandbox reconciliation and independent security review. Your subscription changes to active only after a provider-confirmed payment.', 'Malipo ya mara moja ya Paystack hayajawezeshwa wakati VAYUMA inakamilisha majaribio na ukaguzi huru wa usalama. Usajili wako utakuwa hai baada tu ya malipo kuthibitishwa.')) ?></p>
+      <?php endif; ?>
       <div class="vy-payment-options__row">
-        <span class="vy-payment-options__label"><?= h($L('Other payment methods and institutional invoices', 'Njia nyingine za malipo na ankara za taasisi')) ?></span>
-        <span class="vy-payment-options__state"><?= h($L('Planned', 'Zinapangwa')) ?></span>
+        <span class="vy-payment-options__label">M-Pesa and institutional invoices</span>
+        <span class="vy-payment-options__state"><?= h($L('Unavailable / planned', 'Haipatikani / inapangwa')) ?></span>
       </div>
-      <p><?= h($L('These options are not available yet. Strategic and institutional accounts can use the existing negotiated-plan approval process.', 'Chaguo hizi bado hazipatikani. Akaunti za kimkakati na taasisi zinaweza kutumia utaratibu uliopo wa kuidhinisha mpango maalum.')) ?></p>
+      <p><?= h($L('M-Pesa payment is temporarily unavailable while VAYUMA completes payment reconciliation. Other payment methods and institutional invoices are planned. Strategic and institutional accounts can use the existing negotiated-plan approval process.', 'Malipo ya M-Pesa hayapatikani kwa sasa wakati VAYUMA inakamilisha ulinganishaji wa malipo. Akaunti za kimkakati na taasisi zinaweza kutumia utaratibu wa mpango maalum.')) ?></p>
     </section>
 
   <?php elseif ($subscription['plan_type'] === 'free'): ?>
@@ -384,7 +397,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <div class="va-admin-metrics" style="margin:10px 0 4px;">
       <div class="va-admin-metric">
         <strong><?= ($subscription['plan_type'] ?? '') === 'free' ? 'Free · KSh 0' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Negotiated' : ($monthlyPriceFormatted !== null ? 'KSh ' . h($monthlyPriceFormatted) : 'Price unavailable')) ?></strong>
-        <span><?= ($subscription['plan_type'] ?? '') === 'free' ? 'No payment required for your category' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Custom terms agreed with VAYUMA' : ($monthlyPriceFormatted !== null ? 'Per month — your category plan price' : 'Contact VAYUMA support to confirm the price')) ?></span>
+        <span><?= ($subscription['plan_type'] ?? '') === 'free' ? 'No payment required for your category' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Custom terms agreed with VAYUMA' : ($monthlyPriceFormatted !== null ? 'Per ' . h(str_replace('_', ' ', (string)$billingInterval)) . ' — your category plan price' : 'Contact VAYUMA support to confirm the price')) ?></span>
       </div>
       <div class="va-admin-metric">
         <strong><?= h(ucfirst(str_replace('_', ' ', (string)$status))) ?></strong>

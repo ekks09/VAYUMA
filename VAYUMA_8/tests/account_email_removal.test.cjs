@@ -13,10 +13,9 @@ assert.doesNotMatch(register, /name=\"email\"|type=\"email\"/);
 assert.match(register, /No email address or email verification is required/);
 assert.match(registration, /VALUES \(\?, \?, NULL, \?, ''\)/);
 assert.doesNotMatch(registration, /vayuma_otp_(?:create|send)\([^)]*registration/);
-assert.match(login, /Phone number/);
-assert.doesNotMatch(login, /email_phone|enter_email_phone/);
+assert.match(login, /email_phone|enter_email_phone/);
 assert.match(loginHandler, /WHERE phone_identity = \? OR REPLACE\(phone_identity/);
-assert.doesNotMatch(loginHandler, /email_identity\s*=/);
+assert.match(loginHandler, /WHERE email_identity = \? OR LOWER\(TRIM\(email\)\) = \?/);
 
 const verify = read('verify_otp.php');
 assert.match(verify, /Discard stale registration-OTP sessions/);

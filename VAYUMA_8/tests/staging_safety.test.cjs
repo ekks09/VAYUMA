@@ -5,10 +5,14 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const root = path.join(__dirname, '..', 'vayuma');
 const php = process.env.VAYUMA_PHP || 'php';
-const routes = ['mpesa_stkpush.php','mpesa_stkush.php','subscription_stkpush.php','mpesa_callback.php','paystack_initialize.php','paystack_verify.php','paystack_webhook.php','paystack_subscription_return.php','paystack_subscription_webhook.php'];
+const routes = ['mpesa_stkpush.php','mpesa_stkush.php','subscription_stkpush.php','mpesa_callback.php','paystack_initialize.php','paystack_verify.php','paystack_webhook.php','paystack_subscribe.php','paystack_subscription_return.php','paystack_subscription_webhook.php'];
 for (const route of routes) test(`${route} remains locked even with enable flag`, () => {
   const r=spawnSync(php, [path.join(root, route)], {encoding:'utf8', env:{...process.env, MPESA_SANDBOX_ENABLED:'1', PAYMENTS_ENABLED:'1'}});
   assert.equal(r.status,0,r.stderr); assert.match(r.stdout,/Payment processing is temporarily unavailable/); assert.doesNotMatch(r.stdout,/VAYUMA is temporarily unavailable/);
+});
+test('new marketplace Paystack start endpoint remains locked with environment flags set', () => {
+  const r=spawnSync(php,[path.join(root,'api/market/paystack_start.php')],{encoding:'utf8',env:{...process.env,PAYMENTS_ENABLED:'1',PAYSTACK_ENV:'test'}});
+  assert.equal(r.status,0,r.stderr); assert.match(r.stdout,/Paystack marketplace checkout is not enabled/);
 });
 test('saved-item parent IDs use signed integers matching the supplied schema', () => {
   const s=fs.readFileSync(path.join(root,'database/migrations/saved_items.sql'),'utf8');
