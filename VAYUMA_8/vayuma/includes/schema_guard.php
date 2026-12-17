@@ -119,7 +119,7 @@ if (!function_exists('vayuma_schema_columns')) {
                 'columns' => [
                     'users' => ['phone_identity', 'email_identity'],
                     'farmer_profiles' => ['farmer_id'],
-                    'onboarding_records' => ['farmer_id', 'claim_attempts', 'claimed_by_user_id'],
+                    'onboarding_records' => ['farmer_id', 'claim_email', 'claim_attempts', 'claimed_by_user_id'],
                 ],
             ],
             'phase1_location_foundation.sql' => [

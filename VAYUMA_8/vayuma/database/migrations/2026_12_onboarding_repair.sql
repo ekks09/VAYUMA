@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS onboarding_records (
     farm_size_unit VARCHAR(12) NULL,
     preferred_language VARCHAR(5) NOT NULL,
     onboarded_by_user_id INT NOT NULL,
+    claim_email VARCHAR(190) NULL,
     farmer_id_ciphertext VARCHAR(255) NULL,
     farmer_location VARCHAR(255) NULL,
     claim_code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
@@ -109,6 +110,9 @@ CREATE TABLE IF NOT EXISTS onboarding_records (
     CONSTRAINT fk_onboarding_claimed_user FOREIGN KEY (claimed_by_user_id) REFERENCES users(id),
     CONSTRAINT fk_onboarding_staff FOREIGN KEY (onboarded_by_user_id) REFERENCES users(id)
 );
+
+ALTER TABLE onboarding_records ADD COLUMN IF NOT EXISTS claim_email VARCHAR(190) NULL;
+CREATE INDEX IF NOT EXISTS idx_onboarding_claim_email ON onboarding_records (claim_email);
 
 -- -----------------------------------------------------------------------------
 -- 7. onboarding_unlock_limits  (account-scoped staff passphrase attempt limit)

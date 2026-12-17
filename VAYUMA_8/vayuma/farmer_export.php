@@ -54,7 +54,7 @@ try {
        LEFT JOIN `users` AS `staff` ON staff.`id`=r.`onboarded_by_user_id`
        WHERE LOWER(TRIM(u.`role`))='farmer' OR r.`id` IS NOT NULL OR f.`id` IS NOT NULL",
       "SELECT 'Staff record not claimed' AS `record_type`,NULL AS `account_id`,r.`full_name`,r.`phone_identity` AS `phone`,
-       NULL AS `email`,NULL AS `created_at`,r.`county`,NULL AS `sub_county`,r.`farmer_location` AS `location`,
+       r.`claim_email` AS `email`,NULL AS `created_at`,r.`county`,NULL AS `sub_county`,r.`farmer_location` AS `location`,
        r.`farmer_id` AS `farmer_id`,r.`farmer_id_ciphertext` AS `id_cipher`,NULL AS `farm_name`,r.`activity`,r.`farm_size`,r.`farm_size_unit`,
        r.`preferred_language`,r.`created_at` AS `onboarded_at`,staff.`full_name` AS `onboarded_by`,
        NULL AS `farming_experience`,NULL AS `soil_type`,NULL AS `irrigation`,NULL AS `secondary_crop`,NULL AS `current_role`

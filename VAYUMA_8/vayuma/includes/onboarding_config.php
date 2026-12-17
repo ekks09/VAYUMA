@@ -50,7 +50,7 @@ function vayuma_onboarding_schema_missing($conn, bool $staff = false): array
     $missing = [];
     $tables = ['onboarding_records', 'onboarding_phone_locks'];
     $columns = [
-        'onboarding_records' => ['farmer_id', 'claim_attempts', 'claimed_by_user_id'],
+        'onboarding_records' => ['farmer_id', 'claim_email', 'claim_attempts', 'claimed_by_user_id'],
         'users' => ['phone_identity', 'email_identity'],
     ];
     if ($staff) {

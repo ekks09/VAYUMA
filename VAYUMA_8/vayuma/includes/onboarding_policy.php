@@ -68,6 +68,7 @@ function vayuma_onboarding_validate(array $input, array $counties, bool $farmerI
     $language = $get('preferred_language');
     $role = $get('role');
     $location = $get('farmer_location');
+    $claimEmail = strtolower($get('claim_email'));
     require_once __DIR__ . '/farmer_identity.php';
     $farmerId = vayuma_farmer_id_normalize($get('farmer_id'));
     require_once __DIR__ . '/role_routes.php';
@@ -80,12 +81,13 @@ function vayuma_onboarding_validate(array $input, array $counties, bool $farmerI
     if (mb_strlen($activity, 'UTF-8') > 255) return [null, 'Crops or livestock must be 255 characters or less.'];
     if ($role === 'farmer' && !$farmerIdOptional && !vayuma_farmer_id_valid($farmerId)) return [null, 'Enter a valid farmer ID number (5 to 20 digits).'];
     if ($role === 'farmer' && $farmerIdOptional && $farmerId !== '' && !vayuma_farmer_id_valid($farmerId)) return [null, 'Enter a valid farmer ID number (5 to 20 digits).'];
+    if ($role === 'farmer' && (strlen($claimEmail) > 190 || !filter_var($claimEmail, FILTER_VALIDATE_EMAIL))) return [null, 'Enter a valid email address for the farmer to use when claiming this account.'];
     if ($role === 'farmer' && ($location === '' || mb_strlen($location, 'UTF-8') > 255)) return [null, 'Enter the farmer location (up to 255 characters).'];
     if ($role === 'farmer' && $activity === '') return [null, 'Enter primary crops or livestock.'];
     if ($role === 'farmer' && ($size === '' || $unit === '')) return [null, 'Enter farm size and unit.'];
     if (($size === '') !== ($unit === '')) return [null, 'Provide both farm size and unit.'];
     if ($size !== '' && (!preg_match('/^(?:0|[1-9][0-9]{0,6})(?:\.[0-9]{1,2})?$/D', $size) || (float)$size <= 0 || (float)$size > 1000000 || !in_array($unit, ['acres', 'hectares'], true))) return [null, 'Enter a valid farm size and unit.'];
-    return [['full_name'=>$name, 'phone'=>$phone, 'county'=>$county, 'role'=>$role, 'activity'=>$activity,
+    return [['full_name'=>$name, 'phone'=>$phone, 'claim_email'=>$role === 'farmer' ? $claimEmail : '', 'county'=>$county, 'role'=>$role, 'activity'=>$activity,
         'farm_size'=>$size !== '' ? $size : null, 'farm_size_unit'=>$unit !== '' ? $unit : null,
         'preferred_language'=>$language, 'farmer_id'=>$role === 'farmer' ? $farmerId : '', 'farmer_location'=>$role === 'farmer' ? $location : null], null];
 }
