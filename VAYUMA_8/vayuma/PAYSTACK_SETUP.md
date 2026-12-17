@@ -9,6 +9,33 @@ This guide describes the current code, the selected billing rules, and the remai
 - **Marketplace commission:** VAYUMA platform fee is 2% of the order total, rounded to the nearest KES cent. Paystack processing fees are separate and must be confirmed from sandbox settlement reports before launch.
 - **Refund behavior:** seller decline or buyer/seller cancellation of a paid order requests a full Paystack refund. The order remains `refund_pending` until a signed provider event confirms the refund. Ambiguous requests are not retried automatically; they require reconciliation.
 - **Seller settlement:** each seller must have a Paystack subaccount that has been independently verified by an authorized administrator before payment checkout is allowed.
+- **Current payment methods:** subscription and marketplace checkout always request Paystack `mobile_money` (M-Pesa where enabled for VAYUMA's merchant account). `PAYSTACK_CHECKOUT_CHANNELS` may add other methods only when they are enabled for the merchant. VAYUMA does not send STK pushes through a separate M-Pesa integration.
+
+## Subscription catalogue
+
+The initial role defaults are seeded in `database/migrations/subscriptions.sql`. Runtime prices and plan types are read from `subscription_plans`; administrators manage them in **Admin → Subscriptions & Pricing**. Updating or rerunning the seed does not overwrite an existing plan's configured amount. Keep the billing interval at monthly for this catalogue unless an administrator intentionally approves a different term.
+
+| Stakeholder | Default monthly price |
+|---|---:|
+| Farmer | KSh 299 |
+| Consumer | KSh 199 |
+| Buyer | KSh 499 |
+| Transport Provider | KSh 399 |
+| Input Supplier | KSh 999 |
+| Manufacturer | KSh 999 |
+| Warehouse Provider | KSh 799 |
+| Retailer | KSh 499 |
+| Agribusiness / Trader | KSh 699 |
+| Cooperative | KSh 999 |
+| Researcher / Research Institution | KSh 999 |
+| Agricultural Extension Officer | Free |
+| Veterinary Officer | KSh 499 |
+| Financial Institution | KSh 2,999 |
+| Insurance Provider | KSh 1,999 |
+| Government Officer | Free |
+| NGO / Development Partner | KSh 1,499 |
+| Agricultural Service Provider | KSh 799 |
+| Strategic Partner | Negotiated |
 
 ## Current safety state
 
@@ -38,6 +65,7 @@ Set secrets only in the deployment secret manager or a local ignored config file
 | `PAYSTACK_PUBLIC_KEY` | Public key, if a future client-side Paystack flow needs it |
 | `PAYSTACK_ENV` | Informational test/live selection; does not unlock the payment gate |
 | `PAYSTACK_CURRENCY` | Currency supported by the merchant Paystack account; current default `KES` |
+| `PAYSTACK_CHECKOUT_CHANNELS` | Optional comma-separated hosted-checkout methods (default `mobile_money`); mobile money is mandatory, add other methods only when enabled for the merchant |
 | `PAYSTACK_SUBSCRIPTION_CALLBACK_URL` | Public HTTPS callback, `/paystack_subscription_return.php` |
 | `PAYSTACK_MARKETPLACE_CALLBACK_URL` | Public HTTPS callback, `/api/market/paystack_return.php` |
 | `PAYSTACK_WEBHOOK_SECRET` | Signature verification secret; use the Paystack dashboard's webhook signing configuration |
@@ -67,9 +95,11 @@ Seller subaccount settlement, processing-fee allocation, reversal behavior, and 
 
 ### Marketplace split checkout
 
-- `cart.php` exposes the Paystack checkout UI only when the global payment gate is open. Otherwise the existing cash/M-Pesa-agreed-with-seller marketplace flow remains in effect.
-- `api/market/checkout.php` validates seller readiness before creating a Paystack-mode cart's orders.
-- `api/market/paystack_start.php` creates a separate hosted transaction per order, associates the seller subaccount, sets a 2% platform transaction charge, and stores a random reference before redirecting.
+- `cart.php` exposes the Paystack checkout UI only when the global payment gate is open; when closed, checkout is unavailable and no alternative cash flow is offered.
+- `api/market/checkout.php` accepts Paystack checkout with mandatory mobile money and optional configured merchant-enabled methods, validates seller readiness, and creates cart orders already tagged `paystack` so sellers cannot accept them as cash during initialization.
+- `api/market/order_create.php` also routes the product-page Request-to-Buy flow through Paystack checkout with the same mandatory mobile-money channel; there is no separate cash checkout path for new marketplace orders.
+- The old `place_order.php` cash-style POST is retired and non-mutating; legacy forms link back to the gated Paystack product flow instead of creating unpaid orders.
+- `api/market/paystack_start.php` creates a separate hosted transaction per cart order, associates the seller subaccount, sets a 2% platform transaction charge, and stores a random reference before redirecting.
 - `assets/js/store-cart.js` starts seller transactions sequentially. Callback return uses `api/market/paystack_continue.php` to advance through the same session's checkout batch.
 - `api/market/paystack_return.php` verifies with Paystack; a browser redirect alone never settles an order.
 - `paystack_webhook.php` verifies the signature, deduplicates marketplace events, verifies successful transactions with Paystack, and reconciles refund events.

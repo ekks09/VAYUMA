@@ -288,127 +288,14 @@ if ((float)$produce["quantity"] <= 0) {
         </div>
 
 
-        <form
-            action="place_order.php"
-            method="POST"
-        >
-            <?= vayuma_csrf_field() ?>
-
-            <input
-                type="hidden"
-                name="produce_listing_id"
-                value="<?= $produce_id ?>"
-            >
-
-
-            <div class="va-profile-form-group">
-
-                <label for="quantity">
-
-                    Quantity to Request
-
-                </label>
-
-                <input
-                    type="number"
-                    id="quantity"
-                    name="quantity"
-                    min="0.01"
-                    max="<?= htmlspecialchars($produce["quantity"]) ?>"
-                    step="0.01"
-                    value="1"
-                    required
-                >
-
-            </div>
-
-
-            <div class="total-box">
-
-                <div class="total-label">
-                    Estimated Order Total
-                </div>
-
-                <div class="total">
-
-                    KES
-                    <span id="total">
-                        <?= number_format(
-                            (float)$produce["price_per_unit"],
-                            2
-                        ) ?>
-                    </span>
-
-                </div>
-
-            </div>
-
-
-            <div class="note">
-
-                ℹ️ Your order will initially be marked
-                <strong>Pending</strong>.
-                The farmer must accept the request before
-                it proceeds to fulfillment.
-
-            </div>
-
-
-            <br>
-
-
-            <button type="submit" class="va-profile-btn">
-
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Place Produce Request
-
-            </button>
-
-        </form>
+        <div class="note" role="status">
+            Produce orders must use Paystack checkout. This legacy page cannot create unpaid requests.
+            <p><a class="va-profile-btn" href="produce_details.php?id=<?= (int)$produce_id ?>">Continue to Paystack checkout</a></p>
+        </div>
 
     </div>
 
 </div>
-
-
-<script>
-
-const quantityInput =
-    document.getElementById("quantity");
-
-const totalElement =
-    document.getElementById("total");
-
-const price =
-    <?= json_encode((float)$produce["price_per_unit"]) ?>;
-
-
-function updateTotal() {
-
-    let quantity =
-        parseFloat(quantityInput.value) || 0;
-
-    let total =
-        quantity * price;
-
-    totalElement.textContent =
-        total.toLocaleString(
-            "en-KE",
-            {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }
-        );
-}
-
-
-quantityInput.addEventListener(
-    "input",
-    updateTotal
-);
-
-updateTotal();
-
-</script>
 
 
 <script src="assets/js/vayuma-language.js" defer></script>

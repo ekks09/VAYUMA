@@ -57,6 +57,15 @@ $singleWebhookSecret = trim($setting('PAYSTACK_WEBHOOK_SECRET', 'webhook_secret'
 if ($singleWebhookSecret !== '') {
     $webhookSecrets[] = $singleWebhookSecret;
 }
+$validChannels = ['card', 'bank', 'ussd', 'mobile_money', 'qr', 'bank_account', 'paylater'];
+$checkoutChannels = array_values(array_unique(array_filter(array_map(
+    'trim',
+    explode(',', $setting('PAYSTACK_CHECKOUT_CHANNELS', 'checkout_channels', 'mobile_money'))
+))));
+if (!in_array('mobile_money', $checkoutChannels, true)
+    || array_diff($checkoutChannels, $validChannels)) {
+    throw new RuntimeException('Paystack checkout channels must include mobile_money and contain only supported channel names.');
+}
 
 return [
     // test | live
@@ -76,8 +85,10 @@ return [
     'marketplace_callback_url' => $setting('PAYSTACK_MARKETPLACE_CALLBACK_URL', 'marketplace_callback_url'),
     'webhook_url'  => $setting('PAYSTACK_WEBHOOK_URL', 'webhook_url'),
 
-    // All Paystack transaction channels VAYUMA supports
-    'channels' => ['card','bank','ussd','mobile_money','qr','bank_account','paylater'],
+    // Available Paystack transaction channels and the hosted-checkout allowlist.
+    // Keep mobile_money enabled; add other methods only when activated for the merchant.
+    'channels' => $validChannels,
+    'checkout_channels' => $checkoutChannels,
 
     // Settlement currency for your Paystack account country (KES for Kenya, NGN for Nigeria, GHS for Ghana, etc.)
     'currency' => $setting('PAYSTACK_CURRENCY', 'currency', 'KES'),

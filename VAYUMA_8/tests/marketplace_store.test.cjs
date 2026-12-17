@@ -31,6 +31,8 @@ test('order engine enforces stock safety, price snapshot and the status machine'
   const lib = read('vayuma/lib/market_orders.php');
   assert.ok(lib.includes('function vayuma_mo_create('), 'vayuma_mo_create');
   assert.ok(lib.includes('function vayuma_mo_transition('), 'vayuma_mo_transition');
+  assert.ok(lib.includes('payment_method)\n            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'), 'payment method is fixed on the order row before settlement');
+  assert.ok(lib.includes("bind_param('siiidddsssss'"), 'order creation binds seller, amount, and payment method with matching SQL types');
   assert.ok(lib.includes('FOR UPDATE'), 'row locks in create');
   assert.ok(lib.includes('begin_transaction()') && lib.includes('commit()'), 'transactional');
   assert.ok(lib.includes('VM-'), 'order code format');
@@ -59,17 +61,21 @@ test('market API layer shares one JSON envelope with header CSRF', () => {
   }
 });
 
-test('produce details keeps its legacy flows and gains the store action bar', () => {
+test('produce details routes every order action through the gated Paystack flow', () => {
   const pd = read('vayuma/produce_details.php');
   assert.ok(pd.includes('Contact happens through VAYUMA produce requests'), 'privacy copy preserved');
-  assert.ok(pd.includes('place_order.php'), 'legacy quote flow preserved');
-  assert.ok(pd.includes('#request-produce'), 'legacy request anchor preserved');
+  assert.doesNotMatch(pd, /action="place_order\.php"/, 'legacy unpaid order form removed');
+  assert.ok(pd.includes('Paystack Produce Checkout'), 'Paystack-only checkout panel present');
+  assert.ok(pd.includes('id="request-produce"'), 'request section anchor preserved');
   assert.ok(pd.includes('mkt-actionbar'), 'sticky action bar');
   assert.ok(pd.includes('Request to Buy'), 'spec CTA');
   assert.ok(pd.includes('mktOrderModal'), 'order modal');
   assert.ok(pd.includes('marketplace_shop.php'), 'view shop link');
   assert.ok(pd.includes('mkt-actionbar') && pd.includes('data-open-order-modal'), 'modal opener wired');
   assert.ok(pd.includes('meta name="csrf-token"'), 'csrf meta for JSON calls');
+  const legacyBuyerPage = read('vayuma/buy_product.php');
+  assert.doesNotMatch(legacyBuyerPage, /action="place_order\.php"/, 'legacy buyer page cannot create unpaid orders');
+  assert.match(legacyBuyerPage, /produce_details\.php\?id=/, 'legacy buyer page directs to gated checkout');
   assert.ok(phpLint('vayuma/produce_details.php').includes('No syntax errors'), 'pd lint');
 });
 

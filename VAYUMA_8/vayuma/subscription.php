@@ -341,7 +341,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <section class="vy-payment-options" aria-labelledby="vy-payment-options-title" role="status">
       <h3 id="vy-payment-options-title"><?= h($L('Payment options', 'Chaguo za malipo')) ?></h3>
       <div class="vy-payment-options__row">
-        <span class="vy-payment-options__label">Paystack · one-time term payment</span>
+        <span class="vy-payment-options__label">Paystack mobile money · M-Pesa where enabled</span>
         <span class="vy-payment-options__state"><?= h($paymentProcessingEnabled ? 'Available' : 'Temporarily unavailable') ?></span>
       </div>
       <?php if ($paystackRenewalDue && $priceConfigured && $paymentProcessingEnabled): ?>
@@ -353,13 +353,13 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
           <small class="va-text-muted">Manual renewal only. This payment does not authorize automatic future charges.</small>
         </form>
       <?php else: ?>
-        <p><?= h($L('Paystack one-time renewal is not enabled while VAYUMA completes sandbox reconciliation and independent security review. Your subscription changes to active only after a provider-confirmed payment.', 'Malipo ya mara moja ya Paystack hayajawezeshwa wakati VAYUMA inakamilisha majaribio na ukaguzi huru wa usalama. Usajili wako utakuwa hai baada tu ya malipo kuthibitishwa.')) ?></p>
+        <p><?= h($L('Paystack mobile-money term payments (including M-Pesa where enabled for VAYUMA) are not enabled while payment reconciliation and independent security review are pending. Renewals are one-time and manual; your subscription becomes active only after Paystack confirms payment.', 'Malipo ya muda kupitia pesa kwa simu ya Paystack (ikiwemo M-Pesa ikiwa imewezeshwa kwa VAYUMA) hayajawezeshwa hadi uhakiki wa malipo na usalama ukamilike. Malipo ya upya ni ya mara moja na hufanywa kwa hiari; usajili huwashwa baada ya Paystack kuthibitisha malipo.')) ?></p>
       <?php endif; ?>
       <div class="vy-payment-options__row">
-        <span class="vy-payment-options__label">M-Pesa and institutional invoices</span>
+        <span class="vy-payment-options__label">Other payment methods and institutional invoices</span>
         <span class="vy-payment-options__state"><?= h($L('Unavailable / planned', 'Haipatikani / inapangwa')) ?></span>
       </div>
-      <p><?= h($L('M-Pesa payment is temporarily unavailable while VAYUMA completes payment reconciliation. Other payment methods and institutional invoices are planned. Strategic and institutional accounts can use the existing negotiated-plan approval process.', 'Malipo ya M-Pesa hayapatikani kwa sasa wakati VAYUMA inakamilisha ulinganishaji wa malipo. Akaunti za kimkakati na taasisi zinaweza kutumia utaratibu wa mpango maalum.')) ?></p>
+      <p><?= h($L('Other payment methods and institutional invoices may be added later. Strategic and institutional accounts can use the existing negotiated-plan approval process.', 'Njia nyingine za malipo na ankara za taasisi zinaweza kuongezwa baadaye. Akaunti za kimkakati na taasisi zinaweza kutumia utaratibu uliopo wa mpango maalum.')) ?></p>
     </section>
 
   <?php elseif ($subscription['plan_type'] === 'free'): ?>

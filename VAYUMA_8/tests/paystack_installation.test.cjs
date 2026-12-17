@@ -17,6 +17,20 @@ test('Paystack marketplace split uses integer minor units and the approved 2% co
     {gross_minor: 100000, platform_fee_minor: 2000, seller_minor: 98000}]);
 });
 
+test('Paystack hosted-checkout channels always include mobile money and allow only configured extras', () => {
+  const configFile = path.join(root, 'config/paystack.php');
+  const code = `echo json_encode(require ${JSON.stringify(configFile)});`;
+  const baseEnv = {...process.env, PAYSTACK_CHECKOUT_CHANNELS: ''};
+  const defaults = spawnSync(php, ['-r', code], {encoding: 'utf8', env: baseEnv});
+  assert.equal(defaults.status, 0, defaults.stderr);
+  assert.deepEqual(JSON.parse(defaults.stdout).checkout_channels, ['mobile_money']);
+  const expanded = spawnSync(php, ['-r', code], {encoding: 'utf8', env: {...baseEnv, PAYSTACK_CHECKOUT_CHANNELS: 'mobile_money,card,ussd'}});
+  assert.equal(expanded.status, 0, expanded.stderr);
+  assert.deepEqual(JSON.parse(expanded.stdout).checkout_channels, ['mobile_money', 'card', 'ussd']);
+  const missingMobile = spawnSync(php, ['-r', code], {encoding: 'utf8', env: {...baseEnv, PAYSTACK_CHECKOUT_CHANNELS: 'card'}});
+  assert.match(missingMobile.stderr + missingMobile.stdout, /must include mobile_money/, 'mobile money cannot be removed');
+});
+
 test('minor-unit parser rejects malformed, zero, and precision-losing prices', () => {
   const helper = path.join(root, 'lib/paystack_marketplace.php');
   const code = `require ${JSON.stringify(helper)}; $out=[]; foreach(['0','1.001','-1','1e3','01.00'] as $v){try{vayuma_paystack_minor_units($v);$out[]=false;}catch(Throwable $e){$out[]=true;}} echo json_encode($out);`;
@@ -40,6 +54,10 @@ test('marketplace payment path requires verified seller subaccounts and queues c
   assert.match(helper, /paystack_subaccount_status/);
   assert.match(helper, /'subaccount'\s*=>\s*\$subaccount/);
   assert.match(helper, /'transaction_charge'\s*=>\s*\$split\['platform_fee_minor'\]/);
+  assert.match(helper, /'channels'\s*=>\s*\$config\['checkout_channels'\]/);
+  const paystackConfig = read('config/paystack.php');
+  assert.match(paystackConfig, /'checkout_channels'\s*=>\s*\$checkoutChannels/);
+  assert.match(paystackConfig, /'mobile_money',\s*\$checkoutChannels,\s*true/);
   assert.match(helper, /status='refund_pending'/);
   assert.match(orders, /vayuma_mp_paystack_request_refund/);
   assert.match(orders, /payment_status.*!== 'paid'/);

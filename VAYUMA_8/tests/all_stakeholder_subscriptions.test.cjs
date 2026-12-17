@@ -18,6 +18,21 @@ const cases = [
  ['strategic_partner','Strategic Partner',null]
 ];
 function escape(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
+test('subscription migration seeds the requested category pricing and keeps existing admin prices', () => {
+ const sql=fs.readFileSync(path.join(root,'database/migrations/subscriptions.sql'),'utf8');
+ const seeded=new Map([...sql.matchAll(/\('([^']+)','([^']+)',(NULL|[0-9.]+),'(paid|free|negotiated)'\)/g)].map(m=>[m[1],{name:m[2],amount:m[3]==='NULL'?null:Number(m[3]),type:m[4]}]));
+ const expected=[
+  ['farmer','Farmer',299,'paid'],['consumer','Consumer',199,'paid'],['buyer','Buyer',499,'paid'],['transport_provider','Transport Provider',399,'paid'],
+  ['input_supplier','Input Supplier',999,'paid'],['manufacturer','Manufacturer',999,'paid'],['warehouse_provider','Warehouse Provider',799,'paid'],['retailer','Retailer',499,'paid'],
+  ['agribusiness','Agribusiness / Trader',699,'paid'],['cooperative','Cooperative',999,'paid'],['researcher','Researcher / Research Institution',999,'paid'],
+  ['extension_officer','Agricultural Extension Officer',null,'free'],['veterinary_officer','Veterinary Officer',499,'paid'],['financial_institution','Financial Institution',2999,'paid'],
+  ['insurance_provider','Insurance Provider',1999,'paid'],['government_officer','Government Officer',null,'free'],['ngo_partner','NGO / Development Partner',1499,'paid'],
+  ['agricultural_service_provider','Agricultural Service Provider',799,'paid'],['strategic_partner','Strategic Partner',null,'negotiated']
+ ];
+ for(const [role,name,amount,type] of expected) assert.deepEqual(seeded.get(role),{name,amount,type},role);
+ assert.match(sql,/ON DUPLICATE KEY UPDATE stakeholder_name=VALUES\(stakeholder_name\)/,'re-running the seed leaves admin-configured prices intact');
+ assert.match(fs.readFileSync(path.join(root,'admin_subscriptions.php'),'utf8'),/name="monthly_price"/,'prices remain editable in Admin Subscription & Pricing');
+});
 test('all 19 roles show the applicable monthly plan and locked payment, free or negotiated state', {timeout:90000}, () => {
  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'vayuma-plans-test-'));
  try {
@@ -37,7 +52,7 @@ function subscription_is_accessible($s) { return in_array($s['status'], ['active
    assert.ok(r.stdout.includes(escape(name)),`${role}: role label`);
    if(type==='paid') {
     assert.ok(r.stdout.includes(`KSh ${amount.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`),`${role}: price`);
-    assert.match(r.stdout,/\/ monthly/); assert.match(r.stdout,/M-Pesa payment is temporarily unavailable/);
+    assert.match(r.stdout,/\/ monthly/); assert.match(r.stdout,/Paystack mobile money · M-Pesa where enabled/); assert.match(r.stdout,/temporarily unavailable/);
     assert.doesNotMatch(r.stdout,/>Continue to Dashboard<\/a>/);
    } else if(type==='free') {
     assert.match(r.stdout,/does not require payment/); assert.match(r.stdout,/>Continue to Dashboard<\/a>/);

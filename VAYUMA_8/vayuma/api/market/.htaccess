@@ -1,17 +1,6 @@
 # Only explicitly allowlisted store endpoints are exposed in api/market/.
-# Without this file the parent api/.htaccess deny-all answers 403 before PHP runs.
-<FilesMatch "^(feed|suggest)\.php$">
-  <IfModule mod_authz_core.c>
-    Require all granted
-  </IfModule>
-  <IfModule !mod_authz_core.c>
-    Order allow,deny
-    Allow from all
-  </IfModule>
-</FilesMatch>
-
-# 2026-12-13 online-store build: cart item lookup + checkout join the allowlist.
-<FilesMatch "^(checkout|items)\.php$">
+# Every listed PHP route enforces its own session, ownership and CSRF checks.
+<FilesMatch "^(feed|suggest|items|checkout|order_create|order_update|favourite|report|notifications|seller_save|paystack_start|paystack_return|paystack_continue|paystack_resume)\.php$">
   <IfModule mod_authz_core.c>
     Require all granted
   </IfModule>

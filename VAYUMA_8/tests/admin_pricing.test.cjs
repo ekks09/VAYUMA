@@ -32,7 +32,9 @@ test('admin pricing fields align and subscription checkout states stay explicit'
  assert.match(admin,/\$trialDays = VAYUMA_TRIAL_DAYS;/);
  assert.doesNotMatch(admin,/name="trial_days"/);
  const subscription=fs.readFileSync(path.join(root,'subscription.php'),'utf8');
- assert.ok(subscription.includes('M-Pesa payment is temporarily unavailable'));
+ assert.ok(subscription.includes('Paystack mobile money · M-Pesa where enabled'));
  assert.ok(subscription.includes('Other payment methods and institutional invoices'));
- assert.ok(subscription.includes('provider-confirmed payment'));
+ assert.ok(subscription.includes('Paystack confirms payment'));
+ assert.match(fs.readFileSync(path.join(root,'paystack_subscribe.php'),'utf8'), /'channels' => \$config\['checkout_channels'\]/);
+ assert.match(fs.readFileSync(path.join(root,'lib/paystack_marketplace.php'),'utf8'), /'channels' => \$config\['checkout_channels'\]/);
 });

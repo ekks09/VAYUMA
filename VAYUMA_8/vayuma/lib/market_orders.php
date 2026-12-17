@@ -71,8 +71,9 @@ function vayuma_mo_notify(mysqli $conn, int $userId, string $type, string $messa
  * Create a pending order (spec §8.2). Returns the order row.
  * Throws DomainException with a user-safe message on validation failure.
  */
-function vayuma_mo_create(mysqli $conn, int $listingId, int $buyerId, float $qty, string $fulfilment, string $address, string $note): array
+function vayuma_mo_create(mysqli $conn, int $listingId, int $buyerId, float $qty, string $fulfilment, string $address, string $note, string $paymentMethod = 'paystack'): array
 {
+    if ($paymentMethod !== 'paystack') throw new DomainException('Marketplace orders must be paid through Paystack.');
     if ($qty <= 0 || $qty > VAYUMA_MO_MAX_QTY) throw new DomainException('Enter a quantity above zero.');
     if (!in_array($fulfilment, ['pickup', 'delivery'], true)) throw new DomainException('Choose pickup or delivery.');
     if ($fulfilment === 'delivery' && mb_strlen(trim($address)) < 4) throw new DomainException('Add a delivery address.');
@@ -98,11 +99,11 @@ function vayuma_mo_create(mysqli $conn, int $listingId, int $buyerId, float $qty
         if ($price <= 0 || $price > VAYUMA_MO_MAX_PRICE) throw new DomainException('This listing has an invalid price.');
         $total = round($price * $qty, 2);
         $code = vayuma_mo_order_code($conn);
-        $stmt = $conn->prepare('INSERT INTO mp_orders (order_code, listing_id, buyer_id, seller_id, quantity, unit_price, total_amount, unit, fulfilment, delivery_address, buyer_note)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+        $stmt = $conn->prepare('INSERT INTO mp_orders (order_code, listing_id, buyer_id, seller_id, quantity, unit_price, total_amount, unit, fulfilment, delivery_address, buyer_note, payment_method)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
         if (!$stmt) throw new RuntimeException('Order unavailable');
         $ful = $fulfilment; $addr = trim($address); $nt = trim($note); $unit = (string)$listing['unit'];
-        $stmt->bind_param('siiddsdssss', $code, $listingId, $buyerId, $sellerId, $qty, $price, $total, $unit, $ful, $addr, $nt);
+        $stmt->bind_param('siiidddsssss', $code, $listingId, $buyerId, $sellerId, $qty, $price, $total, $unit, $ful, $addr, $nt, $paymentMethod);
         if (!$stmt->execute()) throw new RuntimeException('Order unavailable');
         $orderId = (int)$conn->insert_id;
         $stmt->close();

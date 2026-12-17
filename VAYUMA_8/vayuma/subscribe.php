@@ -369,11 +369,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <div class="vs-faq-list">
         <details class="vs-faq-item" open>
           <summary>How does the 1-month free trial work?</summary>
-          <p>Eligible paid-tier accounts get immediate 30-day access for KES 0.00 today without entering an M-Pesa PIN or card upfront. Each VAYUMA account can claim the free trial once.</p>
+          <p>Eligible paid-tier accounts get immediate trial access for KES 0.00 today; no payment method is required upfront. Each VAYUMA account can claim the free trial once.</p>
         </details>
         <details class="vs-faq-item">
           <summary>Can I cancel anytime before Day 30?</summary>
-          <p>Yes. There is no lock-in contract. We send you an advance reminder 7 days before your trial ends, and if you choose not to renew on Day <?= $trialDays ?>, you will never be billed automatically via M-Pesa without your explicit PIN confirmation.</p>
+          <p>Yes. There is no lock-in contract. We send an advance reminder before your trial ends. Renewal is a separate, one-time payment through Paystack mobile money (M-Pesa where enabled); VAYUMA does not charge you automatically.</p>
         </details>
         <details class="vs-faq-item">
           <summary>What happens to my farm &amp; calendar data if my plan expires?</summary>
@@ -381,7 +381,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </details>
         <details class="vs-faq-item">
           <summary>Which payment methods are supported in Kenya?</summary>
-          <p>M-Pesa payment is temporarily unavailable while VAYUMA completes payment reconciliation checks. Other payment methods and institutional invoices are planned. Access is activated only after a payment is confirmed; confirmed payments appear in Billing with a receipt.</p>
+          <p>Subscription payments are initiated through Paystack mobile money; M-Pesa is available when enabled for VAYUMA’s Paystack account. Other payment methods and institutional invoices may be added later. Access is activated only after Paystack confirms payment; confirmed payments appear in Billing with a receipt.</p>
         </details>
       </div>
     </section>

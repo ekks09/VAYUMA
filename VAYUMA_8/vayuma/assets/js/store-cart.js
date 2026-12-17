@@ -151,6 +151,7 @@
         var address = (document.getElementById('mktCartAddress') || {}).value || '';
         var note = (document.getElementById('mktCartNote') || {}).value || '';
         var paystackEnabled = app.getAttribute('data-payments-enabled') === '1';
+        if (!paystackEnabled) { alert('Paystack checkout is temporarily unavailable. No order was placed.'); return; }
         var receiptEmail = (document.getElementById('mktCartPaymentEmail') || {}).value || '';
         var atPos = receiptEmail.indexOf('@');
         var dotPos = receiptEmail.lastIndexOf('.');
@@ -167,7 +168,7 @@
         placeBtn.textContent = 'Placing order…';
         api('api/market/checkout.php', {
           items: lines.map(function (x) { return { listing_id: Number(x.id), quantity: Number(x.qty) }; }),
-          fulfilment: fulfil, address: address, note: note, payment_method: paystackEnabled ? 'paystack' : 'cash'
+          fulfilment: fulfil, address: address, note: note, payment_method: 'paystack', email: receiptEmail.trim()
         }).then(function (j) {
           if (j && j.ok && j.data && Array.isArray(j.data.orders) && j.data.orders.length) {
             if (paystackEnabled) {

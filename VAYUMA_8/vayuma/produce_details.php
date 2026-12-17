@@ -12,8 +12,10 @@ $hideWorkspaceBack = true;
 require_once __DIR__ . '/includes/ui_simple.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/payment_gate.php';
 require_once __DIR__ . '/lib/ratings.php';
 
+$paystackMarketplaceEnabled = vayuma_payment_processing_enabled();
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
 $currentRole = strtolower(trim($_SESSION['role'] ?? ''));
 $canPlaceOrder = in_array($currentRole, ['buyer', 'farmer', 'consumer', 'cooperative', 'manufacturer', 'retailer', 'agribusiness', 'input_supplier'], true);
@@ -108,7 +110,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 ?>
 
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="assets/css/storefront.css?v=4">
+<link rel="stylesheet" href="assets/css/storefront.css?v=5">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container">
 
@@ -316,27 +318,19 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
           <?php else: ?>
             <p class="va-text-sm va-text-secondary" style="margin:6px 0 0;">
               Contact happens through VAYUMA produce requests — farmer phone numbers and emails stay private.
-              When you request this produce, the farmer sees your request with your contact details and responds in the marketplace.
+              Orders must use Paystack checkout; unpaid legacy requests are no longer accepted.
             </p>
             <?php if ($canPlaceOrder && (int)($produce['farmer_id'] ?? 0) !== $currentUserId && ($produce['status'] ?? '') === 'available'): ?>
-              <a href="#request-produce" class="va-btn va-btn--success va-btn--sm" style="margin-top:10px;">Request this produce <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <button type="button" data-open-order-modal class="va-btn va-btn--success va-btn--sm" style="margin-top:10px;">Continue to Paystack checkout <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             <?php endif; ?>
           <?php endif; ?>
         </div>
 
         <?php if ($currentUserId > 0 && $canPlaceOrder && (int)$produce['farmer_id'] !== $currentUserId && $produce['status'] === 'available'): ?>
         <div class="va-card va-card--p va-mb-6" id="request-produce" style="background:#f8fafc;border-color:#e2e8f0;">
-          <h3 class="va-font-semibold va-text-primary va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Request This Produce</h3>
-          <p class="va-text-muted va-text-sm va-mb-3">Enter the quantity you need. Your request will be sent to the farmer for confirmation.</p>
-          <form action="place_order.php" method="POST" class="va-d-flex va-gap-3 va-wrap va-mb-4">
-            <?= vayuma_csrf_field() ?>
-            <input type="hidden" name="produce_listing_id" value="<?= (int)$produce['id'] ?>">
-            <div class="va-field va-w-full" style="min-width:200px;">
-              <label class="va-field-label" for="order-quantity">Quantity (<?= h($produce['unit']) ?>)</label>
-              <input id="order-quantity" type="number" name="quantity" min="0.01" max="<?= h($produce['quantity']) ?>" step="0.01" placeholder="e.g. 10" required class="va-input">
-            </div>
-            <button type="submit" class="va-btn va-btn--primary va-btn--lg va-w-full">Request Produce</button>
-          </form>
+          <h3 class="va-font-semibold va-text-primary va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-marketplace"/></svg> Paystack Produce Checkout</h3>
+          <p class="va-text-muted va-text-sm va-mb-3">All new produce orders must use Paystack checkout with mobile money (M-Pesa where enabled); other merchant-enabled Paystack methods may appear. Cash and unpaid order requests are not available.</p>
+          <button type="button" data-open-order-modal class="va-btn va-btn--primary va-btn--lg va-w-full" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= $paystackMarketplaceEnabled ? 'Continue to Paystack checkout' : 'Paystack checkout temporarily unavailable' ?></button>
         </div>
         <?php elseif ($currentUserId > 0 && (int)$produce['farmer_id'] === $currentUserId): ?>
         <div class="va-card va-card--p va-mb-6" style="background:#fffbeb;border-color:#fde3a7;">
@@ -428,7 +422,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 </main>
 
 <!-- Request-to-Buy modal (spec §7.5) -->
-<div class="mkt-modal" id="mktOrderModal" data-price="<?= h($produce['price_per_unit'] ?? '0') ?>" data-unit="<?= h($produce['unit'] ?? '') ?>" hidden>
+<div class="mkt-modal" id="mktOrderModal" data-price="<?= h($produce['price_per_unit'] ?? '0') ?>" data-unit="<?= h($produce['unit'] ?? '') ?>" data-payments-enabled="<?= $paystackMarketplaceEnabled ? '1' : '0' ?>" hidden>
   <div class="mkt-modal__scrim" data-close></div>
   <div class="mkt-modal__panel" role="dialog" aria-modal="true" aria-label="<?= h(vayuma_lang_is_sw() ? 'Ombi la Kununua' : 'Request to Buy') ?>">
     <div class="mkt-modal__form">
@@ -455,8 +449,15 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
           <textarea name="buyer_note" rows="2" maxlength="300" placeholder="<?= h(vayuma_lang_is_sw() ? 'Mahitaji maalum' : 'Anything the seller should know') ?>"></textarea>
         </label>
         <p class="mkt-modal__total"><?= h(vayuma_lang_is_sw() ? 'Jumla' : 'Total') ?>: <strong data-order-total>KES 0.00</strong></p>
-        <p class="mkt-modal__note"><?= h(vayuma_lang_is_sw() ? 'Malipo: taslimu wakati wa kukabidhiwa. Bei imefungwa wakati muuzaji anakubali.' : 'Payment: cash on fulfilment. The price is locked when the seller accepts.') ?></p>
-        <button type="submit" class="mkt-btn mkt-btn--primary mkt-btn--grow" data-label="<?= h(vayuma_lang_is_sw() ? 'Tuma ombi' : 'Send request') ?>"><?= h(vayuma_lang_is_sw() ? 'Tuma ombi' : 'Send request') ?></button>
+        <?php if ($paystackMarketplaceEnabled): ?>
+          <label class="mkt-field">Email for Paystack receipt
+            <input type="email" name="email" maxlength="254" autocomplete="email" required value="<?= h($_SESSION['email'] ?? '') ?>">
+          </label>
+          <p class="mkt-modal__note">Pay through Paystack checkout with mobile money (M-Pesa where enabled); other merchant-enabled Paystack methods may appear. The seller is paid through their verified Paystack settlement account.</p>
+        <?php else: ?>
+          <p class="mkt-modal__note">Marketplace orders must be paid through Paystack mobile money (M-Pesa where enabled). Checkout is temporarily unavailable; no order or payment will be created.</p>
+        <?php endif; ?>
+        <button type="submit" class="mkt-btn mkt-btn--primary mkt-btn--grow" data-label="<?= $paystackMarketplaceEnabled ? 'Pay with Paystack M-Pesa' : 'Paystack checkout unavailable' ?>" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= $paystackMarketplaceEnabled ? 'Pay with Paystack M-Pesa' : 'Paystack checkout unavailable' ?></button>
         <button type="button" class="mkt-btn mkt-btn--ghost mkt-btn--grow" data-close><?= h(vayuma_lang_is_sw() ? 'Ghairi' : 'Cancel') ?></button>
       </form>
     </div>

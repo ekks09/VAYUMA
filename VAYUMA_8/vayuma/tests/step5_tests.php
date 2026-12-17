@@ -234,10 +234,11 @@ check('listing detail routes contact through produce requests (privacy)', strpos
 check('listing detail request section is an in-page anchor target', strpos($detailsSrc, 'id="request-produce"') !== false);
 
 $orderSrc = file_get_contents($appRoot . '/place_order.php');
-check('order placement keeps the row-locked transaction (FOR UPDATE)', strpos($orderSrc, 'FOR UPDATE') !== false && strpos($orderSrc, 'begin_transaction') !== false);
-check('duplicate pending requests rejected per buyer per listing', strpos($orderSrc, "status = 'pending'") !== false && strpos($orderSrc, 'You already have a pending request for this produce') !== false);
-check('cumulative pending demand can never exceed availability (concurrency)', strpos($orderSrc, 'COALESCE(SUM(quantity),0) AS pending_total') !== false && strpos($orderSrc, 'already covered by pending requests') !== false);
-check('payments untouched: no payment status is set by user action', strpos($orderSrc, "'paid'") === false);
+check('legacy cash-style order endpoint is retired and cannot mutate orders', strpos($orderSrc, 'endpoint retired') !== false && strpos($orderSrc, 'no order was created') !== false && strpos($orderSrc, 'INSERT INTO orders') === false);
+$marketOrderSrc = file_get_contents($appRoot . '/lib/market_orders.php');
+check('Paystack order engine keeps row locks and concurrency-safe stock validation', strpos($marketOrderSrc, 'FOR UPDATE') !== false && strpos($marketOrderSrc, 'begin_transaction') !== false && strpos($marketOrderSrc, 'quantity >= ?') !== false);
+check('new order records its payment method before settlement', strpos($marketOrderSrc, 'payment_method)') !== false && strpos($marketOrderSrc, "'paystack'") !== false);
+check('payments are never marked paid by a user action', strpos($orderSrc, "'paid'") === false);
 
 $updateSrc = file_get_contents($appRoot . '/auth/update_listing.php');
 foreach (["'update'", "'pause'", "'activate'"] as $allowedAction) {
@@ -520,7 +521,6 @@ $publisherMap = [
     'auth/save_produce_listing.php' => "'listing_created'",
     'auth/update_listing.php' => "'listing_paused'",
     'auth/remove_produce.php' => "'listing_removed'",
-    'place_order.php' => "'order_requested'",
     'update_order_status.php' => "'order_accepted'",
     'auth/cancel_order.php' => "'order_cancelled'",
     'calendar.php' => "'activity_completed'",

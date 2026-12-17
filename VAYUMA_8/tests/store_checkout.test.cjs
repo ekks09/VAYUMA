@@ -26,12 +26,14 @@ test('checkout creates real mp_orders via the T36 engine', () => {
   assert.ok(co.includes('vayuma_mo_require_csrf') || co.includes('vayuma_mp_require_csrf'), 'CSRF enforced');
   assert.ok(co.includes('vayuma_mp_require_user'), 'signed-in buyers only');
   assert.ok(co.includes("'pickup'") && co.includes("'delivery'"), 'pickup/delivery fulfilment');
+  assert.ok(co.includes('vayuma_payment_processing_enabled'), 'hard gate checked before placing paid orders');
+  assert.ok(co.includes("$paymentMethod !== 'paystack'"), 'Paystack-only settlement');
   assert.ok(co.includes('order_code'), 'VM-XXXXXX codes returned');
   assert.ok(co.includes('round((float)$created[\'total_amount\'], 2)'), 'KES totals stay 2dp DECIMAL');
   assert.ok(co.includes('DomainException'), 'engine validation messages surfaced');
   const ht = read('api/market/.htaccess');
-  assert.ok(ht.includes('^(feed|suggest)\\.php$'), 'store endpoints stay allowlisted');
-  assert.ok(ht.includes('^(checkout|items)\\.php$'), 'cart + checkout added to the allowlist');
+  assert.match(ht, /feed\|suggest\|items\|checkout\|order_create\|order_update/);
+  assert.match(ht, /paystack_start\|paystack_return\|paystack_continue\|paystack_resume/);
 });
 
 test('My Cart page is a scoped Kilimall-style checkout', () => {
@@ -40,8 +42,9 @@ test('My Cart page is a scoped Kilimall-style checkout', () => {
   assert.ok(cart.includes('My Cart'), 'cart title');
   assert.ok(cart.includes('mktCartCheckout'), 'checkout section');
   assert.ok(cart.includes('marketplace_orders.php'), 'order tracking linked');
-  assert.ok(cart.includes('Place Order'), 'one-tap place order');
-  assert.ok(cart.includes('No payment is taken in the app'), 'no-escrow money copy');
+  assert.ok(cart.includes('Pay with Paystack M-Pesa'), 'Paystack mobile-money checkout CTA');
+  assert.ok(cart.includes('All marketplace orders must use Paystack checkout'), 'Paystack-only marketplace policy');
+  assert.ok(cart.includes('temporarily unavailable'), 'disabled checkout is stated honestly');
   assert.ok(cart.includes('login.php?next=cart.php'), 'guest sign-in path');
 });
 
@@ -56,7 +59,14 @@ test('product page and store header expose the cart', () => {
   assert.ok(market.includes('mkt-cart-badge'), 'live cart count badge');
   const js = read('assets/js/store-cart.js');
   assert.ok(js.includes('vayuma_store_cart_v1'), 'cart persistence key');
-  assert.ok(js.includes('api/market/checkout.php'), 'checkout wired');
+  assert.ok(js.includes('api/market/checkout.php'), 'cart checkout wired');
+  const orderJs = read('assets/js/market-orders.js');
+  assert.ok(orderJs.includes('api/market/order_create.php'), 'request-to-buy uses the secure order API');
+  assert.ok(orderJs.includes('window.location.assign(j.data.checkout.authorization_url)'), 'direct order proceeds to hosted Paystack checkout');
+  assert.ok(orderJs.includes('data-payments-enabled'), 'direct order respects the hard payment gate');
+  const orderApi = read('api/market/order_create.php');
+  assert.ok(orderApi.includes('vayuma_mp_paystack_start'), 'direct order creates Paystack checkout');
+  assert.ok(read('api/market/.htaccess').includes('paystack_return'), 'Paystack callback is allowed through Apache');
 });
 
 test('cart styles stay scoped under .vayuma-store', () => {
