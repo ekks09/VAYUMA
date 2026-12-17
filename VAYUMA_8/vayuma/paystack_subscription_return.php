@@ -48,7 +48,7 @@ if ($reference === '') {
                 $error = 'Paystack did not confirm a successful payment. You can try again from your subscription page.';
             }
         } catch (Throwable $e) {
-            error_log('VAYUMA Paystack return verification failed: ' . $e->getMessage());
+            error_log('VAYUMA Paystack return verification failed.');
             $error = 'We could not confirm the payment just yet. Your account will update after Paystack verification completes.';
         }
     }

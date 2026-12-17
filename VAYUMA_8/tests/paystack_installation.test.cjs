@@ -1,0 +1,69 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {spawnSync} = require('node:child_process');
+const root = path.join(__dirname, '..', 'vayuma');
+const php = process.env.VAYUMA_PHP || path.join(__dirname, '..', 'bin', 'php');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+test('Paystack marketplace split uses integer minor units and the approved 2% commission', () => {
+  const helper = path.join(root, 'lib/paystack_marketplace.php');
+  const code = `require ${JSON.stringify(helper)}; echo json_encode([vayuma_paystack_minor_units('100.25'),vayuma_paystack_marketplace_split(10025),vayuma_paystack_marketplace_split(100000)]);`;
+  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', code], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.deepEqual(JSON.parse(result.stdout), [10025,
+    {gross_minor: 10025, platform_fee_minor: 201, seller_minor: 9824},
+    {gross_minor: 100000, platform_fee_minor: 2000, seller_minor: 98000}]);
+});
+
+test('minor-unit parser rejects malformed, zero, and precision-losing prices', () => {
+  const helper = path.join(root, 'lib/paystack_marketplace.php');
+  const code = `require ${JSON.stringify(helper)}; $out=[]; foreach(['0','1.001','-1','1e3','01.00'] as $v){try{vayuma_paystack_minor_units($v);$out[]=false;}catch(Throwable $e){$out[]=true;}} echo json_encode($out);`;
+  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', code], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.deepEqual(JSON.parse(result.stdout), [true, true, true, true, true]);
+});
+
+test('subscription Paystack checkout is one-time and remains behind the hard payment gate', () => {
+  const checkout = read('paystack_subscribe.php');
+  const settlement = read('lib/paystack_subscription_payments.php');
+  assert.ok(checkout.indexOf('vayuma_require_payment_processing();') < checkout.indexOf('paystack_initialize('));
+  assert.match(checkout, /'purpose'\s*=>\s*'vayuma_subscription_term'/);
+  assert.match(settlement, /auto_renew=0/);
+  assert.doesNotMatch(checkout, /paystack_api\([^\n]*['\"]\/subscription['\"]/i);
+});
+
+test('marketplace payment path requires verified seller subaccounts and queues cancellation refunds', () => {
+  const helper = read('lib/paystack_marketplace.php');
+  const orders = read('lib/market_orders.php');
+  assert.match(helper, /paystack_subaccount_status/);
+  assert.match(helper, /'subaccount'\s*=>\s*\$subaccount/);
+  assert.match(helper, /'transaction_charge'\s*=>\s*\$split\['platform_fee_minor'\]/);
+  assert.match(helper, /status='refund_pending'/);
+  assert.match(orders, /vayuma_mp_paystack_request_refund/);
+  assert.match(orders, /payment_status.*!== 'paid'/);
+});
+
+test('sequential checkout and webhook confirmation are integrated without removing the hard lock', () => {
+  const cart = read('assets/js/store-cart.js');
+  const callback = read('api/market/paystack_return.php');
+  const webhook = read('paystack_webhook.php');
+  const gate = read('includes/payment_gate.php');
+  assert.match(cart, /paystack_start\.php/);
+  assert.match(cart, /paymentQueue\[0\]\.authorization_url/);
+  assert.match(callback, /paystack_verify\(/);
+  assert.match(callback, /if \(\$paymentConfirmed\)/);
+  assert.match(callback, /unset\(\$_SESSION\['mp_paystack_batches'\]\[\$batchToken\]\)/);
+  assert.match(webhook, /vayuma_mp_paystack_settle/);
+  assert.match(gate, /return false/);
+});
+
+test('marketplace migration stores separate payment and audited seller-account records', () => {
+  const sql = fs.readFileSync(path.join(root, 'database/migrations/paystack_marketplace_split.sql'), 'utf8');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS mp_paystack_payments/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS mp_paystack_events/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS mp_seller_paystack_audit/);
+  assert.match(sql, /paystack_subaccount_status/);
+  assert.match(sql, /refund_pending/);
+});

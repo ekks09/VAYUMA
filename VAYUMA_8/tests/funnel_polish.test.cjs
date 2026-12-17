@@ -6,12 +6,15 @@ const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '../vayuma');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('subscribe page never leaks internals; M-Pesa input is mobile-tuned', () => {
+test('subscribe page never leaks internals; Paystack receipt email supports one-time term checkout', () => {
   const sub = read('subscribe.php');
   const customerCopy = sub.replace(/<\?(php|=).*?\?>/gs, '');
   assert.doesNotMatch(customerCopy, /has_used_trial/);
-  assert.match(sub, /id="vsMpesaPhone"[^>]*autocomplete="tel"[^>]*inputmode="tel"/s);
-  assert.match(sub, /type="tel"[^>]*pattern="\[0-9\+ \]\{9,15\}"/s);
+  assert.match(sub, /id="vsPaystackEmail"/);
+  assert.match(sub, /type="email"[\s\S]{0,120}name="email"/);
+  assert.match(sub, /autocomplete="email"/);
+  assert.match(sub, /action="paystack_subscribe\.php"/);
+  assert.match(sub, /Manual renewal only; no automatic charges\./);
 });
 
 test('PWA start URL shows a branded splash, keeps routing + noscript', () => {

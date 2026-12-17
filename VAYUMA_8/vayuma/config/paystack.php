@@ -72,6 +72,8 @@ return [
     'callback_url' => $callbackUrl,
     // Keep this separate from marketplace order verification.
     'subscription_callback_url' => $subscriptionCallbackUrl,
+    // Marketplace uses its own verified callback and sequential checkout flow.
+    'marketplace_callback_url' => $setting('PAYSTACK_MARKETPLACE_CALLBACK_URL', 'marketplace_callback_url'),
     'webhook_url'  => $setting('PAYSTACK_WEBHOOK_URL', 'webhook_url'),
 
     // All Paystack transaction channels VAYUMA supports

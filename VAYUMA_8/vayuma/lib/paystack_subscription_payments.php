@@ -74,7 +74,17 @@ function paystack_apply_verified_subscription_payment(
         $amount = $actualMinor / 100;
         $channel = (string)($verified['channel'] ?? 'card');
         $paidAt = (string)($verified['paid_at'] ?? date('Y-m-d H:i:s'));
-        $rawPayload = json_encode($verified, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        // Keep only reconciliation-safe fields. Full provider responses can carry
+        // unnecessary customer/payment metadata and should not be retained here.
+        $rawPayload = json_encode([
+            'id' => $transactionId,
+            'status' => (string)($verified['status'] ?? ''),
+            'reference' => $reference,
+            'amount' => $actualMinor,
+            'currency' => strtoupper((string)($verified['currency'] ?? '')),
+            'paid_at' => $paidAt,
+            'channel' => $channel,
+        ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
         if ($paymentId > 0) {
             $stmt = $conn->prepare(
@@ -152,11 +162,11 @@ function paystack_apply_verified_subscription_payment(
                 'UPDATE user_subscriptions
                  SET status=\'active\', payment_provider=\'paystack\', starts_at=COALESCE(starts_at, ?),
                      expires_at=?, next_billing_date=?, grace_period_ends_at=NULL,
-                     auto_renew=1, billing_interval=?, paystack_subscription_code=COALESCE(NULLIF(?, \'\'), paystack_subscription_code),
+                     auto_renew=0, billing_interval=?, paystack_subscription_code=NULL,
                      paystack_customer_code=COALESCE(NULLIF(?, \'\'), paystack_customer_code), updated_at=NOW()
                  WHERE id=?'
             );
-            $stmt->bind_param('ssssssi', $paidAt, $expiresAt, $nextBillingDate, $billingInterval, $subscriptionCode, $customerCode, $membership['subscription_id']);
+            $stmt->bind_param('sssssi', $paidAt, $expiresAt, $nextBillingDate, $billingInterval, $customerCode, $membership['subscription_id']);
             $stmt->execute();
             $stmt->close();
 

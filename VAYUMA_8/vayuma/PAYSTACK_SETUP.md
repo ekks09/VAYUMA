@@ -1,126 +1,89 @@
-# VAYUMA Paystack Subscription Setup
+# Paystack integration — implementation and safe rollout
 
-## Overview
+This guide describes the current code, the selected billing rules, and the remaining controls before payments can be enabled. **The payment gate is intentionally hard-disabled.** Adding keys, setting `PAYMENTS_ENABLED`, or selecting live mode does not enable payment processing.
 
-VAYUMA monthly subscriptions now support two payment methods:
-- **M-Pesa** (STK Push via Safaricom Daraja) — existing
-- **Paystack** (card-based recurring subscription) — new
+## Confirmed product rules
 
-Prices are managed in **Admin > Subscription & Pricing** (`admin_subscriptions.php`), not hardcoded.
+- **Subscriptions:** one-time payment for a configured billing term (monthly, quarterly, biannually, or annually). No Paystack subscription plan, recurring authorization, or automatic renewal is created. Members must start a fresh payment to renew.
+- **Marketplace:** buyer is charged when placing the order. A separate Paystack split transaction is created per order/seller, including for multi-seller carts; hosted checkouts run sequentially.
+- **Marketplace commission:** VAYUMA platform fee is 2% of the order total, rounded to the nearest KES cent. Paystack processing fees are separate and must be confirmed from sandbox settlement reports before launch.
+- **Refund behavior:** seller decline or buyer/seller cancellation of a paid order requests a full Paystack refund. The order remains `refund_pending` until a signed provider event confirms the refund. Ambiguous requests are not retried automatically; they require reconciliation.
+- **Seller settlement:** each seller must have a Paystack subaccount that has been independently verified by an authorized administrator before payment checkout is allowed.
 
-## Database migration
+## Current safety state
 
-Run once in phpMyAdmin against `vayuma_db`, in order:
+`includes/payment_gate.php` returns `false` unconditionally. Payment initiation and webhook routes call this gate and cannot be enabled using environment variables. Existing M-Pesa and legacy Paystack paths remain locked too. **Do not remove this lock or configure live keys** until sandbox payment/refund testing, transaction reconciliation, and independent security review are complete.
 
-```sql
-database/migrations/paystack_subscriptions.sql
-database/migrations/paystack_provider_separation.sql
-```
+The current marketplace uses `mp_orders` from `database/migrations/2026_12_marketplace_store.sql`. Its older payment pages use the separate legacy `orders`/`payments` tables; those pages are not the Agri Store checkout flow. The new split-payment code uses `mp_paystack_payments` and does not reuse the old marketplace ledger.
 
-`paystack_subscriptions.sql` safely adds:
-- `subscription_plans.paystack_plan_code`, `billing_interval`, `currency`
-- `user_subscriptions.paystack_customer_code`, `paystack_subscription_code`, `next_billing_date`, `grace_period_ends_at`, `auto_renew`, `billing_interval`
-- `subscription_payments.payment_method` (ENUM mpesa/paystack), `paystack_transaction_id`, `paystack_customer_code`, `paystack_subscription_code`, `channel`, `raw_payload`
-- `payment_events` table (webhook audit + idempotency)
-- `subscription_status_history` table (audit trail)
+## Database migrations
 
-`paystack_provider_separation.sql` adds:
-- `user_subscriptions.payment_provider` (ENUM 'mpesa','paystack') — records which provider owns the active subscription
-- Index on `payment_provider`
+Apply to an isolated staging database in this order, after reviewing compatibility with the actual MySQL/TiDB schema:
 
-All `ALTER TABLE` statements use `INFORMATION_SCHEMA` guards, so re-running is safe.
+1. `database/migrations/2026_12_marketplace_store.sql` (creates `mp_orders` and seller profiles).
+2. `database/migrations/paystack_subscriptions.sql`.
+3. `database/migrations/subscription_billing_hardening.sql`.
+4. `database/migrations/paystack_provider_separation.sql`.
+5. `database/migrations/paystack_marketplace_split.sql` (seller subaccount references, split-payment attempts, refund state, webhook dedupe and seller-account audit log).
 
-### Provider separation rule (documented)
-
-A provider's webhook may update `user_subscriptions` only when:
-- `payment_provider IS NULL` — first-ever activation
-- `payment_provider = 'this provider'` — same provider renewing
-- `status = 'expired'` — expired subscriptions can switch providers
-
-When activating, the provider sets `payment_provider = 'itself'`. On Paystack `subscription.disable`, `payment_provider` is released to `NULL`.
-
-This prevents M-Pesa from overwriting an active Paystack subscription and vice versa.
+The new marketplace migration is additive and guarded/idempotent for the expected schema. Back up the staging database first and inspect the resulting columns/indexes. Do not apply the old `paystack_payments.sql` as a substitute for the new `mp_paystack_payments` ledger.
 
 ## Paystack configuration
 
-Edit `config/paystack.php` or set environment variables:
+Set secrets only in the deployment secret manager or a local ignored config file. Never commit keys.
 
-| Variable | Description | Example |
-|---|---|---|
-| `PAYSTACK_SECRET_KEY` | Paystack secret key (test or live) | `sk_test_xxx` |
-| `PAYSTACK_PUBLIC_KEY` | Paystack public key | `pk_test_xxx` |
-| `PAYSTACK_ENV` | `test` or `live` | `test` |
-| `PAYSTACK_CURRENCY` | Settlement currency | `KES` |
-
-Never commit live secret keys. Use `YOUR_` placeholders in source control.
-
-## Paystack dashboard setup
-
-1. Create a **Plan** in Paystack for each paid stakeholder type (e.g. Farmer monthly KSh 299).
-2. Copy each plan's `PLN_xxx` code.
-3. In **Admin > Subscription & Pricing**, paste the plan code into the matching stakeholder row.
-4. Register the webhook URL in Paystack dashboard:
-   ```
-   https://YOUR_DOMAIN/paystack_subscription_webhook.php
-   ```
-   Must be public HTTPS. Use ngrok or Cloudflare Tunnel for local testing — localhost cannot receive Paystack webhooks.
-
-## User flow
-
-1. User goes to **Choose Stakeholder Type** (`choose_stakeholder.php`)
-2. Selects a stakeholder type (Farmer, Consumer, Buyer, etc.)
-3. System displays the applicable subscription from the admin pricing table
-4. User pays via **M-Pesa** or **Paystack card**
-5. Webhook confirms payment → membership set to `active` → expiry date set
-6. User sees receipt with reference number and expiry date
-
-## Payment statuses
-
-| Status | Meaning |
+| Setting | Purpose |
 |---|---|
-| `active` | Valid subscription, access granted |
-| `payment_due` | Payment required or renewal failed |
-| `expired` | No valid payment, access revoked |
-| `free_account` | Free stakeholder type, no payment needed |
-| `negotiated_plan` | Custom/admin-controlled arrangement |
+| `PAYSTACK_SECRET_KEY` | Server-side API key; use a test key in staging |
+| `PAYSTACK_PUBLIC_KEY` | Public key, if a future client-side Paystack flow needs it |
+| `PAYSTACK_ENV` | Informational test/live selection; does not unlock the payment gate |
+| `PAYSTACK_CURRENCY` | Currency supported by the merchant Paystack account; current default `KES` |
+| `PAYSTACK_SUBSCRIPTION_CALLBACK_URL` | Public HTTPS callback, `/paystack_subscription_return.php` |
+| `PAYSTACK_MARKETPLACE_CALLBACK_URL` | Public HTTPS callback, `/api/market/paystack_return.php` |
+| `PAYSTACK_WEBHOOK_SECRET` | Signature verification secret; use the Paystack dashboard's webhook signing configuration |
+| `PAYSTACK_WEBHOOK_URL` | Public HTTPS URL registered in Paystack: `/paystack_webhook.php` |
+| `PAYSTACK_MARKETPLACE_FEE_BPS` | Must remain `200` (2%); runtime rejects a different value until the commercial change is reviewed |
 
-## Webhook events handled
+Use the actual deployed origin and application subdirectory in callback URLs. Do not derive public callback origins from untrusted request headers. Localhost cannot receive Paystack webhooks; use a controlled HTTPS staging deployment or a tunnel whose signing and access controls are understood.
 
-- `charge.success` — first payment succeeded → activate membership
-- `invoice.payment_success` — renewal succeeded → extend expiry
-- `invoice.payment_failed` — renewal failed → `payment_due` + 7-day grace
-- `subscription.create` — store subscription code
-- `subscription.disable` → `expired`
-- `subscription.not_renew` → `payment_due`, auto-renew off
+## Seller subaccount setup
 
-Events are signature-verified (`hash_hmac` sha512 vs `x-paystack-signature`) and deduplicated via `payment_events`.
+1. Complete Paystack's seller onboarding/KYC and create or confirm the seller subaccount in the merchant dashboard.
+2. Independently compare the Paystack subaccount and seller identity. Do not accept an unverified code from a seller-facing form.
+3. In **Admin → Marketplace console → Seller Paystack settlement accounts**, save the `ACCT_...` subaccount code as `Verified`. The change is CSRF-protected and written to `mp_seller_paystack_audit` with the acting admin ID.
+4. A missing, disabled, or unverified seller account blocks online checkout for any cart containing that seller.
 
-## Files
+Seller subaccount settlement, processing-fee allocation, reversal behavior, and Paystack's availability of split settlement for the VAYUMA merchant account must be confirmed with Paystack and in sandbox before activation.
 
-| File | Purpose |
-|---|---|
-| `choose_stakeholder.php` | Step 1: pick stakeholder type, view pricing from DB |
-| `subscription.php` | Step 2-6: show plan, pay, status, expiry, receipt |
-| `subscription_stkpush.php` | M-Pesa STK push initiation |
-| `subscription_pending.php` | M-Pesa pending check page |
-| `subscription_receipt.php` | Receipt after confirmed payment |
-| `paystack_subscribe.php` | Paystack: create customer → subscription → redirect |
-| `paystack_subscription_webhook.php` | Paystack webhook: signature verify, dedupe, status sync |
-| `lib/paystack.php` | Paystack API client (initialize, verify) |
-| `lib/paystack_subscription.php` | Paystack subscription helpers |
-| `config/paystack.php` | Paystack config (env-var-backed keys) |
-| `admin_subscriptions.php` | Admin pricing management |
-| `lib/subscription_lib.php` | Subscription business logic |
+## Implemented paths
 
-## Testing
+### Subscription term checkout
 
-1. Run the migration.
-2. Set Paystack test keys in `config/paystack.php`.
-3. Create Paystack plans in test mode; paste plan codes into `admin_subscriptions.php`.
-4. Register test webhook URL.
-5. Subscribe as Farmer with a Paystack test card.
-6. Confirm webhook fires `charge.success` → membership → `active`.
-7. Test `invoice.payment_failed` → `payment_due`.
-8. Switch to live keys only after test webhooks confirm end-to-end.
+- `paystack_subscribe.php` accepts an authenticated, CSRF-protected POST and a receipt email. It creates a pending `subscription_payments` record from the server's plan amount/interval and starts a one-time hosted transaction.
+- `paystack_subscription_return.php` verifies the transaction with Paystack before calling `paystack_apply_verified_subscription_payment()`.
+- `lib/paystack_subscription_payments.php` checks the stored amount and currency, applies provider separation, records a safe subset of transaction details, extends the term, and sets `auto_renew=0`.
+- `subscription.php` presents Paystack as unavailable while the hard payment gate is closed and only exposes its checkout form if the gate is deliberately cleared after review.
+- Recurring subscription webhook events from the historical recurring implementation are not part of the new manual-term flow.
 
-PHP is not installed on this agent machine — run `php -l` on every changed file before deploying.
+### Marketplace split checkout
+
+- `cart.php` exposes the Paystack checkout UI only when the global payment gate is open. Otherwise the existing cash/M-Pesa-agreed-with-seller marketplace flow remains in effect.
+- `api/market/checkout.php` validates seller readiness before creating a Paystack-mode cart's orders.
+- `api/market/paystack_start.php` creates a separate hosted transaction per order, associates the seller subaccount, sets a 2% platform transaction charge, and stores a random reference before redirecting.
+- `assets/js/store-cart.js` starts seller transactions sequentially. Callback return uses `api/market/paystack_continue.php` to advance through the same session's checkout batch.
+- `api/market/paystack_return.php` verifies with Paystack; a browser redirect alone never settles an order.
+- `paystack_webhook.php` verifies the signature, deduplicates marketplace events, verifies successful transactions with Paystack, and reconciles refund events.
+- `lib/market_orders.php` blocks seller acceptance until Paystack payment is confirmed. Declines/cancellations after payment enter refund processing.
+
+## Required test and review before activation
+
+1. Apply and inspect the staging migrations against the exact deployed schema.
+2. Use test credentials only. Configure test subaccounts for at least two sellers and set the public HTTPS callbacks.
+3. Test subscription payments at each supported interval, plus duplicate/late callback delivery, incorrect currency, amount mismatch, and provider separation against an active M-Pesa subscription.
+4. Test one-seller and multi-seller carts, interrupted sequential redirects, duplicate checkout clicks, failed/abandoned payments, and mismatched order metadata.
+5. Test seller decline, buyer/seller cancellation, refund success, refund failure, ambiguous refund timeout, duplicate refund webhook, and provider settlement/reversal behavior for split transactions. Verify that no retry can create a duplicate charge or refund.
+6. Reconcile local payment rows to Paystack transactions, fees, subaccount balances, and refunds. Add operational admin reporting/reconciliation before production use.
+7. Run `node --test tests/paystack_installation.test.cjs` and the full repository test suite. Run PHP lint on every changed PHP file using `bin/php -l <path>` from `VAYUMA_8` (or the deployment's supported PHP runtime).
+8. Obtain independent security and financial review. Only a separate approved change may alter the hard payment gate; this implementation does not unlock it.
+
+Until these steps are signed off, all payment routes remain unavailable and no real customer or seller should be charged.
