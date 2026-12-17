@@ -38,24 +38,8 @@ if (!isset($_SESSION["role"]) || $_SESSION["role"] !== "farmer") {
     exit;
 }
 
-/* Phase 1 gate: farmers who never completed setup resume the persisted
-   wizard at their saved step; completed accounts bypass straight through.
-   ?skip_onboarding=1 records an explicit session bypass. The gate is
-   inactive until the setup/sync schema is migrated (pre-migration
-   behaviour is unchanged). */
-if (($_GET['skip_onboarding'] ?? '') === '1') {
-    $_SESSION['setup_bypass'] = 1;
-    header('Location: farmer_dashboard.php');
-    exit;
-}
-if (empty($_SESSION['setup_bypass'])) {
-    $setupGate = vayuma_setup_gate_state($conn, (int)$_SESSION['user_id']);
-    if ($setupGate !== null && empty($setupGate['setup_completed_at'])) {
-        header('Location: setup_wizard.php?step=' . $setupGate['setup_current_step']);
-        exit;
-    }
-}
-
+/* Farmers open their dashboard straight after sign-in. Setup progress is shown
+   on the dashboard (farm setup cards) rather than blocking access. */
 $userId = (int)$_SESSION["user_id"];
 $full_name = $_SESSION["full_name"] ?? "Farmer";
 $userRole = (string)$_SESSION["role"];

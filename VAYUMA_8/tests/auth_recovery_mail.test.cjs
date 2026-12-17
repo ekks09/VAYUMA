@@ -28,14 +28,18 @@ test('recovery page confirms only provider acceptance, guides phone-only users a
   assert.ok(css.includes('.recovery-result') && css.includes('.recovery-spinner'), 'result and sending states are styled');
 });
 
-test('self-registration and staff claims send a best-effort welcome email', () => {
-  const verify = read('vayuma/auth/register_process.php');
-  assert.ok(verify.includes("require_once __DIR__ . '/../includes/welcome_email.php'"), 'registration completion loads the welcome sender');
-  assert.ok(verify.includes('vayuma_welcome_send($welcomeConfig, $email, $name)'), 'welcome reaches self-register and claim completion');
-  assert.ok(verify.includes('never roll back a created account'), 'email failure does not undo account creation');
+test('account creation is email-free: no welcome or verification mail on self-register or staff claim', () => {
+  const reg = read('vayuma/auth/register_process.php');
+  const claim = read('vayuma/includes/claim_registration.php');
+  for (const src of [reg, claim]) {
+    assert.doesNotMatch(src, /vayuma_welcome_send\(/, 'no welcome email is sent during account creation');
+    assert.doesNotMatch(src, /vayuma_registration_welcome\(/, 'no registration welcome helper is called');
+  }
+  assert.ok(reg.includes('$emailKey = $email === \'\' ? null : $email'), 'blank email is stored as NULL');
+  assert.ok(claim.includes('$emailKey = $email === \'\' ? null : $email'), 'claim stores blank email as NULL');
   const welcome = read('vayuma/includes/welcome_email.php');
-  assert.ok(welcome.includes("$sender === ''"), 'welcome messages require an explicit Brevo sender');
-  assert.ok(welcome.includes('CURLOPT_TIMEOUT => 15'), 'welcome send has a realistic HTTPS timeout');
+  assert.ok(welcome.includes("$sender === ''"), 'welcome sender still requires explicit Brevo sender');
+  assert.ok(welcome.includes('CURLOPT_TIMEOUT => 15'), 'welcome send keeps a realistic HTTPS timeout');
 });
 
 test('TiDB sync creates the password recovery tables the app needs', () => {

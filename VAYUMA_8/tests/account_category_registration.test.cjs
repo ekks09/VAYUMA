@@ -22,7 +22,7 @@ test('registration validates the category and saves it as the account role', () 
   const process = read('auth/register_process.php');
   assert.match(process, /in_array\(\$category, \['farmer', 'extension_officer'\], true\)/, 'allowlist of self-service categories');
   assert.match(process, /INSERT INTO users \(full_name, phone, email, password, role\) VALUES \(\?, \?, \?, \?, \?\)/, 'role written at creation');
-  assert.match(process, /bind_param\('sssss', \$name, \$phone, \$email, \$passwordHash, \$category\)/, 'category bound as role');
+  assert.match(process, /bind_param\('sssss', \$name, \$phone, \$emailKey, \$passwordHash, \$category\)/, 'category bound as role');
   assert.doesNotMatch(process, /VALUES \(\?, \?, \?, \?, ''\)/, 'no blank role on self-service accounts');
 });
 

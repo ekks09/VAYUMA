@@ -5,7 +5,7 @@
  * Staff-onboarded records are claimed by matching the exact normalized phone
  * and National ID entered by the farmer against the staff intake record. No
  * directory search or profile details are exposed before both match. The
- * verified member then registers an email and password on register.php, and
+ * verified member then registers a password on register.php (email optional), and
  * the account is created directly.
  *
  * Session contract (server-side only, never in a URL):
@@ -84,9 +84,11 @@ function vayuma_claim_registration_complete($conn, array $register): int
     $hash = (string)($register['password_hash'] ?? '');
     $verifiedClaim = $_SESSION['claim_pending'] ?? null;
     if (!is_array($verifiedClaim) || (int)($verifiedClaim['record_id'] ?? 0) !== $recordId || empty($verifiedClaim['verified_at'])) throw new DomainException('Claim verification expired. Start again.');
-    if ($recordId < 1 || $email === '' || $hash === '') throw new DomainException('Registration session expired. Start again.');
+    if ($recordId < 1 || $hash === '') throw new DomainException('Registration session expired. Start again.');
     if ((time() - (int)($register['created_at'] ?? 0)) > VAYUMA_CLAIM_SESSION_TTL || (time() - (int)($verifiedClaim['created_at'] ?? 0)) > VAYUMA_CLAIM_SESSION_TTL) throw new DomainException('Registration session expired. Start again.');
-    if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new DomainException('Enter a valid email address.');
+    if ($email !== '' && (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL))) throw new DomainException('Enter a valid email address.');
+    // Email is optional; blank is stored as NULL.
+    $emailKey = $email === '' ? null : $email;
 
     require_once __DIR__ . '/onboarding_lock.php';
     require_once __DIR__ . '/login_identity.php';
@@ -107,7 +109,7 @@ function vayuma_claim_registration_complete($conn, array $register): int
         [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($phone);
         $stmt = $conn->prepare("SELECT id FROM users WHERE phone_identity=? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) OR email_identity=? LIMIT 1 FOR UPDATE");
         if (!$stmt) throw new RuntimeException('Account check unavailable');
-        $stmt->bind_param('sssss', $phone, $phone1, $phone2, $phone3, $email);
+        $stmt->bind_param('sssss', $phone, $phone1, $phone2, $phone3, $emailKey);
         if (!$stmt->execute()) throw new RuntimeException('Account check unavailable');
         $existing = $stmt->get_result()->fetch_assoc();
         $stmt->close();
@@ -119,7 +121,7 @@ function vayuma_claim_registration_complete($conn, array $register): int
         $name = (string)$record['full_name'];
         $stmt = $conn->prepare('INSERT INTO users (full_name,phone,email,password,role) VALUES (?,?,?,?,?)');
         if (!$stmt) throw new RuntimeException('Account creation unavailable');
-        $stmt->bind_param('sssss', $name, $phone, $email, $hash, $role);
+        $stmt->bind_param('sssss', $name, $phone, $emailKey, $hash, $role);
         if (!$stmt->execute()) throw new RuntimeException('Account creation failed');
         $userId = (int)$stmt->insert_id;
         $stmt->close();

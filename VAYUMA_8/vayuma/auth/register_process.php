@@ -5,7 +5,8 @@
  * Standard Create Account accepts a user's name, phone, email and password.
  * Claim registration is a separate mode gated by the short-lived verified
  * session created only after phone + National ID verification against the staff onboarding record.
- * Email verification codes are paused: accounts are created directly after the checks below.
+ * Account creation is email-free: phone, name and password are required; email is optional and
+ * is never verified or used for a welcome message.
  * Staff profile fields stay server-side; self-service duplicates of reserved
  * staff records are rejected with generic feedback.
  */
@@ -24,18 +25,6 @@ require_once __DIR__ . '/../includes/identity_errors.php';
 if (is_file(__DIR__ . '/../includes/onboarding_config.php')) require_once __DIR__ . '/../includes/onboarding_config.php';
 if (is_file(__DIR__ . '/../includes/claim_registration.php')) require_once __DIR__ . '/../includes/claim_registration.php';
 
-/** Welcome mail is best-effort: never roll back a created account if the provider is unavailable. */
-function vayuma_registration_welcome(string $email, string $name): void
-{
-    try {
-        require_once __DIR__ . '/../includes/welcome_email.php';
-        $welcomeConfig = vayuma_welcome_config();
-        if ($welcomeConfig !== null) vayuma_welcome_send($welcomeConfig, $email, $name);
-    } catch (Throwable $welcomeError) {
-        error_log('VAYUMA welcome email follow-up unavailable.');
-    }
-}
-
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ../register.php');
     exit;
@@ -53,6 +42,8 @@ if (!in_array($registrationMode, ['self', 'claim'], true)) $fail('Unable to crea
 if (!vayuma_csrf_valid()) $fail('Your session expired. Refresh the form and try again.');
 
 $email = is_string($_POST['email'] ?? null) ? strtolower(trim($_POST['email'])) : '';
+// Email is optional: a blank value is stored as NULL and skips every email check.
+$emailKey = $email === '' ? null : $email;
 $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 $confirm_password = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
 $terms = is_string($_POST['terms'] ?? null) ? $_POST['terms'] : '';
@@ -61,10 +52,10 @@ if (!$isClaimRegistration) {
     // Self-service accounts are created directly once the checks below pass.
     $name = is_string($_POST['full_name'] ?? null) ? trim($_POST['full_name']) : '';
     $rawPhone = is_string($_POST['phone'] ?? null) ? $_POST['phone'] : '';
-    if ($name === '' || $rawPhone === '' || $email === '' || $password === '' || $confirm_password === '') $fail('Please fill in all required fields.');
+    if ($name === '' || $rawPhone === '' || $password === '' || $confirm_password === '') $fail('Please fill in all required fields.');
     $nameLength = preg_match_all('/./us', $name);
     if ($nameLength === false || $nameLength < 2 || $nameLength > 100) $fail('Enter your name (2–100 characters).');
-    if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) $fail('Please enter a valid email address.');
+    if ($email !== '' && (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL))) $fail('Please enter a valid email address.');
     if (strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0")) $fail('Password must be between 8 and 72 bytes.');
     if ($password !== $confirm_password) $fail('Passwords do not match.');
     if ($terms !== 'accepted' && $terms !== 'yes') $fail('You must accept the Terms of Service and Privacy Policy.');
@@ -78,7 +69,7 @@ if (!$isClaimRegistration) {
     try {
         $stmt = $conn->prepare("SELECT id FROM users WHERE phone_identity=? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) OR email_identity=? LIMIT 1");
         if (!$stmt) throw new RuntimeException('Registration check unavailable');
-        $stmt->bind_param('sssss', $phone, $phone1, $phone2, $phone3, $email);
+        $stmt->bind_param('sssss', $phone, $phone1, $phone2, $phone3, $emailKey);
         if (!$stmt->execute()) throw new RuntimeException('Registration check unavailable');
         $existing = $stmt->get_result()->fetch_assoc(); $stmt->close();
         if ($existing) $fail('We could not continue with those details. Use Claim Account with the phone number and National ID recorded by staff; otherwise try signing in or resetting your password.');
@@ -98,7 +89,7 @@ if (!$isClaimRegistration) {
         if (!$conn->begin_transaction()) throw new RuntimeException('Registration storage unavailable');
         $stmt = $conn->prepare('SELECT id FROM users WHERE phone_identity=? OR email_identity=? LIMIT 1 FOR UPDATE');
         if (!$stmt) throw new RuntimeException('Registration check unavailable');
-        $stmt->bind_param('ss', $phone, $email);
+        $stmt->bind_param('ss', $phone, $emailKey);
         if (!$stmt->execute()) throw new RuntimeException('Registration check unavailable');
         $duplicate = $stmt->get_result()->fetch_assoc(); $stmt->close();
         if ($duplicate) {
@@ -119,7 +110,7 @@ if (!$isClaimRegistration) {
         }
         $stmt = $conn->prepare('INSERT INTO users (full_name, phone, email, password, role) VALUES (?, ?, ?, ?, ?)');
         if (!$stmt) throw new RuntimeException('Registration storage unavailable');
-        $stmt->bind_param('sssss', $name, $phone, $email, $passwordHash, $category);
+        $stmt->bind_param('sssss', $name, $phone, $emailKey, $passwordHash, $category);
         if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('Registration storage unavailable'); }
         $stmt->close();
         if (!$conn->commit()) throw new RuntimeException('Registration storage unavailable');
@@ -137,7 +128,6 @@ if (!$isClaimRegistration) {
     }
     session_regenerate_id(true);
     $_SESSION['claim_success'] = true;
-    vayuma_registration_welcome($email, $name);
     header('Location: ../login.php'); exit;
 }
 
@@ -196,8 +186,8 @@ try {
 
 /* ---------------------- Validation ---------------------- */
 
-if ($email === '' || $password === '' || $confirm_password === '') $fail('Please fill in all required fields.');
-if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) $fail('Please enter a valid email address.');
+if ($password === '' || $confirm_password === '') $fail('Please fill in all required fields.');
+if ($email !== '' && (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL))) $fail('Please enter a valid email address.');
 if (strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0")) $fail('Password must be between 8 and 72 bytes.');
 if ($password !== $confirm_password) $fail('Passwords do not match.');
 if ($terms !== 'yes') $fail('You must accept the Terms of Service and Privacy Policy.');
@@ -209,7 +199,7 @@ try {
     [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($phone);
     $stmt = $conn->prepare("SELECT id FROM users WHERE phone_identity=? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) OR email_identity=? LIMIT 1");
     if (!$stmt) throw new RuntimeException('Registration check unavailable');
-    $stmt->bind_param('sssss', $phone, $phone1, $phone2, $phone3, $email);
+    $stmt->bind_param('sssss', $phone, $phone1, $phone2, $phone3, $emailKey);
     if (!$stmt->execute()) throw new RuntimeException('Registration check unavailable');
     $existing = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -241,7 +231,6 @@ try {
     $fail('Unable to create your account. Please try again later.');
 }
 unset($_SESSION['claim_pending'], $_SESSION['claim_register'], $_SESSION['otp_pending_email'], $_SESSION['otp_purpose']);
-vayuma_registration_welcome($email, (string)$record['full_name']);
 session_regenerate_id(true);
 $_SESSION['claim_success'] = true;
 header('Location: ../login.php'); exit;
