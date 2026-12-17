@@ -36,7 +36,9 @@ unset($_SESSION['register_error'], $_SESSION['register_error_flow']);
 $emailValue = (string)($_SESSION['register_email'] ?? '');
 $nameValue = (string)($_SESSION['register_full_name'] ?? '');
 $phoneValue = (string)($_SESSION['register_phone'] ?? '');
-unset($_SESSION['register_email'], $_SESSION['register_full_name'], $_SESSION['register_phone']);
+$categoryValue = (string)($_SESSION['register_category'] ?? 'farmer');
+if (!in_array($categoryValue, ['farmer', 'extension_officer'], true)) $categoryValue = 'farmer';
+unset($_SESSION['register_email'], $_SESSION['register_full_name'], $_SESSION['register_phone'], $_SESSION['register_category']);
 $errorTranslations = [
  'Your session expired. Refresh the form and try again.' => 'Muda wa kikao chako umekwisha. Pakia upya fomu na ujaribu tena.',
  'Please fill in all required fields.' => 'Tafadhali jaza sehemu zote zinazohitajika.',
@@ -69,6 +71,19 @@ if ($sw) $error = $errorTranslations[$error] ?? $error;
   <link rel="stylesheet" href="assets/css/style.css?v=register-3">
   <link rel="stylesheet" href="assets/css/auth-premium.css?v=3">
   <link rel="stylesheet" href="assets/css/flow.css?v=1">
+<style>
+.account-category { display: grid; gap: 10px; min-width: 0; margin: 0 0 16px; padding: 14px 16px; border: 1px solid #d5e9db; border-radius: 14px; }
+.account-category legend { padding: 0 6px; color: #173d2a; font-weight: 800; }
+.account-category__help, .account-category__more { margin: 0; color: #69786e; font-size: 13px; line-height: 1.5; }
+.account-category__option { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid #d5e9db; border-radius: 12px; background: #fff; cursor: pointer; }
+.account-category__option:hover { border-color: #087d42; }
+.account-category__option:has(input:checked) { border-color: #087d42; background: #f2fbf5; box-shadow: inset 0 0 0 1px #087d42; }
+.account-category__option input { margin-top: 4px; accent-color: #087d42; }
+.account-category__copy { display: grid; gap: 3px; min-width: 0; }
+.account-category__copy strong { color: #173d2a; }
+.account-category__copy small { color: #55685c; font-size: 12.5px; line-height: 1.45; }
+.account-category__rank { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: #e5f5e9; color: #087d42; font-size: 12px; font-weight: 800; vertical-align: middle; }
+</style>
 </head>
 <body class="register-body">
 <?php vayuma_language_selector(); ?>
@@ -92,6 +107,21 @@ if ($sw) $error = $errorTranslations[$error] ?? $error;
    <form action="auth/register_process.php" method="post" id="registrationForm" class="login-form" autocomplete="on">
     <?= vayuma_csrf_field() ?>
     <input type="hidden" name="registration_mode" value="<?= $claimMode ? 'claim' : 'self' ?>">
+    <?php if (!$claimMode): ?>
+    <fieldset class="account-category" aria-describedby="account-category-help">
+     <legend><?= $h($tr('Choose your account category','Chagua aina ya akaunti yako')) ?></legend>
+     <p id="account-category-help" class="account-category__help"><?= $h($tr('Most people join as farmers. Agricultural extension officers choose the second option.','Wakulima wengi hujiunga kama wakulima. Maafisa wa ugani wa kilimo huchagua chaguo la pili.')) ?></p>
+     <label class="account-category__option">
+      <input type="radio" name="account_category" value="farmer" <?= $categoryValue === 'farmer' ? 'checked' : '' ?>>
+      <span class="account-category__copy"><strong><span class="account-category__rank" aria-hidden="true">1</span><?= $h($tr('Farmer','Mkulima')) ?></strong><small><?= $h($tr('Plan, grow, monitor and sell your produce.','Panga, lima, fuatilia na uuze mazao yako.')) ?></small></span>
+     </label>
+     <label class="account-category__option">
+      <input type="radio" name="account_category" value="extension_officer" <?= $categoryValue === 'extension_officer' ? 'checked' : '' ?>>
+      <span class="account-category__copy"><strong><span class="account-category__rank" aria-hidden="true">2</span><?= $h($tr('Agricultural Extension Officer','Afisa Ugani wa Kilimo')) ?></strong><small><?= $h($tr('Professional guidance, field visits and advisory reports for farmers.','Ushauri wa kitaalamu, ziara za shambani na ripoti za ushauri kwa wakulima.')) ?></small></span>
+     </label>
+     <p class="account-category__more"><?= $h($tr('Buyers, cooperatives, institutions and other categories can be chosen after you sign in.','Wanunuzi, ushirika, taasisi na kategoria nyingine zinaweza kuchaguliwa baada ya kuingia.')) ?></p>
+    </fieldset>
+    <?php endif; ?>
     <?php if (!$claimMode): ?>
     <div class="input-group"><label for="full_name"><?= $h($tr('Full name','Jina kamili')) ?></label><div class="input-wrapper"><input id="full_name" name="full_name" type="text" autocomplete="name" minlength="2" maxlength="100" required value="<?= $h($nameValue) ?>"></div></div>
     <div class="input-group"><label for="phone"><?= $h($tr('Phone number','Nambari ya simu')) ?></label><div class="input-wrapper"><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" required value="<?= $h($phoneValue) ?>"></div><small><?= $h($tr('Use a Kenyan mobile number you can access.','Tumia nambari ya simu ya Kenya unayoweza kutumia.')) ?></small></div>

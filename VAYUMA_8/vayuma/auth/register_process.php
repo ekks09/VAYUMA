@@ -68,6 +68,10 @@ if (!$isClaimRegistration) {
     if (strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0")) $fail('Password must be between 8 and 72 bytes.');
     if ($password !== $confirm_password) $fail('Passwords do not match.');
     if ($terms !== 'accepted' && $terms !== 'yes') $fail('You must accept the Terms of Service and Privacy Policy.');
+    // Category chosen on the form (farmer first, agricultural extension officer second).
+    $category = is_string($_POST['account_category'] ?? null) ? strtolower(trim($_POST['account_category'])) : 'farmer';
+    $_SESSION['register_category'] = $category;
+    if (!in_array($category, ['farmer', 'extension_officer'], true)) $fail('Please choose an account category.');
     [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($rawPhone);
     $phone = (string)($phone1 ?? '');
     if ($phone === '') $fail('Please enter a valid Kenyan phone number.');
@@ -113,9 +117,9 @@ if (!$isClaimRegistration) {
                 $fail('We could not continue with those details. Use Claim Account with the phone number and National ID recorded by staff; otherwise try signing in or resetting your password.');
             }
         }
-        $stmt = $conn->prepare("INSERT INTO users (full_name, phone, email, password, role) VALUES (?, ?, ?, ?, '')");
+        $stmt = $conn->prepare('INSERT INTO users (full_name, phone, email, password, role) VALUES (?, ?, ?, ?, ?)');
         if (!$stmt) throw new RuntimeException('Registration storage unavailable');
-        $stmt->bind_param('ssss', $name, $phone, $email, $passwordHash);
+        $stmt->bind_param('sssss', $name, $phone, $email, $passwordHash, $category);
         if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('Registration storage unavailable'); }
         $stmt->close();
         if (!$conn->commit()) throw new RuntimeException('Registration storage unavailable');
@@ -124,7 +128,13 @@ if (!$isClaimRegistration) {
         error_log('VAYUMA self registration unavailable.');
         $fail('Unable to create your account. Please try again later.');
     }
-    unset($_SESSION['register_email'], $_SESSION['register_full_name'], $_SESSION['register_phone']);
+    unset($_SESSION['register_email'], $_SESSION['register_full_name'], $_SESSION['register_phone'], $_SESSION['register_category']);
+    try {
+        require_once __DIR__ . '/../lib/funnel_measurement.php';
+        vayuma_funnel_measure($conn, 'role_chosen');
+    } catch (Throwable $funnelError) {
+        error_log('VAYUMA funnel measurement skipped.');
+    }
     session_regenerate_id(true);
     $_SESSION['claim_success'] = true;
     vayuma_registration_welcome($email, $name);
