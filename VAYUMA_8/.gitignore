@@ -12,6 +12,8 @@
 /vayuma.zip
 
 # Local tooling and generated files
+__pycache__/
+*.py[cod]
 /.vscode/
 /vayuma/vendor/
 /vayuma/node_modules/
@@ -28,7 +30,8 @@
 Thumbs.db
 .DS_Store
 
-# Seed corpus working files (payload gz IS committed)
+# Seed corpus and research-harvest working files (generated payloads stay local)
 /storage/seed_ready.jsonl
+/storage/community_research/
 /storage/corpus/_raw/
 /storage/corpus/icons_png/
