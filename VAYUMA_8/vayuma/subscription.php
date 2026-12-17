@@ -353,7 +353,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
           <small class="va-text-muted">Manual renewal only. This payment does not authorize automatic future charges.</small>
         </form>
       <?php else: ?>
-        <p><?= h($L('Paystack mobile-money term payments (including M-Pesa where enabled for VAYUMA) are not enabled while payment reconciliation and independent security review are pending. Renewals are one-time and manual; your subscription becomes active only after Paystack confirms payment.', 'Malipo ya muda kupitia pesa kwa simu ya Paystack (ikiwemo M-Pesa ikiwa imewezeshwa kwa VAYUMA) hayajawezeshwa hadi uhakiki wa malipo na usalama ukamilike. Malipo ya upya ni ya mara moja na hufanywa kwa hiari; usajili huwashwa baada ya Paystack kuthibitisha malipo.')) ?></p>
+        <p><?= h($L('Paystack mobile-money term payments (including M-Pesa where enabled for VAYUMA) are currently unavailable because payment processing is not fully configured for this deployment. Renewals are one-time and manual; your subscription becomes active only after Paystack confirms payment.', 'Malipo ya muda kupitia pesa kwa simu ya Paystack (ikiwemo M-Pesa ikiwa imewezeshwa kwa VAYUMA) hayapatikani kwa sasa kwa sababu usanidi wa malipo haujakamilika. Malipo ya upya ni ya mara moja na hufanywa kwa hiari; usajili huwashwa baada ya Paystack kuthibitisha malipo.')) ?></p>
       <?php endif; ?>
       <div class="vy-payment-options__row">
         <span class="vy-payment-options__label">Other payment methods and institutional invoices</span>

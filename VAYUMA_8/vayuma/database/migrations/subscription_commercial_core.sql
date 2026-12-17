@@ -2,8 +2,9 @@
 -- VAYUMA · Subscription commercial core (Step 3)  (RUNNABLE, TiDB-safe)
 -- -----------------------------------------------------------------------------
 -- Extends the EXISTING subscription system (subscriptions.sql,
--- paystack_subscriptions.sql, paystack_provider_separation.sql,
--- subscription_billing_hardening.sql, subscription_trial_paybill.sql).
+-- paystack_subscriptions.sql, paystack_provider_separation.sql and
+-- subscription_billing_hardening.sql). The current manual-trial model uses
+-- subscription_manual_trial.sql instead of the retired direct-Paybill migration.
 -- It does NOT create competing state machines or duplicate tables.
 --
 -- Adds:

@@ -39,7 +39,7 @@ test('minor-unit parser rejects malformed, zero, and precision-losing prices', (
   assert.deepEqual(JSON.parse(result.stdout), [true, true, true, true, true]);
 });
 
-test('subscription Paystack checkout is one-time and remains behind the hard payment gate', () => {
+test('subscription Paystack checkout is one-time and remains behind runtime readiness checks', () => {
   const checkout = read('paystack_subscribe.php');
   const settlement = read('lib/paystack_subscription_payments.php');
   assert.ok(checkout.indexOf('vayuma_require_payment_processing();') < checkout.indexOf('paystack_initialize('));
@@ -63,7 +63,7 @@ test('marketplace payment path requires verified seller subaccounts and queues c
   assert.match(orders, /payment_status.*!== 'paid'/);
 });
 
-test('sequential checkout and webhook confirmation are integrated without removing the hard lock', () => {
+test('sequential checkout and webhook confirmation share the guarded processing gate', () => {
   const cart = read('assets/js/store-cart.js');
   const callback = read('api/market/paystack_return.php');
   const webhook = read('paystack_webhook.php');
@@ -74,7 +74,61 @@ test('sequential checkout and webhook confirmation are integrated without removi
   assert.match(callback, /if \(\$paymentConfirmed\)/);
   assert.match(callback, /unset\(\$_SESSION\['mp_paystack_batches'\]\[\$batchToken\]\)/);
   assert.match(webhook, /vayuma_mp_paystack_settle/);
-  assert.match(gate, /return false/);
+  assert.match(gate, /PAYMENTS_ENABLED/);
+  assert.match(gate, /sk_live_/);
+  assert.match(gate, /APP_ENV/);
+  assert.match(gate, /https/);
+});
+
+test('payment gate opens only with complete mode-matched configuration and explicit opt-in', () => {
+  const gate = path.join(root, 'includes/payment_gate.php');
+  const code = `require ${JSON.stringify(gate)}; echo json_encode(vayuma_payment_processing_enabled());`;
+  const base = {
+    ...process.env,
+    PAYMENTS_ENABLED: '1',
+    PAYSTACK_ENV: 'test',
+    PAYSTACK_SECRET_KEY: 'sk_test_example',
+    PAYSTACK_PUBLIC_KEY: 'pk_test_example',
+    PAYSTACK_WEBHOOK_SECRET: 'webhook_example',
+    PAYSTACK_CURRENCY: 'KES',
+    PAYSTACK_CHECKOUT_CHANNELS: 'mobile_money',
+    PAYSTACK_CALLBACK_URL: 'https://shop.example.test/paystack_verify.php',
+    PAYSTACK_SUBSCRIPTION_CALLBACK_URL: 'https://shop.example.test/paystack_subscription_return.php',
+    PAYSTACK_MARKETPLACE_CALLBACK_URL: 'https://shop.example.test/api/market/paystack_return.php',
+    PAYSTACK_WEBHOOK_URL: 'https://shop.example.test/paystack_webhook.php',
+  };
+  const run = env => spawnSync(php, ['-r', code], {encoding: 'utf8', env}).stdout.trim();
+  assert.equal(run({...base, APP_ENV: 'staging'}), 'true');
+  const {PAYSTACK_PUBLIC_KEY, ...withoutPublicKey} = base;
+  assert.equal(run({...withoutPublicKey, APP_ENV: 'staging'}), 'true');
+  assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'false');
+  assert.equal(run({...base, APP_ENV: 'staging', PAYMENTS_ENABLED: '0'}), 'false');
+  assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_SECRET_KEY: 'sk_live_example'}), 'false');
+  assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_ENV: 'live', PAYSTACK_SECRET_KEY: 'sk_live_example', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'false');
+  assert.equal(run({...base, APP_ENV: 'production', PAYSTACK_ENV: 'live', PAYSTACK_SECRET_KEY: 'sk_live_example', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'true');
+  assert.equal(run({...base, APP_ENV: 'production', PAYSTACK_WEBHOOK_SECRET: ''}), 'false');
+});
+
+test('subscription webhook ignores recurring invoice and provider-subscription events', () => {
+  const webhook = read('paystack_subscription_webhook.php');
+  assert.match(webhook, /\$allowed = \['charge\.success', 'charge\.failed'\]/);
+  assert.match(webhook, /Recurring subscription events are not supported/);
+  const allowlist = webhook.slice(webhook.indexOf('$allowed ='), webhook.indexOf('if (!in_array'));
+  assert.doesNotMatch(allowlist, /invoice|subscription\./);
+});
+
+test('manual-trial migration adds only trial state fields, not the legacy Paybill payment path', () => {
+  const sql = fs.readFileSync(path.join(root, 'database/migrations/subscription_manual_trial.sql'), 'utf8');
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS has_used_trial/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS trial_started_at/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS trial_ends_at/);
+  assert.doesNotMatch(sql, /CREATE TABLE.*paybill/i);
+});
+
+test('manual-renewal migration disables recurring subscription terms by default and for existing rows', () => {
+  const sql = fs.readFileSync(path.join(root, 'database/migrations/paystack_manual_renewal.sql'), 'utf8');
+  assert.match(sql, /MODIFY COLUMN auto_renew TINYINT\(1\) NOT NULL DEFAULT 0/);
+  assert.match(sql, /UPDATE user_subscriptions\s+SET auto_renew = 0/);
 });
 
 test('marketplace migration stores separate payment and audited seller-account records', () => {
