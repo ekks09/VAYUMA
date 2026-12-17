@@ -26,11 +26,15 @@ test('registration validates the category and saves it as the account role', () 
   assert.doesNotMatch(process, /VALUES \(\?, \?, \?, \?, ''\)/, 'no blank role on self-service accounts');
 });
 
-test('extension officers without a profile are routed to the profile before the dashboard', () => {
+test('extension officers land on their dashboard; profile completion is prompted, not enforced', () => {
   const login = read('auth/login.php');
-  assert.match(login, /if \(\$role === 'extension_officer'\)[\s\S]*?SELECT user_id FROM extension_profiles/, 'profile lookup for officers');
-  assert.match(login, /header\('Location: \.\.\/extension_profile\.php'\); exit;/, 'redirect to extension profile');
-  assert.ok(login.indexOf('extension_profiles') < login.indexOf('Resume-where-you-left-off'), 'gate runs before farmer resume routing');
+  assert.doesNotMatch(login, /extension_profile\.php/, 'sign-in does not force the profile first');
+  assert.match(login, /header\('Location: ' \. \(\$role === '' \? '\.\.\/role\.php' : '\.\.\/dashboard\.php'\)\)/, 'signed-in roles route through dashboard.php');
+  assert.match(read('dashboard.php'), /vayuma_role_route\(\$role, 'dashboard'\)/, 'dashboard.php routes officers to their dashboard');
+  const dash = read('extension_dashboard.php');
+  assert.match(dash, /SELECT user_id FROM extension_profiles WHERE user_id = \? LIMIT 1/, 'profile completion check');
+  assert.match(dash, /\$extProfileMissing \? \?>|if \(\$extProfileMissing\)/, 'non-blocking completion prompt');
+  assert.match(dash, /href="extension_profile\.php\?from=extension_dashboard\.php"/, 'prompt links to the profile form');
 });
 
 test('extension officer is a recognised self-service role on save, login and routing', () => {

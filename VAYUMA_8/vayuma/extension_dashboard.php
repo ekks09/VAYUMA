@@ -37,6 +37,19 @@ $rdKpi = [
     'reports' => vayuma_rd_count($conn, 'SELECT COUNT(*) AS n FROM extension_field_reports WHERE extension_officer_id = ?', 'i', $rdUserId),
     'support' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM extension_support_requests WHERE provider_id = ? AND status = 'pending'", 'i', $rdUserId),
 ];
+/* Profile completion is prompted, never enforced: the dashboard always opens. */
+$extProfileMissing = false;
+try {
+    $extProfileStmt = $conn->prepare('SELECT user_id FROM extension_profiles WHERE user_id = ? LIMIT 1');
+    if ($extProfileStmt) {
+        $extProfileStmt->bind_param('i', $rdUserId);
+        $extProfileStmt->execute();
+        $extProfileMissing = !$extProfileStmt->get_result()->fetch_assoc();
+        $extProfileStmt->close();
+    }
+} catch (Throwable $extProfileError) {
+    error_log('VAYUMA extension profile check unavailable.');
+}
 
 ?>
 
@@ -90,6 +103,11 @@ $rdKpi = [
     <div class="va-dash-search va-ext-search" aria-label="Search VAYUMA: not available yet"><svg class="va-ext-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=extension-1#va-ext-search"></use></svg><span>Search VAYUMA</span><small>Planned</small></div>
     <?php require __DIR__ . '/includes/header_user_menu.php'; ?>
   </header>
+  <?php if ($extProfileMissing): ?>
+  <div class="va-ext-profile-prompt" role="status" style="margin:12px 16px;padding:12px 16px;border-radius:12px;background:#f1faf3;border:1px solid #d5e9db;color:#17663a;font-weight:600;">
+    Complete your extension profile so farmers can find and request your advice. <a href="extension_profile.php?from=extension_dashboard.php" style="color:#087d42;font-weight:800;">Complete profile</a>
+  </div>
+  <?php endif; ?>
   <nav class="va-ext-actions" aria-label="Extension account actions">
     <a href="extension_profile.php?from=extension_dashboard.php"><svg aria-hidden="true"><use href="frontend/images/icons.svg#va-ext-profile"></use></svg>Edit extension profile</a>
     <a href="agricultural_support_requests.php?view=received"><svg aria-hidden="true"><use href="frontend/images/icons.svg#va-ext-advice"></use></svg>Manage farmer support requests</a>

@@ -119,23 +119,6 @@ if ($role === 'farmer' && function_exists('vayuma_onboarding_claim_enabled') && 
     }
 }
 
-/* Agricultural extension officers complete their professional profile first. */
-if ($role === 'extension_officer') {
-    try {
-        $extStmt = $conn->prepare('SELECT user_id FROM extension_profiles WHERE user_id = ? LIMIT 1');
-        if ($extStmt) {
-            $extUserId = (int)$user['id'];
-            $extStmt->bind_param('i', $extUserId);
-            $extStmt->execute();
-            $extProfile = $extStmt->get_result()->fetch_assoc();
-            $extStmt->close();
-            if (!$extProfile) { header('Location: ../extension_profile.php'); exit; }
-        }
-    } catch (Throwable $extError) {
-        error_log('VAYUMA extension profile lookup unavailable; continuing normal routing.');
-    }
-}
-
 /* Resume-where-you-left-off: a farmer who abandoned the guided farm-setup
    wizard returns to their exact next step instead of being dropped on a
    dashboard (or bounced by the subscription guard). Only a started, still
