@@ -61,7 +61,13 @@ test('Render Blueprint targets the free staging Docker service', () => {
   assert.match(blueprint, /^\s+dockerContext:\s*\.\/VAYUMA_8\s*$/m);
   assert.match(blueprint, /^\s+healthCheckPath:\s*\/health\.php\s*$/m);
   assert.match(blueprint, /key:\s*APP_ENV\s*\n\s*value:\s*staging/);
-  assert.match(blueprint, /key:\s*PAYMENTS_ENABLED\s*\n\s*value:\s*"0"/);
+  assert.match(blueprint, /key:\s*PAYMENTS_ENABLED\s*\n\s*value:\s*"1"/);
+  assert.match(blueprint, /key:\s*PAYSTACK_ENV\s*\n\s*value:\s*test/);
+  for (const key of ['PAYSTACK_SECRET_KEY', 'PAYSTACK_WEBHOOK_SECRET', 'PAYSTACK_SUBSCRIPTION_CALLBACK_URL', 'PAYSTACK_MARKETPLACE_CALLBACK_URL', 'PAYSTACK_WEBHOOK_URL']) {
+    const settingAt = blueprint.indexOf(`- key: ${key}`);
+    assert.notEqual(settingAt, -1, `${key} is declared`);
+    assert.match(blueprint.slice(settingAt, settingAt + 100), /sync:\s*false/, `${key} stays a private deployment secret`);
+  }
   assert.match(blueprint, /key:\s*VAYUMA_ONBOARDING_ENABLED\s*\n\s*value:\s*"1"/);
   assert.match(blueprint, /key:\s*VAYUMA_CLAIM_ENABLED\s*\n\s*value:\s*"1"/);
 });

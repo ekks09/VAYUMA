@@ -10,7 +10,27 @@ services:
       - key: APP_ENV
         value: staging
       - key: PAYMENTS_ENABLED
-        value: "0"
+        value: "1"
+      - key: PAYSTACK_ENV
+        value: test
+      - key: PAYSTACK_CURRENCY
+        value: KES
+      - key: PAYSTACK_CHECKOUT_CHANNELS
+        value: mobile_money
+      - key: PAYSTACK_MARKETPLACE_FEE_BPS
+        value: "200"
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: PAYSTACK_WEBHOOK_SECRET
+        sync: false
+      - key: PAYSTACK_WEBHOOK_SECRETS
+        sync: false
+      - key: PAYSTACK_SUBSCRIPTION_CALLBACK_URL
+        sync: false
+      - key: PAYSTACK_MARKETPLACE_CALLBACK_URL
+        sync: false
+      - key: PAYSTACK_WEBHOOK_URL
+        sync: false
       - key: PORT
         value: "8080"
       - key: DB_HOST

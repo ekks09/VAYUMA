@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS onboarding_records (
     farm_size_unit VARCHAR(12) NULL,
     preferred_language VARCHAR(5) NOT NULL,
     onboarded_by_user_id INT NOT NULL,
+    farmer_id VARCHAR(32) NULL,
     farmer_id_ciphertext VARCHAR(255) NULL,
     farmer_location VARCHAR(255) NULL,
     claim_attempts INT NOT NULL DEFAULT 0,
@@ -109,6 +110,8 @@ CREATE TABLE IF NOT EXISTS onboarding_records (
     CONSTRAINT fk_onboarding_claimed_user FOREIGN KEY (claimed_by_user_id) REFERENCES users(id),
     CONSTRAINT fk_onboarding_staff FOREIGN KEY (onboarded_by_user_id) REFERENCES users(id)
 );
+-- CREATE TABLE IF NOT EXISTS does not repair an older table definition.
+ALTER TABLE onboarding_records ADD COLUMN IF NOT EXISTS farmer_id VARCHAR(32) NULL;
 
 -- -----------------------------------------------------------------------------
 -- 7. onboarding_unlock_limits  (account-scoped staff passphrase attempt limit)
@@ -121,9 +124,10 @@ CREATE TABLE IF NOT EXISTS onboarding_unlock_limits (
 );
 
 -- -----------------------------------------------------------------------------
--- 8. farmer_profiles.farmer_id_ciphertext  (encrypted national ID)
---    Required by save_farmer.php / profile_setup.php / claim_account.php.
+-- 8. farmer_profiles National ID fields. The legacy normalized value is kept
+--    nullable for compatibility; new IDs are stored in ciphertext only.
 -- -----------------------------------------------------------------------------
+ALTER TABLE farmer_profiles ADD COLUMN IF NOT EXISTS farmer_id VARCHAR(32) NULL;
 ALTER TABLE farmer_profiles ADD COLUMN IF NOT EXISTS farmer_id_ciphertext VARCHAR(255) NULL;
 
 -- ============================================================================
@@ -575,7 +579,9 @@ SELECT 'required_columns' AS check_name, COUNT(*) AS found,
        (SELECT COUNT(*) FROM (
            SELECT 'users.phone_identity' AS column_name UNION ALL
            SELECT 'users.email_identity' UNION ALL
+           SELECT 'farmer_profiles.farmer_id' UNION ALL
            SELECT 'farmer_profiles.farmer_id_ciphertext' UNION ALL
+           SELECT 'onboarding_records.farmer_id' UNION ALL
            SELECT 'onboarding_records.farmer_id_ciphertext' UNION ALL
            SELECT 'onboarding_records.claim_attempts' UNION ALL
            SELECT 'onboarding_records.claimed_by_user_id' UNION ALL
@@ -592,8 +598,8 @@ FROM information_schema.COLUMNS
 WHERE TABLE_SCHEMA = DATABASE()
   AND (TABLE_NAME, COLUMN_NAME) IN (
       ('users','phone_identity'), ('users','email_identity'),
-      ('farmer_profiles','farmer_id_ciphertext'),
-      ('onboarding_records','farmer_id_ciphertext'),
+      ('farmer_profiles','farmer_id'), ('farmer_profiles','farmer_id_ciphertext'),
+      ('onboarding_records','farmer_id'), ('onboarding_records','farmer_id_ciphertext'),
       ('onboarding_records','claim_attempts'),
       ('onboarding_records','claimed_by_user_id'),
       ('farmer_intelligence_profiles','primary_farm_id'),
@@ -606,4 +612,4 @@ WHERE TABLE_SCHEMA = DATABASE()
       ('enterprise_stage_states','next_recommended_action')
   );
 
--- Expected: found = expected (11 tables and 14 columns).
+-- Expected: found = expected (11 tables and 16 columns).

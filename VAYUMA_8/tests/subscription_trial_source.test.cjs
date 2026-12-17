@@ -44,9 +44,11 @@ test('already-claimed free plans get their counting days raised to 61 in the bil
   assert.match(subscription, /61 free days/);
   assert.doesNotMatch(subscription, /30-day trial active/);
 });
-test('payment requires explicit opt-in and complete Paystack readiness', () => {
+test('payment auto-enables on complete Paystack readiness and keeps an emergency off switch', () => {
   const gate = read('includes/payment_gate.php');
   assert.match(gate, /PAYMENTS_ENABLED/);
+  assert.match(gate, /\$paymentSwitch === '0'/);
+  assert.match(gate, /complete, mode-matched configuration auto-opens/i);
   assert.match(gate, /sk_live_/);
   assert.match(gate, /APP_ENV/);
   assert.match(gate, /webhook_secrets/);
