@@ -138,9 +138,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if ($existing) throw new DomainException('Unable to complete the claim. Sign in or contact authorized staff.');
 
                 $name = (string)$record['full_name'];
-                $stmt = $conn->prepare("INSERT INTO users (full_name,phone,email,password,role) VALUES (?,?,?,?,'farmer')");
+                $stmt = $conn->prepare("INSERT INTO users (full_name,phone,email,password,role,phone_identity,email_identity) VALUES (?,?,?,?,'farmer',?,?)");
                 if (!$stmt) throw new RuntimeException('Account creation unavailable');
-                $stmt->bind_param('ssss', $name, $phone, $pendingEmail, $hash);
+                $stmt->bind_param('ssssss', $name, $phone, $pendingEmail, $hash, $phone, $pendingEmail);
                 if (!$stmt->execute()) throw new RuntimeException('Account creation failed');
                 $userId = (int)$stmt->insert_id;
                 $stmt->close();

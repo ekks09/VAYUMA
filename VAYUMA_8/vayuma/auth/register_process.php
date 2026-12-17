@@ -334,31 +334,34 @@ try {
 
         $stmt = $conn->prepare(
             "INSERT INTO users
-            (full_name, phone, email, password, role)
-            VALUES (?, ?, NULL, ?, NULL)"
-        );
-
-        $stmt->bind_param(
-            "sss",
-            $full_name,
-            $phone_clean,
-            $hashed_password
-        );
-
-    } else {
-
-        $stmt = $conn->prepare(
-            "INSERT INTO users
-            (full_name, phone, email, password, role)
-            VALUES (?, ?, ?, ?, NULL)"
+            (full_name, phone, email, password, role, phone_identity, email_identity)
+            VALUES (?, ?, NULL, ?, NULL, ?, NULL)"
         );
 
         $stmt->bind_param(
             "ssss",
             $full_name,
             $phone_clean,
+            $hashed_password,
+            $phone_clean
+        );
+
+    } else {
+
+        $stmt = $conn->prepare(
+            "INSERT INTO users
+            (full_name, phone, email, password, role, phone_identity, email_identity)
+            VALUES (?, ?, ?, ?, NULL, ?, ?)"
+        );
+
+        $stmt->bind_param(
+            "ssssss",
+            $full_name,
+            $phone_clean,
             $email,
-            $hashed_password
+            $hashed_password,
+            $phone_clean,
+            $email
         );
 
     }

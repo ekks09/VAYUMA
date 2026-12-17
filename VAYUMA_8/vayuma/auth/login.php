@@ -18,11 +18,14 @@ require_once __DIR__ . '/../includes/login_identity.php';
 require_once __DIR__ . '/../config/db.php';
 [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($identifier);
 $emailIdentity = strtolower($identifier);
+// phone_identity / email_identity are VIRTUAL generated columns; on TiDB
+// they were never created, so fall back to the base phone / email columns
+// so previous accounts can still sign in.
 try {
-    $stmt = $conn->prepare("SELECT id, full_name, phone, email, password, role FROM users WHERE email_identity = ? OR phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 2");
+    $stmt = $conn->prepare("SELECT id, full_name, phone, email, password, role FROM users WHERE (email_identity = ? OR email = ?) OR (phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) OR phone = ?) LIMIT 2");
     if (!$stmt) throw new RuntimeException('Login query unavailable');
-    $stmt->bind_param("sssss", $emailIdentity, $phone1, $phone1, $phone2, $phone3);
-    if (!$stmt->execute()) throw new RuntimeException('Login query unavailable');
+    $stmt->bind_param("sssssss", $emailIdentity, $emailIdentity, $phone1, $phone1, $phone2, $phone3, $phone1);
+if (!$stmt->execute()) throw new RuntimeException('Login query unavailable');
     $result = $stmt->get_result();
     if (!$result) throw new RuntimeException('Login query unavailable');
     $user = $result->fetch_assoc();
