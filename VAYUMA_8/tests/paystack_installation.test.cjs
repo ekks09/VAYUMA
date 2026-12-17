@@ -80,7 +80,7 @@ test('sequential checkout and webhook confirmation share the guarded processing 
   assert.match(gate, /https/);
 });
 
-test('payment gate opens only with complete mode-matched configuration and explicit opt-in', () => {
+test('payment gate auto-opens only with complete mode-matched configuration and supports an emergency stop', () => {
   const gate = path.join(root, 'includes/payment_gate.php');
   const code = `require ${JSON.stringify(gate)}; echo json_encode(vayuma_payment_processing_enabled());`;
   const base = {
@@ -99,10 +99,14 @@ test('payment gate opens only with complete mode-matched configuration and expli
   };
   const run = env => spawnSync(php, ['-r', code], {encoding: 'utf8', env}).stdout.trim();
   assert.equal(run({...base, APP_ENV: 'staging'}), 'true');
+  const withoutSwitch = {...base};
+  delete withoutSwitch.PAYMENTS_ENABLED;
+  assert.equal(run({...withoutSwitch, APP_ENV: 'staging'}), 'true', 'valid configuration auto-enables when the optional switch is unset');
   const {PAYSTACK_PUBLIC_KEY, ...withoutPublicKey} = base;
   assert.equal(run({...withoutPublicKey, APP_ENV: 'staging'}), 'true');
   assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'false');
   assert.equal(run({...base, APP_ENV: 'staging', PAYMENTS_ENABLED: '0'}), 'false');
+  assert.equal(run({...base, APP_ENV: 'staging', PAYMENTS_ENABLED: 'yes'}), 'false');
   assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_SECRET_KEY: 'sk_live_example'}), 'false');
   assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_ENV: 'live', PAYSTACK_SECRET_KEY: 'sk_live_example', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'false');
   assert.equal(run({...base, APP_ENV: 'production', PAYSTACK_ENV: 'live', PAYSTACK_SECRET_KEY: 'sk_live_example', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'true');

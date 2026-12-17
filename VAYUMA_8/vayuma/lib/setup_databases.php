@@ -31,11 +31,47 @@ function vayuma_setup_files(): array
         'database/migrations/2026_12_community_media_profiles.sql',
         'database/migrations/stakeholder_profiles.sql',
         'database/migrations/profile_onboarding_tables.sql',
+        // Standalone repair also upgrades older onboarding tables with the
+        // nullable legacy farmer_id columns used by staff intake and claims.
+        'database/migrations/2026_12_onboarding_repair.sql',
         'database/migrations/2026_12_listing_availability.sql',
+        // Base marketplace tables must exist before the Paystack split ledger.
         'database/migrations/2026_12_marketplace_store.sql',
         'database/migrations/2026_12_market_store_categories.sql',
         'database/migrations/2026_12_marketplace_finish.sql',
+        // Subscription schema and Paystack provider columns are ordered before
+        // commercial/trial migrations that read their currency and interval.
+        'database/migrations/subscriptions.sql',
+        'database/migrations/paystack_subscriptions.sql',
+        'database/migrations/subscription_billing_hardening.sql',
+        'database/migrations/paystack_provider_separation.sql',
+        'database/migrations/subscription_commercial_core.sql',
+        'database/migrations/subscription_manual_trial.sql',
+        'database/migrations/2026_12_trial_61_days.sql',
+        'database/migrations/paystack_manual_renewal.sql',
+        'database/migrations/paystack_marketplace_split.sql',
     ];
+}
+
+/**
+ * Files safe for best-effort repair from public community/market entry points.
+ * Payment and subscription migrations stay admin-triggered because some also
+ * reconcile subscription state or change renewal defaults.
+ */
+function vayuma_setup_autoload_files(): array
+{
+    $adminOnly = [
+        'database/migrations/subscriptions.sql',
+        'database/migrations/paystack_subscriptions.sql',
+        'database/migrations/subscription_billing_hardening.sql',
+        'database/migrations/paystack_provider_separation.sql',
+        'database/migrations/subscription_commercial_core.sql',
+        'database/migrations/subscription_manual_trial.sql',
+        'database/migrations/2026_12_trial_61_days.sql',
+        'database/migrations/paystack_manual_renewal.sql',
+        'database/migrations/paystack_marketplace_split.sql',
+    ];
+    return array_values(array_diff(vayuma_setup_files(), $adminOnly));
 }
 
 /**
@@ -84,8 +120,10 @@ function vayuma_setup_run_file(mysqli $conn, string $relative): array
 function vayuma_setup_status(mysqli $conn): array
 {
     $tables = ['community_profiles', 'community_circles', 'community_posts', 'community_post_media',
-        'stakeholder_profiles', 'farmer_profiles', 'mp_orders', 'produce_listings',
-        'market_quotes', 'community_inquiries', 'rfq_requests', 'mp_notifications'];
+        'stakeholder_profiles', 'farmer_profiles', 'mp_orders', 'mp_seller_profiles',
+        'mp_paystack_payments', 'mp_paystack_events', 'subscription_plans',
+        'user_subscriptions', 'subscription_payments', 'payment_events',
+        'produce_listings', 'market_quotes', 'community_inquiries', 'rfq_requests', 'mp_notifications'];
     $status = [];
     foreach ($tables as $table) {
         $exists = false;
@@ -193,7 +231,7 @@ function vayuma_setup_autoload(mysqli $conn, int $batch = 700, int $target = 182
             if ($needSchema) { break; }
         }
         if ($needSchema) {
-            foreach (vayuma_setup_files() as $file) {
+            foreach (vayuma_setup_autoload_files() as $file) {
                 $r = vayuma_setup_run_file($conn, $file);
                 if (!$r['ok'] && $boot['error'] === '') { $boot['error'] = $r['file'] . ': ' . $r['error']; }
             }

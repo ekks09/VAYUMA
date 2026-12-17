@@ -1,12 +1,17 @@
 <?php
 /**
- * Paystack processing gate. Opening requires an explicit deployment opt-in and
- * a complete, mode-matched configuration; a PHP/environment flag alone cannot
- * activate payments. Live mode is restricted to APP_ENV=production.
+ * Paystack processing gate. Complete, mode-matched configuration auto-opens
+ * processing; PAYMENTS_ENABLED=0 is an emergency stop. Live mode is restricted
+ * to APP_ENV=production.
  */
 function vayuma_payment_processing_enabled(): bool
 {
-    if (getenv('PAYMENTS_ENABLED') !== '1') return false;
+    // Payments automatically become available once the complete Paystack
+    // configuration is valid. Keep an explicit emergency kill switch: 0
+    // always disables processing; unsupported values fail closed.
+    $paymentSwitch = getenv('PAYMENTS_ENABLED');
+    if ($paymentSwitch === '0') return false;
+    if ($paymentSwitch !== false && $paymentSwitch !== '' && $paymentSwitch !== '1') return false;
 
     try {
         require_once __DIR__ . '/../lib/paystack.php';

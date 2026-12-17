@@ -1,6 +1,6 @@
 # Paystack integration — implementation and safe rollout
 
-This guide describes the payment code, selected billing rules, database migrations, and deployment controls. The processing gate is fail-closed and may open only with `PAYMENTS_ENABLED=1`, complete mode-matched Paystack configuration, valid public HTTPS subscription/marketplace callbacks and webhook, KES/mobile-money configuration, and the correct deployment environment. A flag or SQL change alone cannot enable processing. The user has reported that rollout checks are complete; this workspace cannot independently verify the production database, merchant settings, settlement readiness, or reconciliation evidence.
+This guide describes the payment code, selected billing rules, database migrations, and deployment controls. Payments automatically become available once complete mode-matched Paystack configuration, valid public HTTPS subscription/marketplace callbacks and webhook, KES/mobile-money configuration, and the correct deployment environment are present. `PAYMENTS_ENABLED=0` remains an emergency kill switch; it always disables processing. Incomplete or invalid configuration fails closed. This workspace cannot independently verify a deployed database, merchant settings, seller settlement readiness, or reconciliation evidence.
 
 ## Confirmed product rules
 
@@ -39,26 +39,26 @@ The initial role defaults are seeded in `database/migrations/subscriptions.sql`.
 
 ## Current safety state
 
-`includes/payment_gate.php` allows processing only when `PAYMENTS_ENABLED=1` and all runtime checks pass: test keys are allowed only outside production; live keys require `APP_ENV=production`; the secret key must match the mode (and an optional public key must also match); KES and mobile money must be configured; webhook signing secret and all three active public HTTPS URLs must be present; and the marketplace fee must remain 200 basis points. Any missing, invalid, or throwing configuration fails closed. Never set the flag or add live credentials until the deployment owner has independently verified the safeguards and rollout evidence. SQL does not control this PHP gate.
+`includes/payment_gate.php` automatically allows processing when all runtime checks pass, unless `PAYMENTS_ENABLED=0` is set as an emergency stop. Test keys are allowed only outside production; live keys require `APP_ENV=production`; the secret key must match the mode (and an optional public key must also match); KES and mobile money must be configured; webhook signing secret and all three active public HTTPS URLs must be present; and the marketplace fee must remain 200 basis points. Any missing, invalid, or throwing configuration fails closed. Set live credentials only in the production secret manager after the deployment owner has verified the safeguards. SQL does not control this PHP gate.
 
 The current marketplace uses `mp_orders` from `database/migrations/2026_12_marketplace_store.sql`. Its older payment pages use the separate legacy `orders`/`payments` tables; those pages are not the Agri Store checkout flow. The new split-payment code uses `mp_paystack_payments` and does not reuse the old marketplace ledger.
 
 ## Database migrations
 
-Apply to an isolated staging database in this order, after reviewing compatibility with the actual MySQL/TiDB schema:
+Apply to an isolated staging database in this dependency order, after reviewing compatibility with the actual MySQL/TiDB schema:
 
 1. `database/migrations/2026_12_marketplace_store.sql` (creates `mp_orders` and seller profiles).
 2. `database/migrations/subscriptions.sql` (creates the subscription plans, subscriptions, and payment tables if not already present).
-3. `database/migrations/subscription_commercial_core.sql` (trial pricing and subscription audit/state tables).
-4. `database/migrations/subscription_manual_trial.sql` (trial state fields only; avoids enabling the retired direct-Paybill collection path).
-5. `database/migrations/2026_12_trial_61_days.sql` (sets paid plans to the approved 61-day trial).
-6. `database/migrations/paystack_subscriptions.sql`.
-7. `database/migrations/subscription_billing_hardening.sql`.
-8. `database/migrations/paystack_provider_separation.sql`.
+3. `database/migrations/paystack_subscriptions.sql` (adds the currency, interval and Paystack payment fields needed by later billing migrations).
+4. `database/migrations/subscription_billing_hardening.sql`.
+5. `database/migrations/paystack_provider_separation.sql`.
+6. `database/migrations/subscription_commercial_core.sql` (trial pricing and subscription audit/state tables).
+7. `database/migrations/subscription_manual_trial.sql` (trial state fields only; avoids enabling the retired direct-Paybill collection path).
+8. `database/migrations/2026_12_trial_61_days.sql` (sets paid plans to the approved 61-day trial).
 9. `database/migrations/paystack_manual_renewal.sql` (sets `auto_renew=0` for every current subscription and changes the column default to `0`).
 10. `database/migrations/paystack_marketplace_split.sql` (seller subaccount references, split-payment attempts, refund state, webhook dedupe and seller-account audit log).
 
-The new marketplace migration is additive and guarded/idempotent for the expected schema. Back up the staging database first and inspect the resulting columns/indexes. Do not apply the old `paystack_payments.sql` as a substitute for the new `mp_paystack_payments` ledger.
+This exact sequence is now registered in **Admin → Database Setup → Apply Database Setup**. It runs only when an administrator submits that CSRF-protected action; ordinary page loads and deployment do not execute the billing migrations. Back up staging first and inspect the resulting columns/indexes. The migrations prepare the schema but do not enable payment processing. Do not apply the old `paystack_payments.sql` as a substitute for the new `mp_paystack_payments` ledger.
 
 ## Paystack configuration
 
@@ -68,7 +68,7 @@ Set secrets only in the deployment secret manager or a local ignored config file
 |---|---|
 | `PAYSTACK_SECRET_KEY` | Server-side API key; use a test key in staging |
 | `PAYSTACK_PUBLIC_KEY` | Optional for server-hosted checkout; if set, its `pk_test_` / `pk_live_` prefix must match the selected mode |
-| `PAYMENTS_ENABLED` | Explicit processing opt-in (`1`); not sufficient by itself |
+| `PAYMENTS_ENABLED` | Optional emergency kill switch: set to `0` to disable. When unset or `1`, complete valid configuration auto-enables processing |
 | `APP_ENV` | Live Paystack requires exactly `production`; test mode is rejected in production |
 | `PAYSTACK_ENV` | `test` or `live`; must match both key prefixes and deployment environment |
 | `PAYSTACK_CALLBACK_URL` | Legacy non-split callback; retired routes no longer use it and the active gate does not require it |
@@ -123,6 +123,6 @@ Seller subaccount settlement, processing-fee allocation, reversal behavior, and 
 5. Test seller decline, buyer/seller cancellation, refund success, refund failure, ambiguous refund timeout, duplicate refund webhook, and provider settlement/reversal behavior for split transactions. Verify that no retry can create a duplicate charge or refund.
 6. Reconcile local payment rows to Paystack transactions, fees, subaccount balances, and refunds. Add operational admin reporting/reconciliation before production use.
 7. Run `node --test tests/paystack_installation.test.cjs` and the full repository test suite. Run PHP lint on every changed PHP file using `bin/php -l <path>` from `VAYUMA_8` (or the deployment's supported PHP runtime).
-8. Obtain independent security and financial review. Only after those steps are evidenced and signed off should an authorized deployment owner set the runtime opt-in and live secrets in the production secret manager. Do not paste secrets into SQL Editor, chat, source control, or this repository.
+8. Obtain independent security and financial review. Add live secrets to the production secret manager only after sign-off. Once complete live configuration is present and `APP_ENV=production`, processing auto-enables; use `PAYMENTS_ENABLED=0` as the emergency stop. Never paste secrets into SQL Editor, chat, source control, or this repository.
 
-The application gate is now configurable rather than hard-coded off, but no database migration has been run and no Paystack account or deployment has been activated by this code change. The staging Render Blueprint explicitly remains opt-out.
+The gate is readiness-based and automatically opens when configuration is complete; `PAYMENTS_ENABLED=0` is the emergency stop. The staging Render Blueprint defaults to test mode and sets up the required secret slots, but real sandbox/live credentials, database migrations, merchant settings, and seller settlement verification must still be supplied by the deployment owner.

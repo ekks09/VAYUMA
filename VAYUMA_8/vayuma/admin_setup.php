@@ -170,11 +170,11 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 
     <section class="mkt-cart-checkout" aria-label="Repair actions">
       <h2 class="mkt-cart-h2">Repair actions</h2>
-      <p class="mkt-cart-pay">Press in order. Every action is idempotent — pressing twice never duplicates data.</p>
+      <p class="mkt-cart-pay">Press in order. Every action is idempotent — pressing twice never duplicates data. Apply Database Setup includes the subscription and marketplace Paystack schema in dependency order. This prepares the database only; payments auto-enable when valid Paystack keys, HTTPS callback/webhook URLs, merchant settings and verified seller settlement accounts are configured. Set PAYMENTS_ENABLED=0 for the emergency stop.</p>
       <form method="post">
         <?= vayuma_csrf_field() ?>
         <input type="hidden" name="setup_action" value="migrate">
-        <button type="submit" class="mkt-card-order">1 · Apply Database Setup (tables + circles)</button>
+        <button type="submit" class="mkt-card-order">1 · Apply Database Setup (core + Paystack schema)</button>
       </form>
       <form method="post" style="margin-top:8px">
         <?= vayuma_csrf_field() ?>

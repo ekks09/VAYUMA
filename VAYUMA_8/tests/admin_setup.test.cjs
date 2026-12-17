@@ -8,7 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
+const {spawnSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..', 'vayuma');
+const php = process.env.VAYUMA_PHP || path.resolve(__dirname, '..', 'bin', 'php');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('admin setup page is admin-only, CSRF-protected and idempotent', () => {
@@ -30,6 +32,31 @@ test('setup runner applies the repo migrations and imports seed content', () => 
   assert.ok(lib.includes('community/001_core.sql'), 'community core schema');
   assert.ok(lib.includes('stakeholder_profiles.sql'), 'verification storage');
   assert.ok(lib.includes('profile_onboarding_tables.sql'), 'role profile storage');
+  assert.ok(lib.includes('2026_12_onboarding_repair.sql'), 'admin migration action applies onboarding repair');
+  const migrationOrder = [
+    '2026_12_marketplace_store.sql',
+    'subscriptions.sql',
+    'paystack_subscriptions.sql',
+    'subscription_billing_hardening.sql',
+    'paystack_provider_separation.sql',
+    'subscription_commercial_core.sql',
+    'subscription_manual_trial.sql',
+    '2026_12_trial_61_days.sql',
+    'paystack_manual_renewal.sql',
+    'paystack_marketplace_split.sql',
+  ].map(file => lib.indexOf(`database/migrations/${file}`));
+  assert.ok(migrationOrder.every(position => position >= 0), 'complete subscription and marketplace Paystack migrations are registered');
+  assert.deepEqual(migrationOrder, [...migrationOrder].sort((a, b) => a - b), 'migrations run in dependency order');
+  const file = path.join(root, 'lib/setup_databases.php');
+  const result = spawnSync(php, ['-r', `require ${JSON.stringify(file)}; echo json_encode([vayuma_setup_files(),vayuma_setup_autoload_files()]);`], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  const [allFiles, autoloadFiles] = JSON.parse(result.stdout);
+  assert.ok(allFiles.includes('database/migrations/paystack_marketplace_split.sql'));
+  assert.ok(!autoloadFiles.includes('database/migrations/paystack_marketplace_split.sql'), 'payments only apply from explicit admin action, never page-view repair');
+  assert.ok(!autoloadFiles.includes('database/migrations/paystack_manual_renewal.sql'), 'renewal defaults are not changed on public autoload');
+  for (const table of ['mp_paystack_payments', 'mp_paystack_events', 'subscription_plans', 'user_subscriptions', 'subscription_payments']) {
+    assert.ok(lib.includes(`'${table}'`), `admin setup reports ${table}`);
+  }
   // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): corpus files are gone; starter content is SQL.
   assert.ok(lib.includes('seed_key'), 'SQL starter seeds');
   assert.ok(!lib.includes('seed_ready.jsonl.gz'), 'corpus retired');
