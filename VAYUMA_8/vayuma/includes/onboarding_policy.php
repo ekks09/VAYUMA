@@ -1,5 +1,5 @@
 <?php
-/** Policy helpers for a future, separately authorized onboarding workspace.
+/** Policy helpers for the staff onboarding workspace.
  * A record is not an account, and a phone number is not proof of ownership.
  */
 // A phone is an allowlist identifier, not proof of phone ownership. The account

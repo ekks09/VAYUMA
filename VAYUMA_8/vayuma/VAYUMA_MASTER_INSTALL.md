@@ -33,7 +33,7 @@ Run the numbered migrations in order in the TiDB Cloud SQL Editor (or phpMyAdmin
 14. `database/migrations/categories.sql` (marketplace produce categories)
 15. `database/migrations/saved_items.sql` (saved produce items)
 16. `database/migrations/bank_payments.sql` (bank transfer payment verification)
-17. `database/migrations/subscription_trial_paybill.sql` (trial/paybill billing fields, if not already applied by step 9)
+17. `database/migrations/subscription_manual_trial.sql` (trial state fields for the current one-time billing model; use instead of `subscription_trial_paybill.sql`, which also creates retired direct-Paybill tables)
 18. `database/migrations/funnel_measurement.sql` (optional — privacy-respecting daily funnel counters; aggregate only, no user data)
 19. `database/migrations/ai_intelligence_core.sql` (Phase 7 AI foundation — event queue, metadata request log, notification preferences, recommendation lifecycle widening; REQUIRED for AI operational intelligence)
 20. `database/migrations/ai_answer_feedback.sql` (Phase 7 — persists in-chat helpful/not-helpful ratings; optional)
@@ -74,7 +74,7 @@ The M-Pesa migration is designed to add the missing callback fields to an existi
 Set `VAYUMA_ADMIN_USER_IDS` in the PHP/Apache environment to the numeric user IDs that should access `admin.php`, for example `1,7`.
 
 ## Onboarding and Staff Access
-Staff onboarding and account claiming are separate features. Apply migrations 7, 8, 26 and 30, then configure the Render environment (the checked-in `render.yaml` declares these settings):
+Staff onboarding and account claiming are separate features. Apply migrations 7, 8, 26 and 30 (or the documented onboarding-repair shortcut where appropriate), then configure the Render environment. The checked-in `render.yaml` enables both workflows; staff access still requires the passphrase and onboarding tables below:
 
 ```
 VAYUMA_STAFF_ONBOARD_KEY=<a long staff passphrase>

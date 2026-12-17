@@ -2,9 +2,8 @@
 /**
  * Manual-term Paystack subscription checkout.
  *
- * The payment gate intentionally remains in front of this route until the
- * Paystack sandbox, webhook reconciliation, and security review are complete.
- * No recurring authorization or automatic renewal is requested here.
+ * The runtime Paystack readiness gate protects this route. Checkout is one-time
+ * for the selected term; no recurring authorization or automatic renewal is requested.
  */
 require_once __DIR__ . '/includes/payment_gate.php';
 vayuma_require_payment_processing();

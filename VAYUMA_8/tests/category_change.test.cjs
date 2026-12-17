@@ -8,6 +8,12 @@ const root = path.join(__dirname,'../vayuma');
 // shim path must resolve against the repo root first.
 const phpEnv = process.env.VAYUMA_PHP || 'php';
 const php = (phpEnv.includes('/') && !path.isAbsolute(phpEnv)) ? path.resolve(__dirname,'..',phpEnv) : phpEnv;
+test('new-account category choices are visible without an extra collapsed-menu click', () => {
+  const page = fs.readFileSync(path.join(root, 'role.php'), 'utf8');
+  assert.match(page, /<details class="other-roles" open>/);
+  const roles = fs.readFileSync(path.join(root, 'includes/role_routes.php'), 'utf8');
+  assert.equal((roles.match(/'dashboard'\s*=>/g) || []).length, 19);
+});
 test('category changes require CSRF and respect active access for every role', () => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vayuma-category-'));
   try {

@@ -17,8 +17,9 @@
 --      running, so already-claimed accounts get their increased days.
 --
 -- Safe to re-run: every statement is idempotent and only ever extends dates.
--- Requires subscription_trial_paybill.sql (has_used_trial, trial_started_at,
--- trial_ends_at) and subscription_commercial_core.sql (trial_days).
+-- Requires subscription_manual_trial.sql (or the legacy subscription_trial_paybill.sql)
+-- for has_used_trial, trial_started_at and trial_ends_at, plus
+-- subscription_commercial_core.sql (trial_days).
 --
 -- How to apply:
 --   A) TiDB Cloud SQL Editor: select vayuma_db, paste & run this file.

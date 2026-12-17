@@ -226,7 +226,7 @@ $other_roles = [
             </section>
 
             <!-- SECONDARY: OTHER ROLES -->
-            <details class="other-roles">
+            <details class="other-roles" open>
                 <summary>
                     <span>Choose another role <small style="font-weight:600;">— buyers, cooperatives, institutions & more</small></span>
                     <span class="chev" aria-hidden="true">›</span>

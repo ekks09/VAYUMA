@@ -1,6 +1,6 @@
 # Paystack integration — implementation and safe rollout
 
-This guide describes the current code, the selected billing rules, and the remaining controls before payments can be enabled. **The payment gate is intentionally hard-disabled.** Adding keys, setting `PAYMENTS_ENABLED`, or selecting live mode does not enable payment processing.
+This guide describes the payment code, selected billing rules, database migrations, and deployment controls. The processing gate is fail-closed and may open only with `PAYMENTS_ENABLED=1`, complete mode-matched Paystack configuration, valid public HTTPS subscription/marketplace callbacks and webhook, KES/mobile-money configuration, and the correct deployment environment. A flag or SQL change alone cannot enable processing. The user has reported that rollout checks are complete; this workspace cannot independently verify the production database, merchant settings, settlement readiness, or reconciliation evidence.
 
 ## Confirmed product rules
 
@@ -39,7 +39,7 @@ The initial role defaults are seeded in `database/migrations/subscriptions.sql`.
 
 ## Current safety state
 
-`includes/payment_gate.php` returns `false` unconditionally. Payment initiation and webhook routes call this gate and cannot be enabled using environment variables. Existing M-Pesa and legacy Paystack paths remain locked too. **Do not remove this lock or configure live keys** until sandbox payment/refund testing, transaction reconciliation, and independent security review are complete.
+`includes/payment_gate.php` allows processing only when `PAYMENTS_ENABLED=1` and all runtime checks pass: test keys are allowed only outside production; live keys require `APP_ENV=production`; the secret key must match the mode (and an optional public key must also match); KES and mobile money must be configured; webhook signing secret and all three active public HTTPS URLs must be present; and the marketplace fee must remain 200 basis points. Any missing, invalid, or throwing configuration fails closed. Never set the flag or add live credentials until the deployment owner has independently verified the safeguards and rollout evidence. SQL does not control this PHP gate.
 
 The current marketplace uses `mp_orders` from `database/migrations/2026_12_marketplace_store.sql`. Its older payment pages use the separate legacy `orders`/`payments` tables; those pages are not the Agri Store checkout flow. The new split-payment code uses `mp_paystack_payments` and does not reuse the old marketplace ledger.
 
@@ -48,10 +48,15 @@ The current marketplace uses `mp_orders` from `database/migrations/2026_12_marke
 Apply to an isolated staging database in this order, after reviewing compatibility with the actual MySQL/TiDB schema:
 
 1. `database/migrations/2026_12_marketplace_store.sql` (creates `mp_orders` and seller profiles).
-2. `database/migrations/paystack_subscriptions.sql`.
-3. `database/migrations/subscription_billing_hardening.sql`.
-4. `database/migrations/paystack_provider_separation.sql`.
-5. `database/migrations/paystack_marketplace_split.sql` (seller subaccount references, split-payment attempts, refund state, webhook dedupe and seller-account audit log).
+2. `database/migrations/subscriptions.sql` (creates the subscription plans, subscriptions, and payment tables if not already present).
+3. `database/migrations/subscription_commercial_core.sql` (trial pricing and subscription audit/state tables).
+4. `database/migrations/subscription_manual_trial.sql` (trial state fields only; avoids enabling the retired direct-Paybill collection path).
+5. `database/migrations/2026_12_trial_61_days.sql` (sets paid plans to the approved 61-day trial).
+6. `database/migrations/paystack_subscriptions.sql`.
+7. `database/migrations/subscription_billing_hardening.sql`.
+8. `database/migrations/paystack_provider_separation.sql`.
+9. `database/migrations/paystack_manual_renewal.sql` (sets `auto_renew=0` for every current subscription and changes the column default to `0`).
+10. `database/migrations/paystack_marketplace_split.sql` (seller subaccount references, split-payment attempts, refund state, webhook dedupe and seller-account audit log).
 
 The new marketplace migration is additive and guarded/idempotent for the expected schema. Back up the staging database first and inspect the resulting columns/indexes. Do not apply the old `paystack_payments.sql` as a substitute for the new `mp_paystack_payments` ledger.
 
@@ -62,8 +67,11 @@ Set secrets only in the deployment secret manager or a local ignored config file
 | Setting | Purpose |
 |---|---|
 | `PAYSTACK_SECRET_KEY` | Server-side API key; use a test key in staging |
-| `PAYSTACK_PUBLIC_KEY` | Public key, if a future client-side Paystack flow needs it |
-| `PAYSTACK_ENV` | Informational test/live selection; does not unlock the payment gate |
+| `PAYSTACK_PUBLIC_KEY` | Optional for server-hosted checkout; if set, its `pk_test_` / `pk_live_` prefix must match the selected mode |
+| `PAYMENTS_ENABLED` | Explicit processing opt-in (`1`); not sufficient by itself |
+| `APP_ENV` | Live Paystack requires exactly `production`; test mode is rejected in production |
+| `PAYSTACK_ENV` | `test` or `live`; must match both key prefixes and deployment environment |
+| `PAYSTACK_CALLBACK_URL` | Legacy non-split callback; retired routes no longer use it and the active gate does not require it |
 | `PAYSTACK_CURRENCY` | Currency supported by the merchant Paystack account; current default `KES` |
 | `PAYSTACK_CHECKOUT_CHANNELS` | Optional comma-separated hosted-checkout methods (default `mobile_money`); mobile money is mandatory, add other methods only when enabled for the merchant |
 | `PAYSTACK_SUBSCRIPTION_CALLBACK_URL` | Public HTTPS callback, `/paystack_subscription_return.php` |
@@ -90,8 +98,9 @@ Seller subaccount settlement, processing-fee allocation, reversal behavior, and 
 - `paystack_subscribe.php` accepts an authenticated, CSRF-protected POST and a receipt email. It creates a pending `subscription_payments` record from the server's plan amount/interval and starts a one-time hosted transaction.
 - `paystack_subscription_return.php` verifies the transaction with Paystack before calling `paystack_apply_verified_subscription_payment()`.
 - `lib/paystack_subscription_payments.php` checks the stored amount and currency, applies provider separation, records a safe subset of transaction details, extends the term, and sets `auto_renew=0`.
-- `subscription.php` presents Paystack as unavailable while the hard payment gate is closed and only exposes its checkout form if the gate is deliberately cleared after review.
-- Recurring subscription webhook events from the historical recurring implementation are not part of the new manual-term flow.
+- `subscription.php` presents Paystack as unavailable while the payment gate is closed and exposes its checkout form only when runtime readiness checks pass.
+- Recurring invoice and provider-subscription webhook events are ignored. The manual-renewal migration sets `auto_renew=0`; before production, separately confirm in the Paystack dashboard that no previously created remote recurring subscriptions remain active, since a database change cannot cancel provider-side billing.
+- Legacy direct-Daraja M-Pesa endpoints and the non-split `orders`/`payments` Paystack checkout endpoints are retired with HTTP 410; M-Pesa is offered only through Paystack mobile money where enabled for the merchant.
 
 ### Marketplace split checkout
 
@@ -114,6 +123,6 @@ Seller subaccount settlement, processing-fee allocation, reversal behavior, and 
 5. Test seller decline, buyer/seller cancellation, refund success, refund failure, ambiguous refund timeout, duplicate refund webhook, and provider settlement/reversal behavior for split transactions. Verify that no retry can create a duplicate charge or refund.
 6. Reconcile local payment rows to Paystack transactions, fees, subaccount balances, and refunds. Add operational admin reporting/reconciliation before production use.
 7. Run `node --test tests/paystack_installation.test.cjs` and the full repository test suite. Run PHP lint on every changed PHP file using `bin/php -l <path>` from `VAYUMA_8` (or the deployment's supported PHP runtime).
-8. Obtain independent security and financial review. Only a separate approved change may alter the hard payment gate; this implementation does not unlock it.
+8. Obtain independent security and financial review. Only after those steps are evidenced and signed off should an authorized deployment owner set the runtime opt-in and live secrets in the production secret manager. Do not paste secrets into SQL Editor, chat, source control, or this repository.
 
-Until these steps are signed off, all payment routes remain unavailable and no real customer or seller should be charged.
+The application gate is now configurable rather than hard-coded off, but no database migration has been run and no Paystack account or deployment has been activated by this code change. The staging Render Blueprint explicitly remains opt-out.

@@ -1,6 +1,6 @@
-# VAYUMA M-Pesa Daraja Setup
+# Legacy Direct M-Pesa Integration (Retired)
 
-VAYUMA now uses Safaricom Daraja STK Push for real M-Pesa payments.
+**Do not follow this guide to activate payments.** Direct Safaricom Daraja STK Push and bank-transfer checkout are retired from the active payment flow. VAYUMA marketplace and subscription payments use Paystack hosted checkout; M-Pesa is available only through Paystack's `mobile_money` channel when enabled for the merchant. The legacy routes return HTTP 410 and this guide is retained only for historical reference.
 
 ## 1. Database
 Run `database/migrations/mpesa_payments.sql` once in phpMyAdmin against `vayuma_db`.

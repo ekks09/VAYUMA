@@ -40,16 +40,9 @@ if (!is_array($event) || !is_string($event['event'] ?? null)) {
 
 $eventName = $event['event'];
 $data = is_array($event['data'] ?? null) ? $event['data'] : [];
-$allowed = [
-    'charge.success',
-    'charge.failed',
-    'invoice.payment_success',
-    'invoice.payment_failed',
-    'invoice.update',
-    'subscription.create',
-    'subscription.disable',
-    'subscription.not_renew',
-];
+// Subscription billing is one-time/manual only. Ignore all invoice and
+// provider-subscription lifecycle events; they must never renew or extend a term.
+$allowed = ['charge.success', 'charge.failed'];
 if (!in_array($eventName, $allowed, true)) {
     paystack_webhook_response(200, 'Event ignored.');
 }
@@ -60,6 +53,10 @@ $nestedTransaction = is_array($data['transaction'] ?? null) ? $data['transaction
 $reference = (string)($data['reference'] ?? $nestedTransaction['reference'] ?? '');
 $subscriptionCode = (string)($nestedSubscription['subscription_code'] ?? $data['subscription_code'] ?? '');
 $customerCode = (string)($nestedCustomer['customer_code'] ?? '');
+if ($subscriptionCode !== '' || $nestedSubscription !== []) {
+    error_log('VAYUMA ignored an unsupported recurring Paystack subscription event.');
+    paystack_webhook_response(200, 'Recurring subscription events are not supported.');
+}
 $transactionId = (string)($nestedTransaction['id'] ?? $data['id'] ?? '');
 $invoiceStatus = strtolower((string)($data['status'] ?? $nestedTransaction['status'] ?? ''));
 $processingEventName = $eventName === 'invoice.update'

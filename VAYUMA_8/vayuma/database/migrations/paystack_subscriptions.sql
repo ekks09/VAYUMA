@@ -1,9 +1,10 @@
 -- VAYUMA Paystack subscription migration. Safe to run on existing vayuma_db.
--- Extends subscription_plans, user_subscriptions, subscription_payments for Paystack
--- card-based recurring billing, plus webhook audit and status history tables.
+-- Extends subscription_plans, user_subscriptions, subscription_payments with
+-- Paystack references and webhook audit/history fields. Current product billing
+-- is one-time per term; run paystack_manual_renewal.sql afterward to disable auto-renew.
 
 -- subscription_plans: add paystack plan code + billing interval + currency
-USE vayuma_db;
+-- Run with the intended application database selected in the SQL Editor.
 
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_plans' AND COLUMN_NAME='paystack_plan_code')=0,
@@ -129,7 +130,7 @@ CREATE TABLE IF NOT EXISTS payment_events (
   KEY idx_payment_events_processed (processed)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- subscription_status_history: audit/debugging
+-- Subscription state transitions are written by trial, admin, and payment flows.
 CREATE TABLE IF NOT EXISTS subscription_status_history (
   id INT NOT NULL AUTO_INCREMENT,
   user_membership_id INT NOT NULL,

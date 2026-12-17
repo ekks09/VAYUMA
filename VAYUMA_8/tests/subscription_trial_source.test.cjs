@@ -44,8 +44,12 @@ test('already-claimed free plans get their counting days raised to 61 in the bil
   assert.match(subscription, /61 free days/);
   assert.doesNotMatch(subscription, /30-day trial active/);
 });
-test('payment stays disabled and members are not asked to send money', () => {
-  assert.match(read('includes/payment_gate.php'), /return false/);
+test('payment requires explicit opt-in and complete Paystack readiness', () => {
+  const gate = read('includes/payment_gate.php');
+  assert.match(gate, /PAYMENTS_ENABLED/);
+  assert.match(gate, /sk_live_/);
+  assert.match(gate, /APP_ENV/);
+  assert.match(gate, /webhook_secrets/);
   assert.match(read('subscription.php'), /Paystack mobile-money term payments/);
   assert.match(read('subscription.php'), /M-Pesa where enabled/);
 });

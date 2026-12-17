@@ -181,27 +181,8 @@ if ($phonePrefill === '') {
 <div class="va-summary-row va-summary-total"><span>Total</span><span>KSh <?= $total ?></span></div>
 </div>
 
-<?php if (vayuma_payment_processing_enabled()): ?>
-<div class="va-payment-methods">
-<h3 class="va-method-label">Pay with M-Pesa STK Push</h3>
-<p>Enter the Safaricom number that should receive the payment prompt. VAYUMA sends an STK push to that phone. The order is marked paid only after you enter your M-Pesa PIN and Safaricom confirms the payment.</p>
-</div>
-
-<?php if ($mpesaError !== ''): ?>
-<div class="va-mpesa-error" role="alert"><?= htmlspecialchars($mpesaError, ENT_QUOTES, 'UTF-8') ?></div>
-<?php endif; ?>
-
-<form action="mpesa_stkush.php" method="POST" id="mpesaForm">
-<?= vayuma_csrf_field() ?>
-<input type="hidden" name="order_id" value="<?= $order['id'] ?>">
-<label class="va-phone-label" for="mpesa-phone">M-Pesa phone number</label>
-<input class="va-phone-input" id="mpesa-phone" name="phone" inputmode="tel" autocomplete="tel" required placeholder="0712345678" value="<?= htmlspecialchars($phonePrefill, ENT_QUOTES, 'UTF-8') ?>">
-<button type="submit" class="va-btn va-btn--primary va-btn--full" style="margin-top:1rem">Send M-Pesa prompt</button>
-</form>
-<p class="va-pay-note">A pop-up from M-Pesa will appear on that phone. Enter your PIN there. Do not share the PIN on this page.</p>
-<?php else: ?>
-<p role="status">M-Pesa payment is temporarily unavailable. No payment prompt will be sent.</p>
-<?php endif; ?>
+<p role="status">This legacy order payment page is retired. VAYUMA marketplace orders must be checked out through the Agri Store Paystack flow; direct M-Pesa and non-split legacy checkout are not available here.</p>
+<p><a href="marketplace_shop.php">Return to the marketplace</a></p>
 
 </div>
 </div>

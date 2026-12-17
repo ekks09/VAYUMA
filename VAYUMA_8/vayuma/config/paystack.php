@@ -9,9 +9,10 @@
  *   PAYSTACK_SECRET_KEY   sk_test_... / sk_live_...
  *   PAYSTACK_PUBLIC_KEY   pk_test_... / pk_live_...
  *   PAYSTACK_WEBHOOK_SECRET whsec_... (or PAYSTACK_WEBHOOK_SECRETS during key rotation)
- *   PAYSTACK_CALLBACK_URL https://YOUR_DOMAIN/paystack_verify.php
  *   PAYSTACK_SUBSCRIPTION_CALLBACK_URL https://YOUR_DOMAIN/paystack_subscription_return.php
+ *   PAYSTACK_MARKETPLACE_CALLBACK_URL https://YOUR_DOMAIN/api/market/paystack_return.php
  *   PAYSTACK_WEBHOOK_URL  https://YOUR_DOMAIN/paystack_webhook.php (register once in Paystack dashboard)
+ *   PAYSTACK_CALLBACK_URL is retained only as a legacy fallback; the old route is retired.
  *
  * Local XAMPP users can set these in config/paystack.local.php. Keep that file
  * private and use Paystack test keys until the full flow has been verified.
