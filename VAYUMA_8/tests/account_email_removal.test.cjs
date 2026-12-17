@@ -1,37 +1,42 @@
-// Email is the active verification channel. Phone remains a profile/claim
-// matching value, never a blocking SMS or password-recovery channel.
+// Registration/login are email-optional. Existing email-based recovery remains separate.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 const root = path.join(__dirname, '..', 'vayuma');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-const process = read('auth/register_process.php');
-assert.ok(process.includes("vayuma_otp_create($conn, $email, 'registration'"), 'registration issues email OTP');
-assert.ok(process.includes("vayuma_otp_send($otpConfig, $email, $otp, 'registration'"), 'registration sends OTP by email');
-assert.ok(process.includes("header('Location: ../verify_otp.php')"), 'registration waits at email verification');
-assert.ok(process.includes("'phone' => $phone"), 'phone is retained as account/profile matching data');
-assert.ok(!process.includes('SMS'), 'no SMS verification dependency');
+const register = read('register.php');
+const registration = read('auth/register_process.php');
+const login = read('login.php');
+const loginHandler = read('auth/login.php');
+assert.doesNotMatch(register, /name=\"email\"|type=\"email\"/);
+assert.match(register, /No email address or email verification is required/);
+assert.match(registration, /VALUES \(\?, \?, NULL, \?, ''\)/);
+assert.doesNotMatch(registration, /vayuma_otp_(?:create|send)\([^)]*registration/);
+assert.match(login, /Phone number/);
+assert.doesNotMatch(login, /email_phone|enter_email_phone/);
+assert.match(loginHandler, /WHERE phone_identity = \? OR REPLACE\(phone_identity/);
+assert.doesNotMatch(loginHandler, /email_identity\s*=/);
 
 const verify = read('verify_otp.php');
-assert.ok(verify.includes("isset($_SESSION['self_register'])"), 'self-service account is staged until OTP');
-assert.ok(verify.includes('INSERT INTO users (full_name, phone, email, password, role)'), 'self-service account created only after OTP');
-assert.ok(verify.includes('vayuma_claim_registration_complete($conn, $pendingRegistration)'), 'staff claim completed after OTP');
-assert.ok(!verify.includes('vayuma_send_welcome_email'), 'verification does not send an unnecessary welcome email');
+assert.match(verify, /Discard stale registration-OTP sessions/);
+assert.match(verify, /Email verification is no longer part of account creation/);
+assert.match(verify, /password_reset/);
+assert.doesNotMatch(verify, /INSERT INTO users|vayuma_claim_registration_complete|vayuma_otp_verify\([^)]*registration/);
 
-const recovery = read('forgot_password.php');
-assert.ok(recovery.includes("WHERE email_identity=? LIMIT 2"), 'recovery lookup uses email only');
-assert.ok(!recovery.includes('national_id') && !recovery.includes('recovery_show_verify'), 'phone/National ID recovery branch removed');
-assert.ok(recovery.includes('If an account matches those details'), 'public status remains non-enumerating');
-
-const otp = read('includes/otp.php');
-assert.ok(otp.includes("'registration' => 'account registration'"), 'email code purpose is registration');
 const claim = read('claim_account.php');
-assert.ok(claim.includes('name=\"national_id\"') && claim.includes('name=\"phone\"'), 'exact phone and National ID prove the staff profile match');
+assert.match(claim, /name=\"national_id\"/);
+assert.match(claim, /name=\"phone\"/);
+const helper = read('includes/claim_registration.php');
+assert.match(helper, /INSERT INTO users \(full_name,phone,email,password,role\) VALUES \(\?,\?,NULL,\?,\?\)/);
+assert.match(helper, /claimed_by_user_id IS NULL/);
 
-const recoveryMail = read('includes/password_recovery.php');
-assert.ok(recoveryMail.includes("$senderEmail = (string)($config['sender'] ?? '');"), 'inline mail sender fallback retained');
-assert.ok(recoveryMail.includes("$senderEmail = 'no-reply@' . $host;"), 'derived sender fallback retained');
-const admin = read('admin_setup.php');
-assert.ok(admin.includes("$do === 'mail_test'"), 'Brevo diagnostic tool retained');
-console.log('email_channel_policy: OK');
+const schema = read('database/migrations/2026_12_optional_email_accounts.sql');
+assert.match(schema, /MODIFY COLUMN email VARCHAR\(190\) NULL/);
+const flow = read('includes/flow_steps.php');
+assert.match(flow, /Phone \+ password/);
+assert.doesNotMatch(flow, /Confirm email|verify_otp/);
+const routes = read('includes/role_routes.php');
+assert.match(routes, /'farmer' => \['dashboard' => 'farmer_dashboard\.php'/);
+assert.match(routes, /'extension_officer' => \['dashboard' => 'extension_dashboard\.php'/);
+console.log('email_optional_auth: OK');

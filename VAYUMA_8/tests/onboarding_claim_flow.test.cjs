@@ -1,6 +1,6 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
 const root=path.join(__dirname,'../vayuma'), read=f=>fs.readFileSync(path.join(root,f),'utf8');
-test('claim verification is private, identity-gated, and followed by email-verified registration',()=>{
+test('claim verification is private, identity-gated, and followed by phone/password registration without email OTP',()=>{
  const registration=read('auth/register_process.php');
  assert.match(registration,/vayuma_claim_pending_record/);
  assert.match(registration,/\$isClaimRegistration/);
@@ -16,6 +16,9 @@ test('claim verification is private, identity-gated, and followed by email-verif
  const register=read('register.php');
  assert.match(register,/href="claim_account\.php"/); assert.match(register,/href="login\.php"/);
  assert.match(register,/name="full_name"/); assert.match(register,/name="phone"/);
+ assert.doesNotMatch(register,/name="email"|type="email"/);
+ assert.match(registration,/vayuma_claim_registration_complete/);
+ assert.doesNotMatch(registration,/vayuma_otp_(?:create|send)\([^)]*registration/);
 });
 test('staff account detail access remains authorized and masked',()=>{
  const staff=read('staff_accounts.php');
