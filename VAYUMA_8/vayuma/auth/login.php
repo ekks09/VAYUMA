@@ -17,11 +17,10 @@ if ($identifier === "" || $submittedPassword === "") {
 require_once __DIR__ . '/../includes/login_identity.php';
 require_once __DIR__ . '/../config/db.php';
 [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($identifier);
-$emailIdentity = strtolower($identifier);
 try {
-    $stmt = $conn->prepare("SELECT id, full_name, phone, email, password, role FROM users WHERE email_identity = ? OR phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 2");
+    $stmt = $conn->prepare("SELECT id, full_name, phone, email, password, role FROM users WHERE phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 2");
     if (!$stmt) throw new RuntimeException('Login query unavailable');
-    $stmt->bind_param("sssss", $emailIdentity, $phone1, $phone1, $phone2, $phone3);
+    $stmt->bind_param("ssss", $phone1, $phone1, $phone2, $phone3);
     if (!$stmt->execute()) throw new RuntimeException('Login query unavailable');
     $result = $stmt->get_result();
     if (!$result) throw new RuntimeException('Login query unavailable');

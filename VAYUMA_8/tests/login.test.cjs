@@ -22,29 +22,29 @@ test('login authenticates valid accounts and permits unfinished onboarding, but 
     fs.writeFileSync(path.join(dir,'config/db.php'), `<?php
 // Reproduce the old included-config collision without using real credentials.
 $password = 'mock-db-password'; $user = 'mock-db-user';
-class FakeResult { private $done=false; function fetch_assoc() { if($this->done)return null;$this->done=true; return ['id'=>17,'full_name'=>'Example','phone'=>'0712345678','email'=>'person@example.com','password'=>password_hash('correct-password', PASSWORD_DEFAULT),'role'=>getenv('TEST_ROLE')]; } }
+class FakeResult { private $done=false; function fetch_assoc() { if($this->done)return null;$this->done=true; return ['id'=>17,'full_name'=>'Example','phone'=>'0712345678','email'=>null,'password'=>password_hash('correct-password', PASSWORD_DEFAULT),'role'=>getenv('TEST_ROLE')]; } }
 class FakeStmt { function bind_param($types, &...$vars) {} function execute() { return true; } function get_result() { return new FakeResult(); } function close() {} }
 class FakeConn { function prepare($query) { return new FakeStmt(); } }
 $conn = new FakeConn();
 `);
     for (const [role, password, expected] of [['farmer','correct-password',true], ['', 'correct-password', true], ['bogus','correct-password',false], ['farmer','wrong-password',false]]) {
-      const code = `$_SERVER['REQUEST_METHOD']='POST'; $_POST=['identifier'=>'person@example.com','password'=>${JSON.stringify(password)}]; register_shutdown_function(function(){echo json_encode($_SESSION ?? []);}); require ${JSON.stringify(path.join(dir,'auth/login.php'))};`;
+      const code = `$_SERVER['REQUEST_METHOD']='POST'; $_POST=['identifier'=>'0712345678','password'=>${JSON.stringify(password)}]; register_shutdown_function(function(){echo json_encode($_SESSION ?? []);}); require ${JSON.stringify(path.join(dir,'auth/login.php'))};`;
       const r = spawnSync(php,['-r',code],{encoding:'utf8',env:{...process.env,TEST_ROLE:role}});
       assert.equal(r.status,0,r.stderr);
       const session = JSON.parse(r.stdout);
       assert.equal(session.logged_in === true, expected, `role=${role}`);
-      if (expected) { assert.equal(session.user_id,17); assert.equal(session.role,role); }
+      if (expected) { assert.equal(session.user_id,17); assert.equal(session.role,role); assert.equal(session.email,null); }
     }
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
 
-test('registration requires email verification before account creation', () => {
+test('registration and sign-in use phone/password without email verification', () => {
   const process = fs.readFileSync(path.join(root, 'auth/register_process.php'), 'utf8');
-  const verify = fs.readFileSync(path.join(root, 'verify_otp.php'), 'utf8');
-  assert.match(process, /vayuma_otp_create\(\$conn, \$email, 'registration'/);
-  assert.match(process, /vayuma_otp_send\(\$otpConfig, \$email, \$otp, 'registration'/);
-  assert.match(process, /header\('Location: \.\.\/verify_otp\.php'\)/);
-  assert.doesNotMatch(process, /INSERT INTO users/);
-  assert.match(verify, /vayuma_otp_verify\(\$conn, \$email, \$code, 'registration'/);
-  assert.match(verify, /INSERT INTO users \(full_name, phone, email, password, role\)/);
+  const register = fs.readFileSync(path.join(root, 'register.php'), 'utf8');
+  const login = fs.readFileSync(path.join(root, 'auth/login.php'), 'utf8');
+  assert.match(process, /INSERT INTO users \(full_name, phone, email, password, role\) VALUES \(\?, \?, NULL, \?, ''\)/);
+  assert.doesNotMatch(process, /vayuma_otp_(?:create|send)\([^)]*registration/);
+  assert.doesNotMatch(register, /name=\"email\"|type=\"email\"/);
+  assert.match(login, /WHERE phone_identity = \? OR REPLACE\(phone_identity/);
+  assert.doesNotMatch(login, /email_identity\s*=/);
 });

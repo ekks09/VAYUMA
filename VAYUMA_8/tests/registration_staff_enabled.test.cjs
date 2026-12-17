@@ -5,12 +5,15 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'../vayuma');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 
-test('registration remains email-verified and staff onboarding records cannot be bypassed',()=>{
+test('staff-onboarded claims retain phone and National ID proof but do not require email OTP',()=>{
  const process=read('auth/register_process.php');
- const verify=read('verify_otp.php');
- assert.match(process,/vayuma_otp_send\(\$otpConfig, \$email, \$otp, 'registration'/);
- assert.match(process,/If you have a claim code, use Claim Account/);
- assert.match(verify,/onboarding_records WHERE phone_identity=\? LIMIT 1 FOR UPDATE/);
- assert.match(verify,/vayuma_claim_registration_complete\(\$conn, \$pendingRegistration\)/);
+ const helper=read('includes/claim_registration.php');
+ const claim=read('claim_account.php');
+ assert.match(process,/vayuma_claim_pending_record\(\$conn\)/);
+ assert.match(process,/vayuma_claim_registration_complete\(\$conn, \$pending\)/);
+ assert.match(claim,/name=\"national_id\"/);
+ assert.match(claim,/name=\"phone\"/);
+ assert.match(helper,/INSERT INTO users \(full_name,phone,email,password,role\) VALUES \(\?,\?,NULL,\?,\?\)/);
+ assert.doesNotMatch(process,/vayuma_otp_(?:create|send)\([^)]*registration/);
  assert.doesNotMatch(process,/SMS|send_sms|twilio/i);
 });
