@@ -92,15 +92,26 @@
     const form = modal.querySelector('form');
     if (form) form.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (modal.getAttribute('data-payments-enabled') !== '1') {
+        alert('Paystack checkout is temporarily unavailable. No order was placed.');
+        return;
+      }
+      const emailInput = form.querySelector('[name="email"]');
+      if (!emailInput || !emailInput.reportValidity()) return;
       const btn = form.querySelector('button[type="submit"]');
-      if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      if (btn) { btn.disabled = true; btn.textContent = 'Opening Paystack…'; }
       post('api/market/order_create.php', {
         listing_id: parseInt(form.querySelector('[name="listing_id"]').value, 10) || 0,
         quantity: parseFloat(qty.value || '0') || 0,
         fulfilment: fulfilSel ? fulfilSel.value : 'pickup',
         delivery_address: (form.querySelector('[name="delivery_address"]') || {}).value || '',
         buyer_note: (form.querySelector('[name="buyer_note"]') || {}).value || '',
+        email: emailInput.value.trim(),
       }).then((j) => {
+        if (j && j.ok && j.data && j.data.checkout && /^https:\/\/checkout\.paystack\.com\//i.test(j.data.checkout.authorization_url || '')) {
+          window.location.assign(j.data.checkout.authorization_url);
+          return;
+        }
         if (j && j.ok) {
           modal.querySelector('.mkt-modal__done').hidden = false;
           modal.querySelector('.mkt-modal__form').hidden = true;

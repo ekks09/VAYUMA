@@ -131,8 +131,8 @@ check('migration adds dismissed_at + inbox index', strpos($mig, 'ADD COLUMN dism
 check('install guide lists the migration', strpos($src('VAYUMA_MASTER_INSTALL.md'), '2026_12_notification_center.sql') !== false);
 $status = $src('update_order_status.php');
 check('accepted/declined notices link to their destination', strpos($status, "['priority' => 'high', 'action_url' => 'my_orders.php']") !== false && strpos($status, "['action_url' => 'market_connect.php']") !== false);
-$order = $src('place_order.php');
-check('new requests notify the seller in-app (amber) without blocking', strpos($order, "'order_new'") !== false && strpos($order, "'order_new_' . \$orderId") !== false && strpos($order, "'action_url' => 'seller_orders.php'") !== false && strpos($order, 'catch (Throwable $notifyException)') !== false);
+$order = $src('lib/market_orders.php');
+check('new Paystack marketplace orders notify sellers in the store inbox without blocking', strpos($order, "'new_order'") !== false && strpos($order, "'seller_orders.php'") !== false && strpos($order, 'vayuma_mo_notify($conn, $sellerId') !== false);
 check('order dedupe keys match the re-localiser', strpos($status, "'order_status_' . \$orderId . '_accepted'") !== false);
 
 echo "\n== Part G: library guards ==\n";

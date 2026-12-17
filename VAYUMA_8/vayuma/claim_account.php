@@ -21,7 +21,7 @@ if (($_SESSION['logged_in'] ?? false) === true) { header('Location: dashboard.ph
 $enabled = vayuma_onboarding_claim_enabled();
 $error = '';
 $phoneValue = '';
-$genericFailure = 'We could not verify those details. Check the phone and National ID, or contact authorized VAYUMA staff.';
+$genericFailure = 'We could not verify those details. Check the phone and National ID. If staff onboarding did not include an ID, contact authorized VAYUMA staff to add it securely before claiming.';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $phoneValue = is_string($_POST['phone'] ?? null) ? trim($_POST['phone']) : '';

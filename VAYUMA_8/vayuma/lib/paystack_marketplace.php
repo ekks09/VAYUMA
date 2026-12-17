@@ -121,7 +121,7 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
             'callback_url' => $callback,
             'subaccount' => $subaccount,
             'transaction_charge' => $split['platform_fee_minor'],
-            'channels' => ['card', 'bank', 'ussd', 'mobile_money'],
+            'channels' => $config['checkout_channels'], // Require Paystack mobile money; configured merchant-enabled methods can also appear.
             'metadata' => [
                 'purpose' => 'vayuma_market_order',
                 'order_id' => $orderId,
@@ -149,7 +149,7 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
             $fail->bind_param('i', $paymentId);
             $fail->execute();
             $fail->close();
-            $reset = $conn->prepare("UPDATE mp_orders SET payment_status='unpaid', payment_method='cash' WHERE id=? AND payment_status='pending' AND status='pending'");
+            $reset = $conn->prepare("UPDATE mp_orders SET payment_status='unpaid', payment_method='paystack' WHERE id=? AND payment_status='pending' AND status='pending'");
             $reset->bind_param('i', $orderId);
             $reset->execute();
             $reset->close();

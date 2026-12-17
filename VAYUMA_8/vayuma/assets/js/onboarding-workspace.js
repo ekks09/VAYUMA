@@ -74,7 +74,7 @@
       fields.forEach(field => {
         field.hidden = !farmer;
         const input = field.querySelector('input, select');
-        if (input) input.required = farmer;
+        if (input) input.required = farmer && field.dataset.optional !== 'true';
       });
     };
     const focusDetails = () => {

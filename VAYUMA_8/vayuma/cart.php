@@ -24,7 +24,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=4">
+<link rel="stylesheet" href="assets/css/storefront.css?v=5">
 </head>
 <body>
 <main class="va-page-main vayuma-store" id="va-main-content">
@@ -66,11 +66,11 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
         </label>
         <?php if ($paystackMarketplaceEnabled): ?>
           <label class="mkt-cart-field" for="mktCartPaymentEmail"><span>Email for Paystack receipts</span><input type="email" id="mktCartPaymentEmail" maxlength="254" autocomplete="email" required></label>
-          <p class="mkt-cart-pay">Pay now by Paystack. Each seller is settled through their verified Paystack subaccount; a 2% VAYUMA platform fee applies. Multi-seller carts use separate hosted checkouts in sequence. Declined or cancelled paid orders enter Paystack refund processing.</p>
+          <p class="mkt-cart-pay">Pay through Paystack hosted checkout with mobile money (M-Pesa where enabled); other merchant-enabled Paystack methods may also appear. Each seller is settled through their verified Paystack subaccount; a 2% VAYUMA platform fee applies. Multi-seller carts use separate hosted checkouts in sequence. Declined or cancelled paid orders enter Paystack refund processing.</p>
         <?php else: ?>
-          <p class="mkt-cart-pay">Pay on delivery / pickup — cash or M-Pesa agreed directly with the seller. No payment is taken in the app while Paystack remains disabled.</p>
+          <p class="mkt-cart-pay">All marketplace orders must use Paystack checkout (mobile money/M-Pesa where enabled; other merchant-enabled methods may appear). Checkout is temporarily unavailable until Paystack processing completes review.</p>
         <?php endif; ?>
-        <button type="button" class="mkt-card-order" id="mktCartPlace"><?= $paystackMarketplaceEnabled ? 'Place Order & Pay with Paystack' : 'Place Order' ?></button>
+        <button type="button" class="mkt-card-order" id="mktCartPlace" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= $paystackMarketplaceEnabled ? 'Pay with Paystack M-Pesa' : 'Paystack checkout unavailable' ?></button>
         <p class="mkt-cart-signin" id="mktCartSignin" hidden><a href="login.php?next=cart.php">Sign in</a> to place your order.</p>
       </section>
 

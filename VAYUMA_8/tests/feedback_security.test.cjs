@@ -10,7 +10,10 @@ test('representative profile, saved-list and payment failures avoid raw exceptio
  assert.doesNotMatch(read('auth/toggle_saved_item.php'),/'error'\s*=>\s*\$e->getMessage\(\)/);
  assert.doesNotMatch(read('auth/admin_update_verification.php'),/htmlspecialchars\(\$e->getMessage\(\)/);
  for(const f of ['paystack_initialize.php','paystack_verify.php','subscription_stkpush.php','mpesa_stkpush.php','mpesa_stkush.php']) assert.doesNotMatch(read(f),/\$_SESSION\[[^\]]+\]\s*=.*getMessage\(\)/);
- for(const f of ['place_order.php','update_order_status.php']) assert.match(read(f),/instanceof DomainException/);
+ assert.match(read('place_order.php'),/Legacy cash-style produce-order endpoint retired/);
+ assert.match(read('place_order.php'),/no order was created/);
+ assert.doesNotMatch(read('place_order.php'),/INSERT INTO orders/);
+ assert.match(read('update_order_status.php'),/instanceof DomainException/);
 });
 test('staff report distinguishes unavailable from empty while preserving the unlock gate',()=>{
  const source=read('onboarding.php');assert.match(source,/staffCountsAvailable/);assert.match(source,/recordsAvailable && !\$rows/);assert.match(source,/Staff report is temporarily unavailable/);

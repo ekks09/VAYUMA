@@ -55,8 +55,8 @@ function vayuma_onboarding_phone(string $raw): ?string
     return $phone;
 }
 
-/** Validation does not grant consent or create a VAYUMA login. */
-function vayuma_onboarding_validate(array $input, array $counties, bool $farmerIdOptional = false): array
+/** Validation does not grant consent or create a VAYUMA login. National ID is optional for staff intake; account claim still verifies it separately. */
+function vayuma_onboarding_validate(array $input, array $counties, bool $farmerIdOptional = true): array
 {
     $get = static fn(string $key): string => is_string($input[$key] ?? null) ? trim($input[$key]) : '';
     $name = $get('full_name');
@@ -90,9 +90,10 @@ function vayuma_onboarding_validate(array $input, array $counties, bool $farmerI
     }
     if (mb_strlen($location, 'UTF-8') > 255) $location = mb_substr($location, 0, 255, 'UTF-8');
     require_once __DIR__ . '/farmer_identity.php';
+    $farmerIdInput = $get('farmer_id');
     $farmerId = function_exists('vayuma_farmer_id_normalize')
-        ? vayuma_farmer_id_normalize($get('farmer_id'))
-        : preg_replace('/[^0-9]/', '', (string)$get('farmer_id'));
+        ? vayuma_farmer_id_normalize($farmerIdInput)
+        : preg_replace('/[^0-9]/', '', $farmerIdInput);
     require_once __DIR__ . '/role_routes.php';
     if ($name === '' || mb_strlen($name, 'UTF-8') > 100 || mb_strlen($name, 'UTF-8') < 2) return [null, 'Enter a full name of 2 to 100 characters.'];
     if ($phone === null) return [null, 'Enter a valid phone number.'];
@@ -102,7 +103,7 @@ function vayuma_onboarding_validate(array $input, array $counties, bool $farmerI
     if ($get('consent') !== 'yes') return [null, 'Confirm the person agreed to this record.'];
     if (mb_strlen($activity, 'UTF-8') > 255) return [null, 'Crops or livestock must be 255 characters or less.'];
     if ($role === 'farmer' && !$farmerIdOptional && !vayuma_farmer_id_valid($farmerId)) return [null, 'Enter a valid farmer ID number (5 to 20 digits).'];
-    if ($role === 'farmer' && $farmerIdOptional && $farmerId !== '' && !vayuma_farmer_id_valid($farmerId)) return [null, 'Enter a valid farmer ID number (5 to 20 digits).'];
+    if ($role === 'farmer' && $farmerIdOptional && $farmerIdInput !== '' && !vayuma_farmer_id_valid($farmerId)) return [null, 'Enter a valid farmer ID number (5 to 20 digits).'];
     if ($role === 'farmer' && ($location === '' || mb_strlen($location, 'UTF-8') > 255)) return [null, 'Enter the farmer location (up to 255 characters).'];
     if ($role === 'farmer' && $activity === '') return [null, 'Enter primary crops or livestock.'];
     if ($role === 'farmer' && ($size === '' || $unit === '')) return [null, 'Enter farm size and unit.'];

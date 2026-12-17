@@ -23,9 +23,9 @@ function subscription_is_accessible($sub) { return $sub['status']==='active'; }
       if (status === 'active') {
         assert.match(r.stdout, /Subscription active/);
         assert.match(r.stdout, new RegExp(`href="${dashboard}"[^>]*>Continue to Dashboard`));
-        assert.doesNotMatch(r.stdout, /M-Pesa payment is temporarily unavailable/);
+        assert.doesNotMatch(r.stdout, /Paystack mobile-money term payments/);
       } else {
-        assert.match(r.stdout, /M-Pesa payment is temporarily unavailable/);
+        assert.match(r.stdout, /Paystack mobile-money term payments/);
         assert.doesNotMatch(r.stdout, /Subscription active/);
         assert.doesNotMatch(r.stdout, new RegExp(`href="${dashboard}"[^>]*>Continue to Dashboard`));
       }

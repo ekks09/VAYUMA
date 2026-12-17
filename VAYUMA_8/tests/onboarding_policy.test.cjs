@@ -15,9 +15,11 @@ test('onboarding privileges are a separate explicit staff allowlist', () => {
 test('Kenyan phone formats normalize to a shared identity; invalid phones fail', () => {
   assert.deepEqual(run("echo json_encode([vayuma_onboarding_phone('0712 345 678'),vayuma_onboarding_phone('+254-712-345-678'),vayuma_onboarding_phone('254712345678'),vayuma_onboarding_phone('abc')]);"), ['0712345678','0712345678','0712345678',null]);
 });
-test('requires consent and farmer fields; non-farmers do not invent farm data', () => {
-  const data = run(`$base=['full_name'=>'Test Person','phone'=>'0712345678','county'=>'Nairobi','role'=>'farmer','activity'=>'Maize','farmer_id'=>'12345678','farmer_location'=>'Example village','farm_size'=>'2.5','farm_size_unit'=>'acres','preferred_language'=>'sw','consent'=>'yes']; $noConsent=$base; unset($noConsent['consent']); $badSize=$base; $badSize['farm_size']='-2'; $buyer=$base; $buyer['role']='buyer'; $buyer['activity']=''; $buyer['farm_size']=''; $buyer['farm_size_unit']=''; echo json_encode([vayuma_onboarding_validate($base,['Nairobi']),vayuma_onboarding_validate($noConsent,['Nairobi']),vayuma_onboarding_validate($badSize,['Nairobi']),vayuma_onboarding_validate($buyer,['Nairobi'])]);`);
+test('requires consent and farmer details but allows an optional National ID', () => {
+  const data = run(`$base=['full_name'=>'Test Person','phone'=>'0712345678','county'=>'Nairobi','role'=>'farmer','activity'=>'Maize','farmer_id'=>'12345678','farmer_location'=>'Example village','farm_size'=>'2.5','farm_size_unit'=>'acres','preferred_language'=>'sw','consent'=>'yes']; $noConsent=$base; unset($noConsent['consent']); $badSize=$base; $badSize['farm_size']='-2'; $noId=$base; unset($noId['farmer_id']); $badId=$base; $badId['farmer_id']='not-an-id'; $buyer=$base; $buyer['role']='buyer'; $buyer['activity']=''; $buyer['farm_size']=''; $buyer['farm_size_unit']=''; echo json_encode([vayuma_onboarding_validate($base,['Nairobi']),vayuma_onboarding_validate($noConsent,['Nairobi']),vayuma_onboarding_validate($badSize,['Nairobi']),vayuma_onboarding_validate($buyer,['Nairobi']),vayuma_onboarding_validate($noId,['Nairobi']),vayuma_onboarding_validate($badId,['Nairobi'])]);`);
   assert.equal(data[0][1], null); assert.equal(data[0][0].phone, '0712345678');
   assert.match(data[1][1], /agreed/); assert.match(data[2][1], /farm size/);
   assert.equal(data[3][1], null); assert.equal(data[3][0].farm_size, null);
+  assert.equal(data[4][1], null); assert.equal(data[4][0].farmer_id, '');
+  assert.match(data[5][1], /farmer ID/);
 });

@@ -92,7 +92,7 @@ if ($marketReference !== '' && in_array($eventName, ['charge.success', 'charge.f
                 $failStmt->bind_param('s', $marketReference);
                 $failStmt->execute();
                 $failStmt->close();
-                $orderStmt = $conn->prepare("UPDATE mp_orders o INNER JOIN mp_paystack_payments p ON p.order_id=o.id SET o.payment_status='unpaid', o.payment_method='cash' WHERE p.reference=? AND p.status='failed' AND o.payment_status='pending'");
+                $orderStmt = $conn->prepare("UPDATE mp_orders o INNER JOIN mp_paystack_payments p ON p.order_id=o.id SET o.payment_status='unpaid', o.payment_method='paystack' WHERE p.reference=? AND p.status='failed' AND o.payment_status='pending'");
                 $orderStmt->bind_param('s', $marketReference);
                 $orderStmt->execute();
                 $orderStmt->close();

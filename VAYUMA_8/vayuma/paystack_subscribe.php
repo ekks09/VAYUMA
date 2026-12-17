@@ -110,7 +110,7 @@ try {
         'amount' => $price,
         'currency' => strtoupper((string)($membership['currency'] ?? $config['currency'] ?? 'KES')),
         'callback_url' => $callback,
-        'channels' => ['card', 'bank', 'ussd', 'mobile_money'],
+        'channels' => $config['checkout_channels'], // Paystack-hosted mobile money is required; add methods only when enabled for this merchant.
         'metadata' => [
             'purpose' => 'vayuma_subscription_term',
             'subscription_id' => $subscriptionId,

@@ -81,7 +81,7 @@ test('store keeps the real flows: quotes, orders, seller links', () => {
 
 test('endpoints allowlisted for the store', () => {
   const ht = read('api/market/.htaccess');
-  assert.ok(ht.includes('^(feed|suggest)\\.php$'), 'feed + suggest exposed');
+  assert.match(ht, /feed\|suggest\|items\|checkout\|order_create/);
   const feed = read('api/market/feed.php');
   assert.ok(feed.includes('VAYUMA_MS_PAGE_SIZE'), 'paged by the same limit');
   assert.ok(feed.includes('hasMore'), 'hasMore flag for endless scroll');

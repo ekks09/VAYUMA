@@ -46,7 +46,8 @@ test('already-claimed free plans get their counting days raised to 61 in the bil
 });
 test('payment stays disabled and members are not asked to send money', () => {
   assert.match(read('includes/payment_gate.php'), /return false/);
-  assert.match(read('subscription.php'), /M-Pesa payment is temporarily unavailable/);
+  assert.match(read('subscription.php'), /Paystack mobile-money term payments/);
+  assert.match(read('subscription.php'), /M-Pesa where enabled/);
 });
 test('all dashboard templates render the shared banner', () => {
   for (const name of ['farmer','buyer','consumer','transport','cooperative','extension','finance','researcher','stakeholder'])

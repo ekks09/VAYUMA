@@ -77,7 +77,7 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
 <meta name="csrf-token" content="<?= $h($csrf) ?>">
 <title><?= $h($tr('My Orders', 'Maagizo Yangu')) ?> · VAYUMA</title>
 <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
-<link rel="stylesheet" href="assets/css/storefront.css?v=4">
+<link rel="stylesheet" href="assets/css/storefront.css?v=5">
 </head>
 <body class="mkt-page">
 <header class="mkt-topbar">

@@ -4,14 +4,21 @@
  * POST {items:[{listing_id,quantity}], fulfilment:'pickup'|'delivery', address, note}
  * Creates one mp_orders row per cart line through the T36 order engine
  * (vayuma_mo_create): VM-XXXXXX order codes, stock safety, seller notified.
- * Money is DECIMAL KES end to end; nothing is charged here (cash / M-Pesa on
- * delivery per the marketplace spec — no escrow in the MVP).
+ * Money remains DECIMAL KES end to end. Each order is charged through a
+ * separate Paystack mobile-money checkout; cash-on-delivery is not accepted.
  * Envelope: {ok:true,data:{orders:[{order_code,total_amount,listing_id}],
  * failed:[{listing_id,message}]}} or {ok:false,error:{code,message}}.
  */
 declare(strict_types=1);
-require __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../includes/payment_gate.php';
+if (!vayuma_payment_processing_enabled()) {
+    http_response_code(503);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(['ok' => false, 'error' => ['code' => 'payments_unavailable', 'message' => 'Paystack mobile-money checkout is temporarily unavailable.']]);
+    exit;
+}
+require __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../lib/market_api.php';
 require_once __DIR__ . '/../../lib/market_orders.php';
 
@@ -28,15 +35,15 @@ $note = (string)($input['note'] ?? '');
 if (!is_array($items) || count($items) < 1 || count($items) > 20) {
     vayuma_mp_fail('validation', 'Your cart needs between 1 and 20 items.', 422);
 }
-$paymentMethod = (string)($input['payment_method'] ?? 'cash');
-if (!in_array($paymentMethod, ['cash', 'paystack'], true)) {
-    vayuma_mp_fail('validation', 'Choose a supported marketplace payment method.', 422);
+$paymentMethod = (string)($input['payment_method'] ?? '');
+$email = trim((string)($input['email'] ?? ''));
+if ($paymentMethod !== 'paystack') {
+    vayuma_mp_fail('payment_required', 'Marketplace orders must be paid through Paystack mobile money.', 422);
 }
-if ($paymentMethod === 'paystack') {
-    if (!vayuma_payment_processing_enabled()) {
-        vayuma_mp_fail('payments_unavailable', 'Paystack marketplace checkout is not enabled.', 503);
-    }
-    foreach ($items as $item) {
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+    vayuma_mp_fail('validation', 'Enter a valid receipt email for Paystack checkout.', 422);
+}
+foreach ($items as $item) {
         $listingId = (int)($item['listing_id'] ?? 0);
         $readyStmt = $conn->prepare("SELECT pl.id FROM produce_listings pl INNER JOIN mp_seller_profiles sp ON sp.user_id=pl.farmer_id WHERE pl.id=? AND pl.status='available' AND sp.paystack_subaccount_status='verified' AND sp.paystack_subaccount_code IS NOT NULL AND sp.paystack_subaccount_code<>'' LIMIT 1");
         if (!$readyStmt) vayuma_mp_fail('payment_setup', 'Seller payment accounts are not configured.', 503);
@@ -45,7 +52,6 @@ if ($paymentMethod === 'paystack') {
         $ready = $readyStmt->get_result()->fetch_assoc();
         $readyStmt->close();
         if (!$ready) vayuma_mp_fail('seller_not_ready', 'Every seller in this cart must have a verified Paystack settlement account before checkout.', 409);
-    }
 }
 
 $orders = [];
@@ -58,7 +64,7 @@ foreach ($items as $item) {
         continue;
     }
     try {
-        $created = vayuma_mo_create($conn, $listingId, $buyerId, $qty, $fulfilment, $address, $note);
+        $created = vayuma_mo_create($conn, $listingId, $buyerId, $qty, $fulfilment, $address, $note, 'paystack');
         $orders[] = [
             'id' => (int)$created['id'],
             'order_code' => (string)$created['order_code'],

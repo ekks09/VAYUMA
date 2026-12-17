@@ -89,7 +89,8 @@ test('§4.1/§5.3 message seller persists through the inquiry store with CSRF + 
   assert.ok(details.includes('vayuma_vc_send_inquiry($conn, $currentUserId, $sellerId, 0'), 'persists via the shared inquiry function');
   assert.ok(details.includes('id="message-seller"'), 'form anchored for card deep-link');
   assert.ok(details.includes('name="message"'), 'message body field posts');
-  assert.ok(details.includes('action="place_order.php"'), 'existing order flow preserved');
+  assert.doesNotMatch(details, /action="place_order\.php"/, 'legacy unpaid order form removed');
+  assert.ok(details.includes('Paystack Produce Checkout'), 'orders use Paystack checkout only');
 });
 
 test('§4.2 add-to-store: bunch chip, gated availability select, photo card intact', () => {
