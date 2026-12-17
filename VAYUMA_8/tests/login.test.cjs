@@ -38,13 +38,14 @@ $conn = new FakeConn();
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
 
-test('registration requires email verification before account creation', () => {
+test('registration creates accounts directly; email verification for sign-up is paused', () => {
   const process = fs.readFileSync(path.join(root, 'auth/register_process.php'), 'utf8');
   const verify = fs.readFileSync(path.join(root, 'verify_otp.php'), 'utf8');
-  assert.match(process, /vayuma_otp_create\(\$conn, \$email, 'registration'/);
-  assert.match(process, /vayuma_otp_send\(\$otpConfig, \$email, \$otp, 'registration'/);
-  assert.match(process, /header\('Location: \.\.\/verify_otp\.php'\)/);
-  assert.doesNotMatch(process, /INSERT INTO users/);
-  assert.match(verify, /vayuma_otp_verify\(\$conn, \$email, \$code, 'registration'/);
-  assert.match(verify, /INSERT INTO users \(full_name, phone, email, password, role\)/);
+  assert.doesNotMatch(process, /vayuma_otp_(create|send)\(/);
+  assert.doesNotMatch(process, /verify_otp\.php/);
+  assert.match(process, /INSERT INTO users \(full_name, phone, email, password, role\)/);
+  assert.match(process, /vayuma_claim_registration_complete\(\$conn, \$pending\)/);
+  assert.match(process, /header\('Location: \.\.\/login\.php'\)/);
+  assert.doesNotMatch(verify, /vayuma_otp_verify\(\$conn, \$email, \$code, 'registration'/);
+  assert.match(verify, /vayuma_otp_verify\(\$conn, \$email, \$code, 'password_reset'/);
 });

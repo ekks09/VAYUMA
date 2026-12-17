@@ -15,7 +15,7 @@ test('shared journey stepper + install chip exist and speak EN + SW', () => {
   const inc = read('includes/flow_steps.php');
   assert.ok(inc.includes('function vayuma_flow_steps('), 'stepper renderer');
   assert.ok(inc.includes('function vayuma_flow_install_chip('), 'install chip renderer');
-  for (const key of ["'claim'", "'register'", "'verify'", "'dashboard'"]) {
+  for (const key of ["'claim'", "'register'", "'dashboard'"]) {
     assert.ok(inc.includes(key), `step ${key}`);
   }
   assert.ok(inc.includes('data-pwa-install'), 'chip wired to the PWA install flow');
@@ -27,7 +27,6 @@ test('every journey page renders the stepper at its step', () => {
   const steps = [
     ['claim_account.php', "vayuma_flow_steps('claim')"],
     ['register.php', "vayuma_flow_steps('register')"],
-    ['verify_otp.php', "vayuma_flow_steps('verify')"],
     ['complete.php', "vayuma_flow_steps('dashboard')"],
   ];
   for (const [file, call] of steps) {
@@ -35,8 +34,8 @@ test('every journey page renders the stepper at its step', () => {
     assert.ok(src.includes(call), `${file} renders ${call}`);
     assert.ok(src.includes('assets/css/flow.css'), `${file} loads flow.css`);
   }
-  const verify = read('verify_otp.php');
-  assert.ok(verify.includes('$isRegistration ?'), 'stepper hidden on the password-reset path');
+  assert.ok(!read('includes/flow_steps.php').includes("'verify' =>"), 'email verification step removed from the sign-up stepper');
+  assert.ok(!read('verify_otp.php').includes("vayuma_flow_steps('verify')"), 'password-reset page renders no sign-up stepper');
 });
 
 test('install chip follows the welcome-screen contract (web + PWA)', () => {

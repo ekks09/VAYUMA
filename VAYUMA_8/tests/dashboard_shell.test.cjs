@@ -32,7 +32,7 @@ test('category change remains authenticated, CSRF protected and restricted durin
   assert.match(save, /vayuma_csrf_valid\(\)/);
   assert.match(save, /status = 'active' AND expires_at > NOW\(\)/);
   assert.match(save, /Change your stakeholder type after it expires/);
-  assert.match(read('auth/register_process.php'), /vayuma_otp_create\(\$conn, \$email, 'registration'/);
+  assert.match(read('auth/register_process.php'), /INSERT INTO users/);
 });
 
 test('service worker allows the public dashboard stylesheet but not avatar or PHP caching', () => {

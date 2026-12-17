@@ -7,17 +7,17 @@ const root = path.join(__dirname, '..', 'vayuma');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 const process = read('auth/register_process.php');
-assert.ok(process.includes("vayuma_otp_create($conn, $email, 'registration'"), 'registration issues email OTP');
-assert.ok(process.includes("vayuma_otp_send($otpConfig, $email, $otp, 'registration'"), 'registration sends OTP by email');
-assert.ok(process.includes("header('Location: ../verify_otp.php')"), 'registration waits at email verification');
-assert.ok(process.includes("'phone' => $phone"), 'phone is retained as account/profile matching data');
+assert.ok(!process.includes('vayuma_otp_create'), 'registration issues no email OTP while verification is paused');
+assert.ok(process.includes('INSERT INTO users (full_name, phone, email, password, role)'), 'self-service account is created directly');
+assert.ok(process.includes("header('Location: ../login.php')"), 'registration completes to sign-in');
+assert.ok(process.includes('$stmt->bind_param(\'ssss\', $name, $phone, $email, $passwordHash)'), 'phone is retained as account/profile matching data');
 assert.ok(!process.includes('SMS'), 'no SMS verification dependency');
 
+assert.ok(process.includes('vayuma_claim_registration_complete($conn, $pending)'), 'staff claim completed directly');
+assert.ok(!process.includes('vayuma_send_welcome_email'), 'registration does not use the unused welcome helper name');
 const verify = read('verify_otp.php');
-assert.ok(verify.includes("isset($_SESSION['self_register'])"), 'self-service account is staged until OTP');
-assert.ok(verify.includes('INSERT INTO users (full_name, phone, email, password, role)'), 'self-service account created only after OTP');
-assert.ok(verify.includes('vayuma_claim_registration_complete($conn, $pendingRegistration)'), 'staff claim completed after OTP');
-assert.ok(!verify.includes('vayuma_send_welcome_email'), 'verification does not send an unnecessary welcome email');
+assert.ok(!verify.includes("vayuma_otp_verify($conn, $email, $code, 'registration'"), 'verify page no longer handles registration codes');
+assert.ok(verify.includes("'password_reset'"), 'password reset code path retained');
 
 const recovery = read('forgot_password.php');
 assert.ok(recovery.includes("WHERE email_identity=? LIMIT 2"), 'recovery lookup uses email only');

@@ -39,8 +39,8 @@ test('Create Account is standard self-service and has reciprocal login/claim rou
  assert.match(register,/viewport-fit=cover/);
  const process=read('auth/register_process.php');
  assert.match(process,/if \(!\$isClaimRegistration\)/);
- assert.match(process,/vayuma_otp_send\(\$otpConfig, \$email, \$otp, 'registration'/);
- assert.match(read('verify_otp.php'),/onboarding_records WHERE phone_identity=\? LIMIT 1 FOR UPDATE/);
+ assert.doesNotMatch(process,/vayuma_otp_send\(/);
+ assert.match(process,/onboarding_records WHERE phone_identity=\? LIMIT 1 FOR UPDATE/);
  assert.match(process,/We could not continue with those details/);
  assert.match(read('login.php'),/href="register\.php"/); assert.match(read('login.php'),/href="claim_account\.php"/);
  assert.match(read('welcome.php'),/href="register\.php"/); assert.match(read('join.php'),/href="register\.php"/);

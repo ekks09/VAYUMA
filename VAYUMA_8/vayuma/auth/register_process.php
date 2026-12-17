@@ -5,12 +5,12 @@
  * Standard Create Account accepts a user's name, phone, email and password.
  * Claim registration is a separate mode gated by the short-lived verified
  * session created only after phone + National ID verification against the staff onboarding record.
+ * Email verification codes are paused: accounts are created directly after the checks below.
  * Staff profile fields stay server-side; self-service duplicates of reserved
  * staff records are rejected with generic feedback.
  */
 
-// 2026-12-12 (user order): the registration OTP path must work on hosts
-// without the ops/php-production.ini auto-prepend (see forgot_password.php).
+// Works on hosts without the ops/php-production.ini auto-prepend (see forgot_password.php).
 if (is_file(__DIR__ . '/../includes/auth_session_guard.php')) require_once __DIR__ . '/../includes/auth_session_guard.php';
 session_start();
 
@@ -23,7 +23,18 @@ require_once __DIR__ . '/../includes/identity_errors.php';
 // self-service registration path below works without any of these modules.
 if (is_file(__DIR__ . '/../includes/onboarding_config.php')) require_once __DIR__ . '/../includes/onboarding_config.php';
 if (is_file(__DIR__ . '/../includes/claim_registration.php')) require_once __DIR__ . '/../includes/claim_registration.php';
-if (is_file(__DIR__ . '/../includes/otp.php')) require_once __DIR__ . '/../includes/otp.php';
+
+/** Welcome mail is best-effort: never roll back a created account if the provider is unavailable. */
+function vayuma_registration_welcome(string $email, string $name): void
+{
+    try {
+        require_once __DIR__ . '/../includes/welcome_email.php';
+        $welcomeConfig = vayuma_welcome_config();
+        if ($welcomeConfig !== null) vayuma_welcome_send($welcomeConfig, $email, $name);
+    } catch (Throwable $welcomeError) {
+        error_log('VAYUMA welcome email follow-up unavailable.');
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ../register.php');
@@ -47,7 +58,7 @@ $confirm_password = is_string($_POST['confirm_password'] ?? null) ? $_POST['conf
 $terms = is_string($_POST['terms'] ?? null) ? $_POST['terms'] : '';
 $_SESSION['register_email'] = $email;
 if (!$isClaimRegistration) {
-    // Self-service accounts remain uncreated until their email OTP is verified.
+    // Self-service accounts are created directly once the checks below pass.
     $name = is_string($_POST['full_name'] ?? null) ? trim($_POST['full_name']) : '';
     $rawPhone = is_string($_POST['phone'] ?? null) ? $_POST['phone'] : '';
     if ($name === '' || $rawPhone === '' || $email === '' || $password === '' || $confirm_password === '') $fail('Please fill in all required fields.');
@@ -79,26 +90,45 @@ if (!$isClaimRegistration) {
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
     if (!is_string($passwordHash)) $fail('Unable to create your account. Please try again later.');
     unset($password, $confirm_password);
-    $otpConfig = function_exists('vayuma_otp_config') ? vayuma_otp_config() : null;
-    if ($otpConfig === null) $fail('Email verification is temporarily unavailable. Please try again later.');
     try {
-        $otp = vayuma_otp_create($conn, $email, 'registration', $otpConfig);
-        if ($otp === null) $fail('Too many verification codes requested. Please try again later.');
-        $sent = vayuma_otp_send($otpConfig, $email, $otp, 'registration', $name);
-        unset($otp);
-        if (!$sent) {
-            $emailHash = vayuma_otp_email_hash($email, $otpConfig['key']);
-            $stmt = $conn->prepare("UPDATE otp_codes SET used_at=UTC_TIMESTAMP() WHERE email_hash=? AND purpose='registration' AND used_at IS NULL");
-            if ($stmt) { $stmt->bind_param('s', $emailHash); $stmt->execute(); $stmt->close(); }
-            $fail('We could not send the verification email right now. Please try again later.');
+        if (!$conn->begin_transaction()) throw new RuntimeException('Registration storage unavailable');
+        $stmt = $conn->prepare('SELECT id FROM users WHERE phone_identity=? OR email_identity=? LIMIT 1 FOR UPDATE');
+        if (!$stmt) throw new RuntimeException('Registration check unavailable');
+        $stmt->bind_param('ss', $phone, $email);
+        if (!$stmt->execute()) throw new RuntimeException('Registration check unavailable');
+        $duplicate = $stmt->get_result()->fetch_assoc(); $stmt->close();
+        if ($duplicate) {
+            $conn->rollback();
+            $fail('We could not continue with those details. Use Claim Account with the phone number and National ID recorded by staff; otherwise try signing in or resetting your password.');
         }
-        $_SESSION['self_register'] = ['full_name' => $name, 'phone' => $phone, 'email' => $email,
-            'password_hash' => $passwordHash, 'created_at' => time()];
-        $_SESSION['otp_pending_email'] = $email;
-        $_SESSION['otp_purpose'] = 'registration';
-        unset($_SESSION['register_email'], $_SESSION['register_full_name'], $_SESSION['register_phone']);
-        header('Location: ../verify_otp.php'); exit;
-    } catch (Throwable $e) { error_log('VAYUMA registration email verification unavailable.'); $fail('We could not start email verification. Please try again later.'); }
+        $tables = $conn->query("SHOW TABLES LIKE 'onboarding_records'");
+        if ($tables && $tables->num_rows > 0) {
+            $stmt = $conn->prepare('SELECT id FROM onboarding_records WHERE phone_identity=? LIMIT 1 FOR UPDATE');
+            if (!$stmt) throw new RuntimeException('Registration reservation unavailable');
+            $stmt->bind_param('s', $phone);
+            if (!$stmt->execute()) throw new RuntimeException('Registration reservation unavailable');
+            $reserved = $stmt->get_result()->fetch_assoc(); $stmt->close();
+            if ($reserved) {
+                $conn->rollback();
+                $fail('We could not continue with those details. Use Claim Account with the phone number and National ID recorded by staff; otherwise try signing in or resetting your password.');
+            }
+        }
+        $stmt = $conn->prepare("INSERT INTO users (full_name, phone, email, password, role) VALUES (?, ?, ?, ?, '')");
+        if (!$stmt) throw new RuntimeException('Registration storage unavailable');
+        $stmt->bind_param('ssss', $name, $phone, $email, $passwordHash);
+        if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('Registration storage unavailable'); }
+        $stmt->close();
+        if (!$conn->commit()) throw new RuntimeException('Registration storage unavailable');
+    } catch (Throwable $e) {
+        try { $conn->rollback(); } catch (Throwable $ignored) {}
+        error_log('VAYUMA self registration unavailable.');
+        $fail('Unable to create your account. Please try again later.');
+    }
+    unset($_SESSION['register_email'], $_SESSION['register_full_name'], $_SESSION['register_phone']);
+    session_regenerate_id(true);
+    $_SESSION['claim_success'] = true;
+    vayuma_registration_welcome($email, $name);
+    header('Location: ../login.php'); exit;
 }
 
 /* ------------------------------------------------------------------ *
@@ -191,23 +221,17 @@ $pending = [
     'created_at' => time(),
 ];
 
-/* Email verification is the final gate for claim completion. The phone and National ID
- * prove the farmer-profile match; this OTP verifies the sign-in email. */
-$otpConfig = function_exists('vayuma_otp_config') ? vayuma_otp_config() : null;
-if ($otpConfig === null) $fail('Email verification is temporarily unavailable. Please try again later.');
+/* The phone and National ID prove the farmer-profile match; the claim is completed directly. */
 try {
-    $otp = vayuma_otp_create($conn, $email, 'registration', $otpConfig);
-    if ($otp === null) $fail('Too many verification codes requested. Please try again later.');
-    $sent = vayuma_otp_send($otpConfig, $email, $otp, 'registration', (string)$record['full_name']);
-    unset($otp);
-    if (!$sent) {
-        $emailHash = vayuma_otp_email_hash($email, $otpConfig['key']);
-        $stmt = $conn->prepare("UPDATE otp_codes SET used_at=UTC_TIMESTAMP() WHERE email_hash=? AND purpose='registration' AND used_at IS NULL");
-        if ($stmt) { $stmt->bind_param('s', $emailHash); $stmt->execute(); $stmt->close(); }
-        $fail('We could not send the verification email right now. Please try again later.');
-    }
-    $_SESSION['claim_register'] = $pending;
-    $_SESSION['otp_pending_email'] = $email;
-    $_SESSION['otp_purpose'] = 'registration';
-    header('Location: ../verify_otp.php'); exit;
-} catch (Throwable $e) { error_log('VAYUMA claim email verification unavailable.'); $fail('We could not start email verification. Please try again later.'); }
+    vayuma_claim_registration_complete($conn, $pending);
+} catch (DomainException $e) {
+    $fail($e->getMessage());
+} catch (Throwable $e) {
+    error_log('VAYUMA claim registration unavailable.');
+    $fail('Unable to create your account. Please try again later.');
+}
+unset($_SESSION['claim_pending'], $_SESSION['claim_register'], $_SESSION['otp_pending_email'], $_SESSION['otp_purpose']);
+vayuma_registration_welcome($email, (string)$record['full_name']);
+session_regenerate_id(true);
+$_SESSION['claim_success'] = true;
+header('Location: ../login.php'); exit;

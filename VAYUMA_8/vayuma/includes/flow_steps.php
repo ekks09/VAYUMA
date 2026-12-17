@@ -15,13 +15,13 @@ function vayuma_flow_steps(string $current): string
 {
     $sw = function_exists('vayuma_lang_is_sw') ? vayuma_lang_is_sw() : false;
     $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
-    $order = ['claim', 'register', 'verify', 'dashboard'];
+    // Email verification is paused, so sign-up is claim -> create sign-in -> dashboard.
+    $order = ['claim', 'register', 'dashboard'];
     $steps = [
         // key => [href, label EN, label SW, helper EN, helper SW]
         'claim' => ['claim_account.php', '1 · Verify account', '1 · Thibitisha akaunti', 'Phone + National ID', 'Simu + kitambulisho cha taifa'],
         'register' => ['register.php', '2 · Create sign-in', '2 · Tengeneza kuingia', 'Email + password', 'Barua pepe + nenosiri'],
-        'verify' => ['verify_otp.php', '3 · Confirm email', '3 · Thibitisha barua pepe', '6-digit code', 'Nambari ya tarakimu 6'],
-        'dashboard' => [null, '4 · Your dashboard', '4 · Dashibodi yako', 'Ready to farm', 'Tayari kwa ukulima'],
+        'dashboard' => [null, '3 · Your dashboard', '3 · Dashibodi yako', 'Ready to farm', 'Tayari kwa ukulima'],
     ];
     $idx = array_search($current, $order, true);
     if ($idx === false) $idx = 0;

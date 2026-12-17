@@ -5,18 +5,17 @@
  * Staff-onboarded records are claimed by matching the exact normalized phone
  * and National ID entered by the farmer against the staff intake record. No
  * directory search or profile details are exposed before both match. The
- * verified member then registers an email and password on register.php.
+ * verified member then registers an email and password on register.php, and
+ * the account is created directly.
  *
  * Session contract (server-side only, never in a URL):
  *   $_SESSION['claim_pending']    = ['record_id' => int, 'created_at' => ts, 'verified_at' => ts]
  *       Set by claim_account.php after the exact phone + National ID match.
- *       Consumed by register.php / auth/register_process.php / verify_otp.php.
- *   $_SESSION['claim_register']   = ['record_id' => int, 'email' => string,
- *                                    'password_hash' => string, 'created_at' => ts]
- *       Set by auth/register_process.php once the email OTP has been sent.
- *       Consumed by verify_otp.php to create the account after the OTP matches.
- *   $_SESSION['otp_pending_email'] / $_SESSION['otp_purpose'] = 'registration'
- *       Shared with the password-recovery OTP flow (includes/otp.php).
+ *       Consumed by register.php / auth/register_process.php.
+ *   Email verification for sign-up is paused: auth/register_process.php creates
+ *   the claimed account directly via vayuma_claim_registration_complete() after
+ *   the verified claim session above is checked. No registration OTP is issued.
+ *   The password-recovery OTP flow (includes/otp.php, verify_otp.php) is separate.
  */
 
 const VAYUMA_CLAIM_SESSION_TTL = 1800; // 30 minutes after code verification

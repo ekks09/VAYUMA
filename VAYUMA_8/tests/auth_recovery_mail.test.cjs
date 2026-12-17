@@ -28,11 +28,11 @@ test('recovery page confirms only provider acceptance, guides phone-only users a
   assert.ok(css.includes('.recovery-result') && css.includes('.recovery-spinner'), 'result and sending states are styled');
 });
 
-test('verified self-registration and staff claims send a best-effort welcome email', () => {
-  const verify = read('vayuma/verify_otp.php');
-  assert.ok(verify.includes("require_once __DIR__ . '/includes/welcome_email.php'"), 'verification completion loads the welcome sender');
-  assert.ok(verify.includes('vayuma_welcome_send($welcomeConfig, $email, $welcomeName)'), 'welcome reaches self-register and claim completion');
-  assert.ok(verify.includes('never roll back a verified account'), 'email failure does not undo account creation');
+test('self-registration and staff claims send a best-effort welcome email', () => {
+  const verify = read('vayuma/auth/register_process.php');
+  assert.ok(verify.includes("require_once __DIR__ . '/../includes/welcome_email.php'"), 'registration completion loads the welcome sender');
+  assert.ok(verify.includes('vayuma_welcome_send($welcomeConfig, $email, $name)'), 'welcome reaches self-register and claim completion');
+  assert.ok(verify.includes('never roll back a created account'), 'email failure does not undo account creation');
   const welcome = read('vayuma/includes/welcome_email.php');
   assert.ok(welcome.includes("$sender === ''"), 'welcome messages require an explicit Brevo sender');
   assert.ok(welcome.includes('CURLOPT_TIMEOUT => 15'), 'welcome send has a realistic HTTPS timeout');
