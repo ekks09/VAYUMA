@@ -25,6 +25,14 @@ JOIN community_profiles a ON a.id = p.author_id
 WHERE a.handle_lc = 'vayuma_vc'
   AND p.seed_key IS NOT NULL;
 
+SELECT p.id, p.seed_key, p.title, p.status, p.image_url
+FROM community_posts p
+JOIN community_profiles a ON a.id = p.author_id
+WHERE a.handle_lc = 'vayuma_vc'
+  AND p.seed_key IS NOT NULL
+ORDER BY p.id
+LIMIT 200;
+
 -- First run: leave confirmation at 0, review the SELECT output, and stop.
 -- Second run: after confirming/backup, change the setting above to 1.
 START TRANSACTION;
