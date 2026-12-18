@@ -510,6 +510,7 @@ async function checkForNewPosts(force = false) {
     const newCount = Math.max(0, Number(j.data.new_count) || 0);
     if (j.data.pool_version) state.poolVersion = j.data.pool_version;
     if (j.data.session_nonce) state.sessionNonce = j.data.session_nonce;
+    if (j.data.since_seq) state.sinceSeq = j.data.since_seq;
     if (newCount > 0) {
       state.fabNewCount = newCount;
       newPostsPill.textContent = newPostButtonLabel(newCount);
@@ -1012,7 +1013,7 @@ async function showNewPosts() {
     for (let page = 0; page < 1000; page++) {
       const controller = new AbortController();
       state.requestController = controller;
-      const params = Object.assign(feedRequestParams(), { since_id: sinceId, limit: 20 });
+      const params = Object.assign(feedRequestParams(), { since_ts: state.sinceSeq || '', since_seq: state.sinceSeq || '', limit: 20 });
       if (beforeId) params.before_id = beforeId;
       const j = await api('feed.php', params, 'GET', controller.signal);
       if (generation !== state.generation) return;

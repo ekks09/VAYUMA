@@ -366,6 +366,15 @@ $nextCursor = $hasMore && count($pagePosts) > 0
     ? (string)($pagePosts[count($pagePosts) - 1]['post_key'] ?? '')
     : '';
 
+// Latest published_at across all posts (for client-side since_seq tracking)
+$latestPublished = '';
+foreach ($posts as $p) {
+    $pub = (string)($p['created_at'] ?? '');
+    if ($pub !== '' && ($latestPublished === '' || $pub > $latestPublished)) {
+        $latestPublished = $pub;
+    }
+}
+
 vayuma_cm_json(true, [
     'posts' => $out,
     'next_cursor' => $nextCursor,
@@ -375,6 +384,7 @@ vayuma_cm_json(true, [
     'count' => count($out),
     'pool_version' => $poolVersion,
     'session_nonce' => $session,
+    'since_seq' => $latestPublished,
 ]);
 
 /**
