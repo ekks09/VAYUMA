@@ -795,11 +795,17 @@ async function refreshFeedManually() {
     distance = Math.max(0, event.touches[0].clientY - startY);
     if (distance > 12) {
       hint.classList.add('is-pulling');
-      // Prevent the browser's native pull-to-refresh so the PWA uses our
-      // custom refresh instead of reloading the whole page.
-      event.preventDefault();
+      hintText.textContent = distance >= 72 ? t('pull_release') : t('pull_refresh');
+      // Only block native scroll when the pull clearly intends a refresh
+      // (>= 72px from the top). Smaller movements let the page scroll down
+      // naturally — previously every movement > 12px called preventDefault()
+      // which trapped users at the top of the feed after pull-to-refresh.
+      if (distance >= 72) {
+        event.preventDefault();
+      }
+    } else {
+      hintText.textContent = t('pull_refresh');
     }
-    hintText.textContent = distance >= 72 ? t('pull_release') : t('pull_refresh');
   }, { passive: false });
   document.addEventListener('touchend', () => {
     const shouldRefresh = tracking && distance >= 72 && (window.scrollY || 0) <= 2;
