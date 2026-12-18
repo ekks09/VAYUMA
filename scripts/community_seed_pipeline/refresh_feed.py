@@ -171,6 +171,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--media-dir", type=Path, default=MEDIA_DIR)
     parser.add_argument("--limit", type=int, default=2500,
                         help="max posts in active feed window")
+    parser.add_argument("--pool-target", type=int, default=1000,
+                        help="rolling candidate pool target (300-1000+)")
+    parser.add_argument("--pool-output", type=Path,
+                        default=ARTIFACTS / "community_feed_pool.json",
+                        help="pool artifact path (JSON)")
     parser.add_argument("--dry-run", action="store_true",
                         help="Dry run: fetch/curate/mirror but do not swap artifact")
     parser.add_argument("--sources-file", type=Path,
@@ -179,6 +184,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if not 1 <= args.limit <= 10000:
         parser.error("--limit must be between 1 and 10000")
+    if not 1 <= args.pool_target <= 5000:
+        parser.error("--pool-target must be between 1 and 5000")
 
     # --- Step 1: fetch ---
     from fetch_sources import main as fetch_main
@@ -187,8 +194,8 @@ def main(argv: list[str] | None = None) -> int:
     import subprocess
     fetch_cmd = [sys.executable, str(PIPELINE / "fetch_sources.py"),
                  "--sources-file", str(args.sources_file),
-                 "--limit", str(args.limit), "--output",
-                 str(ARTIFACTS / "fetched_sources.jsonl")]
+                 "--limit", str(args.limit), "--pool-target", str(args.pool_target),
+                 "--output", str(ARTIFACTS / "fetched_sources.jsonl")]
     if args.dry_run:
         fetch_cmd.append("--dry-run")
     fetch_result = subprocess.run(fetch_cmd, capture_output=True, text=True)
@@ -199,8 +206,9 @@ def main(argv: list[str] | None = None) -> int:
     curate_cmd = [sys.executable, str(PIPELINE / "curate_and_dedupe.py"),
                   "--input", str(ARTIFACTS / "fetched_sources.jsonl"),
                   "--output", str(args.input),
+                  "--pool-output", str(args.pool_output),
                   "--report", str(ARTIFACTS / "curation_report.json"),
-                  "--target", str(args.limit)]
+                  "--target", str(args.limit), "--pool-target", str(args.pool_target)]
     if args.dry_run:
         curate_cmd.append("--dry-run")
     curate_result = subprocess.run(curate_cmd, capture_output=True, text=True)
@@ -246,11 +254,24 @@ def main(argv: list[str] | None = None) -> int:
         if validate_record(record):
             current.append(record)
 
-    # Atomic swap: write tmp, validate, then replace
+    # Atomic swap: write tmp, validate, then replace current artifact
     args.tmp.parent.mkdir(parents=True, exist_ok=True)
+    pool_meta = {
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "pool_size": len(current),
+        "pool_target": args.pool_target,
+        "cursor_version": sha256_text(
+            f"{len(current)}|{args.pool_target}|{time.strftime('%Y-%m-%d', time.gmtime())}"
+        )[:16],
+        "mirrored_images": mirrored,
+        "fallback_images": fallback,
+        "zero_link_enforced": True,
+    }
     with args.tmp.open("w", encoding="utf-8") as handle:
-        json.dump({"posts": current, "count": len(current), "mirrored_images": mirrored,
-                   "fallback_images": fallback, "updated_at": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())},
+        json.dump({"posts": current, "pool_meta": pool_meta,
+                   "count": len(current), "mirrored_images": mirrored,
+                   "fallback_images": fallback,
+                   "updated_at": pool_meta["generated_at"]},
                   handle, ensure_ascii=False)
 
     # Validate tmp before swap
@@ -264,6 +285,45 @@ def main(argv: list[str] | None = None) -> int:
 
     os.replace(args.tmp, args.output)
     print(f"Atomically swapped {args.output} ({len(current)} posts; mirrored={mirrored}, fallback={fallback})")
+
+    # Write pool artifact (copy from pool_output if it exists, else build from staged)
+    pool_tmp = args.tmp.with_name("community_feed_pool.tmp.json")
+    pool_out = args.pool_output
+    if args.pool_output.exists():
+        # Pool was already written by curate_and_dedupe.py; just ensure it's valid
+        with args.pool_output.open("r", encoding="utf-8") as handle:
+            pool_data = json.load(handle)
+        if "pool_meta" in pool_data and "posts" in pool_data:
+            print(f"Pool artifact already valid at {args.pool_output} ({len(pool_data.get('posts', []))} posts)")
+    else:
+        # Build pool from staged (up to pool_target)
+        pool_posts = []
+        for record in staged[:args.pool_target]:
+            record = strip_record_links(record)
+            image_url = record.get("image_url", "") or ""
+            circle = record.get("circle_slug", "general")
+            if image_url and image_url.startswith("http"):
+                local = mirror_image(image_url, circle)
+                record["image_url"] = local
+            elif not image_url:
+                record["image_url"] = f"/assets/community-media/circles/{circle}.svg"
+            if validate_record(record):
+                pool_posts.append(record)
+        pool_meta_full = {
+            "generated_at": pool_meta["generated_at"],
+            "pool_size": len(pool_posts),
+            "pool_target": args.pool_target,
+            "cursor_version": pool_meta["cursor_version"],
+            "mirrored_images": mirrored,
+            "fallback_images": fallback,
+            "zero_link_enforced": True,
+        }
+        pool_tmp.parent.mkdir(parents=True, exist_ok=True)
+        with pool_tmp.open("w", encoding="utf-8") as handle:
+            json.dump({"pool_meta": pool_meta_full, "posts": pool_posts},
+                      handle, ensure_ascii=False)
+        os.replace(pool_tmp, pool_out)
+        print(f"Atomically swapped {pool_out} ({len(pool_posts)} pool posts)")
 
     # --- Step 4: seed log ---
     try:

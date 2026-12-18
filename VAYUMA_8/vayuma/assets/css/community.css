@@ -308,12 +308,34 @@ body.community-route .cm-card {
   box-shadow: 0 5px 20px rgb(0 0 0 / .08);
 }
 body.community-route .cm-newposts { z-index: var(--z-toast); }
+
+/* ---- X-style scroll-to-top / new-posts FAB ---- */
+.cm-fab{
+  position:fixed;
+  right:max(16px,env(safe-area-inset-right));
+  bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + env(safe-area-inset-bottom) + 20px);
+  z-index:70;width:56px;height:56px;border-radius:50%;
+  background:#10B981;color:#fff;border:0;
+  box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  font:700 11px/1.2 var(--font-sans);
+  transition:transform 220ms var(--ease),opacity 220ms var(--ease);
+}
+.cm-fab[hidden]{display:none}
+.cm-fab:hidden{transform:translateY(20px);opacity:0}
+.cm-fab__arrow{font-size:20px;line-height:1;}
+.cm-fab__count{font-size:10px;margin-top:2px;background:rgba(0,0,0,.25);border-radius:10px;padding:1px 6px;}
+.cm-fab:active{transform:scale(.92)}
+.cm-fab__arrow{display:block;}
+.cm-fab__count{display:block;}
+
 @media (max-width: 380px) {
   body.community-route .cm-header { gap: 2px; padding-inline: 3px; }
   body.community-route .cm-title { font-size: 15px; }
   body.community-route .cm-iconbtn { width: 36px; min-width: 36px; }
   body.community-route .cm-postbtn { min-width: 40px; padding-inline: 8px; }
   body.community-route .cm-card { margin-inline: 6px; padding-inline: 12px; }
+  body.community-route .cm-fab { right: 12px; width: 48px; height: 48px; font-size: 10px; }
 }
 @media (min-width: 900px) {
   body.community-route .cm-card { margin-block: 12px; padding: 18px 20px 10px; }

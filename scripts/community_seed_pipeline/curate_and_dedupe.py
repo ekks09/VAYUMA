@@ -25,6 +25,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[3]  # repo root
 ARTIFACTS = ROOT / "scripts" / "community_seed_pipeline" / "artifacts"
 DEFAULT_INPUT = ARTIFACTS / "fetched_sources.jsonl"
 DEFAULT_OUTPUT = ARTIFACTS / "community_feed_staged.jsonl"
+DEFAULT_POOL_OUTPUT = ARTIFACTS / "community_feed_pool.jsonl"
 DEFAULT_REPORT = ARTIFACTS / "curation_report.json"
 
 # Kenyan counties used for realistic county_tag assignment
@@ -271,6 +273,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT)
     parser.add_argument("--target", type=int, default=1005, help="target post count (>=1000)")
+    parser.add_argument("--pool-target", type=int, default=1000,
+                        help="rolling candidate pool target (300-1000+)")
+    parser.add_argument("--pool-output", type=Path, default=DEFAULT_POOL_OUTPUT,
+                        help="pool artifact path (JSONL with pool_meta header)")
     parser.add_argument("--dry-run", action="store_true", help="Dry run: parse and count but do not write output")
     args = parser.parse_args(argv)
 
@@ -378,7 +384,26 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("w", encoding="utf-8") as handle:
-            for post in accepted:
+            for post in accepted[:args.target]:
+                handle.write(json.dumps(post, ensure_ascii=False) + "\n")
+
+        # Pool artifact: all curated posts up to pool_target, with pool_meta header.
+        pool_posts = accepted[:args.pool_target]
+        pool_meta = {
+            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "pool_size": len(pool_posts),
+            "pool_target": args.pool_target,
+            "cursor_version": sha256_text(
+                f"{len(pool_posts)}|{args.pool_target}|{datetime.now(timezone.utc).strftime('%Y-%m-%d')}"
+            )[:16],
+            "category_counts": category_counts,
+            "rejected_near_duplicates": rejected_duplicate,
+            "input_records": len(raw_records),
+            "zero_link_enforced": True,
+        }
+        with args.pool_output.open("w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"pool_meta": pool_meta}, ensure_ascii=False) + "\n")
+            for post in pool_posts:
                 handle.write(json.dumps(post, ensure_ascii=False) + "\n")
 
     report = {

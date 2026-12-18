@@ -347,6 +347,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--circle", type=str, default=None,
                         help="Filter sources by circle_slug")
     parser.add_argument("--limit", type=int, default=2000, help="source reference target")
+    parser.add_argument("--pool-target", type=int, default=1000,
+                        help="rolling candidate pool target (300-1000+)")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--dry-run", action="store_true",
                         help="Dry run: fetch and count but do not write output file")
@@ -356,6 +358,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if not 1 <= args.limit <= 10000:
         parser.error("--limit must be between 1 and 10000")
+    if not 1 <= args.pool_target <= 5000:
+        parser.error("--pool-target must be between 1 and 5000")
 
     if not args.sources_file.exists():
         print(f"Sources file not found: {args.sources_file}", file=sys.stderr)
@@ -369,20 +373,31 @@ def main(argv: list[str] | None = None) -> int:
     seen: set[str] = set()
     records: list[dict[str, Any]] = []
     failed_sources: list[str] = []
+    source_stats: dict[str, dict[str, Any]] = {}
+
+    # pool_target is the rolling candidate pool target; limit caps per-source fetches.
+    fetch_target = min(args.pool_target, args.limit * len(sources))
 
     for source in sources:
-        remaining = args.limit - len(records)
+        remaining = fetch_target - len(records)
         if remaining <= 0:
             break
+        per_source_limit = min(args.limit, remaining)
         ftype = source.get("type", "rss")
         fetcher = FETCHERS.get(ftype, fetch_generic_feed)
+        stats = {"items": 0, "errors": 0, "status": "ok"}
         try:
-            batch = fetcher(source, seen, remaining)
+            batch = fetcher(source, seen, per_source_limit)
+            stats["items"] = len(batch)
+            records.extend(batch)
         except Exception as exc:  # isolate per-source failures
+            stats["errors"] += 1
+            stats["status"] = "failed"
             print(f"[error] {source['name']} ({ftype}): {exc}", file=sys.stderr)
             failed_sources.append(source["name"])
             continue
-        records.extend(batch)
+        source_stats[source["id"]] = stats
+        print(f"[feed:{source['name']}] {len(batch)}/{per_source_limit}")
 
     if args.offline_fallback and not records:
         fallback = ROOT / "scripts" / "community_seed_pipeline" / "artifacts" / "fetched_sources.jsonl"
@@ -397,16 +412,18 @@ def main(argv: list[str] | None = None) -> int:
                             break
 
     if args.dry_run:
-        print(f"[dry-run] Would write {len(records[:args.limit])} source references to {args.output}")
+        print(f"[dry-run] Would write {len(records[:args.pool_target])} source references to {args.output}")
         if failed_sources:
             print(f"[dry-run] isolated failures: {', '.join(failed_sources)}")
+        for sid, st in source_stats.items():
+            print(f"[dry-run] {sid}: items={st['items']} errors={st['errors']} status={st['status']}")
         return 0
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as handle:
-        for record in records[:args.limit]:
+        for record in records[:args.pool_target]:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-    print(f"Wrote {len(records[:args.limit])} source references to {args.output}")
+    print(f"Wrote {len(records[:args.pool_target])} source references to {args.output}")
     if failed_sources:
         print(f"Isolated failures (healthy sources unaffected): {', '.join(failed_sources)}")
     return 0

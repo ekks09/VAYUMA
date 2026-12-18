@@ -30,7 +30,48 @@ const state = {
   scrollPos: {}, rendered: new Set(), seen: new Set(), seenTimer: null,
   currentPost: null, handleDismissals: (boot.profile && boot.profile.handle_dismissals) || 0,
   dataSaver: !!(boot.profile && boot.profile.data_saver),
+  // Per-session / per-device diversification (§3)
+  deviceId: null,
+  sessionNonce: null,
+  excludeKeys: [],
+  poolVersion: null,
+  sinceSeq: null,
+  // X-style FAB state
+  fabNewCount: 0,
+  fabVisible: false,
+  fabScrollY: 0,
 };
+
+/* -------------------------------------------- device / session identity §3 */
+(function initDeviceSession() {
+  // device_id: persisted in localStorage, rotated on explicit refresh
+  let deviceId = localStorage.getItem('vayuma_cm_device_v1');
+  if (!deviceId || deviceId.length < 16) {
+    deviceId = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem('vayuma_cm_device_v1', deviceId);
+  }
+  state.deviceId = deviceId;
+
+  // session_nonce: per page load, rotated on explicit refresh
+  const sessionNonce = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+  state.sessionNonce = sessionNonce;
+
+  // exposure ring buffer: last 300 seen post_keys with timestamps
+  try {
+    const raw = localStorage.getItem('vayuma_cm_seen_v1');
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        const now = Date.now();
+        const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+        state.excludeKeys = arr
+          .filter((e) => e && e.post_key && e.ts > weekAgo)
+          .map((e) => e.post_key)
+          .slice(0, 300);
+      }
+    }
+  } catch (e) { /* localStorage unavailable — continue without exposure buffer */ }
+})();
 
 /* -------------------------------------------------------- icons into shell */
 $('#cmBack').innerHTML = ic('arrow-left');
@@ -449,25 +490,36 @@ function feedRequestParams() {
     tab: state.tab, sort: 'new', circle: state.circle || '',
     type: state.filterType || '', q: state.query || '',
     limit: 20, nonce: screenNonce,
+    session_nonce: state.sessionNonce,
+    device_id: state.deviceId,
+    since_seq: state.sinceSeq || '',
+    exclude_keys: state.excludeKeys.slice(0, 60).join(','),
   };
 }
 async function checkForNewPosts(force = false) {
-  if (newPostPollBusy || state.loading || document.hidden || !state.headId) return null;
-  if (!force && Date.now() - state.lastNewCheck < 20000) return null;
+  if (newPostPollBusy || state.loading || document.hidden) return null;
+  if (!force && Date.now() - state.lastNewCheck < 60000) return null;
   state.lastNewCheck = Date.now();
   newPostPollBusy = true;
-  const params = Object.assign(feedRequestParams(), { since_id: state.headId });
+  const params = Object.assign(feedRequestParams(), {
+    mode: 'latest', since_ts: state.sinceSeq || '', since_seq: state.sinceSeq || '',
+  });
   try {
     const j = await api('feed.php', params, 'GET');
     if (!j || !j.ok || !j.data) return false;
-    state.newerCount = Math.max(0, Number(j.data.new_count) || 0);
-    if (state.newerCount > 0) {
-      newPostsPill.textContent = newPostButtonLabel(state.newerCount);
+    const newCount = Math.max(0, Number(j.data.new_count) || 0);
+    if (j.data.pool_version) state.poolVersion = j.data.pool_version;
+    if (j.data.session_nonce) state.sessionNonce = j.data.session_nonce;
+    if (newCount > 0) {
+      state.fabNewCount = newCount;
+      newPostsPill.textContent = newPostButtonLabel(newCount);
       newPostsPill.hidden = false;
+      const countEl = fab.querySelector('.cm-fab__count');
+      if (countEl) countEl.textContent = newCount > 20 ? '20+' : String(newCount);
     } else {
       newPostsPill.hidden = true;
     }
-    return state.newerCount;
+    return newCount;
   } finally {
     newPostPollBusy = false;
   }
@@ -584,6 +636,10 @@ async function renderFeed(append = false) {
     circle: state.circle || '',
     type: state.filterType || '', q: state.query || '',
     nonce: screenNonce,
+    session_nonce: state.sessionNonce,
+    device_id: state.deviceId,
+    since_seq: state.sinceSeq || '',
+    exclude_keys: state.excludeKeys.slice(0, 60).join(','),
   };
   let j;
   const useBootPage = !append && state.tab === 'foryou' && state.sort === 'new'
@@ -620,6 +676,12 @@ async function renderFeed(append = false) {
     return;
   }
   state.autoRetries = 0;
+  // Capture server-issued diversification metadata
+  if (j.data) {
+    state.poolVersion = j.data.pool_version || null;
+    if (j.data.session_nonce) state.sessionNonce = j.data.session_nonce;
+    if (j.data.has_more !== undefined) state.ended = !j.data.has_more;
+  }
   const posts = (j.data && Array.isArray(j.data.posts)) ? j.data.posts : [];
   if (!posts.length && !append) {
     const invite = el('div', 'cm-empty-invite');
@@ -641,6 +703,7 @@ async function renderFeed(append = false) {
   }
   let painted = 0;
   const fragment = document.createDocumentFragment();
+  const now = Date.now();
   for (const post of posts) {
     if (!post || post.id == null) continue;
     const key = String(post.id);
@@ -648,6 +711,16 @@ async function renderFeed(append = false) {
     const node = safeCard(post);
     if (!node) continue;
     state.rendered.add(key);
+    // Track in exposure ring buffer (anti-repeat across sessions)
+    state.excludeKeys.push(key);
+    if (state.excludeKeys.length > 300) state.excludeKeys = state.excludeKeys.slice(-300);
+    try {
+      const raw = localStorage.getItem('vayuma_cm_seen_v1') || '[]';
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) throw new Error('not array');
+      arr.push({ post_key: key, ts: now });
+      localStorage.setItem('vayuma_cm_seen_v1', JSON.stringify(arr.slice(-300)));
+    } catch (e) { /* localStorage unavailable */ }
     fragment.appendChild(node);
     painted++;
     observeCard(post.id, node);
@@ -755,6 +828,65 @@ document.body.appendChild(newPostsPill);
     + '.cm-newposts[hidden]{display:none}';
   document.head.appendChild(st);
 })();
+
+/* ------------------------------------------------------- X-style scroll FAB §5 */
+const fab = el('button', 'cm-fab');
+fab.hidden = true;
+fab.setAttribute('aria-label', t('refresh'));
+fab.innerHTML = '<span class="cm-fab__arrow">↑</span><span class="cm-fab__count" aria-hidden="true"></span>';
+document.body.appendChild(fab);
+(function fabStyles() {
+  const st = document.createElement('style');
+  st.textContent = '.cm-fab{position:fixed;right:max(16px,env(safe-area-inset-right));'
+    + 'bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + env(safe-area-inset-bottom) + 20px);'
+    + 'z-index:70;width:56px;height:56px;border-radius:50%;background:#10B981;color:#fff;'
+    + 'border:0;box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer;'
+    + 'display:flex;align-items:center;justify-content:center;flex-direction:column;'
+    + 'font:700 11px/1.2 var(--font-sans,sans-serif);transition:transform 220ms var(--ease),opacity 220ms var(--ease);}'
+    + '.cm-fab[hidden]{display:none}'
+    + '.cm-fab:hidden{transform:translateY(20px);opacity:0}'
+    + '.cm-fab__arrow{font-size:20px;line-height:1;}'
+    + '.cm-fab__count{font-size:10px;margin-top:2px;background:rgba(0,0,0,.25);border-radius:10px;padding:1px 6px;}'
+    + '.cm-fab:active{transform:scale(.92)}';
+  document.head.appendChild(st);
+})();
+function updateFabVisibility() {
+  const y = window.scrollY || 0;
+  const vp = window.innerHeight;
+  const show = y > 420 || y > vp * 1.2;
+  if (show && !state.fabVisible) {
+    state.fabVisible = true;
+    fab.hidden = false;
+    requestAnimationFrame(() => { fab.style.transform = 'translateY(0)'; fab.style.opacity = '1'; });
+  } else if (!show && state.fabVisible) {
+    state.fabVisible = false;
+    fab.style.transform = 'translateY(20px)';
+    fab.style.opacity = '0';
+    setTimeout(() => { if (!state.fabVisible) fab.hidden = true; }, 220);
+  }
+  state.fabScrollY = y;
+  // Update FAB badge when new posts waiting
+  if (state.fabNewCount > 0) {
+    const countEl = fab.querySelector('.cm-fab__count');
+    if (countEl) countEl.textContent = state.fabNewCount > 20 ? '20+' : String(state.fabNewCount);
+  }
+}
+window.addEventListener('scroll', updateFabVisibility, { passive: true });
+window.addEventListener('resize', updateFabVisibility);
+fab.onclick = async () => {
+  if (state.fabNewCount > 0) {
+    // New posts waiting: jump to top and refresh
+    await smoothFeedToTop();
+    state.fabNewCount = 0;
+    const countEl = fab.querySelector('.cm-fab__count');
+    if (countEl) countEl.textContent = '';
+    await refreshFeedManually();
+  } else {
+    // Caught up: smooth scroll to top + soft freshness check
+    await smoothFeedToTop();
+    await checkForNewPosts(true);
+  }
+};
 function smoothFeedToTop() {
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -771,6 +903,11 @@ let manualRefreshBusy = false;
 async function refreshFeedManually() {
   if (manualRefreshBusy) return;
   manualRefreshBusy = true;
+  // Rotate session nonce on manual refresh for fresh diversification
+  state.sessionNonce = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+  state.fabNewCount = 0;
+  const countEl = fab.querySelector('.cm-fab__count');
+  if (countEl) countEl.textContent = '';
   const button = $('#cmRefreshBtn');
   const status = $('#cmFeedStatus');
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.classList.add('is-syncing'); }
@@ -913,6 +1050,9 @@ async function showNewPosts() {
     state.newerCount = 0;
     state.lastNewCheck = Date.now();
     newPostsPill.hidden = true;
+    state.fabNewCount = 0;
+    const fabCountEl = fab.querySelector('.cm-fab__count');
+    if (fabCountEl) fabCountEl.textContent = '';
     if (anchor.scrollY > 2) restoreFeedAnchor(anchor);
     if (inserted) toast(t('feed_updated'));
     else toast(t('no_new_posts'));
