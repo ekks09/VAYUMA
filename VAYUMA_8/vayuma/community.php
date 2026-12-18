@@ -23,7 +23,7 @@ if (empty($_SESSION['user_id'])) {
     exit;
 }
 
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
@@ -96,13 +96,6 @@ $boot = [
     'feed' => $firstPage,
     'view' => (string)($_GET['view'] ?? 'feed'),
 ];
-$boot = vayuma_cm_sanitize_response_data($boot);
-if (vayuma_cm_contains_prohibited_reference($boot)) {
-    error_log('VAYUMA community boot response zero-link violation detected');
-    http_response_code(500);
-    header('Content-Type: text/plain; charset=utf-8');
-    exit('Community response failed safety check.');
-}
 ?>
 <!DOCTYPE html>
 <html lang="<?= $h($boot['lang']) ?>">
@@ -115,9 +108,9 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
-<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=15">
-<link rel="stylesheet" href="assets/css/community.css?v=community-16">
+<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
+<link rel="stylesheet" href="assets/css/community.css?v=community-15">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
@@ -137,8 +130,8 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
 
 <section class="cm-toolbar" id="cmToolbar" aria-label="Feed controls">
   <button class="cm-sortbtn" id="cmMeBtn" aria-label="Me"><?= $h($boot['lang'] === 'sw' ? 'Mimi' : 'Me') ?></button>
-  <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">New</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg?v=2#i-chevron-down"></use></svg></button>
-  <button class="cm-sortbtn cm-refreshbtn" id="cmRefreshBtn" type="button" aria-label="Refresh feed" title="Refresh feed"><svg width="16" height="16" aria-hidden="true"><use href="assets/icons.svg?v=2#i-refresh-cw"></use></svg></button>
+  <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">New</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg></button>
+  <button class="cm-sortbtn cm-refreshbtn" id="cmRefreshBtn" type="button" aria-label="Refresh feed" title="Refresh feed"><svg width="16" height="16" aria-hidden="true"><use href="assets/icons.svg#i-refresh-cw"></use></svg></button>
   <button class="cm-sortbtn cm-filter-toggle" id="cmFilterToggle" type="button" aria-label="Search and filters" aria-expanded="false" aria-controls="cmFeedControls"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M6 10h8m-5 5h2"/></svg></button>
 </section>
 </div><!-- /.cm-topstack (header + tabs + toolbar) -->
@@ -275,8 +268,8 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
 
 <div class="cm-view" id="cmView"></div>
 
-<script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<script type="module" src="assets/js/community.js?v=community-16"></script>
+<script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
+<script type="module" src="assets/js/community.js?v=community-15"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

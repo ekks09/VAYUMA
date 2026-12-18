@@ -3,7 +3,6 @@
  * VAYUMA — Farmer Dashboard ("Emerald Obsidian" AgriTech Bento Workspace).
  */
 session_start();
-header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 $simpleShellOnly = true;
@@ -120,29 +119,9 @@ if (!function_exists('vayuma_fd_format_day')) {
     }
 }
 $farmId = (int)($_GET['farm_id'] ?? 0);
-if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = (int)($_SESSION['active_farm_id'] ?? $_SESSION['fw_farm_id'] ?? 0);
-if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) {
-    try {
-        $activeStmt = $conn->prepare('SELECT active_farm_id FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
-        if ($activeStmt) {
-            $activeStmt->bind_param('i', $userId); $activeStmt->execute();
-            $farmId = (int)(($activeStmt->get_result()->fetch_assoc() ?: [])['active_farm_id'] ?? 0);
-            $activeStmt->close();
-        }
-    } catch (Throwable $activeFarmError) { $farmId = 0; }
-}
-if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) {
-    try {
-        $primaryStmt = $conn->prepare('SELECT primary_farm_id FROM farmer_intelligence_profiles WHERE user_id=? LIMIT 1');
-        if ($primaryStmt) {
-            $primaryStmt->bind_param('i', $userId); $primaryStmt->execute();
-            $farmId = (int)(($primaryStmt->get_result()->fetch_assoc() ?: [])['primary_farm_id'] ?? 0);
-            $primaryStmt->close();
-        }
-    } catch (Throwable $primaryFarmError) { $farmId = 0; }
-}
+if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = (int)($_SESSION['fw_farm_id'] ?? 0);
 if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = $ownedIds[0] ?? 0;
-if ($farmId > 0) { $_SESSION['active_farm_id'] = $farmId; $_SESSION['fw_farm_id'] = $farmId; }
+if ($farmId > 0) $_SESSION['fw_farm_id'] = $farmId;
 $selectedFarm = null;
 foreach ($farms as $f) if ((int)$f['id'] === $farmId) $selectedFarm = $f;
 
@@ -767,7 +746,7 @@ $fdZoneExpenseCount = $fdZoneCashAvailable ? (int)($fdZoneCash['expense_count'] 
 $fdZoneSaleCount = $fdZoneCashAvailable ? (int)($fdZoneCash['sale_count'] ?? 0) : null;
 $fdZoneLedgerHref = 'expenses.php?farm=' . (int)$farmId;
 $fdZoneMoneyIcon = static function (string $name): string {
-    return '<svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"/></svg>';
+    return '<svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"/></svg>';
 };
 $fdZoneCashCategories = [
     'seed' => 'fd_cash_category_seed',
@@ -965,12 +944,6 @@ unset($_SESSION['livestock_flash']);
           <div>
             <strong><?= ($fdSaveFlash[0] ?? '') === 'error' ? 'We could not save that' : 'Saved' ?></strong>
             <p><?= $h((string)($fdSaveFlash[1] ?? '')) ?></p>
-            <?php $fdLocationSaved = $_SESSION['farm_location_saved'] ?? null; unset($_SESSION['farm_location_saved']); if (is_array($fdLocationSaved) && (int)($fdLocationSaved['farm_id'] ?? 0) === $farmId): ?>
-              <p class="fd-location-saved" data-farm-id="<?= (int)$fdLocationSaved['farm_id'] ?>" data-latitude="<?= $h((string)($fdLocationSaved['latitude'] ?? '')) ?>" data-longitude="<?= $h((string)($fdLocationSaved['longitude'] ?? '')) ?>" data-updated-at="<?= $h((string)($fdLocationSaved['updated_at'] ?? '')) ?>">
-                <?= $h((string)($fdLocationSaved['farm_name'] ?? 'Farm')) ?> · <?= $h((string)($fdLocationSaved['latitude'] ?? 'Area location')) ?><?= isset($fdLocationSaved['longitude']) && $fdLocationSaved['longitude'] !== null ? ', ' . $h((string)$fdLocationSaved['longitude']) : '' ?> · <?= $h((string)($fdLocationSaved['updated_at'] ?? '')) ?>
-                <a href="weather.php?farm_id=<?= (int)$fdLocationSaved['farm_id'] ?>">Open this farm’s weather</a>
-              </p>
-            <?php endif; ?>
           </div>
           <?php if (!empty($fdSetup['open']) && !empty($fdSetup['primary']['href'])): ?>
             <a class="va-btn va-btn--primary va-btn--sm" href="<?= $h($fdSetup['primary']['href']) ?>">Continue setup</a>

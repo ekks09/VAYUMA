@@ -25,7 +25,14 @@ $idText = (string)($_POST['record_id'] ?? '');
 if (!ctype_digit($idText) || (int)$idText < 1) { header('Location: ../onboarding.php#records'); exit; }
 $recordId = (int)$idText;
 $back = 'Location: record_edit.php?id=' . $recordId;
-$counties = vayuma_onboarding_counties();
+$counties = [];
+try {
+    if (vayuma_schema_has_table($conn, 'administrative_units')) {
+        $countyResult = $conn->query("SELECT name FROM administrative_units WHERE unit_type='county' ORDER BY name");
+        if ($countyResult) while ($row = $countyResult->fetch_assoc()) $counties[] = (string)$row['name'];
+    }
+} catch (Throwable $e) { $counties = []; }
+if (!$counties) $counties = vayuma_kenya_counties_static();
 
 try {
     if ($action === 'reset_claim' || $action === 'update_farmer_id') {
@@ -64,10 +71,6 @@ try {
 
     [$data, $validationError] = vayuma_onboarding_validate($_POST, $counties, true);
     if ($validationError !== null) throw new DomainException($validationError);
-    if (is_array($data['location'] ?? null)) {
-        $locationError = vayuma_onboarding_validate_unit_ids($conn, $data['location'], $data['county']);
-        if ($locationError !== null) throw new DomainException($locationError);
-    }
     // Phone identity must stay unique across accounts and other records.
     vayuma_onboarding_lock_phone($conn, $data['phone']);
     require_once __DIR__ . '/../includes/login_identity.php';

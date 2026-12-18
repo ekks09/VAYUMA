@@ -59,7 +59,7 @@ $rdKpi = [
 </style>
 <link rel="stylesheet" href="assets/css/dashboard-layout.css?v=dashboard-ui-6">
 
-<link rel="stylesheet" href="frontend/css/mobile-app.css?v=5"></head>
+<link rel="stylesheet" href="frontend/css/mobile-app.css?v=4"></head>
 
 <body class="m-has-nav">
 <div class="va-dash-layout">
@@ -76,56 +76,56 @@ $rdKpi = [
     <div class="nav-title">MAIN</div>
 
     <a class="va-dash-sidebar--nav-item va-dash-sidebar--nav-item--active" href="researcher_dashboard.php" aria-current="page">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-dashboard"/></svg> <span>Dashboard</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg> <span>Dashboard</span>
     </a>
 
     <div class="nav-title">RESEARCH</div>
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Research projects are not available yet">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> <span>Research Projects</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> <span>Research Projects</span>
         <small>Planned</small>
     </span>
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Research analytics are not available yet">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> <span>Data & Analytics</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> <span>Data & Analytics</span>
         <small>Planned</small>
     </span>
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Crop research tools are not available yet">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> <span>Crop Studies</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> <span>Crop Studies</span>
         <small>Planned</small>
     </span>
 
     <a class="va-dash-sidebar--nav-item" href="climate.php">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-weather"/></svg> <span>Climate Guidance</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-weather"/></svg> <span>Climate Guidance</span>
     </a>
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Field trial tools are not available yet">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-soil"/></svg> <span>Field Trials</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-soil"/></svg> <span>Field Trials</span>
         <small>Planned</small>
     </span>
 
     <div class="nav-title">COLLABORATION</div>
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Researcher collaboration tools are not available yet">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> <span>Farmers</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> <span>Farmers</span>
         <small>Planned</small>
     </span>
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Researcher collaboration tools are not available yet">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> <span>Collaborations</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> <span>Collaborations</span>
         <small>Planned</small>
     </span>
 
     <span class="va-dash-sidebar--nav-item" aria-disabled="true" title="Research reports are not available yet">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> <span>Reports</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> <span>Reports</span>
         <small>Planned</small>
     </span>
 
     <div class="nav-title">ACCOUNT</div>
 
     <a class="va-dash-sidebar--nav-item" href="researcher_profile.php?from=researcher_dashboard.php">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-profile"/></svg> <span>My Profile</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-profile"/></svg> <span>My Profile</span>
     </a>
 
 
@@ -133,9 +133,9 @@ $rdKpi = [
     <?php vayuma_language_selector(); ?>
 
     <div class="va-sidebar--bottom" aria-label="Account utilities">
-      <a class="va-dash-sidebar--nav-item" href="subscription.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261218#va-icon-subscription"/></svg> <span>Subscription</span></a>
+      <a class="va-dash-sidebar--nav-item" href="subscription.php"><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-subscription"/></svg> <span>Subscription</span></a>
       <a class="va-dash-sidebar--nav-item" href="auth/logout.php">
-        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-logout"/></svg> <span>Logout</span>
+        <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-logout"/></svg> <span>Logout</span>
     </a>
     </div>
 </aside>
@@ -150,7 +150,7 @@ $rdKpi = [
     <button type="button" class="va-mobile-menu-btn" aria-controls="vaDashSidebar" aria-expanded="false" aria-label="Open navigation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
 
         <div class="va-dash-search">
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> &nbsp; Search VAYUMA · Planned
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> &nbsp; Search VAYUMA · Planned
         </div>
 
         <?php require __DIR__ . '/includes/header_user_menu.php'; ?>

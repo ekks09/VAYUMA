@@ -87,17 +87,13 @@ try {
     $upDelta = ($vote === 1 ? 1 : 0) - ($old === 1 ? 1 : 0);
     $downDelta = ($vote === -1 ? 1 : 0) - ($old === -1 ? 1 : 0);
     $netDelta = $vote - $old;
-    $metrics = $conn->prepare('INSERT INTO community_post_metrics (post_key, upvotes, downvotes, score, comment_count, updated_at)
-        VALUES (?, ?, ?, ?, 0, UTC_TIMESTAMP())
+    $conn->query("INSERT INTO community_post_metrics (post_key, upvotes, downvotes, score, comment_count, updated_at)
+        VALUES ('" . $conn->real_escape_string($postKey) "', 0, 0, 0, 0, UTC_TIMESTAMP())
         ON DUPLICATE KEY UPDATE
-        upvotes = upvotes + VALUES(upvotes),
-        downvotes = downvotes + VALUES(downvotes),
-        score = score + VALUES(score),
-        updated_at = UTC_TIMESTAMP()');
-    if (!$metrics) throw new RuntimeException('Vote metrics unavailable');
-    $metrics->bind_param('siii', $postKey, $upDelta, $downDelta, $netDelta);
-    if (!$metrics->execute()) { $metrics->close(); throw new RuntimeException('Vote metrics update failed'); }
-    $metrics->close();
+        upvotes = upvotes + $upDelta,
+        downvotes = downvotes + $downDelta,
+        score = score + $netDelta,
+        updated_at = UTC_TIMESTAMP()");
     $conn->commit();
 } catch (Throwable $e) {
     $conn->rollback();

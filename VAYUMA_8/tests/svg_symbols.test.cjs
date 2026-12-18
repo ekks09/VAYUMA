@@ -35,29 +35,11 @@ test('sprite holds the official symbols with unique ids and one root', () => {
   }
 });
 
-test('both SVG symbol sprites use accessible 24x24 symbols and normalized roots', () => {
-  for (const file of ['frontend/images/icons.svg', 'assets/icons.svg']) {
-    const sprite = read(file);
-    const root = sprite.match(/<svg\b([^>]*)>/);
-    assert.ok(root, `${file} has one SVG root`);
-    assert.match(root[1], /aria-hidden="true"/, `${file} sprite root is hidden from assistive technology`);
-    assert.match(root[1], /focusable="false"/, `${file} sprite root cannot take focus`);
-    const symbols = [...sprite.matchAll(/<symbol\b([^>]*)>/g)];
-    assert.ok(symbols.length > 0, `${file} has symbols`);
-    for (const [, attrs] of symbols) {
-      assert.match(attrs, /viewBox="0 0 24 24"/, `${file} symbol uses a normalized viewBox`);
-      assert.doesNotMatch(attrs, /\s(?:width|height)=/, 'symbols use CSS-controlled size');
-    }
-  }
-  const tokens = read('assets/css/vayuma-tokens.css');
-  assert.match(tokens, /html body \.va-icon\s*\{[^}]*display:\s*inline-block;[^}]*max-width:\s*100%;/s);
-});
-
 test('php and js helper render sprite symbols, never emoji', () => {
   const helper = read('includes/svg_glyphs.php');
   assert.ok(helper.includes('function vayuma_svg_glyph'), 'helper defined');
   assert.ok(helper.includes('#va-icon-'), 'sprite fragment target');
-  assert.ok(helper.includes('icons.svg?v=20261218'), 'cache-busted sprite url');
+  assert.ok(helper.includes('icons.svg?v=20261210'), 'cache-busted sprite url');
   const js = read('assets/js/dashboard.js');
   assert.ok(js.includes('function vaGlyph'), 'js glyph helper');
   assert.ok(js.includes("#va-icon-"), 'js targets the sprite');

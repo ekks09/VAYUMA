@@ -11,8 +11,7 @@
  *       → 'Mostly cloudy (trace risk)' — NOT "Light drizzle"
  *   - 0.25 <= precip_mm < 1.0                                      → 'Light drizzle (modeled)'
  *   - precip_mm >= 1.0                                             → 'Rain expected'
- *   - a recent farmer report of rain                              → 'Raining now'
- *   - missing model precipitation remains unknown (never cast to 0)
+ *   - ground verified && precip_mm >= 0.25                         → 'Raining now'
  *   - WMO 0 → 'Clear'; 1,2 → 'Partly cloudy'; 3 → 'Overcast'; fallback → 'Dry / cloudy'
  *
  * Agronomic advisories stay independent:
@@ -23,7 +22,7 @@
 declare(strict_types=1);
 
 // WMO codes that indicate drizzle/light-rain but are often trace-only in model output.
-const VAYUMA_WX_DRIZZLE_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
+const VAYUMA_WX_DRIZZLE_CODES = [51, 53, 55, 56, 57, 61];
 
 const VAYUMA_WX_TRACE_MM = 0.25;
 const VAYUMA_WX_LIGHT_DRIZZLE_MM = 1.0;
@@ -40,24 +39,18 @@ const VAYUMA_WX_SOIL_MULCH_TEMP = 30.0;  // °C
  *   badge_tone: 'dry'|'caution'|'wet',
  *   is_raining_now: bool,
  *   reason: string,
- *   ground_verified: bool,
  *   advisory: array{drift_risk: bool, soil_mulch_warning: bool}
  * }
  */
 function vayuma_classify_weather(
     int $code,
-    ?float $precipMm,
+    float $precipMm,
     int $precipProb,
     ?float $windSpeedKmh = null,
     ?float $windGustsKmh = null,
     ?float $soilTempC = null,
-    bool $groundVerified = false,
-    ?bool $groundRainObserved = null
+    bool $groundVerified = false
 ): array {
-    if ($precipMm !== null && (!is_finite($precipMm) || $precipMm < 0.0)) {
-        $precipMm = null;
-    }
-    $precipProb = max(0, min(100, $precipProb));
     $driftRisk = false;
     $soilMulchWarning = false;
 
@@ -76,51 +69,34 @@ function vayuma_classify_weather(
     $badgeTone = 'dry';
     $label = 'Dry / cloudy';
 
-    // A fresh farmer observation is current ground truth, independent of a model amount.
-    if ($groundVerified && $groundRainObserved === true) {
-        $label = 'Raining now';
-        $badgeTone = 'wet';
-        $isRainingNow = true;
-        $reason = 'Rain reported by a farmer at this farm';
-    }
-    // Backward-compatible verified-measurement callers may supply an amount without a boolean report.
-    elseif ($groundVerified && $groundRainObserved === null && $precipMm !== null && $precipMm >= VAYUMA_WX_TRACE_MM) {
+    // Ground-verified rain always wins — farmer confirmed it on the ground.
+    if ($groundVerified && $precipMm >= VAYUMA_WX_TRACE_MM) {
         $label = 'Raining now';
         $badgeTone = 'wet';
         $isRainingNow = true;
         $reason = 'Ground-verified rain at ' . number_format($precipMm, 2) . ' mm';
     }
-    // A confirmed dry observation takes precedence over model-only current rain codes.
-    elseif ($groundVerified && $groundRainObserved === false) {
-        $label = 'No rain observed';
-        $badgeTone = 'dry';
-        $reason = 'Recent farmer observation: no rain at this farm';
-    }
-    // Trace deadband applies only when the provider actually supplied an amount.
-    elseif ($precipMm !== null && $precipMm < VAYUMA_WX_TRACE_MM
+    // Trace deadband: sub-threshold model drizzle on drizzle/light-rain codes
+    // with low probability → NOT "Light drizzle".
+    elseif ($precipMm < VAYUMA_WX_TRACE_MM
         && $precipProb < VAYUMA_WX_PROB_THRESHOLD
         && in_array($code, VAYUMA_WX_DRIZZLE_CODES, true)
     ) {
         $label = 'Mostly cloudy (trace risk)';
         $badgeTone = 'dry';
+        $isRainingNow = false;
         $reason = 'Trace model precip ' . number_format($precipMm, 2)
             . ' mm, prob ' . $precipProb . '% — below deadband';
     }
-    // Missing precipitation is unknown; use the weather code/probability as forecast context only.
-    elseif ($precipMm === null && (in_array($code, VAYUMA_WX_DRIZZLE_CODES, true) || $precipProb >= VAYUMA_WX_PROB_THRESHOLD)) {
-        $label = $precipProb >= VAYUMA_WX_PROB_THRESHOLD ? 'Rain likely (modeled)' : 'Precipitation possible (modeled)';
-        $badgeTone = $precipProb >= VAYUMA_WX_PROB_THRESHOLD ? 'wet' : 'caution';
-        $reason = 'Precipitation amount unavailable; forecast probability ' . $precipProb . '%';
-    }
     // Modeled light drizzle (above trace, below 1 mm).
-    elseif ($precipMm !== null && $precipMm >= VAYUMA_WX_TRACE_MM && $precipMm < VAYUMA_WX_LIGHT_DRIZZLE_MM) {
+    elseif ($precipMm >= VAYUMA_WX_TRACE_MM && $precipMm < VAYUMA_WX_LIGHT_DRIZZLE_MM) {
         $label = 'Light drizzle (modeled)';
         $badgeTone = 'caution';
         $isRainingNow = false;
         $reason = 'Modeled precip ' . number_format($precipMm, 2) . ' mm';
     }
     // Rain expected (>= 1 mm).
-    elseif ($precipMm !== null && $precipMm >= VAYUMA_WX_LIGHT_DRIZZLE_MM) {
+    elseif ($precipMm >= VAYUMA_WX_LIGHT_DRIZZLE_MM) {
         $label = 'Rain expected';
         $badgeTone = 'wet';
         $isRainingNow = false;
@@ -164,8 +140,6 @@ function vayuma_classify_weather(
         'badge_tone' => $badgeTone,
         'is_raining_now' => $isRainingNow,
         'reason' => $reason,
-        'ground_verified' => $groundVerified,
-        'ground_rain_observed' => $groundRainObserved,
         'advisory' => [
             'drift_risk' => $driftRisk,
             'soil_mulch_warning' => $soilMulchWarning,
@@ -179,18 +153,15 @@ function vayuma_classify_weather(
 function vayuma_classify_weather_sw(string $label): string
 {
     $map = [
-        'Raining now' => 'Mvua inanyesha sasa',
-        'No rain observed' => 'Hakuna mvua iliyoonekana',
-        'Rain expected' => 'Mvua inatarajiwa',
-        'Rain likely (modeled)' => 'Mvua ina uwezekano mkubwa (utabiri)',
-        'Precipitation possible (modeled)' => 'Mvua inawezekana (utabiri)',
-        'Light drizzle (modeled)' => 'Manyunyu mepesi (utabiri)',
-        'Mostly cloudy (trace risk)' => 'Mawingu mengi (hatari ya manyunyu hafifu)',
-        'Clear' => 'Anga safi',
-        'Partly cloudy' => 'Mawingu kiasi',
-        'Overcast' => 'Mawingu mazito',
-        'Fog' => 'Ukungu',
-        'Dry / cloudy' => 'Kavu / mawingu',
+        'Raining now' => 'Inalia sasa',
+        'Rain expected' => 'Inategemea mvua',
+        'Light drizzle (modeled)' => 'Mvumu (inanunuliwa)',
+        'Mostly cloudy (trace risk)' => 'Ingawaova (hatua ya chungu)',
+        'Clear' => 'Saafi',
+        'Partly cloudy' => 'Ingawaova kidogo',
+        'Overcast' => 'Ingawaova',
+        'Fog' => 'Unga',
+        'Dry / cloudy' => 'Shahi / ingawaova',
     ];
     return $map[$label] ?? $label;
 }
@@ -201,8 +172,8 @@ function vayuma_classify_weather_sw(string $label): string
 function vayuma_classify_advisory_sw(string $type): string
 {
     return $type === 'drift_risk'
-        ? 'Hatari ya dawa kupeperushwa na upepo'
+        ? 'Hatari ya kupigwa na pepe (wind drift)'
         : ($type === 'soil_mulch_warning'
-            ? 'Joto la udongo ni juu — tandaza matandazo'
+            ? 'Jua joto juu — tumia mulchi (soil heat — mulch)'
             : $type);
 }

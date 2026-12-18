@@ -17,59 +17,15 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 // never appears, so no user can be stuck behind it. It carries no private
 // data and replaces no content; it is pointer-transparent until removed.
 (function () {
-  'use strict';
   var root = document.documentElement;
-  var controllerKey = '__vaPwaSplashController';
-  var controller = window[controllerKey];
-
-  if (!controller) {
-    controller = { boot: null, timer: null, started: false, listenersRegistered: false };
-    window[controllerKey] = controller;
-  }
-
-  function finish() {
-    if (controller.timer !== null) {
-      clearTimeout(controller.timer);
-      controller.timer = null;
-    }
-    // This class is the PWA loading state's only overflow lock. Removing it
-    // restores the stylesheet's normal HTML overflow without touching modal,
-    // drawer, or application-owned body locks.
-    root.classList.remove('va-pwa-loading');
-    if (root.getAttribute('data-va-pwa-lock-owner') === 'initial-loading') {
-      root.removeAttribute('data-va-pwa-lock-owner');
-    }
-    if (controller.boot && controller.boot.parentNode) {
-      controller.boot.parentNode.removeChild(controller.boot);
-    }
-    controller.boot = null;
-  }
-
-  // Register lifecycle recovery before the idempotency guard. `pageshow` must
-  // remain subscribed: browsers reuse this document on every bfcache restore.
-  if (!controller.listenersRegistered) {
-    document.addEventListener('DOMContentLoaded', finish, { once: true });
-    document.addEventListener('readystatechange', function () {
-      if (document.readyState !== 'loading') finish();
-    });
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') finish();
-    });
-    window.addEventListener('load', finish, { once: true });
-    window.addEventListener('pageshow', finish);
-    window.addEventListener('pagehide', finish);
-    controller.listenersRegistered = true;
-  }
-  if (controller.started) return;
-  controller.started = true;
-
   // Arm the staggered entrance (assets/js/vayuma-motion.js) before first
-  // paint so content never flashes; it does not own or clear scroll locks.
+  // paint so content never flashes; the safety timer guarantees nothing can
+  // stay hidden if the controller fails to load.
   if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
     root.classList.add('vy-motion');
     setTimeout(function () { root.classList.add('vy-motion-done'); }, 3000);
   }
-
+  root.classList.add('va-pwa-loading');
   var variant = root.getAttribute('data-va-boot') || 'generic';
   var swahili = (root.getAttribute('lang') || '').toLowerCase().indexOf('sw') === 0;
   var boot = document.createElement('div');
@@ -86,14 +42,15 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
     '<div class="va-boot__cards"><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div></div>' +
     '<div class="va-boot__grid2"><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div></div>' +
     '<div class="va-boot__lines"><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div><div class="va-skel"></div></div>';
-  controller.boot = boot;
-  root.setAttribute('data-va-pwa-lock-owner', 'initial-loading');
-  root.classList.add('va-pwa-loading');
   root.appendChild(boot);
-  controller.timer = setTimeout(finish, 4000);
-
-  // Also clear promptly if this shared head include is evaluated after parsing.
-  if (document.readyState !== 'loading') finish();
+  var finish = function () {
+    root.classList.remove('va-pwa-loading');
+    if (boot.parentNode) boot.parentNode.removeChild(boot);
+  };
+  document.addEventListener('DOMContentLoaded', finish, {once: true});
+  window.addEventListener('load', finish, {once: true});
+  window.addEventListener('pageshow', finish, {once: true});
+  setTimeout(finish, 4000);
 })();
 </script>
 <meta name="theme-color" content="#090D0B">
@@ -104,8 +61,8 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <meta name="apple-mobile-web-app-title" content="VAYUMA TRIX">
 <?php if (($_SESSION['logged_in'] ?? false) === true): ?><meta name="vayuma-authenticated" content="1"><?php endif; ?>
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
-<link rel="stylesheet" href="assets/css/vayuma-ui.css?v=5">
-<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-8">
+<link rel="stylesheet" href="assets/css/vayuma-ui.css?v=4">
+<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-7">
 <script src="frontend/js/pwa.js?v=install-10" defer></script>
 <script src="frontend/js/shell-feedback.js?v=1" defer></script>
 <script src="frontend/js/offline-queue.js?v=1" defer></script>
@@ -114,8 +71,8 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <script src="frontend/js/feedback.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
 <script src="frontend/js/dashboard-sidebar-icons.js?v=3" defer></script>
-<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=15">
+<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=14">
 <link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
 <link rel="stylesheet" href="assets/css/components-steps.css?v=phase-1">
 <link rel="stylesheet" href="assets/css/components-crops.css?v=phase-1">
@@ -137,6 +94,6 @@ if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) &&
 ?>
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 <meta name="vayuma-ui-lang" content="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="frontend/css/ai-chat.css?v=23">
+<link rel="stylesheet" href="frontend/css/ai-chat.css?v=22">
 <script src="frontend/js/ai-chat.js?v=22" defer></script>
 <?php endif; ?>

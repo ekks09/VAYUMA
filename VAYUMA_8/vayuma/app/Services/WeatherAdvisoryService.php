@@ -63,17 +63,14 @@ final class WeatherAdvisoryService
         $tMax = is_numeric($d0['temp_max_c'] ?? null) ? (float)$d0['temp_max_c'] : null;
         $tMin = is_numeric($d0['temp_min_c'] ?? null) ? (float)$d0['temp_min_c'] : null;
         $soilTemp = is_numeric($current['soil_temp_0cm_c'] ?? null) ? (float)$current['soil_temp_0cm_c'] : null;
-        $hasCoreForecast = $rainProb !== null && $rainMm !== null && $windKmh !== null && $tMax !== null;
 
-        // Missing measurements are unknown, not zero; never label incomplete data favourable.
+        // Spray window classification
         $highWind = $windKmh !== null && $windKmh > 15.0;
         $wetRisk = ($rainProb !== null && $rainProb >= 55.0) || ($rainMm !== null && $rainMm >= 2.0);
-        $hasRainInputs = $rainProb !== null || $rainMm !== null;
         $sprayWindow = match (true) {
             $highWind && $wetRisk => 'Unfavourable (wind & rain wash-off risk)',
             $highWind => 'Caution — drift risk (' . round($windKmh, 0) . ' km/h wind)',
             $wetRisk => 'Hold spraying — ' . ($rainProb !== null ? (int)round($rainProb) . '% rain chance' : round((float)$rainMm, 1) . ' mm forecast'),
-            $windKmh === null || !$hasRainInputs => 'Forecast incomplete — verify local wind and rain before spraying',
             default => 'Favourable calm window',
         };
 
@@ -96,11 +93,10 @@ final class WeatherAdvisoryService
 
         // Deterministic 2-sentence summary
         if ($rainMm !== null && $rainMm >= 15.0) {
-            $rainProbabilityText = $rainProb !== null ? ' (' . (int)round($rainProb) . '% probability)' : '';
             $s1 = sprintf(
-                'Heavy rainfall of %.1f mm%s is forecast today across %s.',
+                'Heavy rainfall of %.1f mm (%d%% probability) is forecast today across %s.',
                 $rainMm,
-                $rainProbabilityText,
+                (int)round($rainProb ?? 80),
                 $cropPhrase
             );
             $s2 = 'Postpone foliar spraying and top-dress fertilizer to prevent wash-off, and inspect field drainage channels before peak showers.';
@@ -116,9 +112,9 @@ final class WeatherAdvisoryService
             $headline = 'Intermittent shower advisory';
         } elseif ($highWind) {
             $s1 = sprintf(
-                'Winds near %d km/h over %s raise spray drift risk.',
-                (int)round((float)$windKmh),
-                $cropPhrase
+                'Dry conditions prevail over %s, but winds near %d km/h raise spray drift risk.',
+                $cropPhrase,
+                (int)round((float)$windKmh)
             );
             $s2 = sprintf(
                 'Delay agrochemical spraying until wind drops below 15 km/h%s.',
@@ -134,10 +130,6 @@ final class WeatherAdvisoryService
             );
             $s2 = 'Schedule drip or furrow irrigation for early morning or late afternoon and avoid midday transplanting.';
             $headline = 'High thermal & water demand';
-        } elseif (!$hasCoreForecast) {
-            $s1 = 'Some forecast inputs are unavailable for this farm, so a complete rain, wind and temperature assessment cannot be made.';
-            $s2 = 'Use a local observation before spraying, irrigating or applying inputs; forecast completeness is shown separately from ground verification.';
-            $headline = 'Forecast data incomplete';
         } else {
             $s1 = sprintf(
                 'Balanced field conditions (%s%s) support active operations across %s.',
@@ -204,11 +196,10 @@ final class WeatherAdvisoryService
         // Find next calm/dry date in the 7-day window for smart rescheduling suggestions
         $calmDryDates = [];
         foreach ($daily as $d) {
-            $rProb = is_numeric($d['rain_prob_pct'] ?? null) ? (float)$d['rain_prob_pct'] : null;
-            $rMm = is_numeric($d['rain_mm'] ?? null) ? (float)$d['rain_mm'] : null;
-            $wMax = is_numeric($d['wind_max_kmh'] ?? null) ? (float)$d['wind_max_kmh'] : null;
-            if ($rProb !== null && $rMm !== null && $wMax !== null
-                && $rProb < 50.0 && $rMm < 3.0 && $wMax <= 16.0 && isset($d['date'])) {
+            $rProb = (float)($d['rain_prob_pct'] ?? 0);
+            $rMm = (float)($d['rain_mm'] ?? 0);
+            $wMax = (float)($d['wind_max_kmh'] ?? 0);
+            if ($rProb < 50.0 && $rMm < 3.0 && $wMax <= 16.0 && isset($d['date'])) {
                 $calmDryDates[] = (string)$d['date'];
             }
         }
@@ -226,34 +217,29 @@ final class WeatherAdvisoryService
                 continue;
             }
             $day = $byDate[$evDate];
-            $rainProb = is_numeric($day['rain_prob_pct'] ?? null) ? (float)$day['rain_prob_pct'] : null;
-            $rainMm = is_numeric($day['rain_mm'] ?? null) ? (float)$day['rain_mm'] : null;
-            $windMax = is_numeric($day['wind_max_kmh'] ?? null) ? (float)$day['wind_max_kmh'] : null;
+            $rainProb = is_numeric($day['rain_prob_pct'] ?? null) ? (float)$day['rain_prob_pct'] : 0.0;
+            $rainMm = is_numeric($day['rain_mm'] ?? null) ? (float)$day['rain_mm'] : 0.0;
+            $windMax = is_numeric($day['wind_max_kmh'] ?? null) ? (float)$day['wind_max_kmh'] : 0.0;
 
             $nextGoodDate = $this->pickAlternativeDate($calmDryDates, $evDate);
 
             // Rule A: Spraying conflict with rain or high wind
-            if (in_array($evCat, ['spraying', 'pest_disease'], true)
-                && (($rainProb !== null && $rainProb >= 55.0)
-                    || ($rainMm !== null && $rainMm >= 2.5)
-                    || ($windMax !== null && $windMax > 15.0))) {
+            if (in_array($evCat, ['spraying', 'pest_disease'], true) && ($rainProb >= 55.0 || $rainMm >= 2.5 || $windMax > 15.0)) {
                 $dedupe = sprintf('adv:spray:%d:%s:%s', $farmId, $evId ?? 0, $evDate);
                 if (isset($dismissedKeys[$dedupe])) {
                     continue;
                 }
                 $reasons = [];
-                if (($rainProb !== null && $rainProb >= 55.0) || ($rainMm !== null && $rainMm >= 2.5)) {
-                    $rainText = $rainProb !== null ? (int)round($rainProb) . '% rain chance' : 'rainfall amount unavailable';
-                    if ($rainMm !== null) $rainText .= ' (' . number_format($rainMm, 1) . ' mm)';
-                    $reasons[] = $rainText;
+                if ($rainProb >= 55.0 || $rainMm >= 2.5) {
+                    $reasons[] = sprintf('%d%% rain chance (%.1f mm)', (int)round($rainProb), $rainMm);
                 }
-                if ($windMax !== null && $windMax > 15.0) {
+                if ($windMax > 15.0) {
                     $reasons[] = sprintf('%d km/h peak wind', (int)round($windMax));
                 }
                 $advisories[] = [
                     'dedupe_key' => $dedupe,
                     'rule_code' => 'spray_weather_conflict',
-                    'severity' => (($rainProb ?? 0.0) >= 75.0 || ($windMax ?? 0.0) >= 22.0) ? 'high' : 'medium',
+                    'severity' => ($rainProb >= 75.0 || $windMax >= 22.0) ? 'high' : 'medium',
                     'title' => 'Delay foliar spray: "' . $evTitle . '"',
                     'advisory_text' => sprintf(
                         'Scheduled for %s, when Open-Meteo projects %s. Spraying under these conditions risks chemical wash-off or off-target wind drift.',
@@ -273,22 +259,23 @@ final class WeatherAdvisoryService
             }
 
             // Rule B: Fertilizer leaching conflict with heavy downpour
-            if (in_array($evCat, ['fertilizing', 'fertilisation'], true)
-                && (($rainMm !== null && $rainMm >= 15.0) || ($rainProb !== null && $rainProb >= 80.0))) {
+            if (in_array($evCat, ['fertilizing', 'fertilisation'], true) && ($rainMm >= 15.0 || $rainProb >= 80.0)) {
                 $dedupe = sprintf('adv:fert:%d:%s:%s', $farmId, $evId ?? 0, $evDate);
                 if (isset($dismissedKeys[$dedupe])) {
                     continue;
                 }
-                $fertMetrics = [];
-                if ($rainMm !== null) $fertMetrics[] = number_format($rainMm, 1) . ' mm rainfall';
-                if ($rainProb !== null) $fertMetrics[] = (int)round($rainProb) . '% chance';
                 $advisories[] = [
                     'dedupe_key' => $dedupe,
                     'rule_code' => 'fertilizer_leaching_risk',
-                    'severity' => ($rainMm !== null && $rainMm >= 25.0) ? 'critical' : 'high',
+                    'severity' => $rainMm >= 25.0 ? 'critical' : 'high',
                     'title' => 'Nutrient runoff alert: "' . $evTitle . '"',
-                    'advisory_text' => 'Rainfall (' . implode(', ', $fertMetrics) . ') is forecast on ' . date('D j M', strtotime($evDate)) . '. Applying top-dress fertilizer before heavy downpours can cause nitrogen leaching and surface runoff.',
-                    'metric_summary' => implode(' · ', $fertMetrics),
+                    'advisory_text' => sprintf(
+                        '%.1f mm rainfall (%d%% chance) is forecast on %s. Applying top-dress fertilizer before heavy downpours causes nitrogen leaching and surface runoff.',
+                        $rainMm,
+                        (int)round($rainProb),
+                        date('D j M', strtotime($evDate))
+                    ),
+                    'metric_summary' => sprintf('%.1f mm rain · %d%% prob', $rainMm, (int)round($rainProb)),
                     'recommended_action' => 'Apply after peak rain subsides',
                     'event_id' => $evSource === 'events' ? $evId : null,
                     'legacy_activity_id' => $evSource === 'legacy' ? $evId : null,
@@ -299,8 +286,7 @@ final class WeatherAdvisoryService
             }
 
             // Rule C: Irrigation water-saving opportunity
-            if ($evCat === 'irrigation' && $rainMm !== null && $rainProb !== null
-                && $rainMm >= 8.0 && $rainProb >= 65.0) {
+            if ($evCat === 'irrigation' && $rainMm >= 8.0 && $rainProb >= 65.0) {
                 $dedupe = sprintf('adv:irrig:%d:%s:%s', $farmId, $evId ?? 0, $evDate);
                 if (isset($dismissedKeys[$dedupe])) {
                     continue;
@@ -333,12 +319,12 @@ final class WeatherAdvisoryService
             if ($dDate === '') {
                 continue;
             }
-            $rainMm = is_numeric($day['rain_mm'] ?? null) ? (float)$day['rain_mm'] : null;
+            $rainMm = is_numeric($day['rain_mm'] ?? null) ? (float)$day['rain_mm'] : 0.0;
             $tMin = is_numeric($day['temp_min_c'] ?? null) ? (float)$day['temp_min_c'] : null;
             $et0 = is_numeric($day['et0_mm'] ?? null) ? (float)$day['et0_mm'] : null;
             $tMax = is_numeric($day['temp_max_c'] ?? null) ? (float)$day['temp_max_c'] : null;
 
-            if ($rainMm !== null && $rainMm >= 28.0) {
+            if ($rainMm >= 28.0) {
                 $dedupe = sprintf('adv:deluge:%d:%s', $farmId, $dDate);
                 if (!isset($dismissedKeys[$dedupe])) {
                     $advisories[] = [

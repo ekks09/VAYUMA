@@ -1121,11 +1121,6 @@
       overlay.hidden = true; document.body.classList.remove('vy-chat-open'); launcher.setAttribute('aria-expanded', 'false');
       if (lastFocus) lastFocus.focus({ preventScroll: true });
     };
-    // bfcache can restore a chat overlay and its body lock after navigating
-    // away. Treat history restoration as a close so the underlying page works.
-    window.addEventListener('pageshow', event => {
-      if (event.persisted) close();
-    });
     // Zone 3 "Ask AI" (4-zone spec): any [data-ai-open] control opens the
     // drawer and prefills the composer with its data-ai-prompt, so AI help
     // lives in the task row instead of a giant floating shield.

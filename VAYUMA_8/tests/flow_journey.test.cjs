@@ -63,8 +63,8 @@ test('PWA metadata additive polish survives; sw precache stays pinned', () => {
   assert.ok(manifest.lang && manifest.dir, 'lang + dir');
   assert.ok(manifest.shortcuts.some(s => s.url === './community.php'), 'community shortcut');
   const sw = read('sw.js');
-// 2026-12-13 PWA finish (pin override): cache bumped to v54 with the new
+// 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
 // marketplace precache set — version pins track the current CACHE name.
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v54'"), 'cache string pinned by audit suites');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v53'"), 'cache string pinned by audit suites');
   assert.ok(sw.includes("['assets/css/flow.css', 'text/css']"), 'flow.css precached for offline');
 });

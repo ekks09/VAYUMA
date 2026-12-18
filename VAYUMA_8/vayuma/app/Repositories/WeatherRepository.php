@@ -126,65 +126,6 @@ final class WeatherRepository
     }
 
     /**
-     * Save a direct farmer observation. Caller must first verify farm ownership.
-     */
-    public function saveGroundObservation(int $farmId, int $userId, bool $rainObserved): bool
-    {
-        if ($farmId < 1 || $userId < 1) {
-            return false;
-        }
-        try {
-            $value = $rainObserved ? 1 : 0;
-            $stmt = $this->conn->prepare(
-                'INSERT INTO farm_weather_ground_observations (farm_id, user_id, rain_observed, reported_at)
-                 VALUES (?, ?, ?, UTC_TIMESTAMP())'
-            );
-            if (!$stmt) {
-                return false;
-            }
-            $stmt->bind_param('iii', $farmId, $userId, $value);
-            $ok = $stmt->execute();
-            $stmt->close();
-            return $ok;
-        } catch (Throwable $e) {
-            error_log('WeatherRepository::saveGroundObservation error: ' . $e->getMessage());
-            return false;
-        }
-    }
-
-    /** Most recent first-hand rain/no-rain observation from the last two hours. */
-    public function getRecentGroundObservation(int $farmId, int $userId): ?array
-    {
-        if ($farmId < 1 || $userId < 1) {
-            return null;
-        }
-        try {
-            $stmt = $this->conn->prepare(
-                'SELECT rain_observed, reported_at
-                 FROM farm_weather_ground_observations
-                 WHERE farm_id = ? AND user_id = ?
-                   AND reported_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 HOUR)
-                 ORDER BY reported_at DESC, id DESC LIMIT 1'
-            );
-            if (!$stmt) {
-                return null;
-            }
-            $stmt->bind_param('ii', $farmId, $userId);
-            $stmt->execute();
-            $res = $stmt->get_result();
-            $row = $res ? $res->fetch_assoc() : null;
-            $stmt->close();
-            return is_array($row) ? [
-                'rain_observed' => ((int)$row['rain_observed']) === 1,
-                'reported_at' => (string)$row['reported_at'],
-            ] : null;
-        } catch (Throwable $e) {
-            // The additive migration may not yet be installed; forecasts still work without verification.
-            return null;
-        }
-    }
-
-    /**
      * Read cached weather row for a farm owned by $userId.
      *
      * @return array{

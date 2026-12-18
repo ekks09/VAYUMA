@@ -133,7 +133,7 @@ test('floating AI launcher ships on the dashboard shell', () => {
   // 2026-12-12 scroll-fix cache bust (user order: the fix must reach every phone)
   // 2026-12-12 T21 r2: v20→v21 — scroll pin fix + launcher restore cache-bust.
   // 2026-12-12 T23: v21→v22 — stream tag + wrapper-rule scroll root-cause fix.
-  assert.ok(pwa.includes('frontend/css/ai-chat.css?v=23'), 'ai-chat CSS loaded for signed-in members');
+  assert.ok(pwa.includes('frontend/css/ai-chat.css?v=22'), 'ai-chat CSS loaded for signed-in members');
   assert.ok(pwa.includes('frontend/js/ai-chat.js?v=22'), 'ai-chat JS loaded for signed-in members');
   assert.ok(read('farmer_dashboard.php').includes("require_once __DIR__ . '/includes/ui_simple.php'"), 'dashboard rides ui_simple -> pwa.php');
   assert.ok(read('frontend/js/ai-chat.js').includes('vayuma-ai-fab'), 'launcher element created by ai-chat.js');

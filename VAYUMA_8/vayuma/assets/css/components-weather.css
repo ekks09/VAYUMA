@@ -990,22 +990,6 @@
   }
 }
 
-/* Short landscape viewports have little vertical room once the shared farmer
-   header and fixed mobile dock are present. Keep weather controls in normal
-   flow, scale only the hero/chart footprint, and let badges/actions wrap. The
-   shell's dock clearance remains owned by the shared layout styles. */
-@media (orientation: landscape) and (max-height: 560px) {
-  .va-weather-suite { gap: 14px; }
-  .wx-hero { padding: 16px 20px; }
-  .wx-hero__topbar { margin-bottom: 12px; gap: 8px; }
-  .wx-hero__main { margin-bottom: 12px; gap: 12px; }
-  .wx-hero__temp { font-size: clamp(2.75rem, 11vh, 4rem); }
-  .wx-hero__glyph, .wx-hero__glyph svg { width: clamp(48px, 14vh, 68px); height: clamp(48px, 14vh, 68px); }
-  .wx-chart-box { height: clamp(150px, 42vh, 210px); }
-  .wx-advisory-card { gap: 10px; }
-  .wx-advisory-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-}
-
 /* ==========================================================================
    Animated weather scenes (sunny / partly / overcast / fog / drizzle / rain /
    showers / thunder) — pure CSS keyframes over inline SVG. Respect reduced
