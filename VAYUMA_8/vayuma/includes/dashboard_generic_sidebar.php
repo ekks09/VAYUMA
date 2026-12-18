@@ -9,7 +9,7 @@
         $isActive = basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === $href;
         $iconName = str_contains($href, 'dashboard') ? 'dashboard' : (str_contains($href, 'profile') ? 'profile' : (str_contains($href, 'market') || str_contains($href, 'offer') ? 'marketplace' : (str_contains($href, 'delivery') ? 'transport' : 'checkmark')));
       ?>
-      <a class="va-dash-sidebar--nav-item" href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>"<?= $isActive ? ' aria-current="page"' : '' ?>><svg class="va-icon" width="20" height="20" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= htmlspecialchars($iconName, ENT_QUOTES, 'UTF-8') ?>"/></svg><span><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></span></a>
+      <a class="va-dash-sidebar--nav-item" href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>"<?= $isActive ? ' aria-current="page"' : '' ?>><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= htmlspecialchars($iconName, ENT_QUOTES, 'UTF-8') ?>"/></svg><span><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></span></a>
     <?php endforeach; ?>
     <?php /* 2026-12-14 user order: no staff/admin links in shared sidebars —
        the destinations live inside the Staff Access portal only. */ ?>
@@ -17,7 +17,7 @@
   <?php vayuma_language_selector(); ?>
   <div class="va-sidebar--bottom" aria-label="Account utilities">
     <button type="button" class="va-install-entry" data-pwa-install aria-label="Install app">
-      <span class="va-install-entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg></span>
+      <span class="va-install-entry__icon" aria-hidden="true"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 18v3h14v-3"/></svg></span>
       <span>Install app</span>
     </button>
     <a class="va-dash-sidebar--nav-item" href="subscription.php">Subscription</a>

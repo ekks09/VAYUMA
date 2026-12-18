@@ -58,7 +58,7 @@ if (!function_exists('vayuma_floating_nav')) {
         ];
         $icon = static function (string $name) use ($h, $iconShapes): string {
             if (isset($iconShapes[$name])) {
-                return '<svg class="va-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $iconShapes[$name] . '</svg>';
+                return '<svg class="va-icon" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $iconShapes[$name] . '</svg>';
             }
             $safeName = preg_replace('/[^a-z0-9-]/', '', $name);
             return '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261203#va-icon-' . $h($safeName) . '"/></svg>';

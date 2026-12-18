@@ -158,3 +158,154 @@ body:has(.vayuma-ai-fab) main.va-profile-page { padding-right:96px; }
 .va-empty h3 { margin: 4px 0 0; font-size: 16px; color: #173D2A; }
 .va-empty p { margin: 0; max-width: 36em; font-size: 14px; }
 .va-empty .va-btn { margin-top: 10px; }
+
+/* ========================================================================
+   VAYUMA — Responsive sidebar / PWA navigation design tokens (spec §1)
+   Shared across desktop sidebar, tablet rail, and mobile PWA bottom dock.
+   ======================================================================== */
+
+/* Core navigation tokens (desktop defaults). */
+:root {
+  --sidebar-w: 256px;
+  --nav-icon-size: 18px;
+  --nav-icon-stroke: 1.75;
+  --nav-gap: 12px;
+  --nav-item-h: 40px;
+  --accent-emerald: #10B981;
+  --accent-emerald-dark: #059669;
+  --accent-gold: #D4AF37;
+}
+
+/* --- SVG normalization: one stroke family, CSS-controlled ---------------
+   Strip inline width/height/hardcoded fill/stroke-width from all sidebar
+   and bottom-nav SVGs; stroke/color are driven by --nav-icon-stroke and
+   currentColor so active state is a colour token change, not a fill swap. */
+.va-sidebar svg,
+.va-nav-item svg,
+.mobile-bottom-nav svg,
+[data-sidebar] svg,
+.va-icon {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--nav-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  width: var(--nav-icon-size);
+  height: var(--nav-icon-size);
+  flex: 0 0 var(--nav-icon-size);
+}
+
+/* Remove per-path stroke-width / fill overrides from sprite <symbol> defs. */
+.va-sidebar svg symbol,
+.va-nav-item svg symbol,
+.mobile-bottom-nav svg symbol,
+[data-sidebar] svg symbol,
+.va-icon symbol {
+  fill: none !important;
+  stroke: none !important;
+  stroke-width: inherit !important;
+}
+
+/* Label truncation — never wrap, never clip mid-word badly. */
+.nav-label,
+.va-nav-item span {
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Mobile PWA (<= 767px) --------------------------------------------- */
+@media (max-width: 767px) {
+  :root {
+    --sidebar-w: min(82vw, 300px);
+    --nav-icon-size: 20px;
+    --nav-gap: 14px;
+    --nav-item-h: 46px;
+  }
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 1200;
+  }
+  .mobile-bottom-nav svg,
+  .mobile-bottom-nav .va-icon {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+  }
+}
+
+/* --- Tablet (768px – 1023px) ------------------------------------------ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .va-sidebar,
+  [data-sidebar] {
+    width: 72px; /* collapsed rail */
+  }
+  .va-sidebar.is-expanded,
+  [data-sidebar].is-expanded {
+    width: 220px;
+  }
+  .va-sidebar svg,
+  [data-sidebar] svg {
+    --nav-icon-size: 20px;
+  }
+}
+
+/* --- Desktop (>= 1024px) ---------------------------------------------- */
+@media (min-width: 1024px) {
+  .va-sidebar,
+  [data-sidebar] {
+    width: minmax(240px, 272px);
+  }
+  .va-sidebar svg,
+  [data-sidebar] svg {
+    --nav-icon-size: 18px;
+  }
+}
+
+/* --- PWA standalone mode: safe-area insets only, no duplicate icons ----- */
+@media (display-mode: standalone) {
+  body {
+    padding-bottom: max(96px, env(safe-area-inset-bottom));
+  }
+  .mobile-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Active nav state: colour/container toggle — never swap SVG families. */
+.va-nav-item--active .va-nav-item span,
+.va-nav-item--active .nav-label {
+  color: var(--accent-emerald-dark);
+  font-weight: 700;
+}
+.va-nav-item--active svg {
+  color: var(--accent-emerald);
+}
+
+/* Drawer (mobile PWA) width respects --sidebar-w. */
+.va-sidebar.is-drawer,
+[data-sidebar].is-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sidebar-w);
+  max-width: var(--sidebar-w);
+  z-index: 1250;
+  transform: translatex(-100%);
+  transition: transform 220ms var(--ease-spring);
+}
+.va-sidebar.is-drawer.is-open,
+[data-sidebar].is-drawer.is-open {
+  transform: translatex(0);
+}
+
