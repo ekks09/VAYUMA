@@ -1,0 +1,22 @@
+# Source-control and local tooling
+.git
+**/.git
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.venv
+
+# Local secrets and mutable user data
+**/.env
+**/.env.*
+VAYUMA_8/vayuma/config/*local.php
+VAYUMA_8/vayuma/uploads
+VAYUMA_8/vayuma/backups
+
+# Intermediate pipeline outputs; canonical app artifacts remain eligible for
+# transfer into the image, but Dockerfile rejects any fixture-only artifact.
+scripts/community_seed_pipeline/artifacts
+scripts/community_seed_pipeline/kenya_posts_*.jsonl
+scripts/community_seed_pipeline/generate_*.py
+scripts/community_seed_pipeline/seed_tidb.py
+scripts/community_seed_pipeline/verify_seed.py

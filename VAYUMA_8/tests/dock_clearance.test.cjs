@@ -66,7 +66,7 @@ test('page containers reserve the full dock footprint (>=88px + safe area)', () 
   assert.ok(tokens.includes('padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom));'), '118px+safe clearance');
   // Generic fallback for any other <main> on a dock page.
   const brand = read('frontend/css/brand-system.css');
-  assert.ok(brand.includes('html body:has(.m-nav) main { padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom)); }'), 'generic main fallback');
+  assert.ok(brand.includes('html body:has(.m-nav) main { padding-bottom: var(--dock-content-clearance); }'), 'generic main fallback uses shared responsive clearance');
   // Expenses page (the reported Log/Expense form) rides on .ch-page.
   assert.ok(read('expenses.php').includes('<div class="ch-page">'), 'expenses uses ch-page');
 });
@@ -83,24 +83,42 @@ test('drawers and sheets clear the dock so submit buttons stay reachable', () =>
 test('floating shield FAB parks clear of the dock top edge (no collision)', () => {
   const brand = read('frontend/css/brand-system.css');
   // 2026-12-12 user spec: the AI FAB is flat bottom 84px / right 16px.
-  assert.ok(brand.includes('html body:has(.m-nav) .vayuma-ai-fab { bottom: 84px;'), 'brand FAB offset');
+  assert.ok(brand.includes('html body:has(.m-nav) .vayuma-ai-fab { bottom: var(--dock-float-bottom);'), 'brand FAB uses the shared dock clearance token');
   const chat = read('frontend/css/ai-chat.css');
-  assert.ok(chat.includes('.vayuma-ai-fab { right: 16px; bottom: 84px; }'), 'chat FAB offset');
-  assert.ok(!chat.includes('bottom: calc(env(safe-area-inset-bottom, 0px) + 84px)'), 'old 84px near-touch removed');
+  assert.ok(chat.includes('.vayuma-ai-fab { right: max(16px, env(safe-area-inset-right)); bottom: var(--dock-float-bottom, 84px); }'), 'chat FAB shares dock and safe-area offset');
   const mob = read('frontend/css/mobile-app.css');
-  assert.ok(mob.includes('.m-fab-slot { position: fixed; right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px));'), 'fab-slot offset');
+  assert.ok(mob.includes('.m-fab-slot { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: var(--dock-float-bottom, 84px);'), 'farm action slot shares dock clearance');
+  const install = read('frontend/css/pwa-install.css');
+  assert.ok(install.includes('.va-install-launcher { left:max(12px,env(safe-area-inset-left)); right:auto; bottom:var(--dock-float-bottom); }'), 'install pill moves opposite the shield above the dock');
+  assert.ok(install.includes('body:has(.m-nav) .va-install-notice { bottom:var(--dock-content-clearance); }'), 'install reminder clears dock');
+});
+
+test('responsive tokens define canonical layout tiers and constrain real page containers', () => {
+  const tokens = read('assets/css/vayuma-tokens.css');
+  for (const declaration of ['--vy-bp-sm: 480px;', '--vy-bp-md: 768px;', '--vy-bp-lg: 1024px;', '--vy-bp-xl: 1280px;', '--vy-container-reading: 680px;', '--vy-container-content: 1120px;', '--vy-container-wide: 1280px;']) {
+    assert.ok(tokens.includes(declaration), declaration);
+  }
+  assert.ok(tokens.includes('html body .va-container {') && tokens.includes('max-width: var(--vy-container-wide);'), 'real app container uses the wide tier');
+  assert.ok(tokens.includes('html body .va-container--reading { max-width: var(--vy-container-reading); }'), 'reading container uses the reading tier');
+});
+
+test('tablet dock stays visible at 1024px and desktop breakpoint matches shared brand CSS', () => {
+  const mobile = read('frontend/css/mobile-app.css');
+  const brand = read('frontend/css/brand-system.css');
+  assert.match(mobile, /@media \(min-width: 1025px\)\s*\{\s*\.m-nav\s*\{\s*display:\s*none;/, 'mobile-app hides the dock only above tablet widths');
+  assert.match(brand, /@media \(min-width: 1025px\)\s*\{\s*html body \.m-nav\s*\{\s*display:\s*none;/, 'shared brand dock uses the same desktop threshold');
+  assert.doesNotMatch(mobile, /@media \(min-width: 1024px\)\s*\{\s*\.m-nav\s*\{\s*display:\s*none;/, '1024px is not a hide threshold');
 });
 
 test('asset versions and SW cache bumped so phones fetch the fix', () => {
-// 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
-// marketplace precache set — version pins track the current CACHE name.
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v53'"), 'sw v53');
+// Responsive shell and SVG assets changed: use a fresh public cache plus versioned URLs.
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v54'"), 'sw v54');
   const pwa = read('includes/pwa.php');
-  assert.ok(pwa.includes('brand-system.css?v=14'), 'brand v14' /* 2026-12-12 staff-portal autofill/focus fix (user spec) */);
-  assert.ok(pwa.includes('vayuma-tokens.css?v=5'), 'tokens v5');
-  // 2026-12-12 scroll-fix cache bust (user order: the fix must reach every phone)
-  assert.ok(pwa.includes('ai-chat.css?v=22'), 'ai-chat v22' /* 2026-12-12 T23: stream <section> + wrapper-rule root-cause fix */);
+  assert.ok(pwa.includes('brand-system.css?v=15'), 'brand v15');
+  assert.ok(pwa.includes('vayuma-tokens.css?v=6'), 'tokens v6');
+  assert.ok(pwa.includes('pwa-install.css?v=install-8'), 'install v8');
+  assert.ok(pwa.includes('ai-chat.css?v=23'), 'ai-chat v23');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=19'), 'farmer css v15');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard-redesign.css?v=11'), 'overview css v11 (T21 r2)');
-  assert.ok(read('includes/components/floating_nav.php').includes('icons.svg?v=20261203'), 'sprite v20261203');
+  assert.ok(read('includes/components/floating_nav.php').includes('icons.svg?v=20261218'), 'sprite v20261203');
 });

@@ -356,13 +356,13 @@ html body .m-more-list a .va-icon { width: 22px; height: 22px; color: #6EE7B7; }
 /* AI launcher floats above the dock */
 html body .vayuma-ai-fab { background: var(--bg-surface-elevated); border: 1px solid var(--edge-strong); box-shadow: var(--shadow-float); }
 @media (max-width: 1024px) {
-  html body:has(.m-nav) .vayuma-ai-fab { bottom: 84px; right: 18px; width: 52px; height: 52px; }
+  html body:has(.m-nav) .vayuma-ai-fab { bottom: var(--dock-float-bottom); right: max(18px, env(safe-area-inset-right)); width: 52px; height: 52px; }
   /* Any <main> on a dock page clears the full dock footprint + breathing
      room, so final form actions (Save/Submit) scroll fully into view. */
-  html body:has(.m-nav) main { padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom)); }
+  html body:has(.m-nav) main { padding-bottom: var(--dock-content-clearance); }
   html body:has(.m-nav) main:not(:has(.va-main--content)),
   html body:has(.m-nav) .va-main--content,
-  html body:has(.m-nav) .ch-page { padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important; scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+  html body:has(.m-nav) .ch-page { padding-bottom: calc(var(--dock-content-clearance) + 56px) !important; scroll-padding-bottom: calc(var(--dock-content-clearance) + 56px); }
   html body:has(.m-nav) .vayuma-ai-fab img { width: 36px; height: 36px; }
 }
 

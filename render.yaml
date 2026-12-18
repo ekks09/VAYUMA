@@ -4,7 +4,7 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./VAYUMA_8/Dockerfile
-    dockerContext: ./VAYUMA_8
+    dockerContext: .
     healthCheckPath: /health.php
     envVars:
       - key: APP_ENV

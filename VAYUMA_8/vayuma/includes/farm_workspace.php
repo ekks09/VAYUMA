@@ -51,6 +51,15 @@ function vayuma_farmer_farms($conn, int $userId): ?array {
     }
 }
 
+/** Session-bound optimistic version for a loaded farm location form. */
+function vayuma_farm_location_signature(int $farmId, int $userId, ?array $location, string $csrf): string {
+    if ($farmId < 1 || $userId < 1 || $csrf === '') return '';
+    $fields = ['county_id', 'sub_county_id', 'ward_id', 'county_name', 'sub_county_name', 'ward_name', 'village', 'latitude', 'longitude', 'location_source', 'updated_at'];
+    $snapshot = ['farm_id' => $farmId, 'user_id' => $userId];
+    foreach ($fields as $field) $snapshot[$field] = $location[$field] ?? null;
+    return hash_hmac('sha256', (string)json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $csrf);
+}
+
 /** One farm only if it belongs to this farmer. Includes its location row. */
 function vayuma_owned_farm($conn, int $farmId, int $userId): ?array {
     if ($farmId < 1 || $userId < 1) return null;

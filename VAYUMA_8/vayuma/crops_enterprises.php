@@ -184,7 +184,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <div class="fw-entlist">
             <?php foreach ($crops as $c): ?>
             <div class="fw-ent">
-              <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261202#va-icon-<?= htmlspecialchars(vayuma_enterprise_icon((string)$c['crop_name'], (string)$c['crop_category']), ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
+              <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261218#va-icon-<?= htmlspecialchars(vayuma_enterprise_icon((string)$c['crop_name'], (string)$c['crop_category']), ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
               <div class="fw-ent--body">
                 <strong><?= htmlspecialchars((string)$c['crop_name'], ENT_QUOTES, 'UTF-8') ?></strong>
                 <?php if ((int)$c['is_primary'] === 1): ?><span class="fw-tag">Main</span><?php endif; ?>

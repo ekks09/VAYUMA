@@ -50,6 +50,13 @@
   function countyName() {
     return (countyInput && !countyInput.disabled ? countyInput.value : (countySelect ? countySelect.value : '')).trim();
   }
+  function countyKey(name) { return String(name || '').toLowerCase().replace(/[^a-z]/g, ''); }
+  function canonicalCounty(name) {
+    var key = countyKey(name), options = document.getElementById('county-options');
+    var option = options && Array.prototype.find.call(options.options, function (item) { return countyKey(item.value) === key; });
+    if (!option && countySelect) option = Array.prototype.find.call(countySelect.options, function (item) { return countyKey(item.value) === key; });
+    return option ? option.value : '';
+  }
   function fill(list, items) {
     if (!list) return;
     list.innerHTML = '';
@@ -97,8 +104,11 @@
     fetch(api + '?type=county', { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        var hit = ((j && j.items) || []).filter(function (it) { return it.name.toLowerCase() === name.toLowerCase(); })[0];
+        var hit = ((j && j.items) || []).filter(function (it) { return countyKey(it.name) === countyKey(name); })[0];
         if (hit) {
+          var canonical = canonicalCounty(hit.name) || canonicalCounty(name) || hit.name;
+          if (countyInput && !countyInput.disabled) countyInput.value = canonical;
+          if (countySelect) countySelect.value = canonical;
           ids.county.value = hit.id;
           load('sub_county', hit.id, subList);
         }
@@ -208,8 +218,9 @@
           syncLocationLabel();
           return;
         }
-        if (countyInput && !countyInput.disabled) { countyInput.value = j.county || ''; }
-        if (countySelect) countySelect.value = j.county || '';
+        var canonical = canonicalCounty(j.county) || j.county || '';
+        if (countyInput && !countyInput.disabled) countyInput.value = canonical;
+        if (countySelect) countySelect.value = canonical;
         if (subInput) subInput.value = j.sub_county || '';
         if (wardInput) wardInput.value = j.ward || '';
         ids.county.value = j.county_unit_id || '';

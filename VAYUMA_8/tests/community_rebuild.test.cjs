@@ -29,8 +29,8 @@ test('SQL pack: editor-ready and re-runnable (user: "some tables already exist")
 
 test('community UI follows the VAYUMA CSS system (2026-12-12 user order)', () => {
   const page = read('vayuma/community.php');
-  assert.ok(page.includes('assets/css/vayuma-tokens.css?v=5'), 'vayuma-tokens loaded');
-  assert.ok(page.includes('frontend/css/brand-system.css?v=14'), 'brand-system loaded');
+  assert.ok(page.includes('assets/css/vayuma-tokens.css?v=6'), 'vayuma-tokens loaded');
+  assert.ok(page.includes('frontend/css/brand-system.css?v=15'), 'brand-system loaded');
   const css = read('vayuma/assets/css/community.css');
   assert.ok(css.includes('--bg:var(--bg-base)'), 'brand base surfaces');
   assert.ok(css.includes('--font:var(--font-sans)'), 'brand font (Plus Jakarta Sans)');
@@ -87,7 +87,7 @@ test('API: security contracts (spec §10)', () => {
   const vote = read('vayuma/api/community/vote.php');
   assert.ok(vote.includes('begin_transaction'), 'vote is transactional');
   assert.ok(vote.includes('FOR UPDATE'), 'vote reads old value locked');
-  assert.ok(vote.includes('post_karma'), 'karma updated');
+  assert.ok(vote.includes('community_post_metrics'), 'vote aggregates update the canonical metrics table');
   const core = read('vayuma/lib/community/core.php');
   assert.ok(core.includes('vayuma_cm_require_csrf'), 'CSRF on writes');
   assert.ok(core.includes('vayuma_cm_rate_or_fail'), 'rate limits');
@@ -112,7 +112,7 @@ test('UI contract: .cm-* names agree across page, CSS and JS (spec §13.1)', () 
     assert.ok(css.includes('.' + cls), cls + ' styled');
   }
   assert.ok(js.includes('--bottom-nav-h'), 'real nav height injected');
-  assert.ok(js.includes('assets/icons.svg#i-'), 'Lucide sprite icons');
+  assert.match(js, /assets\/icons\.svg\?v=2#i-/, 'versioned first-party SVG sprite icons');
 });
 
 test('runtime assets: sprite, scripts and geometry suite exist', () => {

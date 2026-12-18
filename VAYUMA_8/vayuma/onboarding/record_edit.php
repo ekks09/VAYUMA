@@ -43,14 +43,8 @@ try {
         $stmt->close();
     }
 } catch (Throwable $e) { $eventsAvailable = false; }
-$counties = [];
-try {
-    if (vayuma_schema_has_table($conn, 'administrative_units')) {
-        $countyResult = $conn->query("SELECT name FROM administrative_units WHERE unit_type='county' ORDER BY name");
-        if ($countyResult) while ($row = $countyResult->fetch_assoc()) $counties[] = (string)$row['name'];
-    }
-} catch (Throwable $e) { $counties = []; }
-if (!$counties) $counties = vayuma_kenya_counties_static();
+$counties = vayuma_onboarding_counties();
+$recordCountyCanonical = vayuma_onboarding_canonical_county((string)($record['county'] ?? ''), $counties);
 $idValue = trim((string)($record['farmer_id'] ?? ''));
 $pt = vayuma_onboarding_best_point($record);
 $actionLabels = [
@@ -93,7 +87,7 @@ $actionLabels = [
 <div class="onboard-grid">
 <label><?= $h($tr('Full name', 'Jina kamili')) ?><input name="full_name" maxlength="100" required value="<?= $h($record['full_name'] ?? '') ?>"></label>
 <label><?= $h($tr('Phone number', 'Nambari ya simu')) ?><input name="phone" type="tel" required value="<?= $h($record['phone_identity'] ?? '') ?>"></label>
-<div class="onboard-county"><label for="onboarding-county"><?= $h($tr('County', 'Kaunti')) ?></label><select id="county-fallback" name="county" required aria-label="<?= $h($tr('County', 'Kaunti')) ?>"><option value=""><?= $h($tr('Select county', 'Chagua kaunti')) ?></option><?php foreach ($counties as $county): ?><option value="<?= $h($county) ?>" <?= ($record['county'] ?? '') === $county ? 'selected' : '' ?>><?= $h($county) ?></option><?php endforeach; ?></select></div>
+<div class="onboard-county"><label for="onboarding-county"><?= $h($tr('County', 'Kaunti')) ?></label><select id="county-fallback" name="county" required aria-label="<?= $h($tr('County', 'Kaunti')) ?>"><option value=""><?= $h($tr('Select county', 'Chagua kaunti')) ?></option><?php foreach ($counties as $county): ?><option value="<?= $h($county) ?>" <?= $recordCountyCanonical === $county ? 'selected' : '' ?>><?= $h($county) ?></option><?php endforeach; ?></select></div>
 <div class="onboard-category"><label for="onboarding-role"><?= $h($tr('Stakeholder category', 'Aina ya mdau')) ?></label><select name="role" id="onboarding-role" required><?php $roles = ['farmer','consumer','buyer','transport_provider','input_supplier','manufacturer','warehouse_provider','retailer','agribusiness','cooperative','researcher','extension_officer','veterinary_officer','financial_institution','insurance_provider','government_officer','ngo_partner','agricultural_service_provider','strategic_partner']; foreach ($roles as $role): ?><option value="<?= $h($role) ?>" <?= ($record['stakeholder_role'] ?? '') === $role ? 'selected' : '' ?>><?= $h(ucwords(str_replace('_', ' ', $role))) ?></option><?php endforeach; ?></select></div>
 <label><?= $h($tr('National ID number', 'Nambari ya kitambulisho')) ?><input name="farmer_id" type="text" inputmode="numeric" minlength="5" maxlength="30" autocomplete="off" value="<?= $h($idValue) ?>"><small><?= $h($tr('Spaces and dashes are okay.', 'Nafasi na vistari vinakubalika.')) ?></small></label>
 </div>
