@@ -110,7 +110,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 ?>
 
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="assets/css/storefront.css?v=5">
+<link rel="stylesheet" href="assets/css/storefront.css?v=6">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container">
 
@@ -448,16 +448,26 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
         <label class="mkt-field"><?= h(vayuma_lang_is_sw() ? 'Ujumbe (hiari)' : 'Note (optional)') ?>
           <textarea name="buyer_note" rows="2" maxlength="300" placeholder="<?= h(vayuma_lang_is_sw() ? 'Mahitaji maalum' : 'Anything the seller should know') ?>"></textarea>
         </label>
-        <p class="mkt-modal__total"><?= h(vayuma_lang_is_sw() ? 'Jumla' : 'Total') ?>: <strong data-order-total>KES 0.00</strong></p>
+        <p class="mkt-modal__total"><?= h(vayuma_lang_is_sw() ? 'Makadirio ya sasa' : 'Current estimate') ?>: <strong data-order-total>KES 0.00</strong></p>
+        <section class="mkt-order-quote" data-order-quote hidden aria-live="polite">
+          <h3><?= h(vayuma_lang_is_sw() ? 'Uchanganuzi wa bei' : 'Price breakdown') ?></h3>
+          <p><span data-quote-product></span><strong data-quote-subtotal></strong></p>
+          <p><span><?= h(vayuma_lang_is_sw() ? 'Usafirishaji' : 'Delivery') ?></span><strong data-quote-delivery></strong></p>
+          <small data-quote-delivery-note></small>
+          <p><span><?= h(vayuma_lang_is_sw() ? 'Ada' : 'Fees') ?></span><strong data-quote-fees></strong></p>
+          <p><span><?= h(vayuma_lang_is_sw() ? 'Punguzo' : 'Discount') ?></span><strong data-quote-discount></strong></p>
+          <p class="mkt-order-quote__total"><span><?= h(vayuma_lang_is_sw() ? 'Jumla ya kulipa' : 'Total payable') ?></span><strong data-quote-total></strong></p>
+          <p class="mkt-order-quote__status" role="status" data-quote-status></p>
+        </section>
         <?php if ($paystackMarketplaceEnabled): ?>
-          <label class="mkt-field">Email for Paystack receipt
+          <label class="mkt-field"><?= h(vayuma_lang_is_sw() ? 'Barua pepe ya risiti ya Paystack' : 'Email for Paystack receipt') ?>
             <input type="email" name="email" maxlength="254" autocomplete="email" required value="<?= h($_SESSION['email'] ?? '') ?>">
           </label>
-          <p class="mkt-modal__note">Pay through Paystack checkout with mobile money (M-Pesa where enabled); other merchant-enabled Paystack methods may appear. The seller is paid through their verified Paystack settlement account.</p>
+          <p class="mkt-modal__note"><?= h(vayuma_lang_is_sw() ? 'Lipa kupitia ukurasa salama wa Paystack kwa njia za malipo zilizothibitishwa kwa akaunti hii. Usafirishaji hupangwa na muuzaji na haulipwi hapa.' : 'Pay through Paystack’s secure checkout using payment methods confirmed for this merchant. Delivery is arranged with the seller and is not charged here.') ?></p>
         <?php else: ?>
-          <p class="mkt-modal__note">Marketplace orders must be paid through Paystack mobile money (M-Pesa where enabled). Checkout is temporarily unavailable; no order or payment will be created.</p>
+          <p class="mkt-modal__note"><?= h(vayuma_lang_is_sw() ? 'Maagizo ya sokoni hutumia njia za Paystack zilizothibitishwa kwa akaunti hii. Malipo hayapatikani kwa sasa; hakuna agizo wala malipo litakaloundwa.' : 'Marketplace orders use Paystack checkout with this merchant’s confirmed payment methods. Checkout is temporarily unavailable; no order or payment will be created.') ?></p>
         <?php endif; ?>
-        <button type="submit" class="mkt-btn mkt-btn--primary mkt-btn--grow" data-label="<?= $paystackMarketplaceEnabled ? 'Pay with Paystack M-Pesa' : 'Paystack checkout unavailable' ?>" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= $paystackMarketplaceEnabled ? 'Pay with Paystack M-Pesa' : 'Paystack checkout unavailable' ?></button>
+        <button type="submit" class="mkt-btn mkt-btn--primary mkt-btn--grow" data-label="<?= h($paystackMarketplaceEnabled ? (vayuma_lang_is_sw() ? 'Kagua bei na uendelee' : 'Review price & continue') : (vayuma_lang_is_sw() ? 'Malipo ya Paystack hayapatikani' : 'Paystack checkout unavailable')) ?>" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= h($paystackMarketplaceEnabled ? (vayuma_lang_is_sw() ? 'Kagua bei na uendelee' : 'Review price & continue') : (vayuma_lang_is_sw() ? 'Malipo ya Paystack hayapatikani' : 'Paystack checkout unavailable')) ?></button>
         <button type="button" class="mkt-btn mkt-btn--ghost mkt-btn--grow" data-close><?= h(vayuma_lang_is_sw() ? 'Ghairi' : 'Cancel') ?></button>
       </form>
     </div>
@@ -469,8 +479,8 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
     </div>
   </div>
 </div>
-<script src="assets/js/store-cart.js" defer></script>
-<script src="assets/js/market-orders.js" defer></script>
+<script src="assets/js/store-cart.js?v=3" defer></script>
+<script src="assets/js/market-orders.js?v=3" defer></script>
 
 <!-- Related Produce -->
 <?php

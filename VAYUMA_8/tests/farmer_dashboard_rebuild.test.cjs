@@ -33,6 +33,24 @@ test('scoped farmer glass skin follows the shared foundations without replacing 
   assert.ok(balanced(css), 'stylesheet braces balance');
 });
 
+test('Farmer Dashboard topbar uses the document scroll owner and stays sticky on dock viewports', () => {
+  const shell = read('includes/ui_simple.php');
+  const layout = read('frontend/css/layout.css');
+  const compactShell = read('frontend/css/brand-system.css');
+  const dashboardLayout = read('assets/css/dashboard-layout.css');
+  const farmerCss = read('assets/css/farmer-dashboard.css');
+  assert.match(dash, /\$fdShell\s*=\s*true/);
+  assert.match(shell, /class="va-page[^\n]*fd-shell/);
+  assert.match(layout, /\.va-topbar\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0/s);
+  assert.match(dashboardLayout, /\.va-simple-dashboard-grid\s*>\s*\.va-sidebar/);
+  assert.match(farmerCss, /@media\s*\(max-width:\s*1023px\)[\s\S]*?\.va-simple-dashboard-grid\s*>\s*\.va-sidebar[^}]*position:\s*fixed/s);
+  assert.match(compactShell, /html:has\(\.m-nav\)\s*\{[^}]*overflow-y:\s*auto\s*!important/);
+  assert.match(compactShell, /html:has\(\.m-nav\) body\s*\{[^}]*overflow-y:\s*visible\s*!important/);
+  assert.doesNotMatch(farmerCss, /html:has\(body\.fd-shell\):has\(\.m-nav\) body\.fd-shell\s*\{/);
+  assert.match(farmerCss, /\.fd-bento-page \.va-main--content\s*\{[^}]*padding-bottom:\s*max\(96px,\s*env\(safe-area-inset-bottom\)\)/s);
+  assert.match(dash, /<main class="va-page-main fd-bento-page fd-overview-page"/);
+});
+
 test('rebuilt overview keeps the four-zone order and server-backed interactions', () => {
   // 2026-12-12 master-spec §7 override: hero -> money -> weather ->
   // today -> crops -> calendar -> tip -> activity -> reports.

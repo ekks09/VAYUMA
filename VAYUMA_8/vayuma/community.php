@@ -94,6 +94,7 @@ $boot = [
     'lang' => (($current_language ?? 'en') === 'sw') ? 'sw' : 'en',
     'screenNonce' => $bootScreen,
     'feed' => $firstPage,
+    'feedLoadedAt' => date(DATE_ATOM),
     'view' => (string)($_GET['view'] ?? 'feed'),
 ];
 $boot = vayuma_cm_sanitize_response_data($boot);
@@ -117,7 +118,7 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
 <link rel="stylesheet" href="frontend/css/brand-system.css?v=15">
-<link rel="stylesheet" href="assets/css/community.css?v=community-16">
+<link rel="stylesheet" href="assets/css/community.css?v=community-17">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
@@ -276,7 +277,7 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<script type="module" src="assets/js/community.js?v=community-16"></script>
+<script type="module" src="assets/js/community.js?v=community-17"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

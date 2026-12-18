@@ -92,8 +92,8 @@ $paymentReference = trim((string)($order['transaction_reference'] ?? ''));
       <h1>Order not found</h1>
       <p class="va-payment-status__message">This order is unavailable or does not belong to your account.</p>
     <?php elseif ($isPaid): ?>
-      <h1>Payment confirmed</h1>
-      <p class="va-payment-status__message">Your payment has been verified.</p>
+      <h1>Payment status recorded</h1>
+      <p class="va-payment-status__message">A paid status is recorded for this order in your existing payment history.</p>
     <?php elseif ($isPending): ?>
       <h1>Payment pending</h1>
       <p class="va-payment-status__message">We have not received final confirmation yet. Check your orders again before retrying payment.</p>

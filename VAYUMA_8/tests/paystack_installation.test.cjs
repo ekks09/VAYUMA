@@ -17,18 +17,20 @@ test('Paystack marketplace split uses integer minor units and the approved 2% co
     {gross_minor: 100000, platform_fee_minor: 2000, seller_minor: 98000}]);
 });
 
-test('Paystack hosted-checkout channels always include mobile money and allow only configured extras', () => {
+test('Paystack checkout only permits explicitly configured merchant-confirmed channels', () => {
   const configFile = path.join(root, 'config/paystack.php');
   const code = `echo json_encode(require ${JSON.stringify(configFile)});`;
-  const baseEnv = {...process.env, PAYSTACK_CHECKOUT_CHANNELS: ''};
+  const baseEnv = {...process.env, APP_ENV: 'staging', PAYSTACK_ENV: 'test', PAYSTACK_CHECKOUT_CHANNELS: ''};
   const defaults = spawnSync(php, ['-r', code], {encoding: 'utf8', env: baseEnv});
   assert.equal(defaults.status, 0, defaults.stderr);
-  assert.deepEqual(JSON.parse(defaults.stdout).checkout_channels, ['mobile_money']);
-  const expanded = spawnSync(php, ['-r', code], {encoding: 'utf8', env: {...baseEnv, PAYSTACK_CHECKOUT_CHANNELS: 'mobile_money,card,ussd'}});
+  assert.deepEqual(JSON.parse(defaults.stdout).checkout_channels, [], 'do not assume merchant capabilities');
+  const expanded = spawnSync(php, ['-r', code], {encoding: 'utf8', env: {...baseEnv, PAYSTACK_CHECKOUT_CHANNELS: 'card,ussd'}});
   assert.equal(expanded.status, 0, expanded.stderr);
-  assert.deepEqual(JSON.parse(expanded.stdout).checkout_channels, ['mobile_money', 'card', 'ussd']);
-  const missingMobile = spawnSync(php, ['-r', code], {encoding: 'utf8', env: {...baseEnv, PAYSTACK_CHECKOUT_CHANNELS: 'card'}});
-  assert.match(missingMobile.stderr + missingMobile.stdout, /must include mobile_money/, 'mobile money cannot be removed');
+  assert.deepEqual(JSON.parse(expanded.stdout).checkout_channels, ['card', 'ussd']);
+  const guardedCode = `try { require ${JSON.stringify(configFile)}; echo 'accepted'; } catch (Throwable $e) { echo 'rejected'; }`;
+  const unsupported = spawnSync(php, ['-r', guardedCode], {encoding: 'utf8', env: {...baseEnv, PAYSTACK_CHECKOUT_CHANNELS: 'cash'}});
+  assert.equal(unsupported.status, 0, unsupported.stderr);
+  assert.equal(unsupported.stdout, 'rejected', 'unsupported methods fail closed');
 });
 
 test('minor-unit parser rejects malformed, zero, and precision-losing prices', () => {
@@ -39,10 +41,25 @@ test('minor-unit parser rejects malformed, zero, and precision-losing prices', (
   assert.deepEqual(JSON.parse(result.stdout), [true, true, true, true, true]);
 });
 
+test('the unified client converts exact decimal amounts and does not require mobile-money phone fields for hosted checkout', () => {
+  const client = read('lib/paystack_client.php');
+  const legacy = read('lib/paystack.php');
+  assert.match(client, /function paystack_amount_minor_units/);
+  assert.match(client, /array_diff\(\$requestedChannels, \$allowedCheckoutChannels\)/);
+  assert.doesNotMatch(client, /Mobile money phone number is required/);
+  assert.match(legacy, /require_once __DIR__ \. '\/paystack_client\.php'/);
+  assert.doesNotMatch(legacy, /function paystack_api\(/, 'there is only one Paystack HTTP implementation');
+  const helper = path.join(root, 'lib/paystack_client.php');
+  const code = `require ${JSON.stringify(helper)}; echo json_encode([paystack_amount_minor_units('120.05'),paystack_amount_minor_units('0.01')]);`;
+  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', code], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.deepEqual(JSON.parse(result.stdout), [12005, 1]);
+});
+
 test('subscription Paystack checkout is one-time and remains behind runtime readiness checks', () => {
   const checkout = read('paystack_subscribe.php');
   const settlement = read('lib/paystack_subscription_payments.php');
-  assert.ok(checkout.indexOf('vayuma_require_payment_processing();') < checkout.indexOf('paystack_initialize('));
+  assert.ok(checkout.indexOf('vayuma_require_payment_processing();') < checkout.indexOf('paystack_client_initialize('));
   assert.match(checkout, /'purpose'\s*=>\s*'vayuma_subscription_term'/);
   assert.match(settlement, /auto_renew=0/);
   assert.doesNotMatch(checkout, /paystack_api\([^\n]*['\"]\/subscription['\"]/i);
@@ -57,7 +74,7 @@ test('marketplace payment path requires verified seller subaccounts and queues c
   assert.match(helper, /'channels'\s*=>\s*\$config\['checkout_channels'\]/);
   const paystackConfig = read('config/paystack.php');
   assert.match(paystackConfig, /'checkout_channels'\s*=>\s*\$checkoutChannels/);
-  assert.match(paystackConfig, /'mobile_money',\s*\$checkoutChannels,\s*true/);
+  assert.match(paystackConfig, /'capabilities_confirmed'\s*=>/);
   assert.match(helper, /status='refund_pending'/);
   assert.match(orders, /vayuma_mp_paystack_request_refund/);
   assert.match(orders, /payment_status.*!== 'paid'/);
@@ -70,8 +87,8 @@ test('sequential checkout and webhook confirmation share the guarded processing 
   const gate = read('includes/payment_gate.php');
   assert.match(cart, /paystack_start\.php/);
   assert.match(cart, /paymentQueue\[0\]\.authorization_url/);
-  assert.match(callback, /paystack_verify\(/);
-  assert.match(callback, /if \(\$paymentConfirmed\)/);
+  assert.match(callback, /paystack_client_verify\(/);
+  assert.match(callback, /if \(\$paymentConfirmed && vayuma_payment_processing_enabled\(\)\)/);
   assert.match(callback, /unset\(\$_SESSION\['mp_paystack_batches'\]\[\$batchToken\]\)/);
   assert.match(webhook, /vayuma_mp_paystack_settle/);
   assert.match(gate, /PAYMENTS_ENABLED/);
@@ -80,18 +97,20 @@ test('sequential checkout and webhook confirmation share the guarded processing 
   assert.match(gate, /https/);
 });
 
-test('payment gate auto-opens only with complete mode-matched configuration and supports an emergency stop', () => {
+test('payment gate requires explicit opt-in and strict mode-matched production configuration', () => {
   const gate = path.join(root, 'includes/payment_gate.php');
   const code = `require ${JSON.stringify(gate)}; echo json_encode(vayuma_payment_processing_enabled());`;
   const base = {
     ...process.env,
     PAYMENTS_ENABLED: '1',
     PAYSTACK_ENV: 'test',
+    PAYSTACK_MARKETPLACE_FEE_BPS: '200',
     PAYSTACK_SECRET_KEY: 'sk_test_example',
     PAYSTACK_PUBLIC_KEY: 'pk_test_example',
     PAYSTACK_WEBHOOK_SECRET: 'webhook_example',
     PAYSTACK_CURRENCY: 'KES',
-    PAYSTACK_CHECKOUT_CHANNELS: 'mobile_money',
+    PAYSTACK_CHECKOUT_CHANNELS: 'card',
+    PAYSTACK_CAPABILITIES_CONFIRMED: '1',
     PAYSTACK_CALLBACK_URL: 'https://shop.example.test/paystack_verify.php',
     PAYSTACK_SUBSCRIPTION_CALLBACK_URL: 'https://shop.example.test/paystack_subscription_return.php',
     PAYSTACK_MARKETPLACE_CALLBACK_URL: 'https://shop.example.test/api/market/paystack_return.php',
@@ -101,7 +120,7 @@ test('payment gate auto-opens only with complete mode-matched configuration and 
   assert.equal(run({...base, APP_ENV: 'staging'}), 'true');
   const withoutSwitch = {...base};
   delete withoutSwitch.PAYMENTS_ENABLED;
-  assert.equal(run({...withoutSwitch, APP_ENV: 'staging'}), 'true', 'valid configuration auto-enables when the optional switch is unset');
+  assert.equal(run({...withoutSwitch, APP_ENV: 'staging'}), 'false', 'payment processing stays closed unless explicitly enabled');
   const {PAYSTACK_PUBLIC_KEY, ...withoutPublicKey} = base;
   assert.equal(run({...withoutPublicKey, APP_ENV: 'staging'}), 'true');
   assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'false');
@@ -110,7 +129,130 @@ test('payment gate auto-opens only with complete mode-matched configuration and 
   assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_SECRET_KEY: 'sk_live_example'}), 'false');
   assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_ENV: 'live', PAYSTACK_SECRET_KEY: 'sk_live_example', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'false');
   assert.equal(run({...base, APP_ENV: 'production', PAYSTACK_ENV: 'live', PAYSTACK_SECRET_KEY: 'sk_live_example', PAYSTACK_PUBLIC_KEY: 'pk_live_example'}), 'true');
-  assert.equal(run({...base, APP_ENV: 'production', PAYSTACK_WEBHOOK_SECRET: ''}), 'false');
+  const withoutExplicitLiveOptIn = {...base, APP_ENV: 'production', PAYSTACK_ENV: 'live', PAYSTACK_SECRET_KEY: 'sk_live_example'};
+  delete withoutExplicitLiveOptIn.PAYMENTS_ENABLED;
+  assert.equal(run(withoutExplicitLiveOptIn), 'false');
+  assert.equal(run({...base, APP_ENV: 'production', PAYSTACK_ENV: 'test'}), 'false');
+  assert.equal(run({...base, APP_ENV: 'staging', PAYSTACK_ENV: 'live', PAYSTACK_SECRET_KEY: 'sk_live_example'}), 'false');
+  assert.equal(run({...base, APP_ENV: 'production', PAYSTACK_SECRET_KEY: ''}), 'false');
+});
+
+test('Paystack config refuses implicit mode and cross-environment keys', () => {
+  const config = path.join(root, 'config/paystack.php');
+  const code = `try { $c = require ${JSON.stringify(config)}; echo $c['environment']; } catch (Throwable $e) { echo 'blocked'; }`;
+  const readMode = env => spawnSync(php, ['-r', code], {encoding: 'utf8', env: {...process.env, ...env}}).stdout.trim();
+  assert.equal(readMode({APP_ENV: 'staging', PAYSTACK_ENV: 'test'}), 'test');
+  assert.equal(readMode({APP_ENV: 'production', PAYSTACK_ENV: 'live'}), 'live');
+  assert.equal(readMode({APP_ENV: 'production', PAYSTACK_ENV: 'test'}), 'blocked');
+  assert.equal(readMode({APP_ENV: 'staging', PAYSTACK_ENV: 'live'}), 'blocked');
+  assert.equal(readMode({APP_ENV: 'staging', PAYSTACK_ENV: ''}), 'blocked');
+});
+
+test('pausing new charges leaves existing payment verification configuration ready', () => {
+  const gate = path.join(root, 'includes/payment_gate.php');
+  const client = path.join(root, 'lib/paystack_client.php');
+  const readinessCode = `require ${JSON.stringify(gate)}; echo json_encode([vayuma_payment_configuration_ready(),vayuma_payment_processing_enabled()]);`;
+  const initializeCode = `require ${JSON.stringify(client)}; try { paystack_client_initialize(['email'=>'buyer@example.test','amount'=>'1.00','currency'=>'KES','callback_url'=>'https://shop.example.test/return','metadata'=>['domain'=>'marketplace']]); echo 'unexpected'; } catch (Throwable $e) { echo 'blocked'; }`;
+  const env = {
+    ...process.env,
+    APP_ENV: 'production', PAYSTACK_ENV: 'live', PAYMENTS_ENABLED: '0',
+    PAYSTACK_SECRET_KEY: 'sk_live_example', PAYSTACK_PUBLIC_KEY: '',
+    PAYSTACK_CURRENCY: 'KES', PAYSTACK_CHECKOUT_CHANNELS: 'card',
+    PAYSTACK_CAPABILITIES_CONFIRMED: '1', PAYSTACK_MARKETPLACE_FEE_BPS: '200',
+    PAYSTACK_SUBSCRIPTION_CALLBACK_URL: 'https://shop.example.test/paystack_subscription_return.php',
+    PAYSTACK_MARKETPLACE_CALLBACK_URL: 'https://shop.example.test/api/market/paystack_return.php',
+    PAYSTACK_WEBHOOK_URL: 'https://shop.example.test/paystack_webhook.php',
+  };
+  const ready = spawnSync(php, ['-r', readinessCode], {encoding: 'utf8', env});
+  assert.equal(ready.status, 0, ready.stderr);
+  assert.deepEqual(JSON.parse(ready.stdout), [true, false]);
+  const initialize = spawnSync(php, ['-r', initializeCode], {encoding: 'utf8', env});
+  assert.equal(initialize.status, 0, initialize.stderr);
+  assert.equal(initialize.stdout, 'blocked', 'disabled mode cannot create a Paystack transaction');
+  assert.match(read('paystack_webhook.php'), /vayuma_require_payment_verification\(\)/);
+  assert.match(read('paystack_subscription_webhook.php'), /vayuma_require_payment_verification\(\)/);
+});
+
+test('standard Paystack webhook HMAC is checked against the server secret', () => {
+  const security = path.join(root, 'lib/paystack_webhook_security.php');
+  const code = `require ${JSON.stringify(security)}; $raw='{"event":"charge.success"}'; $secret='fake-test-secret'; $valid=hash_hmac('sha512',$raw,$secret); echo json_encode([paystack_verify_webhook_signature($raw,$secret,[],['HTTP_X_PAYSTACK_SIGNATURE'=>$valid]),paystack_verify_webhook_signature($raw,$secret,[],['HTTP_X_PAYSTACK_SIGNATURE'=>str_repeat('0',128)])]);`;
+  const result = spawnSync(php, ['-r', code], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.deepEqual(JSON.parse(result.stdout), [true, false]);
+});
+
+test('marketplace checkout binds expiring quotes to the buyer and reserves/refunds stock idempotently', () => {
+  const quote = read('api/market/quote.php');
+  const checkout = read('api/market/checkout.php');
+  const directOrder = read('api/market/order_create.php');
+  const orders = read('lib/market_orders.php');
+  const settlement = read('lib/paystack_marketplace.php');
+  const cart = read('assets/js/store-cart.js');
+  assert.match(quote, /vayuma_mo_quote\(/);
+  assert.match(quote, /'buyer_id'\s*=>\s*\$buyerId/);
+  assert.match(quote, /'expires_at'\s*=>\s*time\(\) \+ 600/);
+  assert.match(checkout, /hash_equals\(\$lineKey\(\$storedQuote\), \$lineKey\(\$currentQuote\)\)/);
+  assert.match(checkout, /'quote_changed'/);
+  assert.match(checkout, /\$quoteToken/);
+  assert.match(directOrder, /\(string\)\$line\['unit_price'\]/);
+  assert.match(orders, /\$expectedUnitPrice !== null/);
+  assert.match(orders, /checkout_token=\? AND listing_id=\?/);
+  assert.match(orders, /stock_reserved/);
+  assert.match(settlement, /quantity=quantity-\? WHERE id=\? AND status='available' AND quantity>=\?/);
+  assert.match(settlement, /refund_requested_at IS NULL/);
+  assert.match(cart, /mktCartAddress/);
+  assert.match(cart, /quoteToken/);
+});
+
+test('subscription billing durations use the configured one-time term', () => {
+  const helper = path.join(root, 'lib/subscription_lib.php');
+  const code = `require ${JSON.stringify(helper)}; echo json_encode([paystack_next_billing_date('monthly','2026-01-31 12:00:00'),paystack_next_billing_date('quarterly','2026-01-31 12:00:00'),paystack_next_billing_date('biannually','2026-01-31 12:00:00'),paystack_next_billing_date('annually','2026-01-31 12:00:00')]);`;
+  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', code], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.deepEqual(JSON.parse(result.stdout), ['2026-02-28', '2026-04-30', '2026-07-31', '2027-01-31']);
+});
+
+test('subscription renewal confirms the displayed server plan tuple and remains one-time', () => {
+  const pay = read('paystack_subscribe.php');
+  const paymentHelper = read('lib/paystack_subscription_payments.php');
+  const subscribeScreen = read('subscribe.php');
+  const statusScreen = read('subscription.php');
+  const receiptScreen = read('subscription_receipt.php');
+  const migration = read('database/migrations/paystack_subscriptions.sql');
+  assert.match(pay, /\$membership\['monthly_price'\]/);
+  assert.match(pay, /paystack_amount_minor_units\(\$expectedAmount\) === paystack_amount_minor_units\(\$price\)/);
+  assert.match(pay, /\$expectedCurrency !== \$currency \|\| \$expectedInterval !== \$interval/);
+  assert.match(pay, /'amount' => \$price/);
+  assert.match(pay, /'currency' => \$currency/);
+  assert.match(subscribeScreen, /name="expected_amount"/);
+  assert.match(statusScreen, /name="expected_amount"/);
+  assert.match(paymentHelper, /auto_renew=0/);
+  assert.match(paymentHelper, /paystack_next_billing_date\(\$billingInterval, \$baseDate\)/);
+  assert.match(paymentHelper, /Verified Paystack amount does not match the stored plan price/);
+  assert.match(paymentHelper, /Verified Paystack currency does not match the subscription plan/);
+  assert.match(paymentHelper, /sp\.currency AS payment_currency/);
+  assert.match(paymentHelper, /\$membership\['payment_currency'\]/);
+  assert.match(migration, /ADD COLUMN currency VARCHAR\(3\) NOT NULL DEFAULT/);
+  assert.match(receiptScreen, /p\.currency/);
+  assert.match(receiptScreen, /\$p\['currency'\]/);
+});
+
+test('failed and delayed webhook events verify provider state before releasing a checkout', () => {
+  const market = read('paystack_webhook.php');
+  const subscription = read('paystack_subscription_webhook.php');
+  const subscriptionReturn = read('paystack_subscription_return.php');
+  const subscriptionStatus = read('api/subscription_status.php');
+  const orderStatus = read('api/order_payment_status.php');
+  assert.match(market, /charge\.failed[\s\S]*?paystack_client_verify\(\$marketReference\)/);
+  assert.match(market, /not in a terminal provider state/);
+  assert.match(subscription, /charge\.failed[\s\S]*?paystack_client_verify\(\$reference\)/);
+  assert.match(subscription, /\['failed', 'abandoned', 'cancelled'\]/);
+  assert.match(subscriptionReturn, /Pending\/unknown states are not terminal/);
+  assert.match(subscriptionReturn, /Do not pay again/);
+  assert.match(subscriptionStatus, /payment_method.*paystack/);
+  assert.match(subscriptionStatus, /paystack_client_verify\(\$reference\)/);
+  assert.match(subscriptionStatus, /Unknown or pending states deliberately preserve local pending/);
+  assert.match(orderStatus, /vayuma_payment_configuration_ready\(\)/);
 });
 
 test('subscription webhook ignores recurring invoice and provider-subscription events', () => {
@@ -142,4 +284,9 @@ test('marketplace migration stores separate payment and audited seller-account r
   assert.match(sql, /CREATE TABLE IF NOT EXISTS mp_seller_paystack_audit/);
   assert.match(sql, /paystack_subaccount_status/);
   assert.match(sql, /refund_pending/);
+  const integrity = fs.readFileSync(path.join(root, 'database/migrations/paystack_checkout_integrity.sql'), 'utf8');
+  assert.match(integrity, /ADD COLUMN checkout_token VARCHAR\(64\)/);
+  assert.match(integrity, /ADD COLUMN stock_reserved TINYINT\(1\)/);
+  assert.match(integrity, /duplicate_checkout_lines/);
+  assert.match(integrity, /CREATE UNIQUE INDEX uq_mp_checkout_line/);
 });

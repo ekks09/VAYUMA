@@ -318,8 +318,9 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title">Farm details</h1>
         <p class="fs-lead">Tell VAYUMA about this farm. You can register more farms later.</p>
-        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" data-queue-account="<?= (int)$userId ?>" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h(bin2hex(random_bytes(16))) ?>">
             <input type="hidden" name="step" value="identity">
             <?php if (isset($_GET['intent']) && $_GET['intent'] === 'new'): ?><input type="hidden" name="intent" value="new_farm"><?php endif; ?>
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
@@ -373,8 +374,9 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title"><?= $h(t('fs_loc_title')) ?></h1>
         <p class="fs-lead"><?= $h(t('fs_loc_lead')) ?></p>
-        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" id="locationForm" class="<?= $hasSavedGps ? 'is-gps' : '' ?>" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" data-queue-account="<?= (int)$userId ?>" id="locationForm" class="<?= $hasSavedGps ? 'is-gps' : '' ?>" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h(bin2hex(random_bytes(16))) ?>">
             <input type="hidden" name="step" value="location">
             <input type="hidden" name="submission_token" value="<?= $h($locationSubmissionToken) ?>">
             <input type="hidden" name="location_updated_at" value="<?= $h($location['updated_at'] ?? '') ?>">
@@ -498,8 +500,9 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title"><?= $h(t('fs_base_title')) ?></h1>
         <p class="fs-lead"><?= $h(t('fs_base_lead')) ?></p>
-        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" id="baselineForm" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" data-queue-account="<?= (int)$userId ?>" id="baselineForm" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h(bin2hex(random_bytes(16))) ?>">
             <input type="hidden" name="step" value="baseline">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <script id="cropMap" type="application/json"><?= $cropMapJs ?></script>
@@ -675,8 +678,9 @@ $todayIso = date('Y-m-d');
             </div>
         </div>
 
-        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step">
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" data-queue-account="<?= (int)$userId ?>">
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h(bin2hex(random_bytes(16))) ?>">
             <input type="hidden" name="step" value="review">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <div class="fs-actions">

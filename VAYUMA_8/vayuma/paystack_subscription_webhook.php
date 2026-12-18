@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/payment_gate.php';
-vayuma_require_payment_processing();
+vayuma_require_payment_verification();
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/paystack_client.php';
 require_once __DIR__ . '/lib/paystack_subscription_payments.php';
@@ -18,8 +18,9 @@ function paystack_webhook_response(int $status, string $message): never
     exit;
 }
 
-$secretKey = paystack_config()['secret_key'] ?? '';
-$webhookSecrets = paystack_config()['webhook_secrets'] ?? [];
+$paystackConfig = paystack_client_config();
+$secretKey = $paystackConfig['secret_key'] ?? '';
+$webhookSecrets = $paystackConfig['webhook_secrets'] ?? [];
 if ($secretKey === '' || str_starts_with($secretKey, 'YOUR_')) {
     error_log('VAYUMA Paystack webhook: secret key is not configured.');
     paystack_webhook_response(503, 'Webhook is not configured.');
@@ -94,19 +95,32 @@ try {
         if ($reference === '') {
             throw new RuntimeException('Failed Paystack event has no transaction reference.');
         }
-        $conn->begin_transaction();
-        $transactionOpen = true;
-        $stmt = $conn->prepare(
-            'UPDATE subscription_payments
-             SET status=\'failed\', result_description=?, callback_received_at=NOW()
-             WHERE payment_method=\'paystack\' AND paystack_reference=? AND status=\'pending\''
-        );
-        $description = (string)($data['gateway_response'] ?? 'Paystack payment failed.');
-        $stmt->bind_param('ss', $description, $reference);
-        $stmt->execute();
-        $stmt->close();
-        $conn->commit();
-        $transactionOpen = false;
+        // Provider events may arrive late or out of order. Verify before
+        // making a pending checkout retryable; a delayed failure event must
+        // not permit a second charge if the original transaction succeeded.
+        $verified = paystack_client_verify($reference);
+        $verifiedState = strtolower(trim((string)($verified['status'] ?? '')));
+        if ($verifiedState === 'success') {
+            paystack_apply_verified_subscription_payment($conn, $reference, $verified, null, 'webhook');
+        } elseif (in_array($verifiedState, ['failed', 'abandoned', 'cancelled'], true)) {
+            $conn->begin_transaction();
+            $transactionOpen = true;
+            $localStatus = $verifiedState === 'failed' ? 'failed' : 'cancelled';
+            $stmt = $conn->prepare(
+                "UPDATE subscription_payments
+                 SET status=?, result_description=?, callback_received_at=NOW()
+                 WHERE payment_method='paystack' AND paystack_reference=? AND status='pending'"
+            );
+            $description = 'Paystack verified that this payment was not completed.';
+            $stmt->bind_param('sss', $localStatus, $description, $reference);
+            $stmt->execute();
+            $stmt->close();
+            $conn->commit();
+            $transactionOpen = false;
+        } else {
+            // Leave this event unprocessed so provider retries can re-check it.
+            throw new RuntimeException('Subscription transaction is not in a terminal provider state.');
+        }
     } elseif (in_array($processingEventName, ['charge.success', 'invoice.payment_success'], true)) {
         if ($reference === '') {
             throw new RuntimeException('Successful Paystack event has no transaction reference.');
@@ -209,6 +223,6 @@ try {
     if ($transactionOpen) {
         $conn->rollback();
     }
-    error_log('VAYUMA Paystack webhook processing failed: ' . $e->getMessage());
+    error_log('VAYUMA Paystack webhook processing failed; details withheld.');
     paystack_webhook_response(500, 'Event processing failed; Paystack may retry.');
 }

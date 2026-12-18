@@ -15,8 +15,8 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community setup is required — apply the community setup SQL, then refresh.', feed_error_offline: "Connection problem — posts will load when the network recovers.", retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull down to refresh', pull_release: 'Release to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week', refresh: 'Refresh', refreshing: 'Refreshing…', load_more: 'Load older posts', loading_more: 'Loading older posts…', empty_filter: 'No posts match these filters.', clear_filters: 'Clear filters', search_posts: 'Search posts…', all_posts: 'All posts', filters: 'Search and filters', farmers: 'Farmers', guides: 'Guides', alerts: 'Alerts', market: 'Market', show_new_count: 'Show {count} new posts', load_new: 'Loading new posts…', no_new_posts: 'No new posts right now' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Usanidi wa Jamii unahitajika — tekeleza SQL ya usanidi wa Jamii, kisha onyesha upya.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Vuta chini ili kuonyesha upya', pull_release: 'Achia ili kuonyesha upya', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii', refresh: 'Onyesha upya', refreshing: 'Inasasisha…', load_more: 'Machapisho ya zamani', loading_more: 'Inapakia machapisho ya zamani…', empty_filter: 'Hakuna machapisho yanayolingana na vichujio hivi.', clear_filters: 'Futa vichujio', search_posts: 'Tafuta machapisho…', all_posts: 'Machapisho yote', filters: 'Tafuta na uchuje', farmers: 'Wakulima', guides: 'Miongozo', alerts: 'Tahadhari', market: 'Soko', show_new_count: 'Onyesha machapisho {count} mapya', load_new: 'Inapakia machapisho mapya…', no_new_posts: 'Hakuna machapisho mapya kwa sasa' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community is temporarily unavailable. Please try again later.', feed_error_offline: "Connection problem — posts will load when the network recovers.", showing_cached_feed: 'Showing posts last updated {time}.', retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull down to refresh', pull_release: 'Release to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week', refresh: 'Refresh', refreshing: 'Refreshing…', load_more: 'Load older posts', loading_more: 'Loading older posts…', empty_filter: 'No posts match these filters.', clear_filters: 'Clear filters', search_posts: 'Search posts…', all_posts: 'All posts', filters: 'Search and filters', farmers: 'Farmers', guides: 'Guides', alerts: 'Alerts', market: 'Market', show_new_count: 'Show {count} new posts', load_new: 'Loading new posts…', no_new_posts: 'No new posts right now' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Jamii haipatikani kwa sasa. Tafadhali jaribu tena baadaye.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', showing_cached_feed: 'Unaona machapisho yaliyosasishwa mwisho {time}.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Vuta chini ili kuonyesha upya', pull_release: 'Achia ili kuonyesha upya', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii', refresh: 'Onyesha upya', refreshing: 'Inasasisha…', load_more: 'Machapisho ya zamani', loading_more: 'Inapakia machapisho ya zamani…', empty_filter: 'Hakuna machapisho yanayolingana na vichujio hivi.', clear_filters: 'Futa vichujio', search_posts: 'Tafuta machapisho…', all_posts: 'Machapisho yote', filters: 'Tafuta na uchuje', farmers: 'Wakulima', guides: 'Miongozo', alerts: 'Tahadhari', market: 'Soko', show_new_count: 'Onyesha machapisho {count} mapya', load_new: 'Inapakia machapisho mapya…', no_new_posts: 'Hakuna machapisho mapya kwa sasa' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
@@ -26,9 +26,10 @@ const state = {
   cursor: null, loading: false, ended: false, autoRetries: 0,
   generation: 0, requestController: null, filterType: '', query: '',
   headId: Number((boot.feed && boot.feed.posts && boot.feed.posts[0] && boot.feed.posts[0].id) || 0),
+  feedLoadedAt: boot.feedLoadedAt || '',
   newerCount: 0, lastNewCheck: 0,
   scrollPos: {}, rendered: new Set(), seen: new Set(), seenTimer: null,
-  currentPost: null, handleDismissals: (boot.profile && boot.profile.handle_dismissals) || 0,
+  currentPost: null, postById: new Map(), handleDismissals: (boot.profile && boot.profile.handle_dismissals) || 0,
   dataSaver: !!(boot.profile && boot.profile.data_saver),
   // Per-session / per-device diversification (§3)
   deviceId: null,
@@ -213,32 +214,91 @@ async function api(path, body, method = 'GET', signal = null) {
     // because navigator.onLine is false (proxied webviews often lie about it).
     const off = $('#cmOffline');
     if (off) off.hidden = false;
-    return { ok: false, error: { code: 'offline', message: 'Network error' } };
+    const message = window.VayumaFeedback
+      ? window.VayumaFeedback.failureText('offline', 0)
+      : (boot.lang === 'sw' ? 'Muunganisho umekatika. Jaribu tena.' : 'Connection interrupted. Please try again.');
+    return { ok: false, error: { code: 'offline', message } };
   }
   const off = $('#cmOffline');
   if (off) off.hidden = true;
   if (res.status === 204) return { ok: true, data: {} };
-  const j = await res.json().catch(() => ({ ok: false, error: { code: 'server', message: 'Network error' } }));
+  const j = await res.json().catch(() => ({ ok: false, error: { code: 'server' } }));
+  if (!res.ok || !j || j.ok !== true) {
+    const code = j && j.error && j.error.code;
+    const message = window.VayumaFeedback
+      ? window.VayumaFeedback.responseText({ error: j && j.error, status: res.status }, code)
+      : (boot.lang === 'sw' ? 'Hatukuweza kukamilisha ombi hili. Jaribu tena.' : 'We couldn’t complete that just now. Please try again.');
+    return Object.assign({}, j || {}, { ok: false, error: Object.assign({}, (j && j.error) || {}, { code: code || 'server', message }) });
+  }
   return j;
 }
 
 /* ------------------------------------------------------- offline outbox §5.4 */
 const outboxKey = 'cm_outbox';
-function outboxPush(item) {
-  const q = JSON.parse(localStorage.getItem(outboxKey) || '[]');
-  q.push(item);
-  localStorage.setItem(outboxKey, JSON.stringify(q));
-  toast('Waiting for network');
+let outboxFlushing = false;
+function readOutbox() {
+  try {
+    const value = JSON.parse(localStorage.getItem(outboxKey) || '[]');
+    return Array.isArray(value) ? value.filter((item) => item && item.endpoint && item.body) : [];
+  } catch (_) { return []; }
 }
-async function outboxFlush() {
-  const q = JSON.parse(localStorage.getItem(outboxKey) || '[]');
-  if (!q.length) return;
-  localStorage.setItem(outboxKey, '[]');
-  for (const item of q) {
-    try { await api(item.endpoint, item.body, 'POST'); } catch (e) { outboxPush(item); }
+function outboxPush(item) {
+  try {
+    const q = readOutbox();
+    // Bind queued writes to the signed-in community profile so a shared-device
+    // account switch can never replay one farmer's read/mutation under another.
+    item.profile_id = Number((boot.profile && boot.profile.id) || 0);
+    // Coalesce repeated read receipts; retain mutation IDs for idempotent writes.
+    const signature = item.endpoint === 'notifications_read.php' && item.body && item.body.all
+      ? `notifications_read:all:${item.profile_id}` : '';
+    if (!signature || !q.some((entry) => entry._signature === signature && entry.profile_id === item.profile_id)) {
+      if (signature) item._signature = signature;
+      if (q.length >= 100) { toast(boot.lang === 'sw' ? 'Mabadiliko hayajahifadhiwa. Unganisha mtandao ujaribu tena.' : 'This change could not be saved. Reconnect and try again.'); return false; }
+      q.push(item);
+      localStorage.setItem(outboxKey, JSON.stringify(q));
+    }
+    toast(boot.lang === 'sw' ? 'Imehifadhiwa kwenye kifaa · itasawazishwa mtandao ukirudi' : 'Saved on this device · will sync when connected');
+    return true;
+  } catch (_) {
+    toast(boot.lang === 'sw' ? 'Mabadiliko hayajahifadhiwa kwenye kifaa hiki. Jaribu tena.' : 'This change could not be saved on this device. Please try again.');
+    return false;
   }
 }
-window.addEventListener('online', () => { $('#cmOffline').hidden = true; outboxFlush(); if (!state.loading) renderFeed(false); });
+async function outboxFlush() {
+  if (outboxFlushing) return;
+  const q = readOutbox();
+  const profileId = Number((boot.profile && boot.profile.id) || 0);
+  if (!q.length || profileId < 1) return;
+  const eligible = q.filter((item) => Number(item.profile_id) === profileId);
+  const deferred = q.filter((item) => Number(item.profile_id) > 0 && Number(item.profile_id) !== profileId);
+  if (!eligible.length) return;
+  outboxFlushing = true;
+  const retry = [];
+  try {
+    for (let index = 0; index < eligible.length; index++) {
+      const item = eligible[index];
+      const result = await api(item.endpoint, item.body, 'POST');
+      if (!result || !result.ok) {
+        // Keep every action that the server has not explicitly confirmed. This
+        // includes expired sessions and rejected requests; never report sync or
+        // discard a farmer's local change on an auth/security response.
+        retry.push(...eligible.slice(index));
+        break; // avoid a burst of doomed requests during an outage
+      }
+    }
+    try { localStorage.setItem(outboxKey, JSON.stringify(deferred.concat(retry))); } catch (_) { /* keep app usable */ }
+  } finally { outboxFlushing = false; }
+}
+window.addEventListener('online', () => {
+  $('#cmOffline').hidden = true;
+  outboxFlush();
+  // Keep already-rendered cards mounted to preserve reading position. Only
+  // rebuild when the previous network failure left the feed empty.
+  if (!state.loading) {
+    if (state.rendered.size === 0) renderFeed(false);
+    else checkForNewPosts(true);
+  }
+});
 // 2026-12-14 user master prompt: the strip shows ONLY when
 // navigator.onLine === false or fetch() throws a genuine network error
 // (api() catch below) — never on HTTP 200 empty lists or backend SQL errors.
@@ -360,6 +420,8 @@ function buildCard(post) {
     more.onclick = (e) => { e.stopPropagation(); body.classList.add('is-open'); more.remove(); };
     if (post.body.length > 160) card.appendChild(more);
   }
+  const sourceAttribution = communitySourceAttribution(post);
+  if (sourceAttribution) card.appendChild(el('div', 'cm-source-row', sourceAttribution));
 
   // image frame §4.5
   if (post.image && post.image.url) {
@@ -418,6 +480,16 @@ function buildCard(post) {
   return card;
 }
 
+function communitySourceAttribution(post) {
+  const source = post && post.source;
+  if (!source || (!source.name && !source.title && !source.license)) return '';
+  const label = source.name || 'Source';
+  const title = source.title ? `, “${source.title}”` : '';
+  const year = source.year && Number.isFinite(Number(source.year)) ? ` (${Number(source.year)})` : '';
+  const license = source.license ? ` Licence: ${source.license}.` : ' Licence information unavailable.';
+  return `Adapted from ${label}${title}${year}.${license}`;
+}
+
 function setCommunityImageFallback(img, rawUrl, onFail) {
   img.onerror = () => {
     if (!img.dataset.proxyTried) {
@@ -453,32 +525,45 @@ function buildVote(post, rerender) {
   if (post.my_vote === -1) down.classList.add('is-down');
   const doVote = (v) => {
     if (!boot.profile || !boot.profile.handle) { openHandleSheet(); return; }
-    const next = post.my_vote === v ? 0 : v;
+    const previousVote = post.my_vote;
+    const previousScore = post.score;
+    const next = previousVote === v ? 0 : v;
     const direction = next === 1 ? 'up' : next === -1 ? 'down' : 'clear';
     const mutationId = 'cm-' + post.post_key + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    post.score += next - post.my_vote;
-    post.my_vote = next;
-    up.classList.toggle('is-up', next === 1);
-    down.classList.toggle('is-down', next === -1);
-    wrap.classList.toggle('is-upvoted', next === 1);
-    wrap.classList.toggle('is-downvoted', next === -1);
-    score.textContent = post.score === 0 ? 'Vote' : fmtCount(post.score);
-    (v === 1 ? up : down).classList.add('pulse');
-    setTimeout(() => (v === 1 ? up : down).classList.remove('pulse'), 140);
-    api('vote.php', { post_key: post.post_key, direction, client_mutation_id: mutationId }, 'POST')
+    const body = { post_key: post.post_key, direction, client_mutation_id: mutationId };
+    const paintVote = () => {
+      up.classList.toggle('is-up', post.my_vote === 1);
+      down.classList.toggle('is-down', post.my_vote === -1);
+      wrap.classList.toggle('is-upvoted', post.my_vote === 1);
+      wrap.classList.toggle('is-downvoted', post.my_vote === -1);
+      score.textContent = post.score === 0 ? 'Vote' : fmtCount(post.score);
+    };
+    up.disabled = down.disabled = true;
+    up.setAttribute('aria-busy', 'true');
+    down.setAttribute('aria-busy', 'true');
+    const keepPendingLocally = () => {
+      if (!outboxPush({ endpoint: 'vote.php', body, ts: Date.now() })) return false;
+      post.score = previousScore + next - previousVote;
+      post.my_vote = next;
+      paintVote();
+      return true;
+    };
+    api('vote.php', body, 'POST')
       .then((j) => {
-        if (!j.ok) {
-          post.score -= next - post.my_vote;
-          post.my_vote = v === 1 ? 0 : 1;
-          toast("Couldn't save your vote");
-          rerender();
-        } else {
-          score.textContent = j.data.score === 0 ? 'Vote' : fmtCount(j.data.score);
-          post.my_vote = j.data.user_vote;
+        if (!j || !j.ok) {
+          if (j && j.error && ['offline', 'server'].includes(j.error.code)) { keepPendingLocally(); return; }
+          toast(j && j.error && j.error.message ? j.error.message : (boot.lang === 'sw' ? 'Kura haikuhifadhiwa. Jaribu tena.' : 'Your vote wasn’t saved. Please try again.'));
+          return;
         }
+        post.score = Number(j.data.score) || 0;
+        post.my_vote = Number(j.data.user_vote) || 0;
+        paintVote();
       })
-      .catch(() => {
-        outboxPush({ endpoint: 'vote.php', body: { post_key: post.post_key, direction, client_mutation_id: mutationId }, ts: Date.now() });
+      .catch(() => { keepPendingLocally(); })
+      .finally(() => {
+        up.disabled = down.disabled = false;
+        up.removeAttribute('aria-busy');
+        down.removeAttribute('aria-busy');
       });
   };
   up.onclick = (e) => { e.stopPropagation(); doVote(1); };
@@ -539,7 +624,6 @@ function feedRequestParams() {
 async function checkForNewPosts(force = false) {
   if (newPostPollBusy || state.loading || document.hidden) return null;
   if (!force && Date.now() - state.lastNewCheck < 60000) return null;
-  state.lastNewCheck = Date.now();
   newPostPollBusy = true;
   const params = Object.assign(feedRequestParams(), {
     mode: 'latest', poll: '1', since_ts: state.sinceTs || '', since_seq: state.sinceSeq || '',
@@ -562,19 +646,24 @@ async function checkForNewPosts(force = false) {
     }
     if (!j.data) return false;
     persistFeedCursor(j.data, true);
-    const newCount = Math.max(0, Number(j.data.new_count) || 0);
+    state.lastNewCheck = Date.now();
+    // `new_count` is authoritative server metadata for the current baseline.
+    // Never retain a locally-maximized count after posts are removed or become
+    // ineligible; polling only updates this indicator and never paints cards.
+    const newCount = Math.max(0, Math.floor(Number(j.data.new_count) || 0));
     if (j.data.pool_version) state.poolVersion = j.data.pool_version;
     if (j.data.session_nonce) state.sessionNonce = j.data.session_nonce;
     // Keep the original unread baseline until the user loads the new rows;
     // advancing it during polling would make the pill disappear on the next poll.
+    state.fabNewCount = newCount;
+    state.newerCount = newCount;
+    newPostsPill.hidden = newCount < 1;
     if (newCount > 0) {
-      state.fabNewCount = Math.max(state.fabNewCount, newCount);
-      state.newerCount = state.fabNewCount;
-      newPostsPill.textContent = newPostButtonLabel(state.fabNewCount);
-      newPostsPill.hidden = false;
-      const countEl = fab.querySelector('.cm-fab__count');
-      if (countEl) countEl.textContent = state.fabNewCount > 20 ? '20+' : String(state.fabNewCount);
+      newPostsPill.textContent = newPostButtonLabel(newCount);
+      newPostsPill.setAttribute('aria-label', newPostButtonLabel(newCount));
     }
+    const countEl = fab.querySelector('.cm-fab__count');
+    if (countEl) countEl.textContent = newCount > 20 ? '20+' : (newCount ? String(newCount) : '');
     return newCount;
   } finally {
     newPostPollBusy = false;
@@ -600,15 +689,24 @@ function safeCard(post) {
   if (post.circle_slug && (!post.circle || !post.circle.name)) {
     post.circle = { name: post.circle_slug, slug: post.circle_slug, accent: '#10B981' };
   }
-  if (post.desk_label && (!post.source || !post.source.name)) {
-    post.source = { name: post.desk_label, title: '', url: '', license: 'CC-BY-4.0', year: 2026 };
+  if (!post.source && (post.source_name || post.desk_label)) {
+    post.source = {
+      name: post.source_name || post.desk_label,
+      title: post.source_title || '',
+      url: '',
+      license: post.source_license_tier || '',
+      year: post.source_year == null ? null : Number(post.source_year),
+    };
   }
   if (post.image_path && (!post.image || !post.image.url)) {
     post.image = { url: post.image_path, w: post.image_w || 800, h: post.image_h || 600, color: post.image_color, kind: post.image_kind, credit: post.image_credit };
   }
+  if (!post.body && typeof post.summary === 'string') post.body = post.summary;
   if (post.body_paragraphs && Array.isArray(post.body_paragraphs) && post.body_paragraphs.length && !post.body) {
     post.body = post.body_paragraphs.join(' ');
   }
+  if (post.my_vote == null && post.user_vote != null) post.my_vote = Number(post.user_vote) || 0;
+  if (post.saved == null && post.bookmarked != null) post.saved = post.bookmarked === true || Number(post.bookmarked) === 1;
   post.author = post.author || {};
   post.author.handle = post.author.handle || 'vayuma_desk';
   post.author.display_name = post.author.display_name || post.author.handle;
@@ -616,11 +714,13 @@ function safeCard(post) {
   post.circle = post.circle || {};
   post.circle.slug = post.circle.slug || '';
   post.circle.name = post.circle.name || t('community');
-  post.type = post.type || 'farmer_live';
+  post.type = post.type || post.post_type || 'vc_guide';
   post.title = post.title || t('community');
   post.body = post.body || '';
   post.score = Number(post.score) || 0;
   post.comment_count = Number(post.comment_count) || 0;
+  state.postById.set(String(post.id), post);
+  if (post.post_key) state.postById.set(String(post.post_key), post);
   try {
     return buildCard(post);
   } catch (e) {
@@ -677,11 +777,14 @@ async function renderFeed(append = false) {
     syncLoadMore();
   };
   const mount = $('#cmFeed');
+  mount.querySelectorAll(append ? '.cm-load-error' : '.cm-errcard').forEach((notice) => notice.remove());
   if (!append) {
-    mount.textContent = '';
-    const stack = el('div', 'cm-skeleton-stack');
-    for (let i = 0; i < 6; i++) stack.appendChild(skeleton());
-    mount.appendChild(stack);
+    if (!mount.childElementCount) {
+      mount.textContent = '';
+      const stack = el('div', 'cm-skeleton-stack');
+      for (let i = 0; i < 6; i++) stack.appendChild(skeleton());
+      mount.appendChild(stack);
+    }
     state.ended = false;
     resetEndNote();
   }
@@ -715,7 +818,7 @@ async function renderFeed(append = false) {
     j = await api('feed.php', params, 'GET', controller.signal);
   }
   if (generation !== state.generation) return;
-  if (!append) mount.textContent = '';
+  if (!append && state.rendered.size === 0 && !mount.querySelector('.cm-card')) mount.textContent = '';
   if (!j.ok) {
     if (j.error && j.error.code === 'aborted') { finish(); return; }
     const offline = j && j.error && j.error.code === 'offline';
@@ -726,13 +829,21 @@ async function renderFeed(append = false) {
       state.newerCount = 0;
       const countEl = fab.querySelector('.cm-fab__count');
       if (countEl) countEl.textContent = '';
-      if (!append) mount.textContent = '';
+      if (!append && state.rendered.size === 0) mount.textContent = '';
       state.cursor = null;
       finish();
       return;
     }
     const err = el('div', 'cm-errcard' + (append ? ' cm-load-error' : ''));
-    err.appendChild(el('div', null, migrate ? t('feed_error_migrate') : (offline ? t('feed_error_offline') : t('feed_error'))));
+    const errorCopy = el('div', null, migrate ? t('feed_error_migrate') : (offline ? t('feed_error_offline') : t('feed_error')));
+    err.appendChild(errorCopy);
+    if (!append && state.rendered.size > 0 && state.feedLoadedAt) {
+      const updatedAt = new Date(state.feedLoadedAt);
+      if (!Number.isNaN(updatedAt.getTime())) {
+        const time = new Intl.DateTimeFormat(boot.lang === 'sw' ? 'sw-KE' : 'en-KE', { dateStyle: 'medium', timeStyle: 'short' }).format(updatedAt);
+        err.appendChild(el('div', 'cm-stale-feed-time', t('showing_cached_feed').replace('{time}', time)));
+      }
+    }
     const retry = el('button', null, append ? t('load_more') : t('retry'));
     retry.onclick = () => {
       err.remove();
@@ -749,13 +860,14 @@ async function renderFeed(append = false) {
     return;
   }
   state.autoRetries = 0;
+  state.feedLoadedAt = new Date().toISOString();
   // Capture server-issued diversification metadata
   if (j.data) {
     state.poolVersion = j.data.pool_version || null;
     if (j.data.session_nonce) state.sessionNonce = j.data.session_nonce;
     if (j.data.has_more !== undefined) state.ended = !j.data.has_more;
   }
-  const posts = (j.data && Array.isArray(j.data.posts)) ? j.data.posts : [];
+    const posts = (j.data && Array.isArray(j.data.posts)) ? j.data.posts : [];
   if (!posts.length && !append) {
     persistFeedCursor(j.data, false);
     const invite = el('div', 'cm-empty-invite');
@@ -779,8 +891,9 @@ async function renderFeed(append = false) {
   const fragment = document.createDocumentFragment();
   const now = Date.now();
   for (const post of posts) {
-    if (!post || post.id == null) continue;
-    const key = String(post.id);
+    if (!post || (post.id == null && post.post_key == null)) continue;
+    const cardId = post.id == null ? post.post_key : post.id;
+    const key = String(cardId);
     if (state.rendered.has(key)) continue;
     const node = safeCard(post);
     if (!node) continue;
@@ -797,7 +910,7 @@ async function renderFeed(append = false) {
     } catch (e) { /* localStorage unavailable */ }
     fragment.appendChild(node);
     painted++;
-    observeCard(post.id, node);
+    observeCard(cardId, node);
   }
   mount.appendChild(fragment);
   if (!append && (painted > 0 || posts.length === 0)) persistFeedCursor(j.data, false);
@@ -896,8 +1009,8 @@ newPostsPill.setAttribute('aria-live', 'polite');
 document.body.appendChild(newPostsPill);
 (function newPostsStyles() {
   const st = document.createElement('style');
-  st.textContent = '.cm-newposts{position:fixed;left:50%;transform:translateX(-50%);'
-    + 'bottom:calc(var(--dock-float-bottom,108px) + 72px);z-index:60;padding:10px 18px;'
+  st.textContent = '.cm-newposts{position:fixed;left:50%;top:calc(var(--hdr-h,56px) + var(--strip-h,48px) + 48px + env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);'
+    + 'max-width:calc(100vw - 24px);z-index:calc(var(--z-hdr,50) + 2);padding:10px 18px;'
     + 'border-radius:999px;background:#10B981;color:#04120C;font:700 13px/1 var(--font-sans,sans-serif);'
     + 'border:0;box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer}'
     + '.cm-newposts[hidden]{display:none}';
@@ -950,14 +1063,10 @@ window.addEventListener('scroll', updateFabVisibility, { passive: true });
 window.addEventListener('resize', updateFabVisibility);
 fab.onclick = async () => {
   if (state.fabNewCount > 0) {
-    // New posts waiting: jump to top and refresh
-    await smoothFeedToTop();
-    state.fabNewCount = 0;
-    const countEl = fab.querySelector('.cm-fab__count');
-    if (countEl) countEl.textContent = '';
-    await refreshFeedManually();
+    // Explicit retrieval inserts at the head while preserving the reader's
+    // current card/viewport anchor; never jump them away from their position.
+    await showNewPosts();
   } else {
-    // Caught up: smooth scroll to top + soft freshness check
     await smoothFeedToTop();
     await checkForNewPosts(true);
   }
@@ -978,11 +1087,17 @@ let manualRefreshBusy = false;
 async function refreshFeedManually() {
   if (manualRefreshBusy) return;
   manualRefreshBusy = true;
+  // Serialize with an active pagination/filter request rather than reporting a
+  // false failure or letting two feed operations race on the same cursor.
+  const idleDeadline = Date.now() + 5000;
+  while (state.loading && Date.now() < idleDeadline) await new Promise((resolve) => setTimeout(resolve, 50));
+  if (state.loading) {
+    manualRefreshBusy = false;
+    toast(t('feed_error'));
+    return;
+  }
   // Rotate session nonce on manual refresh for fresh diversification
   state.sessionNonce = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
-  state.fabNewCount = 0;
-  const countEl = fab.querySelector('.cm-fab__count');
-  if (countEl) countEl.textContent = '';
   const button = $('#cmRefreshBtn');
   const status = $('#cmFeedStatus');
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.classList.add('is-syncing'); }
@@ -1006,6 +1121,7 @@ async function refreshFeedManually() {
   const hint = $('#cmPullHint');
   const hintText = $('#cmPullHintText');
   let startY = 0;
+  let startX = 0;
   let distance = 0;
   let tracking = false;
   const reset = () => {
@@ -1021,11 +1137,17 @@ async function refreshFeedManually() {
       && target instanceof Element
       && !!target.closest('#cmPullHint, #cm-feed');
     startY = tracking ? event.touches[0].clientY : 0;
+    startX = tracking ? event.touches[0].clientX : 0;
     distance = 0;
   }, { passive: true });
   document.addEventListener('touchmove', (event) => {
     if (!tracking || event.touches.length !== 1) return;
-    distance = Math.max(0, event.touches[0].clientY - startY);
+    const dx = event.touches[0].clientX - startX;
+    const dy = event.touches[0].clientY - startY;
+    // A horizontal gesture is always left to the category strip/browser; it
+    // can never arm or cancel the vertical pull-refresh state.
+    if (Math.abs(dx) > Math.abs(dy)) { reset(); return; }
+    distance = Math.max(0, dy);
     if (distance > 12) {
       hint.classList.add('is-pulling');
       hintText.textContent = distance >= 72 ? t('pull_release') : t('pull_refresh');
@@ -1126,13 +1248,15 @@ async function showNewPosts() {
     let inserted = 0;
     for (let i = posts.length - 1; i >= 0; i--) {
       const post = posts[i];
-      const key = String(post && post.id);
-      if (!post || post.id == null || state.rendered.has(key)) continue;
+      if (!post || (post.id == null && post.post_key == null)) continue;
+      const cardId = post.id == null ? post.post_key : post.id;
+      const key = String(cardId);
+      if (state.rendered.has(key)) continue;
       const node = safeCard(post);
       if (!node) continue;
       state.rendered.add(key);
       mount.prepend(node);
-      observeCard(post.id, node);
+      observeCard(cardId, node);
       inserted++;
     }
     if (posts.length) state.headId = Math.max(state.headId, ...posts.map((post) => Number(post.id) || 0));
@@ -1367,16 +1491,31 @@ function openPostMenu(post) {
     row((post.author.is_following ? 'Unfollow @' : 'Follow @') + post.author.handle, () => toggleFollow(post.author, null));
     row('Mute ' + post.circle.name, () => muteCircle(post.circle.slug));
   }
-  row('Hide this post', () => {
-    api('hide_post.php', { post_id: post.id, hide: true }, 'POST');
-    const node = $(`.cm-card[data-id="${post.id}"]`);
-    if (node) node.remove();
-    toast('Post hidden', 'Undo', () => { api('hide_post.php', { post_id: post.id, hide: false }, 'POST'); state.rendered.clear(); renderFeed(false); });
+  row('Hide this post', async () => {
+    const body = { post_id: post.id, hide: true };
+    const result = await api('hide_post.php', body, 'POST');
+    if (result && result.ok) {
+      const node = $(`.cm-card[data-id="${post.id}"]`);
+      if (node) node.remove();
+      toast('Post hidden', 'Undo', async () => {
+        const undo = await api('hide_post.php', { post_id: post.id, hide: false }, 'POST');
+        if (undo && undo.ok) { state.rendered.clear(); renderFeed(false); }
+        else toast(undo && undo.error ? undo.error.message : (boot.lang === 'sw' ? 'Haikuweza kurudisha chapisho.' : 'Could not restore this post.'));
+      });
+    } else if (result && result.error && ['offline', 'server'].includes(result.error.code)) {
+      if (outboxPush({ endpoint: 'hide_post.php', body, ts: Date.now() })) {
+        const node = $(`.cm-card[data-id="${post.id}"]`);
+        if (node) node.remove();
+      }
+    } else toast(result && result.error ? result.error.message : (boot.lang === 'sw' ? 'Chapisho halikufichwa.' : 'This post wasn’t hidden.'));
   });
   row(t('report'), () => reportFlow(post), true);
-  if (!post.author.is_official) row('Block @' + post.author.handle, () => {
-    api('block.php', { handle: post.author.handle, block: true }, 'POST');
-    toast('Blocked');
+  if (!post.author.is_official) row('Block @' + post.author.handle, async () => {
+    const body = { handle: post.author.handle, block: true };
+    const result = await api('block.php', body, 'POST');
+    if (result && result.ok) toast('Blocked');
+    else if (result && result.error && ['offline', 'server'].includes(result.error.code)) outboxPush({ endpoint: 'block.php', body, ts: Date.now() });
+    else toast(result && result.error ? result.error.message : (boot.lang === 'sw' ? 'Haikuweza kumzuia mtumiaji.' : 'Could not block this account.'));
   }, true);
   row('Ask Vayuma AI about this', () => {
     location.href = 'ai_advisor.php?ctx=' + encodeURIComponent(post.title + ' ' + (post.body || '').slice(0, 300));
@@ -1392,7 +1531,10 @@ function reportFlow(post) {
     const b = el('button', 'cm-row cm-row--danger', r);
     b.onclick = () => {
       dismissOverlay($('#cmPostMenu'));
-      api('report.php', { target_type: 'post', target_id: post.id, reason: r }, 'POST').then(() => toast('Reported. Thank you.'));
+      api('report.php', { target_type: 'post', target_id: post.id, reason: r }, 'POST').then((result) => {
+        if (result && result.ok) toast(boot.lang === 'sw' ? 'Asante. Ripoti yako imepokelewa.' : 'Thank you. Your report was received.');
+        else toast(result && result.error ? result.error.message : (boot.lang === 'sw' ? 'Ripoti haikutumwa. Jaribu tena.' : 'Your report wasn’t sent. Please try again.'));
+      });
     };
     rows.appendChild(b);
   }
@@ -1418,36 +1560,59 @@ function openCreditSheet(post) {
 async function toggleSave(post, btn) {
   const previous = !!post.saved;
   const next = !previous;
-  post.saved = next;
-  if (btn) {
-    btn.innerHTML = ic(next ? 'bookmark-check' : 'bookmark');
-    btn.classList.toggle('is-saved', next);
+  const paint = () => {
+    if (btn) {
+      btn.innerHTML = ic(post.saved ? 'bookmark-check' : 'bookmark');
+      btn.classList.toggle('is-saved', !!post.saved);
+    }
+  };
+  const bookmarkRef = post.post_key ? { post_key: post.post_key } : { post_id: post.id };
+  const bookmarkBody = Object.assign({}, bookmarkRef, { saved: next });
+  if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+  const result = await api('bookmark.php', bookmarkBody, 'POST');
+  if (result && result.ok) {
+    post.saved = next;
+    paint();
+    toast(next ? (boot.lang === 'sw' ? 'Imehifadhiwa kwenye maktaba yako.' : 'Saved to your Playbook') : (boot.lang === 'sw' ? 'Imeondolewa kwenye maktaba.' : 'Removed from your Playbook'));
+  } else if (result && result.error && ['offline', 'server'].includes(result.error.code)
+      && outboxPush({ endpoint: 'bookmark.php', body: bookmarkBody, ts: Date.now() })) {
+    post.saved = next;
+    paint();
+  } else {
+    post.saved = previous;
+    paint();
+    toast(result && result.error ? result.error.message : (boot.lang === 'sw' ? 'Chapisho halikuhifadhiwa. Jaribu tena.' : 'This post wasn’t saved. Please try again.'));
   }
-  const result = await api('bookmark.php', { post_id: post.id, saved: next }, 'POST');
-  if (result && result.ok) { toast(next ? 'Saved to your Playbook' : 'Removed from Playbook'); return; }
-  if (result && result.error && result.error.code === 'offline') {
-    outboxPush({ endpoint: 'bookmark.php', body: { post_id: post.id, saved: next }, ts: Date.now() });
+  if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+}
+
+async function toggleFollow(author, btn) {
+  const previous = !!author.is_following;
+  const next = !previous;
+  const body = { handle: author.handle, follow: next };
+  const result = await api('follow.php', body, 'POST');
+  if (result && result.ok) {
+    author.is_following = next;
+    if (btn) btn.textContent = next ? t('following_btn') : t('follow');
     return;
   }
-  post.saved = previous;
-  if (btn) { btn.innerHTML = ic(previous ? 'bookmark-check' : 'bookmark'); btn.classList.toggle('is-saved', previous); }
-  toast('Could not update saved post. Please try again.');
+  if (result && result.error && ['offline', 'server'].includes(result.error.code)
+      && outboxPush({ endpoint: 'follow.php', body, ts: Date.now() })) return;
+  author.is_following = previous;
+  if (btn) btn.textContent = previous ? t('following_btn') : t('follow');
+  toast(result && result.error ? result.error.message : (boot.lang === 'sw' ? 'Mabadiliko hayajahifadhiwa. Jaribu tena.' : 'Your change wasn’t saved. Please try again.'));
 }
 
-function toggleFollow(author, btn) {
-  const next = !author.is_following;
-  author.is_following = next;
-  if (btn) btn.textContent = next ? t('following_btn') : t('follow');
-  api('follow.php', { handle: author.handle, follow: next }, 'POST').catch(() =>
-    outboxPush({ endpoint: 'follow.php', body: { handle: author.handle, follow: next }, ts: Date.now() }));
-}
-
-function muteCircle(slug) {
-  api('circle_join.php', { slug, action: 'mute' }, 'POST').then(() => {
+async function muteCircle(slug) {
+  const body = { slug, action: 'mute' };
+  const result = await api('circle_join.php', body, 'POST');
+  if (result && result.ok) {
     toast('Muted r/' + slug);
     state.rendered.clear();
     renderFeed(false);
-  });
+  } else if (result && result.error && ['offline', 'server'].includes(result.error.code)) {
+    outboxPush({ endpoint: 'circle_join.php', body, ts: Date.now() });
+  } else toast(result && result.error ? result.error.message : (boot.lang === 'sw' ? 'Mabadiliko hayajahifadhiwa.' : 'Your change wasn’t saved.'));
 }
 
 async function sharePost(post) {
@@ -1671,16 +1836,19 @@ $('#cmComposerClose').onclick = () => dismissOverlay($('#cmComposer'));
 
 /* ------------------------------------------------------------ post detail §4.11 */
 function openDetail(id, toComments) {
-  const post = state.currentPost;
-  // Feed posts from the zero-link artifact already carry full detail data
-  // (post_key, body_paragraphs, image_path, desk_label) — no post.php call needed.
-  if (post && post.post_key && post.body) {
-    renderDetail(post, toComments);
+  const key = String(id == null ? '' : id);
+  const known = state.postById.get(key);
+  if (known && known.post_key && known.body) {
+    renderDetail(known, toComments);
     return;
   }
-  api('post.php', { id }, 'GET').then((j) => {
-    if (!j.ok) { toast('Post not found'); return; }
+  const params = /^[a-f0-9]{16,64}$/i.test(key) ? { post_key: key } : { id: key };
+  api('post.php', params, 'GET').then((j) => {
+    if (!j || !j.ok || !j.data || !j.data.post) { toast('Post not found'); return; }
     const post = j.data.post;
+    // Normalize server results through the same allowlisted card shape used by
+    // feed rendering before displaying a deep-linked notification.
+    safeCard(post);
     state.currentPost = post;
     renderDetail(post, toComments);
   });
@@ -1708,9 +1876,8 @@ function renderDetail(post, toComments) {
     frame.appendChild(img);
     body.appendChild(frame);
   }
-  if (post.source && post.source.name && post.source.url === '') {
-    body.appendChild(el('div', 'cm-source-row', `Adapted from ${post.source.name}${post.source.year ? ', ' + post.source.year : ''}. Licence: ${post.source.license || '—'}.`));
-  }
+  const sourceAttribution = communitySourceAttribution(post);
+  if (sourceAttribution) body.appendChild(el('div', 'cm-source-row', sourceAttribution));
   if (post.risk_tier === 'B') {
     body.appendChild(el('div', 'cm-risk-box', 'Check the product label and use only PCPB-registered products. When unsure, ask your county extension officer.'));
   }
@@ -1959,6 +2126,41 @@ function openCircles() {
 }
 
 /* --------------------------------------------------------------- inbox §4.16 */
+function setUnreadBadge(value) {
+  const unread = Math.max(0, Math.floor(Number(value) || 0));
+  const dot = $('#cmBellDot');
+  dot.hidden = unread === 0;
+  dot.dataset.unread = String(unread);
+  dot.dataset.count = unread > 9 ? '9+' : (unread ? String(unread) : '');
+}
+function markNotificationRead(ids, all = false) {
+  const body = all ? { all: true } : { ids };
+  return api('notifications_read.php', body, 'POST').then((result) => {
+    if (result && result.ok && result.data) setUnreadBadge(result.data.unread);
+    else if (result && result.error && ['offline', 'server'].includes(result.error.code)) {
+      outboxPush({ endpoint: 'notifications_read.php', body, ts: Date.now() });
+      if (all) {
+        $$('.cm-inbox-row.is-unread').forEach((row) => {
+          row.classList.remove('is-unread');
+          row.setAttribute('aria-label', (row.getAttribute('aria-label') || '').replace(/ \(unread\)$/, ''));
+        });
+        setUnreadBadge(0);
+      } else {
+        let unread = Number($('#cmBellDot').dataset.unread) || 0;
+        for (const id of ids || []) {
+          const row = document.querySelector(`.cm-inbox-row[data-notification-id="${Number(id)}"]`);
+          if (row && row.classList.contains('is-unread')) {
+            row.classList.remove('is-unread');
+            row.setAttribute('aria-label', (row.getAttribute('aria-label') || '').replace(/ \(unread\)$/, ''));
+            unread = Math.max(0, unread - 1);
+          }
+        }
+        setUnreadBadge(unread);
+      }
+    }
+    return result;
+  });
+}
 $('#cmBellBtn').onclick = () => {
   api('notifications.php', {}, 'GET').then((j) => {
     const view = $('#cmView');
@@ -1966,10 +2168,13 @@ $('#cmBellBtn').onclick = () => {
     $('#cmTitle').textContent = t('notifications');
     const markAll = el('button', 'cm-outline', 'Mark all read');
     markAll.style.margin = '8px 0';
-    markAll.onclick = () => api('notifications_read.php', { all: true }, 'POST').then(() => $('#cmBellBtn').click());
+    markAll.onclick = () => markNotificationRead([], true).then((result) => { if (result && result.ok) $('#cmBellBtn').click(); });
     view.appendChild(markAll);
     for (const n of (j.data.items || [])) {
       const row = el('div', 'cm-inbox-row' + (n.is_read ? '' : ' is-unread'));
+      row.dataset.notificationId = String(n.id);
+      row.setAttribute('role', 'button');
+      row.setAttribute('tabindex', '0');
       row.appendChild(avatarNode(n.actor || 'v', false, 32));
       const label = n.type === 'follow' ? `@${n.actor} followed you`
         : n.type === 'reply_post' ? `@${n.actor} replied to your post`
@@ -1977,16 +2182,27 @@ $('#cmBellBtn').onclick = () => {
         : n.type === 'milestone' ? `Your post reached ${n.meta || 'a milestone'}`
         : n.meta || 'Moderator action';
       row.appendChild(el('div', null, label));
-      row.onclick = () => {
-        if (n.post_id) openDetail(n.post_id);
-        api('notifications_read.php', { ids: [n.id] }, 'POST');
+      row.setAttribute('aria-label', label + (n.is_read ? '' : ' (unread)'));
+      const activateNotification = () => {
+        markNotificationRead([n.id]).then((result) => {
+          if (result && result.ok) {
+            row.classList.remove('is-unread');
+            row.setAttribute('aria-label', (row.getAttribute('aria-label') || '').replace(/ \(unread\)$/, ''));
+          }
+        });
+        if (n.post_key) openDetail(n.post_key, n.comment_id ? true : undefined);
+        else if (n.post_id) openDetail(n.post_id, n.comment_id ? true : undefined);
+        else if (n.actor) openProfile(n.actor);
+      };
+      row.onclick = activateNotification;
+      row.onkeydown = (event) => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activateNotification(); }
       };
       view.appendChild(row);
     }
     openView();
     window.scrollTo(0, 0);
-    $('#cmBellDot').hidden = !(j.data.unread > 0);
-    $('#cmBellDot').dataset.count = j.data.unread > 0 ? (j.data.unread > 9 ? '9+' : String(j.data.unread)) : '';
+    setUnreadBadge(j.data.unread);
   });
 };
 
@@ -2053,8 +2269,11 @@ buildStrip();
   renderFeed(false);
 })();
 setInterval(() => { if (!document.hidden) api('bootstrap.php', { unread: 1 }, 'GET').then((j) => {
-  if (j.ok && j.data.unread > 0) { $('#cmBellDot').hidden = false; $('#cmBellDot').dataset.count = j.data.unread > 9 ? '9+' : String(j.data.unread); }
+  if (j && j.ok && j.data) setUnreadBadge(j.data.unread);
 }); }, 60000);
+api('bootstrap.php', { unread: 1 }, 'GET').then((j) => {
+  if (j && j.ok && j.data) setUnreadBadge(j.data.unread);
+});
 
 // boot ?view= routing (legacy links from farmer_community.php / community_inbox.php)
 const bootView = (boot.view || 'feed');

@@ -63,6 +63,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("COPY scripts/community_seed_pipeline/", dockerfile)
         self.assertIn("python3 python3-pil", dockerfile)
         self.assertIn("community_seed_pipeline/artifacts", dockerignore)
+        self.assertIn("--public-feed-only --min-posts 1", dockerfile)
         self.assertIn("python3 /opt/vayuma/community_seed_pipeline/verify_packaged_artifacts.py", dockerfile)
         self.assertIn("fixture-only community feed", (PIPELINE / "verify_packaged_artifacts.py").read_text(encoding="utf-8"))
         self.assertTrue((PIPELINE / "verify_packaged_artifacts.py").is_file())
@@ -88,6 +89,43 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(refresh_feed.main(common + ["--min-posts", "4"]), 1)
         self.assertEqual((current.read_bytes(), pool.read_bytes()), before,
                          "insufficient fixture rows must not replace last-known-good files")
+
+    def test_public_feed_only_mode_does_not_fetch_nonpublic_enabled_sources(self):
+        sources = [
+            {"id": "eligible", "name": "Eligible", "endpoint": "https://allowed.test/", "type": "test", "parser": "test",
+             "enabled": True, "public_feed_eligible": True, "category_map": {}, "localization": {},
+             "timeout_sec": 2, "retry_attempts": 1, "reliability_class": "test"},
+            {"id": "review_only", "name": "Review only", "endpoint": "https://allowed.test/", "type": "test", "parser": "test",
+             "enabled": True, "public_feed_eligible": False, "category_map": {}, "localization": {},
+             "timeout_sec": 2, "retry_attempts": 1, "reliability_class": "test"},
+        ]
+        output = self.root / "public.jsonl"
+        health = self.root / "health.json"
+        calls = []
+        def fake_fetch(source, seen, limit):
+            calls.append(source["id"])
+            source["_attempts_used"] = 1
+            return [{"external_id": "1", "title": "Actual forecast summary"}]
+        with (
+            mock.patch.object(fetch_sources, "load_manifest", return_value={"sources": sources, "health_report": "health.json"}),
+            mock.patch.dict(fetch_sources.FETCHERS, {"test": fake_fetch}),
+        ):
+            status = fetch_sources.main(["--sources-file", str(self.root / "manifest.json"),
+                "--public-feed-only", "--output", str(output), "--health-output", str(health)])
+        self.assertEqual(status, 0)
+        self.assertEqual(calls, ["eligible"])
+        report = json.loads(health.read_text(encoding="utf-8"))
+        states = {row["id"]: row["status"] for row in report["sources"]}
+        self.assertEqual(states["eligible"], "ok")
+        self.assertEqual(states["review_only"], "disabled")
+
+    def test_packaging_rejects_missing_or_fixture_feed_pair(self):
+        verifier = PIPELINE / "verify_packaged_artifacts.py"
+        env = dict(os.environ, VAYUMA_FEED_APP_ROOT=str(self.root / "empty-app"))
+        result = __import__("subprocess").run([sys.executable, str(verifier)], env=env,
+            capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("artifact pair is required", result.stderr)
 
     def test_rss_relief_kamis_and_open_meteo_parsers_use_fixture_payloads(self):
         manifest = json.loads((PIPELINE / "sources.json").read_text(encoding="utf-8"))
@@ -228,7 +266,7 @@ class PipelineTests(unittest.TestCase):
             "parser": "local_jsonl_records", "endpoint": str(records_path), "path": str(records_path),
             "enabled": True, "category_map": {}, "localization": {"policy": "preserve_source_language"},
             "timeout_sec": 2, "retry_attempts": 1, "retry_backoff_sec": 0.1,
-            "reliability_class": "research_org", "public_feed_eligible": True,
+            "reliability_class": "research_org", "license_tier": "metadata_review_required", "public_feed_eligible": True,
             "max_items": 20, "allow_image_mirror": False, "image_mirror_format": None,
             "allow_cdn_fallback": False, "image_fallback": "local_circle_svg"}],
             "cdn_fallback_enabled": False, "image_cdn_allowlist": [],
@@ -262,6 +300,11 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(current["count"], 3)
         self.assertEqual(pool["pool_meta"]["pool_size"], 3)
         self.assertTrue(all(p["image_url"].startswith("/assets/community-media/circles/") for p in pool["posts"]))
+        self.assertTrue(all(p["source_id"] == "fixture" for p in pool["posts"]))
+        self.assertTrue(all(p["source_name"] == "Fixture Extension" for p in pool["posts"]))
+        self.assertTrue(all(p["source_license_tier"] == "metadata_review_required" for p in pool["posts"]))
+        self.assertTrue(all(p["source_published_at"] == "2026-11-10 12:00:00" for p in pool["posts"]))
+        self.assertTrue(all(p["ingested_at"] for p in pool["posts"]))
         self.assertFalse(any("discussion #" in p["title"].lower() for p in pool["posts"]))
         self.assertTrue((self.media / "circles" / "maize.svg").is_file())
 

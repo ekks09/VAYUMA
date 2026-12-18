@@ -30,10 +30,14 @@ if ($follow) {
         $conn->query('UPDATE community_profiles SET followers_count = followers_count + 1 WHERE id = ' . $tid);
         $conn->query('UPDATE community_profiles SET following_count = following_count + 1 WHERE id = ' . $pid);
     }
-    $stmt = $conn->prepare("INSERT INTO community_notifications (profile_id, type, actor_id) VALUES (?, 'follow', ?)");
-    $stmt->bind_param('ii', $tid, $pid);
-    $stmt->execute();
-    $stmt->close();
+    // Emit one notification only for a genuinely new follow. INSERT IGNORE
+    // keeps repeat POSTs idempotent, and the notification is recipient-scoped.
+    if ($inserted) {
+        $stmt = $conn->prepare("INSERT INTO community_notifications (profile_id, type, actor_id) VALUES (?, 'follow', ?)");
+        $stmt->bind_param('ii', $tid, $pid);
+        $stmt->execute();
+        $stmt->close();
+    }
 } else {
     $stmt = $conn->prepare('DELETE FROM community_follows WHERE follower_id = ? AND following_id = ?');
     $stmt->bind_param('ii', $pid, $tid);

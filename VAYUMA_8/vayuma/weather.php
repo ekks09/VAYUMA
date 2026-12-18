@@ -149,12 +149,12 @@ $csrfToken = (string)($_SESSION['vayuma_csrf_token'] ?? '');
 
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-4">
+<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-5">
 <link rel="stylesheet" href="assets/css/weather-ground-observations.css?v=1">
 <script src="assets/vendor/lucide.min.js?v=0.469" defer></script>
 <script src="assets/vendor/chart.umd.min.js?v=4.4.8" defer></script>
 <script src="assets/js/vayuma-offline-store.js?v=1" defer></script>
-<script src="assets/js/weather-intelligence.js?v=1" defer></script>
+<script src="assets/js/weather-intelligence.js?v=2" defer></script>
 
 <main class="va-page-main" id="va-main-content" style="background: var(--wx-canvas);">
   <div class="va-container va-simple-dashboard-grid">
@@ -199,14 +199,26 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <span class="wx-sync-banner__dot" aria-hidden="true"></span>
               <span id="wxOfflineBannerText">
                 <?php if (!empty($bundle['is_stale'])): ?>
-                  Showing cached forecast retrieved at <?= h((string)($bundle['fetched_at'] ?? '')) ?> UTC — live upstream refresh is temporarily unreachable.
+                  <?php
+                    $wxCachedAt = null;
+                    try {
+                        $wxCachedDate = new DateTimeImmutable((string)($bundle['fetched_at'] ?? ''), new DateTimeZone('UTC'));
+                        $wxCachedAt = $wxCachedDate->setTimezone(new DateTimeZone('Africa/Nairobi'))->format('d M Y, H:i');
+                    } catch (Throwable $e) { /* timestamp is unavailable; do not invent one */ }
+                    $wxIsSwahili = strtolower((string)($GLOBALS['current_language'] ?? 'en')) === 'sw';
+                  ?>
+                  <?php if ($wxCachedAt !== null): ?>
+                    <?= $wxIsSwahili ? 'Tunaonyesha utabiri uliohifadhiwa wa mwisho, uliosasishwa' : 'Showing your last saved forecast, updated' ?> <?= h($wxCachedAt) ?> EAT.
+                  <?php else: ?>
+                    <?= $wxIsSwahili ? 'Tunaonyesha utabiri uliohifadhiwa wa mwisho; muda wa sasisho haupatikani.' : 'Showing your last saved forecast; its update time is unavailable.' ?>
+                  <?php endif; ?>
                 <?php else: ?>
-                  Offline mode · Showing your last saved weather snapshot.
+                  <?= strtolower((string)($GLOBALS['current_language'] ?? 'en')) === 'sw' ? 'Huna mtandao. Tunaonyesha utabiri wako uliohifadhiwa.' : 'You’re offline. Showing your last saved forecast.' ?>
                 <?php endif; ?>
               </span>
             </div>
             <?php if ($selectedFarmId > 0): ?>
-              <a href="weather.php?farm=<?= $selectedFarmId ?>&amp;refresh=1" class="wx-back-pill" data-wx-refresh>Retry live fetch</a>
+              <a href="weather.php?farm=<?= $selectedFarmId ?>&amp;refresh=1" class="wx-back-pill" data-wx-refresh><?= strtolower((string)($GLOBALS['current_language'] ?? 'en')) === 'sw' ? 'Sasisha utabiri' : 'Refresh forecast' ?></a>
             <?php endif; ?>
           </div>
 
@@ -214,12 +226,13 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <!-- Explicit Honest Unavailable / Missing Coordinates State (Zero Mock Numbers) -->
             <section class="wx-empty-state" role="status">
               <i data-lucide="cloud-off" aria-hidden="true"></i>
-              <h2>
-                <?= ($bundle['code'] ?? '') === 'missing_coordinates'
-                    ? 'Save farm coordinates to enable live weather'
-                    : 'Live forecast temporarily unavailable' ?>
-              </h2>
-              <p><?= h((string)($bundle['error'] ?? 'Open-Meteo could not be reached and no cached weather exists for this farm yet.')) ?></p>
+              <?php $wxPageSw = strtolower((string)($GLOBALS['current_language'] ?? 'en')) === 'sw'; ?>
+              <h2><?= ($bundle['code'] ?? '') === 'missing_coordinates'
+                    ? ($wxPageSw ? 'Hifadhi eneo la shamba lako ili kupata utabiri' : 'Add your farm location to get a forecast')
+                    : ($wxPageSw ? 'Utabiri wa hali ya hewa haupatikani kwa sasa' : 'Weather information is unavailable right now') ?></h2>
+              <p><?= ($bundle['code'] ?? '') === 'missing_coordinates'
+                    ? ($wxPageSw ? 'Weka eneo la shamba ili kuona hali ya hewa ya eneo lako.' : 'Add a location for your farm to see local weather information.')
+                    : ($wxPageSw ? 'Hakuna utabiri uliohifadhiwa kwa sasa. Jaribu tena baadaye.' : 'No saved forecast is available right now. Please try again later.') ?></p>
               <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
                 <?php if (($bundle['code'] ?? '') === 'missing_coordinates' && $selectedFarmId > 0): ?>
                   <a href="farm_edit.php?id=<?= $selectedFarmId ?>" class="wx-refresh-btn" style="margin:0;text-decoration:none;">Set Farm Coordinates</a>
@@ -454,6 +467,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <a href="weather.php?farm=<?= $selectedFarmId ?>" class="wx-back-pill">Back to saved farm</a>
               <?php endif; ?>
               <div id="wxPlaceSearchResults" class="wx-place-results" hidden></div>
+              <p id="wxPlaceSearchStatus" class="wx-place-search-status" role="status" aria-live="polite" hidden></p>
             </div>
 
             <!-- ==================== MODULE B: AI AGRONOMIC WEATHER BRIEFING ==================== -->

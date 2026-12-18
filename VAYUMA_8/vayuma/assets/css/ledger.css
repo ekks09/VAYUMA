@@ -487,3 +487,7 @@
   .ledger-page .ledger-hero__tiles { grid-template-columns: minmax(0, 1fr); }
   .ledger-page .ledger-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 }
+
+.ledger-refresh-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;color:var(--text-muted,#AAB8B0);font-size:12px;line-height:1.45}
+.ledger-refresh-status[hidden]{display:none}
+.ledger-refresh-status button{min-height:40px;padding:8px 14px;border:1px solid var(--edge,#25352E);border-radius:999px;background:var(--bg-surface,#111A16);color:inherit;font:inherit;font-weight:700}

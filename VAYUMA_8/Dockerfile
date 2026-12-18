@@ -13,7 +13,8 @@ COPY VAYUMA_8/vayuma/ /var/www/html/vayuma/
 COPY scripts/community_seed_pipeline/ /opt/vayuma/community_seed_pipeline/
 # The image carries the offline-capable Python pipeline, manifest and local fixtures.
 # Publishing a fixture artifact into this image is intentionally not part of the build.
-RUN python3 /opt/vayuma/community_seed_pipeline/refresh_feed.py --help >/dev/null \
+RUN python3 /opt/vayuma/community_seed_pipeline/refresh_feed.py \
+      --public-feed-only --min-posts 1 --limit 2500 --pool-target 1000 \
     && test -s /opt/vayuma/community_seed_pipeline/sources.json \
     && test -s /opt/vayuma/community_seed_pipeline/fixtures/community_feed_fixture.jsonl \
     && python3 /opt/vayuma/community_seed_pipeline/verify_packaged_artifacts.py

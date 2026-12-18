@@ -36,7 +36,10 @@ require_once __DIR__ . '/../../lib/community/feed_artifact.php';
  */
 if (PHP_SAPI === 'cli' && getenv('VAYUMA_COMMUNITY_FEED_ARTIFACT_TEST') === '1') {
     $testArtifactPath = getenv('VAYUMA_COMMUNITY_FEED_ARTIFACT_TEST_PATH');
-    $artifactResult = vayuma_cm_load_feed_artifact(is_string($testArtifactPath) && $testArtifactPath !== '' ? $testArtifactPath : null);
+    $artifactResult = vayuma_cm_load_feed_artifact(
+        is_string($testArtifactPath) && $testArtifactPath !== '' ? $testArtifactPath : null,
+        true
+    );
     header('Content-Type: application/json; charset=utf-8');
     if (empty($artifactResult['ok'])) {
         http_response_code(503);
@@ -91,6 +94,11 @@ if ($uid > 0) {
 
 // --- Parse query params ------------------------------------------------------
 $circle   = strtolower(trim((string)($_GET['circle'] ?? '')));
+$typeFilter = strtolower(trim((string)($_GET['type'] ?? '')));
+if (!in_array($typeFilter, ['farmer_live', 'vc_guide', 'vc_alert', 'vc_market'], true)) $typeFilter = '';
+$queryFilter = trim((string)($_GET['q'] ?? ''));
+if (function_exists('mb_substr')) $queryFilter = mb_substr($queryFilter, 0, 80, 'UTF-8');
+else $queryFilter = substr($queryFilter, 0, 80);
 $limit    = max(1, min(VAYUMA_CM_PAGE_MAX, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
 $cursor   = (string)($_GET['cursor'] ?? '');
 $mode     = strtolower(trim((string)($_GET['mode'] ?? $feedPreferences['feed_mode'])));
@@ -132,12 +140,56 @@ if ($excludeRaw !== '') {
 $artifactResult = vayuma_cm_load_feed_artifact();
 if (empty($artifactResult['ok'])) {
     $code = (string)($artifactResult['code'] ?? 'server');
-    vayuma_cm_fail($code, (string)($artifactResult['message'] ?? 'Community feed artifact is unavailable.'), 503);
+    // Keep diagnostics useful for operators without exposing paths or parser
+    // details in the public API response.
+    error_log('VAYUMA community feed unavailable: artifact_' . preg_replace('/[^a-z0-9_]/i', '', $code));
+    if ($code === 'migrate') {
+        vayuma_cm_fail('migrate', (string)($artifactResult['message'] ?? 'Community feed setup is incomplete. Please check Admin > Database Setup.'), 503);
+    }
+    vayuma_cm_fail($code, (string)($artifactResult['message'] ?? 'Community feed is temporarily unavailable. Please try again later.'), 503);
+}
+if (!empty($artifactResult['fallback'])) {
+    error_log('VAYUMA community feed using validated pool artifact fallback');
 }
 $artifact = $artifactResult['artifact'];
-$posts = $artifact['posts'];
-$allPosts = $posts;
 $poolMeta = $artifact['pool_meta'];
+$posts = $artifact['posts'];
+$queryTerms = preg_split('/\\s+/u', mb_strtolower($queryFilter, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+$posts = array_values(array_filter($posts, static function ($post) use ($typeFilter, $queryTerms): bool {
+    if (!is_array($post)) return false;
+    if ($typeFilter !== '') {
+        $kind = strtolower(trim((string)($post['post_type'] ?? $post['type'] ?? '')));
+        if ($kind === '') {
+            // The published artifact currently carries editorial fields rather
+            // than a DB row type. Resolve only explicit editorial categories;
+            // untyped desk material is a guide, never a farmer post by guess.
+            $flair = strtolower(trim((string)($post['flair'] ?? '')));
+            $kind = match ($flair) {
+                'alert' => 'vc_alert',
+                'market' => 'vc_market',
+                'guide', 'question', 'success', 'tip' => 'vc_guide',
+                default => !empty($post['desk_label']) ? 'vc_guide' : '',
+            };
+        }
+        if ($kind !== $typeFilter) return false;
+    }
+    if ($queryTerms !== []) {
+        $fields = [
+            (string)($post['title'] ?? ''), (string)($post['summary'] ?? ''),
+            (string)($post['body'] ?? ''), (string)($post['circle_slug'] ?? ''),
+            (string)($post['county'] ?? ''), (string)($post['desk_label'] ?? ''),
+        ];
+        foreach (($post['body_paragraphs'] ?? []) as $paragraph) {
+            if (is_string($paragraph)) $fields[] = $paragraph;
+        }
+        $haystack = mb_strtolower(implode(' ', $fields), 'UTF-8');
+        foreach ($queryTerms as $term) {
+            if (mb_stripos($haystack, $term, 0, 'UTF-8') === false) return false;
+        }
+    }
+    return true;
+}));
+$allPosts = $posts;
 $poolVersion = (string)($poolMeta['cursor_version'] ?? '');
 
 // --- Lightweight poll mode (since_ts / since_seq) ---------------------------
@@ -160,7 +212,7 @@ if ($isPollRequest || $includeNewPosts) {
     }
     $newPostCount = count($newPosts);
     if (!$includeNewPosts) {
-        $etag = '"' . sha1($sinceTs . $sinceSeq . $circle . $uid . $newPostCount . $latestPublished . $latestPublishedKey) . '"';
+        $etag = '"' . sha1($sinceTs . $sinceSeq . $circle . $typeFilter . $queryFilter . $uid . $newPostCount . $latestPublished . $latestPublishedKey) . '"';
         header('ETag: ' . $etag);
         if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && $_SERVER['HTTP_IF_NONE_MATCH'] === $etag) {
             http_response_code(304);
@@ -461,16 +513,53 @@ foreach ($pagePosts as $p) {
     }
     $rawImagePath = (string)($p['image_url'] ?? '');
     $imagePath = vayuma_cm_is_local_image_path($rawImagePath) ? $rawImagePath : '';
+    $postType = strtolower(trim((string)($p['post_type'] ?? $p['type'] ?? '')));
+    if (!in_array($postType, ['farmer_live', 'vc_guide', 'vc_alert', 'vc_market'], true)) {
+        $postType = match (strtolower(trim((string)($p['flair'] ?? '')))) {
+            'alert' => 'vc_alert',
+            'market' => 'vc_market',
+            default => 'vc_guide',
+        };
+    }
+    $flair = strtolower(trim((string)($p['flair'] ?? '')));
+    if (!in_array($flair, ['question', 'guide', 'alert', 'success', 'market', 'tip'], true)) {
+        $flair = match ($postType) {
+            'vc_alert' => 'alert', 'vc_market' => 'market', default => 'guide',
+        };
+    }
+    $createdAt = strip_external_links_php((string)($p['created_at'] ?? ''));
+    $deskLabel = strip_external_links_php((string)($p['desk_label'] ?? 'VAYUMA Desk'));
+    $sourceName = strip_external_links_php((string)($p['source_name'] ?? $deskLabel));
+    $sourceTitle = strip_external_links_php((string)($p['source_title'] ?? ($p['title'] ?? '')));
+    $licenseTier = strip_external_links_php((string)($p['source_license_tier'] ?? ''));
+    $sourceLicense = match ($licenseTier) {
+        'cc_by_4_0_attribution_required' => 'CC BY 4.0 (attribution required)',
+        default => $licenseTier,
+    };
     $out[] = [
         'post_key' => $pk,
+        'type' => $postType,
+        'flair' => $flair,
         'circle_slug' => strip_external_links_php((string)($p['circle_slug'] ?? '')),
         'title' => strip_external_links_php((string)($p['title'] ?? '')),
         'summary' => $body,
         'body_paragraphs' => $paras,
         'image_path' => $imagePath,
         'image_alt' => strip_external_links_php((string)($p['title'] ?? '')),
-        'published_at' => strip_external_links_php((string)($p['created_at'] ?? '')),
-        'desk_label' => strip_external_links_php((string)($p['desk_label'] ?? 'VAYUMA Desk')),
+        'published_at' => $createdAt,
+        'created_at' => $createdAt,
+        'display_time' => vayuma_cm_display_time($postType, $createdAt),
+        'desk_label' => $deskLabel,
+        'source_id' => strip_external_links_php((string)($p['source_id'] ?? '')),
+        'source_name' => $sourceName,
+        'source_title' => $sourceTitle,
+        'source_license_tier' => $licenseTier,
+        'source_type' => strip_external_links_php((string)($p['source_type'] ?? '')),
+        'source' => ['name' => $sourceName, 'title' => $sourceTitle, 'url' => '', 'license' => $sourceLicense, 'year' => null],
+        'county' => strip_external_links_php((string)($p['county_tag'] ?? $p['county'] ?? '')),
+        'risk_tier' => strip_external_links_php((string)($p['risk_tier'] ?? 'A')),
+        'image_w' => is_numeric($p['image_w'] ?? null) ? (int)$p['image_w'] : null,
+        'image_h' => is_numeric($p['image_h'] ?? null) ? (int)$p['image_h'] : null,
         'upvotes' => $m['upvotes'],
         'downvotes' => $m['downvotes'],
         'score' => $m['score'],

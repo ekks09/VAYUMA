@@ -20,7 +20,7 @@ for (const route of retiredRoutes) test(`${route} cannot start a legacy direct-M
 });
 for (const route of routes) test(`${route} remains unavailable without complete Paystack readiness`, () => {
   const r=spawnSync(php, [path.join(root, route)], {encoding:'utf8', env:incompleteStagingEnv});
-  assert.equal(r.status,0,r.stderr); assert.match(r.stdout,/Payment processing is temporarily unavailable/); assert.doesNotMatch(r.stdout,/VAYUMA is temporarily unavailable/);
+  assert.equal(r.status,0,r.stderr); assert.match(r.stdout,/Payment (?:processing|verification) is temporarily unavailable/); assert.doesNotMatch(r.stdout,/VAYUMA is temporarily unavailable/);
 });
 test('new marketplace Paystack start requires complete configuration despite flags', () => {
   const r=spawnSync(php,[path.join(root,'api/market/paystack_start.php')],{encoding:'utf8',env:incompleteStagingEnv});
@@ -58,11 +58,12 @@ test('Render Blueprint targets the free staging Docker service', () => {
   const blueprint = fs.readFileSync(path.join(__dirname, '..', '..', 'render.yaml'), 'utf8');
   assert.match(blueprint, /^\s+plan:\s*free\s*$/m);
   assert.match(blueprint, /^\s+dockerfilePath:\s*\.\/VAYUMA_8\/Dockerfile\s*$/m);
-  assert.match(blueprint, /^\s+dockerContext:\s*\.\/VAYUMA_8\s*$/m);
+  assert.match(blueprint, /^\s+dockerContext:\s*\.\s*$/m);
   assert.match(blueprint, /^\s+healthCheckPath:\s*\/health\.php\s*$/m);
   assert.match(blueprint, /key:\s*APP_ENV\s*\n\s*value:\s*staging/);
   assert.match(blueprint, /key:\s*PAYMENTS_ENABLED\s*\n\s*value:\s*"1"/);
   assert.match(blueprint, /key:\s*PAYSTACK_ENV\s*\n\s*value:\s*test/);
+  assert.match(blueprint, /key:\s*PAYSTACK_CAPABILITIES_CONFIRMED\s*\n\s*sync:\s*false/);
   for (const key of ['PAYSTACK_SECRET_KEY', 'PAYSTACK_WEBHOOK_SECRET', 'PAYSTACK_SUBSCRIPTION_CALLBACK_URL', 'PAYSTACK_MARKETPLACE_CALLBACK_URL', 'PAYSTACK_WEBHOOK_URL']) {
     const settingAt = blueprint.indexOf(`- key: ${key}`);
     assert.notEqual(settingAt, -1, `${key} is declared`);

@@ -43,7 +43,7 @@ Automated Chromium tests cover manifest/installability, worker caching, offline 
 
 This repository is **not yet verified for production**. Test in an isolated staging environment first. Real Render–TiDB TLS, account and role flows, schema compatibility, backups, durable uploads and sessions require verification. Sub-counties and wards require verified data. The TiDB identity migration candidate requires an end-to-end integration test.
 
-**Payment initiation and settlement are hard locked.** Do not point live callbacks to this application or use production payment credentials. Sandbox reconciliation, transaction safety and independent review are required before payment functionality can be enabled. `VAYUMA_8/vayuma/PAYSTACK_SETUP.md` documents the staged manual-term and marketplace split-payment integration; it is not an activation procedure. The payment gate remains hard locked pending sandbox reconciliation and independent review.
+**Paystack production is not verified or activated.** The code requires explicit `APP_ENV=production`, `PAYSTACK_ENV=live`, and `PAYMENTS_ENABLED=1`, but keep `PAYMENTS_ENABLED=0` until live merchant capabilities, disposable-schema migration tests, sandbox reconciliation, transaction safety, and independent deployment approval are complete. No production credentials or database schema are supplied by this repository. See `VAYUMA_8/vayuma/PAYSTACK_PRODUCTION_READINESS.md` for the protected Render configuration and outstanding checklist, and `VAYUMA_8/vayuma/PAYSTACK_SETUP.md` for implementation and migration details.
 
 ## Technology
 

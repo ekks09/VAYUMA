@@ -17,6 +17,8 @@ current = artifact_dir / "community_feed_current.json"
 pool = artifact_dir / "community_feed_pool.json"
 if current.exists() != pool.exists():
     raise SystemExit("current and pool feed artifacts must be packaged together")
+if not current.is_file() or not pool.is_file():
+    raise SystemExit("a validated non-fixture Community feed artifact pair is required for the web image")
 for path in (current, pool):
     if not path.exists():
         continue
@@ -27,4 +29,4 @@ for path in (current, pool):
         raise SystemExit(f"invalid packaged community artifact {path.name}: {exc}") from exc
     if artifact.get("pool_meta", {}).get("content_origin") == "fixture_only":
         raise SystemExit("refusing to package a fixture-only community feed")
-print("packaged community feed artifacts are valid (or absent for external provisioning)")
+print("packaged non-fixture Community feed artifacts are valid")

@@ -21,6 +21,15 @@
     var busy = false;
     var submitButtons = Array.prototype.slice.call(form.querySelectorAll('button[type="submit"], input[type="submit"]'));
     var original = submitButtons.map(function (button) { return { disabled: button.disabled, text: button.tagName === 'BUTTON' ? button.textContent : button.value }; });
+    form.addEventListener('vayuma:save-unlocked', function () {
+      busy = false;
+      form.removeAttribute('aria-busy');
+      form.querySelectorAll('input[data-submitter-proxy="1"]').forEach(function (proxy) { proxy.remove(); });
+      submitButtons.forEach(function (button, index) {
+        button.disabled = original[index].disabled;
+        if (button.tagName === 'BUTTON') button.textContent = original[index].text;
+      });
+    });
     form.addEventListener('submit', function (event) {
       if (busy) { event.preventDefault(); return; }
       busy = true;

@@ -102,12 +102,15 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="VAYUMA TRIX">
-<?php if (($_SESSION['logged_in'] ?? false) === true): ?><meta name="vayuma-authenticated" content="1"><?php endif; ?>
+<?php if (($_SESSION['logged_in'] ?? false) === true): ?>
+<meta name="vayuma-authenticated" content="1">
+<?php if (isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] > 0): ?><meta name="vayuma-account-id" content="<?= (int)$_SESSION['user_id'] ?>"><?php endif; ?>
+<?php endif; ?>
 <link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
 <link rel="stylesheet" href="assets/css/vayuma-ui.css?v=5">
 <link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-8">
 <script src="frontend/js/pwa.js?v=install-10" defer></script>
-<script src="frontend/js/shell-feedback.js?v=1" defer></script>
+<script src="frontend/js/shell-feedback.js?v=2" defer></script>
 <script src="frontend/js/offline-queue.js?v=1" defer></script>
 <link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
 <script src="frontend/js/user-menu.js?v=1" defer></script>
@@ -124,7 +127,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="stylesheet" href="assets/css/components-ratings.css?v=phase-4">
 <link rel="stylesheet" href="assets/css/components-offline.css?v=phase-5">
 <link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
-<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-4">
+<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-5">
 <link rel="stylesheet" href="assets/css/components-subscribe.css?v=subscribe-1">
 <script src="assets/js/vayuma-motion.js?v=1" defer></script>
 <script src="frontend/js/page-loader.js?v=1" defer></script>

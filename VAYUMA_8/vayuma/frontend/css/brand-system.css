@@ -655,10 +655,17 @@ html body .vy-staff-entry:hover, html body .vy-staff-entry:focus-visible { backg
    row with content), so the desktop-era right "rail" is released ≤1024px:
    content uses the full width with symmetric gutters. */
 @media (max-width: 1024px) {
-  /* Dock pages use normal document scrolling. Short viewport or keyboard
-     resizing must not turn the content wrapper into a clipped inner window. */
-  html:has(.m-nav),
-  html:has(.m-nav) body { min-height: 100%; height: auto !important; overflow-y: auto !important; }
+  /* Dock pages have exactly one vertical scroll owner: the document root.
+     Making body overflow:auto creates a nearer, non-scrolling scrollport for
+     sticky descendants while html actually scrolls (headers then disappear,
+     and on some touch browsers the page itself will not move). Keep body
+     transparent to scrolling; content wrappers remain visible below. */
+  html:has(.m-nav) { min-height: 100%; height: auto !important; overflow-y: auto !important; }
+  html:has(.m-nav) body { min-height: 100%; height: auto !important; overflow-y: visible !important; }
+  /* The document is the scroll owner, so transient navigation/drawer locks
+     must lock that same root rather than relying on body overflow alone. */
+  html:has(.m-nav):has(body.va-sidebar-open),
+  html:has(.m-nav):has(body.vy-drawer-open) { overflow-y: hidden !important; }
   /* 2026-12-12 T23: :not(.vy-chat-stream) — the chat stream is a <main> inside
    the shell; this wrapper rule outranked .vy-chat-shell .vy-chat-stream and
    forced overflow: visible !important on it, so the stream could NEVER

@@ -9,16 +9,17 @@ const assert = require('node:assert');
 const root = path.resolve(__dirname, '..', 'vayuma');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('feed self-heals: autoload before serving, boot stats in every response', () => {
+test('feed uses the published artifact read path and fails closed without mutating publication state', () => {
   const feed = read('api/community/feed.php');
-  const autoloadAt = feed.indexOf('vayuma_setup_autoload($conn, 700)');
-  const requireAt = feed.indexOf('vayuma_cm_require_tables($conn)');
-  const tryAt = feed.indexOf('try {');
-  assert.ok(autoloadAt > -1, 'autoload runs');
-  assert.ok(autoloadAt > tryAt, 'autoload inside the try (never HTML 500)');
-  assert.ok(requireAt > autoloadAt, 'tables ensured before required');
-  assert.ok(feed.includes("$out['boot'] = $boot"), 'honest loading progress in the envelope');
-  assert.ok(feed.includes("vayuma_cm_fail('migrate'"), 'fallback envelope kept');
+  const loader = read('lib/community/feed_artifact.php');
+  assert.ok(feed.includes('vayuma_cm_load_feed_artifact()'), 'feed reads the atomically published artifact');
+  assert.ok(feed.includes("vayuma_cm_fail($code"), 'artifact failures use the API error envelope');
+  assert.ok(loader.includes("'code' => 'migrate'"), 'missing artifacts remain distinct from empty artifacts');
+  assert.ok(loader.includes("'code' => 'server'"), 'malformed artifacts fail closed');
+  assert.ok(!feed.includes('vayuma_setup_autoload('),
+    'the request path does not write/republish artifacts or synthesize feed rows');
+  assert.ok(feed.includes("'pool_version' => $poolVersion"), 'published pool metadata reaches the client');
+  assert.ok(feed.includes("'since_seq' => $latestPublishedKey"), 'freshness cursor is the exact latest post key');
 });
 
 test('community setup uses the distinct-fact seed and converges idempotently', () => {

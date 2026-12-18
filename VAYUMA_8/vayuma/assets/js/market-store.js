@@ -85,13 +85,33 @@
   var sentinel = document.getElementById('mktFeedSentinel');
   var moreBtn = document.getElementById('mktLoadMore');
   var loading = false;
+  var autoLoadPaused = false;
   var offset = parseInt((grid && grid.getAttribute('data-vc-offset')) || (grid && grid.getAttribute('data-offset')) || '20', 10);
   var hasMore = true;
+  var feedStatus = null;
+  function showFeedFailure(response) {
+    autoLoadPaused = true;
+    if (!feedStatus && grid) {
+      feedStatus = document.createElement('p');
+      feedStatus.setAttribute('data-market-feed-status', '');
+      feedStatus.setAttribute('role', 'alert');
+      feedStatus.setAttribute('aria-live', 'polite');
+      grid.insertAdjacentElement('afterend', feedStatus);
+    }
+    var status = response && (response._httpStatus || response.status);
+    var text = window.VayumaFeedback
+      ? window.VayumaFeedback.responseText({ status: status, error: response && response.error }, response && response.error && response.error.code)
+      : 'We couldn’t load more listings. Please try again.';
+    if (status !== 401 && status !== 403 && status !== 422) text += document.documentElement.lang.toLowerCase().indexOf('sw') === 0
+      ? ' Orodha zilizopo bado zinaonekana.' : ' The listings already shown are still here.';
+    if (feedStatus) { feedStatus.textContent = text; feedStatus.hidden = false; }
+    if (moreBtn) { moreBtn.hidden = false; moreBtn.disabled = false; moreBtn.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Jaribu tena' : 'Try again'; }
+  }
 
-  function loadMore() {
-    if (loading || !hasMore || !grid) { return; }
+  function loadMore(manual) {
+    if (loading || !hasMore || !grid || (autoLoadPaused && !manual)) { return; }
     loading = true;
-    if (moreBtn) { moreBtn.setAttribute('data-busy-label', 'Loading...'); }
+    if (moreBtn) { moreBtn.disabled = true; moreBtn.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Inapakia…' : 'Loading…'; }
     var params = new URLSearchParams(window.location.search);
     var qs = new URLSearchParams();
     ['search', 'category_id', 'sort', 'location', 'min_price', 'max_price', 'availability', 'verified'].forEach(function (k) {
@@ -99,19 +119,22 @@
     });
     qs.set('offset', String(offset));
     fetch('api/market/feed.php?' + qs.toString(), { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (data) { data._httpStatus = r.status; data._httpOk = r.ok; return data; }); })
       .then(function (data) {
-        if (!data || !data.ok) { hasMore = false; return; }
+        if (!data || !data._httpOk || !data.ok || typeof data.html !== 'string') { showFeedFailure(data); return; }
         grid.insertAdjacentHTML('beforeend', data.html);
         offset += 20;
         hasMore = !!data.hasMore;
+        autoLoadPaused = false;
+        if (feedStatus) { feedStatus.textContent = ''; feedStatus.hidden = true; }
         if (moreBtn) {
           moreBtn.hidden = !hasMore;
-          moreBtn.removeAttribute('data-busy-label');
+          moreBtn.disabled = false;
+          moreBtn.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Pakia zaidi' : 'Load more';
         }
       })
-      .catch(function () {})
-      .then(function () { loading = false; });
+      .catch(function () { showFeedFailure({ status: 0, error: { code: 'offline' } }); })
+      .then(function () { loading = false; if (moreBtn && !moreBtn.hidden) moreBtn.disabled = false; });
   }
 
   if (moreBtn) {

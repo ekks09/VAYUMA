@@ -11,14 +11,16 @@ const root = path.join(__dirname, '..', 'vayuma');
 const htmlRaw = fs.readFileSync(path.join(root, 'community.php'), 'utf8');
 const jsSrc = fs.readFileSync(path.join(root, 'assets/js/community.js'), 'utf8');
 
+function postKey(id) { return Number(id).toString(16).padStart(16, '0'); }
 function makePost(id, over = {}) {
+  // Match api/community/feed.php's allowlisted artifact shape: `post_key` is
+  // the identity; legacy integer `id`, author and nested circle are not required.
   return Object.assign({
-    id, type: 'vc_guide', flair: 'guide',
-    circle: { slug: 'maize', name: 'Maize', accent: '#34D399' },
-    author: { id: 9, handle: 'vayuma_vc', display_name: 'VAYUMA', is_official: true, is_following: false },
-    county: null, title: 'Planting windows ' + id, body: 'Body text for post ' + id,
-    image: null, source: null, score: 0, my_vote: 0, comment_count: 0, saved: false,
-    display_time: 'Field Guide', created_at: '2026-12-13 10:00:00', risk_tier: 'A', badges: [],
+    post_key: postKey(id), circle_slug: 'maize', desk_label: 'VAYUMA Desk',
+    title: 'Planting windows ' + id, summary: 'Body text for post ' + id,
+    body_paragraphs: ['Body text for post ' + id], image_path: '', image_alt: '',
+    score: 0, user_vote: 0, comment_count: 0, bookmarked: 0,
+    published_at: '2026-12-13 10:00:00',
   }, over);
 }
 
@@ -27,7 +29,11 @@ function bootJson(posts) {
     profile: { id: 1, handle: 'tester', display_name: 'Tester', county: 'Nakuru', lang: 'en', data_saver: false, is_official: false, handle_dismissals: 0 },
     circles: [{ slug: 'maize', name: 'Maize', description: '', accent: '#34D399', member_count: 5 }],
     joined: [], muted: [], csrf: 'tok', lang: 'en',
-    feed: { posts, next_cursor: 'c1', tab: 'foryou' },
+    feed: {
+      posts, next_cursor: posts.length ? posts[posts.length - 1].post_key : '', has_more: true,
+      since_ts: '2026-12-13 10:00:00', since_seq: postKey(100), pool_version: 'dom-fixture',
+      session_nonce: 'dom-session-00000001', tab: 'foryou',
+    },
     view: 'feed',
   });
 }
@@ -50,7 +56,7 @@ function buildDom(bootJsonStr) {
   return dom;
 }
 
-function runScenario(name, { bootPosts, fetchImpl, interact, guest }) {
+function runScenario(name, { bootPosts, fetchImpl, interact, guest, expectedCards, expectedErrcards, expectedOffline, expectedCardsAfterPoll }) {
   return new Promise((resolve) => {
     const dom = buildDom(bootJson(bootPosts));
     const w = dom.window;
@@ -84,7 +90,9 @@ function runScenario(name, { bootPosts, fetchImpl, interact, guest }) {
       console.log(`--- ${name}`);
       console.log(`    cards painted: ${cards}, errcards: ${errcard}, offline strip: ${!!offlineShown}, composer open: ${!!compOpen}, errors: ${errors.length}`);
       for (const e of errors.slice(0, 4)) console.log('    ' + e.slice(0, 220));
-      resolve({ name, cards, errors });
+      resolve({ name, cards, errcards: errcard, offline: !!offlineShown,
+        cardsAfterPoll: Number(w.document.body.dataset.cardsAfterPoll), expectedCards, expectedErrcards,
+        expectedOffline, expectedCardsAfterPoll, errors });
     }, 250);
   });
 }
@@ -95,27 +103,57 @@ const okJson = (obj) => Promise.resolve({ ok: true, status: 200, json: () => Pro
   const scenarios = {
     // 1. healthy: boot page of 3 + live pages of 3
     healthy: {
-      bootPosts: [makePost(1), makePost(2), makePost(3)],
-      fetchImpl: (url) => okJson({ ok: true, data: { posts: [makePost(4), makePost(5), makePost(6)], next_cursor: 'c2', tab: 'foryou', boot: { have: 50000, target: 50000 } } }),
+      bootPosts: [makePost(1), makePost(2), makePost(3)], expectedCards: 3,
+      fetchImpl: (url) => okJson({ ok: true, data: { posts: [makePost(4), makePost(5), makePost(6)], next_cursor: postKey(6), has_more: false, tab: 'foryou' } }),
     },
     // 2. one-post pages (the user symptom)
     onePer: {
-      bootPosts: [makePost(1)],
-      fetchImpl: (url) => okJson({ ok: true, data: { posts: [makePost(2)], next_cursor: 'c2', tab: 'foryou', boot: { have: 50000, target: 50000 } } }),
+      bootPosts: [makePost(1)], expectedCards: 1,
+      fetchImpl: (url) => okJson({ ok: true, data: { posts: [makePost(2)], next_cursor: postKey(2), has_more: false, tab: 'foryou' } }),
     },
     // 3. malformed post in the middle (crash hunt)
+    newPosts: {
+      bootPosts: [makePost(10), makePost(11)], expectedCards: 4, expectedCardsAfterPoll: 2,
+      fetchImpl: (url) => {
+        const request = new URL(String(url), 'https://vayuma.test');
+        if (request.searchParams.get('poll') === '1') return okJson({ ok: true, data: {
+          new_count: 2, since_ts: '2026-12-13 10:00:00', since_seq: postKey(11),
+          pool_version: 'dom-fixture', session_nonce: 'dom-session-00000001',
+        } });
+        if (request.searchParams.get('include_posts') === '1') return okJson({ ok: true, data: {
+          posts: [makePost(12), makePost(13)], new_count: 2, new_has_more: false,
+          new_cursor: postKey(13), since_ts: '2026-12-13 10:01:00', since_seq: postKey(13),
+        } });
+        return okJson({ ok: true, data: { posts: [], next_cursor: null, has_more: false } });
+      },
+      interact: (w) => {
+        w.dispatchEvent(new w.Event('focus'));
+        setTimeout(() => {
+          w.document.body.dataset.cardsAfterPoll = String(w.document.querySelectorAll('#cmFeed .cm-card').length);
+          const pill = w.document.querySelector('.cm-newposts');
+          if (pill && !pill.hidden) pill.click();
+        }, 30);
+      },
+    },
     malformed: {
-      bootPosts: [makePost(1), makePost(2, { author: null }), makePost(3)],
-      fetchImpl: () => okJson({ ok: true, data: { posts: [], next_cursor: null, tab: 'foryou' } }),
+      expectedCards: 3,
+      // Force the real feed-response paint path. The valid-key rows with
+      // missing author/circle are normalized; a row without post_key is
+      // skipped without preventing subsequent valid records from rendering.
+      bootPosts: [],
+      fetchImpl: () => okJson({ ok: true, data: {
+        posts: [makePost(1), makePost(2, { author: null, circle_slug: '' }), makePost(3, { post_key: null }), makePost(4)],
+        next_cursor: null, has_more: false, since_ts: '2026-12-13 10:00:00', since_seq: postKey(4),
+      } }),
     },
     // 4. server answers HTML (fatal page) — res.json() fails
     htmlResp: {
-      bootPosts: [makePost(1)],
+      bootPosts: [], expectedCards: 0, expectedErrcards: 1, expectedOffline: false,
       fetchImpl: () => Promise.resolve({ ok: false, status: 500, json: () => Promise.reject(new Error('bad json')) }),
     },
     // 5. network reject while navigator.onLine true
     netFail: {
-      bootPosts: [makePost(1)],
+      bootPosts: [], expectedCards: 0, expectedErrcards: 1, expectedOffline: true,
       fetchImpl: () => Promise.reject(new TypeError('Failed to fetch')),
     },
   };
@@ -157,9 +195,14 @@ const okJson = (obj) => Promise.resolve({ ok: true, status: 200, json: () => Pro
     results.push(await runScenario(name, cfg));
   }
   // hard gate: any uncaught client error fails the run (2026-12-13 crash class)
-  const bad = results.filter((r) => r.errors.length > 0);
+  const bad = results.filter((r) => r.errors.length > 0
+    || (r.expectedCards !== undefined && r.cards !== r.expectedCards)
+    || (r.expectedErrcards !== undefined && r.errcards !== r.expectedErrcards)
+    || (r.expectedOffline !== undefined && r.offline !== r.expectedOffline)
+    || (r.expectedCardsAfterPoll !== undefined && r.cardsAfterPoll !== r.expectedCardsAfterPoll));
   if (bad.length) {
-    console.error('FAIL: client errors in ' + bad.map((r) => r.name).join(', '));
+    console.error('FAIL: Community DOM scenarios did not meet their expected paint/offline contracts: '
+      + bad.map((r) => `${r.name} (cards=${r.cards}, errors=${r.errors.length})`).join(', '));
     process.exit(1);
   }
   const malformed = results.find((r) => r.name === 'malformed');

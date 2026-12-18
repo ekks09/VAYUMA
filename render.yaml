@@ -1,3 +1,5 @@
+# Staging service only. Do not switch this service to Live Mode; configure any
+# production service separately in Render's protected environment settings.
 services:
   - type: web
     name: vayuma-staging
@@ -17,6 +19,8 @@ services:
         value: KES
       - key: PAYSTACK_CHECKOUT_CHANNELS
         value: mobile_money
+      - key: PAYSTACK_CAPABILITIES_CONFIRMED
+        sync: false
       - key: PAYSTACK_MARKETPLACE_FEE_BPS
         value: "200"
       - key: PAYSTACK_SECRET_KEY

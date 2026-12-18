@@ -380,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="explicit curated JSONL input; skips fetch/curate subprocesses")
     parser.add_argument("--fixture", action="store_true",
                         help="publish a clearly marked local fixture artifact; requires --input under the fixtures directory")
+    parser.add_argument("--public-feed-only", action="store_true",
+                        help="fetch only enabled sources explicitly approved for public feed publication")
     parser.add_argument("--output", type=Path, default=CURRENT_ARTIFACT)
     parser.add_argument("--pool-output", type=Path, default=POOL_ARTIFACT)
     parser.add_argument("--health-output", type=Path, default=None,
@@ -441,6 +443,8 @@ def _run_stages(args: argparse.Namespace, work_dir: Path,
                  "--sources-file", str(args.sources_file), "--limit", str(args.limit),
                  "--pool-target", str(args.pool_target), "--output", str(fetched),
                  "--health-output", str(fetch_health)]
+    if args.public_feed_only:
+        fetch_cmd.append("--public-feed-only")
     if not _call_stage(fetch_cmd, "fetch_sources.py"):
         if fetch_health.is_file():
             _atomic_write_json(args.health_output, _read_health(fetch_health))

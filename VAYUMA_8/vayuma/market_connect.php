@@ -557,8 +557,8 @@ require_once __DIR__ . '/lib/market_store.php';
     </div>
   </div>
 </main>
-<script src="assets/js/store-cart.js" defer></script>
-<script src="assets/js/market-store.js" defer></script>
-<script src="assets/js/market-orders.js" defer></script>
+<script src="assets/js/store-cart.js?v=3" defer></script>
+<script src="assets/js/market-store.js?v=2" defer></script>
+<script src="assets/js/market-orders.js?v=3" defer></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

@@ -237,7 +237,7 @@ $orderSrc = file_get_contents($appRoot . '/place_order.php');
 check('legacy cash-style order endpoint is retired and cannot mutate orders', strpos($orderSrc, 'endpoint retired') !== false && strpos($orderSrc, 'no order was created') !== false && strpos($orderSrc, 'INSERT INTO orders') === false);
 $marketOrderSrc = file_get_contents($appRoot . '/lib/market_orders.php');
 check('Paystack order engine keeps row locks and concurrency-safe stock validation', strpos($marketOrderSrc, 'FOR UPDATE') !== false && strpos($marketOrderSrc, 'begin_transaction') !== false && strpos($marketOrderSrc, 'quantity >= ?') !== false);
-check('new order records its payment method before settlement', strpos($marketOrderSrc, 'payment_method)') !== false && strpos($marketOrderSrc, "'paystack'") !== false);
+check('new order records its payment method and checkout token before settlement', strpos($marketOrderSrc, 'payment_method, checkout_token)') !== false && strpos($marketOrderSrc, "'paystack'") !== false);
 check('payments are never marked paid by a user action', strpos($orderSrc, "'paid'") === false);
 
 $updateSrc = file_get_contents($appRoot . '/auth/update_listing.php');

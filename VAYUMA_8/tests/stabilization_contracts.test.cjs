@@ -44,6 +44,16 @@ test('Community pull refresh resets transient gesture state after cancellation a
   assert.match(css, /\.cm-topstack \.cm-header,[\s\S]*\.cm-topstack \.cm-toolbar \{ position: static; top: auto; \}/);
 });
 
+test('Community sticky stack shares the document scroll owner on dock-sized viewports', () => {
+  const css = read('assets/css/community.css');
+  assert.match(css, /\.cm-topstack\s*\{[^}]*position:\s*sticky/s);
+  const compactShell = read('frontend/css/brand-system.css');
+  assert.match(compactShell, /html:has\(\.m-nav\)\s*\{[^}]*overflow-y:\s*auto\s*!important/);
+  assert.match(compactShell, /html:has\(\.m-nav\) body\s*\{[^}]*overflow-y:\s*visible\s*!important/);
+  assert.doesNotMatch(css, /html:has\(body\.community-route\):has\(\.m-nav\) body\.community-route\s*\{/);
+  assert.doesNotMatch(css, /\.cm-topstack\s*\{[^}]*overflow(?:-y)?:\s*(?:auto|scroll)/s);
+});
+
 test('transient drawer locks are released on back-forward cache restoration', () => {
   const drawer = read('assets/js/quick-drawers.js');
   const sidebar = read('frontend/js/vayuma-ui.js');

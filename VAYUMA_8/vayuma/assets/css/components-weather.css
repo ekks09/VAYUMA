@@ -1195,3 +1195,5 @@ html body .fd-zone-wx__icon .wx-scene {
 .td-fc__cond .wx-scene,
 .td-hr__cond .wx-scene { flex: none; }
 .td-preview__cond { display: flex; align-items: center; gap: 10px; padding: 2px 2px 6px; }
+.wx-place-search-status{margin:8px 0 0;color:var(--text-muted,#AAB8B0);font-size:13px;line-height:1.45}
+.wx-place-search-status[hidden]{display:none}

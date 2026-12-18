@@ -205,7 +205,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dbFailed) {
         if ($res['ok']) {
             $_SESSION[$calBack ? 'drawer_flash' : 'calendar_flash'] = $calBack ? 'Task saved.' : 'Task added to your Smart Farm Calendar.';
         } else {
-            $_SESSION[$calBack ? 'drawer_error' : 'calendar_flash_error'] = (string)($res['error'] ?? 'Could not save task.');
+            $calLang = strtolower((string)($GLOBALS['current_language'] ?? 'en'));
+            $_SESSION[$calBack ? 'drawer_error' : 'calendar_flash_error'] = $calLang === 'sw'
+                ? 'Hatukuweza kuhifadhi kazi hii. Tafadhali kagua taarifa na ujaribu tena.'
+                : 'We could not save this task. Please check the details and try again.';
         }
         if ($calBack) {
             header('Location: ' . $calBack);

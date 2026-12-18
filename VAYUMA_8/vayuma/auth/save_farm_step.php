@@ -31,18 +31,6 @@ $userId = (int)$_SESSION['user_id'];
 $step = $_POST['step'] ?? '';
 $steps = ['identity', 'location', 'baseline', 'review'];
 if (!in_array($step, $steps, true)) { header('Location: ../farm_setup.php'); exit; }
-if ($step === 'location') {
-    $expectedToken = $_SESSION['farm_setup_location_token'] ?? '';
-    $submittedToken = is_string($_POST['submission_token'] ?? null) ? $_POST['submission_token'] : '';
-    if (!is_string($expectedToken) || !preg_match('/^[a-f0-9]{64}$/D', $expectedToken)
-        || !preg_match('/^[a-f0-9]{64}$/D', $submittedToken) || !hash_equals($expectedToken, $submittedToken)) {
-        $_SESSION['farm_setup_flash'] = 'This location form was already submitted or has expired. Review the saved location before saving again.';
-        $postedFarmId = is_string($_POST['farm_id'] ?? null) && ctype_digit($_POST['farm_id']) ? (int)$_POST['farm_id'] : 0;
-        header('Location: ../farm_setup.php?step=location' . ($postedFarmId > 0 ? '&farm_id=' . $postedFarmId : ''));
-        exit;
-    }
-}
-
 /* ---------- helpers ---------- */
 
 function farm_setup_fail(string $step, array $errors, array $old, int $farmId = 0): void {
@@ -101,6 +89,26 @@ function farm_setup_owned_farm($conn, int $farmId, int $userId): ?array {
 
 try {
     $conn->begin_transaction();
+    $submissionToken = (string)($_POST['client_request_uuid'] ?? '');
+    try {
+        $claim = vayuma_setup_claim_submission($conn, $userId, $submissionToken, 'save_farm_step_' . $step);
+        if ($claim === 'duplicate') {
+            $conn->rollback();
+            if ($step === 'review') { header('Location: ../farmer_dashboard.php?setup=done'); exit; }
+            $nextByStep = ['identity' => 'location', 'location' => 'baseline', 'baseline' => 'review'];
+            header('Location: ../farm_setup.php?step=' . ($nextByStep[$step] ?? 'welcome'));
+            exit;
+        }
+    } catch (Throwable $claimError) {
+        error_log('VAYUMA farm setup submission claim failed: ' . get_class($claimError));
+        $conn->rollback();
+        $_SESSION['farm_setup_flash'] = strtolower((string)($GLOBALS['current_language'] ?? 'en')) === 'sw'
+            ? 'Hatukuweza kuhifadhi hatua hii. Majibu yako bado yapo; jaribu tena.'
+            : 'We could not save this step. Your answers are still here; please try again.';
+        $postedFarmId = is_string($_POST['farm_id'] ?? null) && ctype_digit($_POST['farm_id']) ? (int)$_POST['farm_id'] : 0;
+        header('Location: ../farm_setup.php?step=' . $step . ($postedFarmId > 0 ? '&farm_id=' . $postedFarmId : ''));
+        exit;
+    }
 
     /* ================= STEP: IDENTITY ================= */
     if ($step === 'identity') {

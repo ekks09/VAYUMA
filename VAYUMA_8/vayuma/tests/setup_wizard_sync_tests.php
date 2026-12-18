@@ -197,6 +197,22 @@ check('shared completion verifies farm ownership and syncs in the caller transac
     str_contains($lifecycleSrc, 'id=? AND user_id=? AND status="active" LIMIT 1 FOR UPDATE')
     && str_contains($lifecycleSrc, 'syncFarmerDashboardState($conn, $userId, $farmId, true)')
     && !str_contains($lifecycleSrc, '->commit('));
+check('shared completion requires persisted identity, location, primary enterprise, and consent',
+    str_contains($lifecycleSrc, 'has_location') && str_contains($lifecycleSrc, 'has_primary')
+    && str_contains($lifecycleSrc, 'consent_at') && str_contains($lifecycleSrc, 'requirements_missing'));
+check('setup POST receipts are claimed in the same transaction and reject cross-owner conflicts',
+    str_contains($lifecycleSrc, 'INSERT IGNORE INTO vayuma_sync_receipts')
+    && str_contains($lifecycleSrc, 'Setup request conflict')
+    && str_contains($wizardSrc, 'vayuma_setup_claim_submission')
+    && str_contains($src('auth/save_farm_step.php'), 'vayuma_setup_claim_submission'));
+check('wizard persists consent before completion and restores it in the review form',
+    str_contains($wizardSrc, "'agronomic_consent_at'")
+    && str_contains($wizardSrc, 'name="agronomic_consent"')
+    && str_contains($wizardSrc, '$prefillConsent'));
+check('offline setup replay retains account identity and clicked submitter values',
+    str_contains($src('frontend/js/offline-queue.js'), 'data-queue-account')
+    && str_contains($src('frontend/js/offline-queue.js'), 'payload[submitter.name]')
+    && str_contains($src('includes/pwa.php'), 'vayuma-account-id'));
 check('conversational completion is CSRF protected and marks review done',
     str_contains($src('onboarding/save_step.php'), 'vayuma_csrf_valid')
     && str_contains($src('onboarding/save_step.php'), "'review_done' => 1")

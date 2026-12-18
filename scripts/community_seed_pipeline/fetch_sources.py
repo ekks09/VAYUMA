@@ -583,6 +583,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=2500, help="maximum records per source")
     parser.add_argument("--pool-target", type=int, default=1000)
     parser.add_argument("--circle", type=str, default=None)
+    parser.add_argument("--public-feed-only", action="store_true",
+                        help="fetch only enabled sources explicitly approved for public feed publication")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--health-output", type=Path, default=None)
     parser.add_argument("--dry-run", action="store_true", help="fetch and report without writing fetched JSONL")
@@ -591,7 +593,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--limit must be 1..10000 and --pool-target 1..5000")
     manifest = load_manifest(args.sources_file)
     sources = manifest["sources"]
-    selected = [s for s in sources if s.get("enabled")]
+    selected = [s for s in sources if s.get("enabled")
+                and (not args.public_feed_only or s.get("public_feed_eligible") is True)]
     if args.circle:
         selected = [s for s in selected if s.get("circle_slug") == args.circle or s.get("circle_slug") == "general"]
     health_path = args.health_output or args.output.with_name(manifest.get("health_report", "community_feed_source_health.json"))
@@ -648,6 +651,7 @@ def main(argv: list[str] | None = None) -> int:
                 if identity:
                     global_seen.add(identity)
                 record["_source_reliability_class"] = source.get("reliability_class", record.get("_source_reliability_class", "research_org"))
+                record["_source_license_tier"] = source.get("license_tier")
                 record["_public_feed_eligible"] = bool(source.get("public_feed_eligible", False))
                 record["_source_endpoint"] = source["endpoint"]
                 record["_source_parser"] = source["parser"]

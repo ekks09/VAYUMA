@@ -250,8 +250,16 @@ def build_post(record: dict[str, Any], category: str, county: str, circle: str, 
         "image_kind": "photo" if image_url else "circle_svg",
         "image_credit": desk if image_url else "",
         "desk_label": desk,
-        "source_name": "VAYUMA Community Desk",
-        "source_title": title,
+        # Keep traceable attribution in the artifact. Source URLs remain omitted
+        # by strip_record_links() and the PHP API continues to enforce its
+        # zero-external-link response contract.
+        "source_id": str(record.get("_source_id", "")).strip()[:80],
+        "source_name": strip_external_links(str(record.get("source_name") or record.get("_source_id") or "").strip())[:120],
+        "source_title": strip_external_links(str(record.get("source_title") or title).strip())[:220],
+        "source_license_tier": str(record.get("_source_license_tier", "")).strip()[:80],
+        "source_type": str(record.get("source_type", "")).strip()[:40],
+        "source_published_at": str(record.get("published_at", "")).strip()[:40] or None,
+        "ingested_at": str(record.get("harvested_at", "")).strip()[:40] or None,
         "content_hash": sha256_text(normalize_text(f"{circle}|{title}|{body}")),
         "seed_key": f"feed:{post_key}",
         "risk_tier": "A",

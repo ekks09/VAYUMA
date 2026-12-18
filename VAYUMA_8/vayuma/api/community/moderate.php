@@ -19,6 +19,9 @@ $action = vayuma_cm_str($in, 'action', 16);
 $targetType = vayuma_cm_str($in, 'target_type', 12);
 $targetId = (int)($in['target_id'] ?? 0);
 $reason = vayuma_cm_str($in, 'reason', 120);
+$currentProfile = vayuma_cm_profile($conn, false);
+$actorId = (int)($currentProfile['id'] ?? 0);
+$changed = false;
 if ($targetId < 1 || !in_array($targetType, ['post','comment','profile'], true)) {
     vayuma_cm_fail('validation', 'Bad payload.', 422);
 }
@@ -32,10 +35,10 @@ switch ($action) {
         }
         $table = $targetType === 'post' ? 'community_posts' : 'community_comments';
         $status = $action === 'approve' ? 'published' : ($action === 'hide' ? 'hidden' : 'removed');
-        $conn->query("UPDATE {$table} SET status = '{$status}' WHERE id = {$targetId}");
+        $changed = $conn->query("UPDATE {$table} SET status = '{$status}' WHERE id = {$targetId}") && $conn->affected_rows > 0;
         break;
     case 'ban':
-        $conn->query('UPDATE community_profiles SET is_banned = 1 WHERE id = ' . $targetId);
+        $changed = $conn->query('UPDATE community_profiles SET is_banned = 1 WHERE id = ' . $targetId) && $conn->affected_rows > 0;
         break;
     case 'dismiss':
         $conn->query("UPDATE community_reports SET status = 'dismissed' WHERE target_id = {$targetId}");
@@ -46,19 +49,25 @@ switch ($action) {
 
 // Author notification with the reason (spec §10.4).
 $authorId = 0;
+$linkedPostId = null;
 if ($targetType === 'post') {
     $res = $conn->query('SELECT author_id FROM community_posts WHERE id = ' . $targetId . ' LIMIT 1');
     $row = $res ? $res->fetch_assoc() : null;
     $authorId = (int)($row['author_id'] ?? 0);
+    $linkedPostId = $targetId;
 } elseif ($targetType === 'comment') {
-    $res = $conn->query('SELECT author_id FROM community_comments WHERE id = ' . $targetId . ' LIMIT 1');
+    $res = $conn->query('SELECT author_id, post_id FROM community_comments WHERE id = ' . $targetId . ' LIMIT 1');
     $row = $res ? $res->fetch_assoc() : null;
     $authorId = (int)($row['author_id'] ?? 0);
+    $linkedPostId = (int)($row['post_id'] ?? 0) ?: null;
+} elseif ($targetType === 'profile') {
+    $authorId = $targetId;
 }
-if ($authorId > 0 && $action !== 'dismiss') {
+if ($changed && $authorId > 0 && $authorId !== $actorId && $action !== 'dismiss') {
     $meta = mb_substr(ucfirst($action) . ($reason !== '' ? ': ' . $reason : ''), 0, 255);
-    $stmt = $conn->prepare("INSERT INTO community_notifications (profile_id, type, meta) VALUES (?, 'mod_action', ?)");
-    $stmt->bind_param('is', $authorId, $meta);
+    $stmt = $conn->prepare("INSERT INTO community_notifications (profile_id, type, actor_id, post_id, meta)
+        VALUES (?, 'mod_action', ?, ?, ?)");
+    $stmt->bind_param('iiis', $authorId, $actorId, $linkedPostId, $meta);
     $stmt->execute();
     $stmt->close();
 }

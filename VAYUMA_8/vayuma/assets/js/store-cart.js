@@ -4,6 +4,8 @@
 (function () {
   'use strict';
   var KEY = 'vayuma_store_cart_v1';
+  var SW = String(document.documentElement.lang || '').toLowerCase().indexOf('sw') === 0;
+  function copy(en, sw) { return SW ? sw : en; }
 
   function readCart() {
     try {
@@ -73,9 +75,66 @@
     var totalEl = document.getElementById('mktCartTotal');
     var placeBtn = document.getElementById('mktCartPlace');
     var signinEl = document.getElementById('mktCartSignin');
+    var quoteEl = document.getElementById('mktCartQuote');
+    var quoteLinesEl = document.getElementById('mktCartQuoteLines');
+    var quoteStatusEl = document.getElementById('mktCartQuoteStatus');
+    var quoteToken = '';
+    var quoteConfirmed = false;
     var addressWrap = document.getElementById('mktCartAddressWrap');
     var fulfilRadios = app.querySelectorAll('input[name="fulfilment"]');
     var data = {}; // id -> item
+
+    function invalidateQuote() {
+      quoteToken = ''; quoteConfirmed = false;
+      if (quoteEl) quoteEl.hidden = true;
+      if (quoteStatusEl) quoteStatusEl.textContent = '';
+      if (placeBtn && app.getAttribute('data-payments-enabled') === '1') placeBtn.textContent = copy('Review price & continue', 'Kagua bei na uendelee');
+    }
+    function selectedFulfilment() {
+      var selected = app.querySelector('input[name="fulfilment"]:checked');
+      return selected ? selected.value : 'pickup';
+    }
+    function quoteItems() {
+      return readCart().map(function (line) { return { listing_id: Number(line.id), quantity: Number(line.qty) }; });
+    }
+    function renderQuote(quote, token, changed) {
+      if (!quote || !Array.isArray(quote.items) || !quoteEl) return;
+      quoteLinesEl.textContent = '';
+      quote.items.forEach(function (line) {
+        var row = document.createElement('div'); row.className = 'mkt-cart-quote__line';
+        var detail = document.createElement('span');
+        detail.textContent = line.product_name + ' · ' + line.seller_name + ' · ' + line.quantity + ' ' + line.unit + ' × ' + kes(line.unit_price);
+        var amount = document.createElement('strong'); amount.textContent = kes(line.subtotal);
+        row.appendChild(detail); row.appendChild(amount); quoteLinesEl.appendChild(row);
+      });
+      document.getElementById('mktCartQuoteSubtotal').textContent = kes(quote.product_subtotal);
+      document.getElementById('mktCartQuoteDelivery').textContent = kes(quote.delivery);
+      document.getElementById('mktCartQuoteDeliveryNote').textContent = selectedFulfilment() === 'delivery'
+        ? copy('Delivery is arranged with the seller and is not charged at checkout.', 'Usafirishaji hupangwa na muuzaji na haulipwi hapa.')
+        : copy('Pickup; no delivery charge.', 'Kuchukua mwenyewe; hakuna ada ya usafirishaji.');
+      document.getElementById('mktCartQuoteFees').textContent = kes(quote.fees);
+      document.getElementById('mktCartQuoteDiscount').textContent = '-' + kes(quote.discount);
+      document.getElementById('mktCartQuoteTotal').textContent = kes(quote.total);
+      totalEl.textContent = kes(quote.total);
+      quoteToken = token || ''; quoteConfirmed = false; quoteEl.hidden = false;
+      quoteStatusEl.textContent = changed ? copy('The price or availability changed. Review this updated total, then confirm to continue.', 'Bei au upatikanaji umebadilika. Kagua jumla hii mpya, kisha uthibitishe ili kuendelea.') : copy('Prices and available quantity checked just now. Confirm this total to continue to Paystack.', 'Bei na kiasi kilichopo vimehakikiwa sasa. Thibitisha jumla hii ili kuendelea Paystack.');
+      if (placeBtn) placeBtn.textContent = copy('Confirm total', 'Thibitisha jumla') + ' · ' + kes(quote.total);
+    }
+    function requestQuote() {
+      if (quoteStatusEl) quoteStatusEl.textContent = copy('Checking current prices and availability…', 'Inakagua bei na upatikanaji…');
+      return api('api/market/quote.php', { items: quoteItems(), fulfilment: selectedFulfilment(), address: (document.getElementById('mktCartAddress') || {}).value || '' })
+        .then(function (result) {
+          if (!result || !result.ok || !result.data) {
+            if (quoteStatusEl) quoteStatusEl.textContent = (SW ? '' : (result && result.error && result.error.message)) || copy('We could not check current prices. Please try again.', 'Hatukuweza kukagua bei za sasa. Tafadhali jaribu tena.');
+            throw new Error('quote');
+          }
+          renderQuote(result.data.quote, result.data.quote_token, false);
+          return true;
+        }).catch(function (err) {
+          if (err && err.message !== 'quote' && quoteStatusEl) quoteStatusEl.textContent = copy('Connection interrupted. Your order has not been placed; check your connection and try again.', 'Muunganisho umekatika. Agizo halijawekwa; kagua muunganisho ujaribu tena.');
+          return false;
+        });
+    }
 
     function total() {
       var t = 0;
@@ -86,6 +145,7 @@
       return Math.round(t * 100) / 100;
     }
     function render() {
+      invalidateQuote();
       var lines = readCart();
       rowsEl.innerHTML = '';
       emptyEl.hidden = lines.length > 0;
@@ -139,94 +199,96 @@
       fulfilRadios[i].addEventListener('change', function () {
         var val = app.querySelector('input[name="fulfilment"]:checked').value;
         addressWrap.hidden = val !== 'delivery';
+        invalidateQuote();
       });
     }
+    var deliveryAddressInput = document.getElementById('mktCartAddress');
+    if (deliveryAddressInput) deliveryAddressInput.addEventListener('input', invalidateQuote);
 
     if (placeBtn) {
       placeBtn.addEventListener('click', function () {
         var lines = readCart();
         if (!lines.length) return;
         if (app.getAttribute('data-user') !== '1') { signinEl.hidden = false; return; }
-        var fulfil = app.querySelector('input[name="fulfilment"]:checked').value;
+        var fulfil = selectedFulfilment();
         var address = (document.getElementById('mktCartAddress') || {}).value || '';
         var note = (document.getElementById('mktCartNote') || {}).value || '';
-        var paystackEnabled = app.getAttribute('data-payments-enabled') === '1';
-        if (!paystackEnabled) { alert('Paystack checkout is temporarily unavailable. No order was placed.'); return; }
+        if (app.getAttribute('data-payments-enabled') !== '1') {
+          if (quoteStatusEl) quoteStatusEl.textContent = copy('Paystack checkout is temporarily unavailable. No order was placed.', 'Malipo ya Paystack hayapatikani kwa sasa. Hakuna agizo lililowekwa.');
+          return;
+        }
         var receiptEmail = (document.getElementById('mktCartPaymentEmail') || {}).value || '';
         var atPos = receiptEmail.indexOf('@');
         var dotPos = receiptEmail.lastIndexOf('.');
-        if (paystackEnabled && (atPos < 1 || dotPos <= atPos + 1 || dotPos >= receiptEmail.length - 1 || receiptEmail.indexOf(' ') >= 0)) {
+        if (atPos < 1 || dotPos <= atPos + 1 || dotPos >= receiptEmail.length - 1 || receiptEmail.indexOf(' ') >= 0) {
           (document.getElementById('mktCartPaymentEmail') || {}).focus();
           return;
         }
         if (fulfil === 'delivery' && address.trim().length < 4) {
           addressWrap.hidden = false;
           (document.getElementById('mktCartAddress') || {}).focus();
+          if (quoteStatusEl) quoteStatusEl.textContent = copy('Add a delivery address before reviewing the total.', 'Weka anwani ya kuletewa kabla ya kukagua jumla.');
           return;
         }
-        placeBtn.disabled = true;
-        placeBtn.textContent = 'Placing order…';
+        if (!quoteToken) {
+          placeBtn.disabled = true; placeBtn.textContent = copy('Checking prices…', 'Inakagua bei…');
+          requestQuote().then(function () { placeBtn.disabled = false; });
+          return;
+        }
+        quoteConfirmed = true; // this click follows the displayed line-by-line total
+        placeBtn.disabled = true; placeBtn.textContent = copy('Preparing secure checkout…', 'Inaandaa malipo salama…');
         api('api/market/checkout.php', {
-          items: lines.map(function (x) { return { listing_id: Number(x.id), quantity: Number(x.qty) }; }),
-          fulfilment: fulfil, address: address, note: note, payment_method: 'paystack', email: receiptEmail.trim()
+          items: quoteItems(), quote_token: quoteToken, fulfilment: fulfil, address: address,
+          note: note, payment_method: 'paystack', email: receiptEmail.trim()
         }).then(function (j) {
-          if (j && j.ok && j.data && Array.isArray(j.data.orders) && j.data.orders.length) {
-            if (paystackEnabled) {
-              writeCart([]); // Orders now exist; avoid duplicate placement while hosted checkout runs.
-              var batchId = '';
-              if (window.crypto && window.crypto.getRandomValues) {
-                var bytes = new Uint8Array(16); window.crypto.getRandomValues(bytes);
-                batchId = Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-              } else {
-                batchId = (Date.now().toString(16) + Math.random().toString(16).slice(2)).padEnd(32, '0').slice(0, 32);
-              }
-              var paymentQueue = [];
-              var starts = Promise.resolve();
-              j.data.orders.forEach(function (order) {
-                starts = starts.then(function () {
-                  return api('api/market/paystack_start.php', { order_id: Number(order.id), email: receiptEmail.trim(), batch_id: batchId })
-                    .then(function (result) {
-                      if (!result || !result.ok || !result.data || !result.data.checkout) {
-                        throw new Error((result && result.error && result.error.message) || 'Could not start a seller payment.');
-                      }
-                      paymentQueue.push(result.data.checkout);
-                    });
-                });
-              });
-              starts.then(function () {
-                if (paymentQueue.length) { window.location.assign(paymentQueue[0].authorization_url); return; }
-                alert('Orders were created but no payment checkout started. Review them under My Orders before retrying.');
-              }).catch(function (err) {
-                if (paymentQueue.length) {
-                  alert('Some seller payment checkouts could not be prepared. Complete the available checkout, then review all orders.');
-                  window.location.assign(paymentQueue[0].authorization_url);
-                } else {
-                  alert(err.message || 'Could not start checkout. Review your orders before retrying.');
-                }
-              });
-              return;
-            }
-            var codes = document.getElementById('mktCartCodes');
-            codes.innerHTML = j.data.orders.map(function (o) {
-              return '<div class="mkt-cart-codero"><strong class="tnum">' + o.order_code + '</strong><span>' + kes(o.total_amount) + '</span></div>';
-            }).join('');
-            rowsEl.innerHTML = '';
-            checkoutEl.hidden = true;
-            emptyEl.hidden = true;
-            successEl.hidden = false;
-            writeCart([]); // ordered lines are gone; failed lines could be kept, but the codes page is the simple truth
-            window.scrollTo(0, 0);
-          } else {
-            alert((j && j.error && j.error.message) || 'Could not place the order. Please try again.');
+          if (j && !j.ok && j.error && j.error.code === 'quote_changed' && j.error.quote) {
+            renderQuote(j.error.quote, j.error.quote_token, true);
+            return;
           }
-        }).catch(function () { alert('Could not place the order. Check your connection.'); })
-          .then(function () {
-            placeBtn.disabled = false;
-            placeBtn.textContent = 'Place Order';
+          if (!j || !j.ok || !j.data || !Array.isArray(j.data.orders) || !j.data.orders.length) {
+            if (quoteStatusEl) quoteStatusEl.textContent = (SW ? '' : (j && j.error && j.error.message)) || copy('We could not place this order. Check My Orders before trying again.', 'Hatukuweza kuweka agizo. Kagua Maagizo Yangu kabla ya kujaribu tena.');
+            return;
+          }
+          writeCart([]); // the server has deduplicated and created these orders for this quote
+          var batchId = '';
+          if (window.crypto && window.crypto.getRandomValues) {
+            var bytes = new Uint8Array(16); window.crypto.getRandomValues(bytes);
+            batchId = Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+          } else {
+            batchId = (Date.now().toString(16) + Math.random().toString(16).slice(2)).padEnd(32, '0').slice(0, 32);
+          }
+          var paymentQueue = [];
+          var starts = Promise.resolve();
+          j.data.orders.forEach(function (order) {
+            starts = starts.then(function () {
+              return api('api/market/paystack_start.php', { order_id: Number(order.id), email: receiptEmail.trim(), batch_id: batchId })
+                .then(function (result) {
+                  if (!result || !result.ok || !result.data || !result.data.checkout) {
+                    throw new Error((result && result.error && result.error.message) || copy('Could not start a seller payment.', 'Hatukuweza kuanzisha malipo kwa muuzaji.'));
+                  }
+                  paymentQueue.push(result.data.checkout);
+                });
+            });
           });
+          return starts.then(function () {
+            if (paymentQueue.length) { window.location.assign(paymentQueue[0].authorization_url); return; }
+            if (quoteStatusEl) quoteStatusEl.textContent = copy('Orders were saved. Check My Orders for their payment status before retrying.', 'Maagizo yamehifadhiwa. Kagua hali ya malipo katika Maagizo Yangu kabla ya kujaribu tena.');
+          }).catch(function () {
+            if (paymentQueue.length) {
+              if (quoteStatusEl) quoteStatusEl.textContent = copy('Some payment steps need attention. Continue with the available checkout, then review every order in My Orders.', 'Baadhi ya hatua za malipo zinahitaji uangalizi. Endelea na malipo yaliyopo, kisha kagua maagizo yote katika Maagizo Yangu.');
+              window.location.assign(paymentQueue[0].authorization_url);
+            } else if (quoteStatusEl) {
+              quoteStatusEl.textContent = copy('Your orders are saved, but checkout could not be started. Review My Orders before trying again.', 'Maagizo yako yamehifadhiwa, lakini malipo hayakuanzishwa. Kagua Maagizo Yangu kabla ya kujaribu tena.');
+            }
+          });
+        }).catch(function () {
+          if (quoteStatusEl) quoteStatusEl.textContent = copy('Connection interrupted. Check My Orders before retrying so you do not create a duplicate order.', 'Muunganisho umekatika. Kagua Maagizo Yangu kabla ya kujaribu tena ili kuepuka agizo linalojirudia.');
+        }).then(function () {
+          placeBtn.disabled = false;
+          if (quoteToken && quoteEl && !quoteEl.hidden) placeBtn.textContent = copy('Confirm total', 'Thibitisha jumla') + ' · ' + (document.getElementById('mktCartQuoteTotal').textContent || '');
+        });
       });
     }
-
     load();
   }
 
