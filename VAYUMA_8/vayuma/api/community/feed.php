@@ -1,79 +1,161 @@
 <?php
-/** VAYUMA Community rebuild — feed (spec §8). Envelope: {ok,data|error}. */
+/**
+ * VAYUMA Community — feed (decoupled, zero external links).
+ *
+ * Reads posts from artifacts/community_feed_current.json (produced by
+ * scripts/community_seed_pipeline/refresh_feed.py) instead of community_posts.
+ * Social metrics (upvotes/downvotes/score/comment_count) come from
+ * community_post_metrics; caller's vote from community_post_votes.
+ *
+ * Returned fields are strictly allowlisted: post_key, circle_slug, title,
+ * summary, body_paragraphs, image_path, image_alt, published_at, desk_label,
+ * upvotes, downvotes, score, user_vote, comment_count. Zero http(s):// links.
+ *
+ * Envelope: { ok, data | error }.
+ */
 session_start();
 require_once __DIR__ . '/../../lib/community/core.php';
-require_once __DIR__ . '/../../lib/community/Feed.php';
-require_once __DIR__ . '/../../lib/setup_databases.php';
+require_once __DIR__ . '/../../config/db.php';
 
 vayuma_cm_method('GET');
+$conn->set_charset('utf8mb4');
 
-/* ---------------------------------------------------------------------------
- * Self-heal missing community tables and starter data from the repository's
- * idempotent migrations before serving. Every statement below runs inside the
- * catch so database errors return a JSON envelope rather than an HTML 500.
- * ------------------------------------------------------------------------ */
-try {
-    $boot = vayuma_setup_autoload($conn, 700);
+$uid = vayuma_cm_user_id();
+$profile = vayuma_cm_profile($conn);
+$pid = (int)($profile['id'] ?? 0);
 
-    vayuma_cm_require_tables($conn);
-    $conn->set_charset('utf8mb4');
-    $uid = vayuma_cm_user_id();
-    $profile = vayuma_cm_profile($conn);
-    if (!$profile) {
-        // Guest / no handle yet: serve the VC pool (read-only is allowed).
-        $profile = ['id' => 0, 'county' => null];
-    }
-    $tab = (string)($_GET['tab'] ?? 'foryou');
-    $sort = (string)($_GET['sort'] ?? 'new');
-    $range = (string)($_GET['range'] ?? 'all');
-    $circle = strtolower((string)($_GET['circle'] ?? ''));
-    $cursor = (string)($_GET['cursor'] ?? '');
-    $postType = (string)($_GET['type'] ?? '');
-    $query = trim((string)($_GET['q'] ?? ''));
-    $limit = max(1, min(VAYUMA_CM_PAGE_MAX, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
+$circle = strtolower(trim((string)($_GET['circle'] ?? '')));
+$cursor = (string)($_GET['cursor'] ?? '');
+$limit = max(1, min(VAYUMA_CM_PAGE_MAX, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
 
-    /* Screen Deck key (2026-12-12): every surface (tab + sort + circle) walks its
-     * own feed deck so two screens never show the same slice at the same time.
-     * An optional per-load nonce (client) additionally separates two open tabs of
-     * the SAME surface; the key persists through the cursor. */
-    $screen = strtolower(trim((string)($_GET['screen'] ?? '')));
-    if ($screen === '') {
-        $screen = $tab . ($circle !== '' ? ':' . $circle : '') . ($sort !== 'best' ? ':' . $sort : '');
-    }
-    $nonce = substr(preg_replace('/[^a-z0-9]/i', '', (string)($_GET['nonce'] ?? '')), 0, 12);
-    if ($nonce !== '') {
-        $screen .= '#' . $nonce;
-    }
+// --- Load artifact ---------------------------------------------------------
+$artifactPath = __DIR__ . '/../../../scripts/community_seed_pipeline/artifacts/community_feed_current.json';
+if (!is_file($artifactPath)) {
+    vayuma_cm_fail('migrate', 'Community feed artifact not yet built. Run refresh_feed.py once.', 503);
+}
+$artifact = json_decode(file_get_contents($artifactPath), true);
+if (!is_array($artifact) || !isset($artifact['posts']) || !is_array($artifact['posts'])) {
+    vayuma_cm_fail('server', 'Community feed artifact is malformed.', 503);
+}
+$posts = $artifact['posts'];
 
-    if (array_key_exists('since_id', $_GET)) {
-        $out = vayuma_cf_newer($conn, $profile, (int)$_GET['since_id'], $limit, $tab === 'circle' ? $circle : null, $postType, $query, $tab === 'following', (int)($_GET['before_id'] ?? 0));
-    } elseif ($postType !== '' || $query !== '') {
-        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $tab === 'circle' ? $circle : null, $postType, $query, $sort, $range, $tab === 'following', $sort === 'new');
-        $out['tab'] = $tab;
-    } elseif ($tab === 'following') {
-        $out = vayuma_cf_following($conn, $profile, $cursor, $limit, $screen);
-    } elseif ($tab === 'circle' && $circle !== '' && $sort === 'new') {
-        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, $circle, $postType, $query, 'new', 'all', false, true);
-        $out['tab'] = 'circle';
-    } elseif ($tab === 'circle' && $circle !== '') {
-        $out = vayuma_cf_circle($conn, $profile, $circle, $sort, $range, $cursor, $limit, $screen);
-    } elseif ($sort === 'new') {
-        $out = vayuma_cf_recent($conn, $profile, $cursor, $limit, null, $postType, $query, 'new', 'all', false, true);
-    } else {
-        $out = vayuma_cf_foryou($conn, $profile, $cursor, $limit, $sort, $screen);
+// --- Filter by circle -------------------------------------------------------
+if ($circle !== '') {
+    $posts = array_values(array_filter($posts, fn($p) => (string)($p['circle_slug'] ?? '') === $circle));
+}
+
+// --- Cursor pagination (post_key based) ------------------------------------
+if ($cursor !== '') {
+    $found = false;
+    foreach ($posts as $i => $p) {
+        if ((string)($p['post_key'] ?? '') === $cursor) {
+            $posts = array_slice($posts, $i + 1);
+            $found = true;
+            break;
+        }
     }
-    if (is_array($out)) {
-        // Honest community database counts are carried for operator diagnostics.
-        $out['boot'] = $boot;
+    if (!$found) {
+        $posts = [];
     }
-    vayuma_cm_json(true, $out);
-} catch (Throwable $feedError) {
-    // Always answer with the JSON envelope — an HTML 500 reads as a network
-    // error on the client (2026-12-13 user: community "reports offline").
-    error_log('VAYUMA community feed unavailable: ' . $feedError->getMessage());
-    // Missing tables/columns are a SETUP problem — say so, with the fix path.
-    if ($feedError instanceof mysqli_sql_exception) {
-        vayuma_cm_fail('migrate', 'Community database setup is required — run Admin > Database Setup (or apply the community setup SQL), then refresh.', 503);
+}
+$pagePosts = array_slice($posts, 0, $limit);
+$nextCursor = count($posts) > $limit ? (string)($pagePosts[count($pagePosts) - 1]['post_key'] ?? '') : '';
+
+// --- Batch metrics lookup (IN (...) to cut TiDB RU burn) -------------------
+$postKeys = array_values(array_unique(array_map(fn($p) => (string)($p['post_key'] ?? ''), $pagePosts)));
+$metrics = [];
+$userVotes = [];
+
+if ($postKeys !== []) {
+    $keyList = implode(',', array_fill(0, count($postKeys), '?'));
+    $stmt = $conn->prepare("SELECT post_key, upvotes, downvotes, score, comment_count FROM community_post_metrics WHERE post_key IN ($keyList)");
+    $stmt->bind_param(str_repeat('s', count($postKeys)), ...$postKeys);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($res && ($r = $res->fetch_assoc())) {
+        $metrics[(string)$r['post_key']] = [
+            'upvotes' => (int)$r['upvotes'],
+            'downvotes' => (int)$r['downvotes'],
+            'score' => (int)$r['score'],
+            'comment_count' => (int)$r['comment_count'],
+        ];
     }
-    vayuma_cm_fail('server', 'Feed temporarily unavailable.', 503);
+    $stmt->close();
+
+    if ($uid > 0) {
+        $stmt = $conn->prepare("SELECT post_key, vote FROM community_post_votes WHERE user_id = ? AND post_key IN ($keyList)");
+        $stmt->bind_param('i' . str_repeat('s', count($postKeys)), $uid, ...$postKeys);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        while ($res && ($r = $res->fetch_assoc())) {
+            $userVotes[(string)$r['post_key']] = (int)$r['vote'];
+        }
+        $stmt->close();
+    }
+}
+
+// --- Build allowlisted output ---------------------------------------------
+$out = [];
+foreach ($pagePosts as $p) {
+    $pk = (string)($p['post_key'] ?? '');
+    $m = $metrics[$pk] ?? ['upvotes' => 0, 'downvotes' => 0, 'score' => 0, 'comment_count' => 0];
+    $body = strip_external_links_php((string)($p['body'] ?? ''));
+    $paras = is_array($p['body_paragraphs'] ?? null) ? $p['body_paragraphs'] : [$body];
+    $paras = array_values(array_filter(array_map('strip_external_links_php', $paras)));
+    $out[] = [
+        'post_key' => $pk,
+        'circle_slug' => (string)($p['circle_slug'] ?? ''),
+        'title' => strip_external_links_php((string)($p['title'] ?? '')),
+        'summary' => strip_external_links_php((string)($p['body'] ?? '')),
+        'body_paragraphs' => array_values($paras),
+        'image_path' => (string)($p['image_url'] ?? ''),   // mirrored local path, never http(s)://
+        'image_alt' => strip_external_links_php((string)($p['title'] ?? '')),
+        'published_at' => (string)($p['created_at'] ?? ''),
+        'desk_label' => strip_external_links_php((string)($p['desk_label'] ?? 'VAYUMA Desk')),
+        'upvotes' => $m['upvotes'],
+        'downvotes' => $m['downvotes'],
+        'score' => $m['score'],
+        'user_vote' => $userVotes[$pk] ?? 0,
+        'comment_count' => $m['comment_count'],
+    ];
+}
+
+// --- Zero-link security assertion (fails closed) ---------------------------
+$serialized = json_encode($out, JSON_UNESCAPED_UNICODE);
+if (str_contains($serialized, 'http://') || str_contains($serialized, 'https://')
+    || str_contains($serialized, 'source_url') || str_contains($serialized, 'external_url')) {
+    error_log('VAYUMA community feed zero-link violation detected');
+    vayuma_cm_fail('server', 'Feed failed safety check.', 500);
+}
+
+// --- ETag + Cache-Control --------------------------------------------------
+$etag = '"' . sha1($serialized . $circle . $cursor . $uid) . '"';
+header('ETag: ' . $etag);
+if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && $_SERVER['HTTP_IF_NONE_MATCH'] === $etag) {
+    http_response_code(304);
+    header('Cache-Control: public, max-age=300');
+    exit;
+}
+header('Cache-Control: public, max-age=60, must-revalidate');
+
+vayuma_cm_json(true, [
+    'posts' => $out,
+    'next_cursor' => $nextCursor,
+    'circle' => $circle,
+    'count' => count($out),
+]);
+
+/**
+ * Strip raw URLs and anchor tags from a string (PHP mirror of the Python
+ * strip_external_links used by curate_and_dedupe.py).
+ */
+function strip_external_links_php(string $text): string
+{
+    if ($text === '') {
+        return $text;
+    }
+    $text = preg_replace('/<a\s+[^>]*href="[^"]*"[^>]*>(.*?)<\/a>/is', '$1', $text);
+    $text = preg_replace('/https?:\/\/[^\s<>"\']+/i', '', $text);
+    $text = preg_replace('/\s+/', ' ', $text);
+    return trim($text);
 }

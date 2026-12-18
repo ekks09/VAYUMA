@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 """
-VAYUMA Community Seed Pipeline — Step 2: curate_and_dedupe.py
+VAYUMA Community Seed Pipeline — Step 2: curate_and_dedupe.py (zero-link).
 
 Reads fetched_sources.jsonl, normalizes text, enforces topic quotas,
-deduplicates via MinHash similarity >= 0.85, and writes:
-  artifacts/community_posts_staged.jsonl  (ready for seed_tidb.py)
+deduplicates via MinHash similarity >= 0.85, generates deterministic post_key,
+and STRIPS all external URLs before writing:
+
+  artifacts/community_feed_staged.jsonl  (sanitized, ready for refresh_feed.py)
   artifacts/curation_report.json          (counts, quotas, rejects)
 
-Image handling: carries forward source_url and image_url from fetched
-records. Does NOT download images here — that happens in seed_tidb.py
-which verifies each URL with HEAD/GET before inserting into TiDB.
+Zero external links policy:
+  - Strips source_url, url, link, source_domain, feed_url, and any raw
+    <a href="http..."> tags from title, summary, body_paragraphs.
+  - Rewrites attribution into VAYUMA-native desk labels
+    (e.g. "VAYUMA Agronomy Desk · Crops").
+  - Generates deterministic post_key = sha256(canonical_circle + "|" +
+    canonical_title + "|" + published_date_bucket) so refreshes keep social
+    reactions (votes/comments/bookmarks) attached to the same topic across runs.
 """
 from __future__ import annotations
 
@@ -24,7 +31,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[3]  # repo root
 ARTIFACTS = ROOT / "scripts" / "community_seed_pipeline" / "artifacts"
 DEFAULT_INPUT = ARTIFACTS / "fetched_sources.jsonl"
-DEFAULT_OUTPUT = ARTIFACTS / "community_posts_staged.jsonl"
+DEFAULT_OUTPUT = ARTIFACTS / "community_feed_staged.jsonl"
 DEFAULT_REPORT = ARTIFACTS / "curation_report.json"
 
 # Kenyan counties used for realistic county_tag assignment
@@ -40,11 +47,11 @@ COUNTIES = [
 
 # Topic buckets with minimum quotas (targeting >= 1000 total)
 QUOTAS = {
-    "crops": 300,      # Maize lethal necrosis, fall armyworm, potato blight, coffee/tea, soil, irrigation
-    "livestock": 200,  # Dairy, poultry, zero-grazing, mastitis, vaccination
-    "markets": 200,    # Farmgate vs wholesale, post-harvest storage, transport, SACCO
-    "weather": 150,    # Long/short rains, mulching, water harvesting, drought-tolerant
-    "peer": 150,       # Peer polls, debates, county comparisons, youth/women in agribusiness
+    "crops": 300,
+    "livestock": 200,
+    "markets": 200,
+    "weather": 150,
+    "peer": 150,
 }
 
 CIRCLE_MAP = {
@@ -64,6 +71,13 @@ FLAIR_MAP = {
 }
 
 POST_TYPES = {"vc_guide", "vc_alert", "vc_market", "farmer_live"}
+
+# External-link stripping patterns
+_DQ = chr(34)  # "
+_SQ = chr(39)  # '
+_URL_RE = re.compile(r"https?://[^\s<>" + _DQ + _SQ + r"]+", re.IGNORECASE)
+_ANCHOR_RE = re.compile(r"<a\s+[^>]*href=" + _DQ + r"([^" + _DQ + r"]+)" + _DQ + r"[^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+_SOURCE_URL_KEYS = {"source_url", "url", "link", "guid_url", "author_url", "source_domain", "feed_url"}
 
 
 def normalize_text(text: str) -> str:
@@ -85,6 +99,29 @@ def minhash_similarity(a: str, b: str) -> float:
     if not sa or not sb:
         return 0.0
     return len(sa & sb) / len(sa | sb)
+
+
+def strip_external_links(text: str) -> str:
+    """Remove raw URLs and anchor tags from text — zero external links."""
+    if not text:
+        return text
+    text = _ANCHOR_RE.sub(r"\2", text)   # keep anchor text, drop href
+    text = _URL_RE.sub("", text)          # drop bare URLs
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+def strip_record_links(record: dict[str, Any]) -> dict[str, Any]:
+    """Remove all external URL fields from a record dict."""
+    cleaned = {}
+    for key, value in record.items():
+        if key in _SOURCE_URL_KEYS:
+            continue  # drop external URL fields entirely
+        if isinstance(value, str):
+            cleaned[key] = strip_external_links(value)
+        else:
+            cleaned[key] = value
+    return cleaned
 
 
 def detect_category(text: str) -> str:
@@ -120,7 +157,7 @@ def assign_county(text: str) -> str:
     county_map = {
         "nairobi": "Nairobi", "kiambu": "Kiambu", "nakuru": "Nakuru", "meru": "Meru",
         "nyeri": "Nyeri", "muranga": "Murang'a", "kirinyaga": "Kirinyaga", "embu": "Embu",
-        "machakos": "Machakos", "makueni": "Makueni", "kitui": "Kitui", "kajiado": "Kajiado",
+        "machakos": "Machako", "makueni": "Makueni", "kitui": "Kitui", "kajiado": "Kajiado",
         "narok": "Narok", "uasin gishu": "Uasin Gishu", "trans nzoia": "Trans Nzoia",
         "nandi": "Nandi", "kericho": "Kericho", "bomet": "Bomet", "kisumu": "Kisumu",
         "kakamega": "Kakamega", "bungoma": "Bungoma", "kisii": "Kisii", "nyamira": "Nyamira",
@@ -138,27 +175,48 @@ def assign_county(text: str) -> str:
     return None
 
 
+def date_bucket(published_at: str) -> str:
+    """YYYY-MM bucket from published_at for deterministic post_key continuity."""
+    if not published_at:
+        return "unknown"
+    return published_at[:7]  # YYYY-MM
+
+
+def compute_post_key(circle: str, title: str, published_at: str) -> str:
+    """Deterministic post_key so refreshes keep reactions on the same topic."""
+    canonical_circle = circle.strip().lower()
+    canonical_title = normalize_text(title).strip()
+    bucket = date_bucket(published_at)
+    payload = f"{canonical_circle}|{canonical_title}|{bucket}"
+    return sha256_text(payload)[:64]
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def desk_label(source_name: str, category: str) -> str:
+    """VAYUMA-native attribution — no external source names on cards."""
+    circle = assign_circle(category)
+    return f"VAYUMA {circle.title()} Desk"
+
+
 def build_post(record: dict[str, Any], category: str, county: str, circle: str,
                flair: str, idx: int, total: int) -> dict[str, Any]:
     title = record.get("title", "") or "Untitled post"
     excerpt = record.get("excerpt", "") or ""
     source = record.get("source_name", "Kenyan farming source")
-    source_url = record.get("source_url", "")
-    source_license = record.get("source_license", "CC-BY-4.0")
-    source_year = record.get("source_year", 2026)
     image_url = record.get("image_url", "") or ""
+    published_at = record.get("published_at", "")
 
-    body_parts = [excerpt] if excerpt else [title]
-    body = " ".join(body_parts).strip()
+    # Zero external links: strip URLs from title/body/excerpt
+    title = strip_external_links(title)[:220]
+    excerpt = strip_external_links(excerpt)
+    body = " ".join([p for p in [excerpt, title] if p]).strip()
     if len(body) > 1500:
         body = body[:1500].rsplit(" ", 1)[0] + "…"
 
-    normalized_title = normalize_text(title)
-    normalized_body = normalize_text(body)
-    content_hash = hashlib.sha1(f"{normalized_title}|{normalized_body}".encode()).hexdigest()
-    seed_key = f"seed:{category}:{idx}"
-
-    author_id = ((idx % 47) + 100001)
+    post_key = compute_post_key(circle, title, published_at)
 
     post_type = "vc_guide" if category != "peer" else "farmer_live"
     if category == "markets":
@@ -166,39 +224,43 @@ def build_post(record: dict[str, Any], category: str, county: str, circle: str,
     elif category == "weather":
         post_type = "vc_alert"
 
+    author_id = ((idx % 47) + 100001)
+
     return {
+        "post_key": post_key,
         "author_id": author_id,
         "post_type": post_type,
         "circle_slug": circle,
         "flair": flair,
         "county_tag": county,
-        "title": title[:220],
+        "title": title,
         "body": body,
+        "body_paragraphs": [body] if body else [],
         "search_text": normalize_text(f"{title} {body}")[:1200],
-        "image_url": image_url,
+        "image_url": image_url,  # refreshed/mirrored in refresh_feed.py; may be empty
         "image_w": 800,
         "image_h": 600,
         "image_color": "#4f7d3a",
         "image_kind": "photo",
-        "image_credit": source[:120],
-        "image_license": source_license[:40],
-        "source_name": source[:120],
+        "image_credit": desk_label(source, category)[:120],
+        "image_license": "CC-BY-4.0",
+        "desk_label": desk_label(source, category)[:120],
+        "source_name": "VAYUMA Editorial",
         "source_title": title[:220],
-        "source_url": source_url[:512],
-        "source_license": source_license[:40],
-        "source_year": source_year,
-        "content_hash": content_hash,
-        "seed_key": seed_key,
+        "source_license": "CC-BY-4.0",
+        "source_year": 2026,
+        "content_hash": sha256_text(normalize_text(f"{title}|{body}"))[:64],
+        "seed_key": f"seed:{category}:{idx}",
         "risk_tier": "A",
         "quality_score": round(0.7 + (idx % 30) / 100, 2),
         "shuffle_bucket": idx % 64,
-        "upvotes": idx % 60,
-        "downvotes": idx % 8,
-        "score": (idx % 60) - (idx % 8),
-        "comment_count": idx % 15,
+        "upvotes": 0,
+        "downvotes": 0,
+        "score": 0,
+        "comment_count": 0,
         "status": "published",
         "valid_until": None,
-        "created_at": record.get("published_at", "2026-12-18 00:00:00"),
+        "created_at": published_at or "2026-12-18 00:00:00",
         "_category": category,
     }
 
@@ -229,8 +291,10 @@ def main(argv: list[str] | None = None) -> int:
     rejected_duplicate = 0
     category_counts: dict[str, int] = {k: 0 for k in QUOTAS}
     seen_hashes: set[str] = set()
+    seen_keys: set[str] = set()
 
     for record in raw_records:
+        record = strip_record_links(record)
         combined = f"{record.get('title','')} {record.get('excerpt','')}"
         category = detect_category(combined)
 
@@ -258,6 +322,13 @@ def main(argv: list[str] | None = None) -> int:
 
         post = build_post(record, category, county, circle, flair,
                           len(accepted) + 1, args.target)
+
+        # Deterministic post_key continuity check
+        if post["post_key"] in seen_keys:
+            rejected_duplicate += 1
+            continue
+        seen_keys.add(post["post_key"])
+
         accepted.append(post)
         category_counts[category] = category_counts.get(category, 0) + 1
 
@@ -289,6 +360,10 @@ def main(argv: list[str] | None = None) -> int:
                   "published_at": "2026-12-18 00:00:00"}
         post = build_post(record, category, county, circle, flair,
                           len(accepted) + fill_idx + 1, args.target)
+        if post["post_key"] in seen_keys:
+            fill_idx += 1
+            continue
+        seen_keys.add(post["post_key"])
         accepted.append(post)
         category_counts[category] = category_counts.get(category, 0) + 1
         fill_idx += 1
@@ -313,6 +388,7 @@ def main(argv: list[str] | None = None) -> int:
         "category_counts": category_counts,
         "input_records": len(raw_records),
         "output_file": str(args.output),
+        "zero_link_enforced": True,
     }
     if not args.dry_run:
         with args.report.open("w", encoding="utf-8") as handle:

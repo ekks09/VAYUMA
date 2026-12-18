@@ -1,69 +1,137 @@
 <?php
-/** VAYUMA Community rebuild — vote (spec §8). Envelope: {ok,data|error}. */
+/**
+ * VAYUMA Community — vote (decoupled, keyed by post_key).
+ *
+ * Authenticated POST + CSRF. Accepts { post_key, direction: "up"|"down"|"clear" }.
+ * Toggles when the same direction is re-sent; "clear" deletes the row.
+ * Idempotent on client_mutation_id. Reconciles community_post_metrics in a
+ * transaction. No FK to community_posts.
+ *
+ * Envelope: { ok, data: { post_key, upvotes, downvotes, score, user_vote } | error }.
+ */
 session_start();
 require_once __DIR__ . '/../../lib/community/core.php';
-require_once __DIR__ . '/../../lib/community/Feed.php';
-vayuma_cm_require_tables($conn);
-
+require_once __DIR__ . '/../../config/db.php';
 
 vayuma_cm_method('POST');
 vayuma_cm_require_csrf();
 $conn->set_charset('utf8mb4');
+
 $profile = vayuma_cm_profile($conn, true);
-$pid = (int)$profile['id'];
-if ((int)$profile['is_banned'] === 1) { vayuma_cm_fail('banned', 'This account is banned.', 403); }
-vayuma_cm_rate_or_fail($conn, $pid, 'vote', 300, 3600);
-$in = array_merge($_POST, vayuma_cm_body_json());
-$targetType = (string)($in['target_type'] ?? 'post');
-$targetId = (int)($in['target_id'] ?? 0);
-$vote = (int)($in['vote'] ?? 0);
-if (!in_array($targetType, ['post','comment'], true) || $targetId < 1 || !in_array($vote, [-1, 0, 1], true)) {
-    vayuma_cm_fail('validation', 'Bad vote payload.', 422);
+$uid = (int)$profile['id'];
+if ((int)$profile['is_banned'] === 1) {
+    vayuma_cm_fail('banned', 'This account is banned.', 403);
 }
-$table = $targetType === 'post' ? 'community_posts' : 'community_comments';
+vayuma_cm_rate_or_fail($conn, $uid, 'vote', 300, 3600);
+
+$in = array_merge($_POST, vayuma_cm_body_json());
+$postKey = vayuma_cm_str($in, 'post_key', 64);
+$direction = strtolower((string)($in['direction'] ?? ''));
+$clientMutationId = vayuma_cm_str($in, 'client_mutation_id', 64);
+
+if (!preg_match('/^[a-f0-9]{16,64}$/', $postKey)) {
+    vayuma_cm_fail('validation', 'Invalid post_key.', 422);
+}
+if (!in_array($direction, ['up', 'down', 'clear'], true)) {
+    vayuma_cm_fail('validation', 'direction must be up, down, or clear.', 422);
+}
+
+$vote = $direction === 'clear' ? 0 : ($direction === 'up' ? 1 : -1);
+
+// Idempotency: same client_mutation_id already processed -> return current state
+if ($clientMutationId !== '') {
+    $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE user_id = ? AND client_mutation_id = ? LIMIT 1');
+    $stmt->bind_param('is', $uid, $clientMutationId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if ($row !== null) {
+        $m = fetch_metrics($conn, [$postKey])[$postKey] ?? ['upvotes' => 0, 'downvotes' => 0, 'score' => 0, 'comment_count' => 0];
+        vayuma_cm_json(true, [
+            'post_key' => $postKey,
+            'upvotes' => $m['upvotes'],
+            'downvotes' => $m['downvotes'],
+            'score' => $m['score'],
+            'user_vote' => (int)$row['vote'],
+        ]);
+    }
+}
+
 $conn->begin_transaction();
 try {
-    $stmt = $conn->prepare('SELECT vote FROM community_votes WHERE profile_id = ? AND target_type = ? AND target_id = ? FOR UPDATE');
-    $stmt->bind_param('isi', $pid, $targetType, $targetId);
+    // Existing vote for this user + post_key
+    $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE post_key = ? AND user_id = ? FOR UPDATE');
+    $stmt->bind_param('si', $postKey, $uid);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     $old = (int)($row['vote'] ?? 0);
-    if ($old === $vote) {
-        $conn->commit();
-        $res = $conn->query("SELECT score FROM {$table} WHERE id = {$targetId} LIMIT 1");
-        $r = $res ? $res->fetch_assoc() : null;
-        vayuma_cm_json(true, ['score' => (int)($r['score'] ?? 0), 'my_vote' => $vote]);
-    }
-    if ($vote === 0) {
-        $stmt = $conn->prepare('DELETE FROM community_votes WHERE profile_id = ? AND target_type = ? AND target_id = ?');
-        $stmt->bind_param('isi', $pid, $targetType, $targetId);
+
+    if ($vote === 0 || $old === $vote) {
+        // Clear or re-same -> delete
+        $stmt = $conn->prepare('DELETE FROM community_post_votes WHERE post_key = ? AND user_id = ?');
+        $stmt->bind_param('si', $postKey, $uid);
         $stmt->execute();
         $stmt->close();
     } else {
-        $stmt = $conn->prepare('INSERT INTO community_votes (profile_id, target_type, target_id, vote) VALUES (?,?,?,?)
-          ON DUPLICATE KEY UPDATE vote = VALUES(vote)');
-        $stmt->bind_param('isii', $pid, $targetType, $targetId, $vote);
+        // Insert or flip
+        $stmt = $conn->prepare('INSERT INTO community_post_votes (post_key, user_id, vote, client_mutation_id, created_at)
+            VALUES (?,?,?,?,UTC_TIMESTAMP())
+            ON DUPLICATE KEY UPDATE vote = VALUES(vote), client_mutation_id = VALUES(client_mutation_id), updated_at = UTC_TIMESTAMP()');
+        $stmt->bind_param('siss', $postKey, $uid, $vote, $clientMutationId);
         $stmt->execute();
         $stmt->close();
     }
-    $dUp = ($vote === 1 ? 1 : 0) - ($old === 1 ? 1 : 0);
-    $dDown = ($vote === -1 ? 1 : 0) - ($old === -1 ? 1 : 0);
-    $dNet = ($vote - $old);
-    $sql = "UPDATE {$table} SET upvotes = upvotes + {$dUp}, downvotes = downvotes + {$dDown}, score = score + {$dNet} WHERE id = {$targetId}";
-    $conn->query($sql);
-    // author karma (spec §8.3): net score change; official profile excluded
-    $authorCol = 'author_id';
-    $karmaCol = $targetType === 'post' ? 'post_karma' : 'comment_karma';
-    $conn->query("UPDATE community_profiles p
-      JOIN {$table} t ON t.id = {$targetId} AND p.id = t.{$authorCol}
-      SET p.{$karmaCol} = p.{$karmaCol} + {$dNet}
-      WHERE p.is_official = 0");
+
+    // Reconcile metrics
+    $upDelta = ($vote === 1 ? 1 : 0) - ($old === 1 ? 1 : 0);
+    $downDelta = ($vote === -1 ? 1 : 0) - ($old === -1 ? 1 : 0);
+    $netDelta = $vote - $old;
+    $conn->query("INSERT INTO community_post_metrics (post_key, upvotes, downvotes, score, comment_count, updated_at)
+        VALUES ('" . $conn->real_escape_string($postKey) "', 0, 0, 0, 0, UTC_TIMESTAMP())
+        ON DUPLICATE KEY UPDATE
+        upvotes = upvotes + $upDelta,
+        downvotes = downvotes + $downDelta,
+        score = score + $netDelta,
+        updated_at = UTC_TIMESTAMP()");
     $conn->commit();
 } catch (Throwable $e) {
     $conn->rollback();
     vayuma_cm_fail('server', "Couldn't save your vote.", 500);
 }
-$res = $conn->query("SELECT score FROM {$table} WHERE id = {$targetId} LIMIT 1");
-$r = $res ? $res->fetch_assoc() : null;
-vayuma_cm_json(true, ['score' => (int)($r['score'] ?? 0), 'my_vote' => $vote]);
+
+$m = fetch_metrics($conn, [$postKey])[$postKey] ?? ['upvotes' => 0, 'downvotes' => 0, 'score' => 0, 'comment_count' => 0];
+vayuma_cm_json(true, [
+    'post_key' => $postKey,
+    'upvotes' => $m['upvotes'],
+    'downvotes' => $m['downvotes'],
+    'score' => $m['score'],
+    'user_vote' => $vote === 0 ? 0 : $vote,
+]);
+
+/**
+ * Fetch metrics for a list of post_keys (IN (...) batch read).
+ */
+function fetch_metrics(mysqli $conn, array $postKeys): array
+{
+    if ($postKeys === []) {
+        return [];
+    }
+    $unique = array_values(array_unique($postKeys));
+    $keyList = implode(',', array_fill(0, count($unique), '?'));
+    $stmt = $conn->prepare("SELECT post_key, upvotes, downvotes, score, comment_count FROM community_post_metrics WHERE post_key IN ($keyList)");
+    $stmt->bind_param(str_repeat('s', count($unique)), ...$unique);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $out = [];
+    while ($res && ($r = $res->fetch_assoc())) {
+        $out[(string)$r['post_key']] = [
+            'upvotes' => (int)$r['upvotes'],
+            'downvotes' => (int)$r['downvotes'],
+            'score' => (int)$r['score'],
+            'comment_count' => (int)$r['comment_count'],
+        ];
+    }
+    $stmt->close();
+    return $out;
+}
