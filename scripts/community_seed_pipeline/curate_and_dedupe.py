@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[3]  # repo root
+ROOT = Path(__file__).resolve().parents[2]  # repo root
 ARTIFACTS = ROOT / "scripts" / "community_seed_pipeline" / "artifacts"
 DEFAULT_INPUT = ARTIFACTS / "fetched_sources.jsonl"
 DEFAULT_OUTPUT = ARTIFACTS / "community_feed_staged.jsonl"

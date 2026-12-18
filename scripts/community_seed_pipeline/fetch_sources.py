@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[3]  # repo root
+ROOT = Path(__file__).resolve().parents[2]  # repo root
 DEFAULT_SOURCES = ROOT / "scripts" / "community_seed_pipeline" / "sources.json"
 DEFAULT_OUTPUT = ROOT / "scripts" / "community_seed_pipeline" / "artifacts" / "fetched_sources.jsonl"
 USER_AGENT = "VayumaSeedHarvester/1.0 (metadata-only; metadata@seed.vayuma.app)"

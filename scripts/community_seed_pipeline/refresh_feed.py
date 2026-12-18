@@ -44,7 +44,7 @@ try:
 except ImportError:
     HAS_PIL = False
 
-ROOT = Path(__file__).resolve().parents[3]  # repo root
+ROOT = Path(__file__).resolve().parents[2]  # repo root
 PIPELINE = ROOT / "scripts" / "community_seed_pipeline"
 ARTIFACTS = PIPELINE / "artifacts"
 STAGED_INPUT = ARTIFACTS / "community_feed_staged.jsonl"

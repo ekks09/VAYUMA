@@ -506,7 +506,18 @@ async function checkForNewPosts(force = false) {
   });
   try {
     const j = await api('feed.php', params, 'GET');
-    if (!j || !j.ok || !j.data) return false;
+    // 503 / migrate: artifact not yet built — poller stays silent, no stale re-render
+    if (!j || !j.ok) {
+      if (j && j.error && j.error.code === 'migrate') {
+        // Artifact not built yet — hide new-posts pill, stay silent
+        newPostsPill.hidden = true;
+        state.fabNewCount = 0;
+        const countEl = fab.querySelector('.cm-fab__count');
+        if (countEl) countEl.textContent = '';
+      }
+      return false;
+    }
+    if (!j.data) return false;
     const newCount = Math.max(0, Number(j.data.new_count) || 0);
     if (j.data.pool_version) state.poolVersion = j.data.pool_version;
     if (j.data.session_nonce) state.sessionNonce = j.data.session_nonce;
