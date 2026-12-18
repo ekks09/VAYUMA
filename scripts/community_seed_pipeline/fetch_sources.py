@@ -177,6 +177,7 @@ def parse_feed_xml(payload: bytes, source: str) -> list[dict[str, Any]]:
         published = next(iter(values.get("pubdate", []) or values.get("published", []) or values.get("updated", [])), "")
         record = {
             "external_id": sha256_text(link),
+            "_source_id": source["id"],
             "source_name": clean_text(source, 120),
             "source_url": link[:1000],
             "title": clean_text(title, 300),
@@ -237,6 +238,7 @@ def fetch_reliefweb(source: dict[str, Any], seen: set[str], target: int) -> list
             date = (fields.get("date", {}).get("created") or "")[:19].replace("T", " ")
             record = {
                 "external_id": sha256_text(url),
+                "_source_id": source["id"],
                 "source_name": source["name"],
                 "source_url": url[:1000],
                 "title": clean_text(fields.get("title", ""), 300),
@@ -285,6 +287,7 @@ def fetch_wikipedia(source: dict[str, Any], seen: set[str], target: int) -> list
             url = f"https://en.wikipedia.org/?curid={page_id}"
             record = {
                 "external_id": sha256_text(url),
+                "_source_id": source["id"],
                 "source_name": source["name"],
                 "source_url": url[:1000],
                 "title": clean_text(result.get("title", ""), 300),
@@ -315,6 +318,7 @@ def fetch_internal_json(source: dict[str, Any], seen: set[str], target: int) -> 
         url = f"internal://vayuma/editorial/{bucket}/{i + 1}"
         record = {
             "external_id": sha256_text(url),
+            "_source_id": source["id"],
             "source_name": source["name"],
             "source_url": "",  # internal — no external link
             "title": title,

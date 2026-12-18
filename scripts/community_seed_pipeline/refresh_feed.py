@@ -6,17 +6,21 @@ Orchestrates scheduled/manual refresh:
     fetch_sources  ->  curate_and_dedupe  ->  mirror images  ->  atomic artifact swap
     ->  community_seed_log
 
-Writes to artifacts/community_feed.tmp.json, validates schema + zero-link
-invariant + non-empty body_paragraphs, then atomically replaces
-artifacts/community_feed_current.json consumed by api/community/feed.php.
+Mirror-first policy: build-time download + WebP optimization to
+assets/community-media/<sha256>.webp is attempted FIRST for every external
+image. Only if mirroring fails AND the source explicitly enables
+`allow_cdn_fallback: true` AND the image URL hostname matches
+`image_cdn_allowlist` (from sources.json) is the original CDN URL emitted.
+Otherwise, fall back to the local circle SVG
+(/assets/community-media/circles/<circle_slug>.svg).
 
-Image mirroring: downloads approved HTTPS images (size cap 2 MB,
-Content-Type: image/*), converts/resizes to WebP under
-assets/community-media/<sha256>.webp. On failure/timeout/hotlink block, falls
-back to assets/community-media/circles/<circle_slug>.svg (never stores binary
-blobs in TiDB).
+Zero `LONGBLOB` / binary image columns in TiDB — images are never stored in
+the database.
 
-Supports --dry-run, --limit, --sources-file flags.
+Retention/pruning: unreferenced WebP files older than 7 days are pruned;
+total assets/community-media/ disk size is reported in community_seed_log.
+
+Supports --dry-run, --limit, --pool-target, --sources-file flags.
 """
 from __future__ import annotations
 
@@ -46,11 +50,12 @@ ARTIFACTS = PIPELINE / "artifacts"
 STAGED_INPUT = ARTIFACTS / "community_feed_staged.jsonl"
 CURRENT_ARTIFACT = ARTIFACTS / "community_feed_current.json"
 TMP_ARTIFACT = ARTIFACTS / "community_feed.tmp.json"
-MEDIA_DIR = ROOT / "assets" / "community-media"
+MEDIA_DIR = ROOT / "VAYUMA_8" / "vayuma" / "assets" / "community-media"
 CIRCLE_SVG_DIR = MEDIA_DIR / "circles"
 IMAGE_MAX_SIZE_BYTES = 2_000_000  # 2 MB cap
 REQUEST_TIMEOUT = 15
 USER_AGENT = "VayumaSeedMirror/1.0 (metadata+image mirror; metadata@seed.vayuma.app)"
+PRUNE_OLDER_DAYS = 7
 
 _DQ = chr(34)  # "
 _SQ = chr(39)  # '
@@ -92,14 +97,51 @@ def strip_record_links(record: dict[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
-def mirror_image(image_url: str, circle_slug: str) -> str:
+def load_source_config(sources_file: Path) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """
-    Download + convert image to WebP under assets/community-media/<sha256>.webp.
-    Returns the local web path (e.g. /assets/community-media/<hash>.webp) or
-    the circle SVG fallback path on any failure.
+    Load sources.json and return:
+      (source_id -> source config, image_cdn_allowlist)
+    """
+    with sources_file.open("r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    sources = data.get("sources", [])
+    by_id = {s["id"]: s for s in sources if "id" in s}
+    cdn_allowlist = data.get("image_cdn_allowlist", []) or []
+    return by_id, cdn_allowlist
+
+
+def hostname_of(url: str) -> str:
+    try:
+        from urllib.parse import urlparse
+        return urlparse(url).hostname or ""
+    except Exception:
+        return ""
+
+
+def mirror_image(
+    image_url: str,
+    circle_slug: str,
+    source_id: str,
+    source_config: dict[str, dict[str, Any]],
+    cdn_allowlist: list[str],
+) -> tuple[str, bool, bool]:
+    """
+    Mirror-first image handling.
+
+    Returns (local_path, mirrored, cdn_fallback):
+      - local_path: "/assets/community-media/<hash>.webp" or
+                    "/assets/community-media/circles/<slug>.svg" or
+                    original CDN URL (if fallback allowed)
+      - mirrored: True if successfully mirrored to local WebP
+      - cdn_fallback: True if emitted the original CDN URL
     """
     if not image_url or not HAS_PIL:
-        return f"/assets/community-media/circles/{circle_slug}.svg"
+        return f"/assets/community-media/circles/{circle_slug}.svg", False, False
+
+    src = source_config.get(source_id, {})
+    allow_cdn_fallback = bool(src.get("allow_cdn_fallback", False))
+
+    # --- Step 1: attempt build-time mirror ---
     try:
         req = urllib.request.Request(image_url, headers={
             "User-Agent": USER_AGENT,
@@ -108,27 +150,36 @@ def mirror_image(image_url: str, circle_slug: str) -> str:
         with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as response:
             content_type = response.headers.get("Content-Type", "")
             if not content_type.lower().startswith("image/"):
-                return f"/assets/community-media/circles/{circle_slug}.svg"
+                raise ValueError(f"not an image: {content_type}")
             payload = response.read(IMAGE_MAX_SIZE_BYTES + 1)
             if len(payload) > IMAGE_MAX_SIZE_BYTES:
-                return f"/assets/community-media/circles/{circle_slug}.svg"
+                raise ValueError("file too large")
     except (urllib.error.URLError, urllib.error.HTTPError, OSError, TimeoutError, ValueError):
-        return f"/assets/community-media/circles/{circle_slug}.svg"
+        payload = None
 
-    try:
-        img = Image.open(io.BytesIO(payload))
-        img = img.convert("RGB")
-        img.thumbnail((1200, 1200))
-        digest = sha256_text(image_url + str(len(payload)))
-        out_name = f"{digest[:16]}.webp"
-        out_path = MEDIA_DIR / out_name
-        MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-        buffer = io.BytesIO()
-        img.save(buffer, format="WEBP", quality=82)
-        out_path.write_bytes(buffer.getvalue())
-        return f"/assets/community-media/{out_name}"
-    except Exception:
-        return f"/assets/community-media/circles/{circle_slug}.svg"
+    if payload is not None:
+        try:
+            img = Image.open(io.BytesIO(payload))
+            img = img.convert("RGB")
+            img.thumbnail((1200, 1200))
+            digest = sha256_text(image_url + str(len(payload)))
+            out_name = f"{digest[:16]}.webp"
+            out_path = MEDIA_DIR / out_name
+            MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+            buffer = io.BytesIO()
+            img.save(buffer, format="WEBP", quality=82)
+            out_path.write_bytes(buffer.getvalue())
+            return f"/assets/community-media/{out_name}", True, False
+        except Exception:
+            pass
+
+    # --- Step 2: mirror failed — consider CDN fallback ---
+    host = hostname_of(image_url)
+    if allow_cdn_fallback and host and host in cdn_allowlist:
+        return image_url, False, True
+
+    # --- Step 3: circle SVG fallback ---
+    return f"/assets/community-media/circles/{circle_slug}.svg", False, False
 
 
 def ensure_circle_svgs() -> None:
@@ -149,6 +200,41 @@ def ensure_circle_svgs() -> None:
                 f'fill="#FFFFFF" text-anchor="middle">{circle.title()}</text></svg>',
                 encoding="utf-8",
             )
+
+
+def media_dir_size_bytes() -> int:
+    """Total bytes of all files under assets/community-media/."""
+    total = 0
+    if MEDIA_DIR.exists():
+        for f in MEDIA_DIR.rglob("*"):
+            if f.is_file():
+                try:
+                    total += f.stat().st_size
+                except OSError:
+                    pass
+    return total
+
+
+def prune_unreferenced_media(referenced_hashes: set[str]) -> int:
+    """Remove WebP files under assets/community-media/ that are not referenced
+    and older than PRUNE_OLDER_DAYS. Circle SVGs are never pruned."""
+    pruned = 0
+    cutoff = time.time() - (PRUNE_OLDER_DAYS * 86400)
+    if not MEDIA_DIR.exists():
+        return 0
+    for f in list(MEDIA_DIR.rglob("*.webp")):
+        name = f.name
+        # Extract hash prefix from filename <hash>.webp
+        hash_prefix = name[:-5] if name.endswith(".webp") else ""
+        if hash_prefix in referenced_hashes:
+            continue
+        try:
+            if f.stat().st_mtime < cutoff:
+                f.unlink()
+                pruned += 1
+        except OSError:
+            pass
+    return pruned
 
 
 def validate_record(record: dict[str, Any]) -> bool:
@@ -187,10 +273,11 @@ def main(argv: list[str] | None = None) -> int:
     if not 1 <= args.pool_target <= 5000:
         parser.error("--pool-target must be between 1 and 5000")
 
+    # --- Load source config for CDN fallback decisions ---
+    source_config, cdn_allowlist = load_source_config(args.sources_file)
+
     # --- Step 1: fetch ---
     from fetch_sources import main as fetch_main
-    # Reuse fetch_sources by importing its logic; here we call its entry path.
-    # Simpler: invoke fetch_sources.py as a subprocess for isolation.
     import subprocess
     fetch_cmd = [sys.executable, str(PIPELINE / "fetch_sources.py"),
                  "--sources-file", str(args.sources_file),
@@ -205,7 +292,6 @@ def main(argv: list[str] | None = None) -> int:
     # --- Step 2: curate ---
     curate_cmd = [sys.executable, str(PIPELINE / "curate_and_dedupe.py"),
                   "--input", str(ARTIFACTS / "fetched_sources.jsonl"),
-                  "--output", str(args.input),
                   "--pool-output", str(args.pool_output),
                   "--report", str(ARTIFACTS / "curation_report.json"),
                   "--target", str(args.limit), "--pool-target", str(args.pool_target)]
@@ -234,22 +320,33 @@ def main(argv: list[str] | None = None) -> int:
                 staged.append(json.loads(line))
 
     mirrored = 0
-    fallback = 0
+    cdn_fallback = 0
+    svg_fallback = 0
     current: list[dict[str, Any]] = []
+    referenced_hashes: set[str] = set()
     for record in staged[:args.limit]:
         record = strip_record_links(record)
         image_url = record.get("image_url", "") or ""
         circle = record.get("circle_slug", "general")
+        source_id = record.get("_source_id", "")
+
         if image_url and image_url.startswith("http"):
-            local = mirror_image(image_url, circle)
-            if local.startswith("/assets/community-media/") and "circles/" not in local:
+            local, was_mirrored, was_cdn = mirror_image(
+                image_url, circle, source_id, source_config, cdn_allowlist
+            )
+            if was_mirrored:
                 mirrored += 1
+                # Track hash for pruning
+                hash_prefix = local.split("/")[-1][:16]
+                referenced_hashes.add(hash_prefix)
+            elif was_cdn:
+                cdn_fallback += 1
             else:
-                fallback += 1
+                svg_fallback += 1
             record["image_url"] = local
         elif not image_url:
             record["image_url"] = f"/assets/community-media/circles/{circle}.svg"
-            fallback += 1
+            svg_fallback += 1
 
         if validate_record(record):
             current.append(record)
@@ -264,13 +361,15 @@ def main(argv: list[str] | None = None) -> int:
             f"{len(current)}|{args.pool_target}|{time.strftime('%Y-%m-%d', time.gmtime())}"
         )[:16],
         "mirrored_images": mirrored,
-        "fallback_images": fallback,
+        "cdn_fallback_images": cdn_fallback,
+        "svg_fallback_images": svg_fallback,
         "zero_link_enforced": True,
     }
     with args.tmp.open("w", encoding="utf-8") as handle:
         json.dump({"posts": current, "pool_meta": pool_meta,
                    "count": len(current), "mirrored_images": mirrored,
-                   "fallback_images": fallback,
+                   "cdn_fallback_images": cdn_fallback,
+                   "svg_fallback_images": svg_fallback,
                    "updated_at": pool_meta["generated_at"]},
                   handle, ensure_ascii=False)
 
@@ -284,26 +383,26 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     os.replace(args.tmp, args.output)
-    print(f"Atomically swapped {args.output} ({len(current)} posts; mirrored={mirrored}, fallback={fallback})")
+    print(f"Atomically swapped {args.output} ({len(current)} posts; "
+          f"mirrored={mirrored}, cdn_fallback={cdn_fallback}, svg_fallback={svg_fallback})")
 
     # Write pool artifact (copy from pool_output if it exists, else build from staged)
     pool_tmp = args.tmp.with_name("community_feed_pool.tmp.json")
     pool_out = args.pool_output
     if args.pool_output.exists():
-        # Pool was already written by curate_and_dedupe.py; just ensure it's valid
         with args.pool_output.open("r", encoding="utf-8") as handle:
             pool_data = json.load(handle)
         if "pool_meta" in pool_data and "posts" in pool_data:
             print(f"Pool artifact already valid at {args.pool_output} ({len(pool_data.get('posts', []))} posts)")
     else:
-        # Build pool from staged (up to pool_target)
         pool_posts = []
         for record in staged[:args.pool_target]:
             record = strip_record_links(record)
             image_url = record.get("image_url", "") or ""
             circle = record.get("circle_slug", "general")
+            source_id = record.get("_source_id", "")
             if image_url and image_url.startswith("http"):
-                local = mirror_image(image_url, circle)
+                local, _, _ = mirror_image(image_url, circle, source_id, source_config, cdn_allowlist)
                 record["image_url"] = local
             elif not image_url:
                 record["image_url"] = f"/assets/community-media/circles/{circle}.svg"
@@ -315,7 +414,8 @@ def main(argv: list[str] | None = None) -> int:
             "pool_target": args.pool_target,
             "cursor_version": pool_meta["cursor_version"],
             "mirrored_images": mirrored,
-            "fallback_images": fallback,
+            "cdn_fallback_images": cdn_fallback,
+            "svg_fallback_images": svg_fallback,
             "zero_link_enforced": True,
         }
         pool_tmp.parent.mkdir(parents=True, exist_ok=True)
@@ -325,10 +425,15 @@ def main(argv: list[str] | None = None) -> int:
         os.replace(pool_tmp, pool_out)
         print(f"Atomically swapped {pool_out} ({len(pool_posts)} pool posts)")
 
+    # --- Retention: prune unreferenced media older than PRUNE_OLDER_DAYS ---
+    pruned = prune_unreferenced_media(referenced_hashes)
+    media_size = media_dir_size_bytes()
+    if pruned:
+        print(f"Pruned {pruned} unreferenced WebP files; media dir size: {media_size} bytes")
+
     # --- Step 4: seed log ---
     try:
         run_id = sha256_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + str(len(current)))
-        # Best-effort: log via a small SQL-free append if DB unavailable
         log_path = ARTIFACTS / "community_seed_log.jsonl"
         with log_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps({
@@ -336,6 +441,10 @@ def main(argv: list[str] | None = None) -> int:
                 "source_count": len(staged),
                 "items_staged": len(current),
                 "mirrored_images": mirrored,
+                "cdn_fallback_images": cdn_fallback,
+                "svg_fallback_images": svg_fallback,
+                "pruned_files": pruned,
+                "media_size_bytes": media_size,
                 "status": "ok",
                 "error_summary": "",
                 "artifact_path": str(args.output),

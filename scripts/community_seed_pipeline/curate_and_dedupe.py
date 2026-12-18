@@ -231,6 +231,7 @@ def build_post(record: dict[str, Any], category: str, county: str, circle: str,
     return {
         "post_key": post_key,
         "author_id": author_id,
+        "_source_id": record.get("_source_id", ""),
         "post_type": post_type,
         "circle_slug": circle,
         "flair": flair,

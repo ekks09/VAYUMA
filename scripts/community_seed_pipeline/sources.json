@@ -14,6 +14,7 @@
       "max_items": 40,
       "timeout_sec": 20,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "summarized_news",
       "topic_buckets": ["crops", "livestock", "markets", "weather"]
     },
@@ -28,6 +29,7 @@
       "max_items": 40,
       "timeout_sec": 20,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "summarized_news",
       "topic_buckets": ["crops", "livestock", "markets", "weather"]
     },
@@ -42,6 +44,7 @@
       "max_items": 30,
       "timeout_sec": 20,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "open_extension",
       "topic_buckets": ["crops", "livestock", "markets", "weather"]
     },
@@ -56,6 +59,7 @@
       "max_items": 30,
       "timeout_sec": 20,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "open_extension",
       "topic_buckets": ["crops", "livestock", "markets", "weather", "peer"]
     },
@@ -70,6 +74,7 @@
       "max_items": 25,
       "timeout_sec": 20,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "open_extension",
       "topic_buckets": ["crops", "livestock", "weather", "peer"]
     },
@@ -84,6 +89,7 @@
       "max_items": 20,
       "timeout_sec": 20,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "open_extension",
       "topic_buckets": ["crops", "weather"]
     },
@@ -98,6 +104,7 @@
       "max_items": 20,
       "timeout_sec": 20,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "open_extension",
       "topic_buckets": ["livestock", "weather"]
     },
@@ -112,6 +119,7 @@
       "max_items": 20,
       "timeout_sec": 20,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "open_extension",
       "topic_buckets": ["crops", "weather"]
     },
@@ -126,6 +134,7 @@
       "max_items": 40,
       "timeout_sec": 25,
       "allow_image_mirror": false,
+      "allow_cdn_fallback": false,
       "license_tier": "open_extension",
       "topic_buckets": ["weather", "crops", "livestock", "markets", "peer"]
     },
@@ -140,6 +149,7 @@
       "max_items": 60,
       "timeout_sec": 20,
       "allow_image_mirror": false,
+      "allow_cdn_fallback": false,
       "license_tier": "open_extension",
       "topic_buckets": ["crops", "livestock", "weather", "peer"]
     },
@@ -154,6 +164,7 @@
       "max_items": 50,
       "timeout_sec": 5,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "internal_desk",
       "topic_buckets": ["crops"]
     },
@@ -168,6 +179,7 @@
       "max_items": 40,
       "timeout_sec": 5,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "internal_desk",
       "topic_buckets": ["livestock"]
     },
@@ -182,6 +194,7 @@
       "max_items": 40,
       "timeout_sec": 5,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "internal_desk",
       "topic_buckets": ["markets"]
     },
@@ -196,6 +209,7 @@
       "max_items": 30,
       "timeout_sec": 5,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "internal_desk",
       "topic_buckets": ["weather"]
     },
@@ -210,6 +224,7 @@
       "max_items": 40,
       "timeout_sec": 5,
       "allow_image_mirror": true,
+      "allow_cdn_fallback": false,
       "license_tier": "internal_desk",
       "topic_buckets": ["peer"]
     }
@@ -220,5 +235,6 @@
     "weather", "market", "fish-bees"
   ],
   "topic_buckets": ["crops", "livestock", "markets", "weather", "peer"],
-  "license_tiers": ["open_extension", "summarized_news", "internal_desk"]
+  "license_tiers": ["open_extension", "summarized_news", "internal_desk"],
+  "image_cdn_allowlist": []
 }
