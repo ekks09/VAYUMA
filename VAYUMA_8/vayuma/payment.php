@@ -1,18 +1,28 @@
 <?php
+/**
+ * VAYUMA — Paystack-only order payment page.
+ *
+ * All marketplace order checkouts route through Paystack hosted checkout.
+ * Non-Paystack payment methods (M-Pesa PayBill, bank transfer, manual "mark
+ * as paid") are retired. Staff/exempt accounts (is_staff=1 or
+ * user_subscriptions.status IN ('free_account','negotiated_plan')) are not
+ * charged for subscriptions through this page; this page is for marketplace
+ * orders only.
+ */
 session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . "/config/db.php";
 require_once __DIR__ . '/includes/payment_feedback.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/payment_navigation.php';
-require_once __DIR__ . '/mpesa_lib.php';
+require_once __DIR__ . '/lib/paystack_client.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
     header("Location: login.php");
     exit;
 }
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int)$_SESSION['user_id'];
 
 $order_id = isset($_GET['order_id']) ? intval($_GET['order_id']) : 0;
 
@@ -21,7 +31,7 @@ if ($order_id <= 0) {
 }
 
 $sql = "
-    SELECT 
+    SELECT
         o.id,
         o.buyer_id,
         o.seller_id,
@@ -30,6 +40,8 @@ $sql = "
         o.price_per_unit,
         o.total_amount,
         o.status,
+        o.payment_status,
+        o.payment_method,
         p.produce_name,
         p.image
     FROM orders o
@@ -62,12 +74,13 @@ if ($order['status'] !== 'accepted') {
     vayuma_payment_feedback('Payment not available', 'This order is not ready for payment. Check its current status in My Orders.', 409);
 }
 
+// Existing Paystack payment check — idempotent
 try {
     $check = $conn->prepare("
-        SELECT id, status, transaction_reference
-        FROM payments
+        SELECT id, status, paystack_reference, transaction_id
+        FROM mp_paystack_payments
         WHERE order_id = ?
-        ORDER BY CASE WHEN status = 'paid' THEN 0 ELSE 1 END, id DESC
+        ORDER BY id DESC
         LIMIT 1
     ");
     if (!$check) {
@@ -88,30 +101,37 @@ if ($existing_payment && $existing_payment['status'] === 'paid') {
     exit;
 }
 
-$image = !empty($order['image'])
-    ? htmlspecialchars($order['image'])
-    : '';
+// Initialize Paystack checkout for this order
+$email = '';
+try {
+    $phoneStmt = $conn->prepare('SELECT email FROM users WHERE id=? LIMIT 1');
+    if ($phoneStmt) {
+        $phoneStmt->bind_param('i', $user_id);
+        $phoneStmt->execute();
+        $phoneRow = $phoneStmt->get_result()->fetch_assoc();
+        $phoneStmt->close();
+        $email = trim((string)($phoneRow['email'] ?? ''));
+    }
+} catch (Throwable $exception) {
+    $email = '';
+}
 
 $total = number_format((float)$order['total_amount'], 2);
-$mpesaError = (string)($_SESSION['mpesa_error'] ?? '');
-unset($_SESSION['mpesa_error']);
-$phonePrefill = trim((string)($_SESSION['phone'] ?? ''));
-if ($phonePrefill === '') {
-    try {
-        $phoneStmt = $conn->prepare('SELECT phone FROM users WHERE id=? LIMIT 1');
-        if ($phoneStmt) {
-            $phoneStmt->bind_param('i', $user_id);
-            $phoneStmt->execute();
-            $phoneRow = $phoneStmt->get_result()->fetch_assoc();
-            $phoneStmt->close();
-            $phonePrefill = trim((string)($phoneRow['phone'] ?? ''));
-        }
-    } catch (Throwable $exception) {
-        $phonePrefill = '';
-    }
+$image = !empty($order['image']) ? htmlspecialchars($order['image']) : '';
+
+// Start Paystack checkout
+$paystackUrl = '';
+$paystackReference = '';
+try {
+    require_once __DIR__ . '/lib/paystack_marketplace.php';
+    $checkout = vayuma_mp_paystack_start($conn, $user_id, $order_id, $email);
+    $paystackUrl = $checkout['authorization_url'];
+    $paystackReference = $checkout['reference'];
+} catch (Throwable $e) {
+    error_log('VAYUMA Paystack checkout initialization failed: ' . $e->getMessage());
+    vayuma_payment_feedback('Payment unavailable', 'We could not start Paystack checkout. Check the order status before trying again.', 503);
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head><?php require __DIR__ . '/includes/pwa.php'; ?>
@@ -137,17 +157,7 @@ if ($phonePrefill === '') {
 .va-summary { margin-top: 1.5rem; }
 .va-summary-row { display: flex; justify-content: space-between; margin: 0.75rem 0; }
 .va-summary-total { font-size: 1.25rem; font-weight: var(--va-font-weight-bold); color: var(--va-primary); border-top: 1px solid var(--va-border); padding-top: 1rem; }
-.va-payment-methods { margin-top: 1.5rem; }
-.va-method-label { font-size: var(--va-font-size-sm); font-weight: var(--va-font-weight-bold); margin-bottom: 0.75rem; }
-.va-method { display: block; border: 2px solid var(--va-border-light); border-radius: var(--va-radius-md); padding: 1rem 1.25rem; margin: 0.75rem 0; cursor: pointer; background: var(--va-surface); transition: all var(--va-transition); }
-.va-method:hover { border-color: var(--va-primary); background: #f7fcf8; }
-.va-method input { margin-right: 0.75rem; vertical-align: middle; width: 18px; height: 18px; }
-.va-method strong { vertical-align: middle; font-size: 1rem; }
-.va-method span { display: block; margin-top: 0.5rem; margin-left: 29px; color: var(--va-text-muted); font-size: 0.875rem; line-height: var(--va-line-height-relaxed); }
 .va-pay-note { margin-top: 0.75rem; color: var(--va-text-muted); font-size: 0.875rem; }
-.va-phone-label { display: block; font-weight: var(--va-font-weight-bold); margin: 0.75rem 0 0.4rem; }
-.va-phone-input { width: 100%; padding: 0.85rem 1rem; border: 1px solid var(--va-border); border-radius: var(--va-radius-md); font: inherit; }
-.va-mpesa-error { background: #fde7e7; color: #a32121; padding: 0.85rem 1rem; border-radius: var(--va-radius-md); margin-bottom: 1rem; }
 </style>
 </head>
 
@@ -159,8 +169,8 @@ if ($phonePrefill === '') {
 <div class="va-payment-page">
 <div class="va-payment-card">
 
-<h1 class="va-section-title">Complete Payment — M-Pesa STK Push</h1>
-<p class="va-section-subtitle">Review your order. Payment processing is currently unavailable.</p>
+<h1 class="va-section-title">Complete Payment — Paystack</h1>
+<p class="va-section-subtitle">Review your order and pay securely through Paystack.</p>
 
 <div class="va-product-row">
 <?php if ($image): ?>
@@ -181,19 +191,24 @@ if ($phonePrefill === '') {
 <div class="va-summary-row va-summary-total"><span>Total</span><span>KSh <?= $total ?></span></div>
 </div>
 
-<p role="status">This legacy order payment page is retired. VAYUMA marketplace orders must be checked out through the Agri Store Paystack flow; direct M-Pesa and non-split legacy checkout are not available here.</p>
+<div class="va-pay-note">
+<strong>Paystack checkout:</strong> You will be redirected to Paystack's secure hosted page to complete payment using M-Pesa, card, or bank transfer. VAYUMA never sees your card details.
+</div>
+
+<?php if ($paystackUrl): ?>
+<div style="margin-top:1.5rem;">
+<a href="<?= htmlspecialchars($paystackUrl) ?>" class="va-btn va-btn--primary" style="display:inline-block;padding:1rem 2rem;font-size:1.1rem;">Pay with Paystack (KSh <?= $total ?>)</a>
+</div>
+<p class="va-pay-note">Reference: <code><?= htmlspecialchars($paystackReference) ?></code> — save this for support inquiries.</p>
+<?php else: ?>
+<p class="va-pay-note" style="color:#a32121;">Paystack checkout could not be initialized. Please try again or contact support.</p>
+<?php endif; ?>
+
 <p><a href="marketplace_shop.php">Return to the marketplace</a></p>
 
 </div>
 </div>
 
-<script>
-document.getElementById('mpesaForm')?.addEventListener('submit', function () {
-  const button = this.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = 'Sending M-Pesa prompt…';
-});
-</script>
 <script src="assets/js/vayuma-language.js" defer></script>
 </body>
 </html>

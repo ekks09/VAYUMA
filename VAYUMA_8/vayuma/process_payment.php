@@ -1,8 +1,18 @@
 <?php
+/**
+ * VAYUMA — Paystack-only payment processing endpoint.
+ *
+ * All marketplace order payments are initiated through Paystack hosted checkout.
+ * This page no longer supports M-Pesa PayBill, bank transfer, or manual
+ * "mark as paid" flows. Staff/exempt accounts (is_staff=1 or
+ * user_subscriptions.status IN ('free_account','negotiated_plan')) are not
+ * charged through this page.
+ */
 session_start();
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/payment_feedback.php';
+require_once __DIR__ . '/lib/paystack_client.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
     header('Location: login.php');
@@ -20,7 +30,7 @@ if ($orderId === false || $orderId === null) {
 
 $userId = (int)$_SESSION['user_id'];
 try {
-    $stmt = $conn->prepare('SELECT status FROM orders WHERE id=? AND buyer_id=? LIMIT 1');
+    $stmt = $conn->prepare('SELECT id, status, payment_status, payment_method FROM orders WHERE id=? AND buyer_id=? LIMIT 1');
     $stmt->bind_param('ii', $orderId, $userId);
     $stmt->execute();
     $order = $stmt->get_result()->fetch_assoc();
@@ -41,6 +51,6 @@ if ($order['status'] !== 'accepted') {
     vayuma_payment_feedback('Payment not available', 'This order is not ready for payment. Check its current status in My Orders.', 409);
 }
 
-/* VAYUMA now processes new order payments through M-Pesa PayBill only. */
+// All new order payments go through Paystack hosted checkout.
 header('Location: payment.php?order_id=' . $orderId);
 exit;

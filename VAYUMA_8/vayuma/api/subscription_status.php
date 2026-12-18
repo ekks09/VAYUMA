@@ -32,7 +32,7 @@ if ($paymentId < 1) {
 // Verify the payment belongs to this user
 $stmt = $conn->prepare(
     'SELECT sp.id, sp.status, sp.user_id, s.id AS subscription_id, s.plan_id, s.status AS sub_status,
-            p.stakeholder_name, p.monthly_price, p.plan_type, p.billing_interval
+            p.stakeholder_name, p.monthly_price, p.billing_interval
      FROM subscription_payments sp
      INNER JOIN user_subscriptions s ON s.id = sp.subscription_id
      INNER JOIN subscription_plans p ON p.id = s.plan_id
@@ -67,6 +67,6 @@ echo json_encode([
     'subscription_id' => (int)$payment['subscription_id'],
     'plan_name' => $payment['stakeholder_name'] ?? 'Unknown',
     'amount' => (float)($payment['monthly_price'] ?? 0),
-    'plan_type' => $payment['plan_type'] ?? 'paid',
+    'plan_type' => (float)($payment['monthly_price'] ?? 0) > 0 ? 'paid' : 'free',
     'billing_interval' => $payment['billing_interval'] ?? 'monthly',
 ]);

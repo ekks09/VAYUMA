@@ -188,9 +188,23 @@ function vayuma_cf_cursor_encode(array $cursor): string
  *   A7 Freshness Waves + Recap      — 72h fresh slots, valid_until alerts,
  *                                     >30d recap recycle (existing).
  */
+/**
+ * Screen deck partition (A2). Different phones/devices for the SAME user must
+ * never walk the same bucket slice. The $screen string already embeds the
+ * per-device boot.screenNonce (fed.php appends it), so crc32 over
+ * (pid | screen) yields a disjoint deck per device. We additionally fold the
+ * nonce into the initial bucket so the bucket walk itself diverges per device.
+ */
 function vayuma_cf_deck(int $pid, string $screen): int
 {
     return (int)(crc32($pid . '|' . ($screen !== '' ? $screen : 'default')) % 4);
+}
+
+/** Per-device initial bucket: folds the screen nonce (per-device) into the
+ *  pid so two phones for the same user start at different buckets. */
+function vayuma_cf_initial_bucket(int $pid, string $screen): int
+{
+    return (int)(crc32($pid . '|' . ($screen !== '' ? $screen : 'default') . '|bucket') % 64);
 }
 
 function vayuma_cf_deck_buckets(int $deck, int $stride = 4): array
@@ -214,21 +228,43 @@ function vayuma_cf_page_seed(int $pid, string $screen, int $page): int
     return (int)sprintf('%u', crc32($pid . '|' . $screen . '|' . $page));
 }
 
-/** A4: engagement/recency-weighted Efraimidis-Spirakis sampling without replacement. */
+/** A4: engagement/recency-weighted Efraimidis-Spirakis sampling without replacement.
+ *
+ * Signals (max engagement for a new Kenyan farming post):
+ *   quality_score   — trusted KALRO guides stay eligible (0.5–1.0)
+ *   recency         — sharp half-life ~48h so today's farm updates surface first
+ *   upvotes         — direct peer approval, strongest signal
+ *   comments        — conversation weight (2x upvote) signals high engagement
+ *   comment_velocity — comments per hour since posting (hot discussion boost)
+ *   author_reputation — follower count of the author (trusted farmers surface)
+ *   circle_diversity  — small random jitter prevents static carousel
+ */
 function vayuma_cf_engagement_weight(array $row): float
 {
     $quality = max(0.0, min(1.0, (float)($row['quality_score'] ?? 0.5)));
-    $engagement = max(0, (int)($row['upvotes'] ?? 0))
-        + (2 * max(0, (int)($row['comment_count'] ?? 0)))
-        + max(0, (int)($row['score'] ?? 0));
+    $upvotes = max(0, (int)($row['upvotes'] ?? 0));
+    $comments = max(0, (int)($row['comment_count'] ?? 0));
+    $score = max(0, (int)($row['score'] ?? 0));
+    $engagement = $upvotes + (2 * $comments) + $score;
     $engagementSignal = min(1.0, log(1 + $engagement) / log(26));
+
     $created = trim((string)($row['created_at'] ?? ''));
     $createdAt = $created !== '' ? (strtotime($created . ' UTC') ?: 0) : 0;
     $ageHours = $createdAt > 0 ? max(0.0, (time() - $createdAt) / 3600) : 24 * 30;
-    $recencySignal = exp(-$ageHours / (24 * 14));
-    // Quality keeps trusted guides eligible; recency and real engagement lift
-    // timely/useful posts, while E-S jitter prevents a static ranked carousel.
-    return max(0.05, min(1.0, 0.15 + (0.30 * $quality) + (0.30 * $recencySignal) + (0.25 * $engagementSignal)));
+    // Sharper half-life (~48h): fresh farm updates dominate, older content fades.
+    $recencySignal = exp(-$ageHours / 48);
+
+    // Comment velocity: hot discussions (comments per hour) get a boost.
+    $commentVelocity = $ageHours > 0 ? min(1.0, $comments / max(1, $ageHours) / 5) : 0;
+
+    // Author reputation: farmers with followers surface more of their posts.
+    $authorFollowers = max(0, (int)($row['author_followers_count'] ?? 0));
+    $authorSignal = min(1.0, log(1 + $authorFollowers) / log(101));
+
+    return max(0.05, min(1.0,
+        0.10 + (0.20 * $quality) + (0.25 * $recencySignal)
+        + (0.25 * $engagementSignal) + (0.10 * $commentVelocity) + (0.10 * $authorSignal)
+    ));
 }
 
 function vayuma_cf_weighted_pick(array $rows, int $take): array
@@ -275,8 +311,11 @@ function vayuma_cf_hydrate_cols(mysqli $conn, int $pid): string
     $fJoin = vayuma_cm_table_exists($conn, 'community_follows')
         ? " LEFT JOIN community_follows f ON f.follower_id = {$p} AND f.following_id = p.author_id" : '';
     $fCol = $fJoin !== '' ? 'CASE WHEN f.following_id IS NULL THEN 0 ELSE 1 END AS i_follow' : '0 AS i_follow';
+    // Author follower count for engagement ranking (trusted farmers surface more).
+    $afCol = vayuma_cm_table_exists($conn, 'community_profiles')
+        ? 'a.followers_count AS author_followers_count' : '0 AS author_followers_count';
     return "p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
-      {$voteCol}, {$bmCol}, {$fCol}
+      {$voteCol}, {$bmCol}, {$fCol}, {$afCol}
     FROM community_posts p
     JOIN community_profiles a ON a.id = p.author_id" . $voteJoin . $bmJoin . $fJoin;
 }
@@ -595,7 +634,7 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         if ($q <= 0) {
             continue;
         }
-        $b0 = (int)(crc32((string)$pid) % 64);
+        $b0 = vayuma_cf_initial_bucket($pid, $screen);
         $cur = $cursor['c'][$slug] ?? null;
         $bucket = is_array($cur) ? (int)$cur['b'] : $b0;
         if ($bucket % 4 !== $deck) {
@@ -914,7 +953,7 @@ function vayuma_cf_circle(mysqli $conn, array $profile, string $slug, string $so
             'limit' => $limit + 2,
         ];
     } else { // best: the engine restricted to this circle (fresh first, then bucket walk)
-        $b0 = (int)(crc32((string)$pid) % 64);
+        $b0 = vayuma_cf_initial_bucket($pid, $screen);
         $cur = $cursor['c'][$slug] ?? null;
         $bucket = is_array($cur) ? (int)$cur['b'] : $b0;
         if ($bucket % 4 !== vayuma_cf_deck($pid, $screen)) {

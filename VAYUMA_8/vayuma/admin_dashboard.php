@@ -85,9 +85,63 @@ $stats = [
     'communityPending' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='pending_review'"),
     'verificationPending' => $scalar("SELECT COUNT(*) FROM stakeholder_profiles WHERE verification_status='pending'"),
     'knowledgePending' => $scalar("SELECT COUNT(*) FROM agro_knowledge_records WHERE verification_status='pending_review' AND is_active=1"),
-    'negotiatedPending' => $scalar("SELECT COUNT(*) FROM user_subscriptions s INNER JOIN subscription_plans p ON p.id=s.plan_id WHERE p.plan_type='negotiated' AND s.negotiated_approved=0 AND s.status='negotiated_plan'"),
+    'negotiatedPending' => $scalar("SELECT COUNT(*) FROM user_subscriptions s WHERE s.negotiated_approved=0 AND s.status='negotiated_plan'"),
     'bankPending' => $scalar("SELECT COUNT(*) FROM payments WHERE payment_method='bank' AND status='pending'"),
 ];
+
+// ---- Account type breakdown (roles) ----
+$roleBreakdown = [];
+try {
+    $stmt = $conn->query("SELECT role, COUNT(*) AS n FROM users GROUP BY role ORDER BY n DESC");
+    while ($stmt && ($row = $stmt->fetch_assoc())) {
+        $roleBreakdown[] = ['role' => $row['role'] ?? 'none', 'n' => (int)$row['n']];
+        $stmt->free_result();
+    }
+} catch (Throwable $e) { error_log('Admin role breakdown failed: ' . $e->getMessage()); }
+
+// ---- Subscription status breakdown ----
+$subStatusBreakdown = [];
+try {
+    $stmt = $conn->query("SELECT status, COUNT(*) AS n FROM user_subscriptions GROUP BY status ORDER BY n DESC");
+    while ($stmt && ($row = $stmt->fetch_assoc())) {
+        $subStatusBreakdown[] = ['status' => $row['status'] ?? 'none', 'n' => (int)$row['n']];
+        $stmt->free_result();
+    }
+} catch (Throwable $e) { error_log('Admin sub status breakdown failed: ' . $e->getMessage()); }
+
+// ---- Recent registrations (last 7 days) ----
+$recentRegistrations = [];
+try {
+    $stmt = $conn->query("SELECT id, full_name, phone, email, role, created_at FROM users WHERE created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY) ORDER BY created_at DESC LIMIT 8");
+    while ($stmt && ($row = $stmt->fetch_assoc())) {
+        $recentRegistrations[] = $row;
+        $stmt->free_result();
+    }
+} catch (Throwable $e) { error_log('Admin recent registrations failed: ' . $e->getMessage()); }
+
+// ---- Staff accounts with onboarding data (recent staff) ----
+$staffAccounts = [];
+try {
+    $stmt = $conn->query("
+        SELECT u.id, u.full_name, u.phone, u.email, u.role, u.created_at,
+               r.county, r.stakeholder_role AS onboarded_role, r.created_at AS onboarded_at,
+               COUNT(f.id) AS farm_count,
+               s.status AS sub_status, s.expires_at
+        FROM users u
+        LEFT JOIN onboarding_records r ON r.claimed_by_user_id = u.id
+        LEFT JOIN farms f ON f.user_id = u.id
+        LEFT JOIN user_subscriptions s ON s.user_id = u.id
+        WHERE u.role IN ('farmer','extension_officer','veterinary_officer','agricultural_service_provider','input_supplier','transporter','transport_provider','warehouse_provider','retailer','buyer','consumer','ngo_partner','researcher','government_officer','cooperative','manufacturer','agribusiness','insurance_provider','financial_institution','strategic_partner')
+           OR EXISTS (SELECT 1 FROM onboarding_records r2 WHERE r2.onboarded_by_user_id = u.id)
+        GROUP BY u.id
+        ORDER BY u.created_at DESC
+        LIMIT 12
+    ");
+    while ($stmt && ($row = $stmt->fetch_assoc())) {
+        $staffAccounts[] = $row;
+        $stmt->free_result();
+    }
+} catch (Throwable $e) { error_log('Admin staff accounts breakdown failed: ' . $e->getMessage()); }
 $queueKeys = ['communityPending','verificationPending','knowledgePending','negotiatedPending','bankPending'];
 $queueTotal = 0;
 foreach ($queueKeys as $key) $queueTotal += (int)($stats[$key] ?? 0);
@@ -158,9 +212,37 @@ $icons = [
       <section class="ac-section-head"><div><p class="ac-eyebrow">AT A GLANCE</p><h2>Platform pulse</h2></div><span class="ac-update-note"><i aria-hidden="true"></i> Live database · Online = active in last 5 minutes</span></section>
       <section class="ac-metrics" aria-label="Platform metrics">
         <a class="ac-metric ac-metric--online" href="staff_accounts.php"><span class="ac-metric-top"><span>Online users</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><strong><?= $stats['online'] === null ? '—' : number_format($stats['online']) ?></strong><small><?= $stats['users'] === null ? 'Presence setup required' : number_format($stats['users']) . ' registered accounts' ?></small></a>
-        <a class="ac-metric" href="staff_accounts.php"><span class="ac-metric-top"><span>Onboarding staff active</span><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['users'] ?></svg></span><strong><?= $stats['staffOnline'] === null ? '—' : number_format($stats['staffOnline']) ?></strong><small><?= $stats['staffOnline'] === null ? 'Apply presence setup in System setup' : number_format((int)$stats['staffTotal']) . ' staff accounts on record' ?></small></a>
-        <a class="ac-metric" href="onboarding.php#records"><span class="ac-metric-top"><span>Staff onboarding</span><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['shield'] ?></svg></span><strong><?= $stats['records'] === null ? '—' : number_format($stats['records']) ?></strong><small><?= $stats['unclaimed'] === null ? 'Record status unavailable' : number_format($stats['unclaimed']) . ' unclaimed · ' . number_format((int)$stats['claimed']) . ' claimed' ?></small></a>
+        <a class="ac-metric" href="staff_accounts.php"><span class="ac-metric-top"><span>Staff online now</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><strong><?= $stats['staffOnline'] === null ? '—' : number_format($stats['staffOnline']) ?></strong><small><?= number_format((int)$stats['staffTotal']) . ' total staff on record' ?></small></a>
+        <a class="ac-metric" href="onboarding.php#records"><span class="ac-metric-top"><span>Onboarding records</span><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['shield'] ?></svg></span><strong><?= $stats['records'] === null ? '—' : number_format($stats['records']) ?></strong><small><?= $stats['unclaimed'] === null ? 'Record status unavailable' : number_format($stats['unclaimed']) . ' unclaimed · ' . number_format((int)$stats['claimed']) . ' claimed' ?></small></a>
         <a class="ac-metric ac-metric--queue" href="#action-queue"><span class="ac-metric-top"><span>Needs attention</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg></span><strong><?= number_format($queueTotal) ?></strong><small>across reviews and approvals</small></a>
+      </section>
+
+      <!-- New: Account type & subscription breakdown -->
+      <section class="ac-section-head"><div><p class="ac-eyebrow">ACCOUNT MIX</p><h2>Who is on the platform</h2></div><span class="ac-update-note">Live database · role and subscription status</span></section>
+      <section class="ac-breakdown-grid" aria-label="Account breakdown">
+        <?php if ($roleBreakdown): ?>
+          <?php foreach ($roleBreakdown as $rb): ?>
+            <a class="ac-metric ac-metric--role" href="staff_accounts.php?role=<?= urlencode($rb['role']) ?>">
+              <span class="ac-metric-top"><span><?= ucfirst(str_replace('_', ' ', $rb['role'])) ?></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/></svg></span>
+              <strong><?= number_format($rb['n']) ?></strong><small><?= $rb['n'] > 0 ? number_format(($rb['n'] / $stats['users']) * 100, 1) . '% of users' : 'no users' ?></small>
+            </a>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <div class="ac-empty">Role breakdown unavailable.</div>
+        <?php endif; ?>
+      </section>
+
+      <section class="ac-breakdown-grid" aria-label="Subscription status">
+        <?php if ($subStatusBreakdown): ?>
+          <?php foreach ($subStatusBreakdown as $sb): ?>
+            <a class="ac-metric ac-metric--sub" href="admin_subscriptions.php">
+              <span class="ac-metric-top"><span><?= ucfirst(str_replace('_', ' ', $sb['status'])) ?></span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M7 15h.01M17 15h.01"/></svg></span>
+              <strong><?= number_format($sb['n']) ?></strong><small><?= $sb['n'] > 0 ? number_format(($sb['n'] / max(1, $stats['users'] ?: 1)) * 100, 1) . '% of subscriptions' : 'none' ?></small>
+            </a>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <div class="ac-empty">Subscription breakdown unavailable.</div>
+        <?php endif; ?>
       </section>
       <section class="ac-section-head" id="action-queue"><div><p class="ac-eyebrow">WORK QUEUE</p><h2>What needs attention</h2></div><span class="ac-update-note">Open a queue to review and resolve</span></section>
       <section class="ac-queue-grid">
@@ -185,6 +267,43 @@ $icons = [
           <a class="ac-panel-link" href="community.php">Open Community <span>→</span></a>
         </article>
       </section>
+      <!-- Recent staff accounts & registrations -->
+      <section class="ac-section-head"><div><p class="ac-eyebrow">RECENT ACTIVITY</p><h2>New accounts &amp; recent staff</h2></div><span class="ac-update-note">Last 7 days · staff accounts with onboarding data</span></section>
+      <section class="ac-ops-grid">
+        <article class="ac-panel ac-panel--staff">
+          <div class="ac-panel-heading"><div><p class="ac-eyebrow">NEW REGISTRATIONS</p><h2>Last 7 days</h2><p>Newly created accounts across all roles.</p></div><a class="ac-icon-link" href="staff_accounts.php?kind=self" aria-label="View all self-registered accounts">↗</a></div>
+          <div class="ac-list">
+            <?php if (!$recentRegistrations): ?>
+              <p class="ac-empty">No new registrations in the last 7 days.</p>
+            <?php else: ?>
+              <?php foreach ($recentRegistrations as $reg): ?>
+                <div class="ac-list-row">
+                  <span class="ac-list-avatar"><?= $h(strtoupper(substr((string)($reg['full_name'] ?? 'U'), 0, 1))) ?></span>
+                  <span class="ac-list-copy"><strong><?= $h($reg['full_name'] ?? 'User') ?></strong><small><?= $h($reg['email'] ?? 'no email') ?> · <?= $h(vayuma_account_role_label($reg['role'] ?? '')) ?></small></span>
+                  <span class="ac-status ac-status--<?= $reg['role'] === 'farmer' ? 'guide' : 'blue' ?>"><?= ucfirst(str_replace('_', ' ', $reg['role'] ?? '')) ?></span>
+                </div>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </div>
+        </article>
+        <article class="ac-panel ac-panel--staff">
+          <div class="ac-panel-heading"><div><p class="ac-eyebrow">STAFF ACCOUNTS</p><h2>With onboarding data</h2><p>Staff who have claimed onboarding records and created farms.</p></div><a class="ac-icon-link" href="staff_accounts.php?kind=staff" aria-label="View all staff accounts">↗</a></div>
+          <div class="ac-list">
+            <?php if (!$staffAccounts): ?>
+              <p class="ac-empty">No staff accounts with onboarding data found.</p>
+            <?php else: ?>
+              <?php foreach ($staffAccounts as $sa): ?>
+                <div class="ac-list-row">
+                  <span class="ac-list-avatar ac-list-avatar--blue"><?= $h(strtoupper(substr((string)($sa['full_name'] ?? 'S'), 0, 1))) ?></span>
+                  <span class="ac-list-copy"><strong><?= $h($sa['full_name'] ?? 'Staff') ?></strong><small><?= $h($sa['email'] ?? 'no email') ?> · <?= $h($sa['onboarded_role'] ?? $sa['role'] ?? 'staff') ?></small></span>
+                  <span class="ac-status ac-status--<?= $sa['sub_status'] === 'free_account' || $sa['sub_status'] === 'negotiated_plan' ? 'guide' : 'blue' ?>"><?= ucfirst(str_replace('_', ' ', $sa['sub_status'] ?? 'none')) ?></span>
+                </div>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </div>
+        </article>
+      </section>
+
       <section class="ac-section-head"><div><p class="ac-eyebrow">ADMIN TOOLKIT</p><h2>Platform controls</h2></div><span class="ac-update-note">All destinations are protected by the same Admin access</span></section>
       <section class="ac-tool-grid"><?php foreach ($adminLinks as $link): if ($link['href'] === 'admin_dashboard.php') continue; ?><a class="ac-tool-card" href="<?= $h($link['href']) ?>"><span class="ac-tool-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$link['icon']] ?? '' ?></svg></span><span><small><?= $h($link['group']) ?></small><strong><?= $h($link['label']) ?></strong></span><span class="ac-arrow">↗</span></a><?php endforeach; ?></section>
       <footer class="ac-footer"><span>VAYUMA TRIX · ADMIN CONTROL ROOM</span><a href="onboarding.php">Staff Access</a><a href="auth/logout.php">Sign out</a></footer>

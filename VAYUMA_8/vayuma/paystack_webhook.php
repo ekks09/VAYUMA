@@ -15,6 +15,7 @@ vayuma_require_payment_processing();
  */
 
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/lib/paystack_client.php';
 require_once __DIR__ . '/lib/paystack_webhook_security.php';
 require_once __DIR__ . '/lib/paystack_marketplace.php';
 
@@ -84,7 +85,7 @@ if ($marketReference !== '' && in_array($eventName, ['charge.success', 'charge.f
                 }
             }
             if ($eventName === 'charge.success') {
-                $verifiedMarketTransaction = paystack_verify($marketReference);
+                $verifiedMarketTransaction = paystack_client_verify($marketReference);
                 vayuma_mp_paystack_settle($conn, $marketReference, $verifiedMarketTransaction);
             } elseif ($eventName === 'charge.failed') {
                 $conn->begin_transaction();

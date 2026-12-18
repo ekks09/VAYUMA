@@ -106,7 +106,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 throw new DomainException($tr('Unknown action.', 'Kitendo kisichojulikana.'));
             }
             if ($isSelf && in_array($action, ['set_role', 'deactivate', 'delete_account', 'set_test'], true)) {
-                throw new DomainException($tr('You cannot do this to your own account.', 'Huwezi kufanya hivi kwa akaunti yako mwenyewe.'));
+                // Site admins may edit their own account type; other staff cannot.
+                if (!vayuma_account_is_site_admin($staffId)) {
+                    throw new DomainException($tr('You cannot do this to your own account.', 'Huwezi kufanya hivi kwa akaunti yako mwenyewe.'));
+                }
             }
             if (in_array($action, ['deactivate', 'delete_account'], true) && vayuma_account_is_site_admin($targetId)) {
                 throw new DomainException($tr('Site administrator accounts are protected here.', 'Akaunti za wasimamizi wa tovuti zinalindwa hapa.'));
@@ -394,7 +397,7 @@ $badges = static function (array $row) use ($tr, $h): string {
       <button type="submit" class="vy-acc-btn"><?= $h($tr('Save details', 'Hifadhi taarifa')) ?></button>
     </form>
   </details>
-  <?php if (!$isSelfDetail): ?>
+  <?php if (!$isSelfDetail || vayuma_account_is_site_admin($staffId)): ?>
   <details class="vy-acc-panel"><summary><?= $h($tr('Change category', 'Badilisha aina')) ?></summary>
     <form method="post" class="vy-acc-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_role"><input type="hidden" name="user_id" value="<?= (int)$detail['id'] ?>">
       <label><?= $h($tr('Stakeholder category', 'Aina ya mdau')) ?><select name="role"><option value="" <?= trim((string)$detail['role']) === '' ? 'selected' : '' ?>><?= $h($tr('No category: they choose again at next sign-in', 'Hakuna aina: atachagua tena akiingia')) ?></option><?php foreach ($roles as $role): ?><option value="<?= $h($role) ?>" <?= strtolower(trim((string)$detail['role'])) === $role ? 'selected' : '' ?>><?= $h(vayuma_account_role_label($role)) ?></option><?php endforeach; ?></select></label>

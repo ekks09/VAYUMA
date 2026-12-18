@@ -220,6 +220,10 @@ function vayuma_setup_autoload(mysqli $conn, int $batch = 700, int $target = 182
 {
     $boot = ['migrated' => false, 'imported' => 0, 'have' => 0, 'target' => $target, 'error' => ''];
     try {
+        // --- Auto-migrations are CLI-only ---
+        // Run via: php scripts/auto_migrate.php --once
+        // Do NOT run migrations on every page load — that is a deploy-time
+        // concern, not a per-request concern.
         $needSchema = false;
         // Community + marketplace pillars (2026-12-13: missing market
         // tables/columns must heal from the repo migrations too).

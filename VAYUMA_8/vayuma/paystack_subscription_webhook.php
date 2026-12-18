@@ -2,7 +2,7 @@
 require_once __DIR__ . '/includes/payment_gate.php';
 vayuma_require_payment_processing();
 require_once __DIR__ . '/config/db.php';
-require_once __DIR__ . '/lib/paystack.php';
+require_once __DIR__ . '/lib/paystack_client.php';
 require_once __DIR__ . '/lib/paystack_subscription_payments.php';
 require_once __DIR__ . '/lib/paystack_webhook_security.php';
 
@@ -111,7 +111,7 @@ try {
         if ($reference === '') {
             throw new RuntimeException('Successful Paystack event has no transaction reference.');
         }
-        $verified = paystack_verify($reference);
+        $verified = paystack_client_verify($reference);
         paystack_apply_verified_subscription_payment(
             $conn,
             $reference,

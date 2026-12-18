@@ -64,7 +64,9 @@ function vayuma_price_history_record($conn, int $planId, $oldAmount, $newAmount,
  */
 function vayuma_trial_claimable(?array $subscription): bool {
     if (!$subscription) return false;
-    if (($subscription['plan_type'] ?? '') !== 'paid') return false;
+    // Without a `plan_type` column, a plan is "paid" when monthly_price > 0.
+    // Free plans ($0) and negotiated plans never offer trials.
+    if ((float)($subscription['monthly_price'] ?? 0) <= 0) return false;
     if (!empty($subscription['has_used_trial'])) return false;
     if (!empty($subscription['expires_at']) && strtotime((string)$subscription['expires_at']) > time()) return false;
     if (($subscription['status'] ?? '') === 'trialing') return false;
@@ -75,9 +77,13 @@ function vayuma_trial_claimable(?array $subscription): bool {
  *  (about two months) of VAYUMA. Free and negotiated plans never offer it. */
 const VAYUMA_TRIAL_DAYS = 61;
 
-/** Trial length for a plan row (paid plans only; others never offer trials). */
+/** Trial length for a plan row (paid plans only; others never offer trials).
+ *
+ * Without a `plan_type` column on subscription_plans in vayuma_db, a plan is
+ * "paid" when it charges a monthly price (> 0).
+ */
 function vayuma_trial_days_for_plan(?array $plan): int {
-    if (!$plan || ($plan['plan_type'] ?? '') !== 'paid') return 0;
+    if (!$plan || (float)($plan['monthly_price'] ?? 0) <= 0) return 0;
     return VAYUMA_TRIAL_DAYS;
 }
 
@@ -99,7 +105,13 @@ function vayuma_trial_length_reconcile($conn, ?int $userId = null, int $limit = 
     $types = ''; $params = [];
     $where = 's.has_used_trial=1 AND s.trial_started_at IS NOT NULL
               AND (s.trial_ends_at IS NULL OR s.trial_ends_at < DATE_ADD(s.trial_started_at, INTERVAL ' . VAYUMA_TRIAL_DAYS . ' DAY))
-              AND u.password NOT LIKE \'!vayuma-disabled:%\'';
+              AND u.password NOT LIKE \'!vayuma-disabled:%\'
+              AND u.is_staff = 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM user_subscriptions s2
+                  WHERE s2.user_id = u.id
+                    AND s2.status IN (\'free_account\', \'negotiated_plan\')
+              )';
     if ($userId !== null) { $where .= ' AND s.user_id=?'; $types = 'i'; $params[] = $userId; }
     $sql = 'SELECT s.id, s.status, s.expires_at FROM user_subscriptions s
             INNER JOIN users u ON u.id=s.user_id
@@ -193,13 +205,19 @@ function vayuma_subscription_tick($conn, int $limit = 200): array {
     } catch (Throwable $trialReconcileError) {
         error_log('VAYUMA trial length reconciliation skipped.');
     }
-    // Candidates: live states whose deadline has passed. One bulk read, then
-    // per-row guarded transitions (cheap: only due rows are touched).
+    // Candidates: live states whose deadline has passed. Exempt accounts
+    // (is_staff=1 or free_account/negotiated_plan) are never expired by cron.
+    // One bulk read, then per-row guarded transitions (cheap: only due rows are touched).
     $stmt = $conn->prepare(
-        "SELECT id, status FROM user_subscriptions
-         WHERE (status='active' AND expires_at IS NOT NULL AND expires_at<=NOW())
-            OR (status='trialing' AND trial_ends_at IS NOT NULL AND trial_ends_at<=NOW())
-         ORDER BY id ASC LIMIT " . $limit
+        "SELECT s.id, s.status FROM user_subscriptions s
+         INNER JOIN users u ON u.id = s.user_id
+         WHERE u.is_staff = 0
+           AND s.status NOT IN ('free_account', 'negotiated_plan', 'suspended')
+           AND (
+               (s.status='active' AND s.expires_at IS NOT NULL AND s.expires_at<=NOW())
+               OR (s.status='trialing' AND s.trial_ends_at IS NOT NULL AND s.trial_ends_at<=NOW())
+           )
+         ORDER BY s.id ASC LIMIT " . $limit
     );
     if (!$stmt) throw new RuntimeException('Subscription tick unavailable');
     $stmt->execute();

@@ -17,7 +17,9 @@ try {
     // Every paid-category account receives one fixed 61-day free plan (two
     // months of VAYUMA). Free and negotiated plans never receive one.
     $plan = subscription_plan_for_role($conn, $role, true);
-    if (!$plan || ($plan['plan_type'] ?? '') !== 'paid') throw new RuntimeException('Trial not available');
+    // Without a `plan_type` column on subscription_plans in vayuma_db, a plan
+    // is "paid" when it charges a monthly price (> 0). Free plans are $0.
+    if (!$plan || (float)($plan['monthly_price'] ?? 0) <= 0) throw new RuntimeException('Trial not available');
     $days = vayuma_trial_days_for_plan($plan);
     if ($days < 1) throw new RuntimeException('Trial not available');
     // A single conditional write serializes simultaneous claims. The flag is
@@ -26,7 +28,7 @@ try {
     $stmt = $conn->prepare("UPDATE user_subscriptions s JOIN subscription_plans p ON p.id=s.plan_id
         SET s.has_used_trial=1, s.trial_started_at=NOW(), s.trial_ends_at=DATE_ADD(NOW(), INTERVAL ? DAY),
             s.status='trialing', s.updated_at=NOW()
-        WHERE s.user_id=? AND p.role_key=? AND p.is_active=1 AND p.plan_type='paid'
+        WHERE s.user_id=? AND p.role_key=? AND p.is_active=1
           AND s.has_used_trial=0 AND NOT (s.status='active' AND s.expires_at IS NOT NULL AND s.expires_at>NOW())");
     if (!$stmt) throw new RuntimeException('Trial unavailable');
     $stmt->bind_param('iis', $days, $userId, $role);

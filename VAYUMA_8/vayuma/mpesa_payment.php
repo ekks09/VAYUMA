@@ -1,4 +1,11 @@
 <?php
+/**
+ * VAYUMA — M-Pesa PayBill route retired.
+ *
+ * All marketplace payments route through Paystack hosted checkout (M-Pesa STK
+ * push is available as a Paystack channel). Direct M-Pesa PayBill and manual
+ * "mark as paid" flows are removed.
+ */
 session_start();
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
@@ -12,5 +19,6 @@ if ($orderId === false || $orderId === null) {
     exit;
 }
 
+// Redirect to Paystack checkout instead of M-Pesa PayBill.
 header('Location: payment.php?order_id=' . $orderId);
 exit;

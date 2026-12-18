@@ -200,7 +200,7 @@ if (!function_exists('vayuma_trial_banner')) {
         }
 
         $status = (string)($subscription['status'] ?? 'payment_due');
-        $planType = (string)($subscription['plan_type'] ?? 'paid');
+        $planType = ((float)($subscription['monthly_price'] ?? 0) > 0) ? 'paid' : 'free';
         // Canonical state (includes/subscription_state.php): the account menu
         // and the dashboard cards read the same label for the same row.
         $state = vayuma_subscription_state($subscription);

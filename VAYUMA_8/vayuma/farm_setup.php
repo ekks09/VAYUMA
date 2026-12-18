@@ -471,7 +471,7 @@ $todayIso = date('Y-m-d');
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm_setup.php?step=identity&farm_id=<?= (int)$farmId ?>"><?= $h(t('fs_back')) ?></a>
-                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" data-busy-label="Saving location…" name="save_location_only" value="1">Save location</button>
+                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" data-busy-label="Saving location…" name="save_location" value="1">Save location</button>
             </div>
         </form>
     </section>

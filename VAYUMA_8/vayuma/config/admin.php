@@ -1,8 +1,19 @@
 <?php
 // VAYUMA administrator allow-list.
-// Preferred local XAMPP setup: create config/admin.local.php (not publicly distributed)
-// returning: <?php return [1, 7];  // replace with trusted administrator user IDs.
-$ADMIN_USER_IDS = [];
+// Add your own user ID here so you can access the Admin Control Room directly
+// (without needing the Staff Access passphrase).
+//
+// Preferred local XAMPP setup: create config/admin.local.php (not publicly
+// distributed) returning: <?php return [1, 7];  // replace with trusted admin IDs.
+// Or set the VAYUMA_ADMIN_USER_IDS environment variable (comma-separated IDs).
+//
+// Two ways to get admin access:
+//   1. Site admin allow-list (this file): add your user ID to $ADMIN_USER_IDS
+//      — direct access, no passphrase needed.
+//   2. Staff Access passphrase: set VAYUMA_STAFF_ADMIN_KEY in Render →
+//      Environment (must differ from VAYUMA_STAFF_ONBOARD_KEY), then unlock
+//      admin tools inside Staff Access (onboarding.php).
+$ADMIN_USER_IDS = [120001];
 $localAdminFile = __DIR__ . '/admin.local.php';
 if (is_file($localAdminFile)) {
     $localIds = require $localAdminFile;

@@ -4,7 +4,7 @@
  * payment gate at every public entry point; do not activate before sandbox
  * refunds, webhook reconciliation, and seller subaccount checks are reviewed.
  */
-require_once __DIR__ . '/paystack.php';
+require_once __DIR__ . '/paystack_client.php';
 
 /** Convert a decimal KES amount to the provider's minor-unit integer safely. */
 function vayuma_paystack_minor_units($amount): int
@@ -113,7 +113,7 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
     }
 
     try {
-        $initialized = paystack_initialize([
+        $initialized = paystack_client_initialize([
             'email' => $email,
             'amount' => $gross,
             'currency' => $currency,
@@ -129,6 +129,7 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
                 'payment_id' => $paymentId,
                 'buyer_id' => $buyerId,
                 'seller_id' => (int)$order['seller_id'],
+                'domain' => 'marketplace',
             ],
         ]);
         $authUrl = (string)($initialized['authorization_url'] ?? '');

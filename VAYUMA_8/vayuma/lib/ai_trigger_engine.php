@@ -39,7 +39,7 @@ function vayuma_ate_cooldown_hours(): int
 function vayuma_ate_subscription($conn, int $userId): array
 {
     try {
-        $stmt = $conn->prepare('SELECT s.*, p.plan_type, p.stakeholder_name FROM user_subscriptions s INNER JOIN subscription_plans p ON p.id=s.plan_id WHERE s.user_id=? LIMIT 1');
+        $stmt = $conn->prepare('SELECT s.*, p.stakeholder_name, p.monthly_price FROM user_subscriptions s INNER JOIN subscription_plans p ON p.id=s.plan_id WHERE s.user_id=? LIMIT 1');
         if (!$stmt) return ['tier' => 'unknown', 'active' => null, 'status' => null];
         $stmt->bind_param('i', $userId);
         $stmt->execute();
@@ -48,7 +48,7 @@ function vayuma_ate_subscription($conn, int $userId): array
         if (!$row) return ['tier' => 'none', 'active' => false, 'status' => null];
         require_once __DIR__ . '/subscription_lib.php';
         $status = (string)($row['status'] ?? '');
-        $tier = $status === 'trialing' ? 'trial' : ((string)($row['plan_type'] ?? '') === 'paid' ? 'paid' : 'free');
+        $tier = $status === 'trialing' ? 'trial' : ((float)($row['monthly_price'] ?? 0) > 0 ? 'paid' : 'free');
         return ['tier' => $tier, 'active' => subscription_is_accessible($row), 'status' => $status];
     } catch (Throwable $e) {
         return ['tier' => 'unknown', 'active' => null, 'status' => null];
@@ -419,8 +419,8 @@ function vayuma_ate_run($conn, int $userId, array $options = []): array
 
     $rank = ['info' => 1, 'warning' => 2, 'urgent' => 3];
     usort($created, static fn($a, $b) => $rank[$b['severity']] <=> $rank[$a['severity']]);
-    $notable = array_values(array_filter($created, static fn($t) => $t['severity'] !== 'info'));
-    $hasUrgent = (bool)array_filter($created, static fn($t) => $t['severity'] === 'urgent');
+    $notable = array_values(array_filter($created, static fn($t) => in_array($t['severity'], ['warning', 'urgent'], true)));
+    $hasUrgentOrWarning = (bool)array_filter($created, static fn($t) => in_array($t['severity'], ['urgent', 'warning'], true));
 
     $suggestion = null;
     $dispatched = 0;
@@ -428,7 +428,7 @@ function vayuma_ate_run($conn, int $userId, array $options = []): array
     if ($manual) {
         $mode = in_array($options['mode'] ?? '', ['on_demand', 'preference_sync'], true) ? $options['mode'] : 'on_demand';
         $suggestion = vayuma_ais_generate($conn, $userId, $ctx, $mode, $created[0]['id'] ?? null, ['use_ai' => $useAi]);
-    } elseif ($notable && $prefs['notifications_enabled'] && vayuma_ate_cadence_allows($conn, $userId, $prefs['advisory_cadence'], $hasUrgent)) {
+    } elseif ($notable && $prefs['notifications_enabled'] && vayuma_ate_cadence_allows($conn, $userId, $prefs['advisory_cadence'], $hasUrgentOrWarning)) {
         $suggestion = vayuma_ais_generate($conn, $userId, $ctx, 'trigger_alert', $notable[0]['id'], ['use_ai' => $useAi]);
     }
 

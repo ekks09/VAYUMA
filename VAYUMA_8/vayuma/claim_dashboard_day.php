@@ -15,7 +15,7 @@ try {
     $month = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m');
     $stmt = $conn->prepare("UPDATE user_subscriptions s JOIN subscription_plans p ON p.id=s.plan_id
         SET s.dashboard_free_month=?,s.dashboard_free_until_utc=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 24 HOUR)
-        WHERE s.user_id=? AND p.role_key=? AND p.plan_type='paid' AND p.is_active=1
+        WHERE s.user_id=? AND p.role_key=? AND p.is_active=1
           AND (s.dashboard_free_month IS NULL OR s.dashboard_free_month<>?)
           AND (s.dashboard_free_until_utc IS NULL OR s.dashboard_free_until_utc<=UTC_TIMESTAMP())
           AND NOT (s.status='active' AND s.expires_at IS NOT NULL AND s.expires_at>NOW())

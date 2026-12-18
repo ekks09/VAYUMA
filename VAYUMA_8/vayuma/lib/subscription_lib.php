@@ -1,6 +1,123 @@
 <?php
 
 require_once __DIR__ . '/../includes/schema_guard.php';
+require_once __DIR__ . '/../includes/account_admin.php';
+
+/** Centralized staff/free-account exemption check.
+ *
+ * Returns true when the user should bypass all subscription expiry,
+ * trial, grace, and payment_due gates:
+ *   - users.is_staff = 1 (TiDB Cloud vayuma_db: 120001, 210001)
+ *   - user_subscriptions.status IN ('free_account', 'negotiated_plan')
+ *
+ * Used by every gate before evaluating expires_at, trial_ends_at,
+ * grace_period_ends_at, payment_due, or expired.
+ */
+function vayuma_subscription_exempt($conn, int $userId): bool {
+    if ($userId < 1) return false;
+    try {
+        $stmt = $conn->prepare(
+            'SELECT u.is_staff AS is_staff, s.status AS sub_status
+             FROM users u
+             LEFT JOIN user_subscriptions s ON s.user_id = u.id
+             WHERE u.id = ?
+             LIMIT 1'
+        );
+        if (!$stmt) return false;
+        $stmt->bind_param('i', $userId);
+        if (!$stmt->execute()) return false;
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$row) return false;
+        if ((int)($row['is_staff'] ?? 0) === 1) return true;
+        $status = (string)($row['sub_status'] ?? '');
+        return in_array($status, ['free_account', 'negotiated_plan'], true);
+    } catch (Throwable $e) {
+        error_log('VAYUMA subscription exemption check unavailable: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/** Null-safe days-remaining for an expiry/trial/grace deadline.
+ *
+ * Never calls strtotime() or DateTimeImmutable on a NULL value.
+ * When exempt or deadline IS NULL, returns days_remaining = null.
+ */
+function vayuma_days_remaining(?string $deadline, ?int $now = null): ?int {
+    $now = $now ?? time();
+    if (!is_string($deadline) || trim($deadline) === '') return null;
+    $ts = strtotime($deadline);
+    if ($ts === false) return null;
+    $diff = $ts - $now;
+    return $diff > 0 ? (int)ceil($diff / 86400) : null;
+}
+
+/** Entitlement summary for a user: exempt status, days remaining, access.
+ *
+ * Single source of truth used by the access guard, billing API, and cron.
+ */
+function vayuma_subscription_entitlement($conn, int $userId): array {
+    $now = time();
+    $out = [
+        'user_id' => $userId,
+        'is_exempt' => false,
+        'is_staff' => false,
+        'days_remaining' => null,
+        'access_granted' => false,
+        'status' => null,
+        'deadline' => null,
+    ];
+    try {
+        $exempt = vayuma_subscription_exempt($conn, $userId);
+        $out['is_exempt'] = $exempt;
+        $out['access_granted'] = $exempt;
+        if ($exempt) {
+            try {
+                $stmt = $conn->prepare('SELECT is_staff FROM users WHERE id=? LIMIT 1');
+                $stmt->bind_param('i', $userId);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                $out['is_staff'] = (int)($row['is_staff'] ?? 0) === 1;
+            } catch (Throwable $e) {}
+            $out['status'] = 'free_account';
+            $out['deadline'] = null;
+            return $out;
+        }
+        $stmt = $conn->prepare(
+            'SELECT s.status, s.expires_at, s.trial_ends_at, s.grace_period_ends_at
+             FROM user_subscriptions s WHERE s.user_id=? LIMIT 1'
+        );
+        if (!$stmt) return $out;
+        $stmt->bind_param('i', $userId);
+        if (!$stmt->execute()) return $out;
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$row) return $out;
+        $out['status'] = (string)($row['status'] ?? '');
+        $deadline = null;
+        switch ($out['status']) {
+            case 'active':
+                $deadline = $row['expires_at'] ?? null;
+                break;
+            case 'trialing':
+                $deadline = $row['trial_ends_at'] ?? null;
+                break;
+            case 'payment_due':
+                $deadline = $row['grace_period_ends_at'] ?? null;
+                break;
+            default:
+                $deadline = null;
+        }
+        $out['deadline'] = $deadline;
+        $out['days_remaining'] = vayuma_days_remaining($deadline, $now);
+        $out['access_granted'] = subscription_is_accessible($row);
+        return $out;
+    } catch (Throwable $e) {
+        error_log('VAYUMA subscription entitlement unavailable: ' . $e->getMessage());
+        return $out;
+    }
+}
 
 function subscription_plan_for_role($conn, string $role, bool $lock = false): ?array
 {
@@ -10,21 +127,51 @@ function subscription_plan_for_role($conn, string $role, bool $lock = false): ?a
     if (!$stmt->execute() || !($result = $stmt->get_result())) throw new RuntimeException('Subscription plan lookup unavailable');
     $plan = $result->fetch_assoc();
     $stmt->close();
+    if ($plan) {
+        // Without a `plan_type` column on subscription_plans in vayuma_db,
+        // compute plan type from monthly_price: > 0 = paid, otherwise free.
+        $plan['plan_type'] = (float)($plan['monthly_price'] ?? 0) > 0 ? 'paid' : 'free';
+    }
     return $plan ?: null;
 }
 
 function subscription_for_user($conn, int $userId): ?array
 {
+    // Staff and exempt accounts bypass all subscription logic entirely.
+    if (vayuma_subscription_exempt($conn, $userId)) {
+        return [
+            'id' => 0,
+            'user_id' => $userId,
+            'plan_id' => null,
+            'status' => 'free_account',
+            'role_key' => null,
+            'plan_type' => null,
+            'monthly_price' => 0,
+            'currency' => 'KES',
+            'billing_interval' => 'monthly',
+            'expires_at' => null,
+            'trial_ends_at' => null,
+            'grace_period_ends_at' => null,
+            'negotiated_approved' => 1,
+            'dashboard_free_until_utc' => null,
+            'payment_provider' => null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+    }
+
     // Optional plan columns come from later migrations; fall back to their
     // migration defaults so a partially migrated database never blocks access.
+    // NOTE: subscription_plans does NOT have a `name` column in vayuma_db.
+    // Use only columns confirmed to exist. Do NOT reference `plan_type` —
+    // that column does not exist on subscription_plans in this database.
     $planColumns = implode(', ', [
         vayuma_schema_select($conn, 'subscription_plans', 'p', 'paystack_plan_code', 'NULL'),
         vayuma_schema_select($conn, 'subscription_plans', 'p', 'billing_interval', "'monthly'", 'plan_billing_interval'),
         vayuma_schema_select($conn, 'subscription_plans', 'p', 'currency', "'KES'"),
-        vayuma_schema_select($conn, 'subscription_plans', 'p', 'trial_days', "CASE WHEN p.plan_type='paid' THEN 61 ELSE 0 END"),
+        vayuma_schema_select($conn, 'subscription_plans', 'p', 'trial_days', "0"),
     ]);
     $stmt = $conn->prepare(
-        'SELECT s.*, p.role_key, p.stakeholder_name, p.monthly_price, p.plan_type, ' . $planColumns . '
+        'SELECT s.*, p.role_key, p.stakeholder_name, p.monthly_price, ' . $planColumns . '
          FROM user_subscriptions s
          INNER JOIN subscription_plans p ON p.id=s.plan_id
          WHERE s.user_id=? LIMIT 1'
@@ -37,9 +184,13 @@ function subscription_for_user($conn, int $userId): ?array
 
     // Expiration and its history are one atomic transition. Re-check the
     // observed deadline after taking the lock so a renewal cannot be undone.
-    $deadlineField = $row && $row['status'] === 'active' ? 'expires_at'
-        : ($row && $row['status'] === 'trialing' ? 'trial_ends_at' : null);
-    if ($deadlineField !== null && !empty($row[$deadlineField]) && strtotime($row[$deadlineField]) <= time()) {
+    // Null-safe: never call strtotime() on NULL expires_at/trial_ends_at.
+    $deadlineField = null;
+    if ($row) {
+        if ($row['status'] === 'active' && !empty($row['expires_at'])) $deadlineField = 'expires_at';
+        elseif ($row['status'] === 'trialing' && !empty($row['trial_ends_at'])) $deadlineField = 'trial_ends_at';
+    }
+    if ($deadlineField !== null && $row[$deadlineField] !== null && strtotime($row[$deadlineField]) <= time()) {
         $observedStatus = $row['status'];
         $observedDeadline = $row[$deadlineField];
         $id = (int)$row['id'];
@@ -59,15 +210,17 @@ function subscription_for_user($conn, int $userId): ?array
                 if (!$conn->commit()) throw new RuntimeException('Subscription expiry commit failed');
                 return null;
             }
-            if ($current['status'] === $observedStatus && ($current[$deadlineField] ?? null) === $observedDeadline
-                && !empty($current[$deadlineField]) && strtotime($current[$deadlineField]) <= time()) {
+            $currentDeadline = $current[$deadlineField] ?? null;
+            if ($current['status'] === $observedStatus
+                && $currentDeadline === $observedDeadline
+                && !empty($currentDeadline)
+                && strtotime($currentDeadline) <= time()) {
                 $update = $conn->prepare("UPDATE user_subscriptions SET status='expired', updated_at=NOW() WHERE id=? AND status=?");
                 if (!$update) throw new RuntimeException('Subscription expiry update unavailable');
                 $update->bind_param('is', $id, $observedStatus);
                 if (!$update->execute() || $update->affected_rows !== 1) throw new RuntimeException('Subscription expiry update failed');
                 $update->close();
                 $reason = $observedStatus === 'active' ? 'Subscription period ended.' : 'Trial period ended.';
-                // History is an audit trail; record it whenever the table exists.
                 if (vayuma_schema_has_table($conn, 'subscription_status_history')) {
                     $history = $conn->prepare("INSERT INTO subscription_status_history (user_membership_id, old_status, new_status, reason, source) VALUES (?, ?, 'expired', ?, 'subscription_check')");
                     if (!$history) throw new RuntimeException('Subscription history unavailable');
@@ -89,13 +242,40 @@ function subscription_for_user($conn, int $userId): ?array
         $row['billing_interval'] = $row['plan_billing_interval'] ?: 'monthly';
     }
     if ($row) {
-        $row['trial_days'] = ($row['plan_type'] ?? '') === 'paid' ? 61 : 0;
+        // Without a `plan_type` column on subscription_plans in vayuma_db,
+        // compute plan type from monthly_price: > 0 = paid, otherwise free.
+        $row['plan_type'] = (float)($row['monthly_price'] ?? 0) > 0 ? 'paid' : 'free';
+        $row['trial_days'] = $row['plan_type'] === 'paid' ? 61 : 0;
     }
     return $row ?: null;
 }
 
 function ensure_user_subscription($conn, int $userId, string $role): ?array
 {
+    // Staff and exempt accounts (is_staff=1 or free_account/negotiated_plan)
+    // bypass all subscription enforcement — full platform access without
+    // a paid plan or trial.
+    if (vayuma_subscription_exempt($conn, $userId)) {
+        return [
+            'id' => 0,
+            'user_id' => $userId,
+            'plan_id' => null,
+            'status' => 'free_account',
+            'role_key' => $role,
+            'plan_type' => null,
+            'monthly_price' => 0,
+            'currency' => 'KES',
+            'billing_interval' => 'monthly',
+            'expires_at' => null,
+            'trial_ends_at' => null,
+            'grace_period_ends_at' => null,
+            'negotiated_approved' => 1,
+            'dashboard_free_until_utc' => null,
+            'payment_provider' => null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+    }
+
     // Billing-engine free-plan length: already-claimed free plans count 61
     // days from claim. Lazy per-member reconciliation keeps counting days
     // correct even before the batch migration/cron runs (best-effort).
@@ -182,6 +362,14 @@ function subscription_is_accessible(?array $subscription): bool
     if (!$subscription) {
         return false;
     }
+    // Staff and exempt accounts always have access — check before any
+    // deadline evaluation so NULL expires_at never blocks them.
+    if (($subscription['is_exempt'] ?? false) || ($subscription['status'] ?? '') === 'free_account' || ($subscription['status'] ?? '') === 'negotiated_plan') {
+        if (($subscription['status'] ?? '') === 'negotiated_plan') {
+            return (int)($subscription['negotiated_approved'] ?? 0) === 1;
+        }
+        return true;
+    }
     // Administrator-imposed suspension always denies access, regardless of
     // any remaining paid period.
     if (($subscription['status'] ?? '') === 'suspended') {
@@ -208,9 +396,11 @@ function subscription_is_accessible(?array $subscription): bool
 // This exception grants the dashboard only, never paid feature/API access.
 function subscription_dashboard_day_accessible(?array $subscription): bool
 {
-    if (!$subscription || ($subscription['plan_type'] ?? '') !== 'paid' || empty($subscription['dashboard_free_until_utc'])) return false;
-    $deadline = strtotime($subscription['dashboard_free_until_utc'] . ' UTC');
-    return $deadline !== false && $deadline > time();
+    if (!$subscription || ($subscription['is_exempt'] ?? false)) return true;
+    if (($subscription['plan_type'] ?? '') !== 'paid' || empty($subscription['dashboard_free_until_utc'])) return false;
+    $deadline = $subscription['dashboard_free_until_utc'] . ' UTC';
+    $ts = strtotime($deadline);
+    return $ts !== false && $ts > time();
 }
 
 function subscription_status_label(string $status): string

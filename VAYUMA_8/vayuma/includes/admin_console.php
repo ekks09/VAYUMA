@@ -158,15 +158,10 @@ function vayuma_ac_seed_starter(mysqli $conn): array
     $have = 0;
     $res = $conn->query('SELECT COUNT(*) AS n FROM community_posts');
     if ($res) { $row = $res->fetch_assoc(); $have = (int)($row['n'] ?? 0); $res->free(); }
-    /* One canonical post per distinct sourced knowledge fact. */
-    require_once __DIR__ . '/../lib/community_knowledge_seed.php';
-    $kn = vayuma_ck_seed($conn);
-    $have = max($have, (int)($kn['have'] ?? 0));
+    // No starter post seed is applied here — the community feed starts empty
+    // for a new batch import after the wipe.
     $errors = $converge['errors'] ?? [];
-    foreach ((array)($kn['errors'] ?? []) as $knErr) {
-        $errors[] = $knErr;
-    }
-    return ['seeded' => (int)($kn['seeded'] ?? $have), 'have' => $have, 'errors' => $errors];
+    return ['seeded' => 0, 'have' => $have, 'errors' => $errors];
 }
 function vayuma_ac_pending_posts(mysqli $conn, int $limit = 8): array
 {

@@ -72,7 +72,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (($_POST['action'] ?? '') === 'create_plan') {
         $roleKey = (string)($_POST['role_key'] ?? '');
         $stakeholderName = trim((string)($_POST['stakeholder_name'] ?? ''));
-        $planType = (string)($_POST['plan_type'] ?? '');
         $billingInterval = (string)($_POST['billing_interval'] ?? 'monthly');
         $priceInput = trim((string)($_POST['monthly_price'] ?? ''));
         $paystackPlanCode = trim((string)($_POST['paystack_plan_code'] ?? ''));
@@ -81,24 +80,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Select a stakeholder type supported by VAYUMA.';
         } elseif ($stakeholderName === '' || strlen($stakeholderName) > 120) {
             $error = 'Enter a stakeholder name of no more than 120 characters.';
-        } elseif (!in_array($planType, ['paid', 'free', 'negotiated'], true)) {
-            $error = 'Select a supported plan type.';
         } elseif (!in_array($billingInterval, ['monthly', 'quarterly', 'biannually', 'annually'], true)) {
             $error = 'Select a supported billing interval.';
-        } elseif ($planType === 'paid' && !preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $priceInput)) {
+        } elseif ($priceInput !== '' && !preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $priceInput)) {
             $error = 'Enter a valid plan price with no more than two decimal places.';
         } elseif (strlen($paystackPlanCode) > 100) {
             $error = 'The Paystack plan code must be 100 characters or fewer.';
         } else {
             try {
-                $price = $planType === 'paid' ? $priceInput : null;
-                $code = $planType === 'paid' && $paystackPlanCode !== '' ? $paystackPlanCode : null;
+                $price = $priceInput !== '' ? (float)$priceInput : null;
+                // Plan type is derived from monthly_price: > 0 = paid, otherwise free.
+                // Negotiated plans are set via subscription status, not plan_type.
+                $code = $price !== null && $paystackPlanCode !== '' ? $paystackPlanCode : null;
                 $stmt = $conn->prepare(
                     'INSERT INTO subscription_plans
-                     (role_key, stakeholder_name, monthly_price, plan_type, billing_interval, paystack_plan_code, is_active)
-                     VALUES (?, ?, ?, ?, ?, ?, ?)'
+                     (role_key, stakeholder_name, monthly_price, billing_interval, paystack_plan_code, is_active)
+                     VALUES (?, ?, ?, ?, ?, ?)'
                 );
-                $stmt->bind_param('ssssssi', $roleKey, $stakeholderName, $price, $planType, $billingInterval, $code, $active);
+                $stmt->bind_param('ssdssi', $roleKey, $stakeholderName, $price, $billingInterval, $code, $active);
                 $stmt->execute();
                 $stmt->close();
                 $_SESSION['subscription_plan_message'] = 'Stakeholder subscription plan added.';
@@ -122,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $conn->prepare(
                     'SELECT s.status, s.user_id, p.monthly_price, p.currency, p.billing_interval FROM user_subscriptions s
                      INNER JOIN subscription_plans p ON p.id=s.plan_id
-                     WHERE s.id=? AND p.plan_type=\'negotiated\' LIMIT 1 FOR UPDATE'
+                     WHERE s.id=? AND s.status=\'negotiated_plan\' LIMIT 1 FOR UPDATE'
                 );
                 $stmt->bind_param('i', $subscriptionId);
                 $stmt->execute();
@@ -209,7 +208,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } else {
         $planId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $planType = (string)($_POST['plan_type'] ?? '');
         $activeInput = (string)($_POST['is_active'] ?? '');
         $priceInput = trim((string)($_POST['monthly_price'] ?? ''));
         $stakeholderName = trim((string)($_POST['stakeholder_name'] ?? ''));
@@ -220,20 +218,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Select a valid subscription plan.';
         } elseif ($stakeholderName === '' || strlen($stakeholderName) > 120) {
             $error = 'Enter a stakeholder name of no more than 120 characters.';
-        } elseif (!in_array($planType, ['paid', 'free', 'negotiated'], true)) {
-            $error = 'Select a supported plan type.';
         } elseif (!in_array($billingInterval, ['monthly', 'quarterly', 'biannually', 'annually'], true)) {
             $error = 'Select a supported billing interval.';
         } elseif (!in_array($activeInput, ['0', '1'], true)) {
             $error = 'Select a valid plan status.';
-        } elseif ($planType === 'paid' && !preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $priceInput)) {
+        } elseif ($priceInput !== '' && !preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $priceInput)) {
             $error = 'Enter a valid plan price with no more than two decimal places.';
         } elseif (strlen($paystackPlanCode) > 100) {
             $error = 'The Paystack plan code must be 100 characters or fewer.';
         } else {
             try {
                 $conn->begin_transaction();
-                $exists = $conn->prepare('SELECT id, plan_type FROM subscription_plans WHERE id = ? LIMIT 1 FOR UPDATE');
+                $exists = $conn->prepare('SELECT id, CASE WHEN monthly_price > 0 THEN \'paid\' ELSE \'free\' END AS plan_type FROM subscription_plans WHERE id = ? LIMIT 1 FOR UPDATE');
                 if (!$exists) {
                     throw new mysqli_sql_exception('Unable to prepare plan lookup.');
                 }
@@ -272,7 +268,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $trialDays = VAYUMA_TRIAL_DAYS;
                     $update = $conn->prepare(
                         'UPDATE subscription_plans
-                         SET stakeholder_name=?, plan_type=?, monthly_price=?, billing_interval=?,
+                         SET stakeholder_name=?, monthly_price=?, billing_interval=?,
                              paystack_plan_code=NULLIF(?, \'\'), trial_days=?, is_active=?
                          WHERE id=?'
                     );
@@ -280,7 +276,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw new mysqli_sql_exception('Unable to prepare plan update.');
                     }
                     $activePlan = (int)$activeInput;
-                    $update->bind_param('sssssiii', $stakeholderName, $planType, $priceInput, $billingInterval, $paystackPlanCode, $trialDays, $activePlan, $planId);
+                    $update->bind_param('sssdssi', $stakeholderName, $priceInput, $billingInterval, $paystackPlanCode, $trialDays, $activePlan, $planId);
                     if ((string)($oldPrice ?? '') !== $priceInput) {
                         vayuma_price_history_record($conn, (int)$planId, $oldPrice, $priceInput, $oldCurrency, $billingInterval, $userId, 'Price changed by administrator.');
                     }
@@ -289,7 +285,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $update = $conn->prepare(
                         'UPDATE subscription_plans
-                         SET stakeholder_name=?, plan_type=?, monthly_price=NULL, billing_interval=?,
+                         SET stakeholder_name=?, monthly_price=NULL, billing_interval=?,
                              paystack_plan_code=NULL, trial_days=0, is_active=?
                          WHERE id=?'
                     );
@@ -325,8 +321,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $successMessage = (string)($_SESSION['subscription_plan_message'] ?? '');
 unset($_SESSION['subscription_plan_message']);
 $plansResult = $conn->query(
-    'SELECT id, role_key, stakeholder_name, monthly_price, plan_type, is_active,
-            billing_interval, paystack_plan_code, trial_days, currency
+    'SELECT id, role_key, stakeholder_name, monthly_price, is_active,
+            billing_interval, paystack_plan_code, trial_days, currency,
+            CASE WHEN monthly_price > 0 THEN \'paid\' ELSE \'free\' END AS plan_type
      FROM subscription_plans ORDER BY stakeholder_name'
 );
 $plans = $plansResult ? $plansResult->fetch_all(MYSQLI_ASSOC) : [];
@@ -507,7 +504,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
              FROM user_subscriptions s
              INNER JOIN users u ON u.id=s.user_id
              INNER JOIN subscription_plans p ON p.id=s.plan_id
-             WHERE p.plan_type='negotiated'
+             WHERE s.status='negotiated_plan'
              ORDER BY s.updated_at DESC"
         );
         if ($negotiated === false):

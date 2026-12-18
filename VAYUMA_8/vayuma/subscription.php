@@ -78,7 +78,7 @@ $onboardingNoticeKey = (string)($_SESSION['onboarding_notice_key'] ?? '');
 unset($_SESSION['onboarding_notice'], $_SESSION['onboarding_notice_key']);
 $onboardingNotice = $onboardingNoticeKey !== '' ? t($onboardingNoticeKey) : '';
 try { vayuma_trial_reminders_sync($conn, (int)$_SESSION['user_id']); } catch (Throwable $reminderSyncError) { /* reminders never block the page */ }
-$paid = $subscription && $subscription['plan_type'] === 'paid';
+$paid = $subscription && (float)($subscription['monthly_price'] ?? 0) > 0;
 $paymentProcessingEnabled = vayuma_payment_processing_enabled();
 $paystackRenewalDue = $paid && in_array((string)($subscription['status'] ?? 'payment_due'), ['payment_due', 'expired'], true);
 $priceCandidate = $subscription['monthly_price'] ?? null;

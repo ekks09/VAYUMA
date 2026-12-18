@@ -3,7 +3,7 @@ require_once __DIR__ . '/includes/payment_gate.php';
 vayuma_require_payment_processing();
 session_start();
 require_once __DIR__ . '/config/db.php';
-require_once __DIR__ . '/lib/paystack.php';
+require_once __DIR__ . '/lib/paystack_client.php';
 require_once __DIR__ . '/lib/paystack_subscription_payments.php';
 require_once __DIR__ . '/includes/role_routes.php';
 require_once __DIR__ . '/includes/payment_navigation.php';
@@ -34,7 +34,7 @@ if ($reference === '') {
         $error = 'This payment does not belong to your account.';
     } elseif ($payment['status'] !== 'paid') {
         try {
-            $verified = paystack_verify($reference);
+            $verified = paystack_client_verify($reference);
             if (($verified['status'] ?? '') === 'success') {
                 paystack_apply_verified_subscription_payment($conn, $reference, $verified, null, 'callback');
             } else {

@@ -152,8 +152,9 @@ if (!function_exists('vayuma_subscription_state')) {
                         : $make('expired', (string)$sub['grace_period_ends_at'], null, 'date_grace');
                 }
                 // Never claimed a free month on a paid plan: offer it, do not bill.
+                // Without a `plan_type` column, a plan is "paid" when monthly_price > 0.
                 if (array_key_exists('has_used_trial', $sub) && empty($sub['has_used_trial'])
-                    && ($sub['plan_type'] ?? 'paid') === 'paid' && (int)($sub['trial_days'] ?? 0) > 0) {
+                    && (float)($sub['monthly_price'] ?? 0) > 0 && (int)($sub['trial_days'] ?? 0) > 0) {
                     return $make('trial_available');
                 }
                 return $make('payment_due');

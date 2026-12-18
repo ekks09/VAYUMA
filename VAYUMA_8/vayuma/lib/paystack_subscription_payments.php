@@ -28,7 +28,7 @@ function paystack_apply_verified_subscription_payment(
                     sp.billing_interval AS payment_interval,
                     s.id AS subscription_id, s.user_id, s.status AS subscription_status,
                     s.payment_provider, s.expires_at, s.billing_interval,
-                    p.monthly_price, p.currency, p.plan_type
+                    p.monthly_price, p.currency
              FROM user_subscriptions s
              INNER JOIN subscription_plans p ON p.id=s.plan_id
              LEFT JOIN subscription_payments sp
@@ -51,7 +51,7 @@ function paystack_apply_verified_subscription_payment(
         if (!$membership) {
             throw new RuntimeException('No local subscription matches this Paystack transaction.');
         }
-        if ($membership['plan_type'] !== 'paid') {
+        if ((float)($membership['monthly_price'] ?? 0) <= 0) {
             throw new RuntimeException('Paystack cannot activate a free or negotiated subscription.');
         }
 

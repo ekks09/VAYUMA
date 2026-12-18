@@ -1,14 +1,25 @@
-# Local review notes generated during the dashboard and recovery work.
-/VAYUMA_8/staging/AUDITED_UX_FOLLOWUP.md
-/VAYUMA_8/staging/BREVO_PASSWORD_RECOVERY.md
-/VAYUMA_8/staging/DASHBOARD_AUDIT.md
-/VAYUMA_8/staging/DASHBOARD_EXCEPTION_VISUAL_REVIEW.md
-/VAYUMA_8/staging/STAFF_AND_DASHBOARD_FOLLOWUP.md
-/VAYUMA_8/staging/STAKEHOLDER_PRESENTATION_READINESS.md
+# VAYUMA project gitignore
 
-# Local screenshots and tool caches.
-/.cache/
+# Seed pipeline artifacts (generated at runtime, never committed)
+artifacts/
+storage/
+*.log
+*.env
+.env.local
+config/paystack.local.php
+config/mpesa.local.php
 
-# Test-harness npm dependencies (php-wasm shim) — never committed
-node_modules/
-VAYUMA_8/node_modules/
+# OS
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

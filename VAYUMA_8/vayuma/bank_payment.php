@@ -1,4 +1,11 @@
 <?php
+/**
+ * VAYUMA — Bank transfer route retired.
+ *
+ * All marketplace payments route through Paystack hosted checkout (bank
+ * transfer is available as a Paystack channel). Direct bank transfer and
+ * manual "mark as paid" flows are removed.
+ */
 session_start();
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
@@ -12,6 +19,6 @@ if ($orderId === false || $orderId === null) {
     exit;
 }
 
-$_SESSION['mpesa_error'] = 'Bank transfer is no longer available for new orders. Pay with M-Pesa PayBill instead.';
+// Redirect to Paystack checkout instead of bank transfer.
 header('Location: payment.php?order_id=' . $orderId);
 exit;

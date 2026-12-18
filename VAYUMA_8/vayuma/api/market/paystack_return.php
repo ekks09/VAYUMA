@@ -5,6 +5,7 @@ vayuma_require_payment_processing();
 session_start();
 header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../lib/paystack_client.php';
 require_once __DIR__ . '/../../lib/paystack_marketplace.php';
 
 if (empty($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
@@ -29,7 +30,7 @@ try {
         http_response_code(404);
         $_SESSION['market_payment_notice'] = 'This payment reference does not belong to your account.';
     } elseif ((string)$payment['status'] !== 'paid' && (string)$payment['status'] !== 'refunded') {
-        $verified = paystack_verify($reference);
+        $verified = paystack_client_verify($reference);
         if (($verified['status'] ?? '') === 'success') {
             vayuma_mp_paystack_settle($conn, $reference, $verified);
             $paymentConfirmed = true;

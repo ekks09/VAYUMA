@@ -84,17 +84,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     } elseif ($do === 'seed') {
         set_time_limit(300);
-        // 2026-12-15 fresh start: content ships as TiDB SQL. Convergence
-        // self-heals the schema and idempotently seeds starter posts;
-        // the knowledge seeder adds one canonical row per distinct fact.
+        // Fresh start: content ships as TiDB SQL. Convergence
+        // self-heals the schema; no starter post seed is applied here
+        // so the community feed starts empty for a new batch import.
         $conv = vayuma_setup_community_converge($conn);
-        require_once __DIR__ . '/lib/community_knowledge_seed.php';
-        $kn = vayuma_ck_seed($conn);
         $have = 0;
         if ($q = $conn->query('SELECT COUNT(*) AS n FROM community_posts')) { $row = $q->fetch_assoc(); $have = (int)($row['n'] ?? 0); $q->free(); }
         $seedResult = ['have' => $have, 'errors' => $conv['errors'] ?? []];
-        $actions[] = ['file' => 'community starter seed (SQL) → distinct sourced field guides', 'ok' => 0 === count($kn['errors']),
-            'error' => $have . ' posts in the database' . (($kn['errors'] ?? []) ? ' — ' . implode('; ', array_slice($kn['errors'], 0, 2)) : '')];
+        $actions[] = ['file' => 'community schema convergence (no post seed)', 'ok' => 0 === count($conv['errors']),
+            'error' => $have . ' posts in the database' . (($conv['errors'] ?? []) ? ' — ' . implode('; ', array_slice($conv['errors'], 0, 2)) : '')];
     }
 }
 $status = vayuma_setup_status($conn);

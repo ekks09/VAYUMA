@@ -1,8 +1,9 @@
 <?php
 /**
- * VAYUMA — Order Payment Status Polling Endpoint
- * AJAX endpoint for checking order payment status after M-Pesa STK Push initiation.
- * Returns JSON with the current payment status.
+ * VAYUMA — Order Payment Status Polling Endpoint (Paystack-only).
+ *
+ * AJAX endpoint for checking order payment status after Paystack checkout
+ * initialization. Returns JSON with the current payment status.
  */
 session_start();
 require_once __DIR__ . '/../config/db.php';
@@ -28,11 +29,11 @@ if ($orderId < 1) {
     exit;
 }
 
-// Verify the payment belongs to this user
+// Verify the payment belongs to this user via Paystack record
 $stmt = $conn->prepare(
-    'SELECT p.id, p.status, p.amount, p.payment_method
-     FROM payments p
-     WHERE p.order_id=? AND p.payer_id=?
+    'SELECT p.id, p.status, p.gross_amount, p.reference, p.transaction_id, p.channel
+     FROM mp_paystack_payments p
+     WHERE p.order_id = ? AND p.buyer_id = ?
      ORDER BY p.id DESC
      LIMIT 1'
 );
@@ -50,12 +51,22 @@ if (!$payment) {
 $status = (string)$payment['status'];
 $paymentId = (int)$payment['id'];
 
-// Optional: poll Safaricom for final status if still pending
-$queriedAt = $_SESSION['mpesa_order_query_at'][$paymentId] ?? 0;
-if (vayuma_payment_processing_enabled() && $status === 'pending' && (time() - (int)$queriedAt) >= 8) {
-    $_SESSION['mpesa_order_query_at'][$paymentId] = time();
-    require_once __DIR__ . '/../mpesa_lib.php';
-    $status = mpesa_refresh_order_payment($conn, $paymentId) ?? $status;
+// If still pending, optionally verify with Paystack server-side
+$queriedAt = $_SESSION['paystack_order_query_at'][$paymentId] ?? 0;
+if (vayuma_payment_processing_enabled() && $status === 'pending' && (time() - (int)$queriedAt) >= 15) {
+    $_SESSION['paystack_order_query_at'][$paymentId] = time();
+    try {
+        require_once __DIR__ . '/../lib/paystack_client.php';
+        $verified = paystack_client_verify((string)$payment['reference']);
+        if (($verified['status'] ?? '') === 'success') {
+            require_once __DIR__ . '/../lib/paystack_marketplace.php';
+            vayuma_mp_paystack_settle($conn, (string)$payment['reference'], $verified);
+            $status = 'paid';
+        }
+    } catch (Throwable $e) {
+        // Verification may be in progress; keep current status.
+        error_log('VAYUMA Paystack status poll verification skipped: ' . $e->getMessage());
+    }
 }
 
 echo json_encode([
@@ -63,5 +74,8 @@ echo json_encode([
     'status' => $status,
     'paid' => $status === 'paid',
     'order_id' => $orderId,
-    'amount' => (float)($payment['amount'] ?? 0),
+    'amount' => (float)($payment['gross_amount'] ?? 0),
+    'reference' => (string)($payment['reference'] ?? ''),
+    'transaction_id' => (int)($payment['transaction_id'] ?? 0),
+    'channel' => (string)($payment['channel'] ?? ''),
 ]);

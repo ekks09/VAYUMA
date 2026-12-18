@@ -19,7 +19,8 @@ function h($v) {
 }
 
 $plans = $conn->query(
-    'SELECT role_key, stakeholder_name, monthly_price, plan_type, is_active, paystack_plan_code, billing_interval
+    'SELECT role_key, stakeholder_name, monthly_price, is_active, paystack_plan_code, billing_interval,
+            CASE WHEN monthly_price > 0 THEN \'paid\' ELSE \'free\' END AS plan_type
      FROM subscription_plans
      WHERE is_active = 1
      ORDER BY stakeholder_name'

@@ -12,7 +12,7 @@ header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/lib/subscription_lib.php';
-require_once __DIR__ . '/lib/paystack.php';
+require_once __DIR__ . '/lib/paystack_client.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
     header('Location: login.php');
@@ -27,6 +27,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !vayuma_csrf_valid()) {
 $userId = (int)$_SESSION['user_id'];
 $role = (string)($_SESSION['role'] ?? '');
 $email = trim((string)($_POST['email'] ?? ''));
+
+// Staff and exempt accounts (is_staff=1 or free_account/negotiated_plan) are
+// not charged for subscriptions through Paystack.
+if (vayuma_subscription_exempt($conn, $userId)) {
+    $_SESSION['subscription_error'] = 'Your account already has full platform access and does not require a paid subscription.';
+    header('Location: subscription.php');
+    exit;
+}
 $paymentId = 0;
 $transactionOpen = false;
 try {
@@ -34,7 +42,10 @@ try {
         throw new InvalidArgumentException('Enter a valid email address for the Paystack receipt.');
     }
     $membership = ensure_user_subscription($conn, $userId, $role);
-    if (!$membership || ($membership['plan_type'] ?? '') !== 'paid') {
+    // Without a `plan_type` column on subscription_plans in vayuma_db, a plan
+    // is "paid" when monthly_price > 0. Free ($0) and negotiated plans are
+    // not chargeable through Paystack checkout.
+    if (!$membership || (float)($membership['monthly_price'] ?? 0) <= 0) {
         throw new RuntimeException('Paystack checkout is available only for paid stakeholder plans.');
     }
     $price = (float)($membership['monthly_price'] ?? 0);
@@ -104,7 +115,7 @@ try {
     $config = paystack_config();
     $callback = (string)($config['subscription_callback_url'] ?? '');
     if ($callback === '') throw new RuntimeException('The subscription callback URL is not configured.');
-    $result = paystack_initialize([
+    $result = paystack_client_initialize([
         'email' => $email,
         'amount' => $price,
         'currency' => strtoupper((string)($membership['currency'] ?? $config['currency'] ?? 'KES')),
@@ -116,6 +127,7 @@ try {
             'payment_id' => $paymentId,
             'user_id' => $userId,
             'billing_interval' => $interval,
+            'domain' => 'subscription',
         ],
     ]);
     $reference = trim((string)($result['reference'] ?? ''));

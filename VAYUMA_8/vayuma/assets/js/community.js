@@ -551,7 +551,7 @@ async function renderFeed(append = false) {
   if (!append) {
     mount.textContent = '';
     const stack = el('div', 'cm-skeleton-stack');
-    for (let i = 0; i < 4; i++) stack.appendChild(skeleton());
+    for (let i = 0; i < 6; i++) stack.appendChild(skeleton());
     mount.appendChild(stack);
     state.ended = false;
     resetEndNote();
@@ -559,7 +559,7 @@ async function renderFeed(append = false) {
   const params = {
     tab: state.tab, sort: state.sort, range: state.range,
     cursor: append ? state.cursor || '' : '',
-    limit: 15,
+    limit: append ? 25 : 30,
     circle: state.circle || '',
     type: state.filterType || '', q: state.query || '',
     nonce: screenNonce,
@@ -619,6 +619,7 @@ async function renderFeed(append = false) {
     return;
   }
   let painted = 0;
+  const fragment = document.createDocumentFragment();
   for (const post of posts) {
     if (!post || post.id == null) continue;
     const key = String(post.id);
@@ -626,10 +627,11 @@ async function renderFeed(append = false) {
     const node = safeCard(post);
     if (!node) continue;
     state.rendered.add(key);
-    mount.appendChild(node);
+    fragment.appendChild(node);
     painted++;
     observeCard(post.id, node);
   }
+  mount.appendChild(fragment);
   const topId = posts.reduce((max, post) => Math.max(max, Number(post && post.id) || 0), 0);
   if (!append && topId) state.headId = topId;
   state.cursor = (j.data && j.data.next_cursor) || null;
@@ -712,7 +714,7 @@ if (window.IntersectionObserver) {
     if (entries.some((e) => e.isIntersecting) && !state.ended && !state.loading && state.cursor) {
       renderFeed(true);
     }
-  }, { rootMargin: '600px' }).observe(sentinel);
+  }, { rootMargin: '2000px' }).observe(sentinel);
 }
 
 /* --------------------------------------------- floating New posts §5.3b */
@@ -791,9 +793,14 @@ async function refreshFeedManually() {
   document.addEventListener('touchmove', (event) => {
     if (!tracking || event.touches.length !== 1) return;
     distance = Math.max(0, event.touches[0].clientY - startY);
-    if (distance > 12) hint.classList.add('is-pulling');
+    if (distance > 12) {
+      hint.classList.add('is-pulling');
+      // Prevent the browser's native pull-to-refresh so the PWA uses our
+      // custom refresh instead of reloading the whole page.
+      event.preventDefault();
+    }
     hintText.textContent = distance >= 72 ? t('pull_release') : t('pull_refresh');
-  }, { passive: true });
+  }, { passive: false });
   document.addEventListener('touchend', () => {
     const shouldRefresh = tracking && distance >= 72 && (window.scrollY || 0) <= 2;
     reset();
