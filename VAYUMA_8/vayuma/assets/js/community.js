@@ -396,6 +396,8 @@ function buildVote(post, rerender) {
   const doVote = (v) => {
     if (!boot.profile || !boot.profile.handle) { openHandleSheet(); return; }
     const next = post.my_vote === v ? 0 : v;
+    const direction = next === 1 ? 'up' : next === -1 ? 'down' : 'clear';
+    const mutationId = 'cm-' + post.post_key + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
     post.score += next - post.my_vote;
     post.my_vote = next;
     up.classList.toggle('is-up', next === 1);
@@ -405,17 +407,20 @@ function buildVote(post, rerender) {
     score.textContent = post.score === 0 ? 'Vote' : fmtCount(post.score);
     (v === 1 ? up : down).classList.add('pulse');
     setTimeout(() => (v === 1 ? up : down).classList.remove('pulse'), 140);
-    api('vote.php', { target_type: 'post', target_id: post.id, vote: next }, 'POST')
+    api('vote.php', { post_key: post.post_key, direction, client_mutation_id: mutationId }, 'POST')
       .then((j) => {
         if (!j.ok) {
           post.score -= next - post.my_vote;
           post.my_vote = v === 1 ? 0 : 1;
           toast("Couldn't save your vote");
           rerender();
-        } else { score.textContent = j.data.score === 0 ? 'Vote' : fmtCount(j.data.score); }
+        } else {
+          score.textContent = j.data.score === 0 ? 'Vote' : fmtCount(j.data.score);
+          post.my_vote = j.data.user_vote;
+        }
       })
       .catch(() => {
-        outboxPush({ endpoint: 'vote.php', body: { target_type: 'post', target_id: post.id, vote: next }, ts: Date.now() });
+        outboxPush({ endpoint: 'vote.php', body: { post_key: post.post_key, direction, client_mutation_id: mutationId }, ts: Date.now() });
       });
   };
   up.onclick = (e) => { e.stopPropagation(); doVote(1); };
@@ -480,10 +485,26 @@ function skeleton() {
 // cards used to be skipped after marking their ids rendered, which could make
 // the visible count smaller than the API page and permanently lose those rows.
 function safeCard(post) {
-  if (!post || post.id == null) return null;
+  if (!post || (post.id == null && post.post_key == null)) return null;
+  // Map new decoupled-feed post_key → legacy id shape so the rest of the
+  // module (buildCard, openDetail, vote, comments) works unchanged.
+  if (post.id == null && post.post_key) post.id = post.post_key;
+  if (post.circle_slug && (!post.circle || !post.circle.name)) {
+    post.circle = { name: post.circle_slug, slug: post.circle_slug, accent: '#10B981' };
+  }
+  if (post.desk_label && (!post.source || !post.source.name)) {
+    post.source = { name: post.desk_label, title: '', url: '', license: 'CC-BY-4.0', year: 2026 };
+  }
+  if (post.image_path && (!post.image || !post.image.url)) {
+    post.image = { url: post.image_path, w: post.image_w || 800, h: post.image_h || 600, color: post.image_color, kind: post.image_kind, credit: post.image_credit };
+  }
+  if (post.body_paragraphs && Array.isArray(post.body_paragraphs) && post.body_paragraphs.length && !post.body) {
+    post.body = post.body_paragraphs.join(' ');
+  }
   post.author = post.author || {};
-  post.author.handle = post.author.handle || 'farmer';
+  post.author.handle = post.author.handle || 'vayuma_desk';
   post.author.display_name = post.author.display_name || post.author.handle;
+  post.author.is_official = true;
   post.circle = post.circle || {};
   post.circle.slug = post.circle.slug || '';
   post.circle.name = post.circle.name || t('community');
@@ -1420,56 +1441,68 @@ $('#cmComposerClose').onclick = () => dismissOverlay($('#cmComposer'));
 
 /* ------------------------------------------------------------ post detail §4.11 */
 function openDetail(id, toComments) {
+  const post = state.currentPost;
+  // Feed posts from the zero-link artifact already carry full detail data
+  // (post_key, body_paragraphs, image_path, desk_label) — no post.php call needed.
+  if (post && post.post_key && post.body) {
+    renderDetail(post, toComments);
+    return;
+  }
   api('post.php', { id }, 'GET').then((j) => {
     if (!j.ok) { toast('Post not found'); return; }
     const post = j.data.post;
     state.currentPost = post;
-    $('#cmDetailTitle').textContent = post.circle.name;
-    const body = $('#cmDetailBody');
-    body.textContent = '';
-    const meta = el('div', 'cm-meta');
-    meta.appendChild(el('span', 'cm-handle-link', '@' + post.author.handle));
-    if (post.author.is_official) { const b = el('span', 'cm-badge-vc'); b.innerHTML = ic('badge-check', 16); meta.appendChild(b); }
-    meta.appendChild(el('span', 'cm-time', post.display_time));
-    body.appendChild(meta);
-    body.appendChild(el('h1', 'cm-detail-title', post.title));
-    body.appendChild(el('div', 'cm-detail-body', post.body));
-    if (post.image && post.image.url) {
-      const frame = el('div', 'cm-imgframe');
-      const img = el('img');
-      img.src = post.image.url; img.alt = post.title;
-      img.width = post.image.w || 640; img.height = post.image.h || 400;
-      setCommunityImageFallback(img, post.image.url, () => frame.replaceWith(imgLoadError()));
-      img.onclick = () => openLightbox(post);
-      frame.appendChild(img);
-      body.appendChild(frame);
-    }
-    if (post.source && post.source.name) {
-      body.appendChild(el('div', 'cm-source-row', `Adapted from ${post.source.name}${post.source.year ? ', ' + post.source.year : ''}. Licence: ${post.source.license || '—'}.`));
-    }
-    if (post.risk_tier === 'B') {
-      body.appendChild(el('div', 'cm-risk-box', 'Check the product label and use only PCPB-registered products. When unsure, ask your county extension officer.'));
-    }
-    const actions = el('div', 'cm-actions');
-    actions.appendChild(buildVote(post, () => openDetail(id)));
-    const cmt = el('button', 'cm-cmt-pill');
-    cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
-    actions.appendChild(cmt);
-    body.appendChild(actions);
-    body.appendChild(el('div', 'cm-comments-head', `Comments (${post.comment_count})`));
-    const tree = el('div', 'cm-commenttree');
-    tree.id = 'cmCommentTree';
-    body.appendChild(tree);
-    loadComments(post.id, tree);
-    const askAi = el('button', 'cm-outline', 'Ask Vayuma AI about this post');
-    askAi.style.margin = '14px 0';
-    askAi.onclick = () => { location.href = 'ai_advisor.php?ctx=' + encodeURIComponent(post.title); };
-    body.appendChild(askAi);
-    body.appendChild(el('div', null, ' ')).style.height = '80px';
-    openOverlay('#cmDetail');
-    if (toComments) setTimeout(() => tree.scrollIntoView({ behavior: 'smooth' }), 120);
-    if (toComments === undefined) history.replaceState({ overlay: '#cmDetail' }, '');
+    renderDetail(post, toComments);
   });
+}
+
+function renderDetail(post, toComments) {
+  state.currentPost = post;
+  $('#cmDetailTitle').textContent = post.circle.name;
+  const body = $('#cmDetailBody');
+  body.textContent = '';
+  const meta = el('div', 'cm-meta');
+  meta.appendChild(el('span', 'cm-handle-link', '@' + post.author.handle));
+  if (post.author.is_official) { const b = el('span', 'cm-badge-vc'); b.innerHTML = ic('badge-check', 16); meta.appendChild(b); }
+  meta.appendChild(el('span', 'cm-time', post.display_time));
+  body.appendChild(meta);
+  body.appendChild(el('h1', 'cm-detail-title', post.title));
+  body.appendChild(el('div', 'cm-detail-body', post.body));
+  if (post.image && post.image.url) {
+    const frame = el('div', 'cm-imgframe');
+    const img = el('img');
+    img.src = post.image.url; img.alt = post.title;
+    img.width = post.image.w || 640; img.height = post.image.h || 400;
+    setCommunityImageFallback(img, post.image.url, () => frame.replaceWith(imgLoadError()));
+    img.onclick = () => openLightbox(post);
+    frame.appendChild(img);
+    body.appendChild(frame);
+  }
+  if (post.source && post.source.name && post.source.url === '') {
+    body.appendChild(el('div', 'cm-source-row', `Adapted from ${post.source.name}${post.source.year ? ', ' + post.source.year : ''}. Licence: ${post.source.license || '—'}.`));
+  }
+  if (post.risk_tier === 'B') {
+    body.appendChild(el('div', 'cm-risk-box', 'Check the product label and use only PCPB-registered products. When unsure, ask your county extension officer.'));
+  }
+  const actions = el('div', 'cm-actions');
+  actions.appendChild(buildVote(post, () => openDetail(post.id)));
+  const cmt = el('button', 'cm-cmt-pill');
+  cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
+  actions.appendChild(cmt);
+  body.appendChild(actions);
+  body.appendChild(el('div', 'cm-comments-head', `Comments (${post.comment_count})`));
+  const tree = el('div', 'cm-commenttree');
+  tree.id = 'cmCommentTree';
+  body.appendChild(tree);
+  loadComments(post.id, tree);
+  const askAi = el('button', 'cm-outline', 'Ask Vayuma AI about this post');
+  askAi.style.margin = '14px 0';
+  askAi.onclick = () => { location.href = 'ai_advisor.php?ctx=' + encodeURIComponent(post.title); };
+  body.appendChild(askAi);
+  body.appendChild(el('div', null, ' ')).style.height = '80px';
+  openOverlay('#cmDetail');
+  if (toComments) setTimeout(() => tree.scrollIntoView({ behavior: 'smooth' }), 120);
+  if (toComments === undefined) history.replaceState({ overlay: '#cmDetail' }, '');
 }
 
 /* Every post carries a comments section (2026-12-13): the Comment pill opens
@@ -1498,17 +1531,17 @@ function toggleInlineComments(post, card, pill) {
     if (!text) return;
     if (!boot.profile || !boot.profile.handle) { openHandleSheet(true); return; }
     send.disabled = true;
-    api('comment_create.php', {
-      post_id: post.id,
+    api('comments.php', {
+      post_key: post.post_key,
       body: text,
-      request_id: Math.random().toString(36).slice(2, 20),
+      client_mutation_id: 'cmc-' + post.post_key + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
     }, 'POST').then((j) => {
       send.disabled = false;
       if (j.ok) {
         input.value = '';
         post.comment_count += 1;
         pill.innerHTML = ic('message-square', 18) + `<span>${fmtCount(post.comment_count)}</span>`;
-        loadComments(post.id, tree);
+        loadComments(post.post_key, tree);
       } else {
         toast((j.error && j.error.message) || "Couldn't post comment");
       }
@@ -1525,8 +1558,8 @@ function toggleInlineComments(post, card, pill) {
   loadComments(post.id, tree);
 }
 
-function loadComments(postId, tree) {
-  api('comments.php', { post_id: postId, sort: 'best' }, 'GET').then((j) => {
+function loadComments(postKey, tree) {
+  api('comments.php', { post_key: postKey, sort: 'best' }, 'GET').then((j) => {
     tree.textContent = '';
     const items = (j.data && j.data.comments) || [];
     const render = (c) => {
@@ -1543,12 +1576,6 @@ function loadComments(postId, tree) {
       node.appendChild(meta);
       node.appendChild(el('div', 'cm-comment-body', c.status === 'deleted' ? '[deleted]' : c.body));
       const acts = el('div', 'cm-comment-actions');
-      const voteMini = el('div', 'cm-vote');
-      const upB = el('button'); upB.innerHTML = ic('arrow-big-up', 16);
-      const sc = el('span', 'cm-score', c.score === 0 ? 'Vote' : fmtCount(c.score));
-      const dnB = el('button'); dnB.innerHTML = ic('arrow-big-down', 16);
-      voteMini.appendChild(upB); voteMini.appendChild(sc); voteMini.appendChild(dnB);
-      acts.appendChild(voteMini);
       const replyB = el('button', 'cm-more', t('reply'));
       replyB.style.cssText = 'min-height:32px;padding:0 8px';
       replyB.onclick = () => {
@@ -1570,20 +1597,20 @@ $('#cmCommentSend').onclick = () => {
   const input = $('#cmCommentInput');
   const bodyText = input.value.trim();
   if (!bodyText || !state.currentPost) return;
-  api('comment_create.php', {
-    post_id: state.currentPost.id,
+  api('comments.php', {
+    post_key: state.currentPost.post_key,
     parent_id: input.dataset.parent ? Number(input.dataset.parent) : null,
     body: bodyText,
-    request_id: Math.random().toString(36).slice(2, 20),
+    client_mutation_id: 'cmc-' + state.currentPost.post_key + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
   }, 'POST').then((j) => {
     if (j.ok) {
       input.value = '';
       delete input.dataset.parent;
-      loadComments(state.currentPost.id, $('#cmCommentTree'));
+      loadComments(state.currentPost.post_key, $('#cmCommentTree'));
     } else {
       toast((j.error && j.error.message) || 'Comment failed');
     }
-  }).catch(() => outboxPush({ endpoint: 'comment_create.php', body: { post_id: state.currentPost.id, body: bodyText }, ts: Date.now() }));
+  }).catch(() => outboxPush({ endpoint: 'comments.php', body: { post_key: state.currentPost.post_key, body: bodyText }, ts: Date.now() }));
 };
 
 /* --------------------------------------------------------------- lightbox §4.10 */
