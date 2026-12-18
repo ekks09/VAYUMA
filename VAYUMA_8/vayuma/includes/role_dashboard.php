@@ -445,7 +445,7 @@ function vayuma_rd_assets(): string
 function vayuma_rd_icon(string $name, int $size = 20): string
 {
     $name = preg_replace('/[^a-z0-9-]/', '', strtolower($name)) ?: 'dashboard';
-    return '<svg class="va-icon" width="' . $size . '" height="' . $size . '" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-' . $name . '"/></svg>';
+    return '<svg class="va-icon" width="' . $size . '" height="' . $size . '" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . $name . '"/></svg>';
 }
 
 function vayuma_rd_arrow(): string

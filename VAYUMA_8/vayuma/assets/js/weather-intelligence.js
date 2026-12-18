@@ -106,40 +106,7 @@
       });
     });
 
-    // 5. First-hand rain observations are stored separately from model cache.
-    var groundReport = document.querySelector('[data-wx-ground-report]');
-    if (groundReport && farmId > 0) {
-      var groundStatus = groundReport.querySelector('[data-wx-ground-status]');
-      groundReport.querySelectorAll('[data-wx-rain-observed]').forEach(function (button) {
-        button.addEventListener('click', function () {
-          if (!navigator.onLine) {
-            if (groundStatus) groundStatus.textContent = 'You are offline. Reconnect to submit a ground observation.';
-            return;
-          }
-          var buttons = groundReport.querySelectorAll('[data-wx-rain-observed]');
-          buttons.forEach(function (item) { item.disabled = true; });
-          if (groundStatus) groundStatus.textContent = 'Saving your observation…';
-          fetch('api/weather/ground-report.php', {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrfToken },
-            body: JSON.stringify({ farm_id: farmId, rain_observed: button.getAttribute('data-wx-rain-observed') === '1', csrf_token: csrfToken })
-          }).then(function (response) { return response.json(); }).then(function (json) {
-            if (json && json.ok) {
-              if (groundStatus) groundStatus.textContent = 'Observation saved. It will be shown as ground-verified for up to two hours.';
-              window.setTimeout(function () { window.location.reload(); }, 250);
-              return;
-            }
-            if (groundStatus) groundStatus.textContent = (json && json.error) || 'Could not save this observation. Please retry.';
-            buttons.forEach(function (item) { item.disabled = false; });
-          }).catch(function () {
-            if (groundStatus) groundStatus.textContent = 'Could not save this observation. Check your connection and retry.';
-            buttons.forEach(function (item) { item.disabled = false; });
-          });
-        });
-      });
-    }
-
-    // 6. Interactive 24h Precipitation / Radar Timeline Bar (Play/Pause)
+    // 5. Interactive 24h Precipitation / Radar Timeline Bar (Play/Pause)
     var playBtn = document.getElementById('wxRadarPlay');
     var playLabel = document.getElementById('wxRadarPlayLabel');
     var radarReadout = document.getElementById('wxRadarReadout');

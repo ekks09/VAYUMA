@@ -20,12 +20,12 @@ const exists = (rel) => fs.existsSync(path.join(root, rel));
 // sha256 over the sorted, whitespace-normalized list of ALL custom-property
 // declarations in the file (duplicates included). Computed 2026-12-07 from
 // the shipped base stylesheets; verified identical to base commit c7e7554.
-// Fingerprint update 2026-12-18 (TRIX responsive layout): deliberate additions
-// for responsive breakpoints, container tiers, and shared dock geometry.
+// Fingerprint update 2026-12-14 (user master prompt: dock container height
+// 68px): deliberate, reviewed token change --dock-height 66px -> 68px.
 const TOKEN_FINGERPRINTS = {
   // 2026-12-12 master-spec D04 (deliberate token change): --font-sans and
   // --font-mono now alias the single UI family (Inter stack).
-  'assets/css/vayuma-tokens.css': ['8c906869b2d1abe10bcaac5484d7a5950bb0018cb224fec71a8a3f27a1e98ffe', 141],
+  'assets/css/vayuma-tokens.css': ['fd8ee0bc238c82b4f07432580f5c7c46c3166e488e144205fcb2b18e9843081e', 127],
   'assets/css/farmer-dashboard.css': ['302470caf265ffdd57f7ac07a5d2efcf96a90a63828d8d22f83a24397bc186ae', 52],
   'frontend/css/mobile-app.css': ['2a6182cd2f156d73881f4eadc5d3938c9940b2e89d1a54a19d96c4265fdaf586', 6],
   'assets/css/today-hub.css': ['479e30acd29f2a10e80867498324cd4730100db291062e7fe6e9b5e4293803c4', 20],
@@ -159,9 +159,9 @@ test('Standard 4: manifest valid, icons real PNGs at declared sizes', () => {
 
 test('Standard 4: service worker caches public shell only, never authenticated HTML', () => {
   const sw = read('sw.js');
-  // 2026-12-13 PWA finish (pin override): cache bumped to v54 with the new
+  // 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
 // marketplace precache set — version pins track the current CACHE name.
-assert.match(sw, /const CACHE = 'vayuma-public-v54'/, 'cache rotated to v54');
+assert.match(sw, /const CACHE = 'vayuma-public-v53'/, 'cache rotated to v53');
   const filesBlock = sw.slice(sw.indexOf('PUBLIC_FILES'), sw.indexOf('self.addEventListener(\'install\''));
   assert.doesNotMatch(filesBlock, /\.php/, 'no PHP pages in the precache list');
   assert.ok(filesBlock.includes('assets/css/farmer-dashboard.css'), 'dashboard CSS precached');

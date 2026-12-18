@@ -37,12 +37,7 @@
 .va-install-launcher:hover { background:linear-gradient(135deg,#087d42,#10b981); }
 .va-install-launcher:focus-visible { outline:3px solid #f59e0b; outline-offset:3px; }
 .va-install-launcher[hidden] { display:none; }
-/* The dock spans phones and tablets; park install on its opposite corner at the same clear height as the AI shield. */
-@media (max-width:1024px) {
-  .va-install-launcher { left:max(12px,env(safe-area-inset-left)); right:auto; bottom:var(--dock-float-bottom); }
-  body:has(.m-nav) .va-install-notice { bottom:var(--dock-content-clearance); }
-  body:has(.m-nav) .va-install-done { bottom:var(--dock-content-clearance); }
-}
+@media (max-width:640px) { .va-install-launcher { right:max(12px,env(safe-area-inset-right)); bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + 14px + env(safe-area-inset-bottom,0px)); } }
 @media (display-mode:standalone) { .va-install-launcher { display:none; } }
 @media (prefers-reduced-motion: reduce) {
   .va-install-notice,.va-install-dialog { -webkit-backdrop-filter:none; backdrop-filter:none; background:rgba(10,22,17,.97); }

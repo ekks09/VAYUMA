@@ -25,7 +25,6 @@ declare(strict_types=1);
  */
 
 session_start();
-header('Cache-Control: private, no-store, max-age=0');
 header('Cache-Control: private, no-store');
 
 require_once __DIR__ . '/includes/language.php';
@@ -34,7 +33,6 @@ require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/app/Repositories/WeatherRepository.php';
 require_once __DIR__ . '/app/Services/WeatherService.php';
-require_once __DIR__ . '/includes/weather_classifier.php';
 
 use Vayuma\Repositories\WeatherRepository;
 use Vayuma\Services\WeatherService;
@@ -108,24 +106,10 @@ if ($requestedFarmId > 0) {
             break;
         }
     }
-} else {
-    $preferredFarmId = (int)($_SESSION['active_farm_id'] ?? $_SESSION['fw_farm_id'] ?? 0);
-    if ($preferredFarmId < 1) {
-        try {
-            $activeStmt = $conn->prepare('SELECT active_farm_id FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
-            if ($activeStmt) { $activeStmt->bind_param('i', $userId); $activeStmt->execute(); $preferredFarmId = (int)(($activeStmt->get_result()->fetch_assoc() ?: [])['active_farm_id'] ?? 0); $activeStmt->close(); }
-        } catch (Throwable $activeFarmError) { $preferredFarmId = 0; }
-    }
-    if ($preferredFarmId < 1) {
-        try {
-            $primaryStmt = $conn->prepare('SELECT primary_farm_id FROM farmer_intelligence_profiles WHERE user_id=? LIMIT 1');
-            if ($primaryStmt) { $primaryStmt->bind_param('i', $userId); $primaryStmt->execute(); $preferredFarmId = (int)(($primaryStmt->get_result()->fetch_assoc() ?: [])['primary_farm_id'] ?? 0); $primaryStmt->close(); }
-        } catch (Throwable $primaryFarmError) { $preferredFarmId = 0; }
-    }
-    foreach ($ownedFarms as $f) if ((int)$f['id'] === $preferredFarmId) { $selectedFarmId = $preferredFarmId; break; }
 }
-if ($selectedFarmId === 0 && $requestedFarmId === 0 && $ownedFarms !== []) $selectedFarmId = (int)$ownedFarms[0]['id'];
-if ($selectedFarmId > 0) { $_SESSION['active_farm_id'] = $selectedFarmId; $_SESSION['fw_farm_id'] = $selectedFarmId; }
+if ($selectedFarmId === 0 && $ownedFarms !== []) {
+    $selectedFarmId = (int)$ownedFarms[0]['id'];
+}
 
 $bundle = null;
 $accessError = null;
@@ -150,7 +134,6 @@ $csrfToken = (string)($_SESSION['vayuma_csrf_token'] ?? '');
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-4">
-<link rel="stylesheet" href="assets/css/weather-ground-observations.css?v=1">
 <script src="assets/vendor/lucide.min.js?v=0.469" defer></script>
 <script src="assets/vendor/chart.umd.min.js?v=4.4.8" defer></script>
 <script src="assets/js/vayuma-offline-store.js?v=1" defer></script>
@@ -243,23 +226,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
             $feelsLike = isset($cur['feels_like_c']) && is_numeric($cur['feels_like_c']) ? (int)round((float)$cur['feels_like_c']) : $tempNow;
             $highToday = isset($cur['high_c']) && is_numeric($cur['high_c']) ? (int)round((float)$cur['high_c']) : null;
             $lowToday = isset($cur['low_c']) && is_numeric($cur['low_c']) ? (int)round((float)$cur['low_c']) : null;
-            $wmoNow = is_numeric($cur['weather_code'] ?? null) ? (int)$cur['weather_code'] : 0;
-            $currentPrecipRaw = $cur['precipitation_mm'] ?? $cur['rain_mm'] ?? null;
-            $currentPrecipMm = is_numeric($currentPrecipRaw) ? (float)$currentPrecipRaw : null;
-            $groundVerified = !empty($cur['is_ground_verified']);
-            $groundRainObserved = array_key_exists('ground_rain_observed', $cur) ? (bool)$cur['ground_rain_observed'] : null;
-            $currentCondition = vayuma_classify_weather(
-                $wmoNow, $currentPrecipMm,
-                is_numeric($cur['rain_prob_pct'] ?? null) ? (int)$cur['rain_prob_pct'] : 0,
-                isset($cur['wind_kmh']) && is_numeric($cur['wind_kmh']) ? (float)$cur['wind_kmh'] : null,
-                isset($cur['wind_gusts_kmh']) && is_numeric($cur['wind_gusts_kmh']) ? (float)$cur['wind_gusts_kmh'] : null,
-                isset($cur['soil_temp_0cm_c']) && is_numeric($cur['soil_temp_0cm_c']) ? (float)$cur['soil_temp_0cm_c'] : null,
-                $groundVerified, $groundRainObserved
-            );
-            $condNow = (string)$currentCondition['label'];
-            if (function_exists('vayuma_lang_is_sw') && vayuma_lang_is_sw()) {
-                $condNow = vayuma_classify_weather_sw($condNow);
-            }
+            $wmoNow = (int)($cur['weather_code'] ?? 0);
+            $condNow = (string)($cur['condition'] ?? 'Partly cloudy');
             $humNow = isset($cur['humidity_pct']) && is_numeric($cur['humidity_pct']) ? (int)round((float)$cur['humidity_pct']) : null;
             $dewNow = isset($cur['dew_point_c']) && is_numeric($cur['dew_point_c']) ? round((float)$cur['dew_point_c'], 1) : null;
             $windNow = isset($cur['wind_kmh']) && is_numeric($cur['wind_kmh']) ? (int)round((float)$cur['wind_kmh']) : null;
@@ -419,23 +387,6 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   </button>
                 <?php endif; ?>
               </div>
-              <?php if ($selectedFarmId > 0 && $manualLat === null): ?>
-                <?php $latestGroundObservation = $bundle['ground_observation'] ?? null; ?>
-                <section class="wx-ground-report" data-wx-ground-report aria-label="Report what you observe at this farm">
-                  <div class="wx-ground-report__copy">
-                    <strong>What is happening at your farm right now?</strong>
-                    <span data-wx-ground-status role="status">
-                      <?= is_array($latestGroundObservation)
-                          ? 'Latest farmer observation: ' . (!empty($latestGroundObservation['rain_observed']) ? 'rain observed' : 'no rain observed') . ' at ' . h((string)$latestGroundObservation['reported_at']) . ' UTC.'
-                          : 'No recent ground observation. Your report is used for two hours and kept separate from the forecast.' ?>
-                    </span>
-                  </div>
-                  <div class="wx-ground-report__actions">
-                    <button type="button" data-wx-rain-observed="1">It is raining here</button>
-                    <button type="button" data-wx-rain-observed="0">No rain here</button>
-                  </div>
-                </section>
-              <?php endif; ?>
             </section>
 
             <!-- Optional quick town lookup bar -->
@@ -838,7 +789,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
               <?php if ($advisories === []): ?>
                 <p style="margin:0;font-size:0.875rem;color:var(--wx-text-muted);">
-                  No weather advisory was triggered from the available forecast inputs. This is not a guarantee of safe conditions; check the latest local weather and observe the field before applying inputs.
+                  No weather conflicts detected against your upcoming 5-day farm calendar tasks. Scheduled sprays, fertilizing, and field operations fall within safe forecast thresholds.
                 </p>
               <?php else: ?>
                 <div class="wx-advisory-list">

@@ -61,7 +61,7 @@ if (!function_exists('vayuma_floating_nav')) {
                 return '<svg class="va-icon" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $iconShapes[$name] . '</svg>';
             }
             $safeName = preg_replace('/[^a-z0-9-]/', '', $name);
-            return '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-' . $h($safeName) . '"/></svg>';
+            return '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261203#va-icon-' . $h($safeName) . '"/></svg>';
         };
         $current = (string)strtok($current, '?');
         // 2026-12-15 user ("Market tab must be active while I'm inside List

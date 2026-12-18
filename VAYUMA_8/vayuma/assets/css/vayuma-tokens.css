@@ -76,23 +76,9 @@ html:root {
   --dur-reveal: 420ms;
   --dur-drawer: 280ms;
 
-  /* Responsive layout scale (media-query values mirror DESIGN_SYSTEM_SPECIFICATION.md). */
-  --vy-bp-xs: 0px;
-  --vy-bp-sm: 480px;
-  --vy-bp-md: 768px;
-  --vy-bp-lg: 1024px;
-  --vy-bp-xl: 1280px;
-  --vy-container-reading: 680px;
-  --vy-container-content: 1120px;
-  --vy-container-wide: 1280px;
-  --vy-container-gutter: 16px;
-
-  /* Shared dock geometry. Keep controls outside the dock's measured footprint. */
+  /* Layout */
   --dock-height: 68px;
   --dock-gap: 14px;
-  --dock-safe-reserve: max(8px, env(safe-area-inset-bottom, 0px));
-  --dock-float-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + var(--safe-bottom) + 12px);
-  --dock-content-clearance: calc(var(--dock-height) + var(--dock-gap) * 2 + var(--safe-bottom) + 24px);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
@@ -180,23 +166,6 @@ html:root {
   --va-radius-xl: var(--radius-outer);
   --va-radius-full: var(--radius-pill);
 }
-@media (min-width: 768px) {
-  html:root { --vy-container-gutter: 24px; }
-}
-@media (min-width: 1024px) {
-  html:root { --vy-container-gutter: 32px; }
-}
-
-/* Shared responsive containers: actual page shells use these without opting into a demo wrapper. */
-html body .va-container {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: var(--vy-container-wide);
-  margin-inline: auto;
-  padding-inline: var(--vy-container-gutter);
-}
-html body .va-container--content { max-width: var(--vy-container-content); }
-html body .va-container--reading { max-width: var(--vy-container-reading); }
 
 /* ---------- 2. Base canvas & typography ----------------------------- */
 html { background: var(--bg-base); -webkit-text-size-adjust: 100%; }
@@ -517,11 +486,8 @@ html body .vy-bento-card { min-width: 0; overflow-wrap: break-word; }
 
 /* Official sprite glyph default sizing (contextual rules may refine). */
 html body .va-icon {
-  display: inline-block;
   width: 1em;
   height: 1em;
-  max-width: 100%;
   flex: 0 0 auto;
-  overflow: visible;
   vertical-align: -0.14em;
 }

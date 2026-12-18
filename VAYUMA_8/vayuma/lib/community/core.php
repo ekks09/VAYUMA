@@ -10,7 +10,6 @@
 
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../includes/csrf.php';
-require_once __DIR__ . '/feed_safety.php';
 
 /* 2026-12-13 (user: community "reports offline and shows no posts"): PHP 8's
  * default MYSQLI_REPORT_STRICT turns a single missing table (partial
@@ -52,20 +51,13 @@ function vayuma_cm_json(bool $ok, $dataOrError, int $status = 200): void
     header('Cache-Control: private, no-store, max-age=0');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    if (!$ok && is_string($dataOrError)) {
-        $dataOrError = ['code' => 'server', 'message' => $dataOrError];
-    }
-    $dataOrError = vayuma_cm_sanitize_response_data($dataOrError);
-    if (vayuma_cm_contains_prohibited_reference($dataOrError)) {
-        error_log('VAYUMA community response zero-link violation detected');
-        http_response_code(500);
-        echo json_encode(['ok' => false, 'error' => ['code' => 'server', 'message' => 'Response failed safety check.']], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-        exit;
-    }
     if ($ok) {
-        echo json_encode(['ok' => true, 'data' => $dataOrError], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        echo json_encode(['ok' => true, 'data' => $dataOrError], JSON_UNESCAPED_UNICODE);
     } else {
-        echo json_encode(['ok' => false, 'error' => $dataOrError], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        if (is_string($dataOrError)) {
+            $dataOrError = ['code' => 'server', 'message' => $dataOrError];
+        }
+        echo json_encode(['ok' => false, 'error' => $dataOrError], JSON_UNESCAPED_UNICODE);
     }
     exit;
 }

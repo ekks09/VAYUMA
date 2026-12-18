@@ -48,20 +48,16 @@ $daily7 = $bundle['daily_7d'] ?? [];
  * Apply the trace-rain deadband classifier to one weather slot.
  */
 $classifySlot = function (array $slot) use ($lang): array {
-    $code = is_numeric($slot['weather_code'] ?? null) ? (int)$slot['weather_code'] : 0;
-    $precipRaw = $slot['precipitation_mm'] ?? $slot['precip_mm'] ?? $slot['rain_mm'] ?? null;
-    $precipMm = is_numeric($precipRaw) ? (float)$precipRaw : null;
-    $precipProb = is_numeric($slot['rain_prob_pct'] ?? $slot['precipitation_probability'] ?? null)
-        ? (int)($slot['rain_prob_pct'] ?? $slot['precipitation_probability']) : 0;
+    $code = (int)($slot['weather_code'] ?? 0);
+    $precipMm = (float)($slot['precip_mm'] ?? $slot['rain_mm'] ?? 0.0);
+    $precipProb = (int)($slot['rain_prob_pct'] ?? $slot['precipitation_probability'] ?? 0);
     $windSpeed = isset($slot['wind_kmh']) && is_numeric($slot['wind_kmh']) ? (float)$slot['wind_kmh'] : null;
     $windGusts = isset($slot['wind_gusts_kmh']) && is_numeric($slot['wind_gusts_kmh']) ? (float)$slot['wind_gusts_kmh'] : null;
     $soilTemp = isset($slot['soil_temp_0cm_c']) && is_numeric($slot['soil_temp_0cm_c']) ? (float)$slot['soil_temp_0cm_c'] : null;
     $groundVerified = !empty($slot['is_ground_verified']);
-    $groundRainObserved = array_key_exists('ground_rain_observed', $slot)
-        ? (bool)$slot['ground_rain_observed'] : null;
 
     $classified = vayuma_classify_weather(
-        $code, $precipMm, $precipProb, $windSpeed, $windGusts, $soilTemp, $groundVerified, $groundRainObserved
+        $code, $precipMm, $precipProb, $windSpeed, $windGusts, $soilTemp, $groundVerified
     );
 
     $label = $classified['label'];
@@ -71,17 +67,17 @@ $classifySlot = function (array $slot) use ($lang): array {
 
     $advisoryStatus = [];
     if ($classified['advisory']['drift_risk']) {
-        $advisoryStatus[] = $lang === 'sw' ? vayuma_classify_advisory_sw('drift_risk') : 'Spray drift risk';
+        $advisoryStatus[] = $lang === 'sw' ? 'Hatari ya kupigwa na pepe' : 'Spray drift risk';
     }
     if ($classified['advisory']['soil_mulch_warning']) {
-        $advisoryStatus[] = $lang === 'sw' ? vayuma_classify_advisory_sw('soil_mulch_warning') : 'Soil heat — mulch recommended';
+        $advisoryStatus[] = $lang === 'sw' ? 'Jua joto juu — tumia mulchi' : 'Soil heat — mulch recommended';
     }
 
     return [
         'weather_code' => $code,
         'precipitation_mm' => $precipMm,
-        'rain_mm' => is_numeric($slot['rain_mm'] ?? null) ? (float)$slot['rain_mm'] : null,
-        'showers_mm' => is_numeric($slot['showers_mm'] ?? null) ? (float)$slot['showers_mm'] : null,
+        'rain_mm' => (float)($slot['rain_mm'] ?? 0.0),
+        'showers_mm' => (float)($slot['showers_mm'] ?? 0.0),
         'precipitation_probability' => $precipProb,
         'wind_speed_kmh' => $windSpeed,
         'wind_gusts_kmh' => $windGusts,
@@ -90,8 +86,6 @@ $classifySlot = function (array $slot) use ($lang): array {
         'observed_at' => $slot['time'] ?? $slot['observed_at'] ?? null,
         'source_model' => $bundle['provider'] ?? 'open-meteo',
         'is_ground_verified' => $groundVerified,
-        'ground_rain_observed' => $groundRainObserved,
-        'ground_reported_at' => $slot['ground_reported_at'] ?? null,
         'display_label' => $label,
         'badge_tone' => $classified['badge_tone'],
         'is_raining_now' => $classified['is_raining_now'],
@@ -141,7 +135,6 @@ vayuma_api_respond(200, true, [
     'stale_reason' => $bundle['stale_reason'],
     'lang' => $lang,
     'current' => $currentClassified,
-    'ground_observation' => $bundle['ground_observation'] ?? null,
     'hourly_24h' => $hourlyClassified,
     'daily_7d' => $dailyClassified,
     'advisory_status' => $topAdvisory,

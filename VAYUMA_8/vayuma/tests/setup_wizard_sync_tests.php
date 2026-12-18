@@ -210,15 +210,11 @@ check('profile hub never links subscribe.php', !str_contains($profileSrc, 'subsc
 check('profile hub canonical subscription route', substr_count($profileSrc, 'subscription.php') >= 2);
 check('update_farm syncs once per save', substr_count($src('auth/update_farm.php'), 'syncFarmerDashboardState($conn, $userId, $farmId)') === 1);
 check('update_farm_crops syncs on all 5 actions', substr_count($src('auth/update_farm_crops.php'), 'syncFarmerDashboardState($conn, $userId, $farmId)') === 5);
-$legacySetupSrc = $src('auth/save_farm_step.php');
-check('legacy setup syncs intermediate saves and delegates completion transactionally',
-    substr_count($legacySetupSrc, 'syncFarmerDashboardState($conn, $userId, $farmId)') === 3
-    && str_contains($legacySetupSrc, 'vayuma_complete_farmer_setup($conn, $userId, $farmId)'));
-check('standalone save sync hooks remain never-fatal; lifecycle completion is transactional',
-    substr_count($legacySetupSrc, 'VAYUMA dashboard sync skipped.') === 3
+check('save_farm_step syncs on all 4 steps', substr_count($src('auth/save_farm_step.php'), 'syncFarmerDashboardState($conn, $userId, $farmId)') === 4);
+check('every sync hook is wrapped never-fatal',
+    substr_count($src('auth/save_farm_step.php'), 'VAYUMA dashboard sync skipped.') === 4
     && substr_count($src('auth/update_farm_crops.php'), 'VAYUMA dashboard sync skipped.') === 5
-    && substr_count($src('auth/update_farm.php'), 'VAYUMA dashboard sync skipped.') === 1
-    && str_contains($lifecycleSrc, 'syncFarmerDashboardState($conn, $userId, $farmId, true)'));
+    && substr_count($src('auth/update_farm.php'), 'VAYUMA dashboard sync skipped.') === 1);
 check('dashboard gates incomplete setups to the wizard',
     str_contains($dashSrc, 'setup_wizard.php') && str_contains($dashSrc, 'vayuma_setup_gate_state'));
 check('dashboard setup-complete banner present', str_contains($dashSrc, 'setup=complete') || str_contains($dashSrc, 'su_done'));

@@ -64,16 +64,16 @@ test('PWA: update toast, v38 cache, new scripts precached', () => {
   assert.ok(pwa.includes('Sasisho jipya liko tayari'), 'SW toast');
   assert.ok(pwa.includes('beforeinstallprompt'), 'install prompt kept');
   const sw = read('sw.js');
-// 2026-12-13 PWA finish (pin override): cache bumped to v54 with the new
+// 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
 // marketplace precache set — version pins track the current CACHE name.
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v54'"), 'cache v54');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v53'"), 'cache v38');
   assert.ok(sw.includes('fd-setup-strip.js'), 'strip script precached');
   assert.ok(sw.includes('field-actions.js'), 'field actions precached');
   const php = read('includes/pwa.php');
   // Cache-bust literals track the install-CTA fix shipped 2026-12-10 (vy-workspace-bar
   // entry + installed confirmation toast); bump pwa.js/pwa-install.css/sw together.
   assert.ok(php.includes('pwa.js?v=install-10'), 'pwa.js bumped'); // 2026-12-12 T26: welcome install CTAs never vanish (relabel-instead-of-hide)
-  assert.ok(php.includes('pwa-install.css?v=install-8'), 'install css bumped'); // 2026-12-12 T26: visible installed-state CTAs
+  assert.ok(php.includes('pwa-install.css?v=install-7'), 'install css bumped'); // 2026-12-12 T26: visible installed-state CTAs
   assert.ok(read('frontend/css/pwa-install.css').includes('.va-update-toast'), 'toast styles');
 });
 
@@ -194,8 +194,8 @@ test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout
   assert.ok(nc.includes('overscroll-behavior: contain'), 'notification list containment');
   const sub = read('assets/css/components-subscribe.css');
   assert.ok(sub.includes('min-height: calc(100dvh - 64px)'), 'subscribe shell dvh');
-// 2026-12-13 PWA finish (pin override): cache bumped to v54 with the new
+// 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
 // marketplace precache set — version pins track the current CACHE name.
-  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v54'"), 'sw v54 for responsive shell assets');
+  assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v53'"), 'sw v40 for precached css');
   assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=19'), 'dashboard css v14');
 });

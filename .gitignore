@@ -1,11 +1,7 @@
 # VAYUMA project gitignore
 
-# Generated feed artifacts are staged inside the app tree for Docker packaging.
-# Generate them before building/deploying; never commit harvested feed payloads.
+# Seed pipeline artifacts (generated at runtime, never committed)
 artifacts/
-/VAYUMA_8/vayuma/assets/community-feed/*.json
-/VAYUMA_8/vayuma/assets/community-media/*.webp
-/VAYUMA_8/node_modules/
 storage/
 *.log
 *.env

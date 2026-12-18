@@ -151,11 +151,10 @@ test('no rigid fixed-count tracks remain in dashboard grids; CSS balances', () =
 });
 
 // ---------- §3: PWA parity + floating clearance ----------
-test('floating dock stays visible through tablet width and clears content with safe area', () => {
+test('floating dock hides on desktop and clears content with safe area', () => {
   const app = read('frontend/css/mobile-app.css');
-  assert.match(app, /@media \(min-width: 1025px\) \{\s*\.m-nav \{ display: none; \}/s);
-  assert.match(app, /\.m-has-nav \.va-main--content \{ padding-bottom: calc\(var\(--dock-content-clearance, 120px\) \+ 56px\) !important;/s);
-  assert.match(app, /@media \(min-width: 1024px\) \{\s*\.m-has-nav \.va-main--content/s, 'tablet content also clears the dock');
+  assert.match(app, /@media \(min-width: 1024px\) \{\s*\.m-nav \{ display: none; \}/s);
+  assert.match(app, /\.m-has-nav \.va-main--content \{ padding-bottom: calc\(.+76px \+ env\(safe-area-inset-bottom, 0px\)\) !important; \}/s);
   assert.match(app, /\.m-nav \{[^}]*bottom: max\(10px, env\(safe-area-inset-bottom\)\)/s);
   const dash = read('assets/css/farmer-dashboard.css');
   assert.ok(dash.includes('.fd-bento-page .va-main--content { padding-bottom: max(96px, env(safe-area-inset-bottom)); }'));
@@ -200,7 +199,7 @@ test('cache-busting versions bump only what changed', () => {
   assert.ok(!php.includes('frontend/css/elevate.css'), 'legacy elevate layer stays off the rebuilt overview');
   assert.ok(!php.includes('farmer-dashboard.css?v=4'));
   const shell = read('includes/ui_simple.php');
-  assert.ok(shell.includes('frontend/css/mobile-app.css?v=5'));
+  assert.ok(shell.includes('frontend/css/mobile-app.css?v=4'));
   const close = read('includes/ui_simple_close.php');
   assert.ok(close.includes('frontend/js/vayuma-ui.js?v=2'));
   let hits = 0;

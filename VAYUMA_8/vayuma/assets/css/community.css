@@ -313,7 +313,7 @@ body.community-route .cm-newposts { z-index: var(--z-toast); }
 .cm-fab{
   position:fixed;
   right:max(16px,env(safe-area-inset-right));
-  bottom:var(--dock-float-bottom,108px);
+  bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + env(safe-area-inset-bottom) + 20px);
   z-index:70;width:56px;height:56px;border-radius:50%;
   background:#10B981;color:#fff;border:0;
   box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer;
@@ -504,13 +504,7 @@ body.community-route .cm-toolbar {
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, .06));
 }
-.cm-topstack .cm-header,
-.cm-topstack .cm-strip,
-.cm-topstack .cm-toolbar { position: static; top: auto; }
-/* The wrapper owns the sticky stack; sticky children with independent top
-   offsets compete with it and clip the tabs/toolbar on mobile scroll. */
-.cm-topstack .cm-strip,
-.cm-topstack .cm-toolbar { transform: none; }
+.cm-topstack .cm-header { position: static; }
 .cm-title { cursor: pointer; }
 .cm-postbtn-away { display: none !important; }
 .cm-postfab {

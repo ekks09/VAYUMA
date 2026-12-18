@@ -11,7 +11,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
 const esc = (s) => String(s == null ? '' : s);
-const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidden="true"><use href="assets/icons.svg?v=2#i-${name}"></use></svg>`;
+const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidden="true"><use href="assets/icons.svg#i-${name}"></use></svg>`;
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
@@ -35,10 +35,7 @@ const state = {
   sessionNonce: null,
   excludeKeys: [],
   poolVersion: null,
-  sinceTs: '',
-  sinceSeq: '',
-  pendingSinceTs: '',
-  pendingSinceSeq: '',
+  sinceSeq: null,
   // X-style FAB state
   fabNewCount: 0,
   fabVisible: false,
@@ -58,15 +55,6 @@ const state = {
   // session_nonce: per page load, rotated on explicit refresh
   const sessionNonce = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
   state.sessionNonce = sessionNonce;
-
-  // Persisted polling cursor survives reloads; pending cursor never advances the unread baseline.
-  try {
-    const savedCursor = JSON.parse(localStorage.getItem(`vayuma_cm_cursor_v1:${deviceId}`) || '{}');
-    if (savedCursor && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(savedCursor.since_ts || '')) state.sinceTs = savedCursor.since_ts;
-    if (savedCursor && /^[a-f0-9]{16,64}$/.test(savedCursor.since_seq || '')) state.sinceSeq = savedCursor.since_seq;
-    if (savedCursor && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(savedCursor.pending_ts || '')) state.pendingSinceTs = savedCursor.pending_ts;
-    if (savedCursor && /^[a-f0-9]{16,64}$/.test(savedCursor.pending_seq || '')) state.pendingSinceSeq = savedCursor.pending_seq;
-  } catch (_) { /* corrupt or unavailable storage: begin with server cursor */ }
 
   // exposure ring buffer: last 300 seen post_keys with timestamps
   try {
@@ -138,11 +126,6 @@ function avatarNode(handle, official, size) {
 /* --------------------------------------------------------------- history §5.1 */
 function pushOverlay(id) { history.pushState({ overlay: id }, ''); }
 window.addEventListener('popstate', () => { closeTopOverlay(true); });
-window.addEventListener('pageshow', (event) => {
-  if (!event.persisted) return;
-  while (closeTopOverlay(true)) { /* close every transient layer in z-order */ }
-  if (history.state && history.state.overlay) history.replaceState({}, document.title, location.href);
-});
 
 const overlayReturnFocus = new WeakMap();
 function dismissOverlay(node, historyAlreadyPopped = false) {
@@ -495,30 +478,8 @@ function buildVote(post, rerender) {
 // keeps walking the same deck the server painted on page 1; a fresh random is
 // only the fallback (e.g. feed rendered without the boot payload).
 let screenNonce = (boot && boot.screenNonce) || Math.random().toString(36).slice(2, 8);
-function persistFeedCursor(data, pending = false) {
-  if (!data || typeof data !== 'object') return;
-  const timestamp = typeof data.since_ts === 'string' ? data.since_ts : '';
-  const sequence = typeof data.since_seq === 'string' ? data.since_seq : '';
-  const validTs = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(timestamp);
-  const validSeq = /^[a-f0-9]{16,64}$/.test(sequence);
-  if (pending) {
-    if (validTs) state.pendingSinceTs = timestamp;
-    if (validSeq) state.pendingSinceSeq = sequence;
-  } else {
-    if (validTs) state.sinceTs = timestamp;
-    if (validSeq) state.sinceSeq = sequence;
-    state.pendingSinceTs = '';
-    state.pendingSinceSeq = '';
-  }
-  try {
-    localStorage.setItem(`vayuma_cm_cursor_v1:${state.deviceId}`, JSON.stringify({
-      since_ts: state.sinceTs, since_seq: state.sinceSeq,
-      pending_ts: state.pendingSinceTs, pending_seq: state.pendingSinceSeq,
-    }));
-  } catch (_) { /* cursor persistence is best-effort; live polling remains available */ }
-}
-/* Feed freshness: polling is metadata-only while scrolling. It never changes
- * visible posts or advances the unread baseline until the reader taps the pill. */
+/* Feed freshness: since_id polling is read-only while scrolling. It never
+ * changes the visible page until the reader taps the new-post pill. */
 let newPostPollBusy = false;
 function newPostButtonLabel(count) {
   const shown = count > 20 ? '20+' : String(count);
@@ -531,7 +492,6 @@ function feedRequestParams() {
     limit: 20, nonce: screenNonce,
     session_nonce: state.sessionNonce,
     device_id: state.deviceId,
-    since_ts: state.sinceTs || '',
     since_seq: state.sinceSeq || '',
     exclude_keys: state.excludeKeys.slice(0, 60).join(','),
   };
@@ -542,7 +502,7 @@ async function checkForNewPosts(force = false) {
   state.lastNewCheck = Date.now();
   newPostPollBusy = true;
   const params = Object.assign(feedRequestParams(), {
-    mode: 'latest', poll: '1', since_ts: state.sinceTs || '', since_seq: state.sinceSeq || '',
+    mode: 'latest', since_ts: state.sinceSeq || '', since_seq: state.sinceSeq || '',
   });
   try {
     const j = await api('feed.php', params, 'GET');
@@ -552,28 +512,24 @@ async function checkForNewPosts(force = false) {
         // Artifact not built yet — hide new-posts pill, stay silent
         newPostsPill.hidden = true;
         state.fabNewCount = 0;
-        state.newerCount = 0;
-        state.pendingSinceTs = '';
-        state.pendingSinceSeq = '';
         const countEl = fab.querySelector('.cm-fab__count');
         if (countEl) countEl.textContent = '';
       }
       return false;
     }
     if (!j.data) return false;
-    persistFeedCursor(j.data, true);
     const newCount = Math.max(0, Number(j.data.new_count) || 0);
     if (j.data.pool_version) state.poolVersion = j.data.pool_version;
     if (j.data.session_nonce) state.sessionNonce = j.data.session_nonce;
-    // Keep the original unread baseline until the user loads the new rows;
-    // advancing it during polling would make the pill disappear on the next poll.
+    if (j.data.since_seq) state.sinceSeq = j.data.since_seq;
     if (newCount > 0) {
-      state.fabNewCount = Math.max(state.fabNewCount, newCount);
-      state.newerCount = state.fabNewCount;
-      newPostsPill.textContent = newPostButtonLabel(state.fabNewCount);
+      state.fabNewCount = newCount;
+      newPostsPill.textContent = newPostButtonLabel(newCount);
       newPostsPill.hidden = false;
       const countEl = fab.querySelector('.cm-fab__count');
-      if (countEl) countEl.textContent = state.fabNewCount > 20 ? '20+' : String(state.fabNewCount);
+      if (countEl) countEl.textContent = newCount > 20 ? '20+' : String(newCount);
+    } else {
+      newPostsPill.hidden = true;
     }
     return newCount;
   } finally {
@@ -694,18 +650,12 @@ async function renderFeed(append = false) {
     nonce: screenNonce,
     session_nonce: state.sessionNonce,
     device_id: state.deviceId,
-    since_ts: state.sinceTs || '',
     since_seq: state.sinceSeq || '',
     exclude_keys: state.excludeKeys.slice(0, 60).join(','),
   };
   let j;
-  const bootFeedHasArtifactCursor = boot.feed
-    && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(boot.feed.since_ts || '')
-    && /^[a-f0-9]{16,64}$/.test(boot.feed.since_seq || '')
-    && Array.isArray(boot.feed.posts)
-    && boot.feed.posts.every((post) => post && /^[a-f0-9]{16,64}$/.test(post.post_key || ''));
   const useBootPage = !append && state.tab === 'foryou' && state.sort === 'new'
-    && !state.filterType && !state.query && bootFeedHasArtifactCursor && boot.feed.posts.length > 0;
+    && !state.filterType && !state.query && boot.feed && Array.isArray(boot.feed.posts) && boot.feed.posts.length > 0;
   if (useBootPage) {
     j = { ok: true, data: boot.feed };
     boot.feed = null;
@@ -720,17 +670,6 @@ async function renderFeed(append = false) {
     if (j.error && j.error.code === 'aborted') { finish(); return; }
     const offline = j && j.error && j.error.code === 'offline';
     const migrate = j && j.error && j.error.code === 'migrate';
-    if (migrate) {
-      newPostsPill.hidden = true;
-      state.fabNewCount = 0;
-      state.newerCount = 0;
-      const countEl = fab.querySelector('.cm-fab__count');
-      if (countEl) countEl.textContent = '';
-      if (!append) mount.textContent = '';
-      state.cursor = null;
-      finish();
-      return;
-    }
     const err = el('div', 'cm-errcard' + (append ? ' cm-load-error' : ''));
     err.appendChild(el('div', null, migrate ? t('feed_error_migrate') : (offline ? t('feed_error_offline') : t('feed_error'))));
     const retry = el('button', null, append ? t('load_more') : t('retry'));
@@ -757,7 +696,6 @@ async function renderFeed(append = false) {
   }
   const posts = (j.data && Array.isArray(j.data.posts)) ? j.data.posts : [];
   if (!posts.length && !append) {
-    persistFeedCursor(j.data, false);
     const invite = el('div', 'cm-empty-invite');
     invite.appendChild(el('div', null, (state.filterType || state.query) ? t('empty_filter') : t('empty_feed')));
     if (state.filterType || state.query) {
@@ -800,7 +738,6 @@ async function renderFeed(append = false) {
     observeCard(post.id, node);
   }
   mount.appendChild(fragment);
-  if (!append && (painted > 0 || posts.length === 0)) persistFeedCursor(j.data, false);
   const topId = posts.reduce((max, post) => Math.max(max, Number(post && post.id) || 0), 0);
   if (!append && topId) state.headId = topId;
   state.cursor = (j.data && j.data.next_cursor) || null;
@@ -897,7 +834,7 @@ document.body.appendChild(newPostsPill);
 (function newPostsStyles() {
   const st = document.createElement('style');
   st.textContent = '.cm-newposts{position:fixed;left:50%;transform:translateX(-50%);'
-    + 'bottom:calc(var(--dock-float-bottom,108px) + 72px);z-index:60;padding:10px 18px;'
+    + 'bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + env(safe-area-inset-bottom) + 76px);z-index:60;padding:10px 18px;'
     + 'border-radius:999px;background:#10B981;color:#04120C;font:700 13px/1 var(--font-sans,sans-serif);'
     + 'border:0;box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer}'
     + '.cm-newposts[hidden]{display:none}';
@@ -913,7 +850,7 @@ document.body.appendChild(fab);
 (function fabStyles() {
   const st = document.createElement('style');
   st.textContent = '.cm-fab{position:fixed;right:max(16px,env(safe-area-inset-right));'
-    + 'bottom:var(--dock-float-bottom,108px);'
+    + 'bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + env(safe-area-inset-bottom) + 20px);'
     + 'z-index:70;width:56px;height:56px;border-radius:50%;background:#10B981;color:#fff;'
     + 'border:0;box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer;'
     + 'display:flex;align-items:center;justify-content:center;flex-direction:column;'
@@ -1017,7 +954,7 @@ async function refreshFeedManually() {
   document.addEventListener('touchstart', (event) => {
     const target = event.target;
     tracking = event.touches.length === 1 && !state.loading && !manualRefreshBusy
-      && window.scrollY === 0
+      && (window.scrollY || 0) <= 2
       && target instanceof Element
       && !!target.closest('#cmPullHint, #cm-feed');
     startY = tracking ? event.touches[0].clientY : 0;
@@ -1033,7 +970,7 @@ async function refreshFeedManually() {
       // (>= 72px from the top). Smaller movements let the page scroll down
       // naturally — previously every movement > 12px called preventDefault()
       // which trapped users at the top of the feed after pull-to-refresh.
-      if (distance >= 72 && window.scrollY === 0) {
+      if (distance >= 72) {
         event.preventDefault();
       }
     } else {
@@ -1041,15 +978,11 @@ async function refreshFeedManually() {
     }
   }, { passive: false });
   document.addEventListener('touchend', () => {
-    const shouldRefresh = tracking && distance >= 72 && window.scrollY === 0;
+    const shouldRefresh = tracking && distance >= 72 && (window.scrollY || 0) <= 2;
     reset();
     if (shouldRefresh) refreshFeedManually();
   }, { passive: true });
   document.addEventListener('touchcancel', reset, { passive: true });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) reset();
-  });
-  window.addEventListener('pageshow', reset);
 })();
 
 function captureFeedAnchor() {
@@ -1073,17 +1006,17 @@ function restoreFeedAnchor(anchor) {
   });
 }
 async function showNewPosts() {
-  if (state.loading || !state.sinceTs) return;
+  if (state.loading || !state.headId) return;
   const generation = state.generation;
+  const sinceId = state.headId;
   const anchor = captureFeedAnchor();
   newPostsPill.disabled = true;
   newPostsPill.setAttribute('aria-busy', 'true');
   newPostsPill.textContent = t('load_new');
   state.loading = true;
   const posts = [];
-    let newCursor = '';
-    let expectedCount = 0;
-  let cursorResponse = null;
+  let beforeId = 0;
+  let expectedCount = 0;
   let failed = null;
   try {
     // Newer results are keyset-paged as well; even a large burst is prepended
@@ -1091,33 +1024,23 @@ async function showNewPosts() {
     for (let page = 0; page < 1000; page++) {
       const controller = new AbortController();
       state.requestController = controller;
-      const params = Object.assign(feedRequestParams(), { since_ts: state.sinceTs || '', since_seq: state.sinceSeq || '', include_posts: 1, limit: 200 });
-      if (newCursor) params.new_cursor = newCursor;
+      const params = Object.assign(feedRequestParams(), { since_ts: state.sinceSeq || '', since_seq: state.sinceSeq || '', limit: 20 });
+      if (beforeId) params.before_id = beforeId;
       const j = await api('feed.php', params, 'GET', controller.signal);
       if (generation !== state.generation) return;
       if (!j || !j.ok || !j.data) {
-        if (j && j.error && j.error.code === 'migrate') failed = '__migrate__';
-        else failed = (j && j.error && j.error.message) || t('feed_error');
+        failed = (j && j.error && j.error.message) || t('feed_error');
         break;
       }
-      if (page === 0) cursorResponse = j.data;
       const batch = Array.isArray(j.data.posts) ? j.data.posts : [];
       if (page === 0) expectedCount = Number(j.data.new_count) || 0;
       if (!batch.length) break;
       posts.push(...batch);
-      newCursor = typeof j.data.new_cursor === 'string' ? j.data.new_cursor : '';
-      if (!j.data.new_has_more || !newCursor || posts.length >= expectedCount) break;
+      beforeId = Number(batch[batch.length - 1].id) || 0;
+      if (!beforeId || posts.length >= expectedCount || batch.length < 20) break;
     }
     if (generation !== state.generation) return;
     if (!failed && expectedCount > posts.length) failed = t('feed_error');
-    if (failed === '__migrate__') {
-      newPostsPill.hidden = true;
-      state.fabNewCount = 0;
-      state.newerCount = 0;
-      const countEl = fab.querySelector('.cm-fab__count');
-      if (countEl) countEl.textContent = '';
-      return;
-    }
     if (failed) {
       toast(failed);
       return;
@@ -1136,7 +1059,6 @@ async function showNewPosts() {
       inserted++;
     }
     if (posts.length) state.headId = Math.max(state.headId, ...posts.map((post) => Number(post.id) || 0));
-    if (cursorResponse) persistFeedCursor(cursorResponse, false);
     state.newerCount = 0;
     state.lastNewCheck = Date.now();
     newPostsPill.hidden = true;

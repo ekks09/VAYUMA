@@ -42,16 +42,6 @@
     }
   }
 
-  // A cached page can return with its transient drawer markup restored but
-  // without the JS close path having run. Close stale overlays on history
-  // restoration so the body scroll lock cannot strand the underlying page.
-  window.addEventListener('pageshow', function (event) {
-    if (!event.persisted) return;
-    var drawers = doc.querySelectorAll('.vy-drawer:not([hidden])');
-    for (var i = 0; i < drawers.length; i++) drawers[i].setAttribute('hidden', '');
-    if (doc.body) doc.body.classList.remove('vy-drawer-open');
-  });
-
   doc.addEventListener('click', function (e) {
     if (!e.target || !e.target.closest) return;
     var trigger = e.target.closest('[data-drawer]');

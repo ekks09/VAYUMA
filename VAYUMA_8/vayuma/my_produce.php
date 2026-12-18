@@ -138,7 +138,7 @@ $result =
 
 <header class="header">
 
-    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> VAYUMA TRIX</h1>
+    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> VAYUMA TRIX</h1>
 
     <p>
         Smart Farming Ecosystem
@@ -155,7 +155,7 @@ $result =
         <div>
 
             <h2>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> My Produce
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> My Produce
             </h2>
 
             <p>
@@ -325,7 +325,7 @@ $spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
             <div class="detail">
 
                 <span>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-money"/></svg> Price
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-money"/></svg> Price
                 </span>
 
                 <strong>
@@ -349,7 +349,7 @@ $spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
             <div class="detail">
 
                 <span>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> Location
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Location
                 </span>
 
                 <strong>
@@ -368,7 +368,7 @@ $spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
             <div class="detail">
 
                 <span>
-                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> Harvest
+                    <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Harvest
                 </span>
 
                 <strong>
@@ -450,7 +450,7 @@ $spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     <div class="empty">
 
         <h3>
-            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> No Produce Listed Yet
+            <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> No Produce Listed Yet
         </h3>
 
         <p>
