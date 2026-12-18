@@ -17,6 +17,7 @@ require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
 require_once __DIR__ . '/../includes/dashboard_sync.php';
+require_once __DIR__ . '/../includes/setup_lifecycle.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../farm_setup.php'); exit; }
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: ../login.php'); exit; }
@@ -30,7 +31,6 @@ $userId = (int)$_SESSION['user_id'];
 $step = $_POST['step'] ?? '';
 $steps = ['identity', 'location', 'baseline', 'review'];
 if (!in_array($step, $steps, true)) { header('Location: ../farm_setup.php'); exit; }
-
 /* ---------- helpers ---------- */
 
 function farm_setup_fail(string $step, array $errors, array $old, int $farmId = 0): void {
@@ -89,6 +89,26 @@ function farm_setup_owned_farm($conn, int $farmId, int $userId): ?array {
 
 try {
     $conn->begin_transaction();
+    $submissionToken = (string)($_POST['client_request_uuid'] ?? '');
+    try {
+        $claim = vayuma_setup_claim_submission($conn, $userId, $submissionToken, 'save_farm_step_' . $step);
+        if ($claim === 'duplicate') {
+            $conn->rollback();
+            if ($step === 'review') { header('Location: ../farmer_dashboard.php?setup=done'); exit; }
+            $nextByStep = ['identity' => 'location', 'location' => 'baseline', 'baseline' => 'review'];
+            header('Location: ../farm_setup.php?step=' . ($nextByStep[$step] ?? 'welcome'));
+            exit;
+        }
+    } catch (Throwable $claimError) {
+        error_log('VAYUMA farm setup submission claim failed: ' . get_class($claimError));
+        $conn->rollback();
+        $_SESSION['farm_setup_flash'] = strtolower((string)($GLOBALS['current_language'] ?? 'en')) === 'sw'
+            ? 'Hatukuweza kuhifadhi hatua hii. Majibu yako bado yapo; jaribu tena.'
+            : 'We could not save this step. Your answers are still here; please try again.';
+        $postedFarmId = is_string($_POST['farm_id'] ?? null) && ctype_digit($_POST['farm_id']) ? (int)$_POST['farm_id'] : 0;
+        header('Location: ../farm_setup.php?step=' . $step . ($postedFarmId > 0 ? '&farm_id=' . $postedFarmId : ''));
+        exit;
+    }
 
     /* ================= STEP: IDENTITY ================= */
     if ($step === 'identity') {
@@ -136,6 +156,8 @@ try {
 
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'location', 'identity_done' => 1, 'active_farm_id' => $farmId]);
         $conn->commit();
+        $_SESSION['active_farm_id'] = $farmId;
+        $_SESSION['fw_farm_id'] = $farmId;
         /* Dashboard sync: rebuild today's checklist from the saved farm (never fatal). */
         try {
             syncFarmerDashboardState($conn, $userId, $farmId);
@@ -156,6 +178,26 @@ try {
         $farmId = (int)($_POST['farm_id'] ?? 0);
         $farm = farm_setup_owned_farm($conn, $farmId, $userId);
         if (!$farm) { $conn->rollback(); farm_setup_fail($step, ['farm' => 'Complete the farm details step first.'], [], 0); }
+        $farmLock = $conn->prepare('SELECT id FROM farms WHERE id=? AND user_id=? AND status="active" LIMIT 1 FOR UPDATE');
+        if (!$farmLock) throw new RuntimeException('Farm location save unavailable');
+        $farmLock->bind_param('ii', $farmId, $userId);
+        if (!$farmLock->execute() || !$farmLock->get_result()->fetch_assoc()) { $farmLock->close(); $conn->rollback(); farm_setup_fail($step, ['farm' => 'That farm is no longer available on your account.'], [], 0); }
+        $farmLock->close();
+        $versionStmt = $conn->prepare('SELECT * FROM farm_locations WHERE farm_id=? LIMIT 1 FOR UPDATE');
+        if (!$versionStmt) throw new RuntimeException('Farm location version unavailable');
+        $versionStmt->bind_param('i', $farmId);
+        if (!$versionStmt->execute()) { $versionStmt->close(); throw new RuntimeException('Farm location version unavailable'); }
+        $versionRow = $versionStmt->get_result()->fetch_assoc() ?: null;
+        $versionStmt->close();
+        $expectedVersion = is_string($_POST['location_updated_at'] ?? null) ? trim($_POST['location_updated_at']) : '';
+        $currentVersion = $versionRow ? (string)($versionRow['updated_at'] ?? '') : '';
+        $expectedSignature = is_string($_POST['location_signature'] ?? null) ? $_POST['location_signature'] : '';
+        $currentSignature = vayuma_farm_location_signature($farmId, $userId, $versionRow, (string)($_SESSION['vayuma_csrf_token'] ?? ''));
+        if ($expectedSignature === '' || !hash_equals($currentSignature, $expectedSignature)
+            || ($currentVersion !== '' && $expectedVersion !== $currentVersion) || ($currentVersion === '' && $expectedVersion !== '')) {
+            $conn->rollback();
+            farm_setup_fail($step, ['location_updated_at' => 'This farm location changed in another tab. The latest saved location is loaded; review it before saving again.'], ['farm_id' => (string)$farmId], $farmId);
+        }
 
         $village = trim((string)($_POST['village'] ?? ''));
         $manualMode = ($_POST['location_mode'] ?? '') === 'manual';
@@ -290,6 +332,21 @@ try {
 
         farm_setup_progress_upsert($conn, $userId, ['current_step' => $saveLocationOnly ? 'location' : 'baseline', 'location_done' => 1, 'active_farm_id' => $farmId]);
         $conn->commit();
+        $_SESSION['active_farm_id'] = $farmId;
+        $_SESSION['fw_farm_id'] = $farmId;
+        unset($_SESSION['farm_setup_location_token']);
+        $savedLocation = ['farm_id' => $farmId, 'farm_name' => (string)$farm['farm_name'],
+            'latitude' => $lat, 'longitude' => $lon, 'updated_at' => gmdate('Y-m-d H:i:s')];
+        try {
+            $savedStmt = $conn->prepare('SELECT f.farm_name, fl.latitude, fl.longitude, fl.updated_at FROM farms f LEFT JOIN farm_locations fl ON fl.farm_id=f.id WHERE f.id=? AND f.user_id=? AND f.status="active" LIMIT 1');
+            if ($savedStmt) {
+                $savedStmt->bind_param('ii', $farmId, $userId);
+                if ($savedStmt->execute()) $savedLocation = array_merge($savedLocation, $savedStmt->get_result()->fetch_assoc() ?: []);
+                $savedStmt->close();
+            }
+        } catch (Throwable $savedReadError) { error_log('VAYUMA saved farm location readback skipped.'); }
+        $_SESSION['farm_location_saved'] = $savedLocation;
+        $_SESSION['fd_save_flash'] = ['ok', 'Farm location saved. Dashboard and weather now use the saved farm coordinates.'];
         /* Dashboard sync: location drives weather + checklist context (never fatal). */
         try {
             syncFarmerDashboardState($conn, $userId, $farmId);
@@ -304,7 +361,7 @@ try {
         }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
         if ($saveLocationOnly) {
-            header('Location: ../farm_setup.php?step=location&farm_id=' . $farmId . '&saved=1#gpsCard');
+            header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . '&location_saved=1');
         } else {
             header('Location: ../farm_setup.php?step=baseline&farm_id=' . $farmId . '&saved=1#add-crop');
         }
@@ -447,6 +504,8 @@ try {
         $now = date('Y-m-d H:i:s');
         farm_setup_progress_upsert($conn, $userId, ['current_step' => 'review', 'baseline_done' => 1, 'active_farm_id' => $farmId, 'agronomic_consent_at' => $now]);
         $conn->commit();
+        $_SESSION['active_farm_id'] = $farmId;
+        $_SESSION['fw_farm_id'] = $farmId;
         /* Dashboard sync: the enterprise set changed, so rebuild the checklist (never fatal). */
         try {
             syncFarmerDashboardState($conn, $userId, $farmId);
@@ -483,13 +542,35 @@ try {
         $farmId = (int)($_POST['farm_id'] ?? 0);
         $farm = farm_setup_owned_farm($conn, $farmId, $userId);
         if (!$farm) { $conn->rollback(); farm_setup_fail($step, ['farm' => 'That farm was not found on your account.'], [], 0); }
-        $prog = $conn->prepare('SELECT identity_done, location_done, baseline_done FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
+        $prog = $conn->prepare('SELECT identity_done, location_done, baseline_done, active_farm_id, agronomic_consent_at FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1 FOR UPDATE');
         if (!$prog) throw new RuntimeException('Progress unavailable');
         $prog->bind_param('i', $userId); $prog->execute();
         $flags = $prog->get_result()->fetch_assoc(); $prog->close();
-        if (!$flags || !(int)$flags['identity_done'] || !(int)$flags['location_done'] || !(int)$flags['baseline_done']) {
+        $ready = $flags
+            && (int)$flags['identity_done'] === 1
+            && (int)$flags['location_done'] === 1
+            && (int)$flags['baseline_done'] === 1
+            && (int)($flags['active_farm_id'] ?? 0) === $farmId
+            && !empty($flags['agronomic_consent_at']);
+        // Progress flags alone are not proof that all required data was saved:
+        // verify the selected, owned farm has a usable location and a primary
+        // enterprise before allowing either setup path to become complete.
+        if ($ready) {
+            $required = $conn->prepare(
+                'SELECT EXISTS(SELECT 1 FROM farm_locations fl WHERE fl.farm_id=? AND '
+                . '((NULLIF(TRIM(fl.county_name), \'\') IS NOT NULL) OR (fl.latitude IS NOT NULL AND fl.longitude IS NOT NULL))) AS has_location, '
+                . 'EXISTS(SELECT 1 FROM farm_crops fc WHERE fc.farm_id=? AND fc.is_primary=1 AND NULLIF(TRIM(fc.crop_name), \'\') IS NOT NULL) AS has_primary'
+            );
+            if (!$required) throw new RuntimeException('Setup validation unavailable');
+            $required->bind_param('ii', $farmId, $farmId);
+            if (!$required->execute()) { $required->close(); throw new RuntimeException('Setup validation unavailable'); }
+            $requiredData = $required->get_result()->fetch_assoc() ?: [];
+            $required->close();
+            $ready = (int)($requiredData['has_location'] ?? 0) === 1 && (int)($requiredData['has_primary'] ?? 0) === 1;
+        }
+        if (!$ready) {
             $conn->rollback();
-            farm_setup_fail($step, ['farm' => 'Complete every step before finishing setup.'], [], $farmId);
+            farm_setup_fail($step, ['farm' => 'Complete the saved farm details, location, primary crop and consent before finishing setup.'], [], $farmId);
         }
         // Put completed farmer profiles into the staff review queue. Never
         // auto-approve account identity from farm setup alone.
@@ -520,14 +601,18 @@ try {
             if (!$reviewProfile->execute()) { $reviewProfile->close(); throw new RuntimeException('Verification review queue unavailable'); }
             $reviewProfile->close();
         }
-        farm_setup_progress_upsert($conn, $userId, ['current_step' => 'done', 'review_done' => 1]);
-        $conn->commit();
-        /* Dashboard sync: setup finished — the checklist must match day one (never fatal). */
-        try {
-            syncFarmerDashboardState($conn, $userId, $farmId);
-        } catch (Throwable $syncError) {
-            error_log('VAYUMA dashboard sync skipped.');
+        farm_setup_progress_upsert($conn, $userId, ['current_step' => 'done', 'review_done' => 1, 'active_farm_id' => $farmId]);
+        // Keep the lifecycle profile (the dashboard gate's sole completion
+        // source), primary farm and its daily state in the same transaction as
+        // legacy progress. Repeated final POSTs remain safe: completion time is
+        // preserved and the farm remains explicitly ownership-checked.
+        $completion = vayuma_complete_farmer_setup($conn, $userId, $farmId);
+        if (!in_array($completion['status'] ?? '', ['synced', 'unavailable'], true)) {
+            throw new RuntimeException('Setup completion unavailable');
         }
+        $conn->commit();
+        $_SESSION['active_farm_id'] = $farmId;
+        $_SESSION['fw_farm_id'] = $farmId;
         require_once __DIR__ . '/../lib/funnel_measurement.php';
         vayuma_funnel_measure($conn, 'farm_setup_complete');
         require_once __DIR__ . '/../lib/ai/events.php';

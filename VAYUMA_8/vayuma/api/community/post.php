@@ -3,12 +3,84 @@
 session_start();
 require_once __DIR__ . '/../../lib/community/core.php';
 require_once __DIR__ . '/../../lib/community/Feed.php';
+require_once __DIR__ . '/../../lib/community/feed_artifact.php';
 vayuma_cm_require_tables($conn);
 
 
 vayuma_cm_method('GET');
 $conn->set_charset('utf8mb4');
 $id = (int)($_GET['id'] ?? 0);
+$postKey = strtolower(trim((string)($_GET['post_key'] ?? '')));
+if ($postKey !== '') {
+    if (!preg_match('/^[a-f0-9]{16,64}$/', $postKey)) { vayuma_cm_fail('validation', 'Invalid post key.', 422); }
+    $artifactResult = vayuma_cm_load_feed_artifact();
+    if (empty($artifactResult['ok'])) { vayuma_cm_fail((string)($artifactResult['code'] ?? 'server'), (string)($artifactResult['message'] ?? 'Post unavailable.'), 503); }
+    $source = null;
+    foreach ($artifactResult['artifact']['posts'] as $candidate) {
+        if (is_array($candidate) && hash_equals($postKey, (string)($candidate['post_key'] ?? ''))) { $source = $candidate; break; }
+    }
+    if (!$source) { vayuma_cm_fail('not_found', 'Post not found.', 404); }
+    $body = strip_external_links_php((string)($source['summary'] ?? $source['body'] ?? ''));
+    $paragraphs = [];
+    foreach (($source['body_paragraphs'] ?? []) as $paragraph) {
+        if (is_string($paragraph) && ($clean = strip_external_links_php($paragraph)) !== '') $paragraphs[] = $clean;
+    }
+    $imagePath = vayuma_cm_is_local_image_path((string)($source['image_url'] ?? '')) ? (string)$source['image_url'] : '';
+    $metrics = ['upvotes' => 0, 'downvotes' => 0, 'score' => 0, 'comment_count' => 0];
+    $stmt = $conn->prepare('SELECT upvotes, downvotes, score, comment_count FROM community_post_metrics WHERE post_key = ? LIMIT 1');
+    if ($stmt) {
+        $stmt->bind_param('s', $postKey);
+        $stmt->execute();
+        $metricRow = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($metricRow) foreach ($metrics as $field => $_) $metrics[$field] = (int)($metricRow[$field] ?? 0);
+    }
+    $viewerUserId = vayuma_cm_user_id();
+    $userVote = 0;
+    $bookmarked = 0;
+    if ($viewerUserId > 0) {
+        $viewerStmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE user_id=? AND post_key=? LIMIT 1');
+        if ($viewerStmt) {
+            $viewerStmt->bind_param('is', $viewerUserId, $postKey);
+            $viewerStmt->execute();
+            $userVote = (int)($viewerStmt->get_result()->fetch_assoc()['vote'] ?? 0);
+            $viewerStmt->close();
+        }
+        $savedStmt = $conn->prepare('SELECT 1 FROM community_post_bookmarks WHERE user_id=? AND post_key=? LIMIT 1');
+        if ($savedStmt) {
+            $savedStmt->bind_param('is', $viewerUserId, $postKey);
+            $savedStmt->execute();
+            $bookmarked = $savedStmt->get_result()->fetch_assoc() ? 1 : 0;
+            $savedStmt->close();
+        }
+    }
+    $postType = strtolower(trim((string)($source['post_type'] ?? 'vc_guide')));
+    if (!in_array($postType, ['vc_guide', 'vc_alert', 'vc_market', 'farmer_live'], true)) $postType = 'vc_guide';
+    $sourceName = strip_external_links_php((string)($source['source_name'] ?? ($source['desk_label'] ?? '')));
+    $sourceTitle = strip_external_links_php((string)($source['source_title'] ?? ($source['title'] ?? '')));
+    $licenseTier = strip_external_links_php((string)($source['source_license_tier'] ?? ''));
+    $sourceLicense = $licenseTier === 'cc_by_4_0_attribution_required' ? 'CC BY 4.0 (attribution required)' : $licenseTier;
+    $createdAt = strip_external_links_php((string)($source['created_at'] ?? ''));
+    $artifactPost = [
+        'id' => $postKey, 'post_key' => $postKey, 'type' => $postType,
+        'flair' => strip_external_links_php((string)($source['flair'] ?? 'guide')),
+        'circle_slug' => strip_external_links_php((string)($source['circle_slug'] ?? '')),
+        'title' => strip_external_links_php((string)($source['title'] ?? 'Community post')),
+        'body' => $body, 'body_paragraphs' => $paragraphs, 'image_path' => $imagePath,
+        'desk_label' => strip_external_links_php((string)($source['desk_label'] ?? 'VAYUMA Desk')),
+        'source_name' => $sourceName, 'source_title' => $sourceTitle,
+        'source_license_tier' => $licenseTier,
+        'source' => ['name' => $sourceName, 'title' => $sourceTitle, 'url' => '', 'license' => $sourceLicense, 'year' => null],
+        'county' => strip_external_links_php((string)($source['county_tag'] ?? $source['county'] ?? '')),
+        'risk_tier' => strip_external_links_php((string)($source['risk_tier'] ?? 'A')),
+        'created_at' => $createdAt, 'display_time' => vayuma_cm_display_time($postType, $createdAt),
+        'badges' => [], 'score' => $metrics['score'], 'comment_count' => $metrics['comment_count'],
+        'upvotes' => $metrics['upvotes'], 'downvotes' => $metrics['downvotes'],
+        'user_vote' => $userVote, 'bookmarked' => $bookmarked,
+    ];
+    if (vayuma_cm_contains_prohibited_reference($artifactPost)) { vayuma_cm_fail('server', 'Post failed safety check.', 500); }
+    vayuma_cm_json(true, ['post' => $artifactPost]);
+}
 if ($id < 1) { vayuma_cm_fail('validation', 'Missing post id.', 422); }
 $profile = vayuma_cm_profile($conn);
 $pid = (int)($profile['id'] ?? 0);

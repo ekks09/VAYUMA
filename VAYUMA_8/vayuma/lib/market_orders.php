@@ -67,14 +67,95 @@ function vayuma_mo_notify(mysqli $conn, int $userId, string $type, string $messa
     }
 }
 
+/** Build an authoritative, buyer-safe quote from current listing data. */
+function vayuma_mo_quote(mysqli $conn, array $items, int $buyerId, string $fulfilment, string $address = ''): array
+{
+    if ($buyerId < 1 || count($items) < 1 || count($items) > 20) throw new DomainException('Your cart must contain between 1 and 20 items.');
+    if (!in_array($fulfilment, ['pickup', 'delivery'], true)) throw new DomainException('Choose pickup or delivery.');
+    if ($fulfilment === 'delivery' && mb_strlen(trim($address)) < 4) throw new DomainException('Add a delivery address.');
+    $normalized = [];
+    $seen = [];
+    $productSubtotalMinor = 0;
+    foreach ($items as $raw) {
+        if (!is_array($raw)) throw new DomainException('A cart item could not be checked.');
+        $listingId = filter_var($raw['listing_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $quantityRaw = trim((string)($raw['quantity'] ?? ''));
+        if ($listingId === false || !preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/', $quantityRaw)) throw new DomainException('A cart quantity is not valid.');
+        if (isset($seen[$listingId])) throw new DomainException('Remove duplicate lines for the same listing and try again.');
+        $seen[$listingId] = true;
+        $quantityHundredths = (int)round((float)$quantityRaw * 100);
+        $quantity = $quantityHundredths / 100;
+        if ($quantityHundredths < 1 || $quantity > VAYUMA_MO_MAX_QTY) throw new DomainException('Enter a valid quantity.');
+        $stmt = $conn->prepare(
+            "SELECT pl.id, pl.farmer_id AS seller_id, pl.produce_name, pl.price_per_unit,
+                    pl.quantity AS available_quantity, pl.unit, pl.image, pl.status,
+                    COALESCE(mm.min_order_qty, 1) AS min_order_qty,
+                    COALESCE(sp.shop_name, u.full_name, 'Seller') AS seller_name,
+                    sp.paystack_subaccount_status, sp.paystack_subaccount_code
+             FROM produce_listings pl
+             LEFT JOIN mp_listing_meta mm ON mm.listing_id=pl.id
+             LEFT JOIN mp_seller_profiles sp ON sp.user_id=pl.farmer_id
+             LEFT JOIN users u ON u.id=pl.farmer_id
+             WHERE pl.id=? LIMIT 1"
+        );
+        if (!$stmt) throw new RuntimeException('Could not load the current listing.');
+        $stmt->bind_param('i', $listingId);
+        $stmt->execute();
+        $listing = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$listing || $listing['status'] !== 'available' || (int)$listing['seller_id'] === $buyerId) throw new DomainException('A listing in your cart is no longer available.');
+        if (($listing['paystack_subaccount_status'] ?? '') !== 'verified' || empty($listing['paystack_subaccount_code'])) throw new DomainException('A seller is not yet ready for online payment.');
+        $minimum = (float)$listing['min_order_qty'];
+        $available = (float)$listing['available_quantity'];
+        if ($quantity < $minimum) throw new DomainException('The quantity is below the seller’s minimum order.');
+        if ($quantity > $available) throw new DomainException('There is not enough stock for this quantity.');
+        $unitPriceMinor = paystack_amount_minor_units($listing['price_per_unit']);
+        if ($unitPriceMinor > (int)round(VAYUMA_MO_MAX_PRICE * 100)) throw new DomainException('This listing has an invalid price.');
+        $subtotalMinor = intdiv(($unitPriceMinor * $quantityHundredths) + 50, 100);
+        $productSubtotalMinor += $subtotalMinor;
+        $normalized[] = [
+            'listing_id' => (int)$listing['id'],
+            'seller_id' => (int)$listing['seller_id'],
+            'seller_name' => (string)$listing['seller_name'],
+            'product_name' => (string)$listing['produce_name'],
+            'image' => (string)($listing['image'] ?? ''),
+            'quantity' => number_format($quantity, 2, '.', ''),
+            'available_quantity' => number_format($available, 2, '.', ''),
+            'unit' => (string)$listing['unit'],
+            'unit_price' => number_format($unitPriceMinor / 100, 2, '.', ''),
+            'subtotal' => number_format($subtotalMinor / 100, 2, '.', ''),
+            'min_order_qty' => number_format($minimum, 2, '.', ''),
+        ];
+    }
+    // Current listings have no configured delivery tariff, discount, or buyer
+    // tax. Delivery is arranged with the seller and is explicitly not charged
+    // by VAYUMA at checkout; the 2% split commission is seller-side only.
+    $deliveryMinor = 0;
+    $feesMinor = 0;
+    $discountMinor = 0;
+    $totalMinor = $productSubtotalMinor + $deliveryMinor + $feesMinor - $discountMinor;
+    return [
+        'currency' => 'KES',
+        'fulfilment' => $fulfilment,
+        'items' => $normalized,
+        'product_subtotal' => number_format($productSubtotalMinor / 100, 2, '.', ''),
+        'delivery' => number_format($deliveryMinor / 100, 2, '.', ''),
+        'delivery_note' => $fulfilment === 'delivery' ? 'Delivery is arranged with the seller and is not charged at checkout.' : 'Pickup; no delivery charge.',
+        'fees' => number_format($feesMinor / 100, 2, '.', ''),
+        'discount' => number_format($discountMinor / 100, 2, '.', ''),
+        'total' => number_format($totalMinor / 100, 2, '.', ''),
+    ];
+}
+
 /**
  * Create a pending order (spec §8.2). Returns the order row.
  * Throws DomainException with a user-safe message on validation failure.
  */
-function vayuma_mo_create(mysqli $conn, int $listingId, int $buyerId, float $qty, string $fulfilment, string $address, string $note, string $paymentMethod = 'paystack'): array
+function vayuma_mo_create(mysqli $conn, int $listingId, int $buyerId, float $qty, string $fulfilment, string $address, string $note, string $paymentMethod = 'paystack', string $checkoutToken = '', ?string $expectedUnitPrice = null): array
 {
     if ($paymentMethod !== 'paystack') throw new DomainException('Marketplace orders must be paid through Paystack.');
-    if ($qty <= 0 || $qty > VAYUMA_MO_MAX_QTY) throw new DomainException('Enter a quantity above zero.');
+    if ($checkoutToken !== '' && !preg_match('/^[a-f0-9]{32}$/', $checkoutToken)) throw new DomainException('Checkout confirmation expired. Review your prices again.');
+    if ($qty <= 0 || $qty > VAYUMA_MO_MAX_QTY || abs(($qty * 100) - round($qty * 100)) > 0.000001) throw new DomainException('Enter a quantity above zero using no more than two decimal places.');
     if (!in_array($fulfilment, ['pickup', 'delivery'], true)) throw new DomainException('Choose pickup or delivery.');
     if ($fulfilment === 'delivery' && mb_strlen(trim($address)) < 4) throw new DomainException('Add a delivery address.');
     if (mb_strlen($note) > 300) throw new DomainException('Keep the note under 300 characters.');
@@ -95,15 +176,39 @@ function vayuma_mo_create(mysqli $conn, int $listingId, int $buyerId, float $qty
         $avail = (float)$listing['quantity'];
         if ($qty < $min) throw new DomainException('Minimum order is ' . rtrim(rtrim(number_format($min, 2, '.', ''), '0'), '.') . ' ' . $listing['unit'] . '.');
         if ($qty > $avail) throw new DomainException('Only ' . rtrim(rtrim(number_format($avail, 2, '.', ''), '0'), '.') . ' ' . $listing['unit'] . ' available.');
-        $price = (float)$listing['price_per_unit'];
-        if ($price <= 0 || $price > VAYUMA_MO_MAX_PRICE) throw new DomainException('This listing has an invalid price.');
-        $total = round($price * $qty, 2);
+        try { $priceMinor = paystack_amount_minor_units($listing['price_per_unit']); }
+        catch (Throwable $amountError) { throw new DomainException('This listing has an invalid price.'); }
+        if ($priceMinor > (int)round(VAYUMA_MO_MAX_PRICE * 100)) throw new DomainException('This listing has an invalid price.');
+        $qtyHundredths = (int)round($qty * 100);
+        $totalMinor = intdiv(($priceMinor * $qtyHundredths) + 50, 100);
+        $price = number_format($priceMinor / 100, 2, '.', '');
+        $qtyDecimal = number_format($qtyHundredths / 100, 2, '.', '');
+        $total = number_format($totalMinor / 100, 2, '.', '');
+        if ($expectedUnitPrice !== null && paystack_amount_minor_units($expectedUnitPrice) !== $priceMinor) {
+            throw new DomainException('The seller changed this price. Review the updated price before placing the order.');
+        }
+        if ($checkoutToken !== '') {
+            $existingStmt = $conn->prepare('SELECT id, order_code, quantity, unit_price, total_amount, status FROM mp_orders WHERE buyer_id=? AND checkout_token=? AND listing_id=? LIMIT 1 FOR UPDATE');
+            if (!$existingStmt) throw new RuntimeException('Order confirmation is unavailable.');
+            $existingStmt->bind_param('isi', $buyerId, $checkoutToken, $listingId);
+            $existingStmt->execute();
+            $existingOrder = $existingStmt->get_result()->fetch_assoc();
+            $existingStmt->close();
+            if ($existingOrder) {
+                if (abs(((float)$existingOrder['quantity'] * 100) - $qtyHundredths) > 0.000001
+                    || paystack_amount_minor_units($existingOrder['unit_price']) !== $priceMinor) {
+                    throw new DomainException('This checkout was already used with different item details. Create a fresh quote.');
+                }
+                $conn->commit();
+                return ['id' => (int)$existingOrder['id'], 'order_code' => (string)$existingOrder['order_code'], 'total_amount' => (string)$existingOrder['total_amount'], 'status' => (string)$existingOrder['status'], 'unit_price' => (string)$existingOrder['unit_price']];
+            }
+        }
         $code = vayuma_mo_order_code($conn);
-        $stmt = $conn->prepare('INSERT INTO mp_orders (order_code, listing_id, buyer_id, seller_id, quantity, unit_price, total_amount, unit, fulfilment, delivery_address, buyer_note, payment_method)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+        $stmt = $conn->prepare('INSERT INTO mp_orders (order_code, listing_id, buyer_id, seller_id, quantity, unit_price, total_amount, unit, fulfilment, delivery_address, buyer_note, payment_method, checkout_token)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?, \'\'))');
         if (!$stmt) throw new RuntimeException('Order unavailable');
         $ful = $fulfilment; $addr = trim($address); $nt = trim($note); $unit = (string)$listing['unit'];
-        $stmt->bind_param('siiidddsssss', $code, $listingId, $buyerId, $sellerId, $qty, $price, $total, $unit, $ful, $addr, $nt, $paymentMethod);
+        $stmt->bind_param('siiisssssssss', $code, $listingId, $buyerId, $sellerId, $qtyDecimal, $price, $total, $unit, $ful, $addr, $nt, $paymentMethod, $checkoutToken);
         if (!$stmt->execute()) throw new RuntimeException('Order unavailable');
         $orderId = (int)$conn->insert_id;
         $stmt->close();
@@ -151,29 +256,37 @@ function vayuma_mo_transition(mysqli $conn, int $orderId, int $actorId, string $
         if ($next === null) throw new DomainException('That change is not allowed.');
         $qty = (float)$order['quantity'];
         $listingId = (int)$order['listing_id'];
-        if ($action === 'accept') {
-            // Atomic decrement — two concurrent accepts cannot oversell.
-            $stmt = $conn->prepare('UPDATE produce_listings SET quantity = quantity - ? WHERE id = ? AND quantity >= ?');
+        $stockReserved = (int)($order['stock_reserved'] ?? 0) === 1;
+        $quantityText = number_format($qty, 2, '.', '');
+        if ($action === 'accept' && !$stockReserved) {
+            // Atomic decrement for legacy/unreserved orders. Newly verified
+            // Paystack orders already hold stock and must not decrement twice.
+            $stmt = $conn->prepare('UPDATE produce_listings SET quantity=quantity-? WHERE id=? AND quantity>=?');
             if (!$stmt) throw new RuntimeException('Stock update unavailable');
-            $stmt->bind_param('did', $qty, $listingId, $qty);
+            $stmt->bind_param('sis', $quantityText, $listingId, $quantityText);
             if (!$stmt->execute()) throw new RuntimeException('Stock update unavailable');
             $moved = $stmt->affected_rows;
             $stmt->close();
             if ($moved !== 1) throw new DomainException('Stock just changed — not enough left for this order.');
-            $stmt = $conn->prepare("UPDATE produce_listings SET status = 'sold' WHERE id = ? AND quantity <= 0");
+            $stmt = $conn->prepare("UPDATE produce_listings SET status='sold' WHERE id=? AND quantity<=0");
             if ($stmt) { $stmt->bind_param('i', $listingId); $stmt->execute(); $stmt->close(); }
+            $stockReserved = true;
         }
-        if ($action === 'cancel' && $status === 'accepted') {
-            // Restore stock that the accept decremented (spec §8.2).
-            $stmt = $conn->prepare('UPDATE produce_listings SET quantity = quantity + ?, status = IF(status = \'sold\', \'available\', status) WHERE id = ?');
+        // Pre-migration accepted orders already had stock deducted but have no
+        // stock_reserved marker; restore those by their accepted lifecycle state.
+        $restoreReservedStock = $stockReserved || $status === 'accepted';
+        if (in_array($action, ['cancel', 'decline'], true) && $restoreReservedStock) {
+            $stmt = $conn->prepare("UPDATE produce_listings SET quantity=quantity+?, status=IF(status='sold','available',status) WHERE id=?");
             if (!$stmt) throw new RuntimeException('Stock restore unavailable');
-            $stmt->bind_param('di', $qty, $listingId);
+            $stmt->bind_param('si', $quantityText, $listingId);
             if (!$stmt->execute()) throw new RuntimeException('Stock restore unavailable');
             $stmt->close();
+            $stockReserved = false;
         }
-        $stmt = $conn->prepare('UPDATE mp_orders SET status = ? WHERE id = ?');
+        $reservedFlag = $stockReserved ? 1 : 0;
+        $stmt = $conn->prepare('UPDATE mp_orders SET status=?, stock_reserved=? WHERE id=?');
         if (!$stmt) throw new RuntimeException('Order update unavailable');
-        $stmt->bind_param('si', $next, $orderId);
+        $stmt->bind_param('sii', $next, $reservedFlag, $orderId);
         if (!$stmt->execute()) throw new RuntimeException('Order update unavailable');
         $stmt->close();
         $refundRequired = in_array($action, ['decline', 'cancel'], true)

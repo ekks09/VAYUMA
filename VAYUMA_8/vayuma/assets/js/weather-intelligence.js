@@ -32,6 +32,35 @@
     var offlineBanner = document.getElementById('wxOfflineBanner');
     var offlineBannerText = document.getElementById('wxOfflineBannerText');
 
+    function friendlyFailure(code, status) {
+      return window.VayumaFeedback
+        ? window.VayumaFeedback.failureText(code, status)
+        : (document.documentElement.lang.toLowerCase().indexOf('sw') === 0
+          ? 'Hatukuweza kukamilisha ombi hili. Jaribu tena.'
+          : 'We couldn’t complete that just now. Please try again.');
+    }
+    function refreshStatus(button, message) {
+      if (!button || !button.parentNode) return;
+      var node = button.parentNode.querySelector('[data-wx-refresh-status]');
+      if (!node) {
+        node = document.createElement('span');
+        node.setAttribute('data-wx-refresh-status', '');
+        button.parentNode.appendChild(node);
+      }
+      if (window.VayumaFeedback) window.VayumaFeedback.setStatus(node, message, 'error');
+      else node.textContent = message;
+    }
+    function actionStatus(card, message, isError) {
+      if (!card) return;
+      var node = card.querySelector('[data-wx-action-status]');
+      if (!node) {
+        node = document.createElement('p');
+        node.setAttribute('data-wx-action-status', '');
+        card.appendChild(node);
+      }
+      if (window.VayumaFeedback) window.VayumaFeedback.setStatus(node, message, isError ? 'error' : 'saved');
+      else node.textContent = message;
+    }
     function syncConnectivityBanner() {
       if (!offlineBanner || !offlineBannerText) return;
       if (!navigator.onLine) {
@@ -39,11 +68,17 @@
         if (window.VayumaOfflineStore && userId > 0 && farmId > 0) {
           window.VayumaOfflineStore.getWeatherSnapshot(userId, farmId).then(function (snap) {
             if (snap && snap.fetched_at) {
-              offlineBannerText.textContent =
-                'Offline mode · Showing private IndexedDB forecast cached at ' + snap.fetched_at + ' UTC.';
+              var savedAt = new Date(snap.fetched_at);
+              var sw = document.documentElement.lang.toLowerCase().indexOf('sw') === 0;
+              var locale = sw ? 'sw-KE' : 'en-KE';
+              var savedTime = Number.isFinite(savedAt.getTime()) ? savedAt.toLocaleString(locale) : '';
+              offlineBannerText.textContent = savedTime
+                ? (sw ? 'Huna mtandao. Tunaonyesha utabiri uliohifadhiwa: ' + savedTime + '.' : 'You’re offline. Showing your last saved forecast from ' + savedTime + '.')
+                : (sw ? 'Huna mtandao. Tunaonyesha utabiri uliohifadhiwa; muda wa sasisho haupatikani.' : 'You’re offline. Showing your last saved forecast; its update time is unavailable.');
             } else {
-              offlineBannerText.textContent =
-                'You are offline · Connect to the internet to refresh Open-Meteo telemetry.';
+              offlineBannerText.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0
+                ? 'Huna mtandao. Utabiri utaonyeshwa muunganisho utakaporudi.'
+                : 'You’re offline. Forecast information will refresh when your connection returns.';
             }
           });
         }
@@ -70,7 +105,10 @@
     var refreshBtns = document.querySelectorAll('[data-wx-refresh]');
     refreshBtns.forEach(function (btn) {
       btn.addEventListener('click', function (ev) {
-        if (farmId < 1 || !navigator.onLine) {
+        if (farmId < 1) return;
+        if (!navigator.onLine) {
+          ev.preventDefault();
+          refreshStatus(btn, friendlyFailure('offline', 0));
           return;
         }
         ev.preventDefault();
@@ -87,8 +125,9 @@
           },
           body: JSON.stringify({ farm_id: farmId, csrf_token: csrfToken })
         })
-          .then(function (r) { return r.json(); })
-          .then(function (json) {
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (json) { return { response: r, json: json }; }); })
+          .then(function (result) {
+            var json = result.json;
             if (json && json.ok && json.data) {
               if (window.VayumaOfflineStore && userId > 0) {
                 window.VayumaOfflineStore.saveWeatherSnapshot(userId, farmId, json.data);
@@ -97,16 +136,56 @@
             } else {
               btn.classList.remove('is-loading');
               btn.disabled = false;
+              refreshStatus(btn, friendlyFailure(json && json.error && json.error.code, result.response.status));
             }
           })
           .catch(function () {
             btn.classList.remove('is-loading');
             btn.disabled = false;
+            refreshStatus(btn, friendlyFailure('offline', 0));
           });
       });
     });
 
-    // 5. Interactive 24h Precipitation / Radar Timeline Bar (Play/Pause)
+    // 5. First-hand rain observations are stored separately from model cache.
+    var groundReport = document.querySelector('[data-wx-ground-report]');
+    if (groundReport && farmId > 0) {
+      var groundStatus = groundReport.querySelector('[data-wx-ground-status]');
+      groundReport.querySelectorAll('[data-wx-rain-observed]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          if (!navigator.onLine) {
+            if (groundStatus) groundStatus.textContent = 'You are offline. Reconnect to submit a ground observation.';
+            return;
+          }
+          var buttons = groundReport.querySelectorAll('[data-wx-rain-observed]');
+          buttons.forEach(function (item) { item.disabled = true; });
+          if (groundStatus) groundStatus.textContent = 'Saving your observation…';
+          fetch('api/weather/ground-report.php', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ farm_id: farmId, rain_observed: button.getAttribute('data-wx-rain-observed') === '1', csrf_token: csrfToken })
+          }).then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (json) { return { response: response, json: json }; });
+          }).then(function (result) {
+            var json = result.json;
+            if (result.response.ok && json && json.ok) {
+              if (groundStatus) groundStatus.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0
+                ? 'Uchunguzi wako umehifadhiwa.'
+                : 'Your observation is saved.';
+              window.setTimeout(function () { window.location.reload(); }, 250);
+              return;
+            }
+            if (groundStatus) groundStatus.textContent = friendlyFailure(json && json.error && json.error.code, result.response.status);
+            buttons.forEach(function (item) { item.disabled = false; });
+          }).catch(function () {
+            if (groundStatus) groundStatus.textContent = friendlyFailure('offline', 0);
+            buttons.forEach(function (item) { item.disabled = false; });
+          });
+        });
+      });
+    }
+
+    // 6. Interactive 24h Precipitation / Radar Timeline Bar (Play/Pause)
     var playBtn = document.getElementById('wxRadarPlay');
     var playLabel = document.getElementById('wxRadarPlayLabel');
     var radarReadout = document.getElementById('wxRadarReadout');
@@ -177,11 +256,20 @@
             csrf_token: csrfToken
           })
         })
-          .then(function () {
-            if (card) card.remove();
+          .then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (json) { return { response: response, json: json }; });
+          })
+          .then(function (result) {
+            if (result.response.ok && result.json && result.json.ok) {
+              if (card) card.remove();
+              return;
+            }
+            btn.disabled = false;
+            actionStatus(card, friendlyFailure(result.json && result.json.error && result.json.error.code, result.response.status), true);
           })
           .catch(function () {
-            if (card) card.style.opacity = '0.45';
+            btn.disabled = false;
+            actionStatus(card, friendlyFailure('offline', 0), true);
           });
       });
     });
@@ -194,8 +282,9 @@
         var dedupeKey = btn.getAttribute('data-dedupe-key') || '';
         if (eventId < 1 || !suggestedDate) return;
 
+        var originalLabel = btn.textContent;
         btn.disabled = true;
-        btn.textContent = 'Rescheduling…';
+        btn.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Inasogeza…' : 'Rescheduling…';
 
         fetch('api/calendar/recommendations.php', {
           method: 'POST',
@@ -214,20 +303,24 @@
             csrf_token: csrfToken
           })
         })
-          .then(function (r) { return r.json(); })
-          .then(function (json) {
-            if (json && json.ok) {
-              btn.textContent = 'Moved to ' + suggestedDate;
-              var card = btn.closest('.wx-advisory-card');
-              if (card) {
-                setTimeout(function () { card.remove(); }, 900);
-              }
+          .then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (json) { return { response: response, json: json }; });
+          })
+          .then(function (result) {
+            var card = btn.closest('.wx-advisory-card');
+            if (result.response.ok && result.json && result.json.ok) {
+              btn.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Imehamishwa' : 'Rescheduled';
+              if (card) setTimeout(function () { card.remove(); }, 900);
             } else {
-              window.location.href = 'calendar.php?date=' + encodeURIComponent(suggestedDate);
+              btn.disabled = false;
+              btn.textContent = originalLabel;
+              actionStatus(card, friendlyFailure(result.json && result.json.error && result.json.error.code, result.response.status), true);
             }
           })
           .catch(function () {
-            window.location.href = 'calendar.php?date=' + encodeURIComponent(suggestedDate);
+            btn.disabled = false;
+            btn.textContent = originalLabel;
+            actionStatus(btn.closest('.wx-advisory-card'), friendlyFailure('offline', 0), true);
           });
       });
     });
@@ -389,6 +482,7 @@
     var input = document.getElementById('wxPlaceSearchInput');
     var btn = document.getElementById('wxPlaceSearchBtn');
     var list = document.getElementById('wxPlaceSearchResults');
+    var searchStatus = document.getElementById('wxPlaceSearchStatus');
     if (!input || !btn || !list) return;
 
     function esc(s) {
@@ -402,21 +496,32 @@
       if (q.length < 2) {
         list.hidden = true;
         list.innerHTML = '';
+        if (searchStatus) { searchStatus.hidden = true; searchStatus.textContent = ''; }
         return;
       }
       btn.disabled = true;
+      if (searchStatus) { searchStatus.hidden = true; searchStatus.textContent = ''; }
       fetch('https://geocoding-api.open-meteo.com/v1/search?' + new URLSearchParams({
         name: q,
         count: '6',
         language: 'en',
         format: 'json'
       }))
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (!r.ok) throw new Error('place search unavailable');
+          return r.json();
+        })
         .then(function (data) {
           var items = (data && Array.isArray(data.results)) ? data.results : [];
           list.innerHTML = '';
           if (!items.length) {
             list.hidden = true;
+            if (searchStatus) {
+              searchStatus.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0
+                ? 'Hakuna eneo lililopatikana. Kagua tahajia ujaribu tena.'
+                : 'No places found. Check the spelling and try again.';
+              searchStatus.hidden = false;
+            }
             return;
           }
           items.forEach(function (item) {
@@ -441,6 +546,12 @@
         })
         .catch(function () {
           list.hidden = true;
+          if (searchStatus) {
+            searchStatus.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0
+              ? 'Hatukuweza kutafuta eneo sasa. Jaribu tena ukiwa na mtandao.'
+              : 'We couldn’t search for a place just now. Please try again when connected.';
+            searchStatus.hidden = false;
+          }
         })
         .finally(function () {
           btn.disabled = false;

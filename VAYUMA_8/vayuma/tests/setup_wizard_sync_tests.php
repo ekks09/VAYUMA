@@ -197,6 +197,22 @@ check('shared completion verifies farm ownership and syncs in the caller transac
     str_contains($lifecycleSrc, 'id=? AND user_id=? AND status="active" LIMIT 1 FOR UPDATE')
     && str_contains($lifecycleSrc, 'syncFarmerDashboardState($conn, $userId, $farmId, true)')
     && !str_contains($lifecycleSrc, '->commit('));
+check('shared completion requires persisted identity, location, primary enterprise, and consent',
+    str_contains($lifecycleSrc, 'has_location') && str_contains($lifecycleSrc, 'has_primary')
+    && str_contains($lifecycleSrc, 'consent_at') && str_contains($lifecycleSrc, 'requirements_missing'));
+check('setup POST receipts are claimed in the same transaction and reject cross-owner conflicts',
+    str_contains($lifecycleSrc, 'INSERT IGNORE INTO vayuma_sync_receipts')
+    && str_contains($lifecycleSrc, 'Setup request conflict')
+    && str_contains($wizardSrc, 'vayuma_setup_claim_submission')
+    && str_contains($src('auth/save_farm_step.php'), 'vayuma_setup_claim_submission'));
+check('wizard persists consent before completion and restores it in the review form',
+    str_contains($wizardSrc, "'agronomic_consent_at'")
+    && str_contains($wizardSrc, 'name="agronomic_consent"')
+    && str_contains($wizardSrc, '$prefillConsent'));
+check('offline setup replay retains account identity and clicked submitter values',
+    str_contains($src('frontend/js/offline-queue.js'), 'data-queue-account')
+    && str_contains($src('frontend/js/offline-queue.js'), 'payload[submitter.name]')
+    && str_contains($src('includes/pwa.php'), 'vayuma-account-id'));
 check('conversational completion is CSRF protected and marks review done',
     str_contains($src('onboarding/save_step.php'), 'vayuma_csrf_valid')
     && str_contains($src('onboarding/save_step.php'), "'review_done' => 1")
@@ -210,11 +226,15 @@ check('profile hub never links subscribe.php', !str_contains($profileSrc, 'subsc
 check('profile hub canonical subscription route', substr_count($profileSrc, 'subscription.php') >= 2);
 check('update_farm syncs once per save', substr_count($src('auth/update_farm.php'), 'syncFarmerDashboardState($conn, $userId, $farmId)') === 1);
 check('update_farm_crops syncs on all 5 actions', substr_count($src('auth/update_farm_crops.php'), 'syncFarmerDashboardState($conn, $userId, $farmId)') === 5);
-check('save_farm_step syncs on all 4 steps', substr_count($src('auth/save_farm_step.php'), 'syncFarmerDashboardState($conn, $userId, $farmId)') === 4);
-check('every sync hook is wrapped never-fatal',
-    substr_count($src('auth/save_farm_step.php'), 'VAYUMA dashboard sync skipped.') === 4
+$legacySetupSrc = $src('auth/save_farm_step.php');
+check('legacy setup syncs intermediate saves and delegates completion transactionally',
+    substr_count($legacySetupSrc, 'syncFarmerDashboardState($conn, $userId, $farmId)') === 3
+    && str_contains($legacySetupSrc, 'vayuma_complete_farmer_setup($conn, $userId, $farmId)'));
+check('standalone save sync hooks remain never-fatal; lifecycle completion is transactional',
+    substr_count($legacySetupSrc, 'VAYUMA dashboard sync skipped.') === 3
     && substr_count($src('auth/update_farm_crops.php'), 'VAYUMA dashboard sync skipped.') === 5
-    && substr_count($src('auth/update_farm.php'), 'VAYUMA dashboard sync skipped.') === 1);
+    && substr_count($src('auth/update_farm.php'), 'VAYUMA dashboard sync skipped.') === 1
+    && str_contains($lifecycleSrc, 'syncFarmerDashboardState($conn, $userId, $farmId, true)'));
 check('dashboard gates incomplete setups to the wizard',
     str_contains($dashSrc, 'setup_wizard.php') && str_contains($dashSrc, 'vayuma_setup_gate_state'));
 check('dashboard setup-complete banner present', str_contains($dashSrc, 'setup=complete') || str_contains($dashSrc, 'su_done'));

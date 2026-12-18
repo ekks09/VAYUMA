@@ -12,6 +12,6 @@ if ($orderId === false || $orderId === null) {
     exit;
 }
 
-$_SESSION['mpesa_error'] = 'Bank transfer is no longer available for new orders. Pay with M-Pesa PayBill instead.';
+$_SESSION['mpesa_error'] = 'This payment option is no longer available. Use the secure Paystack checkout for marketplace orders, and check My Orders before retrying.';
 header('Location: payment.php?order_id=' . $orderId);
 exit;

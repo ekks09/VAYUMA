@@ -4,8 +4,9 @@
  * network is down or the request fails, then flush idempotently when
  * connectivity returns. Every entry carries a client-generated UUID
  * `idempotency_key`; the APIs record it (synced_mutations) so a retry can
- * never double-apply. Entries older than 7 days are dropped; 401/403
- * responses are dropped as unrecoverable (expired session).
+ * never double-apply. Pending entries are retained until the server confirms
+ * them; authentication, validation and transient failures never masquerade as
+ * success or silently discard a farmer's saved change.
  * No dependencies. Exposes window.VayumaQueue. */
 (function () {
   'use strict';
@@ -13,7 +14,6 @@
 
   var DB_NAME = 'vayuma_offline';
   var STORE = 'vayuma_sync_queue';
-  var MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
   var dbPromise = null;
   var flushing = false;
 
@@ -57,9 +57,9 @@
     });
   }
 
-  function enqueue(url, fields) {
+  function enqueue(url, fields, idempotencyKey) {
     var entry = {
-      idempotency_key: uuid(),
+      idempotency_key: /^[A-Za-z0-9-]{8,64}$/.test(String(idempotencyKey || '')) ? String(idempotencyKey) : uuid(),
       url: url,
       fields: fields || {},
       queued_at: Date.now()
@@ -108,9 +108,9 @@
       var el = document.getElementById('vaNetStatus');
       if (el) {
         if (n > 0) {
-          el.textContent = isSw()
-            ? 'Imehifadhiwa Nje ya Mtandao · Itasawazishwa (' + n + ')'
-            : 'Saved Offline · Will Sync (' + n + ')';
+          el.textContent = !navigator.onLine
+            ? (isSw() ? 'Imehifadhiwa kwenye kifaa · Itasawazishwa mtandao ukirudi (' + n + ')' : 'Saved on this device · Will sync when connected (' + n + ')')
+            : (isSw() ? 'Inasubiri kusawazishwa (' + n + ')' : 'Waiting to sync (' + n + ')');
           el.classList.add('is-visible');
         } else if (navigator.onLine) {
           el.textContent = '';
@@ -128,33 +128,47 @@
     if (flushing || !navigator.onLine) return Promise.resolve(0);
     flushing = true;
     return allEntries().then(function (entries) {
-      var now = Date.now();
-      var chain = Promise.resolve(0);
+      var chain = Promise.resolve({ sent: 0, authBlocked: false });
       entries.forEach(function (entry) {
-        chain = chain.then(function (sent) {
-          if (!entry || !entry.idempotency_key || !entry.url) return sent;
-          if (now - (entry.queued_at || now) > MAX_AGE_MS) {
-            return removeEntry(entry.idempotency_key).then(function () { return sent; });
-          }
+        chain = chain.then(function (state) {
+          if (state.authBlocked || !entry || !entry.idempotency_key || !entry.url) return state;
           var body = new URLSearchParams();
-          Object.keys(entry.fields || {}).forEach(function (k) { body.append(k, entry.fields[k]); });
+          Object.keys(entry.fields || {}).forEach(function (k) {
+            if (entry.fields[k] != null) body.append(k, String(entry.fields[k]));
+          });
           body.append('idempotency_key', entry.idempotency_key);
           return fetch(entry.url, {
             method: 'POST', body: body, credentials: 'same-origin',
             headers: { 'Accept': 'application/json' }
           }).then(function (r) {
-            if (r.ok || r.status === 401 || r.status === 403) {
-              return removeEntry(entry.idempotency_key).then(function () { return sent + 1; });
-            }
-            return sent; // 5xx / unexpected: keep for the next attempt
-          }).catch(function () { return sent; }); // network still down: keep
+            if (r.status === 401 || r.status === 403) return { sent: state.sent, authBlocked: true };
+            return r.json().catch(function () { return null; }).then(function (json) {
+              if (r.ok && json && json.ok === true) {
+                return removeEntry(entry.idempotency_key).then(function () {
+                  try { document.dispatchEvent(new CustomEvent('vayuma:queuesynced', { detail: { idempotency_key: entry.idempotency_key, url: entry.url } })); } catch (e) {}
+                  return { sent: state.sent + 1, authBlocked: false };
+                });
+              }
+              // Keep all unconfirmed entries, including validation and server
+              // failures. The farmer can correct/retry without data loss.
+              try { document.dispatchEvent(new CustomEvent('vayuma:queuefailed', { detail: { idempotency_key: entry.idempotency_key, status: r.status } })); } catch (e) {}
+              return state;
+            });
+          }).catch(function () { return state; }); // connection lost: keep queued
         });
       });
       return chain;
-    }).then(function (sent) {
+    }).then(function (state) {
       flushing = false;
-      refreshBadge();
-      return sent;
+      return refreshBadge().then(function () {
+        if (state.authBlocked) {
+          var status = document.getElementById('vaNetStatus');
+          if (status) status.textContent = isSw()
+            ? 'Taarifa zako zimehifadhiwa kwenye kifaa. Ingia tena ili kuzisawazisha.'
+            : 'Your changes are saved on this device. Sign in again to sync them.';
+        }
+        return state.sent;
+      });
     }, function () {
       flushing = false;
       return 0;
@@ -162,6 +176,7 @@
   }
 
   window.VayumaQueue = {
+    uuid: uuid,
     enqueue: enqueue,
     flush: flush,
     pending: pending,

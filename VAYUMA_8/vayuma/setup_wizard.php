@@ -58,6 +58,7 @@ $fail = static function (int $step, array $errors, array $old): void {
     $_SESSION['setup_wizard_old'] = $old;
     header('Location: setup_wizard.php?step=' . $step); exit;
 };
+$requestUuid = bin2hex(random_bytes(16));
 
 /* ------------------------- shared context (owned rows only) ------------------------- */
 $profile = null;
@@ -69,6 +70,15 @@ try {
         $stmt->close();
     }
 } catch (Throwable $e) { $profile = null; }
+$setupProgress = null;
+try {
+    $stmt = $conn->prepare('SELECT agronomic_consent_at FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
+    if ($stmt) {
+        $stmt->bind_param('i', $userId); $stmt->execute();
+        $setupProgress = $stmt->get_result()->fetch_assoc() ?: null;
+        $stmt->close();
+    }
+} catch (Throwable $e) { $setupProgress = null; }
 
 /** First owned active farm (fresh accounts reach the wizard with none). */
 $ownedFarm = null;
@@ -169,6 +179,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
         try {
             if (!$conn->begin_transaction()) throw new RuntimeException('save');
+            $claim = vayuma_setup_claim_submission($conn, $userId, (string)($_POST['client_request_uuid'] ?? ''), 'setup_wizard_step_1');
+            if ($claim === 'duplicate') {
+                $conn->rollback();
+                header('Location: setup_wizard.php?step=2'); exit;
+            }
             if ($farmId > 0) {
                 $stmt = $conn->prepare('UPDATE farms SET farm_name=?, farm_size=?, farm_size_unit=?, land_tenure=? WHERE id=? AND user_id=? AND status="active"');
                 if (!$stmt) throw new RuntimeException('save');
@@ -200,6 +215,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $profStmt->bind_param('ii', $userId, $farmId);
             if (!$profStmt->execute()) { $profStmt->close(); throw new RuntimeException('save'); }
             $profStmt->close();
+            vayuma_setup_progress_sync($conn, $userId, $farmId, 'baseline', 1, 1, 0, 0);
             if (!$conn->commit()) throw new RuntimeException('save');
             $_SESSION['fw_farm_id'] = $farmId;
             header('Location: setup_wizard.php?step=2'); exit;
@@ -246,6 +262,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         try {
             if (!$conn->begin_transaction()) throw new RuntimeException('save');
+            $claim = vayuma_setup_claim_submission($conn, $userId, (string)($_POST['client_request_uuid'] ?? ''), 'setup_wizard_step_2');
+            if ($claim === 'duplicate') {
+                $conn->rollback();
+                header('Location: setup_wizard.php?step=3'); exit;
+            }
             $cropRow = vayuma_sync_set_primary_enterprise($conn, $farmId, $cropName, $kind, $productionType);
             if (!$cropRow) throw new RuntimeException('save');
             $nowStr = vayuma_sync_datetime_eat();
@@ -261,6 +282,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $profStmt->bind_param('iis', $userId, $farmId, $experience);
             if (!$profStmt->execute()) { $profStmt->close(); throw new RuntimeException('save'); }
             $profStmt->close();
+            vayuma_setup_progress_sync($conn, $userId, $farmId, 'review', 1, 1, 1, 0);
             if (!$conn->commit()) throw new RuntimeException('save');
             header('Location: setup_wizard.php?step=3'); exit;
         } catch (Throwable $e) {
@@ -278,11 +300,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $setLater = ($_POST['finish'] ?? '') === 'later';
         $stage = trim((string)($_POST['stage_code'] ?? ''));
         $anchorRaw = trim((string)($_POST['anchor_date'] ?? ''));
+        $consentChecked = (string)($_POST['agronomic_consent'] ?? '') === '1';
+        $consentPreviouslyGranted = !empty($setupProgress['agronomic_consent_at']);
+        $hasConsent = $consentChecked || $consentPreviouslyGranted;
         $kind = (($primaryCrop['crop_category'] ?? 'crop') === 'livestock') ? 'livestock' : 'crop';
-        $oldInput = ['stage_code' => $stage, 'anchor_date' => $anchorRaw];
+        $oldInput = ['stage_code' => $stage, 'anchor_date' => $anchorRaw, 'agronomic_consent' => $consentChecked ? '1' : ''];
         $errs = [];
         $stageOptions = vayuma_sync_stage_options($kind);
         if (!isset($stageOptions[$stage])) $errs['stage_code'] = t('su_err_stage');
+        if (!$hasConsent) $errs['agronomic_consent'] = t('su_err_consent');
         $anchorDate = null;
         if (!$setLater && $anchorRaw !== '') {
             $anchorDate = $eatDateValid($anchorRaw);
@@ -292,12 +318,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
         try {
             if (!$conn->begin_transaction()) throw new RuntimeException('save');
+            $claim = vayuma_setup_claim_submission($conn, $userId, (string)($_POST['client_request_uuid'] ?? ''), 'setup_wizard_step_3');
+            if ($claim === 'duplicate') {
+                $conn->rollback();
+                header('Location: farmer_dashboard.php?setup=complete'); exit;
+            }
             $nowStr = vayuma_sync_datetime_eat();
             if (!vayuma_sync_adopt_enterprise($conn, $userId, $farmId, $primaryCrop, $stage, $setLater ? null : $anchorDate, $nowStr, $setLater && $anchorRaw === '')) {
                 throw new RuntimeException('save');
             }
-            // The shared lifecycle writer materializes the checklist in the
-            // SAME transaction: completion and today's tasks are atomic.
+            $consentAt = $consentChecked ? $nowStr : (string)($setupProgress['agronomic_consent_at'] ?? '');
+            vayuma_setup_progress_sync($conn, $userId, $farmId, 'done', 1, 1, 1, 1, $consentAt !== '' ? $consentAt : null);
+            // The shared lifecycle writer validates persisted identity,
+            // location, primary enterprise, and consent, then materializes the
+            // checklist in this SAME transaction.
             $completion = vayuma_complete_farmer_setup($conn, $userId, $farmId);
             if (($completion['status'] ?? '') !== 'synced') throw new RuntimeException('completion');
             if (!$conn->commit()) throw new RuntimeException('save');
@@ -327,6 +361,7 @@ $prefillEnterprise = $val('enterprise', $primaryCrop['crop_name'] ?? '');
 $prefillExperience = $val('experience_level', $profile['experience_level'] ?? 'intermediate');
 $prefillStage = $val('stage_code', $stageRow['stage_code'] ?? 'planned');
 $prefillAnchor = $val('anchor_date', $stageRow['reference_date'] ?? '');
+$prefillConsent = $val('agronomic_consent', !empty($setupProgress['agronomic_consent_at']) ? '1' : '');
 $stepTitles = [1 => t('su_s1_title'), 2 => t('su_s2_title'), 3 => t('su_s3_title')];
 $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
 ?>
@@ -337,7 +372,7 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title><?= $h(t('su_wizard_title')) ?> | VAYUMA TRIX</title>
-    <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5">
+    <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
     <link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1">
 </head>
 <body class="sw-body">
@@ -376,8 +411,9 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
         <?php if ($formErr = $err('form')): ?><div class="sw-alert" role="alert"><?= $h($formErr) ?></div><?php endif; ?>
 
         <?php if ($step === 1): ?>
-        <form method="POST" action="setup_wizard.php?step=1" novalidate>
+        <form method="POST" action="setup_wizard.php?step=1" data-offline-queue="setup_wizard_step_1" data-queue-account="<?= (int)$userId ?>" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h($requestUuid) ?>">
             <input type="hidden" name="wizard_step" value="1">
             <div class="sw-field">
                 <label for="farm_name"><?= $h(t('su_farm_name')) ?> <span class="sw-req" aria-hidden="true">*</span></label>
@@ -440,8 +476,9 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
         </form>
 
         <?php elseif ($step === 2): ?>
-        <form method="POST" action="setup_wizard.php?step=2" novalidate>
+        <form method="POST" action="setup_wizard.php?step=2" data-offline-queue="setup_wizard_step_2" data-queue-account="<?= (int)$userId ?>" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h($requestUuid) ?>">
             <input type="hidden" name="wizard_step" value="2">
             <div class="sw-field">
                 <label for="enterprise"><?= $h(t('su_enterprise')) ?> <span class="sw-req" aria-hidden="true">*</span></label>
@@ -482,8 +519,9 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
         </form>
 
         <?php else: ?>
-        <form method="POST" action="setup_wizard.php?step=3" novalidate>
+        <form method="POST" action="setup_wizard.php?step=3" data-offline-queue="setup_wizard_step_3" data-queue-account="<?= (int)$userId ?>" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h($requestUuid) ?>">
             <input type="hidden" name="wizard_step" value="3">
             <?php if ($primaryCrop): ?>
             <p class="sw-context"><?= $h($primaryCrop['crop_name']) ?> · <?= $h($primaryKind === 'livestock' ? t('su_group_livestock') : t('su_group_cereals')) ?></p>
@@ -503,6 +541,13 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
                 <input id="anchor_date" name="anchor_date" type="date" value="<?= $h($prefillAnchor) ?>">
                 <p class="sw-hint"><?= $h(t('su_anchor_hint')) ?></p>
                 <?php if ($e = $err('anchor_date')): ?><p class="sw-error"><?= $h($e) ?></p><?php endif; ?>
+            </div>
+            <div class="sw-field sw-consent">
+                <label for="agronomic_consent">
+                    <input id="agronomic_consent" name="agronomic_consent" type="checkbox" value="1" required <?= $prefillConsent === '1' ? 'checked' : '' ?>>
+                    <?= $h(t('su_agronomic_consent')) ?>
+                </label>
+                <?php if ($e = $err('agronomic_consent')): ?><p class="sw-error" role="alert"><?= $h($e) ?></p><?php endif; ?>
             </div>
             <div class="sw-actions">
                 <a class="sw-btn sw-btn--ghost" href="setup_wizard.php?step=2"><span aria-hidden="true">←</span> <?= $h(t('su_back')) ?></a>

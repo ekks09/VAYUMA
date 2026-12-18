@@ -242,7 +242,8 @@ img{display:block;max-width:100%}
 .cm-outline{min-height:32px;padding:0 14px;border-radius:var(--radius-pill);border:1px solid var(--accent-emerald);color:var(--accent-emerald);font:700 13px/30px var(--font-sans)}
 .cm-circlerow{display:flex;align-items:center;gap:12px;height:72px;border-bottom:1px solid var(--edge)}
 .cm-circle-icon{width:40px;height:40px;border-radius:var(--radius-inner);display:inline-flex;align-items:center;justify-content:center;font:700 14px/1 var(--font-sans);flex:0 0 auto}
-.cm-inbox-row{display:flex;gap:10px;align-items:center;min-height:64px;border-bottom:1px solid var(--edge);padding:8px 0}
+.cm-inbox-row{display:flex;gap:10px;align-items:center;min-height:64px;border-bottom:1px solid var(--edge);padding:8px 0;cursor:pointer}
+.cm-inbox-row:focus-visible{outline:2px solid var(--accent-emerald);outline-offset:2px;border-radius:8px}
 .cm-inbox-row.is-unread{background:var(--bg-surface-elevated);border-left:3px solid var(--accent-emerald);padding-left:9px}
 
 /* toast / offline / end / error */
@@ -281,10 +282,11 @@ body.community-route [data-vayuma-fab]{display:none!important}
    reachable while scrolling, and give the long-form social feed a calm reading
    column on tablets and desktop without changing its full-bleed mobile cards. */
 html:has(body.community-route) {
+  overflow-x: clip;
   scroll-padding-top: calc(var(--hdr-h) + var(--strip-h) + var(--safe-t));
   overscroll-behavior-y: contain;
 }
-body.community-route { min-height: 100dvh; overscroll-behavior-y: contain; overscroll-behavior: contain; touch-action: pan-y; }
+body.community-route { min-height: 100dvh; overflow-x: clip; overscroll-behavior-y: contain; touch-action: auto; }
 body.community-route > .cm-header {
   position: sticky; top: 0; z-index: var(--z-hdr); transform: none;
   padding-top: max(var(--safe-t), env(safe-area-inset-top, 0px));
@@ -313,7 +315,7 @@ body.community-route .cm-newposts { z-index: var(--z-toast); }
 .cm-fab{
   position:fixed;
   right:max(16px,env(safe-area-inset-right));
-  bottom:calc(var(--dock-height,66px) + var(--dock-gap,14px) + env(safe-area-inset-bottom) + 20px);
+  bottom:var(--dock-float-bottom,108px);
   z-index:70;width:56px;height:56px;border-radius:50%;
   background:#10B981;color:#fff;border:0;
   box-shadow:0 8px 24px rgba(16,185,129,.35);cursor:pointer;
@@ -477,6 +479,7 @@ body.community-route .cm-toolbar {
 .cm-postfab:active { transform:scale(.97); }
 .cm-newposts { max-width:calc(100vw - 32px); white-space:nowrap; }
 .cm-feed-sync { min-height:18px; }
+.cm-stale-feed-time { margin-top:4px; color:var(--text-muted); font:500 12px/18px var(--font-sans); }
 .cm-actions,.cm-vote,.cm-cmt-pill,.cm-actions .cm-right { min-width:0; }
 .cm-score,.cm-cmt-pill span { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .cm-actions .cm-right { flex:0 0 auto; }
@@ -504,7 +507,13 @@ body.community-route .cm-toolbar {
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, .06));
 }
-.cm-topstack .cm-header { position: static; }
+.cm-topstack .cm-header,
+.cm-topstack .cm-strip,
+.cm-topstack .cm-toolbar { position: static; top: auto; }
+/* The wrapper owns the sticky stack; sticky children with independent top
+   offsets compete with it and clip the tabs/toolbar on mobile scroll. */
+.cm-topstack .cm-strip,
+.cm-topstack .cm-toolbar { transform: none; }
 .cm-title { cursor: pointer; }
 .cm-postbtn-away { display: none !important; }
 .cm-postfab {

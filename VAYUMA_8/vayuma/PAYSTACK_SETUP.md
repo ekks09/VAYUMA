@@ -1,6 +1,6 @@
 # Paystack integration — implementation and safe rollout
 
-This guide describes the payment code, selected billing rules, database migrations, and deployment controls. Payments automatically become available once complete mode-matched Paystack configuration, valid public HTTPS subscription/marketplace callbacks and webhook, KES/mobile-money configuration, and the correct deployment environment are present. `PAYMENTS_ENABLED=0` remains an emergency kill switch; it always disables processing. Incomplete or invalid configuration fails closed. This workspace cannot independently verify a deployed database, merchant settings, seller settlement readiness, or reconciliation evidence.
+This guide describes the payment code, selected billing rules, database migrations, and deployment controls. Payment processing is opt-in in every environment: `PAYMENTS_ENABLED` must be exactly `1`, in addition to complete mode-matched configuration and valid public HTTPS callbacks/webhook. Production requires explicit `APP_ENV=production` plus `PAYSTACK_ENV=live`; all non-production environments require explicit Test Mode. Missing or mismatched mode and incomplete configuration fail closed. `PAYMENTS_ENABLED=0` disables new transaction initialization while valid configuration remains available for existing verification/webhook/refund reconciliation. See `PAYSTACK_PRODUCTION_READINESS.md` for the Render Live Mode runbook. This workspace cannot independently verify a deployed database, merchant settings, seller settlement readiness, or reconciliation evidence.
 
 ## Confirmed product rules
 
@@ -9,7 +9,7 @@ This guide describes the payment code, selected billing rules, database migratio
 - **Marketplace commission:** VAYUMA platform fee is 2% of the order total, rounded to the nearest KES cent. Paystack processing fees are separate and must be confirmed from sandbox settlement reports before launch.
 - **Refund behavior:** seller decline or buyer/seller cancellation of a paid order requests a full Paystack refund. The order remains `refund_pending` until a signed provider event confirms the refund. Ambiguous requests are not retried automatically; they require reconciliation.
 - **Seller settlement:** each seller must have a Paystack subaccount that has been independently verified by an authorized administrator before payment checkout is allowed.
-- **Current payment methods:** subscription and marketplace checkout always request Paystack `mobile_money` (M-Pesa where enabled for VAYUMA's merchant account). `PAYSTACK_CHECKOUT_CHANNELS` may add other methods only when they are enabled for the merchant. VAYUMA does not send STK pushes through a separate M-Pesa integration.
+- **Payment methods:** hosted checkout receives only the explicitly configured `PAYSTACK_CHECKOUT_CHANNELS`. The code does not establish that a method is available for a particular live merchant, country, or currency; an authorized operator must verify capabilities in Paystack before setting `PAYSTACK_CAPABILITIES_CONFIRMED=1`. VAYUMA does not send STK pushes through a separate M-Pesa integration.
 
 ## Subscription catalogue
 
@@ -39,7 +39,7 @@ The initial role defaults are seeded in `database/migrations/subscriptions.sql`.
 
 ## Current safety state
 
-`includes/payment_gate.php` automatically allows processing when all runtime checks pass, unless `PAYMENTS_ENABLED=0` is set as an emergency stop. Test keys are allowed only outside production; live keys require `APP_ENV=production`; the secret key must match the mode (and an optional public key must also match); KES and mobile money must be configured; webhook signing secret and all three active public HTTPS URLs must be present; and the marketplace fee must remain 200 basis points. Any missing, invalid, or throwing configuration fails closed. Set live credentials only in the production secret manager after the deployment owner has verified the safeguards. SQL does not control this PHP gate.
+`includes/payment_gate.php` stays closed unless `PAYMENTS_ENABLED=1`. `PAYSTACK_ENV` must be explicit: production requires `APP_ENV=production` and `PAYSTACK_ENV=live`; every non-production environment requires `PAYSTACK_ENV=test`. The secret prefix must match (and a configured public key must match); KES, non-empty explicitly confirmed checkout channels, all three active public HTTPS URLs, and `PAYSTACK_MARKETPLACE_FEE_BPS=200` are required. Standard Paystack webhook HMAC verification uses the API secret; optional timestamped-signature secrets are not required for the standard header. Missing or invalid configuration fails closed. Production values come from Render environment variables only; the local config file is ignored in production. SQL does not control this PHP gate.
 
 The current marketplace uses `mp_orders` from `database/migrations/2026_12_marketplace_store.sql`. Its older payment pages use the separate legacy `orders`/`payments` tables; those pages are not the Agri Store checkout flow. The new split-payment code uses `mp_paystack_payments` and does not reuse the old marketplace ledger.
 
@@ -57,6 +57,7 @@ Apply to an isolated staging database in this dependency order, after reviewing 
 8. `database/migrations/2026_12_trial_61_days.sql` (sets paid plans to the approved 61-day trial).
 9. `database/migrations/paystack_manual_renewal.sql` (sets `auto_renew=0` for every current subscription and changes the column default to `0`).
 10. `database/migrations/paystack_marketplace_split.sql` (seller subaccount references, split-payment attempts, refund state, webhook dedupe and seller-account audit log).
+11. `database/migrations/paystack_checkout_integrity.sql` (checkout quote/idempotency and stock reservation fields, customer email snapshots, and guarded unique reference/transaction indexes).
 
 This exact sequence is now registered in **Admin → Database Setup → Apply Database Setup**. It runs only when an administrator submits that CSRF-protected action; ordinary page loads and deployment do not execute the billing migrations. Back up staging first and inspect the resulting columns/indexes. The migrations prepare the schema but do not enable payment processing. Do not apply the old `paystack_payments.sql` as a substitute for the new `mp_paystack_payments` ledger.
 
@@ -66,19 +67,20 @@ Set secrets only in the deployment secret manager or a local ignored config file
 
 | Setting | Purpose |
 |---|---|
-| `PAYSTACK_SECRET_KEY` | Server-side API key; use a test key in staging |
-| `PAYSTACK_PUBLIC_KEY` | Optional for server-hosted checkout; if set, its `pk_test_` / `pk_live_` prefix must match the selected mode |
-| `PAYMENTS_ENABLED` | Optional emergency kill switch: set to `0` to disable. When unset or `1`, complete valid configuration auto-enables processing |
-| `APP_ENV` | Live Paystack requires exactly `production`; test mode is rejected in production |
-| `PAYSTACK_ENV` | `test` or `live`; must match both key prefixes and deployment environment |
+| `APP_ENV` | Must be explicit. Use `production` only on the production service; staging/development must not use live keys |
+| `PAYSTACK_ENV` | Required explicit mode: `live` only with `APP_ENV=production`; `test` everywhere else |
+| `PAYMENTS_ENABLED` | Required explicit opt-in: exactly `1` opens the configured mode. Leave unset/`0` until approval; any other value fails closed |
+| `PAYSTACK_SECRET_KEY` | Required server-side API key: `sk_live_...` in production, `sk_test_...` in non-production. Production reads it only from environment variables |
+| `PAYSTACK_PUBLIC_KEY` | Optional; current hosted checkout does not use it in the browser. If set, prefix must match mode |
+| `PAYSTACK_CURRENCY` | Required, currently exactly `KES`; no currency default. Confirm live account/currency support before setting |
+| `PAYSTACK_CHECKOUT_CHANNELS` | Required comma-separated merchant-enabled channel IDs; no default and no assumed channel. Each screen lists only configured channels |
+| `PAYSTACK_CAPABILITIES_CONFIRMED` | Required operator confirmation: set to `1` only after live currency/channel/subaccount review |
+| `PAYSTACK_SUBSCRIPTION_CALLBACK_URL` | Required public HTTPS return URL, `/paystack_subscription_return.php` |
+| `PAYSTACK_MARKETPLACE_CALLBACK_URL` | Required public HTTPS return URL, `/api/market/paystack_return.php` |
+| `PAYSTACK_WEBHOOK_URL` | Required public HTTPS URL registered in Paystack: `/paystack_webhook.php` |
+| `PAYSTACK_WEBHOOK_SECRET` / `PAYSTACK_WEBHOOK_SECRETS` | Optional timestamped-signature verification/rotation secrets. Standard `X-Paystack-Signature` uses `PAYSTACK_SECRET_KEY` |
+| `PAYSTACK_MARKETPLACE_FEE_BPS` | Required exactly `200` (2%); runtime rejects a different or missing value |
 | `PAYSTACK_CALLBACK_URL` | Legacy non-split callback; retired routes no longer use it and the active gate does not require it |
-| `PAYSTACK_CURRENCY` | Currency supported by the merchant Paystack account; current default `KES` |
-| `PAYSTACK_CHECKOUT_CHANNELS` | Optional comma-separated hosted-checkout methods (default `mobile_money`); mobile money is mandatory, add other methods only when enabled for the merchant |
-| `PAYSTACK_SUBSCRIPTION_CALLBACK_URL` | Public HTTPS callback, `/paystack_subscription_return.php` |
-| `PAYSTACK_MARKETPLACE_CALLBACK_URL` | Public HTTPS callback, `/api/market/paystack_return.php` |
-| `PAYSTACK_WEBHOOK_SECRET` | Signature verification secret; use the Paystack dashboard's webhook signing configuration |
-| `PAYSTACK_WEBHOOK_URL` | Public HTTPS URL registered in Paystack: `/paystack_webhook.php` |
-| `PAYSTACK_MARKETPLACE_FEE_BPS` | Must remain `200` (2%); runtime rejects a different value until the commercial change is reviewed |
 
 Use the actual deployed origin and application subdirectory in callback URLs. Do not derive public callback origins from untrusted request headers. Localhost cannot receive Paystack webhooks; use a controlled HTTPS staging deployment or a tunnel whose signing and access controls are understood.
 

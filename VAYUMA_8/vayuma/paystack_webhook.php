@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/payment_gate.php';
-vayuma_require_payment_processing();
+vayuma_require_payment_verification();
 /**
  * VAYUMA Paystack webhook listener.
  *
@@ -27,8 +27,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 
-$paystackConfig = require __DIR__ . '/config/paystack.php';
-$secretKey = getenv('PAYSTACK_SECRET_KEY') ?: $paystackConfig['secret_key'];
+$paystackConfig = paystack_client_config();
+$secretKey = (string)($paystackConfig['secret_key'] ?? '');
 if (empty($secretKey) || str_starts_with($secretKey, 'YOUR_')) {
     error_log('VAYUMA Paystack webhook: secret key not configured.');
     http_response_code(503);
@@ -88,16 +88,28 @@ if ($marketReference !== '' && in_array($eventName, ['charge.success', 'charge.f
                 $verifiedMarketTransaction = paystack_client_verify($marketReference);
                 vayuma_mp_paystack_settle($conn, $marketReference, $verifiedMarketTransaction);
             } elseif ($eventName === 'charge.failed') {
-                $conn->begin_transaction();
-                $failStmt = $conn->prepare("UPDATE mp_paystack_payments SET status='failed', failure_reason='Provider reported charge failure' WHERE reference=? AND status='pending'");
-                $failStmt->bind_param('s', $marketReference);
-                $failStmt->execute();
-                $failStmt->close();
-                $orderStmt = $conn->prepare("UPDATE mp_orders o INNER JOIN mp_paystack_payments p ON p.order_id=o.id SET o.payment_status='unpaid', o.payment_method='paystack' WHERE p.reference=? AND p.status='failed' AND o.payment_status='pending'");
-                $orderStmt->bind_param('s', $marketReference);
-                $orderStmt->execute();
-                $orderStmt->close();
-                $conn->commit();
+                // A failed notification can be delayed or out of order. Verify
+                // current provider state before freeing this order for another
+                // charge; only terminal provider states release the pending lock.
+                $verifiedMarketTransaction = paystack_client_verify($marketReference);
+                $verifiedState = strtolower(trim((string)($verifiedMarketTransaction['status'] ?? '')));
+                if ($verifiedState === 'success') {
+                    vayuma_mp_paystack_settle($conn, $marketReference, $verifiedMarketTransaction);
+                } elseif (in_array($verifiedState, ['failed', 'abandoned', 'cancelled'], true)) {
+                    $conn->begin_transaction();
+                    $failStmt = $conn->prepare("UPDATE mp_paystack_payments SET status='failed', failure_reason='Provider verified payment was not completed' WHERE reference=? AND status='pending'");
+                    $failStmt->bind_param('s', $marketReference);
+                    $failStmt->execute();
+                    $failStmt->close();
+                    $orderStmt = $conn->prepare("UPDATE mp_orders o INNER JOIN mp_paystack_payments p ON p.order_id=o.id SET o.payment_status='unpaid', o.payment_method='paystack' WHERE p.reference=? AND p.status='failed' AND o.payment_status='pending'");
+                    $orderStmt->bind_param('s', $marketReference);
+                    $orderStmt->execute();
+                    $orderStmt->close();
+                    $conn->commit();
+                } else {
+                    // Return non-2xx so Paystack can retry after delayed verification.
+                    throw new RuntimeException('Marketplace transaction is not in a terminal provider state.');
+                }
             } else {
                 vayuma_mp_paystack_refund_event($conn, $marketReference, $eventName);
             }
@@ -149,101 +161,9 @@ if ($isSubscriptionEvent) {
     exit;
 }
 
-$reference = $data['reference'] ?? '';
-$status = strtolower((string)($data['status'] ?? ''));
-$amount = (float)($data['amount'] ?? 0) / 100; // minor units
-$channel = $data['channel'] ?? '';
-$paidAt = $data['paid_at'] ?? null;
-$fees = (float)($data['fees'] ?? 0) / 100;
-
-if ($reference === '') {
-    echo json_encode(['ResultCode' => 1, 'ResultDesc' => 'Missing reference']);
-    exit;
-}
-
-// Only process charge events
-$allowedEvents = ['charge.success', 'charge.failed', 'transfer.success', 'transfer.failed'];
-if (!in_array($eventName, $allowedEvents, true)) {
-    echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'Event ignored']);
-    exit;
-}
-
-if (!empty($data['metadata']['order_id'])) {
-    $orderId = (int)$data['metadata']['order_id'];
-} else {
-    // Try to find payment by reference
-    $stmt = $conn->prepare('SELECT id, order_id FROM payments WHERE paystack_reference = ? LIMIT 1');
-    $stmt->bind_param('s', $reference);
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-    if (!$row) {
-        echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'No matching payment']);
-        exit;
-    }
-    $orderId = $row['order_id'];
-}
-
-// Process inside a transaction with row locking
-$conn->begin_transaction();
-try {
-    $stmt = $conn->prepare(
-        "SELECT id, order_id, amount, status FROM payments
-         WHERE paystack_reference = ? AND order_id = ? LIMIT 1 FOR UPDATE"
-    );
-    $stmt->bind_param('si', $reference, $orderId);
-    $stmt->execute();
-    $payment = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    if (!$payment) {
-        $conn->commit();
-        echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'No matching payment record']);
-        exit;
-    }
-
-    // Idempotency: already processed
-    if ($payment['status'] === 'paid') {
-        $conn->commit();
-        echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'Payment already processed']);
-        exit;
-    }
-
-    if ($status === 'success') {
-        // Amount cross-check (cents)
-        if (abs(($amount * 100) - (float)$payment['amount'] * 100) > 1) {
-            throw new RuntimeException('Paystack amount does not match order amount.');
-        }
-
-        $stmt = $conn->prepare(
-            "UPDATE payments SET status='paid', transaction_reference=?, paystack_reference=?,
-             paystack_fees=?, paid_at=?, callback_received_at=NOW()
-             WHERE id = ? AND order_id = ?"
-        );
-        $stmt->bind_param('ssdssii', $reference, $reference, $fees, $paidAt, $payment['id'], $orderId);
-        $stmt->execute();
-        $stmt->close();
-
-        $stmt = $conn->prepare(
-            "UPDATE orders SET status = 'paid' WHERE id = ? AND status = 'accepted'"
-        );
-        $stmt->bind_param('i', $orderId);
-        $stmt->execute();
-        $stmt->close();
-    } elseif ($status === 'failed') {
-        $stmt = $conn->prepare(
-            "UPDATE payments SET status='failed', paystack_reference=? WHERE id=? AND order_id=? AND status='pending'"
-        );
-        $stmt->bind_param('sii', $reference, $payment['id'], $orderId);
-        $stmt->execute();
-        $stmt->close();
-    }
-
-    $conn->commit();
-    echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'Webhook processed']);
-} catch (Throwable $e) {
-    $conn->rollback();
-    error_log('VAYUMA Paystack webhook processing failed.');
-    http_response_code(500);
-    echo json_encode(['ResultCode' => 1, 'ResultDesc' => 'Processing failed']);
-}
+// Do not settle legacy `orders`/`payments` records here. They are preserved
+// for history, but the retired route has no current unified checkout record;
+// allowing this webhook-only fallback would create a parallel fulfillment path.
+http_response_code(200);
+echo json_encode(['ResultCode' => 0, 'ResultDesc' => 'No active unified payment matches this event']);
+exit;

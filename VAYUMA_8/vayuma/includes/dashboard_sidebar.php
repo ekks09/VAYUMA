@@ -21,7 +21,7 @@
             <?php $isActive = ($activePage === $href || $activePage === parse_url($href, PHP_URL_PATH)); ?>
             <a href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>" class="va-nav-item<?= $isActive ? ' va-nav-item--active' : '' ?>" <?= $isActive ? 'aria-current="page"' : '' ?>>
               <?php if (is_string($dashboardIconPartial ?? null) && $dashboardIconPartial !== '' && is_file(__DIR__ . '/' . basename($dashboardIconPartial))): require __DIR__ . '/' . basename($dashboardIconPartial); else: ?>
-              <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg>
+              <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-dashboard"/></svg>
               <?php endif; ?>
               <span><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></span>
             </a>
@@ -34,7 +34,7 @@
         <?php $isActive = ($activePage === $href); ?>
         <a href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>" class="va-nav-item<?= $isActive ? ' va-nav-item--active' : '' ?>" <?= $isActive ? 'aria-current="page"' : '' ?>>
           <?php if (is_string($dashboardIconPartial ?? null) && $dashboardIconPartial !== '' && is_file(__DIR__ . '/' . basename($dashboardIconPartial))): require __DIR__ . '/' . basename($dashboardIconPartial); else: ?>
-          <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg>
+          <svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-dashboard"/></svg>
           <?php endif; ?>
           <span><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></span>
         </a>
@@ -55,6 +55,6 @@
     <?php if (empty($hideSidebarSubscriptionBtn)): ?>
     <a href="subscription.php" class="va-btn va-btn--outline va-btn--sm va-mb-3" style="width:auto;">Subscription</a>
     <?php endif; ?>
-    <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-logout"/></svg> <?= htmlspecialchars(function_exists('t') && t('logout') !== 'logout' ? t('logout') : 'Logout', ENT_QUOTES, 'UTF-8') ?></a>
+    <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-logout"/></svg> <?= htmlspecialchars(function_exists('t') && t('logout') !== 'logout' ? t('logout') : 'Logout', ENT_QUOTES, 'UTF-8') ?></a>
   </div>
 </aside>

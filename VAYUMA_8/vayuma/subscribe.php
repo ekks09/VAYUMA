@@ -4,21 +4,20 @@ declare(strict_types=1);
 /**
  * VAYUMA — Subscription & 1-Month Free Trial Onboarding (`subscribe.php`).
  *
- * High-conversion, frictionless Paystack / Stripe / Apollo-grade subscription
- * discovery and 1-month free trial onboarding flow wired directly to VAYUMA's
+ * Subscription-plan and manual-renewal onboarding flow wired to VAYUMA's
  * existing commercial billing engine (`claim_trial.php`, `subscription.php`,
  * `lib/subscription_lib.php`, `lib/subscription_commercial.php`, and
  * `includes/payment_gate.php`).
  *
  * State Machine Contract:
  *   - Eligible user (`vayuma_trial_claimable($subscription) === true`):
- *       Shows `KES 0 due today`, exact `First 30 days FREE, then KES [EXACT_FEE]/month
+ *       Shows a zero-due trial and the configured one-time term price and start date.
  *       starting [Date + 30 days]. Cancel anytime.`, 3-step visual timeline, and
  *       `Claim 1-Month Free Plan` CSRF-protected POST button to `claim_trial.php`.
  *   - Active trial (`status = 'trialing'`):
  *       Shows prominent `Free Trial: X days left` countdown banner + workspace CTA.
  *   - Trial already used (`has_used_trial = 1`) or active paid period:
- *       Never shows the free-trial claim button; renders `Subscribe Now — KES [EXACT_FEE]/mo`
+ *       Never shows the free-trial claim button; renders one-time, manual renewal checkout.
  *       wired to VAYUMA's billing portal (`subscription.php` / `subscription_stkpush.php`).
  */
 
@@ -103,6 +102,25 @@ $activeTrialEndFormatted = $trialEndsAt !== null ? date('j F Y', strtotime($tria
 
 $dashboardRoute = vayuma_role_route($role, 'dashboard') ?: 'farmer_dashboard.php';
 $paymentLiveEnabled = vayuma_payment_processing_enabled();
+$planCurrency = strtoupper(trim((string)($plan['currency'] ?? 'KES')));
+$paymentLiveEnabled = $paymentLiveEnabled && $planCurrency === 'KES';
+$sw = function_exists('vayuma_lang_is_sw') && vayuma_lang_is_sw();
+$L = static fn(string $en, string $swText): string => $sw ? $swText : $en;
+$paystackChannelLabels = [
+    'card' => $L('Cards', 'Kadi'), 'bank' => $L('Bank transfer', 'Uhamisho wa benki'),
+    'ussd' => 'USSD', 'mobile_money' => $L('Mobile money', 'Pesa kwa simu'),
+    'qr' => 'QR', 'bank_account' => $L('Bank account', 'Akaunti ya benki'),
+    'paylater' => $L('Pay later', 'Lipa baadaye'),
+];
+$enabledPaymentMethods = [];
+if ($paymentLiveEnabled) {
+    try {
+        foreach ((array)paystack_client_config()['checkout_channels'] as $channel) {
+            if (isset($paystackChannelLabels[$channel])) $enabledPaymentMethods[] = $paystackChannelLabels[$channel];
+        }
+    } catch (Throwable $ignored) {}
+}
+$enabledPaymentMethodsText = implode(', ', array_unique($enabledPaymentMethods));
 $stakeholderLabel = (string)($plan['stakeholder_name'] ?? ucwords(str_replace('_', ' ', $role)));
 
 $planFeatures = match ($role) {
@@ -151,7 +169,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <div class="vs-trial-pill" role="status">
         <span class="vs-trial-pill__dot" aria-hidden="true"></span>
         <strong>Free Trial: <?= $daysLeft ?> day<?= $daysLeft === 1 ? '' : 's' ?> left</strong>
-        <span>· Standard KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?> starts <?= h($activeTrialEndFormatted) ?></span>
+        <span>· Standard <?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?> starts <?= h($activeTrialEndFormatted) ?></span>
         <a class="vs-trial-pill__link" href="subscription.php">Manage Plan</a>
       </div>
     <?php endif; ?>
@@ -184,7 +202,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <span class="vs-plan-role-chip">Complimentary Institutional Access</span>
         </div>
         <div class="vs-price-row">
-          <span class="vs-price-currency">KES</span>
+          <span class="vs-price-currency"><?= h($planCurrency) ?></span>
           <span class="vs-price-amount">0.00</span>
           <span class="vs-price-period">/ month</span>
         </div>
@@ -209,7 +227,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
         </div>
 
         <div class="vs-price-row">
-          <span class="vs-price-currency">KES</span>
+          <span class="vs-price-currency"><?= h($planCurrency) ?></span>
           <span class="vs-price-amount" id="vsPriceAmount"><?= h($kesMonthlyFormatted) ?></span>
           <span class="vs-price-period">/ <?= h($billingIntervalLabel) ?></span>
         </div>
@@ -229,11 +247,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <!-- Eligible for 1-Month Free Trial -->
           <div class="vs-offer-box">
             <div class="vs-offer-top">
-              <span class="vs-zero-due">KES 0 due today</span>
+              <span class="vs-zero-due"><?= h($planCurrency) ?> 0 due today</span>
               <span class="vs-offer-tag">1st Month Free</span>
             </div>
             <p class="vs-offer-terms">
-              First <?= $trialDays ?> days <strong>FREE</strong>, then <strong>KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong> starting <strong><?= h($projectedBillingDate) ?></strong>. Renew manually; no payment method is stored for automatic billing.
+              First <?= $trialDays ?> days <strong>FREE</strong>, then <strong><?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong> starting <strong><?= h($projectedBillingDate) ?></strong>. Renew manually; no payment method is stored for automatic billing.
             </p>
             <form method="post" action="claim_trial.php">
               <?= vayuma_csrf_field() ?>
@@ -250,7 +268,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <span class="vs-step__icon">1</span>
               <div>
                 <strong>Today — Instant Access</strong>
-                <p>Unlock Weather Intelligence, Smart Calendar &amp; AI briefings immediately — KES 0.00 charged today.</p>
+                <p>Unlock Weather Intelligence, Smart Calendar &amp; AI briefings immediately — <?= h($planCurrency) ?> 0.00 charged today.</p>
               </div>
             </div>
             <div class="vs-step">
@@ -264,7 +282,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <span class="vs-step__icon">3</span>
               <div>
                 <strong>Day <?= $trialDays ?> — <?= h($projectedBillingDate) ?></strong>
-                <p>Continue with a one-time payment of KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?>, or do not renew.</p>
+                <p>Continue with a one-time payment of <?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?>, or do not renew.</p>
               </div>
             </div>
           </div>
@@ -277,7 +295,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <span class="vs-offer-tag"><?= (int)$daysLeft ?> Days Remaining</span>
             </div>
             <p class="vs-offer-terms">
-              You have full access until <strong><?= h($activeTrialEndFormatted) ?></strong>. Standard one-time term payment after trial: <strong>KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong>.
+              You have full access until <strong><?= h($activeTrialEndFormatted) ?></strong>. Standard one-time term payment after trial: <strong><?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong>.
             </p>
             <a class="vs-cta-btn" href="<?= h($dashboardRoute) ?>">
               <span>Open Your Workspace</span>
@@ -306,15 +324,18 @@ require_once __DIR__ . '/includes/ui_simple.php';
           <div class="vs-offer-box">
             <div class="vs-offer-top">
               <span class="vs-zero-due">Standard Paid Access</span>
-              <span class="vs-offer-tag">KES <?= h($kesMonthlyFormatted) ?> / <?= h($billingIntervalLabel) ?></span>
+              <span class="vs-offer-tag"><?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> / <?= h($billingIntervalLabel) ?></span>
             </div>
             <p class="vs-offer-terms">
-              Your free trial has already been used on this account. Restore full access with a one-time payment of <strong>KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong>. All your farms, crops, and calendar records are safely preserved.
+              Your free trial has already been used on this account. Restore full access with a one-time payment of <strong><?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?></strong>. All your farms, crops, and calendar records are safely preserved.
             </p>
             <?php if ($paymentLiveEnabled): ?>
               <form method="post" action="paystack_subscribe.php" style="display:grid;gap:10px;">
                 <?= vayuma_csrf_field() ?>
-                <label class="sr-only" for="vsPaystackEmail">Email for Paystack receipt</label>
+                <input type="hidden" name="expected_amount" value="<?= h($kesMonthlyFormatted) ?>">
+                <input type="hidden" name="expected_currency" value="<?= h($planCurrency) ?>">
+                <input type="hidden" name="expected_interval" value="<?= h($billingInterval) ?>">
+                <label class="sr-only" for="vsPaystackEmail"><?= h($L('Email for Paystack receipt', 'Barua pepe ya risiti ya Paystack')) ?></label>
                 <input
                   type="email"
                   id="vsPaystackEmail"
@@ -323,17 +344,17 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   required
                   autocomplete="email"
                   value="<?= h($_SESSION['email'] ?? '') ?>"
-                  placeholder="Email for payment receipt"
+                  placeholder="<?= h($L('Email for payment receipt', 'Barua pepe ya risiti ya malipo')) ?>"
                   style="background:#0A120E;border:1px solid rgba(167,243,208,0.24);border-radius:12px;padding:12px 14px;color:#FFF;font-size:0.95rem;"
                 >
                 <button type="submit" class="vs-cta-btn" id="vsSubscribeNowBtn">
-                  Pay once — KES <?= h($kesMonthlyFormatted) ?> / <?= h(str_replace('_', ' ', (string)($plan['billing_interval'] ?? 'monthly'))) ?>
+                  <?= h($L('Pay once', 'Lipa mara moja')) ?> — <?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> / <?= h(str_replace('_', ' ', (string)($plan['billing_interval'] ?? 'monthly'))) ?>
                 </button>
-                <small>Manual renewal only; no automatic charges.</small>
+                <small><?= h($L('Manual renewal only; no automatic charges.', 'Malipo ya upya hufanywa kwa hiari; hakuna makato ya kiotomatiki.')) ?></small>
               </form>
             <?php else: ?>
               <a class="vs-cta-btn" href="subscription.php#subscription-details" id="vsSubscribeNowBtn">
-                View plan &amp; payment status — KES <?= h($kesMonthlyFormatted) ?> / <?= h($billingIntervalLabel) ?>
+                View plan &amp; payment status — <?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> / <?= h($billingIntervalLabel) ?>
               </a>
             <?php endif; ?>
           </div>
@@ -341,23 +362,17 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
         <!-- ==================== 4. PAYMENT AVAILABILITY ==================== -->
         <div class="vs-trust-strip">
-          <div class="vs-pay-badges" aria-label="Payment availability">
-            <span class="vs-pay-badge vs-pay-badge--mpesa">
-              <i data-lucide="smartphone" width="14" height="14" aria-hidden="true"></i>
-              <span>M-Pesa · Temporarily unavailable</span>
-            </span>
-            <span class="vs-pay-badge vs-pay-badge--airtel">
-              <i data-lucide="wallet" width="14" height="14" aria-hidden="true"></i>
-              <span>Other methods · Planned</span>
-            </span>
+          <div class="vs-pay-badges" aria-label="<?= h($L('Payment availability', 'Upatikanaji wa malipo')) ?>">
             <span class="vs-pay-badge vs-pay-badge--card">
               <i data-lucide="credit-card" width="14" height="14" aria-hidden="true"></i>
-              <span>Institutional invoices · Planned</span>
+              <span><?= h($paymentLiveEnabled && $enabledPaymentMethodsText !== ''
+                  ? $L('Available through Paystack: ', 'Inapatikana kupitia Paystack: ') . $enabledPaymentMethodsText
+                  : $L('Paystack checkout temporarily unavailable', 'Malipo ya Paystack hayapatikani kwa sasa')) ?></span>
             </span>
           </div>
           <span style="font-size:0.78rem;color:var(--sub-muted);">
             <i data-lucide="lock" width="13" height="13" style="vertical-align:-2px;" aria-hidden="true"></i>
-            Access follows confirmed payment · Receipts in Billing
+            <?= h($L('Access starts only after verified payment · Receipts in Billing', 'Ufikiaji huanza baada ya malipo kuthibitishwa · Risiti zinapatikana kwenye Bili')) ?>
           </span>
         </div>
       </section>
@@ -369,19 +384,21 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <div class="vs-faq-list">
         <details class="vs-faq-item" open>
           <summary>How does the 1-month free trial work?</summary>
-          <p>Eligible paid-tier accounts get immediate trial access for KES 0.00 today; no payment method is required upfront. Each VAYUMA account can claim the free trial once.</p>
+          <p><?= h($L('Eligible paid-tier accounts get immediate trial access for ' . $planCurrency . ' 0.00 today; no payment method is required upfront. Each VAYUMA account can claim the free trial once.', 'Akaunti zinazostahiki hupata kipindi cha majaribio mara moja kwa ' . $planCurrency . ' 0.00 leo; hakuna njia ya malipo inayohitajika mapema. Kila akaunti ya VAYUMA inaweza kudai jaribio mara moja.')) ?></p>
         </details>
         <details class="vs-faq-item">
           <summary>Can I cancel anytime before Day 30?</summary>
-          <p>Yes. There is no lock-in contract. We send an advance reminder before your trial ends. Renewal is a separate, one-time payment through Paystack mobile money (M-Pesa where enabled); VAYUMA does not charge you automatically.</p>
+          <p><?= h($L('Yes. There is no lock-in contract. We send an advance reminder before your trial ends. Renewal is a separate, one-time payment through the payment methods confirmed for this VAYUMA Paystack account. VAYUMA does not charge you automatically.', 'Ndiyo. Hakuna mkataba wa kukufunga. Tutakutumia ukumbusho kabla ya jaribio kuisha. Malipo ya upya hufanywa mara moja kupitia njia za malipo zilizothibitishwa kwa akaunti hii ya VAYUMA Paystack. VAYUMA haitakutoza kiotomatiki.')) ?></p>
         </details>
         <details class="vs-faq-item">
           <summary>What happens to my farm &amp; calendar data if my plan expires?</summary>
-          <p>Your farms, crop histories, calendar events, and marketplace records are never deleted when a trial or paid term ends. A confirmed manual renewal at KES <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?> restores access.</p>
+          <p>Your farms, crop histories, calendar events, and marketplace records are never deleted when a trial or paid term ends. A confirmed manual renewal at <?= h($planCurrency) ?> <?= h($kesMonthlyFormatted) ?> per <?= h($billingIntervalLabel) ?> restores access.</p>
         </details>
         <details class="vs-faq-item">
           <summary>Which payment methods are supported in Kenya?</summary>
-          <p>Subscription payments are initiated through Paystack mobile money; M-Pesa is available when enabled for VAYUMA’s Paystack account. Other payment methods and institutional invoices may be added later. Access is activated only after Paystack confirms payment; confirmed payments appear in Billing with a receipt.</p>
+          <p><?= h($paymentLiveEnabled && $enabledPaymentMethodsText !== ''
+              ? $L('Pay through the secure Paystack checkout using these account-confirmed methods: ', 'Lipa kupitia ukurasa salama wa Paystack kwa njia hizi zilizothibitishwa: ') . $enabledPaymentMethodsText . $L('. Access activates only after server verification; confirmed payments appear in Billing with a receipt.', '. Ufikiaji huwashwa baada ya uthibitisho wa seva; malipo yaliyothibitishwa huonekana kwenye Bili pamoja na risiti.')
+              : $L('Paystack checkout is temporarily unavailable because this account has no confirmed payment methods. Access activates only after server verification; confirmed payments appear in Billing with a receipt.', 'Malipo ya Paystack hayapatikani kwa sasa kwa sababu hakuna njia za malipo zilizothibitishwa kwa akaunti hii. Ufikiaji huwashwa baada ya uthibitisho wa seva; malipo yaliyothibitishwa huonekana kwenye Bili pamoja na risiti.')) ?></p>
         </details>
       </div>
     </section>

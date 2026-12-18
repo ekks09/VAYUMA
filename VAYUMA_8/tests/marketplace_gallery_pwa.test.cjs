@@ -54,7 +54,7 @@ test('every store surface carries the PWA shell + offline store assets', () => {
     assert.ok(page.includes("includes/pwa.php"), f + ' has the PWA head');
   }
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'vayuma-public-v53'"), 'sw v53');
+  assert.ok(sw.includes("const CACHE = 'vayuma-public-v54'"), 'sw v54');
   for (const asset of ['assets/css/storefront.css', 'assets/js/store-cart.js', 'assets/js/market-store.js', 'assets/js/market-orders.js']) {
     assert.ok(sw.includes(asset), asset + ' precached');
   }

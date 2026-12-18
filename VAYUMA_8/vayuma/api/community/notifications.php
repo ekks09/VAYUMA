@@ -21,6 +21,7 @@ while ($res && ($r = $res->fetch_assoc())) {
         'type' => (string)$r['type'],
         'actor' => $r['actor_handle'] ?? null,
         'post_id' => $r['post_id'] !== null ? (int)$r['post_id'] : null,
+        'post_key' => isset($r['post_key']) && $r['post_key'] !== null ? (string)$r['post_key'] : null,
         'comment_id' => $r['comment_id'] !== null ? (int)$r['comment_id'] : null,
         'meta' => $r['meta'],
         'is_read' => (int)$r['is_read'] === 1,

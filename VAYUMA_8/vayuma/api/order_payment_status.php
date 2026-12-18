@@ -53,7 +53,7 @@ $paymentId = (int)$payment['id'];
 
 // If still pending, optionally verify with Paystack server-side
 $queriedAt = $_SESSION['paystack_order_query_at'][$paymentId] ?? 0;
-if (vayuma_payment_processing_enabled() && $status === 'pending' && (time() - (int)$queriedAt) >= 15) {
+if (vayuma_payment_configuration_ready() && $status === 'pending' && (time() - (int)$queriedAt) >= 15) {
     $_SESSION['paystack_order_query_at'][$paymentId] = time();
     try {
         require_once __DIR__ . '/../lib/paystack_client.php';
@@ -61,11 +61,16 @@ if (vayuma_payment_processing_enabled() && $status === 'pending' && (time() - (i
         if (($verified['status'] ?? '') === 'success') {
             require_once __DIR__ . '/../lib/paystack_marketplace.php';
             vayuma_mp_paystack_settle($conn, (string)$payment['reference'], $verified);
-            $status = 'paid';
+            $confirmed = $conn->prepare('SELECT status FROM mp_paystack_payments WHERE id=? AND buyer_id=? LIMIT 1');
+            $confirmed->bind_param('ii', $paymentId, $userId);
+            $confirmed->execute();
+            $confirmedRow = $confirmed->get_result()->fetch_assoc();
+            $confirmed->close();
+            $status = (string)($confirmedRow['status'] ?? $status);
         }
     } catch (Throwable $e) {
         // Verification may be in progress; keep current status.
-        error_log('VAYUMA Paystack status poll verification skipped: ' . $e->getMessage());
+        error_log('VAYUMA Paystack order status verification deferred; details withheld.');
     }
 }
 

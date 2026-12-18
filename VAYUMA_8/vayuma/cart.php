@@ -14,6 +14,10 @@ require_once __DIR__ . '/includes/payment_gate.php';
 require_once __DIR__ . '/lib/market_store.php';
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
 $paystackMarketplaceEnabled = vayuma_payment_processing_enabled();
+$sw = function_exists('vayuma_lang_is_sw') && vayuma_lang_is_sw();
+$sellerSettlementNotice = $sw
+    ? 'Malipo ya mteja yakithibitishwa, Paystack hutumia akaunti ndogo iliyothibitishwa ya muuzaji kwa mgawanyo uliosanidiwa. Hii haimaanishi kuwa fedha tayari zimeingia benki ya muuzaji; muda wa malipo hutegemea Paystack. Ada ya jukwaa ya VAYUMA ya 2% inatumika. Mikokoteni yenye wauzaji wengi hutumia malipo tofauti mfululizo.'
+    : 'After customer payment is verified, Paystack uses the verified seller subaccount for the configured split. This does not mean funds have reached the seller’s bank; settlement timing depends on Paystack. VAYUMA’s 2% platform fee applies. Multi-seller carts use separate sequential checkouts.';
 $pageTitle = 'My Cart · VAYUMA Agri Store';
 ?>
 <!DOCTYPE html>
@@ -24,7 +28,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=5">
+<link rel="stylesheet" href="assets/css/storefront.css?v=6">
 </head>
 <body>
 <main class="va-page-main vayuma-store" id="va-main-content">
@@ -50,7 +54,18 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
       <!-- checkout form (≤6 fields, marketplace spec) -->
       <section class="mkt-cart-checkout" id="mktCartCheckout" hidden aria-label="Checkout">
         <h2 class="mkt-cart-h2">Checkout</h2>
-        <div class="mkt-cart-total-row"><span>Total (KES)</span><strong class="tnum" id="mktCartTotal">0</strong></div>
+        <div class="mkt-cart-total-row"><span>Current estimate (KES)</span><strong class="tnum" id="mktCartTotal">0</strong></div>
+        <section class="mkt-cart-quote" id="mktCartQuote" hidden aria-live="polite" aria-labelledby="mktCartQuoteTitle">
+          <h3 id="mktCartQuoteTitle">Confirmed price breakdown</h3>
+          <div id="mktCartQuoteLines"></div>
+          <div class="mkt-cart-quote__row"><span>Products</span><strong id="mktCartQuoteSubtotal"></strong></div>
+          <div class="mkt-cart-quote__row"><span>Delivery</span><strong id="mktCartQuoteDelivery"></strong></div>
+          <p id="mktCartQuoteDeliveryNote"></p>
+          <div class="mkt-cart-quote__row"><span>Fees</span><strong id="mktCartQuoteFees"></strong></div>
+          <div class="mkt-cart-quote__row"><span>Discount</span><strong id="mktCartQuoteDiscount"></strong></div>
+          <div class="mkt-cart-quote__row mkt-cart-quote__total"><span>Total payable</span><strong id="mktCartQuoteTotal"></strong></div>
+          <p id="mktCartQuoteStatus" role="status"></p>
+        </section>
         <fieldset class="mkt-cart-fset">
           <legend>How will you get it?</legend>
           <label class="mkt-cart-radio"><input type="radio" name="fulfilment" value="pickup" checked> Pickup from the farmer</label>
@@ -66,11 +81,11 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
         </label>
         <?php if ($paystackMarketplaceEnabled): ?>
           <label class="mkt-cart-field" for="mktCartPaymentEmail"><span>Email for Paystack receipts</span><input type="email" id="mktCartPaymentEmail" maxlength="254" autocomplete="email" required></label>
-          <p class="mkt-cart-pay">Pay through Paystack hosted checkout with mobile money (M-Pesa where enabled); other merchant-enabled Paystack methods may also appear. Each seller is settled through their verified Paystack subaccount; a 2% VAYUMA platform fee applies. Multi-seller carts use separate hosted checkouts in sequence. Declined or cancelled paid orders enter Paystack refund processing.</p>
+          <p class="mkt-cart-pay"><?= h($sw ? 'Lipa kupitia Paystack kwa njia zilizowezeshwa kwa akaunti hii ya VAYUMA. Makubaliano ya uwasilishaji yanafanywa na muuzaji na hayajajumuishwa kwenye jumla hii. ' : 'Pay through Paystack’s secure hosted checkout using methods enabled for this VAYUMA account. Delivery is arranged with the seller and is not included in this total. ') ?><?= h($sellerSettlementNotice) ?> <?= h($sw ? 'Maagizo yaliyolipiwa yakikataliwa au kughairiwa huingia kwenye mchakato wa kurejesha fedha wa Paystack.' : 'Declined or cancelled paid orders enter Paystack refund processing.') ?></p>
         <?php else: ?>
-          <p class="mkt-cart-pay">All marketplace orders must use Paystack checkout (mobile money/M-Pesa where enabled; other merchant-enabled methods may appear). Checkout is temporarily unavailable until Paystack processing completes review.</p>
+          <p class="mkt-cart-pay">All marketplace orders use Paystack checkout with payment methods confirmed for this merchant account. Checkout is temporarily unavailable until the account configuration is verified.</p>
         <?php endif; ?>
-        <button type="button" class="mkt-card-order" id="mktCartPlace" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= $paystackMarketplaceEnabled ? 'Pay with Paystack M-Pesa' : 'Paystack checkout unavailable' ?></button>
+        <button type="button" class="mkt-card-order" id="mktCartPlace" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= $paystackMarketplaceEnabled ? 'Review price & continue' : 'Paystack checkout unavailable' ?></button>
         <p class="mkt-cart-signin" id="mktCartSignin" hidden><a href="login.php?next=cart.php">Sign in</a> to place your order.</p>
       </section>
 
@@ -87,6 +102,6 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
     </div>
   </div>
 </main>
-<script src="assets/js/store-cart.js" defer></script>
+<script src="assets/js/store-cart.js?v=3" defer></script>
 </body>
 </html>

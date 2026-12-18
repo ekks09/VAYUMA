@@ -7,7 +7,7 @@
 (function () {
   'use strict';
     function vaGlyph(n) {
-      return '<svg class="va-icon" width="1em" height="1em" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261210#va-icon-' + n + '"></use></svg>';
+      return '<svg class="va-icon" width="1em" height="1em" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-' + n + '"></use></svg>';
     }
   var deck = document.querySelector('[data-dck]');
   if (!deck) return;

@@ -75,24 +75,9 @@ $tr = static fn($en, $kiswahili) => $sw ? $kiswahili : $en;
 $roles = ['farmer','consumer','buyer','transport_provider','input_supplier','manufacturer','warehouse_provider','retailer','agribusiness','cooperative','researcher','extension_officer','veterinary_officer','financial_institution','insurance_provider','government_officer','ngo_partner','agricultural_service_provider','strategic_partner'];
 $error = ''; $notice = (string)($_SESSION['onboarding_notice'] ?? ''); unset($_SESSION['onboarding_notice']);
 $old = []; $searchQuery = ''; $searchTokens = []; $searchActive = false;
-$counties = [];
+$counties = vayuma_onboarding_counties();
 $intakeReady = vayuma_onboarding_schema_ready($conn, true);
 try {
-    // A missing/empty location seed must not make the whole staff workspace
-    // unavailable. The validated 47-county catalogue supports intake only;
-    // the detailed location API still reports its own unavailable state.
-    if (vayuma_schema_has_table($conn, 'administrative_units')) {
-        try {
-            $countyResult = $conn->query("SELECT name FROM administrative_units WHERE unit_type='county' ORDER BY name");
-            if ($countyResult) while ($row = $countyResult->fetch_assoc()) $counties[] = (string)$row['name'];
-        } catch (Throwable $countyError) {
-            error_log('VAYUMA onboarding county catalogue unavailable; using validated fallback.');
-        }
-    }
-    if (!$counties) {
-        require_once __DIR__ . '/includes/farm_setup_catalogue.php';
-        $counties = vayuma_kenya_counties_static();
-    }
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if (!$intakeReady) throw new DomainException('Intake is unavailable until the required database migrations are applied. Contact an administrator.');
         $old = $_POST; unset($old['farmer_id'], $old['phone']);
@@ -134,11 +119,17 @@ try {
         } else {
         // The editable county field still accepts only configured counties.
         $typedCounty = is_string($_POST['county'] ?? null) ? trim($_POST['county']) : '';
-        foreach ($counties as $knownCounty) {
-            if (strcasecmp($typedCounty, $knownCounty) === 0) { $_POST['county'] = $knownCounty; break; }
+        $canonicalCounty = vayuma_onboarding_canonical_county($typedCounty, $counties);
+        if ($canonicalCounty !== null) {
+            $_POST['county'] = $canonicalCounty;
+            $old['county'] = $canonicalCounty;
         }
         [$data, $validationError] = vayuma_onboarding_validate($_POST, $counties, true);
         if ($validationError !== null) throw new DomainException($validationError);
+        if (is_array($data['location'] ?? null)) {
+            $locationError = vayuma_onboarding_validate_unit_ids($conn, $data['location'], $data['county']);
+            if ($locationError !== null) throw new DomainException($locationError);
+        }
         if (($data['role'] ?? '') === 'farmer' && ($data['farmer_id'] ?? '') !== '' && !$idKeyReady) {
             throw new DomainException('This farmer can be onboarded without an ID. To record the ID now, ask an administrator to configure secure ID storage first.');
         }

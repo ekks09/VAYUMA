@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/subscription_lib.php';
+require_once __DIR__ . '/paystack_client.php';
 
 function paystack_apply_verified_subscription_payment(
     $conn,
@@ -14,6 +15,9 @@ function paystack_apply_verified_subscription_payment(
     }
 
     $transactionId = (string)($verified['id'] ?? '');
+    if (!ctype_digit($transactionId) || (int)$transactionId < 1) {
+        throw new RuntimeException('Verified Paystack transaction ID is missing.');
+    }
     $customer = $verified['customer'] ?? [];
     $customerCode = is_array($customer) ? (string)($customer['customer_code'] ?? '') : '';
     $verifiedSubscription = $verified['subscription'] ?? [];
@@ -24,26 +28,19 @@ function paystack_apply_verified_subscription_payment(
     $conn->begin_transaction();
     try {
         $stmt = $conn->prepare(
-            'SELECT sp.id AS payment_id, sp.amount AS expected_amount, sp.status AS payment_status,
-                    sp.billing_interval AS payment_interval,
+            'SELECT sp.id AS payment_id, sp.user_id AS payment_user_id,
+                    sp.amount AS expected_amount, sp.currency AS payment_currency, sp.customer_email,
+                    sp.status AS payment_status, sp.billing_interval AS payment_interval,
                     s.id AS subscription_id, s.user_id, s.status AS subscription_status,
                     s.payment_provider, s.expires_at, s.billing_interval,
                     p.monthly_price, p.currency
-             FROM user_subscriptions s
+             FROM subscription_payments sp
+             INNER JOIN user_subscriptions s ON s.id=sp.subscription_id AND s.user_id=sp.user_id
              INNER JOIN subscription_plans p ON p.id=s.plan_id
-             LEFT JOIN subscription_payments sp
-               ON sp.subscription_id=s.id AND sp.payment_method=\'paystack\'
-              AND sp.paystack_reference=?
-             WHERE s.id=(
-               SELECT sp2.subscription_id FROM subscription_payments sp2
-               WHERE sp2.payment_method=\'paystack\' AND sp2.paystack_reference=?
-               LIMIT 1
-             )
-             OR (? <> \'\' AND s.paystack_subscription_code=?)
-             OR (? <> \'\' AND s.paystack_customer_code=?)
+             WHERE sp.payment_method=\'paystack\' AND sp.paystack_reference=?
              LIMIT 1 FOR UPDATE'
         );
-        $stmt->bind_param('ssssss', $reference, $reference, $subscriptionCode, $subscriptionCode, $customerCode, $customerCode);
+        $stmt->bind_param('s', $reference);
         $stmt->execute();
         $membership = $stmt->get_result()->fetch_assoc();
         $stmt->close();
@@ -56,16 +53,37 @@ function paystack_apply_verified_subscription_payment(
         }
 
         $expectedAmount = $membership['expected_amount'] !== null
-            ? (float)$membership['expected_amount']
-            : (float)$membership['monthly_price'];
+            ? $membership['expected_amount']
+            : $membership['monthly_price'];
         $actualMinor = (int)($verified['amount'] ?? 0);
-        $expectedMinor = (int)round($expectedAmount * 100);
+        $expectedMinor = paystack_amount_minor_units($expectedAmount);
         if ($actualMinor !== $expectedMinor) {
             throw new RuntimeException('Verified Paystack amount does not match the stored plan price.');
         }
-        $expectedCurrency = strtoupper((string)($membership['currency'] ?? 'KES'));
+        $expectedCurrency = strtoupper((string)($membership['payment_currency'] ?? $membership['currency'] ?? 'KES'));
         if (strtoupper((string)($verified['currency'] ?? '')) !== $expectedCurrency) {
             throw new RuntimeException('Verified Paystack currency does not match the subscription plan.');
+        }
+        if ((int)$membership['payment_user_id'] !== (int)$membership['user_id']) {
+            throw new RuntimeException('Subscription payment ownership does not match.');
+        }
+        $metadata = is_array($verified['metadata'] ?? null) ? $verified['metadata'] : [];
+        $requiredMetadata = [
+            'domain' => 'subscription',
+            'subscription_id' => (int)$membership['subscription_id'],
+            'payment_id' => (int)$membership['payment_id'],
+            'user_id' => (int)$membership['user_id'],
+        ];
+        foreach ($requiredMetadata as $key => $expectedValue) {
+            if (!array_key_exists($key, $metadata) || (string)$metadata[$key] !== (string)$expectedValue) {
+                throw new RuntimeException('Verified Paystack metadata does not match this subscription payment.');
+            }
+        }
+        $expectedEmail = strtolower(trim((string)($membership['customer_email'] ?? '')));
+        $customer = is_array($verified['customer'] ?? null) ? $verified['customer'] : [];
+        $verifiedEmail = strtolower(trim((string)($customer['email'] ?? '')));
+        if ($expectedEmail !== '' && ($verifiedEmail === '' || !hash_equals($expectedEmail, $verifiedEmail))) {
+            throw new RuntimeException('Verified payment customer does not match this subscription checkout.');
         }
 
         $paymentId = (int)($membership['payment_id'] ?? 0);

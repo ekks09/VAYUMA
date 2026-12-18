@@ -19,8 +19,29 @@ $userId = (int)($_SESSION['user_id'] ?? 0);
 if ($userId < 1 || empty($_SESSION['logged_in'])) { header('Location: login.php'); exit; }
 $csrf = (string)($_SESSION['vayuma_csrf_token'] ?? '');
 $paymentProcessingEnabled = vayuma_payment_processing_enabled();
-$paymentNotice = (string)($_SESSION['market_payment_notice'] ?? '');
+$paymentNoticeKey = (string)($_SESSION['market_payment_notice'] ?? '');
 unset($_SESSION['market_payment_notice']);
+$paymentNoticeLabels = [
+    'checkout_complete' => $tr('Checkout is complete. Review each order to confirm its payment status.', 'Malipo yamekamilika. Kagua hali ya malipo ya kila agizo.'),
+    'checkout_unverified' => $tr('The checkout session could not be verified. Review your orders before retrying.', 'Hatukuweza kuthibitisha kipindi cha malipo. Kagua maagizo yako kabla ya kujaribu tena.'),
+    'checkout_steps_complete' => $tr('Checkout steps are complete. Review the status of each order before arranging fulfilment.', 'Hatua za malipo zimekamilika. Kagua hali ya kila agizo kabla ya kupanga kupokea bidhaa.'),
+    'receipt_email_invalid' => $tr('Enter a valid receipt email to pay this order.', 'Weka barua pepe sahihi ya kupokea risiti ili kulipia agizo hili.'),
+    'checkout_unavailable' => $tr('Could not resume payment. Check the order status before trying again.', 'Hatukuweza kuendelea na malipo. Kagua hali ya agizo kabla ya kujaribu tena.'),
+    'reference_missing' => $tr('The payment reference is missing. Check your order status before retrying.', 'Nambari ya kumbukumbu ya malipo haipo. Kagua hali ya agizo kabla ya kujaribu tena.'),
+    'reference_unmatched' => $tr('This payment reference does not belong to your account.', 'Kumbukumbu hii ya malipo haihusiani na akaunti yako.'),
+    'payment_confirmed' => $tr('Paystack confirmed your order payment.', 'Paystack imethibitisha malipo ya agizo lako.'),
+    'refund_pending' => $tr('Payment was received, but the item could not be reserved. A refund is being processed.', 'Malipo yamepokelewa, lakini bidhaa haikuweza kuhifadhiwa. Marejesho ya pesa yanashughulikiwa.'),
+    'payment_not_verified' => $tr('Paystack has not confirmed this payment yet. Do not pay again; your order will update after verification.', 'Paystack bado haijathibitisha malipo haya. Usilipe tena; agizo litasasishwa baada ya uthibitisho.'),
+    'payment_refunded' => $tr('This payment has been refunded.', 'Malipo haya yamerejeshwa.'),
+    'payment_already_confirmed' => $tr('Payment already confirmed.', 'Malipo tayari yamethibitishwa.'),
+    'verification_unavailable' => $tr('We could not confirm this payment yet. Check the order status before trying again.', 'Hatukuweza kuthibitisha malipo haya kwa sasa. Kagua hali ya agizo kabla ya kujaribu tena.'),
+];
+$paymentNotice = $paymentNoticeLabels[$paymentNoticeKey] ?? ($paymentNoticeKey !== '' && !preg_match('/^[a-z_]+$/', $paymentNoticeKey) ? $paymentNoticeKey : '');
+$paymentStatusLabels = [
+    'unpaid' => $tr('Unpaid', 'Haijalipwa'), 'pending' => $tr('Pending', 'Inasubiri'),
+    'paid' => $tr('Paid', 'Imelipwa'), 'payment_failed' => $tr('Payment failed', 'Malipo yameshindwa'),
+    'refund_pending' => $tr('Refund pending', 'Marejesho yanasubiri'), 'refunded' => $tr('Refunded', 'Imerejeshwa'),
+];
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['mkt_mark_notifications'] ?? '') === '1' && vayuma_csrf_valid()) {
     vayuma_mo_mark_notifications_read($conn, $userId);
 }
@@ -100,7 +121,7 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
       <div class="mkt-order-row__body">
         <div class="mkt-order-row__title"><?= $h($o['produce_name'] ?? 'Produce') ?></div>
         <div class="mkt-order-row__meta"><?= $h($o['order_code']) ?> · <?= $h($o['quantity']) ?> <?= $h($o['unit']) ?> · KES <?= number_format((float)$o['total_amount'], 2) ?></div>
-        <div class="mkt-order-row__meta"><?= $h($tr('Seller', 'Muuza')) ?>: <?= $h($o['seller_name'] ?? '—') ?> · <?= $h($statusLabels[(string)$o['status']] ?? ucfirst((string)$o['status'])) ?> · <?= $h('Payment: ' . ucfirst(str_replace('_', ' ', (string)($o['payment_status'] ?? 'unpaid')))) ?></div>
+        <div class="mkt-order-row__meta"><?= $h($tr('Seller', 'Muuza')) ?>: <?= $h($o['seller_name'] ?? '—') ?> · <?= $h($statusLabels[(string)$o['status']] ?? ucfirst((string)$o['status'])) ?> · <?= $h($tr('Payment', 'Malipo') . ': ' . ($paymentStatusLabels[(string)($o['payment_status'] ?? 'unpaid')] ?? $tr('Unknown', 'Haijulikani'))) ?></div>
       </div>
       <div class="mkt-timeline" aria-label="<?= $h($tr('Order progress', 'Maendeleo ya agizo')) ?>">
         <?php
@@ -147,7 +168,7 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
     <?php endif; ?>
   </section>
 </main>
-<script src="assets/js/market-orders.js" defer></script>
+<script src="assets/js/market-orders.js?v=3" defer></script>
 <script src="assets/js/vayuma-language.js" defer></script>
 </body>
 </html>

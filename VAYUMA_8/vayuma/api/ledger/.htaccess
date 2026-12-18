@@ -1,0 +1,12 @@
+# Ledger JSON routes are the only browser-facing files in this directory.
+# Each endpoint enforces session authentication and farmer/farm ownership;
+# writes also require CSRF and idempotency checks. Do not broaden this rule.
+<FilesMatch "^(summary|entries|entry)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

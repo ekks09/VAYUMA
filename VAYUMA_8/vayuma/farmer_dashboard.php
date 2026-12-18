@@ -3,6 +3,7 @@
  * VAYUMA — Farmer Dashboard ("Emerald Obsidian" AgriTech Bento Workspace).
  */
 session_start();
+header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 $simpleShellOnly = true;
@@ -119,9 +120,29 @@ if (!function_exists('vayuma_fd_format_day')) {
     }
 }
 $farmId = (int)($_GET['farm_id'] ?? 0);
-if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = (int)($_SESSION['fw_farm_id'] ?? 0);
+if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = (int)($_SESSION['active_farm_id'] ?? $_SESSION['fw_farm_id'] ?? 0);
+if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) {
+    try {
+        $activeStmt = $conn->prepare('SELECT active_farm_id FROM farmer_onboarding_progress WHERE user_id=? LIMIT 1');
+        if ($activeStmt) {
+            $activeStmt->bind_param('i', $userId); $activeStmt->execute();
+            $farmId = (int)(($activeStmt->get_result()->fetch_assoc() ?: [])['active_farm_id'] ?? 0);
+            $activeStmt->close();
+        }
+    } catch (Throwable $activeFarmError) { $farmId = 0; }
+}
+if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) {
+    try {
+        $primaryStmt = $conn->prepare('SELECT primary_farm_id FROM farmer_intelligence_profiles WHERE user_id=? LIMIT 1');
+        if ($primaryStmt) {
+            $primaryStmt->bind_param('i', $userId); $primaryStmt->execute();
+            $farmId = (int)(($primaryStmt->get_result()->fetch_assoc() ?: [])['primary_farm_id'] ?? 0);
+            $primaryStmt->close();
+        }
+    } catch (Throwable $primaryFarmError) { $farmId = 0; }
+}
 if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = $ownedIds[0] ?? 0;
-if ($farmId > 0) $_SESSION['fw_farm_id'] = $farmId;
+if ($farmId > 0) { $_SESSION['active_farm_id'] = $farmId; $_SESSION['fw_farm_id'] = $farmId; }
 $selectedFarm = null;
 foreach ($farms as $f) if ((int)$f['id'] === $farmId) $selectedFarm = $f;
 
@@ -586,13 +607,10 @@ if ($verificationStatus !== null) {
                       $liveWx = vayuma_livewx_fetch((float)$liveCoords['lat'], (float)$liveCoords['lon']);
                   }
               }
-              // The shared service uses the full agronomic payload. Retry the
-              // compact Open-Meteo dashboard request when that bundle is
-              // unavailable or cannot be mapped, so a transient cache/schema
-              // issue does not leave the dashboard card blank.
-              if ($liveWx === null && $liveCoords['lat'] !== null && $liveCoords['lon'] !== null) {
-                  $liveWx = vayuma_livewx_fetch((float)$liveCoords['lat'], (float)$liveCoords['lon']);
-              }
+              // Do not repeat the same upstream request when the shared service
+              // is unavailable or a valid cached bundle cannot be adapted.
+              // The legacy compact call above is reserved for locations that
+              // exist only in older profile/onboarding records.
               $liveWxPayload = [
                   'wx' => $liveWx, 'coords' => $liveCoords, 'farm_id' => $farmId,
                   'is_stale' => !empty($weatherBundle['is_stale']),
@@ -746,7 +764,7 @@ $fdZoneExpenseCount = $fdZoneCashAvailable ? (int)($fdZoneCash['expense_count'] 
 $fdZoneSaleCount = $fdZoneCashAvailable ? (int)($fdZoneCash['sale_count'] ?? 0) : null;
 $fdZoneLedgerHref = 'expenses.php?farm=' . (int)$farmId;
 $fdZoneMoneyIcon = static function (string $name): string {
-    return '<svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"/></svg>';
+    return '<svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"/></svg>';
 };
 $fdZoneCashCategories = [
     'seed' => 'fd_cash_category_seed',
@@ -932,11 +950,11 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=19">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=7">
       <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=11">
-      <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-4">
+      <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-5">
       <link rel="stylesheet" href="assets/css/dashboard.css?v=4">
       <link rel="stylesheet" href="assets/css/tokens.css?v=1">
       <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">
-      <link rel="stylesheet" href="assets/css/ledger.css?v=3">
+      <link rel="stylesheet" href="assets/css/ledger.css?v=4">
       <link rel="stylesheet" href="assets/css/daily-plan.css?v=4">
 
       <?php $fdSaveFlash = $_SESSION['fd_save_flash'] ?? null; unset($_SESSION['fd_save_flash']); if (is_array($fdSaveFlash) && (string)($fdSaveFlash[0] ?? '') !== ''): ?>
@@ -944,6 +962,12 @@ unset($_SESSION['livestock_flash']);
           <div>
             <strong><?= ($fdSaveFlash[0] ?? '') === 'error' ? 'We could not save that' : 'Saved' ?></strong>
             <p><?= $h((string)($fdSaveFlash[1] ?? '')) ?></p>
+            <?php $fdLocationSaved = $_SESSION['farm_location_saved'] ?? null; unset($_SESSION['farm_location_saved']); if (is_array($fdLocationSaved) && (int)($fdLocationSaved['farm_id'] ?? 0) === $farmId): ?>
+              <p class="fd-location-saved" data-farm-id="<?= (int)$fdLocationSaved['farm_id'] ?>" data-latitude="<?= $h((string)($fdLocationSaved['latitude'] ?? '')) ?>" data-longitude="<?= $h((string)($fdLocationSaved['longitude'] ?? '')) ?>" data-updated-at="<?= $h((string)($fdLocationSaved['updated_at'] ?? '')) ?>">
+                <?= $h((string)($fdLocationSaved['farm_name'] ?? 'Farm')) ?> · <?= $h((string)($fdLocationSaved['latitude'] ?? 'Area location')) ?><?= isset($fdLocationSaved['longitude']) && $fdLocationSaved['longitude'] !== null ? ', ' . $h((string)$fdLocationSaved['longitude']) : '' ?> · <?= $h((string)($fdLocationSaved['updated_at'] ?? '')) ?>
+                <a href="weather.php?farm_id=<?= (int)$fdLocationSaved['farm_id'] ?>">Open this farm’s weather</a>
+              </p>
+            <?php endif; ?>
           </div>
           <?php if (!empty($fdSetup['open']) && !empty($fdSetup['primary']['href'])): ?>
             <a class="va-btn va-btn--primary va-btn--sm" href="<?= $h($fdSetup['primary']['href']) ?>">Continue setup</a>
@@ -1115,9 +1139,10 @@ unset($_SESSION['livestock_flash']);
                link covers the card; rows/buttons sit above it (z-index) so
                their own actions still win. */ ?>
             <a class="fd-money__card-link" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>" data-ledger-go aria-label="<?= $h(vayuma_fd_tr('fd_money_open_ledger', $fdLang)) ?>"></a>
-            <?php $fdLedgerHas = is_array($fdLedgerSum) && ((int)($fdLedgerSum['sales']['count'] ?? 0) + (int)($fdLedgerSum['expenses']['count'] ?? 0)) > 0; ?>
+            <?php $fdLedgerAvailable = is_array($fdLedgerSum) && !empty($fdLedgerSum['available']); ?>
+            <?php $fdLedgerHas = $fdLedgerAvailable && ((int)($fdLedgerSum['sales']['count'] ?? 0) + (int)($fdLedgerSum['expenses']['count'] ?? 0)) > 0; ?>
             <?php
-              $fdMoneyStateWord = ['profit' => vayuma_fd_tr('fd_money_state_profit', $fdLang),
+              $fdMoneyStateWord = !$fdLedgerAvailable ? (($fdLang ?? 'en') === 'sw' ? 'Haipatikani kwa sasa' : 'Temporarily unavailable') : ['profit' => vayuma_fd_tr('fd_money_state_profit', $fdLang),
                 'loss' => vayuma_fd_tr('fd_money_state_loss', $fdLang),
                 'even' => vayuma_fd_tr('fd_money_state_even', $fdLang),
                 'none' => vayuma_fd_tr('fd_money_state_none', $fdLang)][vayuma_ledger_net_state((int)($fdLedgerSum['sales']['cents'] ?? 0), (int)($fdLedgerSum['expenses']['cents'] ?? 0))];
@@ -1128,14 +1153,18 @@ unset($_SESSION['livestock_flash']);
               <span class="fd-money__badge"><?= $h(vayuma_fd_tr('fd_cash_all_time', $fdLang)) ?></span>
               <a class="fd-money__ledger-link" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>" data-ledger-go><?= $h(vayuma_fd_tr('fd_ledger_go', $fdLang)) ?> &rarr;</a>
             </header>
+            <p class="ledger-refresh-status" data-ledger-refresh-status hidden></p>
             <?php /* Balance hero — the account balance is readable BEFORE the
                card is opened (T63). Honest zeros until records exist. */ ?>
             <div class="fd-money__balance-block">
               <p class="fd-money__balance-label"><?= $h(vayuma_fd_tr('fd_money_balance', $fdLang)) ?></p>
-              <p class="fd-money__balance tnum" data-money-balance><?= $h(vayuma_ledger_kes((int)($fdLedgerSum['net_cents'] ?? 0), true)) ?></p>
+              <p class="fd-money__balance tnum" data-money-balance><?= $fdLedgerAvailable ? $h(vayuma_ledger_kes((int)($fdLedgerSum['net_cents'] ?? 0), true)) : '—' ?></p>
               <span class="fd-money__chip"><?= $h($fdMoneyStateWord) ?></span>
             </div>
-            <?php if (!$fdLedgerHas): ?>
+            <?php if (!$fdLedgerAvailable): ?>
+              <p class="fd-money__empty-copy" role="status"><?= $h(($fdLang ?? 'en') === 'sw' ? 'Muhtasari wa fedha haupatikani kwa muda. Jaribu tena baadaye.' : 'Ledger summary is temporarily unavailable. Please try again later.') ?></p>
+              <div class="fd-money__actions"><a class="btn btn--tonal" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>"><?= $h(vayuma_fd_tr('fd_ledger_go', $fdLang)) ?></a></div>
+            <?php elseif (!$fdLedgerHas): ?>
               <p class="fd-money__empty-copy"><?= $h(vayuma_fd_tr('fd_money_empty', $fdLang)) ?></p>
               <div class="fd-money__actions">
                 <button type="button" class="btn btn--tonal" data-entry-open="expense">&minus; <?= $h(vayuma_fd_tr('fd_money_expense', $fdLang)) ?></button>
@@ -1554,17 +1583,17 @@ unset($_SESSION['livestock_flash']);
 
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=2" defer></script>
-<script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
+<script src="assets/js/vayuma-offline-queue.js?v=2" defer></script>
 <script src="assets/js/fd-setup-strip.js?v=1" defer></script>
 <script src="assets/js/field-actions.js?v=2" defer></script>
-<script src="assets/js/farmer-focus.js?v=4" defer></script>
+<script src="assets/js/farmer-focus.js?v=5" defer></script>
 <script>window.VAYUMA_FARM_ID = <?= (int)$farmId ?>;</script>
-<script src="assets/js/ledger-live.js?v=1" defer></script>
+<script src="assets/js/ledger-live.js?v=2" defer></script>
 <?php $hideRecsFab = true; require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/components/ledger_sheets.php';
 $fdLedgerViewKey = 'fd_zone_cashflow_view';
-echo vayuma_ledger_sheets_html(is_array($fdLedgerSum) ? $fdLedgerSum : ['sales' => ['cents' => 0, 'count' => 0], 'expenses' => ['cents' => 0, 'count' => 0], 'net_cents' => 0, 'recovery_pct' => 0, 'by_category' => []], [
+echo vayuma_ledger_sheets_html($fdLedgerAvailable ? $fdLedgerSum : ['sales' => ['cents' => 0, 'count' => 0], 'expenses' => ['cents' => 0, 'count' => 0], 'net_cents' => 0, 'recovery_pct' => 0, 'by_category' => []], [
     'lang' => $fdLang,
     'csrf' => (string)($_SESSION['vayuma_csrf_token'] ?? ''),
     'ledger_href' => 'expenses.php' . ($farmId > 0 ? '?farm=' . (int)$farmId : ''),

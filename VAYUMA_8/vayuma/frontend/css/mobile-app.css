@@ -42,7 +42,7 @@
 .m-nav a.is-active { background: var(--va-primary-light, #E5F5E9); color: var(--va-primary-dark, #0F5132); }
 .m-nav a.is-active .va-icon { color: var(--va-primary, #087D42); }
 /* Page content clears both the floating nav and the floating AI assistant FAB. */
-.m-has-nav .va-main--content { padding-bottom: calc(var(--dock-height, var(--m-nav-height, 64px)) + var(--dock-gap, 12px) * 2 + 76px + env(safe-area-inset-bottom, 0px)) !important; }
+.m-has-nav .va-main--content { padding-bottom: calc(var(--dock-content-clearance, 120px) + 56px) !important; scroll-padding-bottom: calc(var(--dock-content-clearance, 120px) + 56px); }
 @media (min-width: 768px) { .m-nav { left: 50%; right: auto; transform: translateX(-50%); width: min(560px, 94vw); } }
 
 /* ---------------- Level 3: bottom sheets (no-JS safe via <details>) ---------------- */
@@ -145,7 +145,7 @@ details.m-sheet[open] > summary::before { content: ""; position: fixed; inset: 0
 .m-farmselect--meta span { display: block; font-size: 12px; color: var(--va-text-secondary, #69786E); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------------- FAB above the bottom nav ---------------- */
-.m-fab-slot { position: fixed; right: 14px; bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 12px + env(safe-area-inset-bottom, 0px)); z-index: 65; }
+.m-fab-slot { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: var(--dock-float-bottom, 84px); z-index: 65; }
 /* Icon-only dock (canonical rule lives in brand-system.css §6). */
 .m-nav .m-nav__label { display: block; font: 600 11px/14px var(--font, system-ui, sans-serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -170,9 +170,14 @@ details.m-sheet[open] > summary::before { content: ""; position: fixed; inset: 0
 }
 
 /* ---------------- Desktop: hide mobile-only chrome ---------------- */
-@media (min-width: 1024px) {
+/* Match brand-system.css: tablet docks remain visible through 1024px. */
+@media (min-width: 1025px) {
   .m-nav { display: none; }
+}
+@media (min-width: 1024px) {
   .m-has-nav .va-main--content { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+@media (min-width: 1025px) {
   .m-fab-slot { bottom: 24px; }
 }
 

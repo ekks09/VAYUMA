@@ -18,11 +18,15 @@ vayuma_cm_require_csrf();
 $conn->set_charset('utf8mb4');
 
 $profile = vayuma_cm_profile($conn, true);
-$uid = (int)$profile['id'];
+$profileId = (int)$profile['id'];
+$userId = (int)($profile['user_id'] ?? 0);
+if ($profileId < 1 || $userId < 1) {
+    vayuma_cm_fail('auth', 'A signed-in community profile is required.', 403);
+}
 if ((int)$profile['is_banned'] === 1) {
     vayuma_cm_fail('banned', 'This account is banned.', 403);
 }
-vayuma_cm_rate_or_fail($conn, $uid, 'vote', 300, 3600);
+vayuma_cm_rate_or_fail($conn, $profileId, 'vote', 300, 3600);
 
 $in = array_merge($_POST, vayuma_cm_body_json());
 $postKey = vayuma_cm_str($in, 'post_key', 64);
@@ -41,7 +45,7 @@ $vote = $direction === 'clear' ? 0 : ($direction === 'up' ? 1 : -1);
 // Idempotency: same client_mutation_id already processed -> return current state
 if ($clientMutationId !== '') {
     $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE user_id = ? AND client_mutation_id = ? LIMIT 1');
-    $stmt->bind_param('is', $uid, $clientMutationId);
+    $stmt->bind_param('is', $userId, $clientMutationId);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -61,7 +65,7 @@ $conn->begin_transaction();
 try {
     // Existing vote for this user + post_key
     $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE post_key = ? AND user_id = ? FOR UPDATE');
-    $stmt->bind_param('si', $postKey, $uid);
+    $stmt->bind_param('si', $postKey, $userId);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -70,7 +74,7 @@ try {
     if ($vote === 0 || $old === $vote) {
         // Clear or re-same -> delete
         $stmt = $conn->prepare('DELETE FROM community_post_votes WHERE post_key = ? AND user_id = ?');
-        $stmt->bind_param('si', $postKey, $uid);
+        $stmt->bind_param('si', $postKey, $userId);
         $stmt->execute();
         $stmt->close();
     } else {
@@ -78,7 +82,7 @@ try {
         $stmt = $conn->prepare('INSERT INTO community_post_votes (post_key, user_id, vote, client_mutation_id, created_at)
             VALUES (?,?,?,?,UTC_TIMESTAMP())
             ON DUPLICATE KEY UPDATE vote = VALUES(vote), client_mutation_id = VALUES(client_mutation_id), updated_at = UTC_TIMESTAMP()');
-        $stmt->bind_param('siss', $postKey, $uid, $vote, $clientMutationId);
+        $stmt->bind_param('siss', $postKey, $userId, $vote, $clientMutationId);
         $stmt->execute();
         $stmt->close();
     }
@@ -87,13 +91,17 @@ try {
     $upDelta = ($vote === 1 ? 1 : 0) - ($old === 1 ? 1 : 0);
     $downDelta = ($vote === -1 ? 1 : 0) - ($old === -1 ? 1 : 0);
     $netDelta = $vote - $old;
-    $conn->query("INSERT INTO community_post_metrics (post_key, upvotes, downvotes, score, comment_count, updated_at)
-        VALUES ('" . $conn->real_escape_string($postKey) "', 0, 0, 0, 0, UTC_TIMESTAMP())
+    $metrics = $conn->prepare('INSERT INTO community_post_metrics (post_key, upvotes, downvotes, score, comment_count, updated_at)
+        VALUES (?, ?, ?, ?, 0, UTC_TIMESTAMP())
         ON DUPLICATE KEY UPDATE
-        upvotes = upvotes + $upDelta,
-        downvotes = downvotes + $downDelta,
-        score = score + $netDelta,
-        updated_at = UTC_TIMESTAMP()");
+        upvotes = upvotes + VALUES(upvotes),
+        downvotes = downvotes + VALUES(downvotes),
+        score = score + VALUES(score),
+        updated_at = UTC_TIMESTAMP()');
+    if (!$metrics) throw new RuntimeException('Vote metrics unavailable');
+    $metrics->bind_param('siii', $postKey, $upDelta, $downDelta, $netDelta);
+    if (!$metrics->execute()) { $metrics->close(); throw new RuntimeException('Vote metrics update failed'); }
+    $metrics->close();
     $conn->commit();
 } catch (Throwable $e) {
     $conn->rollback();

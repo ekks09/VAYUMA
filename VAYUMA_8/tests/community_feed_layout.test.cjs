@@ -67,6 +67,7 @@ const page = read('community.php');
 assert.ok(!page.includes('cm-avatar cm-avatar--32" id="cmMeBtn"'), 'blank avatar placeholder gone');
 assert.ok(page.includes('id="cmMeBtn"'), 'Me access kept (labeled chip)');
 const css = read('assets/css/community.css');
+assert.ok(css.includes('html:has(body.community-route) {\n  overflow-x: clip;'), 'root clips intentional horizontal category-strip overflow without widening the document');
 assert.ok(css.includes('.cm-view{padding-bottom:max(92px,calc(var(--dock-height, 66px)'), 'sub-views clear the dock (92px floor)');
 
 // ---------------- feed engine: group filters ----------------

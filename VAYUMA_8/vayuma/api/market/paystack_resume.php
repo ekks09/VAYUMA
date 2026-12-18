@@ -18,7 +18,7 @@ $userId = (int)$_SESSION['user_id'];
 $orderId = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $email = trim((string)($_POST['email'] ?? ''));
 if ($orderId === false || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $_SESSION['market_payment_notice'] = 'Enter a valid receipt email to pay this order.';
+    $_SESSION['market_payment_notice'] = 'receipt_email_invalid';
     header('Location: ../../marketplace_orders.php'); exit;
 }
 try {
@@ -49,6 +49,6 @@ try {
     header('Location: ' . $checkout['authorization_url'], true, 303); exit;
 } catch (Throwable $e) {
     error_log('VAYUMA marketplace payment resume unavailable.');
-    $_SESSION['market_payment_notice'] = 'Could not resume payment. Check the order status before trying again.';
+    $_SESSION['market_payment_notice'] = 'checkout_unavailable';
     header('Location: ../../marketplace_orders.php'); exit;
 }
