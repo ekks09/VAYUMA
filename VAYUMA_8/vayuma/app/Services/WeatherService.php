@@ -443,6 +443,13 @@ final class WeatherService
 
         $slicedHourly = $this->sliceNext24Hours($payload['hourly'] ?? [], $tz);
         $briefing = $this->advisoryService->buildAgronomicBriefing($payload, $crops);
+        $current = is_array($payload['current'] ?? null) ? $payload['current'] : [];
+        $groundObservation = $this->repository->getRecentGroundObservation((int)$farm['id'], $userId);
+        if ($groundObservation !== null) {
+            $current['is_ground_verified'] = true;
+            $current['ground_rain_observed'] = (bool)$groundObservation['rain_observed'];
+            $current['ground_reported_at'] = (string)$groundObservation['reported_at'];
+        }
         $advisories = $this->advisoryService->evaluateAdvisories((int)$farm['id'], $userId, $payload);
 
         return [
@@ -468,7 +475,8 @@ final class WeatherService
             'is_stale' => $isStale,
             'from_cache' => $fromCache,
             'stale_reason' => $staleReason,
-            'current' => $payload['current'] ?? [],
+            'current' => $current,
+            'ground_observation' => $groundObservation,
             'hourly_24h' => $slicedHourly,
             'daily_7d' => $payload['daily'] ?? [],
             'briefing' => $briefing,

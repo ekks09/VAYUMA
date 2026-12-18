@@ -50,7 +50,9 @@ const body = [
   "define('VAYUMA_CF_CURSOR_MAXAGE', " + maxAge + ');',
   extractFn(feedSrc, 'vayuma_cf_allocate'),
   extractFn(feedSrc, 'vayuma_cf_deck_buckets'),
+  extractFn(feedSrc, 'vayuma_cf_engagement_weight'),
   extractFn(feedSrc, 'vayuma_cf_weighted_pick'),
+  extractFn(feedSrc, 'vayuma_cf_initial_bucket'),
   extractFn(feedSrc, 'vayuma_cf_cursor_encode'),
   extractFn(feedSrc, 'vayuma_cf_cursor_decode'),
   extractFn(feedSrc, 'vayuma_cf_cursor_step'),
@@ -59,6 +61,11 @@ const body = [
 const phpTest = `<?php
 ${body}
 function ok(bool $c, string $m): void { if (!$c) { fwrite(STDERR, "FAIL: $m\\n"); exit(1); } }
+
+// ---- A1: each screen's starting bucket is deterministic and in range
+$screenBucket = vayuma_cf_initial_bucket(5, 'screen-alpha');
+ok($screenBucket === vayuma_cf_initial_bucket(5, 'screen-alpha'), 'same profile/screen repeats the starting bucket');
+ok($screenBucket >= 0 && $screenBucket < 64, 'starting bucket stays in 0..63');
 
 // ---- A2: decks are disjoint and cover 0..63 exactly once
 $all = [];

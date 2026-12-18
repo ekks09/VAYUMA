@@ -13,6 +13,43 @@
   function fmt(template, value) { return String(template || '').replace(/%[sd]/, String(value)); }
   function countyKey(name) { return String(name || '').toLowerCase().replace(/[^a-z]/g, ''); }
 
+  /* A single-flight lock for farm identity/location writes prevents rapid
+     double-clicks and duplicate listeners from posting competing snapshots. */
+  document.querySelectorAll('form[action*="save_farm_step.php"], form[action*="update_farm.php"]').forEach(function (form) {
+    if (form.dataset.vayumaSubmitLock === '1') return;
+    form.dataset.vayumaSubmitLock = '1';
+    var busy = false;
+    var submitButtons = Array.prototype.slice.call(form.querySelectorAll('button[type="submit"], input[type="submit"]'));
+    var original = submitButtons.map(function (button) { return { disabled: button.disabled, text: button.tagName === 'BUTTON' ? button.textContent : button.value }; });
+    form.addEventListener('submit', function (event) {
+      if (busy) { event.preventDefault(); return; }
+      busy = true;
+      var submitter = event.submitter;
+      if (submitter && submitter.name && submitter.value) {
+        var proxy = document.createElement('input');
+        proxy.type = 'hidden'; proxy.name = submitter.name; proxy.value = submitter.value;
+        proxy.dataset.submitterProxy = '1'; form.appendChild(proxy);
+      }
+      form.setAttribute('aria-busy', 'true');
+      submitButtons.forEach(function (button) {
+        button.disabled = true;
+        if (button.tagName === 'BUTTON') {
+          var label = button.getAttribute('data-busy-label');
+          if (label) button.textContent = label;
+        }
+      });
+    });
+    window.addEventListener('pageshow', function () {
+      busy = false;
+      form.removeAttribute('aria-busy');
+      form.querySelectorAll('input[data-submitter-proxy="1"]').forEach(function (proxy) { proxy.remove(); });
+      submitButtons.forEach(function (button, index) {
+        button.disabled = original[index].disabled;
+        if (button.tagName === 'BUTTON') button.textContent = original[index].text;
+      });
+    });
+  });
+
   /* Choose one clear location method while retaining its entered values. */
   var locationMethod = document.getElementById('location_method');
   var locationChoices = document.querySelectorAll('[data-location-choice]');

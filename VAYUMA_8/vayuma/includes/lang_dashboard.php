@@ -12,7 +12,7 @@
 $vayumaDashStrings = [
  'en' => [
   // Farm Setup Progress
-  'fd_setup_title' => 'Farm Setup Progress',
+  'fd_setup_title' => 'Farm Profile Checklist',
   'fd_setup_count' => '%d of %d steps complete',
   'fd_setup_next' => 'Next: %s',
   'fd_setup_all_steps' => 'See all setup steps',
@@ -596,7 +596,7 @@ $vayumaDashStrings = [
  ],
 
  'sw' => [
-  'fd_setup_title' => 'Maendeleo ya Kuandaa Shamba',
+  'fd_setup_title' => 'Orodha ya Kukamilisha Wasifu wa Shamba',
   'fd_setup_count' => '%d kati ya %d zimekamilika',
   'fd_setup_next' => 'Inayofuata: %s',
   'fd_setup_all_steps' => 'Ona hatua zote za kuandaa',

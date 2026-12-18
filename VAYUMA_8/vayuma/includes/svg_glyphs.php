@@ -14,6 +14,6 @@ if (!function_exists('vayuma_svg_glyph')) {
         $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
         $safeSize = htmlspecialchars($size, ENT_QUOTES, 'UTF-8');
         return '<svg class="va-icon" width="' . $safeSize . '" height="' . $safeSize . '" aria-hidden="true" focusable="false">'
-            . '<use href="frontend/images/icons.svg?v=20261210#va-icon-' . $safeName . '"></use></svg>';
+            . '<use href="frontend/images/icons.svg?v=20261218#va-icon-' . $safeName . '"></use></svg>';
     }
 }

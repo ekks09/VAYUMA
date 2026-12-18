@@ -21,7 +21,16 @@ if (!vayuma_csrf_valid()) {
 }
 
 $userId = (int)$_SESSION['user_id'];
-$farmId = (int)($_POST['farm_id'] ?? 0);
+$farmId = is_string($_POST['farm_id'] ?? null) && ctype_digit($_POST['farm_id']) ? (int)$_POST['farm_id'] : 0;
+$editTokens = $_SESSION['farm_edit_submission_tokens'] ?? [];
+$expectedToken = is_array($editTokens) ? (string)($editTokens[$farmId] ?? '') : '';
+$submittedToken = is_string($_POST['submission_token'] ?? null) ? $_POST['submission_token'] : '';
+if ($farmId < 1 || !preg_match('/^[a-f0-9]{64}$/D', $expectedToken)
+    || !preg_match('/^[a-f0-9]{64}$/D', $submittedToken) || !hash_equals($expectedToken, $submittedToken)) {
+    $_SESSION['farm_edit_flash'] = 'This farm form was already submitted or has expired. Reload the latest farm details before saving again.';
+    header('Location: ../farm_edit.php' . ($farmId > 0 ? '?id=' . $farmId : ''));
+    exit;
+}
 
 $farmName = trim((string)($_POST['farm_name'] ?? ''));
 $farmSize = vayuma_farm_size_valid($_POST['farm_size'] ?? '');
@@ -113,6 +122,29 @@ try {
     }
 
     if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
+    $farmLock = $conn->prepare('SELECT id FROM farms WHERE id=? AND user_id=? AND status="active" LIMIT 1 FOR UPDATE');
+    if (!$farmLock) throw new RuntimeException('Farm location save unavailable');
+    $farmLock->bind_param('ii', $farmId, $userId);
+    if (!$farmLock->execute() || !$farmLock->get_result()->fetch_assoc()) { $farmLock->close(); throw new DomainException('That farm is no longer available on your account.'); }
+    $farmLock->close();
+    $versionStmt = $conn->prepare('SELECT * FROM farm_locations WHERE farm_id=? LIMIT 1 FOR UPDATE');
+    if (!$versionStmt) throw new RuntimeException('Farm location version unavailable');
+    $versionStmt->bind_param('i', $farmId);
+    if (!$versionStmt->execute()) { $versionStmt->close(); throw new RuntimeException('Farm location version unavailable'); }
+    $currentLocation = $versionStmt->get_result()->fetch_assoc() ?: null;
+    $versionStmt->close();
+    $submittedSignature = is_string($_POST['location_signature'] ?? null) ? $_POST['location_signature'] : '';
+    $currentSignature = vayuma_farm_location_signature($farmId, $userId, $currentLocation, (string)($_SESSION['vayuma_csrf_token'] ?? ''));
+    $submittedVersion = is_string($_POST['location_updated_at'] ?? null) ? trim($_POST['location_updated_at']) : '';
+    $currentVersion = $currentLocation ? (string)($currentLocation['updated_at'] ?? '') : '';
+    if ($submittedSignature === '' || !hash_equals($currentSignature, $submittedSignature) || $submittedVersion !== $currentVersion) {
+        $conn->rollback();
+        unset($_SESSION['farm_edit_submission_tokens'][$farmId]);
+        foreach (['county_id','sub_county_id','ward_id','county_name','sub_county_name','ward_name','latitude','longitude','location_mode','location_method','village'] as $field) unset($old[$field]);
+        $_SESSION['farm_edit_errors'] = ['latitude' => 'This farm location changed in another tab. The latest saved location has been reloaded; review it before saving again.'];
+        $_SESSION['farm_edit_old'] = $old;
+        header('Location: ../farm_edit.php?id=' . $farmId); exit;
+    }
 
     $stmt = $conn->prepare('UPDATE farms SET farm_name=?, farm_size=?, farm_size_unit=?, land_tenure=? WHERE id=? AND user_id=? AND status=\'active\'');
     if (!$stmt) throw new RuntimeException('Save unavailable');
@@ -207,8 +239,27 @@ try {
     $stmt->close();
 
     vayuma_farm_activity_log($conn, $farmId, $userId, 'farm_location_updated', 'Farm location updated for ' . $farmName);
+    $activeFarmStmt = $conn->prepare('UPDATE farmer_onboarding_progress SET active_farm_id=? WHERE user_id=?');
+    if ($activeFarmStmt) {
+        $activeFarmStmt->bind_param('ii', $farmId, $userId);
+        if (!$activeFarmStmt->execute()) { $activeFarmStmt->close(); throw new RuntimeException('Active farm sync failed'); }
+        $activeFarmStmt->close();
+    }
 
     if (!$conn->commit()) throw new RuntimeException('Save failed');
+    $_SESSION['active_farm_id'] = $farmId;
+    $_SESSION['fw_farm_id'] = $farmId;
+    unset($_SESSION['farm_edit_submission_tokens'][$farmId]);
+    $savedLocation = ['farm_id' => $farmId, 'farm_name' => $farmName, 'latitude' => $lat, 'longitude' => $lon, 'updated_at' => gmdate('Y-m-d H:i:s')];
+    try {
+        $savedStmt = $conn->prepare('SELECT f.farm_name, fl.latitude, fl.longitude, fl.updated_at FROM farms f LEFT JOIN farm_locations fl ON fl.farm_id=f.id WHERE f.id=? AND f.user_id=? AND f.status="active" LIMIT 1');
+        if ($savedStmt) {
+            $savedStmt->bind_param('ii', $farmId, $userId);
+            if ($savedStmt->execute()) $savedLocation = array_merge($savedLocation, $savedStmt->get_result()->fetch_assoc() ?: []);
+            $savedStmt->close();
+        }
+    } catch (Throwable $savedReadError) { error_log('VAYUMA saved farm location readback skipped.'); }
+    $_SESSION['farm_location_saved'] = $savedLocation;
     /* Dashboard sync: rebuild today's checklist from the saved farm (never fatal). */
     try {
         syncFarmerDashboardState($conn, $userId, $farmId);
@@ -222,8 +273,8 @@ try {
         error_log('VAYUMA farm weather refresh queued for next dashboard visit.');
     }
     unset($_SESSION['farm_edit_errors'], $_SESSION['farm_edit_old']);
-    $_SESSION['fd_save_flash'] = ['ok', 'Farm details and location saved — weather and advisories now target your ward.'];
-    header('Location: ../farmer_dashboard.php');
+    $_SESSION['fd_save_flash'] = ['ok', 'Farm details and location saved — weather and advisories now target this farm.'];
+    header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . '&location_saved=1');
     exit;
 } catch (Throwable $e) {
     try { $conn->rollback(); } catch (Throwable $ignored) {}

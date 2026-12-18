@@ -309,3 +309,23 @@ body:has(.vayuma-ai-fab) main.va-profile-page { padding-right:96px; }
   transform: translatex(0);
 }
 
+/* Community feed controls share the mobile shell's safe-area geometry. */
+html body.community-route .cm-feedwrap {
+  box-sizing: border-box;
+  width: min(100%, var(--vy-container-content, 1120px));
+  margin-inline: auto;
+  padding-bottom: max(152px, var(--dock-content-clearance, 120px));
+}
+html body.community-route .cm-fab {
+  right: max(16px, env(safe-area-inset-right));
+  bottom: var(--dock-float-bottom, 108px);
+}
+html body.community-route .cm-newposts {
+  bottom: calc(var(--dock-float-bottom, 108px) + 72px);
+}
+html body.community-route .va-install-launcher {
+  left: max(12px, env(safe-area-inset-left));
+  right: auto;
+  bottom: var(--dock-float-bottom, 108px);
+}
+

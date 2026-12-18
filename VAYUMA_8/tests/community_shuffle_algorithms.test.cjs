@@ -32,19 +32,21 @@ test('feed engine runs the named shuffle algorithm stack', () => {
   assert.match(feed, /'s' => \$screen/);
   assert.match(feed, /\$cursor\['s'\]/);
   // existing guarantees survive
-  assert.match(feed, /crc32\(\(string\)\$pid\) % 64/, 'A1 deterministic 64-bucket walk');
+  assert.match(feed, /function vayuma_cf_initial_bucket\(int \$pid, string \$screen\)/, 'A1 deterministic screen-seeded 64-bucket walk');
+  assert.match(feed, /crc32\(\$pid \. '\\|' \. \(\$screen !== '' \? \$screen : 'default'\) \. '\\|bucket'\) % 64/, 'A1 initial bucket is deterministic');
   assert.match(feed, /community_post_views/, 'A3 zero-repeat memory');
   assert.match(feed, /INTERVAL 30 DAY/, 'A7 recap recycle');
   assert.match(feed, /UNION ALL/);
 });
 
-test('every surface derives its own screen deck key', () => {
+test('artifact feed preserves HMAC jitter, session nonce, MMR spacing and exploration', () => {
   const api = read('api/community/feed.php');
-  assert.match(api, /\$screen = \$tab \./);
-  assert.match(api, /\$nonce/);
-  assert.match(api, /vayuma_cf_foryou\(\$conn, \$profile, \$cursor, \$limit, \$sort, \$screen\)/);
-  assert.match(api, /vayuma_cf_following\(\$conn, \$profile, \$cursor, \$limit, \$screen\)/);
-  assert.match(api, /vayuma_cf_circle\(\$conn, \$profile, \$circle, \$sort, \$range, \$cursor, \$limit, \$screen\)/);
+  assert.match(api, /hash_hmac\('sha256', \$jitterInput, \$hmacKey\)/, 'HMAC jitter remains keyed');
+  assert.match(api, /\$jitterInput = implode\('\|', \[\$uid, \$session, \$deviceId, \$openNonce, \$timeBucket, \$poolVersion\]\)/);
+  assert.match(api, /\$circleRun >= 2/);
+  assert.match(api, /\$deskRun >= 2/);
+  assert.match(api, /ceil\(min\(\$limit, count\(\$ranked\)\) \* 0\.30\)/, 'exploration slots remain');
+  assert.match(api, /\$cursor !== ''/, 'cursor pagination remains in the deterministic ranking');
   const js = read('assets/js/community.js');
   assert.match(js, /screenNonce/);
   assert.match(js, /nonce: screenNonce/);
@@ -58,7 +60,7 @@ test('every surface derives its own screen deck key', () => {
   // the client ships the boot-screen nonce fix, cache bump to community-8.
   // Pin override 2026-12-15 user (T67 feed reality pass): the client ships the
   // image-proxy fallback + floating New posts control — cache bump community-9.
-  assert.ok(read('community.php').includes('community.js?v=community-15'), 'cache-busted client');
+  assert.ok(read('community.php').includes('community.js?v=community-16'), 'cache-busted client');
 });
 
 // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the gz payload + CLI loader are retired;

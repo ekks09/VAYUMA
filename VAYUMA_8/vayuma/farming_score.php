@@ -325,7 +325,7 @@ $waterDisplay = trim((string)($profile['irrigation'] ?? '')) ?: 'Not provided';
 
 
     <div class="tip" style="margin-bottom:25px;">
-        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-herbs"/></svg> Your Farm Profile</h2>
+        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-herbs"/></svg> Your Farm Profile</h2>
         <p><strong>Location:</strong> <?php echo htmlspecialchars($locationText); ?></p>
         <p><strong>Soil type:</strong> <?php echo htmlspecialchars($soilDisplay); ?></p>
         <p><strong>Water access:</strong> <?php echo htmlspecialchars($waterDisplay); ?></p>
@@ -340,7 +340,7 @@ $waterDisplay = trim((string)($profile['irrigation'] ?? '')) ?: 'Not provided';
         <div class="factor">
 
             <h3>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Soil Health
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> Soil Health
             </h3>
 
             <div class="factor-value"><?php echo $soilScore; ?>%</div>
@@ -359,7 +359,7 @@ $waterDisplay = trim((string)($profile['irrigation'] ?? '')) ?: 'Not provided';
 <div class="factor">
 
             <h3>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg> Farm Profile Completeness
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> Farm Profile Completeness
             </h3>
 
             <div class="factor-value"><?php echo $profileScore; ?>%</div>
@@ -397,7 +397,7 @@ $waterDisplay = trim((string)($profile['irrigation'] ?? '')) ?: 'Not provided';
 <div class="factor">
 
             <h3>
-                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> Crop Readiness
+                <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> Crop Readiness
             </h3>
 
             <div class="factor-value"><?php echo $cropScore; ?>%</div>
