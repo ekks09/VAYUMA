@@ -25,7 +25,6 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
     root.classList.add('vy-motion');
     setTimeout(function () { root.classList.add('vy-motion-done'); }, 3000);
   }
-  if (root.classList.contains('va-pwa-loading')) return;
   root.classList.add('va-pwa-loading');
   var variant = root.getAttribute('data-va-boot') || 'generic';
   var swahili = (root.getAttribute('lang') || '').toLowerCase().indexOf('sw') === 0;
