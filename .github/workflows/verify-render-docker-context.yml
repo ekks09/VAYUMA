@@ -1,0 +1,46 @@
+name: Verify Render Docker context
+
+on:
+  pull_request:
+    paths:
+      - '.dockerignore'
+      - 'render.yaml'
+      - 'VAYUMA_8/.dockerignore'
+      - 'VAYUMA_8/Dockerfile'
+      - 'VAYUMA_8/ops/php-production.ini'
+      - 'VAYUMA_8/vayuma/**'
+      - 'scripts/community_seed_pipeline/**'
+      - 'scripts/verify_render_docker_context.py'
+      - '.github/workflows/verify-render-docker-context.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.dockerignore'
+      - 'render.yaml'
+      - 'VAYUMA_8/.dockerignore'
+      - 'VAYUMA_8/Dockerfile'
+      - 'VAYUMA_8/ops/php-production.ini'
+      - 'VAYUMA_8/vayuma/**'
+      - 'scripts/community_seed_pipeline/**'
+      - 'scripts/verify_render_docker_context.py'
+      - '.github/workflows/verify-render-docker-context.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify root context and COPY sources
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Install YAML parser
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
+      - name: Validate Render configuration and Docker context
+        run: python scripts/verify_render_docker_context.py
