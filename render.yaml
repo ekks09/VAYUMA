@@ -5,9 +5,13 @@ services:
     name: vayuma-staging
     runtime: docker
     plan: free
-    # Keep this Docker build rooted at the repository root. Any production
-    # service is outside this staging-only Blueprint and must be checked separately.
-    rootDir: .
+    # Keep this Docker build rooted at the repository root. rootDir is
+    # deliberately omitted: Render resolves dockerfilePath and dockerContext
+    # relative to rootDir, and both paths below are repository-root-relative.
+    # The live deploy that ran with `rootDir: .` received an empty build
+    # context (transferring context: 2B), so every COPY source was missing.
+    # Any production service is outside this staging-only Blueprint and must
+    # be checked separately.
     dockerfilePath: ./VAYUMA_8/Dockerfile
     dockerContext: .
     healthCheckPath: /health.php
