@@ -6,6 +6,10 @@ name: Production Paystack smoke
 # is initialized, no order is created, no charge, refund or transfer can occur.
 # Response bodies are scanned and never printed if they look like they contain
 # a secret key.
+#
+# Triggers:
+#  - workflow_dispatch (after this file lands on the default branch)
+#  - pull_request labeled 'production-smoke' (runs from the PR head branch)
 on:
   workflow_dispatch:
     inputs:
@@ -13,14 +17,17 @@ on:
         description: 'Production HTTPS origin, no trailing slash'
         required: true
         default: 'https://vayuma-app.onrender.com'
+  pull_request:
+    types: [labeled]
 
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'production-smoke')
     steps:
       - name: Probe production endpoints (read-only)
         env:
-          BASE_URL: ${{ github.event.inputs.base_url }}
+          BASE_URL: ${{ github.event.inputs.base_url || 'https://vayuma-app.onrender.com' }}
         run: |
           set -u
           BASE="${BASE_URL%/}"
@@ -28,78 +35,77 @@ jobs:
             https://*) ;;
             *) echo "::error::base_url must start with https://"; exit 1 ;;
           esac
-          fail=0
+          FAIL=0
+          CODE=""
           report() { printf '%-52s %s\n' "$1" "$2"; }
+          scan_body() {
+            if grep -qE 'sk_(live|test)_[A-Za-z0-9]+' /tmp/probe_body 2>/dev/null; then
+              echo "::error::$1 response contains a secret-key pattern; body suppressed"
+              FAIL=1
+            fi
+          }
 
           # Warm-up: Render free services cold-start; retry until first byte.
           curl -sS -m 60 --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null "$BASE/health.php" || true
 
           probe_get() {
             local name="$1" path="$2"
-            local code
-            code=$(curl -sS -m 60 -o /tmp/probe_body -w '%{http_code}' "$BASE$path" || echo 000)
-            if grep -qE 'sk_(live|test)_[A-Za-z0-9]+' /tmp/probe_body 2>/dev/null; then
-              echo "::error::$name response contains a secret-key pattern; body suppressed"
-              fail=1
-            fi
-            echo "$code"
+            CODE=$(curl -sS -m 60 -o /tmp/probe_body -w '%{http_code}' "$BASE$path" || echo 000)
+            scan_body "$name"
           }
 
-          code=$(probe_get 'root' '/')
-          if [ "$code" = "200" ]; then report "GET /" "200 app is serving"; else report "GET /" "$code FAIL"; fail=1; fi
+          probe_get 'root' '/'
+          if [ "$CODE" = "200" ]; then report "GET /" "200 app is serving"; else report "GET /" "$CODE FAIL"; FAIL=1; fi
 
-          code=$(probe_get 'health' '/health.php')
-          if [ "$code" = "200" ]; then report "GET /health.php" "200 healthy"; else report "GET /health.php" "$code FAIL"; fail=1; fi
+          probe_get 'health' '/health.php'
+          if [ "$CODE" = "200" ]; then report "GET /health.php" "200 healthy"; else report "GET /health.php" "$CODE FAIL"; FAIL=1; fi
 
-          code=$(probe_get 'health-db' '/health.php?check=db')
-          if [ "$code" = "200" ]; then report "GET /health.php?check=db" "200 database reachable"; else report "GET /health.php?check=db" "$code FAIL (database unreachable)"; fail=1; fi
+          probe_get 'health-db' '/health.php?check=db'
+          if [ "$CODE" = "200" ]; then report "GET /health.php?check=db" "200 database reachable"; else report "GET /health.php?check=db" "$CODE FAIL (database unreachable)"; FAIL=1; fi
 
           # Webhook route: 405 (method not allowed) means the payment
           # configuration gate PASSED (live key + mode + flags + URLs ready).
           # 503 means configuration is incomplete.
-          code=$(probe_get 'webhook-get' '/paystack_webhook.php')
-          case "$code" in
+          probe_get 'webhook-get' '/paystack_webhook.php'
+          case "$CODE" in
             405) report "GET /paystack_webhook.php" "405 payment config READY (signature gate armed)" ;;
-            503) report "GET /paystack_webhook.php" "503 payment config NOT ready"; fail=1 ;;
-            *)   report "GET /paystack_webhook.php" "$code FAIL"; fail=1 ;;
+            503) report "GET /paystack_webhook.php" "503 payment config NOT ready"; FAIL=1 ;;
+            *)   report "GET /paystack_webhook.php" "$CODE FAIL"; FAIL=1 ;;
           esac
 
           # Unsigned POST: signature validation must reject with 401.
-          code=$(curl -sS -m 60 -o /tmp/probe_body -w '%{http_code}' -X POST \
+          CODE=$(curl -sS -m 60 -o /tmp/probe_body -w '%{http_code}' -X POST \
             -H 'Content-Type: application/json' --data '{"event":"smoke.probe"}' \
             "$BASE/paystack_webhook.php" || echo 000)
-          if grep -qE 'sk_(live|test)_[A-Za-z0-9]+' /tmp/probe_body 2>/dev/null; then
-            echo "::error::webhook response contains a secret-key pattern; body suppressed"
-            fail=1
-          fi
-          case "$code" in
+          scan_body 'webhook-post'
+          case "$CODE" in
             401) report "POST /paystack_webhook.php (no signature)" "401 signature validation ACTIVE" ;;
-            503) report "POST /paystack_webhook.php (no signature)" "503 payment config NOT ready"; fail=1 ;;
-            *)   report "POST /paystack_webhook.php (no signature)" "$code FAIL"; fail=1 ;;
+            503) report "POST /paystack_webhook.php (no signature)" "503 payment config NOT ready"; FAIL=1 ;;
+            *)   report "POST /paystack_webhook.php (no signature)" "$CODE FAIL"; FAIL=1 ;;
           esac
 
           # New-checkout gate: 503 = new checkout intentionally paused;
           # 405 = processing gate OPEN (live initialization enabled).
-          code=$(probe_get 'marketplace-start' '/api/market/paystack_start.php')
-          case "$code" in
+          probe_get 'marketplace-start' '/api/market/paystack_start.php'
+          case "$CODE" in
             405) report "GET /api/market/paystack_start.php" "405 processing gate OPEN (live checkout enabled)" ;;
             503) report "GET /api/market/paystack_start.php" "503 new checkout PAUSED (PAYMENTS_ENABLED/config)" ;;
-            *)   report "GET /api/market/paystack_start.php" "$code FAIL"; fail=1 ;;
+            *)   report "GET /api/market/paystack_start.php" "$CODE FAIL"; FAIL=1 ;;
           esac
 
-          code=$(probe_get 'subscription-return' '/paystack_subscription_return.php')
-          case "$code" in
-            200|302) report "GET /paystack_subscription_return.php" "$code route live" ;;
-            *) report "GET /paystack_subscription_return.php" "$code FAIL"; fail=1 ;;
+          probe_get 'subscription-return' '/paystack_subscription_return.php'
+          case "$CODE" in
+            200|302) report "GET /paystack_subscription_return.php" "$CODE route live" ;;
+            *) report "GET /paystack_subscription_return.php" "$CODE FAIL"; FAIL=1 ;;
           esac
 
-          code=$(probe_get 'cart' '/cart.php')
-          case "$code" in
-            200|302) report "GET /cart.php" "$code route live" ;;
-            *) report "GET /cart.php" "$code FAIL"; fail=1 ;;
+          probe_get 'cart' '/cart.php'
+          case "$CODE" in
+            200|302) report "GET /cart.php" "$CODE route live" ;;
+            *) report "GET /cart.php" "$CODE FAIL"; FAIL=1 ;;
           esac
 
-          if [ "$fail" -ne 0 ]; then
+          if [ "$FAIL" -ne 0 ]; then
             echo "::error::production smoke found failures (see table above)"
             exit 1
           fi
