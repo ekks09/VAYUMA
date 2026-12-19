@@ -25,14 +25,14 @@ $sellerSettlementNotice = $sw
 $pageTitle = 'My Cart · VAYUMA Agri Store';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= htmlspecialchars(function_exists('vayuma_html_lang') ? vayuma_html_lang() : 'en', ENT_QUOTES, 'UTF-8') ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=6">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
 </head>
 <body>
 <main class="va-page-main vayuma-store" id="va-main-content">
@@ -43,6 +43,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
       </button>
       <h1 class="mkt-cart-title">My Cart</h1>
       <a class="mkt-store-head__sell" href="market_connect.php">+ Sell</a>
+      <div class="mkt-store-head__lang"><?php vayuma_language_selector(true); ?></div>
     </header>
 
     <div id="mktCartApp" data-user="<?= $currentUserId > 0 ? '1' : '0' ?>" data-payments-enabled="<?= $paystackMarketplaceEnabled ? '1' : '0' ?>">

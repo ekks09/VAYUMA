@@ -99,12 +99,13 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
 <meta name="csrf-token" content="<?= $h($csrf) ?>">
 <title><?= $h($tr('My Orders', 'Maagizo Yangu')) ?> · VAYUMA</title>
 <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
-<link rel="stylesheet" href="assets/css/storefront.css?v=5">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
 </head>
 <body class="mkt-page">
 <header class="mkt-topbar">
   <a class="mkt-back" href="market_connect.php" aria-label="<?= $h($tr('Back to Soko', 'Rudi Sokoni')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
   <h1 class="mkt-topbar__title"><?= $h($tr('My Orders', 'Maagizo Yangu')) ?></h1>
+  <div class="mkt-topbar__lang"><?php vayuma_language_selector(true); ?></div>
 </header>
 <main class="mkt-orders">
   <?php if ($paymentNotice !== ''): ?><p class="mkt-cart-pay" role="status"><?= $h($paymentNotice) ?></p><?php endif; ?>

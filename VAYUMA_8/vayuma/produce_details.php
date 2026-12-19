@@ -110,7 +110,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 ?>
 
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="assets/css/storefront.css?v=6">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container">
 
@@ -149,7 +149,10 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
             <a href="market_connect.php" data-mkt-back class="va-btn va-btn--outline va-btn--sm va-mb-2" style="display:inline-block;"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Market Connect</a>
             <h1 class="va-section--title"><?= h($produce['produce_name']) ?></h1>
           </div>
-          <span class="va-badge va-badge--paid"><?= h($produce['status']) ?></span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
+            <span class="va-badge va-badge--paid"><?= h($produce['status']) ?></span>
+            <span class="mkt-topbar__lang"><?php vayuma_language_selector(true); ?></span>
+          </div>
         </div>
       </div>
 
