@@ -11,6 +11,7 @@ header('Cache-Control: no-store');
 require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/payment_gate.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/lib/farm_notifications.php';
 require_once __DIR__ . '/config/admin.php';
@@ -260,7 +261,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
     <section class="fc-panel" style="margin-bottom:18px;">
       <h2 class="va-section--title">Seller Paystack settlement accounts</h2>
-      <p class="va-text-sm va-text-muted">Payments stay locked until reconciliation review. Add a seller's Paystack subaccount code only after verifying the seller and account in Paystack. VAYUMA's platform fee is 2% of the order total; provider fees are separate.</p>
+      <p class="va-text-sm va-text-muted">Payments stay locked until reconciliation review. Add a seller's Paystack subaccount code only after verifying the seller and account in Paystack. VAYUMA's platform fee is <?= h(vayuma_marketplace_fee_label()) ?> of the order total; provider fees are separate.</p>
       <?php if (!$paystackSellerSetupAvailable): ?>
         <p class="va-text-sm va-text-muted">Apply <code>database/migrations/paystack_marketplace_split.sql</code> after the marketplace-store migration to manage seller settlement codes.</p>
       <?php elseif (!$paystackSellers): ?>
