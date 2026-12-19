@@ -193,3 +193,128 @@ function vayuma_ac_moderate_post(mysqli $conn, int $actorId, int $postId, string
         ? ($action === 'publish' ? 'Post published to the community.' : 'Post rejected and removed.')
         : 'That post is no longer pending.'];
 }
+
+/**
+ * Read-only Community source-ingestion diagnostics for the admin console.
+ *
+ * Combines the repository source manifest (enabled/disabled configuration,
+ * endpoints, licence tiers) with the runtime ingestion health report written
+ * beside the feed cache. Returns no secrets: endpoints are public feed
+ * addresses, failures are URL-redacted, and the trigger secret value is
+ * never read — only whether it is configured.
+ *
+ * Source enablement/disablement is intentionally NOT exposed here: sources
+ * are repository-managed (scripts/community_seed_pipeline/sources.json) and
+ * change through a reviewed commit, not a web toggle on a production box.
+ *
+ * @return array{available:bool, overall:string, generated_at:?string,
+ *               artifact_posts:int, artifact_generated_at:?string,
+ *               artifact_age_minutes:?int, trigger_configured:bool,
+ *               sources:list<array>, note:string}
+ */
+function vayuma_admin_source_diagnostics(): array
+{
+    $redact = static fn(string $text): string => (string)preg_replace('~https?://[^\s"\'<>]+~i', '[redacted-url]', $text);
+    $pipelineDir = '';
+    $envDir = trim((string)(getenv('VAYUMA_FEED_PIPELINE_DIR') ?: ''));
+    $candidates = array_filter([
+        $envDir,
+        '/opt/vayuma/community_seed_pipeline',
+        dirname(__DIR__, 4) . '/scripts/community_seed_pipeline',
+        dirname(__DIR__, 3) . '/scripts/community_seed_pipeline',
+    ]);
+    foreach ($candidates as $dir) {
+        if (is_file($dir . '/sources.json')) { $pipelineDir = (string)$dir; break; }
+    }
+    $manifest = null;
+    if ($pipelineDir !== '') {
+        $raw = @file_get_contents($pipelineDir . '/sources.json');
+        $decoded = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($decoded) && isset($decoded['sources']) && is_array($decoded['sources'])) {
+            $manifest = $decoded;
+        }
+    }
+    $appRoot = dirname(__DIR__); // .../vayuma
+    $health = null;
+    $healthPath = $appRoot . '/assets/community-feed/community_feed_source_health.json';
+    if (is_file($healthPath)) {
+        $raw = @file_get_contents($healthPath);
+        $decoded = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($decoded)) {
+            $health = $decoded;
+        }
+    }
+    $healthRows = [];
+    foreach ((is_array($health) ? ($health['sources'] ?? []) : []) as $row) {
+        if (is_array($row) && isset($row['id'])) {
+            $healthRows[(string)$row['id']] = $row;
+        }
+    }
+    $artifactPosts = 0;
+    $artifactGeneratedAt = null;
+    $artifactAgeMinutes = null;
+    $currentPath = $appRoot . '/assets/community-feed/community_feed_current.json';
+    if (is_file($currentPath)) {
+        $raw = @file_get_contents($currentPath);
+        $decoded = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($decoded) && ($decoded['pool_meta']['content_origin'] ?? '') !== 'fixture_only') {
+            $artifactPosts = (int)($decoded['count'] ?? 0);
+            $artifactGeneratedAt = isset($decoded['pool_meta']['generated_at'])
+                ? (string)$decoded['pool_meta']['generated_at'] : null;
+            if ($artifactGeneratedAt !== null) {
+                $stamp = strtotime($artifactGeneratedAt . ' UTC');
+                if ($stamp !== false) {
+                    $artifactAgeMinutes = (int)floor((time() - $stamp) / 60);
+                }
+            }
+        }
+    }
+    $sources = [];
+    foreach ((is_array($manifest) ? $manifest['sources'] : []) as $source) {
+        if (!is_array($source)) {
+            continue;
+        }
+        $id = (string)($source['id'] ?? '');
+        $row = $healthRows[$id] ?? null;
+        $enabled = (bool)($source['enabled'] ?? false);
+        $state = !$enabled ? 'disabled'
+            : (is_array($row) ? (string)($row['status'] ?? 'unknown') : 'never_run');
+        $sources[] = [
+            'id' => $id,
+            'name' => (string)($source['name'] ?? $id),
+            'enabled' => $enabled,
+            'state' => $state,
+            'endpoint' => (string)($source['endpoint'] ?? ''),
+            'endpoint_status' => (string)($source['endpoint_status'] ?? 'unverified'),
+            'license_tier' => (string)($source['license_tier'] ?? ''),
+            'public_feed_eligible' => (bool)($source['public_feed_eligible'] ?? false),
+            'disabled_reason' => isset($source['disabled_reason']) ? (string)$source['disabled_reason'] : null,
+            'records_received' => is_array($row) ? (int)($row['records_received'] ?? 0) : 0,
+            'duplicates_rejected' => is_array($row) ? (int)($row['duplicates_rejected'] ?? 0) : 0,
+            'last_successful_fetch' => is_array($row) && isset($row['last_successful_fetch'])
+                ? (string)$row['last_successful_fetch'] : null,
+            'last_http_status' => is_array($row) && isset($row['last_http_status'])
+                ? (int)$row['last_http_status'] : null,
+            'next_retry_at' => is_array($row) && isset($row['next_retry_at'])
+                ? (string)$row['next_retry_at'] : null,
+            'failure' => is_array($row) && !empty($row['failure'])
+                ? $redact((string)$row['failure']) : null,
+        ];
+    }
+    $overall = is_array($health) && !empty($health['overall'])
+        ? (string)$health['overall']
+        : ($manifest === null ? 'unconfigured' : 'never_run');
+    return [
+        'available' => $manifest !== null,
+        'overall' => $overall,
+        'generated_at' => is_array($health) && isset($health['generated_at'])
+            ? (string)$health['generated_at'] : null,
+        'artifact_posts' => $artifactPosts,
+        'artifact_generated_at' => $artifactGeneratedAt,
+        'artifact_age_minutes' => $artifactAgeMinutes,
+        'trigger_configured' => trim((string)(getenv('VAYUMA_COMMUNITY_INGEST_TOKEN') ?: '')) !== '',
+        'sources' => $sources,
+        'note' => 'Read-only diagnostics. Sources are configured in scripts/community_seed_pipeline/sources.json '
+            . '(repository-managed); enable/disable happens through a reviewed commit, not from this screen.',
+    ];
+}
