@@ -15,8 +15,8 @@ const ic = (name, size = 20) => `<svg width="${size}" height="${size}" aria-hidd
 
 /* --------------------------------------------------------------- i18n §4.19 */
 const I18N = {
-  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community is temporarily unavailable. Please try again later.', feed_error_offline: "Connection problem — posts will load when the network recovers.", showing_cached_feed: 'Showing posts last updated {time}.', retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull down to refresh', pull_release: 'Release to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week', refresh: 'Refresh', refreshing: 'Refreshing…', load_more: 'Load older posts', loading_more: 'Loading older posts…', empty_filter: 'No posts match these filters.', clear_filters: 'Clear filters', search_posts: 'Search posts…', all_posts: 'All posts', filters: 'Search and filters', farmers: 'Farmers', guides: 'Guides', alerts: 'Alerts', market: 'Market', show_new_count: 'Show {count} new posts', load_new: 'Loading new posts…', no_new_posts: 'No new posts right now' },
-  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Jamii haipatikani kwa sasa. Tafadhali jaribu tena baadaye.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', showing_cached_feed: 'Unaona machapisho yaliyosasishwa mwisho {time}.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Vuta chini ili kuonyesha upya', pull_release: 'Achia ili kuonyesha upya', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii', refresh: 'Onyesha upya', refreshing: 'Inasasisha…', load_more: 'Machapisho ya zamani', loading_more: 'Inapakia machapisho ya zamani…', empty_filter: 'Hakuna machapisho yanayolingana na vichujio hivi.', clear_filters: 'Futa vichujio', search_posts: 'Tafuta machapisho…', all_posts: 'Machapisho yote', filters: 'Tafuta na uchuje', farmers: 'Wakulima', guides: 'Miongozo', alerts: 'Tahadhari', market: 'Soko', show_new_count: 'Onyesha machapisho {count} mapya', load_new: 'Inapakia machapisho mapya…', no_new_posts: 'Hakuna machapisho mapya kwa sasa' },
+  en: { community: 'Community', post: 'Post', for_you: 'For You', following: 'Following', follow: 'Follow', following_btn: 'Following', save: 'Save', share: 'Share', comment: 'Comment', reply: 'Reply', search: 'Search', circles: 'Circles', join: 'Join', joined: 'Joined', notifications: 'Notifications', best: 'Best', new: 'New', top: 'Top', question: 'Question', guide: 'Guide', alert: 'Alert', report: 'Report', offline: "Connection problem — check your network. New posts load when it recovers.", field_guide: 'Field Guide', seasonal_recap: 'Seasonal recap', choose_handle: 'Choose your community name', join_community: 'Join the community', ask_composer: 'Ask or share a farm photo…', just_for_you: 'For You', all: 'All', crops: 'Crops', livestock: 'Livestock', feed_error: "Couldn't load posts", feed_error_migrate: 'Community is temporarily unavailable. Please try again later.', feed_error_offline: "Connection problem — posts will load when the network recovers.", showing_cached_feed: 'Showing posts last updated {time}.', retry: 'Try again', retrying: 'Retrying…', empty_feed: 'No farm updates yet. Share a photo or question from your shamba!', pull_refresh: 'Pull down to refresh', pull_release: 'Release to refresh', refreshing: 'Refreshing…', photo_failed: 'Photo failed to load', show_new: 'New posts', feed_updated: 'Feed updated', all_caught: "You're all caught up", keep_exploring: 'Keep exploring — every circle has fresh guides, and Seasonal recaps bring older gems back.', top_week: 'Top this week', refresh: 'Refresh', refreshing: 'Refreshing…', load_more: 'Load older posts', loading_more: 'Loading older posts…', empty_filter: 'No posts match these filters.', clear_filters: 'Clear filters', search_posts: 'Search posts…', all_posts: 'All posts', filters: 'Search and filters', farmers: 'Farmers', guides: 'Guides', alerts: 'Alerts', market: 'Market', show_new_count: 'Show {count} new posts', load_new: 'Loading new posts…', no_new_posts: 'No new posts right now', me: 'Me', external_source: 'External source', license_metadata: 'Headline & summary with attribution', license_review: 'Headline & summary, attribution required', license_cc: 'CC BY 4.0' },
+  sw: { community: 'Jamii', post: 'Chapisha', for_you: 'Kwako', following: 'Unaowafuata', follow: 'Fuata', following_btn: 'Unamfuata', save: 'Hifadhi', share: 'Shiriki', comment: 'Toa maoni', reply: 'Jibu', search: 'Tafuta', circles: 'Vikundi', join: 'Jiunge', joined: 'Umejiunga', notifications: 'Arifa', best: 'Zinazofaa', new: 'Mpya', top: 'Maarufu', question: 'Swali', guide: 'Mwongozo', alert: 'Tahadhari', report: 'Ripoti', offline: 'Tatizo la muunganisho — angalia mtandao. Machapisho mapya yatapakia ukirejea.', field_guide: 'Mwongozo wa Shamba', seasonal_recap: 'Muhtasari wa msimu', choose_handle: 'Chagua jina lako la jamii', join_community: 'Jiunge na jamii', ask_composer: 'Uliza au shiriki picha ya shamba…', just_for_you: 'Kwako', all: 'Zote', crops: 'Mazao', livestock: 'Mifugo', feed_error: 'Imeshindwa kupakia machapisho', feed_error_migrate: 'Jamii haipatikani kwa sasa. Tafadhali jaribu tena baadaye.', feed_error_offline: 'Tatizo la muunganisho — machapisho yatapakia mtandao ukirejea.', showing_cached_feed: 'Unaona machapisho yaliyosasishwa mwisho {time}.', retry: 'Jaribu tena', retrying: 'Inajaribu tena…', empty_feed: 'Hakuna machapisho bado. Shiriki picha au swali kutoka shambani kwako!', pull_refresh: 'Vuta chini ili kuonyesha upya', pull_release: 'Achia ili kuonyesha upya', refreshing: 'Inasasisha…', photo_failed: 'Picha imeshindwa kupakia', show_new: 'Chapisho Mpya', feed_updated: 'Imesasishwa', all_caught: 'Umefika mwisho wa machapisho', keep_exploring: 'Endelea kuchunguza — kila kikundi kina miongozo mpya, na muhtasari wa msimu hurudisha hazina za zamani.', top_week: 'Maarufu wiki hii', refresh: 'Onyesha upya', refreshing: 'Inasasisha…', load_more: 'Machapisho ya zamani', loading_more: 'Inapakia machapisho ya zamani…', empty_filter: 'Hakuna machapisho yanayolingana na vichujio hivi.', clear_filters: 'Futa vichujio', search_posts: 'Tafuta machapisho…', all_posts: 'Machapisho yote', filters: 'Tafuta na uchuje', farmers: 'Wakulima', guides: 'Miongozo', alerts: 'Tahadhari', market: 'Soko', show_new_count: 'Onyesha machapisho {count} mapya', load_new: 'Inapakia machapisho mapya…', no_new_posts: 'Hakuna machapisho mapya kwa sasa', me: 'Mimi', external_source: 'Chanzo cha nje', license_metadata: 'Kichwa na muhtasari kwa maelezo ya chanzo', license_review: 'Kichwa na muhtasari, maelezo ya chanzo yanahitajika', license_cc: 'CC BY 4.0' },
 };
 let L = I18N[boot.lang] || I18N.en;
 const t = (k) => L[k] || I18N.en[k] || k;
@@ -343,16 +343,19 @@ function buildCard(post) {
   // meta row — 2026-12-13 X/Reddit avatar-first layout (user order):
   // avatar | display name + verified badge + time + follow | r/circle + @handle
   const meta = el('div', 'cm-meta');
-  const av = avatarNode(post.author.handle, post.author.is_official, 32);
+  const hasProfile = !!post.author.handle && !post.author.is_external;
+  const av = avatarNode(hasProfile ? post.author.handle : post.author.display_name, post.author.is_official, 32);
   av.classList.add('cm-meta__avatar');
-  av.setAttribute('role', 'link');
-  av.setAttribute('aria-label', post.author.display_name || post.author.handle);
-  av.onclick = (e) => { e.stopPropagation(); openProfile(post.author.handle); };
+  if (hasProfile) {
+    av.setAttribute('role', 'link');
+    av.setAttribute('aria-label', post.author.display_name || post.author.handle);
+    av.onclick = (e) => { e.stopPropagation(); openProfile(post.author.handle); };
+  }
   meta.appendChild(av);
   const who = el('div', 'cm-who');
   const top = el('div', 'cm-who__top');
   const nameSpan = el('span', 'cm-name', post.author.display_name || post.author.handle);
-  nameSpan.onclick = (e) => { e.stopPropagation(); openProfile(post.author.handle); };
+  if (hasProfile) nameSpan.onclick = (e) => { e.stopPropagation(); openProfile(post.author.handle); };
   top.appendChild(nameSpan);
   if (post.author.is_official) {
     const badge = el('span', 'cm-badge-vc');
@@ -362,7 +365,7 @@ function buildCard(post) {
   }
   top.appendChild(el('span', 'cm-dot', '·'));
   top.appendChild(el('span', 'cm-time', post.display_time || t('field_guide')));
-  if (!post.author.is_official && !post.author.is_following && post.type === 'farmer_live') {
+  if (!post.author.is_official && !post.author.is_external && !post.author.is_following && post.type === 'farmer_live') {
     const followBtn = el('button', 'cm-follow', t('follow'));
     followBtn.onclick = (e) => { e.stopPropagation(); toggleFollow(post.author, followBtn); };
     top.appendChild(followBtn);
@@ -380,10 +383,14 @@ function buildCard(post) {
   circleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openCircle(post.circle.slug); };
   sub.appendChild(circleLink);
   sub.appendChild(el('span', 'cm-dot', '·'));
-  const handleLink = el('a', 'cm-handle-link', '@' + post.author.handle);
-  handleLink.href = '#';
-  handleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openProfile(post.author.handle); };
-  sub.appendChild(handleLink);
+  if (post.author.is_external) {
+    sub.appendChild(el('span', 'cm-handle-link', t('external_source')));
+  } else {
+    const handleLink = el('a', 'cm-handle-link', '@' + post.author.handle);
+    handleLink.href = '#';
+    handleLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openProfile(post.author.handle); };
+    sub.appendChild(handleLink);
+  }
   who.appendChild(sub);
   meta.appendChild(who);
   card.appendChild(meta);
@@ -481,13 +488,25 @@ function buildCard(post) {
 }
 
 function communitySourceAttribution(post) {
-  const source = post && post.source;
-  if (!source || (!source.name && !source.title && !source.license)) return '';
-  const label = source.name || 'Source';
-  const title = source.title ? `, “${source.title}”` : '';
-  const year = source.year && Number.isFinite(Number(source.year)) ? ` (${Number(source.year)})` : '';
-  const license = source.license ? ` Licence: ${source.license}.` : ' Licence information unavailable.';
-  return `Adapted from ${label}${title}${year}.${license}`;
+  if (!post || !post.source_id) return ''; // farmer/official cards carry their byline, not an "Adapted from" row
+  const source = post.source || {};
+  const label = source.name || post.source_name || '';
+  if (!label) return '';
+  const parts = [label];
+  const publishedRaw = post.source_published_at || post.published_at || '';
+  if (publishedRaw) {
+    const published = new Date(String(publishedRaw).replace(' ', 'T'));
+    if (!Number.isNaN(published.getTime())) {
+      parts.push(new Intl.DateTimeFormat(boot.lang === 'sw' ? 'sw-KE' : 'en-KE', { dateStyle: 'medium' }).format(published));
+    }
+  }
+  const tier = String(post.source_license_tier || source.license || '');
+  const license = tier === 'metadata_only_attribution_required' ? t('license_metadata')
+    : tier === 'metadata_review_required' ? t('license_review')
+    : tier === 'cc_by_4_0_attribution_required' ? t('license_cc')
+    : '';
+  if (license) parts.push(license);
+  return parts.join(' · ');
 }
 
 function setCommunityImageFallback(img, rawUrl, onFail) {
@@ -689,9 +708,11 @@ function safeCard(post) {
   if (post.circle_slug && (!post.circle || !post.circle.name)) {
     post.circle = { name: post.circle_slug, slug: post.circle_slug, accent: '#10B981' };
   }
-  if (!post.source && (post.source_name || post.desk_label)) {
+  // Only real connector sources become an attribution row; a bare editorial
+  // desk label must never render as "Adapted from …" on VAYUMA's own cards.
+  if (!post.source && post.source_name) {
     post.source = {
-      name: post.source_name || post.desk_label,
+      name: post.source_name,
       title: post.source_title || '',
       url: '',
       license: post.source_license_tier || '',
@@ -708,9 +729,26 @@ function safeCard(post) {
   if (post.my_vote == null && post.user_vote != null) post.my_vote = Number(post.user_vote) || 0;
   if (post.saved == null && post.bookmarked != null) post.saved = post.bookmarked === true || Number(post.bookmarked) === 1;
   post.author = post.author || {};
-  post.author.handle = post.author.handle || 'vayuma_desk';
-  post.author.display_name = post.author.display_name || post.author.handle;
-  post.author.is_official = true;
+  if (!post.author.handle) {
+    if (post.source_id && (post.source_name || post.desk_label)) {
+      // External feed content has no VAYUMA profile: present the source as
+      // the byline and never mark it as an official VAYUMA account.
+      post.author.handle = '';
+      post.author.display_name = post.source_name || post.desk_label;
+      post.author.is_official = false;
+      post.author.is_external = true;
+    } else {
+      post.author.handle = 'vayuma_desk';
+      post.author.display_name = post.desk_label || 'VAYUMA Desk';
+      post.author.is_official = true;
+      post.author.is_external = false;
+    }
+  } else {
+    // Server-provided authors (farmer and official profiles) are
+    // authoritative: never force the official badge on.
+    post.author.is_official = !!post.author.is_official;
+    post.author.is_external = false;
+  }
   post.circle = post.circle || {};
   post.circle.slug = post.circle.slug || '';
   post.circle.name = post.circle.name || t('community');
@@ -806,7 +844,7 @@ async function renderFeed(append = false) {
     && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(boot.feed.since_ts || '')
     && /^[a-f0-9]{16,64}$/.test(boot.feed.since_seq || '')
     && Array.isArray(boot.feed.posts)
-    && boot.feed.posts.every((post) => post && /^[a-f0-9]{16,64}$/.test(post.post_key || ''));
+    && boot.feed.posts.every((post) => post && /^[a-f0-9]{32,64}$/.test(post.post_key || ''));
   const useBootPage = !append && state.tab === 'foryou' && state.sort === 'new'
     && !state.filterType && !state.query && bootFeedHasArtifactCursor && boot.feed.posts.length > 0;
   if (useBootPage) {
@@ -1394,6 +1432,9 @@ function buildStrip() {
     strip.appendChild(p);
   };
   addPill(t('all'), state.tab === 'foryou', () => switchTab('foryou'), t('all'));
+  if (boot.profile && boot.profile.handle) {
+    addPill(t('me'), state.tab === 'me', () => switchTab('me'), t('me'));
+  }
   addPill(t('following'), state.tab === 'following', () => switchTab('following'));
   addPill(t('crops'), state.tab === 'circle' && state.circle === CIRCLE_GROUPS.crops.join(','), () => switchTab('circle', CIRCLE_GROUPS.crops.join(',')), t('crops'));
   addPill(t('livestock'), state.tab === 'circle' && state.circle === CIRCLE_GROUPS.livestock.join(','), () => switchTab('circle', CIRCLE_GROUPS.livestock.join(',')), t('livestock'));
@@ -1516,18 +1557,18 @@ function openPostMenu(post) {
       toast('Select and copy the post link from the dialog, or use Share.');
     }
   });
-  if (!post.author.is_official) {
+  if (!post.author.is_official && !post.author.is_external) {
     row((post.author.is_following ? 'Unfollow @' : 'Follow @') + post.author.handle, () => toggleFollow(post.author, null));
     row('Mute ' + post.circle.name, () => muteCircle(post.circle.slug));
   }
   row('Hide this post', async () => {
-    const body = { post_id: post.id, hide: true };
+    const body = { post_key: post.post_key || '', post_id: post.id, hide: true };
     const result = await api('hide_post.php', body, 'POST');
     if (result && result.ok) {
       const node = $(`.cm-card[data-id="${post.id}"]`);
       if (node) node.remove();
       toast('Post hidden', 'Undo', async () => {
-        const undo = await api('hide_post.php', { post_id: post.id, hide: false }, 'POST');
+        const undo = await api('hide_post.php', { post_key: post.post_key || '', post_id: post.id, hide: false }, 'POST');
         if (undo && undo.ok) { state.rendered.clear(); renderFeed(false); }
         else toast(undo && undo.error ? undo.error.message : (boot.lang === 'sw' ? 'Haikuweza kurudisha chapisho.' : 'Could not restore this post.'));
       });
@@ -1539,7 +1580,7 @@ function openPostMenu(post) {
     } else toast(result && result.error ? result.error.message : (boot.lang === 'sw' ? 'Chapisho halikufichwa.' : 'This post wasn’t hidden.'));
   });
   row(t('report'), () => reportFlow(post), true);
-  if (!post.author.is_official) row('Block @' + post.author.handle, async () => {
+  if (!post.author.is_official && !post.author.is_external && post.author.handle) row('Block @' + post.author.handle, async () => {
     const body = { handle: post.author.handle, block: true };
     const result = await api('block.php', body, 'POST');
     if (result && result.ok) toast('Blocked');
@@ -1560,7 +1601,7 @@ function reportFlow(post) {
     const b = el('button', 'cm-row cm-row--danger', r);
     b.onclick = () => {
       dismissOverlay($('#cmPostMenu'));
-      api('report.php', { target_type: 'post', target_id: post.id, reason: r }, 'POST').then((result) => {
+      api('report.php', { target_type: 'post', target_id: post.id, post_key: post.post_key || '', reason: r }, 'POST').then((result) => {
         if (result && result.ok) toast(boot.lang === 'sw' ? 'Asante. Ripoti yako imepokelewa.' : 'Thank you. Your report was received.');
         else toast(result && result.error ? result.error.message : (boot.lang === 'sw' ? 'Ripoti haikutumwa. Jaribu tena.' : 'Your report wasn’t sent. Please try again.'));
       });

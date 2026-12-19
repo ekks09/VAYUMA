@@ -316,22 +316,67 @@ function vayuma_cf_hydrate_cols(mysqli $conn, int $pid): string
     $p = (int)$pid;
     // 2026-12-13: optional tables drop out of the JOIN set instead of failing
     // the whole feed on a partially-migrated database.
-    $voteJoin = vayuma_cm_table_exists($conn, 'community_votes')
+    // 2026-12-19: votes/saves recorded through the decoupled 020 tables key
+    // on users.id (vote.php writes them); legacy tables key on profile id.
+    // COALESCE both so a vote cast on any device renders everywhere.
+    static $uidCache = [];
+    $viewerUid = 0;
+    if ($p > 0) {
+        if (!array_key_exists($p, $uidCache)) {
+            $uid = 0;
+            $uRes = $conn->query('SELECT user_id FROM community_profiles WHERE id = ' . $p . ' LIMIT 1');
+            if ($uRes && ($uRow = $uRes->fetch_assoc())) { $uid = (int)($uRow['user_id'] ?? 0); }
+            if ($uRes) { $uRes->free(); }
+            $uidCache[$p] = $uid;
+        }
+        $viewerUid = $uidCache[$p];
+    }
+    $legacyVoteJoin = vayuma_cm_table_exists($conn, 'community_votes')
         ? " LEFT JOIN community_votes v ON v.profile_id = {$p} AND v.target_type = 'post' AND v.target_id = p.id" : '';
-    $voteCol = $voteJoin !== '' ? 'COALESCE(v.vote, 0) AS my_vote' : '0 AS my_vote';
-    $bmJoin = vayuma_cm_table_exists($conn, 'community_bookmarks')
+    $decoupledVoteJoin = ($viewerUid > 0 && vayuma_cm_table_exists($conn, 'community_post_votes'))
+        ? " LEFT JOIN community_post_votes pv ON pv.post_key = LPAD(HEX(p.id), 16, '0') AND pv.user_id = {$viewerUid}" : '';
+    if ($decoupledVoteJoin !== '' && $legacyVoteJoin !== '') {
+        $voteCol = 'COALESCE(pv.vote, v.vote, 0) AS my_vote';
+    } elseif ($decoupledVoteJoin !== '') {
+        $voteCol = 'COALESCE(pv.vote, 0) AS my_vote';
+    } elseif ($legacyVoteJoin !== '') {
+        $voteCol = 'COALESCE(v.vote, 0) AS my_vote';
+    } else {
+        $voteCol = '0 AS my_vote';
+    }
+    $voteJoin = $legacyVoteJoin . $decoupledVoteJoin;
+    $legacyBmJoin = vayuma_cm_table_exists($conn, 'community_bookmarks')
         ? " LEFT JOIN community_bookmarks bm ON bm.profile_id = {$p} AND bm.post_id = p.id" : '';
-    $bmCol = $bmJoin !== '' ? 'CASE WHEN bm.post_id IS NULL THEN 0 ELSE 1 END AS i_saved' : '0 AS i_saved';
+    $decoupledBmJoin = ($viewerUid > 0 && vayuma_cm_table_exists($conn, 'community_post_bookmarks'))
+        ? " LEFT JOIN community_post_bookmarks pb ON pb.post_key = LPAD(HEX(p.id), 16, '0') AND pb.user_id = {$viewerUid}" : '';
+    if ($decoupledBmJoin !== '' && $legacyBmJoin !== '') {
+        $bmCol = 'CASE WHEN COALESCE(pb.post_key, bm.post_id) IS NULL THEN 0 ELSE 1 END AS i_saved';
+    } elseif ($decoupledBmJoin !== '') {
+        $bmCol = 'CASE WHEN pb.post_key IS NULL THEN 0 ELSE 1 END AS i_saved';
+    } elseif ($legacyBmJoin !== '') {
+        $bmCol = 'CASE WHEN bm.post_id IS NULL THEN 0 ELSE 1 END AS i_saved';
+    } else {
+        $bmCol = '0 AS i_saved';
+    }
+    $bmJoin = $legacyBmJoin . $decoupledBmJoin;
     $fJoin = vayuma_cm_table_exists($conn, 'community_follows')
         ? " LEFT JOIN community_follows f ON f.follower_id = {$p} AND f.following_id = p.author_id" : '';
     $fCol = $fJoin !== '' ? 'CASE WHEN f.following_id IS NULL THEN 0 ELSE 1 END AS i_follow' : '0 AS i_follow';
     // Author follower count for engagement ranking (trusted farmers surface more).
     $afCol = vayuma_cm_table_exists($conn, 'community_profiles')
         ? 'a.followers_count AS author_followers_count' : '0 AS author_followers_count';
-    return "p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
+    // Votes/comments now reconcile into community_post_metrics (020); prefer
+    // those live counters over the legacy denormalized columns so a freshly
+    // cast vote or comment is visible immediately on every DB feed view.
+    $metricsJoin = vayuma_cm_table_exists($conn, 'community_post_metrics')
+        ? " LEFT JOIN community_post_metrics m ON m.post_key = LPAD(HEX(p.id), 16, '0')" : '';
+    $scoreCol = $metricsJoin !== '' ? 'COALESCE(m.score, p.score, 0) AS score' : '';
+    $commentCol = $metricsJoin !== '' ? 'COALESCE(m.comment_count, p.comment_count, 0) AS comment_count' : '';
+    $extraCols = ($scoreCol !== '' || $commentCol !== '') ? ", {$scoreCol}, {$commentCol}" : '';
+    return "p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official{$extraCols},
       {$voteCol}, {$bmCol}, {$fCol}, {$afCol}
     FROM community_posts p
-    JOIN community_profiles a ON a.id = p.author_id" . $voteJoin . $bmJoin . $fJoin;
+    JOIN community_profiles a ON a.id = p.author_id" . $metricsJoin . $voteJoin . $bmJoin . $fJoin;
 }
 
 function vayuma_cf_unseen_filter(mysqli $conn, int $pid, int $blockCount): string
@@ -457,7 +502,7 @@ function vayuma_cf_archive_where(mysqli $conn, int $pid, ?string $circle = null,
     return $where;
 }
 
-function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, ?string $circle = null, string $postType = '', string $query = '', string $sort = 'new', string $range = 'all', bool $followingOnly = false, bool $excludeSeen = false): array
+function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int $limit, ?string $circle = null, string $postType = '', string $query = '', string $sort = 'new', string $range = 'all', bool $followingOnly = false, bool $excludeSeen = false, ?int $authorId = null): array
 {
     $pid = max(0, (int)($profile['id'] ?? 0));
     $cursor = vayuma_cf_cursor_decode($cursorRaw);
@@ -465,6 +510,10 @@ function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int 
     $scoreBefore = (int)($cursor['score'] ?? 0);
     $sort = in_array($sort, ['top', 'best'], true) ? $sort : 'new';
     $where = vayuma_cf_archive_where($conn, $pid, $circle, $postType, $query, $followingOnly);
+    // "Me" tab: only the signed-in author's own posts.
+    if ($authorId !== null && $authorId > 0) {
+        $where .= ' AND p.author_id = ' . (int)$authorId;
+    }
     if ($excludeSeen && $pid > 0 && vayuma_cm_table_exists($conn, 'community_post_views')) {
         // Latest is a viewer-history feed: once any post (including the
         // viewer's own) has been read, don't put it back at the top on refresh.
@@ -511,13 +560,63 @@ function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int 
     return ['posts' => $posts, 'next_cursor' => $next, 'tab' => 'foryou'];
 }
 
+/**
+ * Reshape a database post object into the artifact-lane card shape so the
+ * type/query filter, poll, ranking and output serializer treat farmer posts
+ * exactly like seeded external posts. created_at is normalized to the
+ * artifact's ISO-8601 form so string ordering (poll, recency, cursors) stays
+ * consistent across both sources.
+ */
+function vayuma_cm_feed_normalize_db_post(array $dbPost): array
+{
+    $image = is_array($dbPost['image'] ?? null) ? $dbPost['image'] : null;
+    $author = is_array($dbPost['author'] ?? null) ? $dbPost['author'] : null;
+    $circle = is_array($dbPost['circle'] ?? null) ? $dbPost['circle'] : null;
+    $body = (string)($dbPost['body'] ?? '');
+    $createdAt = (string)($dbPost['created_at'] ?? '');
+    if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $createdAt)) {
+        $createdAt = str_replace(' ', 'T', $createdAt) . '+00:00';
+    }
+    $summary = trim(preg_replace('/\s+/', ' ', strip_tags($body)));
+    return [
+        'post_key' => (string)($dbPost['post_key'] ?? ''),
+        'type' => (string)($dbPost['type'] ?? 'farmer_live'),
+        'post_type' => (string)($dbPost['type'] ?? 'farmer_live'),
+        'flair' => (string)($dbPost['flair'] ?? ''),
+        'circle_slug' => (string)($circle['slug'] ?? ''),
+        'circle_label' => (string)($circle['name'] ?? ''),
+        'desk_label' => '',
+        'source_id' => '',
+        'source_name' => null,
+        'source_title' => null,
+        'source_license_tier' => '',
+        'source_published_at' => null,
+        'source_type' => '',
+        'title' => (string)($dbPost['title'] ?? ''),
+        'body' => $body,
+        'summary' => $summary,
+        'image_url' => $image['url'] ?? null,
+        'image_w' => $image['w'] ?? null,
+        'image_h' => $image['h'] ?? null,
+        'created_at' => $createdAt,
+        'county_tag' => $dbPost['county'] ?? null,
+        'risk_tier' => (string)($dbPost['risk_tier'] ?? 'A'),
+        'author' => $author,
+        'quality_score' => 0.0,
+    ];
+}
+
 /** Lightweight X-style since_id check; does not repaint or mutate a scroll feed. */
-function vayuma_cf_newer(mysqli $conn, array $profile, int $sinceId, int $limit, ?string $circle = null, string $postType = '', string $query = '', bool $followingOnly = false, int $beforeId = 0): array
+function vayuma_cf_newer(mysqli $conn, array $profile, int $sinceId, int $limit, ?string $circle = null, string $postType = '', string $query = '', bool $followingOnly = false, int $beforeId = 0, ?int $authorId = null): array
 {
     $pid = max(0, (int)($profile['id'] ?? 0));
     $sinceId = max(0, $sinceId);
     $beforeId = max(0, $beforeId);
     $where = vayuma_cf_archive_where($conn, $pid, $circle, $postType, $query, $followingOnly) . ' AND p.id > ' . $sinceId;
+    // "Me" poll: only the signed-in author's own posts count as new.
+    if ($authorId !== null && $authorId > 0) {
+        $where .= ' AND p.author_id = ' . (int)$authorId;
+    }
     if ($beforeId > 0) {
         $where .= ' AND p.id < ' . $beforeId;
     }

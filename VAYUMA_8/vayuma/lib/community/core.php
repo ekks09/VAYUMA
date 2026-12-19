@@ -304,6 +304,10 @@ function vayuma_cm_post_object(array $row, array $circleNames, array $accents): 
     $type = (string)($row['post_type'] ?? 'vc_guide');
     return [
         'id' => (int)$row['id'],
+        // Deterministic key used by vote/bookmark/hide/report: the artifact
+        // lane serves 64-hex sha2 keys, so farmer posts need their own
+        // 16-hex key space with the same validation regex (16-64 hex).
+        'post_key' => sprintf('%016x', (int)$row['id']),
         'type' => $type,
         'flair' => (string)$row['flair'],
         'circle' => [

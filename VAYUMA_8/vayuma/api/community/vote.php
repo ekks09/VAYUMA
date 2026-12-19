@@ -42,6 +42,21 @@ if (!in_array($direction, ['up', 'down', 'clear'], true)) {
 
 $vote = $direction === 'clear' ? 0 : ($direction === 'up' ? 1 : -1);
 
+// 16-hex keys are the deterministic keys of farmer-created posts
+// (sprintf('%016x', community_posts.id)); they must resolve to a live,
+// visible post so votes can never be recorded against deleted or forged
+// ids. 64-hex keys are artifact-backed external posts with no database row.
+if (strlen($postKey) === 16) {
+    $stmt = $conn->prepare("SELECT id FROM community_posts WHERE id = CAST(CONV(?, 16, 10) AS UNSIGNED) AND status = 'published' LIMIT 1");
+    $stmt->bind_param('s', $postKey);
+    $stmt->execute();
+    $existsRow = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$existsRow) {
+        vayuma_cm_fail('not_found', 'Post not found.', 404);
+    }
+}
+
 // Idempotency: same client_mutation_id already processed -> return current state
 if ($clientMutationId !== '') {
     $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE user_id = ? AND client_mutation_id = ? LIMIT 1');

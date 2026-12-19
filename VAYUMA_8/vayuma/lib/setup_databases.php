@@ -29,6 +29,20 @@ function vayuma_setup_files(): array
         'database/migrations/2026_12_community_general_circle.sql',
         'database/migrations/2026_12_community_posts_repair.sql',
         'database/migrations/2026_12_community_media_profiles.sql',
+        // Decoupled Community social layer: votes/comments/metrics/bookmarks
+        // (020), notification post_key (021), feed algorithm tables (022),
+        // artifact post_key columns for hide/report (023), presence/reactions,
+        // value-chain community tables used by inbox/field actions, and the
+        // stakeholder verification audit trail (phase7) that the Verification
+        // Center writes on every approve/reject decision.
+        'database/migrations/020_community_social_decoupled.sql',
+        'database/migrations/021_community_notification_post_key.sql',
+        'database/migrations/022_community_feed_algorithm.sql',
+        'database/migrations/023_community_artifact_post_keys.sql',
+        'database/migrations/2026_12_community_social.sql',
+        'database/migrations/2026_12_farmer_stage_community_marketplace.sql',
+        'database/migrations/2026_12_value_chain_community.sql',
+        'database/migrations/phase7_admin_verification.sql',
         'database/migrations/stakeholder_profiles.sql',
         'database/migrations/profile_onboarding_tables.sql',
         // Standalone repair also upgrades older onboarding tables with the

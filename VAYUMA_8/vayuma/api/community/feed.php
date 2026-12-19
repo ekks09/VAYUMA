@@ -109,7 +109,8 @@ function vayuma_cm_feed_database_response(mysqli $conn, ?array $profile): never
         if ($isPoll || $includeNew) {
             $newer = vayuma_cf_newer(
                 $conn, $feedProfile, $sinceId, $includeNew ? min(50, $limit) : 1,
-                $circle !== '' ? $circle : null, $postType, $query, $followingOnly, $includeNew ? $beforeId : 0
+                $circle !== '' ? $circle : null, $postType, $query, $followingOnly, $includeNew ? $beforeId : 0,
+                $tab === 'me' ? max(0, (int)($feedProfile['id'] ?? 0)) : null
             );
             $latest = $newer['posts'][0] ?? null;
             $latestId = (int)($newer['head_id'] ?? $sinceId);
@@ -138,7 +139,14 @@ function vayuma_cm_feed_database_response(mysqli $conn, ?array $profile): never
             ]);
         }
 
-        if ($circle !== '' && $query === '' && $postType === '') {
+        if ($tab === 'me' && $query === '' && $postType === '' && $circle === '') {
+            // Own posts: first-class "Me" feed, newest first.
+            $feed = vayuma_cf_recent(
+                $conn, $feedProfile, $cursor !== '' ? $cursor : null, $limit,
+                null, '', '', 'new', 'all', false, false,
+                max(0, (int)($feedProfile['id'] ?? 0))
+            );
+        } elseif ($circle !== '' && $query === '' && $postType === '') {
             $circleSort = in_array($sort, ['new', 'best', 'top'], true) ? $sort : 'best';
             $feed = vayuma_cf_circle($conn, $feedProfile, $circle, $circleSort, $range, $cursor !== '' ? $cursor : null, $limit, (string)($_GET['nonce'] ?? ''));
         } elseif ($followingOnly && $query === '' && $postType === '' && $circle === '' && $sort === 'new') {
@@ -271,6 +279,7 @@ $requestedSort = strtolower(trim((string)($_GET['sort'] ?? 'new')));
 $cursorUsesArtifactKey = $cursor === '' || preg_match('/^[a-f0-9]{16,64}$/D', $cursor);
 $needsDatabaseFeed = empty($artifactResult['ok'])
     || $requestedTab === 'following'
+    || $requestedTab === 'me'
     || $circle !== ''
     || $requestedSort !== 'new'
     || !$cursorUsesArtifactKey;
@@ -292,6 +301,56 @@ if (!empty($artifactResult['fallback'])) {
 $artifact = $artifactResult['artifact'];
 $poolMeta = $artifact['pool_meta'];
 $posts = $artifact['posts'];
+
+// --- Farmer posts are first-class ------------------------------------------
+// Merge the freshest moderated database posts into the artifact discovery
+// lane (16-hex farmer keys vs 64-hex sha2 keys never collide), so new posts
+// appear in All without clearing storage and external + farmer content share
+// one ranked feed. One failing source (artifact or database) must not fail
+// the other: both merges are best-effort with logged errors.
+try {
+    $dbRecent = vayuma_cf_recent($conn, $feedProfile, null, 40, null, '', '', 'new', 'all', false, false);
+    $existingKeys = [];
+    foreach ($posts as $artifactPost) {
+        if (is_array($artifactPost)) { $existingKeys[(string)($artifactPost['post_key'] ?? '')] = true; }
+    }
+    foreach (($dbRecent['posts'] ?? []) as $dbPost) {
+        if (!is_array($dbPost) || (string)($dbPost['post_key'] ?? '') === '') { continue; }
+        $normalized = vayuma_cm_feed_normalize_db_post($dbPost);
+        if ($normalized['post_key'] === '' || isset($existingKeys[$normalized['post_key']])) { continue; }
+        $existingKeys[$normalized['post_key']] = true;
+        $posts[] = $normalized;
+    }
+} catch (Throwable $e) {
+    error_log('VAYUMA community feed database merge skipped: ' . $e->getMessage());
+}
+
+// Hidden external posts: the id-keyed hidden table covers farmer posts in
+// the database views; artifact-backed posts hide by post_key (migration 023).
+if ($uid > 0) {
+    try {
+        require_once __DIR__ . '/../../includes/schema_guard.php';
+        $viewerProfileId = (int)($profile['id'] ?? 0);
+        if ($viewerProfileId > 0 && vayuma_schema_has_column($conn, 'community_hidden_posts', 'post_key')) {
+            $hstmt = $conn->prepare('SELECT post_key FROM community_hidden_posts WHERE profile_id = ? AND post_key IS NOT NULL');
+            $hstmt->bind_param('i', $viewerProfileId);
+            $hstmt->execute();
+            $hiddenKeys = [];
+            $hres = $hstmt->get_result();
+            while ($hres && ($hrow = $hres->fetch_assoc())) {
+                $hiddenKeys[(string)$hrow['post_key']] = true;
+            }
+            $hstmt->close();
+            if ($hiddenKeys) {
+                $posts = array_values(array_filter($posts, static function ($artifactPost) use ($hiddenKeys): bool {
+                    return !isset($hiddenKeys[(string)($artifactPost['post_key'] ?? '')]);
+                }));
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA community feed hidden-post filter skipped: ' . $e->getMessage());
+    }
+}
 $queryTerms = preg_split('/\\s+/u', mb_strtolower($queryFilter, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 $posts = array_values(array_filter($posts, static function ($post) use ($typeFilter, $queryTerms): bool {
     if (!is_array($post)) return false;
@@ -674,8 +733,18 @@ foreach ($pagePosts as $p) {
         'cc_by_4_0_attribution_required' => 'CC BY 4.0 (attribution required)',
         default => $licenseTier,
     };
+    $authorOut = null;
+    if (is_array($p['author'] ?? null)) {
+        $authorOut = [
+            'handle' => strip_external_links_php((string)($p['author']['handle'] ?? '')),
+            'display_name' => strip_external_links_php((string)($p['author']['display_name'] ?? '')),
+            'is_official' => !empty($p['author']['is_official']),
+            'is_following' => !empty($p['author']['is_following']),
+        ];
+    }
     $out[] = [
         'post_key' => $pk,
+        'author' => $authorOut,
         'type' => $postType,
         'flair' => $flair,
         'circle_slug' => strip_external_links_php((string)($p['circle_slug'] ?? '')),

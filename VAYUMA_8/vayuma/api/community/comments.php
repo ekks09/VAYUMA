@@ -141,6 +141,19 @@ $clientMutationId = $clientMutationIdRaw !== '' ? $clientMutationIdRaw : null;
 if (!preg_match('/^[a-f0-9]{16,64}$/', $postKey)) {
     vayuma_cm_fail('validation', 'Invalid post_key.', 422);
 }
+// 16-hex keys are deterministic keys of farmer-created posts: they must
+// resolve to a live, visible post so comments can never be attached to
+// deleted or forged ids. 64-hex keys are artifact-backed external posts.
+if (strlen($postKey) === 16) {
+    $stmt = $conn->prepare("SELECT id FROM community_posts WHERE id = CAST(CONV(?, 16, 10) AS UNSIGNED) AND status = 'published' LIMIT 1");
+    $stmt->bind_param('s', $postKey);
+    $stmt->execute();
+    $existsRow = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$existsRow) {
+        vayuma_cm_fail('not_found', 'Post not found.', 404);
+    }
+}
 if ($body === '') {
     vayuma_cm_fail('validation', 'Empty comment.', 422);
 }

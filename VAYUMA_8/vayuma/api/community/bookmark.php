@@ -36,4 +36,24 @@ if ($postKey !== '') {
 }
 if (!$stmt->execute()) { $stmt->close(); vayuma_cm_fail('server', 'Could not update saved post.', 503); }
 $stmt->close();
+// Mirror the save into the legacy id-keyed table for farmer posts so every
+// existing reader (profile Playbook list, post detail) sees one state.
+if ($postKey !== '' && strlen($postKey) === 16) {
+    $idStmt = $conn->prepare('SELECT id FROM community_posts WHERE id = CAST(CONV(?, 16, 10) AS UNSIGNED) LIMIT 1');
+    $idStmt->bind_param('s', $postKey);
+    $idStmt->execute();
+    $idRow = $idStmt->get_result()->fetch_assoc();
+    $idStmt->close();
+    if ($idRow) {
+        $legacyId = (int)$idRow['id'];
+        $legacy = $saved
+            ? $conn->prepare('INSERT IGNORE INTO community_bookmarks (profile_id, post_id) VALUES (?,?)')
+            : $conn->prepare('DELETE FROM community_bookmarks WHERE profile_id = ? AND post_id = ?');
+        if ($legacy) {
+            $legacy->bind_param('ii', $pid, $legacyId);
+            $legacy->execute();
+            $legacy->close();
+        }
+    }
+}
 vayuma_cm_json(true, ['saved' => $saved]);

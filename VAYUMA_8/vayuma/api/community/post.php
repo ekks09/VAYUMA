@@ -84,15 +84,21 @@ if ($postKey !== '') {
 if ($id < 1) { vayuma_cm_fail('validation', 'Missing post id.', 422); }
 $profile = vayuma_cm_profile($conn);
 $pid = (int)($profile['id'] ?? 0);
+$viewerUid = (int)($profile['user_id'] ?? 0);
+$decoupledVoteJoin = ($viewerUid > 0 && vayuma_cm_table_exists($conn, 'community_post_votes'))
+    ? " LEFT JOIN community_post_votes pv ON pv.post_key = LPAD(HEX(p.id), 16, '0') AND pv.user_id = {$viewerUid}" : '';
+$decoupledBmJoin = ($viewerUid > 0 && vayuma_cm_table_exists($conn, 'community_post_bookmarks'))
+    ? " LEFT JOIN community_post_bookmarks pb ON pb.post_key = LPAD(HEX(p.id), 16, '0') AND pb.user_id = {$viewerUid}" : '';
 $res = $conn->query('SELECT p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
-    COALESCE(v.vote,0) AS my_vote,
-    CASE WHEN bm.post_id IS NULL THEN 0 ELSE 1 END AS i_saved,
+    COALESCE(' . ($decoupledVoteJoin !== '' ? 'pv.vote, ' : '') . 'v.vote,0) AS my_vote,
+    CASE WHEN COALESCE(' . ($decoupledBmJoin !== '' ? 'pb.post_key, ' : '') . 'bm.post_id) IS NULL THEN 0 ELSE 1 END AS i_saved,
     CASE WHEN f.following_id IS NULL THEN 0 ELSE 1 END AS i_follow
   FROM community_posts p
   JOIN community_profiles a ON a.id = p.author_id
   LEFT JOIN community_votes v ON v.profile_id = ' . $pid . " AND v.target_type='post' AND v.target_id = p.id
   LEFT JOIN community_bookmarks bm ON bm.profile_id = " . $pid . ' AND bm.post_id = p.id
-  LEFT JOIN community_follows f ON f.follower_id = ' . $pid . ' AND f.following_id = p.author_id
+  LEFT JOIN community_follows f ON f.follower_id = ' . $pid . ' AND f.following_id = p.author_id'
+  . $decoupledVoteJoin . $decoupledBmJoin . '
   WHERE p.id = ' . $id . " LIMIT 1");
 $row = $res ? $res->fetch_assoc() : null;
 if (!$row) { vayuma_cm_fail('not_found', 'Post not found.', 404); }
