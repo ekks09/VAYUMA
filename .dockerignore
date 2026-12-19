@@ -16,6 +16,10 @@ VAYUMA_8/vayuma/backups
 # Intermediate pipeline outputs; canonical app artifacts remain eligible for
 # transfer into the image, but Dockerfile rejects any fixture-only artifact.
 scripts/community_seed_pipeline/artifacts
+# Runtime-populated feed cache: image content must not depend on whichever
+# local artifact a build machine happens to carry. The image ships without a
+# pair and runtime ingestion writes the cache after deployment.
+VAYUMA_8/vayuma/assets/community-feed/*.json
 scripts/community_seed_pipeline/kenya_posts_*.jsonl
 scripts/community_seed_pipeline/generate_*.py
 scripts/community_seed_pipeline/seed_tidb.py

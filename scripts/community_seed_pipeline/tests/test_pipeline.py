@@ -64,7 +64,13 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("COPY scripts/community_seed_pipeline/", dockerfile)
         self.assertIn("python3 python3-pil", dockerfile)
         self.assertIn("community_seed_pipeline/artifacts", dockerignore)
-        self.assertIn("--public-feed-only --min-posts 1", dockerfile)
+        self.assertIn("VAYUMA_8/vayuma/assets/community-feed/*.json", dockerignore,
+                      "runtime feed cache must never leak into the build context")
+        # Deterministic build contract: no live ingestion during image construction.
+        self.assertNotIn("refresh_feed.py", dockerfile,
+                         "the Docker build must not fetch external content providers")
+        self.assertNotIn("--public-feed-only", dockerfile)
+        self.assertIn("verify_packaged_artifacts.py --offline", dockerfile)
         self.assertIn("python3 /opt/vayuma/community_seed_pipeline/verify_packaged_artifacts.py", dockerfile)
         self.assertIn("fixture-only community feed", (PIPELINE / "verify_packaged_artifacts.py").read_text(encoding="utf-8"))
         self.assertTrue((PIPELINE / "verify_packaged_artifacts.py").is_file())
@@ -700,6 +706,98 @@ class PipelineTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("stale", result.stderr)
 
+    def test_offline_build_verification_is_deterministic_and_fail_closed(self):
+        """Docker build mode (--offline): no artifact required, no freshness
+        window, but every content-integrity and static-package check stays
+        fail-closed and no network is used."""
+        import subprocess
+        from datetime import datetime, timedelta, timezone
+        app = self.root / "offline-app"
+        feed_dir = app / "assets" / "community-feed"
+        media_dir = app / "assets" / "community-media" / "circles"
+        feed_dir.mkdir(parents=True, exist_ok=True)
+        media_dir.mkdir(parents=True, exist_ok=True)
+        (media_dir / "maize.svg").write_text("<svg/>", encoding="utf-8")
+        verifier = str(PIPELINE / "verify_packaged_artifacts.py")
+
+        def run(args, pipeline_dir=None):
+            env = dict(os.environ, VAYUMA_FEED_APP_ROOT=str(app))
+            if pipeline_dir is not None:
+                env["VAYUMA_FEED_PIPELINE_DIR"] = str(pipeline_dir)
+            return subprocess.run([sys.executable, verifier, *args], env=env,
+                                  capture_output=True, text=True)
+
+        def write_pair(generated_at, origin="configured_sources",
+                       image_url="/assets/community-media/circles/maize.svg"):
+            post = {"post_key": "e" * 64, "body_paragraphs": ["A packaged post."],
+                    "image_url": image_url}
+            meta = {"pool_size": 1, "generated_at": generated_at, "content_origin": origin}
+            payload = json.dumps({"posts": [post], "count": 1, "pool_meta": meta})
+            (feed_dir / "community_feed_current.json").write_text(payload, encoding="utf-8")
+            (feed_dir / "community_feed_pool.json").write_text(payload, encoding="utf-8")
+
+        def clear_pair():
+            for name in ("community_feed_current.json", "community_feed_pool.json"):
+                (feed_dir / name).unlink(missing_ok=True)
+
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        stale = (datetime.now(timezone.utc) - timedelta(hours=9)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        # No artifact at all: offline passes (runtime ingestion owns the cache);
+        # the post-refresh default mode still fails closed.
+        clear_pair()
+        result = run(["--offline"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("offline package verification passed", result.stdout)
+        result = run([])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("artifact pair is required", result.stderr)
+
+        # A stale pair passes offline (freshness is a runtime property) but
+        # still fails the default post-refresh mode.
+        write_pair(stale)
+        result = run(["--offline"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = run([])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("stale", result.stderr)
+
+        # Content-integrity checks stay fail-closed even offline.
+        write_pair(now, image_url="/assets/community-media/does-not-exist.webp")
+        result = run(["--offline"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing local media", result.stderr)
+        write_pair(now, origin="fixture_only")
+        result = run(["--offline"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fixture-only", result.stderr)
+
+        # A half-written pair is corruption in every mode.
+        write_pair(now)
+        (feed_dir / "community_feed_pool.json").unlink()
+        result = run(["--offline"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("packaged together", result.stderr)
+        clear_pair()
+
+        # Static package: missing source manifest fails closed offline.
+        empty_dir = self.root / "empty-pipeline"
+        empty_dir.mkdir(parents=True, exist_ok=True)
+        result = run(["--offline"], pipeline_dir=empty_dir)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("sources.json is missing", result.stderr)
+
+        # Static package: corrupt fixture catalogue fails closed offline.
+        bad_pipeline = self.root / "bad-pipeline"
+        (bad_pipeline / "fixtures").mkdir(parents=True, exist_ok=True)
+        (bad_pipeline / "sources.json").write_text(
+            (PIPELINE / "sources.json").read_text(encoding="utf-8"), encoding="utf-8")
+        (bad_pipeline / "fixtures" / "community_feed_fixture.jsonl").write_text(
+            "{not-json\n", encoding="utf-8")
+        result = run(["--offline"], pipeline_dir=bad_pipeline)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("corrupt", result.stderr)
+
     def test_curator_output_formats_match_refresh_consumers(self):
         staged_in = self.root / "input.jsonl"
         self.write_jsonl(staged_in, [
@@ -760,13 +858,24 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("bad.example", combined)
         self.assertIn("[redacted-url]", combined)
 
-    def test_docker_build_step_generates_and_verifies_a_fresh_artifact(self):
+    def test_docker_build_step_validates_static_package_without_live_ingestion(self):
         dockerfile = (PIPELINE.parents[1] / "VAYUMA_8/Dockerfile").read_text(encoding="utf-8")
         self.assertNotIn("--fixture", dockerfile, "the build must never publish a fixture artifact")
-        self.assertIn("--public-feed-only --min-posts 1", dockerfile)
+        self.assertNotIn("refresh_feed.py", dockerfile,
+                         "image construction must not run live external ingestion")
+        self.assertNotIn("--min-posts", dockerfile,
+                         "image construction must not depend on minimum live-post counts")
+        self.assertIn("--offline", dockerfile)
         self.assertIn("test -s /opt/vayuma/community_seed_pipeline/sources.json", dockerfile)
+        self.assertIn("test -s /opt/vayuma/community_seed_pipeline/fixtures/community_feed_fixture.jsonl", dockerfile)
         self.assertIn("verify_packaged_artifacts.py", dockerfile)
         self.assertIn("VAYUMA_FEED_APP_ROOT=/var/www/html/vayuma", dockerfile)
+        # Runtime ingestion must remain packaged: endpoint, cron worker and pipeline.
+        app_root = PIPELINE.parents[1] / "VAYUMA_8/vayuma"
+        self.assertTrue((app_root / "cron" / "community_ingest.php").is_file(),
+                        "server-side runtime ingestion endpoint must ship in the image")
+        self.assertTrue((app_root / "cron" / "refresh_community_feed.php").is_file(),
+                        "CLI ingestion worker must ship in the image")
         verify_src = (PIPELINE / "verify_packaged_artifacts.py").read_text(encoding="utf-8")
         self.assertIn("VAYUMA_FEED_MAX_AGE_MINUTES", verify_src)
         self.assertIn("missing local media", verify_src)
@@ -785,3 +894,155 @@ class PipelineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class SourceNetworkV3Tests(unittest.TestCase):
+    """Priority 2/4 contracts: verified endpoints, 10-category organisation,
+    cross-run cooldown (no endless 404/410 retries) and honest overall state."""
+
+    MANIFEST = PIPELINE / "sources.json"
+
+    def test_manifest_breakage_removed_and_replacements_verified(self):
+        manifest = fetch_sources.load_manifest(self.MANIFEST)
+        endpoints = [source["endpoint"] for source in manifest["sources"]]
+        for broken in ("https://www.fao.org/feeds/news-en.xml",
+                       "https://cgiar.org/news/rss.xml",
+                       "https://ilri.org/news/rss",
+                       "https://api.reliefweb.int/v1/reports"):
+            self.assertNotIn(broken, endpoints, f"broken endpoint remains: {broken}")
+        self.assertIn("https://www.fao.org/feeds/fao-newsroom-rss", endpoints)
+        self.assertIn("https://www.cgiar.org/rss.xml", endpoints)
+        self.assertIn("https://www.ilri.org/rss", endpoints)
+        self.assertIn("https://api.reliefweb.int/v2/reports", endpoints)
+        by_id = {source["id"]: source for source in manifest["sources"]}
+        self.assertTrue(by_id["kalro_official_feed"]["enabled"])
+        self.assertEqual(by_id["kalro_official_feed"]["endpoint_status"], "verified_live")
+        for sid in ("kilimo_news", "safic_strathmore_news", "asareca_news", "kmd_cap_alerts"):
+            self.assertIn(sid, by_id)
+            self.assertTrue(by_id[sid]["enabled"], sid)
+            self.assertEqual(by_id[sid]["endpoint_status"], "verified_live", sid)
+            self.assertEqual(by_id[sid]["verification"]["method"], "live_fetch", sid)
+        self.assertFalse(by_id["kamis_market_bulletins"]["enabled"],
+                         "KAMIS stays disabled while reuse terms are unconfirmed")
+        self.assertEqual(len(manifest["category_catalog"]), 10)
+        self.assertGreaterEqual(len(manifest["discovery_log"]), 5)
+        self.assertFalse(manifest["cdn_fallback_enabled"])
+        self.assertEqual(manifest["image_cdn_allowlist"], [])
+
+    def test_failure_cooldown_is_permanent_for_404_and_bounded_for_transient(self):
+        # First transient failure retries on the next scheduled run.
+        self.assertEqual(fetch_sources.failure_cooldown_seconds(1, None), 0)
+        # Persistent transient failures back off: 30m, 1h, 2h, 4h, capped at 6h.
+        self.assertEqual(fetch_sources.failure_cooldown_seconds(2, None), 1800)
+        self.assertEqual(fetch_sources.failure_cooldown_seconds(3, None), 3600)
+        self.assertEqual(fetch_sources.failure_cooldown_seconds(4, None), 7200)
+        self.assertEqual(fetch_sources.failure_cooldown_seconds(9, None), 21600)
+        # Permanently broken configuration cools down for 12 hours.
+        for status in (400, 401, 403, 404, 410, 451):
+            self.assertEqual(fetch_sources.failure_cooldown_seconds(1, status), 43200, status)
+
+    def test_cooldown_until_only_parks_recently_failed_sources(self):
+        import time
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        recent = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        parked = fetch_sources.cooldown_until({
+            "status": "failed", "last_attempt_at": recent,
+            "consecutive_failures": 3, "last_http_status": 404,
+        })
+        self.assertIsNotNone(parked)
+        self.assertGreater(parked, time.time())
+        self.assertIsNone(fetch_sources.cooldown_until({
+            "status": "ok", "last_attempt_at": recent, "consecutive_failures": 0,
+        }))
+        self.assertIsNone(fetch_sources.cooldown_until({}))  # no history: never park
+        self.assertIsNone(fetch_sources.cooldown_until({
+            "status": "failed", "last_attempt_at": "not-a-date",
+        }))
+
+    def test_compute_overall_reports_healthy_degraded_unavailable(self):
+        def health(rows, records):
+            return {"sources": rows, "total_records_ingested": records}
+        attempted = {"a", "b"}
+        self.assertEqual(fetch_sources.compute_overall(
+            health([{"id": "a", "status": "ok"}, {"id": "b", "status": "ok"}], 5),
+            attempted), "healthy")
+        self.assertEqual(fetch_sources.compute_overall(
+            health([{"id": "a", "status": "ok"}, {"id": "b", "status": "failed"}], 5),
+            attempted), "degraded")
+        # Successful fetch with zero new content is truthful degraded, not healthy.
+        self.assertEqual(fetch_sources.compute_overall(
+            health([{"id": "a", "status": "empty"}, {"id": "b", "status": "ok"}], 0),
+            attempted), "degraded")
+        self.assertEqual(fetch_sources.compute_overall(
+            health([{"id": "a", "status": "failed"}, {"id": "b", "status": "cooldown"}], 0),
+            attempted), "unavailable")
+
+    def test_404_source_is_parked_and_never_refetched_while_healthy_source_runs(self):
+        """End-to-end: a 404 source fails once with a 12h cooldown, is skipped
+        (no HTTP attempt) on the next run, and cannot block a healthy source."""
+        import urllib.error
+        fixture = Path(tempfile.mkdtemp()) / "feed.xml"
+        fixture.write_bytes(b"<rss><channel><item><title>Healthy maize update</title>"
+                              b"<link>https://fixture.invalid/item/1</link>"
+                              b"<description>Maize agronomy note for farmers.</description>"
+                              b"<pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate>"
+                              b"</item></channel></rss>")
+        manifest_path = fixture.parent / "sources.json"
+        base = {"type": "rss", "parser": "rss_atom_metadata", "enabled": True,
+                "circle_slug": "general",
+                "category_map": {"crops": ["maize", "crop"]}, "content_language": "en",
+                "localization": {"policy": "preserve_source_language",
+                                 "supported_languages": ["en", "sw"], "fallback": "en"},
+                "timeout_sec": 2, "retry_attempts": 2, "retry_backoff_sec": 0.1,
+                "max_items": 10, "reliability_class": "research_org",
+                "public_feed_eligible": True, "allow_cdn_fallback": False,
+                "allow_image_mirror": False, "image_mirror_format": None,
+                "image_fallback": "local_circle_svg"}
+        healthy = dict(base, id="healthy_rss", name="Healthy RSS",
+                       endpoint="https://fixture.invalid/feed.xml",
+                       allowed_hosts=["fixture.invalid"])
+        broken = dict(base, id="broken_404", name="Broken 404",
+                      endpoint="https://fixture.invalid/missing.xml",
+                      allowed_hosts=["fixture.invalid"])
+        manifest_path.write_text(json.dumps({
+            "cdn_fallback_enabled": False, "image_cdn_allowlist": [],
+            "health_schema_version": 2,
+            "source_reliability_classes": {"research_org": 0.9},
+            "sources": [healthy, broken],
+        }), encoding="utf-8")
+        health_path = fixture.parent / "health.json"
+        output = fixture.parent / "records.jsonl"
+        args = ["--sources-file", str(manifest_path), "--output", str(output),
+                "--health-output", str(health_path)]
+        attempts = {"healthy_rss": 0, "broken_404": 0}
+
+        def fake_safe_get(source, params=None):
+            attempts[source["id"]] += 1
+            if source["id"] == "broken_404":
+                source["_last_http_status"] = 404
+                raise urllib.error.HTTPError(source["endpoint"], 404, "Not Found", None, None)
+            return fixture.read_bytes()
+
+        with mock.patch.object(fetch_sources, "safe_get", side_effect=fake_safe_get):
+            self.assertEqual(fetch_sources.main(args), 0)
+        report = json.loads(health_path.read_text())
+        rows = {r["id"]: r for r in report["sources"]}
+        self.assertEqual(rows["broken_404"]["status"], "failed")
+        self.assertEqual(rows["broken_404"]["last_http_status"], 404)
+        self.assertEqual(rows["broken_404"]["consecutive_failures"], 1)
+        self.assertIsNotNone(rows["broken_404"]["next_retry_at"])
+        self.assertEqual(rows["healthy_rss"]["status"], "ok")
+        self.assertEqual(report["overall"], "degraded")
+        self.assertEqual(attempts["broken_404"], 1)
+
+        # Second run inside the 12h cooldown: zero HTTP attempts for the 404
+        # source, health still reports the parked state, healthy source runs.
+        with mock.patch.object(fetch_sources, "safe_get", side_effect=fake_safe_get):
+            self.assertEqual(fetch_sources.main(args), 0)
+        report = json.loads(health_path.read_text())
+        rows = {r["id"]: r for r in report["sources"]}
+        self.assertEqual(rows["broken_404"]["status"], "cooldown")
+        self.assertEqual(attempts["broken_404"], 1, "cooldown must send no request")
+        self.assertTrue(rows["broken_404"]["failure"], "previous failure preserved")
+        self.assertEqual(attempts["healthy_rss"], 2, "healthy source keeps running")
+        self.assertEqual(rows["healthy_rss"]["status"], "ok")
