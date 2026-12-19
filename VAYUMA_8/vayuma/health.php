@@ -31,18 +31,18 @@ if ($check === 'payments') {
         }
     }
     if ($dbOk) {
+        // Use the application's own TiDB-proven introspection helpers
+        // (SHOW COLUMNS + error 1146) rather than SHOW TABLES LIKE, plus a
+        // control table that must exist when the app is serving logins — a
+        // false control row means the probe itself is unreliable.
+        require_once __DIR__ . '/includes/schema_guard.php';
+        $schema['control_table_users'] = is_array(vayuma_schema_inspect($conn, 'users'));
         foreach ([
             'mp_orders', 'mp_seller_profiles', 'mp_paystack_payments', 'mp_paystack_events',
             'mp_seller_paystack_audit', 'subscription_plans', 'user_subscriptions',
             'subscription_payments', 'payment_events', 'subscription_status_history',
         ] as $table) {
-            try {
-                $result = $conn->query('SHOW TABLES LIKE ' . $conn->real_escape_string($table));
-                $schema['table_' . $table] = $result && $result->num_rows > 0;
-                if ($result) $result->free();
-            } catch (Throwable $e) {
-                $schema['table_' . $table] = false;
-            }
+            $schema['table_' . $table] = is_array(vayuma_schema_inspect($conn, $table));
         }
         foreach ([
             'subscription_payments' => ['currency', 'paystack_reference', 'billing_interval'],
@@ -51,30 +51,26 @@ if ($check === 'payments') {
             'mp_paystack_payments' => ['reference', 'subaccount_code'],
         ] as $table => $columns) {
             foreach ($columns as $column) {
-                try {
-                    $result = $conn->query(
-                        'SHOW COLUMNS FROM `' . $table . '` LIKE ' . $conn->real_escape_string($column)
-                    );
-                    $schema['column_' . $table . '.' . $column] = $result && $result->num_rows > 0;
-                    if ($result) $result->free();
-                } catch (Throwable $e) {
-                    $schema['column_' . $table . '.' . $column] = false;
-                }
+                $schema['column_' . $table . '.' . $column] = vayuma_schema_has_column($conn, $table, $column);
             }
         }
         foreach ([
             'mp_paystack_payments' => 'uq_mp_paystack_reference',
             'subscription_payments' => 'uq_subscription_paystack_reference',
         ] as $table => $index) {
+            $keys = [];
             try {
-                $result = $conn->query(
-                    'SHOW INDEX FROM `' . $table . '` LIKE ' . $conn->real_escape_string($index)
-                );
-                $schema['index_' . $table . '.' . $index] = $result && $result->num_rows > 0;
-                if ($result) $result->free();
+                $result = $conn->query('SHOW INDEX FROM `' . $table . '`');
+                if ($result) {
+                    while ($row = $result->fetch_assoc()) {
+                        $keys[strtolower((string)($row['Key_name'] ?? ''))] = true;
+                    }
+                    $result->free();
+                }
             } catch (Throwable $e) {
-                $schema['index_' . $table . '.' . $index] = false;
+                $keys = [];
             }
+            $schema['index_' . $table . '.' . $index] = isset($keys[strtolower($index)]);
         }
         $conn->close();
     }
