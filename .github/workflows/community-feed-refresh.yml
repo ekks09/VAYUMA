@@ -75,19 +75,54 @@ jobs:
       - name: Runner-side ingestion fallback
         if: steps.server_ingest.outputs.performed != 'true'
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          HEALTH="VAYUMA_8/vayuma/assets/community-feed/community_feed_source_health.json"
+          mkdir -p "$RUNNER_TEMP"
+          rc=0
           python3 scripts/community_seed_pipeline/refresh_feed.py \
-            --public-feed-only --min-posts 1 --limit 2500 --pool-target 1000
+            --public-feed-only --min-posts 1 --limit 2500 --pool-target 1000 \
+            > "$RUNNER_TEMP/refresh.log" 2>&1 || rc=$?
+          # Always surface per-source outcomes as annotations (job logs are
+          # not always retrievable through the API) so a failed run is
+          # diagnosable from the check page alone.
+          if [ -f "$HEALTH" ]; then
+            python3 - "$HEALTH" <<'DIAG' || true
+          import json, sys, pathlib
+          data = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          print(f"::notice::overall={data.get('overall', 'unknown')} records_ingested={data.get('total_records_ingested', 0)}")
+          shown = 0
+          for row in data.get("sources", []):
+              state = str(row.get("status", "unknown"))
+              if state in ("ok", "empty", "disabled"):
+                  continue
+              failure = str(row.get("failure") or "")[:160].replace("%", "%25").replace("\n", "%0A")
+              print(f"::error::source {row.get('id')} -> {state} (http={row.get('last_http_status')}, next_retry={row.get('next_retry_at')}): {failure}")
+              shown += 1
+              if shown >= 8:
+                  break
+          if not shown:
+              print("::notice::all attempted sources fetched cleanly or are disabled")
+          DIAG
+          else
+            echo "::error::no health report was produced — the fetch stage failed before any source could report"
+          fi
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::runner-side refresh_feed.py exited $rc"
+            tail -n 20 "$RUNNER_TEMP/refresh.log" | sed 's/^/::notice::/' || true
+            exit "$rc"
+          fi
           # The cache was just written, so the strict default freshness
           # window (VAYUMA_FEED_MAX_AGE_MINUTES) passes by construction.
-          python3 scripts/community_seed_pipeline/verify_packaged_artifacts.py
-          mkdir -p "$RUNNER_TEMP"
+          if ! python3 scripts/community_seed_pipeline/verify_packaged_artifacts.py \
+              > "$RUNNER_TEMP/verify.log" 2>&1; then
+            echo "::error::packaged artifact verification failed: $(tail -n 5 "$RUNNER_TEMP/verify.log" | tr '\n' ' ')"
+            exit 1
+          fi
           posts="$(jq -r '.count // 0' VAYUMA_8/vayuma/assets/community-feed/community_feed_current.json)"
           jq -c --argjson posts "$posts" \
             '{path: "runner", sources: (.sources // []), overall: (.overall // "unknown"),
               generated_at: .generated_at, artifact_posts: $posts}' \
-            VAYUMA_8/vayuma/assets/community-feed/community_feed_source_health.json \
-            > "$RUNNER_TEMP/community-summary.json"
+            "$HEALTH" > "$RUNNER_TEMP/community-summary.json"
 
       - name: Normalise server-side summary
         if: steps.server_ingest.outputs.performed == 'true'
