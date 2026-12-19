@@ -40,6 +40,16 @@
     .ld-burger { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: auto; border: 1px solid #d5e2d8; border-radius: 10px; background: #fff; color: #087D42; font-size: 20px; cursor: pointer; }
     .ld-nav-cta { margin-left: 0; }
 }
+/* Phase 6/8 (2026-12-19): at phone widths the header row (logo + CTA +
+   burger) overflowed 320-360px viewports. The primary header CTA is a
+   duplicate of the hero + mobile-menu entries (Login / Create Account /
+   Claim Account all live in the burger menu), so it drops out here and the
+   row keeps only logo + burger inside the safe area. */
+@media (max-width: 480px) {
+    .ld-nav-inner { gap: 12px; }
+    .ld-nav-cta .ld-btn--primary { display: none; }
+    .ld-nav-cta { gap: 0; }
+}
 
 /* ---------- Hero ---------- */
 .ld-hero { background: linear-gradient(180deg, #ffffff 0%, #F4F8F5 100%); overflow: hidden; }
