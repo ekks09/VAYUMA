@@ -2,6 +2,13 @@
 
 require_once __DIR__ . '/../includes/schema_guard.php';
 require_once __DIR__ . '/../includes/account_admin.php';
+// Trial length + reconciliation helpers live in the commercial extension;
+// loading it here keeps the ONE entitlement service self-contained (R5).
+// Isolated test harnesses copy only this file — degrade to the same fixed
+// length below instead of fataling on a partial tree.
+if (is_file(__DIR__ . '/subscription_commercial.php')) {
+    require_once __DIR__ . '/subscription_commercial.php';
+}
 
 /** Centralized staff/free-account exemption check.
  *
@@ -337,15 +344,77 @@ function ensure_user_subscription($conn, int $userId, string $role): ?array
         $approved = 0;
 
         $has = static fn(string $column): bool => vayuma_schema_has_column($conn, 'user_subscriptions', $column);
+        // R3: every paid category activates with ONE automatic 61-day trial,
+        // server-assigned from this activation timestamp. The flag survives
+        // category edits (R4), so re-activation never re-grants; free and
+        // negotiated plans never grant one (R2); staff never reach this path
+        // (R1). Everything runs inside the FOR UPDATE row lock above, so
+        // concurrent devices cannot double-grant.
+        $trialColumns = $has('has_used_trial') && $has('trial_started_at') && $has('trial_ends_at');
+        $trialDays = defined('VAYUMA_TRIAL_DAYS') ? (int)VAYUMA_TRIAL_DAYS : 61; // mirrors VAYUMA_TRIAL_DAYS
+        $grantTrial = false;
+        $grantFromInsert = false;
+        $repairedTrial = false;
         if ($current) {
+            $currentStatus = (string)($current['status'] ?? '');
+            $activePaid = $currentStatus === 'active'
+                && !empty($current['expires_at'])
+                && strtotime((string)$current['expires_at']) > time();
+            // Admin suspension and live paid periods survive every category
+            // change untouched (R4: preserve existing subscription records).
+            $preserveStatus = $currentStatus === 'suspended' || $activePaid;
             $trialAware = $has('has_used_trial') && $has('trial_ends_at');
-            $set = ['plan_id=?', $trialAware
-                ? "status=CASE WHEN ?='payment_due' AND has_used_trial=1 AND trial_ends_at>NOW() THEN 'trialing' ELSE ? END"
-                : 'status=?', 'expires_at=NULL'];
-            $types = $trialAware ? 'iss' : 'is';
-            $values = $trialAware ? [$plan['id'], $status, $status] : [$plan['id'], $status];
+            $autoTrialNow = $trialColumns
+                && $plan['plan_type'] === 'paid'
+                && (int)($current['has_used_trial'] ?? 0) === 0
+                && !$preserveStatus;
+            // R4 ambiguous history: a consumed-trial flag with no recorded
+            // window can never be validated — report it and fall back to the
+            // paywall instead of inventing dates or silently re-granting.
+            if ($trialAware
+                && $currentStatus === 'trialing'
+                && (int)($current['has_used_trial'] ?? 0) === 1
+                && empty($current['trial_ends_at'])) {
+                $status = 'payment_due';
+                $repairedTrial = true;
+            } elseif ($autoTrialNow) {
+                $status = 'trialing';
+                $grantTrial = true;
+            }
+            $set = ['plan_id=?'];
+            if ($preserveStatus) {
+                // Status (and a live expiry) stay exactly as they are.
+                $set[] = 'status=?';
+                $types = 's';
+                $values = [$currentStatus];
+                if (!$activePaid) $set[] = 'expires_at=NULL';
+            } elseif ($grantTrial) {
+                $runningTrial = !empty($current['trial_ends_at'])
+                    && strtotime((string)$current['trial_ends_at']) > time();
+                $set[] = "status='trialing'";
+                $set[] = 'has_used_trial=1';
+                if (!$runningTrial) {
+                    // Fresh grant: exactly 61 calendar days from activation.
+                    $set[] = 'trial_started_at=NOW()';
+                    $set[] = 'trial_ends_at=DATE_ADD(NOW(), INTERVAL ' . $trialDays . ' DAY)';
+                }
+                $types = '';
+                $values = [];
+            } elseif ($repairedTrial) {
+                $set[] = "status='payment_due'";
+                $types = '';
+                $values = [];
+            } elseif ($trialAware) {
+                $set[] = "status=CASE WHEN ?='payment_due' AND has_used_trial=1 AND trial_ends_at>NOW() THEN 'trialing' ELSE ? END";
+                $types = 'ss';
+                $values = [$status, $status];
+            } else {
+                $set[] = 'status=?';
+                $types = 's';
+                $values = [$status];
+            }
             foreach (['payment_provider', 'paystack_customer_code', 'paystack_subscription_code', 'next_billing_date'] as $column) {
-                if ($has($column)) $set[] = $column . '=NULL';
+                if ($has($column) && !$preserveStatus) $set[] = $column . '=NULL';
             }
             if ($has('billing_interval')) { $set[] = 'billing_interval=?'; $types .= 's'; $values[] = $interval; }
             if ($has('negotiated_approved')) { $set[] = 'negotiated_approved=?'; $types .= 'i'; $values[] = $approved; }
@@ -355,9 +424,12 @@ function ensure_user_subscription($conn, int $userId, string $role): ?array
             if (!$stmt) throw new RuntimeException('Subscription update unavailable');
             $stmt->bind_param($types, ...$values);
         } else {
+            $grantFromInsert = $trialColumns && $plan['plan_type'] === 'paid';
             $columns = ['user_id', 'plan_id', 'status'];
             $types = 'iis';
-            $values = [$userId, $plan['id'], $status];
+            // The row lands in payment_due and the guarded UPDATE below flips
+            // it to trialing in the same transaction — one atomic grant.
+            $values = [$userId, $plan['id'], $grantFromInsert ? 'payment_due' : $status];
             if ($has('billing_interval')) { $columns[] = 'billing_interval'; $types .= 's'; $values[] = $interval; }
             if ($has('negotiated_approved')) { $columns[] = 'negotiated_approved'; $types .= 'i'; $values[] = $approved; }
             $stmt = $conn->prepare(
@@ -368,7 +440,57 @@ function ensure_user_subscription($conn, int $userId, string $role): ?array
         }
         if (!$stmt->execute()) throw new RuntimeException('Subscription save failed');
         $stmt->close();
+        if ($grantFromInsert) {
+            $grantStmt = $conn->prepare(
+                "UPDATE user_subscriptions
+                 SET status='trialing', has_used_trial=1,
+                     trial_started_at=NOW(),
+                     trial_ends_at=DATE_ADD(NOW(), INTERVAL " . $trialDays . " DAY),
+                     updated_at=NOW()
+                 WHERE user_id=? AND status='payment_due' AND has_used_trial=0
+                   AND NOT (expires_at IS NOT NULL AND expires_at>NOW())"
+            );
+            if (!$grantStmt) throw new RuntimeException('Subscription trial grant unavailable');
+            $grantStmt->bind_param('i', $userId);
+            if (!$grantStmt->execute()) throw new RuntimeException('Subscription trial grant failed');
+            $grantTrial = $grantStmt->affected_rows === 1;
+            $grantStmt->close();
+        }
+        $membershipId = $current !== null ? (int)$current['id'] : (int)$conn->insert_id;
+        $oldStatusForHistory = $current !== null ? (string)$current['status'] : null;
         if (!$conn->commit()) throw new RuntimeException('Subscription commit failed');
+        // Best-effort trail AFTER the commit: the entitlement decision is
+        // already durable; a logging fault must never roll the member back
+        // (mirrors the claim endpoint's post-commit history + audit).
+        if ($grantTrial || $repairedTrial) {
+            try {
+                if (vayuma_schema_has_table($conn, 'subscription_status_history')) {
+                    $reason = $grantTrial
+                        ? ($trialDays . '-day trial activated automatically on paid-category activation.')
+                        : 'Trial flag without a recorded window reported; returned to payment due (no dates invented).';
+                    $source = $grantTrial ? 'auto_trial' : 'trial_state_repair';
+                    $newStatus = $grantTrial ? 'trialing' : 'payment_due';
+                    $history = $conn->prepare(
+                        'INSERT INTO subscription_status_history (user_membership_id, old_status, new_status, reason, source)
+                         VALUES (?, ?, ?, ?, ?)'
+                    );
+                    if ($history) {
+                        $history->bind_param('issss', $membershipId, $oldStatusForHistory, $newStatus, $reason, $source);
+                        $history->execute();
+                        $history->close();
+                    }
+                }
+                if ($grantTrial) {
+                    vayuma_audit($conn, $userId, 'trial_granted', 'user_subscription', $membershipId,
+                        $trialDays . '-day trial activated automatically.', 'auto_trial');
+                } else {
+                    vayuma_audit($conn, $userId, 'trial_state_repaired', 'user_subscription', $membershipId,
+                        'Trial flag without recorded dates; status normalized to payment_due.', 'trial_state_repair');
+                }
+            } catch (Throwable $trialTrailError) {
+                error_log('VAYUMA subscription trail skipped: ' . $trialTrailError->getMessage());
+            }
+        }
         return subscription_for_user($conn, $userId);
     } catch (Throwable $e) {
         try { $conn->rollback(); } catch (Throwable $ignored) {}
