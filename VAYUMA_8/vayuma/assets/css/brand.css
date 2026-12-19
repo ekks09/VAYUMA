@@ -20,5 +20,11 @@
   .corporate-lockup { padding: 20px 12px; }
   .corporate-lockup__mark { width: 126px; }
   .corporate-lockup__name { font-size: clamp(20px, 7vw, 29px); }
+  /* Phase 6/8 (2026-12-19): at 320-360px the hero lockup (name + KENYA
+     rule) overflowed by ~10px — tighten the type and rules instead of
+     clipping. */
+  .corporate-lockup__name { letter-spacing: .04em; }
+  .corporate-lockup__country::before, .corporate-lockup__country::after { width: 22px; }
+  .corporate-lockup__country { letter-spacing: .14em; gap: 8px; }
   .va-topbar .va-topbar--brand small { display: none; }
 }

@@ -230,3 +230,24 @@ jobs:
           gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --input /tmp/comment.json > /dev/null
           echo "Posted results to PR #$PR_NUMBER"
           if [ "$SMOKE" = "hard" ]; then exit 1; fi
+
+  # Phase 8 real-browser acceptance: headless Chrome against the live origin.
+  # Public, credential-free surfaces only — no accounts, no payments.
+  browser-acceptance:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install puppeteer-core (system Chrome)
+        working-directory: VAYUMA_8
+        run: npm install --no-save --no-package-lock puppeteer-core@26
+      - name: Run real-browser acceptance against production
+        working-directory: VAYUMA_8
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          REQUIRE_DB: '1'
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tests/production_browser_acceptance.cjs
