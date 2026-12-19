@@ -535,7 +535,7 @@
       "verification": {
         "verified_at": "2026-12-19",
         "method": "live_fetch",
-        "evidence": "HTTP 200 WordPress RSS on 2026-12-19; newest item 2026-11-30; SAFIC news including AgriIntel/AgriGateway announcements.",
+        "evidence": "HTTP 200 WordPress RSS on 2026-12-19; newest item 2026-11-30; SAFIC news including AgriIntel/AgriGateway announcements. Note: GitHub Actions runners report CERTIFICATE_VERIFY_FAILED (unable to get local issuer) for this host (canary runs 50538558031/50538860317) while the same endpoint verifies from other networks — source stays enabled with cooldown tracking; server-side ingestion may succeed where the runner CA chain does not.",
         "response_format": "RSS 2.0 (WordPress)",
         "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
         "auth": "none",

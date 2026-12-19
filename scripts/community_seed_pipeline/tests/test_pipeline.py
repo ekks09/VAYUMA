@@ -1046,3 +1046,21 @@ class SourceNetworkV3Tests(unittest.TestCase):
         self.assertTrue(rows["broken_404"]["failure"], "previous failure preserved")
         self.assertEqual(attempts["healthy_rss"], 2, "healthy source keeps running")
         self.assertEqual(rows["healthy_rss"]["status"], "ok")
+
+class ExternalPostIdentityTests(unittest.TestCase):
+    """P3: external post IDs are stable deterministic fingerprints, never
+    array indexes — interactions survive artifact refreshes."""
+
+    def test_post_key_is_deterministic_per_identity_and_changes_with_identity(self):
+        key1 = curate_and_dedupe.compute_post_key("general", "Maize prices rise in Nakuru", "2026-12-01T09:00:00Z")
+        key2 = curate_and_dedupe.compute_post_key("general", "Maize prices rise in Nakuru", "2026-12-01T23:59:59Z")
+        key3 = curate_and_dedupe.compute_post_key("general", "Maize prices rise in Nakuru", "2026-11-01T09:00:00Z")
+        key4 = curate_and_dedupe.compute_post_key("general", "Wheat outlook for Narok", "2026-12-01T09:00:00Z")
+        self.assertRegex(key1, r"^[a-f0-9]{64}$")
+        # Same identity (circle + title + publication month) -> same key.
+        self.assertEqual(key1, key2)
+        # Different month, title or circle -> different key.
+        self.assertNotEqual(key1, key3)
+        self.assertNotEqual(key1, key4)
+        self.assertNotEqual(
+            key1, curate_and_dedupe.compute_post_key("livestock", "Maize prices rise in Nakuru", "2026-12-01T09:00:00Z"))
