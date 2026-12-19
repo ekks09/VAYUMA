@@ -137,6 +137,8 @@ test('refresh workflow prefers server-side ingestion with runner fallback', () =
   assert.ok(wf.includes('community-summary.json'), 'normalised per-source summary required');
   assert.ok(wf.includes('secrets.VAYUMA_COMMUNITY_INGEST_TOKEN'),
     'token must be read from the repository secret');
+  assert.ok(wf.includes('VAYUMA_FEED_APP_ROOT: ${{ github.workspace }}/VAYUMA_8/vayuma'),
+    'runner-side verification must target the repository app tree');
 });
 
 test('source manifest: broken endpoints removed, verified replacements recorded', () => {
@@ -168,6 +170,9 @@ test('source manifest: broken endpoints removed, verified replacements recorded'
   }
   assert.equal(byId.kamis_market_bulletins.enabled, false,
     'KAMIS stays disabled while reuse terms are unconfirmed');
+  assert.equal(byId.reliefweb_kenya_agriculture.enabled, false,
+    'ReliefWeb stays disabled after the live canary recorded HTTP 403 (appname approval required)');
+  assert.equal(byId.reliefweb_kenya_agriculture.endpoint_status, 'appname_rejected_403');
   assert.equal(manifest.category_catalog.length, 10, 'source network organised into 10 categories');
   assert.ok(Array.isArray(manifest.discovery_log) && manifest.discovery_log.length >= 5,
     'discovery log must record tested candidates and outcomes');

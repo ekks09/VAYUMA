@@ -36,6 +36,10 @@ jobs:
     timeout-minutes: 25
     env:
       APP_BASE_URL: ${{ vars.VAYUMA_APP_BASE_URL || 'https://vayuma-app.onrender.com' }}
+      # Runner-side verification must resolve the repository app tree, not
+      # the image path (/var/www/html/vayuma) baked in as the production
+      # default. Server-side ingestion sets its own root explicitly.
+      VAYUMA_FEED_APP_ROOT: ${{ github.workspace }}/VAYUMA_8/vayuma
     steps:
       - uses: actions/checkout@v4
 

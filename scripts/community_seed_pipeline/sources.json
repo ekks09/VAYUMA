@@ -285,8 +285,8 @@
       "endpoint": "https://api.reliefweb.int/v2/reports",
       "type": "reliefweb_api",
       "parser": "reliefweb_reports_json",
-      "enabled": true,
-      "endpoint_status": "v2_canary_pending",
+      "enabled": false,
+      "endpoint_status": "appname_rejected_403",
       "allowed_hosts": [
         "api.reliefweb.int"
       ],
@@ -343,13 +343,14 @@
       "primary_category": "humanitarian",
       "verification": {
         "verified_at": "2026-12-19",
-        "method": "official_documentation",
-        "evidence": "ReliefWeb API v1 is decommissioned (HTTP 410 on api.reliefweb.int/v1/reports, per the Render build log and apidoc.reliefweb.int). Canonical replacement is v2 (GET/POST, same host, v1-compatible parameters). A live canary fetch records whether the pre-approved appname requirement (since 2025-11-01) accepts this client; the source is disabled if the canary is rejected.",
+        "method": "live_fetch",
+        "evidence": "Canary run 50538558031 (GitHub egress): GET api.reliefweb.int/v2/reports returned HTTP 403 Forbidden with appname=vayuma-community-metadata — canonical v2 endpoint confirmed reachable but rejects unapproved appnames. v1 remains decommissioned (410).",
         "response_format": "JSON (data[] with fields.title/url/date)",
         "reuse": "Headline and summary with attribution; original sources retain copyright (ReliefWeb API terms).",
-        "auth": "appname query parameter — pre-approved appname required by ReliefWeb since 2025-11-01",
+        "auth": "appname query parameter — pre-approved appname required (registration with ReliefWeb)",
         "rate_limits": "1000 calls/day documented"
-      }
+      },
+      "disabled_reason": "Live canary 2026-12-19: HTTP 403 Forbidden from api.reliefweb.int/v2/reports — a pre-approved appname is required (apidoc.reliefweb.int, since 2025-11-01). Disabled pending ReliefWeb appname registration; v1 is decommissioned (410)."
     },
     {
       "id": "kamis_market_bulletins",
@@ -795,8 +796,8 @@
     },
     {
       "candidate": "ReliefWeb API v2 (api.reliefweb.int/v2/reports)",
-      "outcome": "pending",
-      "reason": "Canonical replacement for decommissioned v1; enablement decided by live canary evidence against the pre-approved appname requirement."
+      "outcome": "disabled",
+      "reason": "Canonical v2 endpoint verified reachable but rejected our client with HTTP 403 (pre-approved appname required). Source disabled with evidence; re-enable only after ReliefWeb approves an appname and a live fetch succeeds."
     }
   ]
 }
