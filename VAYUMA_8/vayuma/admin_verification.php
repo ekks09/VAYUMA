@@ -27,7 +27,10 @@ if($cntStmt){ if($filterTypes!==''){$cntStmt->bind_param($filterTypes,...$filter
 
 $where=$filters?array_merge($filters,['sp.verification_status=?']):['sp.verification_status=?'];
 $types=$filterTypes.'s';$params=array_merge($filterParams,[$status]);
-$sql="SELECT sp.id AS profile_id,sp.user_id,sp.role,sp.organization_name,sp.organization_type,sp.county,sp.location,sp.contact_phone,sp.service_focus,sp.description,sp.license_number,sp.registration_number,sp.verification_status,sp.created_at,sp.updated_at,u.full_name,u.email FROM stakeholder_profiles sp INNER JOIN users u ON u.id=sp.user_id WHERE ".implode(' AND ',$where)." ORDER BY sp.updated_at DESC, sp.id DESC";
+// Phase 6/7: bound the listing — the queue shows the most recently updated
+// N applications (the tab counts above stay exact via GROUP BY).
+$vfLimit = 100;
+$sql="SELECT sp.id AS profile_id,sp.user_id,sp.role,sp.organization_name,sp.organization_type,sp.county,sp.location,sp.contact_phone,sp.service_focus,sp.description,sp.license_number,sp.registration_number,sp.verification_status,sp.created_at,sp.updated_at,u.full_name,u.email FROM stakeholder_profiles sp INNER JOIN users u ON u.id=sp.user_id WHERE ".implode(' AND ',$where)." ORDER BY sp.updated_at DESC, sp.id DESC LIMIT {$vfLimit}";
 $stmt=$conn->prepare($sql); if(!$stmt){http_response_code(500);exit('Unable to load verification records.');}
 $stmt->bind_param($types,...$params); $stmt->execute();$rows=$stmt->get_result();
 
@@ -102,6 +105,7 @@ function av_eligibility($p): array {
 .vf-tab[aria-current="page"] { background: var(--vf-brand); border-color: var(--vf-brand); color:#ffffff; }
 .vf-tab .vf-count { display:inline-flex; min-width:24px; height:24px; align-items:center; justify-content:center; padding:0 7px; border-radius:999px; background: rgba(0,0,0,.08); font-size:12px; font-weight:700; }
 .vf-tab[aria-current="page"] .vf-count { background: rgba(255,255,255,.25); color:#ffffff; }
+.vf-trunc { margin: -6px 0 14px; font-size: 13px; color: var(--vf-muted); }
 .vf-filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background: var(--vf-soft); border:1px solid var(--vf-line); border-radius:12px; padding:12px; margin: 0 0 18px; }
 .vf-filters select,.vf-filters input[type=search] { min-height:44px; padding:8px 12px; border:1px solid var(--vf-line); border-radius:8px; background:#fff; color:var(--vf-ink); font-size:14px; }
 .vf-filters input[type=search]{ flex:1; min-width:200px; }
@@ -151,6 +155,7 @@ function av_eligibility($p): array {
 <nav class="vf-tabs" aria-label="Verification status tabs">
 <?php foreach($tabs as $key=>$label):?><a class="vf-tab" href="admin_verification.php?status=<?=av_h($key)?>&role=<?=av_h($role)?>&q=<?=av_h($q)?>" <?=$status===$key?'aria-current="page"':''?>><?=av_h($label)?><span class="vf-count"><?=$counts[$key]?></span></a><?php endforeach;?>
 </nav>
+<?php if (count($pendingRows) >= $vfLimit): ?><p class="vf-trunc" role="status">Showing the <?= (int)$vfLimit ?> most recently updated applications<?= ($q !== '' || $role !== 'all') ? ' for this filter' : '' ?> — narrow the queue with search or filters.</p><?php endif; ?>
 <section class="vf-filters"><form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;width:100%"><input type="hidden" name="status" value="<?=av_h($status)?>">
 <select name="role"><option value="all">All stakeholder roles</option><?php foreach($roleLabels as $key=>$label):?><option value="<?=av_h($key)?>" <?=$role===$key?'selected':''?>><?=av_h($label)?></option><?php endforeach;?></select>
 <input type="search" name="q" value="<?=av_h($q)?>" placeholder="Search organisation, officer, county, email…">

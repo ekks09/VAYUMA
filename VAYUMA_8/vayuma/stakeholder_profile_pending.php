@@ -52,6 +52,6 @@ if (!isset($roles_needing_profiles[$role])) {
             <p style="margin-top: 28px;"><a class="role-button" style="display: inline-block; text-decoration: none; padding: 16px 28px;" href="role.php">Choose a different role</a></p>
         </section>
     </main>
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 </body>
 </html>

@@ -485,7 +485,7 @@ $spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
 </main>
 
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 

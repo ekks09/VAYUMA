@@ -171,6 +171,6 @@ $statusLabels = ['pending' => $tr('Pending', 'Inasubiri'), 'accepted' => $tr('Ac
   </section>
 </main>
 <script src="assets/js/market-orders.js?v=3" defer></script>
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 </body>
 </html>
