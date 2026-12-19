@@ -42,6 +42,27 @@ test('summary endpoint: ETag + 304 + private cache', () => {
   assert.ok(api.includes('etag'), 'ETag header');
 });
 
+test('summary SQL has required WHERE whitespace and reports failures instead of fabricated zero totals', () => {
+  const lib = read('lib/ledger.php');
+  assert.match(lib, /FROM farm_expenses e WHERE '\s*\. ltrim\(\$where\)/);
+  assert.match(lib, /FROM farm_sales s WHERE '\s*\. ltrim\(\$where\)/);
+  assert.match(lib, /FROM farm_expenses e WHERE '\s*\. ltrim\(\$where\).*GROUP BY/s);
+  assert.match(lib, /'available' => true/);
+  assert.match(lib, /\$out\['available'\] = false/);
+  assert.match(lib, /ledger_summary_unavailable/);
+  const api = read('api/ledger/summary.php');
+  assert.match(api, /WHERE id=\? AND user_id=\? AND status='active'/,
+    'active status uses a single-quoted string literal for MySQL/TiDB compatibility');
+  assert.match(api, /farm_access_denied/);
+  assert.match(api, /temporarily unavailable/);
+  const apiHt = read('api/.htaccess');
+  const ledgerHt = read('api/ledger/.htaccess');
+  assert.doesNotMatch(apiHt, /\|summary\)\\\.php/,
+    'do not globally allow every summary.php basename');
+  assert.match(ledgerHt, /^(?:[\s\S]*<FilesMatch "\^\(summary\|entries\|entry\)\\\.php\$">)/,
+    'only the API files in the ledger route directory receive access');
+});
+
 test('entry endpoint: idempotent add + soft delete + restore + fresh summary', () => {
   const api = read('api/ledger/entry.php');
   assert.ok(api.includes('vayuma_ledger_find_by_uuid'), 'client_uuid de-duplicates adds');

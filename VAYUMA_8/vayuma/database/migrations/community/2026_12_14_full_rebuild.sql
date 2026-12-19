@@ -208,11 +208,13 @@ CREATE TABLE IF NOT EXISTS community_notifications (
   type ENUM('reply_post','reply_comment','follow','milestone','mod_action') NOT NULL,
   actor_id BIGINT UNSIGNED NULL,
   post_id BIGINT UNSIGNED NULL,
+  post_key VARCHAR(64) NULL,
   comment_id BIGINT UNSIGNED NULL,
   meta VARCHAR(255) NULL,
   is_read TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_inbox (profile_id, is_read, id)
+  KEY idx_inbox (profile_id, is_read, id),
+  KEY idx_notification_post_key (post_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS community_reports (

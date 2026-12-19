@@ -9,17 +9,74 @@
     var activityId = button.getAttribute('data-activity-id') || '';
     var csrfToken = button.getAttribute('data-csrf-token') || '';
 
+    function friendlyFailure(code, httpStatus) {
+      return window.VayumaFeedback
+        ? window.VayumaFeedback.failureText(code, httpStatus)
+        : (document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Haikuhifadhiwa. Jaribu tena.' : 'Not saved yet. Please try again.');
+    }
+    function queueStatus(message, stateName) {
+      if (status) {
+        if (window.VayumaFeedback) window.VayumaFeedback.setStatus(status, message, stateName);
+        else status.textContent = message;
+      }
+    }
+    function applyConfirmed(payload) {
+      var done = payload.done === true;
+      button.setAttribute('data-action', done ? 'reopen' : 'complete');
+      button.setAttribute('aria-pressed', done ? 'true' : 'false');
+      button.textContent = payload.label || button.getAttribute('data-error-message');
+      button.disabled = false;
+      button.removeAttribute('data-pending-key');
+      queueStatus(done ? button.getAttribute('data-done-message') : button.getAttribute('data-reopen-message'), 'saved');
+    }
+    document.addEventListener('vayuma:queuesynced', function (event) {
+      if (button.getAttribute('data-pending-key') && event.detail && event.detail.idempotency_key === button.getAttribute('data-pending-key')) {
+        // Server confirmation arrived after reconnect; reload the server-rendered
+        // checklist so its state is authoritative, never optimistic.
+        window.location.reload();
+      }
+    });
+    document.addEventListener('vayuma:queuefailed', function (event) {
+      if (button.getAttribute('data-pending-key') && event.detail && event.detail.idempotency_key === button.getAttribute('data-pending-key')) {
+        queueStatus(friendlyFailure('server', event.detail.status) + ' ' + (document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Mabadiliko yako bado yamehifadhiwa kwenye kifaa.' : 'Your change is still saved on this device.'), 'error');
+      }
+    });
+    function queuePending(payload, mutationKey) {
+      if (!window.VayumaQueue || !window.VayumaQueue.enqueue) {
+        button.disabled = false;
+        queueStatus(friendlyFailure('offline', 0), 'error');
+        return Promise.resolve(false);
+      }
+      return window.VayumaQueue.enqueue('api/calendar_task.php', payload, mutationKey).then(function (queuedKey) {
+        if (!queuedKey) {
+          button.disabled = false;
+          queueStatus(friendlyFailure('offline', 0), 'error');
+          return false;
+        }
+        button.setAttribute('data-pending-key', queuedKey);
+        button.disabled = true;
+        queueStatus(document.documentElement.lang.toLowerCase().indexOf('sw') === 0
+          ? 'Imehifadhiwa kwenye kifaa. Itasawazishwa mtandao ukirudi.'
+          : 'Saved on this device. It will sync when you’re connected.', 'pending');
+        if (navigator.onLine) setTimeout(function () { window.VayumaQueue.flush(); }, 300);
+        return true;
+      }).catch(function () {
+        button.disabled = false;
+        queueStatus(friendlyFailure('offline', 0), 'error');
+        return false;
+      });
+    }
+
     button.addEventListener('click', function () {
       if (button.disabled || !activityId || !csrfToken) return;
 
       button.disabled = true;
-      if (status) status.textContent = '';
-
-      var body = new URLSearchParams({
-        csrf_token: csrfToken,
-        activity_id: activityId,
-        action: button.getAttribute('data-action') || 'complete'
-      });
+      queueStatus('', 'saving');
+      var action = button.getAttribute('data-action') || 'complete';
+      var mutationKey = window.VayumaQueue && window.VayumaQueue.uuid ? window.VayumaQueue.uuid() : '';
+      var fields = { csrf_token: csrfToken, activity_id: activityId, action: action };
+      var body = new URLSearchParams(fields);
+      if (mutationKey) body.append('idempotency_key', mutationKey);
 
       fetch('api/calendar_task.php', {
         method: 'POST',
@@ -27,26 +84,23 @@
         headers: { 'Accept': 'application/json' },
         body: body
       }).then(function (response) {
-        return response.json().then(function (payload) {
-          if (!response.ok || !payload || payload.ok !== true) {
-            throw new Error(payload && payload.error ? payload.error : button.getAttribute('data-error-message'));
-          }
-          return payload;
+        return response.json().catch(function () { return {}; }).then(function (payload) {
+          return { response: response, payload: payload };
         });
-      }).then(function (payload) {
-        var done = payload.done === true;
-        button.setAttribute('data-action', done ? 'reopen' : 'complete');
-        button.setAttribute('aria-pressed', done ? 'true' : 'false');
-        button.textContent = payload.label || button.getAttribute('data-error-message');
-        button.disabled = false;
-        if (status) {
-          status.textContent = done
-            ? button.getAttribute('data-done-message')
-            : button.getAttribute('data-reopen-message');
+      }).then(function (result) {
+        if (result.response.ok && result.payload && result.payload.ok === true) {
+          applyConfirmed(result.payload);
+          return;
         }
-      }).catch(function (error) {
+        if (result.response.status >= 500 && mutationKey) {
+          return queuePending(fields, mutationKey);
+        }
         button.disabled = false;
-        if (status) status.textContent = error.message || button.getAttribute('data-error-message');
+        queueStatus(friendlyFailure(result.payload && result.payload.code, result.response.status), 'error');
+      }).catch(function () {
+        if (mutationKey) return queuePending(fields, mutationKey);
+        button.disabled = false;
+        queueStatus(friendlyFailure('offline', 0), 'error');
       });
     });
   });

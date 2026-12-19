@@ -42,7 +42,7 @@ try {
 $receipts = []; $receiptsUnavailable = false;
 try {
     // Read only this member's confirmed payment history; receipt endpoint rechecks ownership.
-    $history = $conn->prepare("SELECT id, amount, paid_at, payment_method, mpesa_receipt_number, transaction_reference FROM subscription_payments WHERE user_id=? AND status='paid' ORDER BY paid_at DESC, id DESC LIMIT 10");
+    $history = $conn->prepare("SELECT id, amount, currency, paid_at, payment_method, mpesa_receipt_number, transaction_reference FROM subscription_payments WHERE user_id=? AND status='paid' ORDER BY paid_at DESC, id DESC LIMIT 10");
     if (!$history) throw new RuntimeException('Receipt history unavailable');
     $historyUserId = (int)$_SESSION['user_id'];
     $history->bind_param('i', $historyUserId);
@@ -79,12 +79,31 @@ unset($_SESSION['onboarding_notice'], $_SESSION['onboarding_notice_key']);
 $onboardingNotice = $onboardingNoticeKey !== '' ? t($onboardingNoticeKey) : '';
 try { vayuma_trial_reminders_sync($conn, (int)$_SESSION['user_id']); } catch (Throwable $reminderSyncError) { /* reminders never block the page */ }
 $paid = $subscription && (float)($subscription['monthly_price'] ?? 0) > 0;
-$paymentProcessingEnabled = vayuma_payment_processing_enabled();
+$subscriptionCurrency = strtoupper(trim((string)($subscription['currency'] ?? 'KES')));
+$paymentProcessingEnabled = vayuma_payment_processing_enabled() && $subscriptionCurrency === 'KES';
 $paystackRenewalDue = $paid && in_array((string)($subscription['status'] ?? 'payment_due'), ['payment_due', 'expired'], true);
 $priceCandidate = $subscription['monthly_price'] ?? null;
 $priceConfigured = !$paid || (is_numeric($priceCandidate) && (float)$priceCandidate > 0);
 $monthlyPriceFormatted = $paid && $priceConfigured ? number_format((float)$priceCandidate, 2) : null;
 $status = $subscription['status'] ?? 'payment_due';
+$pendingPaystackPayment = null;
+try {
+    if ($paid && in_array((string)$status, ['payment_due', 'expired'], true)) {
+        $pendingStmt = $conn->prepare("SELECT id, amount, currency, billing_interval, paystack_reference, paystack_authorization_url, created_at
+            FROM subscription_payments WHERE user_id=? AND payment_method='paystack' AND status='pending'
+            ORDER BY id DESC LIMIT 1");
+        if ($pendingStmt) {
+            $pendingUserId = (int)$_SESSION['user_id'];
+            $pendingStmt->bind_param('i', $pendingUserId);
+            $pendingStmt->execute();
+            $pendingPaystackPayment = $pendingStmt->get_result()->fetch_assoc() ?: null;
+            $pendingStmt->close();
+        }
+    }
+} catch (Throwable $pendingPaymentError) {
+    // A missing optional migration must not break the subscription page.
+    error_log('VAYUMA pending subscription payment lookup unavailable.');
+}
 $billingInterval = $subscription['plan_billing_interval'] ?? $subscription['billing_interval'] ?? 'monthly';
 $role = (string)($_SESSION['role'] ?? '');
 $profileRoute = vayuma_role_route($role, 'profile');
@@ -150,6 +169,21 @@ require_once __DIR__ . '/includes/ui_simple.php';
    server would refuse (e.g. a trial on an already-active plan). */
 $sw = vayuma_lang_is_sw();
 $L = static fn(string $en, string $swText): string => $sw ? $swText : $en;
+$paystackChannelLabels = [
+    'card' => $L('Cards', 'Kadi'), 'bank' => $L('Bank transfer', 'Uhamisho wa benki'),
+    'ussd' => 'USSD', 'mobile_money' => $L('Mobile money', 'Pesa kwa simu'),
+    'qr' => 'QR', 'bank_account' => $L('Bank account', 'Akaunti ya benki'),
+    'paylater' => $L('Pay later', 'Lipa baadaye'),
+];
+$enabledPaymentMethods = [];
+if ($paymentProcessingEnabled) {
+    try {
+        foreach ((array)paystack_client_config()['checkout_channels'] as $channel) {
+            if (isset($paystackChannelLabels[$channel])) $enabledPaymentMethods[] = $paystackChannelLabels[$channel];
+        }
+    } catch (Throwable $ignored) {}
+}
+$enabledPaymentMethodsText = implode(', ', array_unique($enabledPaymentMethods));
 $categoryDescriptions = [
     'farmer' => ['en' => 'Manage farms, crops and seasonal records in one workspace.', 'sw' => 'Simamia mashamba, mazao na rekodi za msimu katika sehemu moja.'],
     'consumer' => ['en' => 'Browse agricultural products and connect with sellers.', 'sw' => 'Vinjari bidhaa za kilimo na uwasiliane na wauzaji.'],
@@ -245,9 +279,9 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
   <section class="vy-trial-card"><h3>Your category plan</h3>
     <p><?= h($categoryDescription) ?></p>
     <?php if ($subscription && $paid): ?>
-      <?php if ($monthlyPriceFormatted !== null): ?><p><strong>KSh <?= h($monthlyPriceFormatted) ?></strong> / <?= h(str_replace('_', ' ', $billingInterval)) ?></p><?php else: ?><p><strong>Price unavailable</strong></p><?php endif; ?>
+      <?php if ($monthlyPriceFormatted !== null): ?><p><strong><?= h($subscriptionCurrency) ?> <?= h($monthlyPriceFormatted) ?></strong> / <?= h(str_replace('_', ' ', $billingInterval)) ?></p><?php else: ?><p><strong>Price unavailable</strong></p><?php endif; ?>
       <p>One 61-day free plan per account, when eligible. Payment after the free plan is not automatic.</p>
-    <?php elseif ($subscription && $subscription['plan_type'] === 'free'): ?><p><strong>Free plan · KSh 0</strong></p><p>No subscription payment required for this category.</p>
+    <?php elseif ($subscription && $subscription['plan_type'] === 'free'): ?><p><strong>Free plan · <?= h($subscriptionCurrency) ?> 0</strong></p><p>No subscription payment required for this category.</p>
     <?php elseif ($subscription): ?><p><strong>Negotiated plan · custom price</strong></p><p>Access and any fees follow approved terms.</p>
     <?php else: ?><p>Plan details are unavailable.</p><?php endif; ?>
   </section>
@@ -300,12 +334,12 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
   <?php elseif ($paid && $status === 'trialing' && $dashboardAccessible): ?>
     <h2>61-day free plan active</h2>
     <p><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?> remaining. Your trial ends <?= h(date('d M Y', strtotime((string)$subscription['trial_ends_at']))) ?>.</p>
-    <?php if ($monthlyPriceFormatted !== null): ?><p>Your category price is KSh <?= h($monthlyPriceFormatted) ?> / <?= h(str_replace('_', ' ', $billingInterval)) ?> after the trial. Nothing is charged automatically; payment must be started and confirmed.</p><?php endif; ?>
+    <?php if ($monthlyPriceFormatted !== null): ?><p>Your category price is <?= h($subscriptionCurrency) ?> <?= h($monthlyPriceFormatted) ?> / <?= h(str_replace('_', ' ', $billingInterval)) ?> after the trial. Nothing is charged automatically; payment must be started and confirmed.</p><?php endif; ?>
     <?php if ($dashboardUrl !== null): ?><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary">Continue to dashboard</a><?php endif; ?>
   <?php elseif ($paid && $status === 'active' && $dashboardAccessible && $dashboardUrl !== null): ?>
     <div class="va-text-center va-py-8">
       <div class="va-text-2xl va-font-bold va-text-success">Subscription active</div>
-      <?php if ($monthlyPriceFormatted !== null): ?><p class="va-text-muted va-text-sm va-mt-2">KSh <?= h($monthlyPriceFormatted) ?> / <?= h(str_replace('_', ' ', $billingInterval)) ?> for your <?= h($subscription['stakeholder_name'] ?? 'VAYUMA') ?> plan.</p><?php endif; ?>
+      <?php if ($monthlyPriceFormatted !== null): ?><p class="va-text-muted va-text-sm va-mt-2"><?= h($subscriptionCurrency) ?> <?= h($monthlyPriceFormatted) ?> / <?= h(str_replace('_', ' ', $billingInterval)) ?> for your <?= h($subscription['stakeholder_name'] ?? 'VAYUMA') ?> plan.</p><?php endif; ?>
       <?php if (!empty($subscription['expires_at'])): ?><p class="va-text-muted va-text-sm"><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?> remaining · Access ends <?= h(date('d M Y', strtotime($subscription['expires_at']))) ?></p><?php endif; ?>
       <p class="va-text-muted va-text-sm">Your category records remain saved if access expires.</p>
       <a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary va-btn--sm va-mt-4">Continue to Dashboard</a>
@@ -313,7 +347,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
   <?php elseif ($paid): ?>
     <div class="va-d-flex va-justify-between va-items-center va-mb-4">
       <div>
-        <?php if ($monthlyPriceFormatted !== null): ?><div class="va-text-2xl va-font-bold va-text-primary">KSh <?= h($monthlyPriceFormatted) ?></div><?php else: ?><div class="va-text-2xl va-font-bold va-text-warning">Price unavailable</div><?php endif; ?>
+        <?php if ($monthlyPriceFormatted !== null): ?><div class="va-text-2xl va-font-bold va-text-primary"><?= h($subscriptionCurrency) ?> <?= h($monthlyPriceFormatted) ?></div><?php else: ?><div class="va-text-2xl va-font-bold va-text-warning">Price unavailable</div><?php endif; ?>
         <div class="va-text-muted va-text-sm">/ <?= h(str_replace('_', ' ', $billingInterval)) ?></div>
       </div>
       <div class="va-text-right">
@@ -341,25 +375,42 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <section class="vy-payment-options" aria-labelledby="vy-payment-options-title" role="status">
       <h3 id="vy-payment-options-title"><?= h($L('Payment options', 'Chaguo za malipo')) ?></h3>
       <div class="vy-payment-options__row">
-        <span class="vy-payment-options__label">Paystack mobile money · M-Pesa where enabled</span>
-        <span class="vy-payment-options__state"><?= h($paymentProcessingEnabled ? 'Available' : 'Temporarily unavailable') ?></span>
+        <span class="vy-payment-options__label"><?= h($paymentProcessingEnabled && $enabledPaymentMethodsText !== ''
+            ? $L('Paystack checkout · ', 'Malipo ya Paystack · ') . $enabledPaymentMethodsText
+            : $L('Paystack checkout', 'Malipo ya Paystack')) ?></span>
+        <span class="vy-payment-options__state"><?= h($paymentProcessingEnabled && $enabledPaymentMethodsText !== ''
+            ? $L('Available', 'Inapatikana') : $L('Temporarily unavailable', 'Hayapatikani kwa sasa')) ?></span>
       </div>
-      <?php if ($paystackRenewalDue && $priceConfigured && $paymentProcessingEnabled): ?>
+      <?php if ($pendingPaystackPayment): ?>
+        <div class="va-alert va-alert--warning" role="status" style="margin-top:12px;">
+          <strong><?= h($L('Payment pending verification', 'Malipo yanasubiri uthibitisho')) ?></strong>
+          <p><?= h($L('Do not start another payment. Your existing checkout is still linked to this plan.', 'Usianzishe malipo mengine. Malipo yako ya sasa bado yameunganishwa na mpango huu.')) ?></p>
+          <p><?= h(strtoupper((string)($pendingPaystackPayment['currency'] ?? $subscriptionCurrency))) ?> <?= h(number_format((float)($pendingPaystackPayment['amount'] ?? 0), 2)) ?> · <?= h(ucfirst(str_replace('_', ' ', (string)($pendingPaystackPayment['billing_interval'] ?? $billingInterval)))) ?></p>
+          <?php if (vayuma_payment_configuration_ready() && trim((string)($pendingPaystackPayment['paystack_reference'] ?? '')) !== ''): ?>
+            <form method="post" action="paystack_subscription_resume.php" style="display:grid;gap:10px;margin-top:12px;">
+              <?= vayuma_csrf_field() ?>
+              <input type="hidden" name="payment_id" value="<?= (int)$pendingPaystackPayment['id'] ?>">
+              <button type="submit" class="va-btn va-btn--primary"><?= h($L('Resume existing Paystack checkout', 'Endelea na malipo yaliyopo ya Paystack')) ?></button>
+            </form>
+          <?php else: ?>
+            <p><?= h($L('The checkout link is not available yet. Do not create another payment; check this page again shortly.', 'Kiungo cha malipo bado hakipatikani. Usianzishe malipo mengine; kagua ukurasa huu tena hivi karibuni.')) ?></p>
+          <?php endif; ?>
+        </div>
+      <?php elseif ($paystackRenewalDue && $priceConfigured && $paymentProcessingEnabled && $enabledPaymentMethodsText !== ''): ?>
         <form method="post" action="paystack_subscribe.php" style="display:grid;gap:10px;margin-top:12px;">
           <?= vayuma_csrf_field() ?>
+          <input type="hidden" name="expected_amount" value="<?= h($monthlyPriceFormatted ?? '') ?>">
+          <input type="hidden" name="expected_currency" value="<?= h($subscriptionCurrency) ?>">
+          <input type="hidden" name="expected_interval" value="<?= h($billingInterval) ?>">
           <label for="paystackReceiptEmail">Email for your Paystack receipt</label>
           <input id="paystackReceiptEmail" name="email" type="email" maxlength="254" required autocomplete="email" value="<?= h($_SESSION['email'] ?? '') ?>">
-          <button type="submit" class="va-btn va-btn--primary">Pay KSh <?= h($monthlyPriceFormatted ?? '0.00') ?> for <?= h(str_replace('_', ' ', $billingInterval)) ?></button>
-          <small class="va-text-muted">Manual renewal only. This payment does not authorize automatic future charges.</small>
+          <button type="submit" class="va-btn va-btn--primary">Pay <?= h($subscriptionCurrency) ?> <?= h($monthlyPriceFormatted ?? '0.00') ?> for <?= h(str_replace('_', ' ', $billingInterval)) ?></button>
+          <small class="va-text-muted"><?= h($L('One-time payment only. No automatic future charges.', 'Malipo ya mara moja pekee. Hakuna makato ya kiotomatiki baadaye.')) ?></small>
         </form>
       <?php else: ?>
-        <p><?= h($L('Paystack mobile-money term payments (including M-Pesa where enabled for VAYUMA) are currently unavailable because payment processing is not fully configured for this deployment. Renewals are one-time and manual; your subscription becomes active only after Paystack confirms payment.', 'Malipo ya muda kupitia pesa kwa simu ya Paystack (ikiwemo M-Pesa ikiwa imewezeshwa kwa VAYUMA) hayapatikani kwa sasa kwa sababu usanidi wa malipo haujakamilika. Malipo ya upya ni ya mara moja na hufanywa kwa hiari; usajili huwashwa baada ya Paystack kuthibitisha malipo.')) ?></p>
+        <p><?= h($L('Secure Paystack checkout is temporarily unavailable because this merchant account has no confirmed payment methods. Renewals remain one-time and manual; access activates only after server verification.', 'Malipo salama ya Paystack hayapatikani kwa sasa kwa sababu hakuna njia za malipo zilizothibitishwa kwa akaunti hii. Malipo ya upya ni ya mara moja na hufanywa kwa hiari; ufikiaji huwashwa baada ya uthibitisho wa seva.')) ?></p>
       <?php endif; ?>
-      <div class="vy-payment-options__row">
-        <span class="vy-payment-options__label">Other payment methods and institutional invoices</span>
-        <span class="vy-payment-options__state"><?= h($L('Unavailable / planned', 'Haipatikani / inapangwa')) ?></span>
-      </div>
-      <p><?= h($L('Other payment methods and institutional invoices may be added later. Strategic and institutional accounts can use the existing negotiated-plan approval process.', 'Njia nyingine za malipo na ankara za taasisi zinaweza kuongezwa baadaye. Akaunti za kimkakati na taasisi zinaweza kutumia utaratibu uliopo wa mpango maalum.')) ?></p>
+      <p><?= h($L('This is a one-time term payment. Automatic renewals are not enabled.', 'Haya ni malipo ya mara moja kwa muda wa mpango. Malipo ya kiotomatiki hayajawezeshwa.')) ?></p>
     </section>
 
   <?php elseif ($subscription['plan_type'] === 'free'): ?>
@@ -396,7 +447,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
   <?php else: ?>
     <div class="va-admin-metrics" style="margin:10px 0 4px;">
       <div class="va-admin-metric">
-        <strong><?= ($subscription['plan_type'] ?? '') === 'free' ? 'Free · KSh 0' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Negotiated' : ($monthlyPriceFormatted !== null ? 'KSh ' . h($monthlyPriceFormatted) : 'Price unavailable')) ?></strong>
+        <strong><?= ($subscription['plan_type'] ?? '') === 'free' ? 'Free · ' . h($subscriptionCurrency) . ' 0' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Negotiated' : ($monthlyPriceFormatted !== null ? h($subscriptionCurrency) . ' ' . h($monthlyPriceFormatted) : 'Price unavailable')) ?></strong>
         <span><?= ($subscription['plan_type'] ?? '') === 'free' ? 'No payment required for your category' : (($subscription['plan_type'] ?? '') === 'negotiated' ? 'Custom terms agreed with VAYUMA' : ($monthlyPriceFormatted !== null ? 'Per ' . h(str_replace('_', ' ', (string)$billingInterval)) . ' — your category plan price' : 'Contact VAYUMA support to confirm the price')) ?></span>
       </div>
       <div class="va-admin-metric">
@@ -421,10 +472,10 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
       </div>
       <div class="va-admin-metric">
         <strong><?= $accessEndsTs !== false ? h(date('d M Y', $accessEndsTs)) : '—' ?></strong>
-        <span><?= ($status ?? '') === 'trialing' ? 'Trial ends' : 'Access ends' ?></span>
+        <span><?= ($status ?? '') === 'trialing' ? 'Trial ends' : ((($status ?? '') === 'active' && ($subscription['plan_type'] ?? '') !== 'free') ? 'Paid access until' : 'Access ends') ?></span>
       </div>
     </div>
-    <p class="va-text-xs va-text-muted" style="margin:4px 0 0;">A trial or paid period ends on the date shown. VAYUMA does not charge automatically; renewals require a confirmed payment.</p>
+    <p class="va-text-xs va-text-muted" style="margin:4px 0 0;">A trial or paid period ends on the date shown. a dash means that state does not apply to you. VAYUMA does not charge automatically; renewals require a confirmed payment.</p>
   <?php endif; ?>
 </section>
 
@@ -442,7 +493,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
         <?php foreach ($receipts as $receipt): ?>
           <tr>
             <td><?= !empty($receipt['paid_at']) ? h(substr((string)$receipt['paid_at'], 0, 10)) : '—' ?></td>
-            <td><strong>KSh <?= number_format((float)$receipt['amount'], 2) ?></strong></td>
+            <td><strong><?= h(strtoupper((string)($receipt['currency'] ?? 'KES'))) ?> <?= number_format((float)$receipt['amount'], 2) ?></strong></td>
             <td><?= h(ucfirst((string)($receipt['payment_method'] ?? 'mpesa'))) ?></td>
             <td><?= !empty($receipt['mpesa_receipt_number']) ? h((string)$receipt['mpesa_receipt_number']) : (!empty($receipt['transaction_reference']) ? h((string)$receipt['transaction_reference']) : '—') ?></td>
             <td><a class="va-btn va-btn--outline va-btn--sm" href="subscription_receipt.php?payment_id=<?= (int)$receipt['id'] ?>">View receipt</a></td>

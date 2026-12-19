@@ -356,13 +356,13 @@ html body .m-more-list a .va-icon { width: 22px; height: 22px; color: #6EE7B7; }
 /* AI launcher floats above the dock */
 html body .vayuma-ai-fab { background: var(--bg-surface-elevated); border: 1px solid var(--edge-strong); box-shadow: var(--shadow-float); }
 @media (max-width: 1024px) {
-  html body:has(.m-nav) .vayuma-ai-fab { bottom: 84px; right: 18px; width: 52px; height: 52px; }
+  html body:has(.m-nav) .vayuma-ai-fab { bottom: var(--dock-float-bottom); right: max(18px, env(safe-area-inset-right)); width: 52px; height: 52px; }
   /* Any <main> on a dock page clears the full dock footprint + breathing
      room, so final form actions (Save/Submit) scroll fully into view. */
-  html body:has(.m-nav) main { padding-bottom: calc(var(--dock-height) + var(--dock-gap) * 2 + 24px + var(--safe-bottom)); }
+  html body:has(.m-nav) main { padding-bottom: var(--dock-content-clearance); }
   html body:has(.m-nav) main:not(:has(.va-main--content)),
   html body:has(.m-nav) .va-main--content,
-  html body:has(.m-nav) .ch-page { padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important; scroll-padding-bottom: calc(var(--dock-height, 66px) + var(--dock-gap, 14px) * 2 + 80px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+  html body:has(.m-nav) .ch-page { padding-bottom: calc(var(--dock-content-clearance) + 56px) !important; scroll-padding-bottom: calc(var(--dock-content-clearance) + 56px); }
   html body:has(.m-nav) .vayuma-ai-fab img { width: 36px; height: 36px; }
 }
 
@@ -438,6 +438,7 @@ html body .va-sub-banner .va-sub-banner--content { flex: 1 1 220px; min-width: 0
 html body .va-sub-banner .va-sub-banner--title { font-size: 0.9rem; margin: 0; color: var(--text-primary); }
 html body .va-sub-banner .va-sub-banner--sub { font-size: 0.8rem; margin: 2px 0 0; color: var(--text-secondary); }
 html body .va-sub-banner .va-sub-banner--actions { width: auto; flex: 0 0 auto; gap: 8px; }
+html body .va-sub-banner [data-dismiss-free-banner] { min-height: 44px; gap: 6px; }
 html body .va-sub-banner--active { border-color: rgba(16, 185, 129, 0.25); }
 html body .va-sub-banner--payment-due { background: #1A1608; border-color: rgba(245, 158, 11, 0.35); }
 html body .va-sub-banner--expired { background: #1B0F0F; border-color: rgba(239, 68, 68, 0.35); }
@@ -655,10 +656,17 @@ html body .vy-staff-entry:hover, html body .vy-staff-entry:focus-visible { backg
    row with content), so the desktop-era right "rail" is released ≤1024px:
    content uses the full width with symmetric gutters. */
 @media (max-width: 1024px) {
-  /* Dock pages use normal document scrolling. Short viewport or keyboard
-     resizing must not turn the content wrapper into a clipped inner window. */
-  html:has(.m-nav),
-  html:has(.m-nav) body { min-height: 100%; height: auto !important; overflow-y: auto !important; }
+  /* Dock pages have exactly one vertical scroll owner: the document root.
+     Making body overflow:auto creates a nearer, non-scrolling scrollport for
+     sticky descendants while html actually scrolls (headers then disappear,
+     and on some touch browsers the page itself will not move). Keep body
+     transparent to scrolling; content wrappers remain visible below. */
+  html:has(.m-nav) { min-height: 100%; height: auto !important; overflow-y: auto !important; }
+  html:has(.m-nav) body { min-height: 100%; height: auto !important; overflow-y: visible !important; }
+  /* The document is the scroll owner, so transient navigation/drawer locks
+     must lock that same root rather than relying on body overflow alone. */
+  html:has(.m-nav):has(body.va-sidebar-open),
+  html:has(.m-nav):has(body.vy-drawer-open) { overflow-y: hidden !important; }
   /* 2026-12-12 T23: :not(.vy-chat-stream) — the chat stream is a <main> inside
    the shell; this wrapper rule outranked .vy-chat-shell .vy-chat-stream and
    forced overflow: visible !important on it, so the stream could NEVER

@@ -111,6 +111,13 @@
     });
   }
 
+  document.addEventListener('vayuma:queuesynced', function (event) {
+    if (!event.detail || event.detail.url !== 'api/ledger/entry.php') return;
+    pending = Math.max(0, pending - 1);
+    if (lastSum) renderLegends(lastSum);
+    else if (pending === 0) $all('[data-money-waiting]').forEach(function (el) { el.hidden = true; });
+  });
+
   function renderAll(sum) {
     lastSum = sum;
     if (sum && sum.etag) lastEtag = sum.etag;
@@ -119,14 +126,62 @@
     document.dispatchEvent(new CustomEvent('ledger:changed', { detail: sum }));
   }
 
-  /* ---------- summary refresh (ETag/304; triggers per §3.4.3) ---------- */
+  /* ---------- quiet summary refresh; retain visible figures on failure ----- */
+  var summaryRefreshBusy = false;
+  var pageLoadedAt = new Date();
+  function summaryStatus(message, failed) {
+    var nodes = $all('[data-ledger-refresh-status]');
+    nodes.forEach(function (node) {
+      node.textContent = '';
+      node.hidden = !message;
+      if (!message) return;
+      var text = document.createElement('span');
+      text.textContent = message;
+      node.appendChild(text);
+      if (failed) {
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Jaribu tena' : 'Try again';
+        retry.addEventListener('click', refreshSummary);
+        node.appendChild(retry);
+      }
+      node.setAttribute('role', failed ? 'status' : 'status');
+      node.setAttribute('aria-live', 'polite');
+    });
+  }
+  function hasSavedFigures() {
+    var value = document.querySelector('[data-money-balance]');
+    return !!(value && value.textContent.trim() && value.textContent.trim() !== '—');
+  }
+  function summaryFailure(code, status) {
+    var base = window.VayumaFeedback
+      ? window.VayumaFeedback.failureText(code, status)
+      : 'We couldn’t refresh your figures just now.';
+    var locale = document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'sw-KE' : 'en-KE';
+    var loaded = pageLoadedAt.toLocaleString(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    return (document.documentElement.lang.toLowerCase().indexOf('sw') === 0
+      ? base + ' Tunaonyesha takwimu zilizothibitishwa mwisho ' + loaded + '.'
+      : base + ' Showing figures last confirmed at ' + loaded + '.');
+  }
   function refreshSummary() {
-    if (!window.fetch) return;
+    if (!window.fetch || summaryRefreshBusy) return Promise.resolve();
+    summaryRefreshBusy = true;
     var url = 'api/ledger/summary.php?period=all' + (window.VAYUMA_FARM_ID ? '&farm_id=' + window.VAYUMA_FARM_ID : '');
-    fetch(url, { headers: lastEtag ? { 'If-None-Match': lastEtag } : {}, credentials: 'same-origin' })
-      .then(function (r) { if (r.status === 304 || !r.ok) return null; return r.json(); })
-      .then(function (j) { if (j && j.ok) renderAll(j); })
-      .catch(function () {});
+    return fetch(url, { headers: lastEtag ? { 'If-None-Match': lastEtag } : {}, credentials: 'same-origin' })
+      .then(function (r) {
+        if (r.status === 304) { pageLoadedAt = new Date(); summaryStatus('', false); return { unchanged: true }; }
+        return r.json().catch(function () { return {}; }).then(function (j) { return { response: r, json: j }; });
+      })
+      .then(function (result) {
+        if (result && result.unchanged) return;
+        var j = result && result.json;
+        if (result && result.response.ok && j && j.ok) { pageLoadedAt = new Date(); renderAll(j); summaryStatus('', false); return; }
+        if (hasSavedFigures()) summaryStatus(summaryFailure(j && j.code, result && result.response.status), true);
+      })
+      .catch(function () {
+        if (hasSavedFigures()) summaryStatus(summaryFailure('offline', 0), true);
+      })
+      .then(function () { summaryRefreshBusy = false; }, function () { summaryRefreshBusy = false; });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshSummary(); });
   window.addEventListener('online', function () { refreshSummary(); });
@@ -274,51 +329,91 @@
         id: parseInt(fd.get('entry_id') || '0', 10) || undefined,
         csrf_token: form.getAttribute('data-csrf') || ''
       };
-      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = saveBtn.getAttribute('data-saving') || 'Saving…'; }
-      var optimistic = { sales: { cents: lastSum ? lastSum.sales.cents : 0 }, expenses: { cents: lastSum ? lastSum.expenses.cents : 0 } };
-      var cents = Math.round(parseFloat(amount) * 100);
-      if (payload.type === 'sale') optimistic.sales.cents += cents; else optimistic.expenses.cents += cents;
-      optimistic.net_cents = optimistic.sales.cents - optimistic.expenses.cents;
-      optimistic.recovery_pct = optimistic.expenses.cents <= 0 ? 100 : (optimistic.sales.cents >= optimistic.expenses.cents ? 100 : Math.round(optimistic.sales.cents / optimistic.expenses.cents * 100));
-
-      var done = function (summary, queued) {
+      var originalSaveLabel = saveBtn ? saveBtn.textContent : '';
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.setAttribute('aria-busy', 'true'); saveBtn.textContent = saveBtn.getAttribute('data-saving') || 'Saving…'; }
+      var announce = function (text, isError) {
+        var status = $('[data-ledger-save-status]', form);
+        if (!status) {
+          status = document.createElement('p');
+          status.setAttribute('data-ledger-save-status', '');
+          status.setAttribute('aria-live', 'polite');
+          form.appendChild(status);
+        }
+        if (window.VayumaFeedback) window.VayumaFeedback.setStatus(status, text, isError ? 'error' : 'saved');
+        else status.textContent = text;
+      };
+      var userFailure = function (code, status) {
+        return window.VayumaFeedback
+          ? window.VayumaFeedback.failureText(code, status)
+          : 'We couldn’t save this entry. Your details are still here; please try again.';
+      };
+      var finishConfirmed = function (summary) {
         presetType(payload.type);
         if (amountInput) amountInput.value = '';
+        var uuidInput = $('[name="client_uuid"]', form);
+        if (uuidInput) uuidInput.value = uuid();
         closeSheet($('#ledger-entry'));
-        if (summary && summary.ok !== false) renderAll(summary);
-        else renderAll(optimistic);
+        if (summary && summary.ok !== false && summary.sales && summary.expenses) renderAll(summary);
+        else refreshSummary();
         var label = payload.type === 'sale'
           ? (form.getAttribute('data-msg-added-sale') || 'Sale added')
           : (form.getAttribute('data-msg-added-expense') || 'Expense added');
-        snack(queued ? (form.getAttribute('data-msg-queued') || 'Waiting to sync') : label,
-          queued ? null : (form.getAttribute('data-msg-undo') || 'Undo'),
-          queued ? null : function () {
-            fetch('api/ledger/entry.php', {
-              method: 'DELETE', credentials: 'same-origin',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ type: payload.type, id: summary && summary.entry ? summary.entry.id : 0, farm_id: payload.farm_id, csrf_token: payload.csrf_token })
-            }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) renderAll(j.summary); }).catch(function () {});
-          });
-        if (saveBtn) {
-          saveBtn.disabled = false;
-          presetType(payload.type);
-        }
+        snack(label, form.getAttribute('data-msg-undo') || 'Undo', function () {
+          fetch('api/ledger/entry.php', {
+            method: 'DELETE', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: payload.type, id: summary && summary.entry ? summary.entry.id : 0, farm_id: payload.farm_id, csrf_token: payload.csrf_token })
+          }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.ok && j.summary) renderAll(j.summary); else refreshSummary(); }).catch(function () { refreshSummary(); });
+        });
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.removeAttribute('aria-busy'); saveBtn.textContent = originalSaveLabel; presetType(payload.type); }
+      };
+      var finishQueued = function () {
+        pending += 1;
+        if (lastSum) renderLegends(lastSum);
+        else $all('[data-money-waiting]').forEach(function (el) {
+          el.hidden = false;
+          var count = $('[data-money-waiting-count]', el);
+          if (count) count.textContent = String(pending);
+        });
+        presetType(payload.type);
+        if (amountInput) amountInput.value = '';
+        var uuidInput = $('[name="client_uuid"]', form);
+        if (uuidInput) uuidInput.value = uuid();
+        closeSheet($('#ledger-entry'));
+        announce(form.getAttribute('data-msg-queued') || 'Saved on this device. It will sync when you’re back online.', false);
+        snack(form.getAttribute('data-msg-queued') || 'Saved on this device. It will sync when you’re back online.');
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.removeAttribute('aria-busy'); saveBtn.textContent = originalSaveLabel; presetType(payload.type); }
+      };
+      var finishFailed = function (code, status) {
+        announce(userFailure(code, status), true);
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.removeAttribute('aria-busy'); saveBtn.textContent = originalSaveLabel; }
       };
 
       fetch('api/ledger/entry.php', {
         method: payload.id ? 'PATCH' : 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': payload.client_uuid },
         body: JSON.stringify(payload)
-      }).then(function (r) { return r.json(); }).then(function (j) {
-        if (j && j.ok) done(j.summary, false);
-        else throw new Error(j && j.message || 'save failed');
-      }).catch(function () {
-        // offline / failure: queue with the same Idempotency-Key = client_uuid
-        pending += 1;
-        if (window.VayumaQueue && VayumaQueue.enqueue) {
-          VayumaQueue.enqueue('api/ledger/entry.php', payload);
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { response: r, json: j }; });
+      }).then(function (result) {
+        var j = result.json;
+        if (result.response.ok && j && j.ok) { finishConfirmed(j.summary); return; }
+        var status = result.response.status;
+        var code = j && j.error && j.error.code;
+        // Idempotent entries may be queued for transient failures only. Auth
+        // and validation failures stay in the open form for correction/retry.
+        if ((status === 0 || status >= 500) && window.VayumaQueue && VayumaQueue.enqueue) {
+          return VayumaQueue.enqueue('api/ledger/entry.php', payload).then(function (key) {
+            if (key) finishQueued(); else finishFailed(code || 'server', status);
+          });
         }
-        done(null, true);
+        finishFailed(code || 'server', status);
+      }).catch(function () {
+        if (window.VayumaQueue && VayumaQueue.enqueue) {
+          VayumaQueue.enqueue('api/ledger/entry.php', payload).then(function (key) {
+            if (key) finishQueued(); else finishFailed('offline', 0);
+          }).catch(function () { finishFailed('offline', 0); });
+        } else finishFailed('offline', 0);
       });
     });
   }

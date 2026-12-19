@@ -355,6 +355,7 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
             ]);
             $body = curl_exec($ch);
             $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErrorNumber = curl_errno($ch);
             $httpStatus = $status;
             curl_close($ch);
             if (is_string($body) && $status === 200 && strlen($body) <= 1000000) {
@@ -371,7 +372,7 @@ function vayuma_weather_forecast($conn, float $lat, float $lon, ?string $label =
                     }
                     error_log('VAYUMA weather: rate limited (HTTP 429) for grid ' . $key);
                 }
-                error_log('VAYUMA weather: upstream request failed for grid ' . $key . ' (HTTP ' . $status . ', errno ' . curl_errno($ch) . ')');
+                error_log('VAYUMA weather: upstream request failed for grid ' . $key . ' (HTTP ' . $status . ', errno ' . $curlErrorNumber . ')');
             }
         }
     }

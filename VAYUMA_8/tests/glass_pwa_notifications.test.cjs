@@ -147,9 +147,9 @@ test('asset versions bumped; service worker cache rotates', () => {
   const dash = read('farmer_dashboard.php');
   assert.ok(dash.includes('assets/css/farmer-dashboard.css?v=19'));
   assert.ok(dash.includes('assets/js/quick-drawers.js?v=3'));
-  assert.ok(read('includes/pwa.php').includes('frontend/css/pwa-install.css?v=install-7')); // 2026-12-12 T26: installed-state CTA style (relabel instead of hide)
+  assert.ok(read('includes/pwa.php').includes('frontend/css/pwa-install.css?v=install-8')); // 2026-12-12 T26: installed-state CTA style (relabel instead of hide)
   assert.ok(read('includes/pwa.php').includes('frontend/js/pwa.js?v=install-10')); // 2026-12-12 T26: install CTAs relabel instead of hiding (welcome buttons stay visible)
-  // 2026-12-13 PWA finish (pin override): cache bumped to v53 with the new
+  // 2026-12-13 PWA finish (pin override): cache bumped to v54 with the new
 // marketplace precache set — version pins track the current CACHE name.
-assert.match(read('sw.js'), /const CACHE = 'vayuma-public-v53'/);
+assert.match(read('sw.js'), /const CACHE = 'vayuma-public-v54'/);
 });

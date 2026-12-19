@@ -109,7 +109,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (in
     </details>
   </div>
 </main>
-<script src="assets/js/vayuma-offline-queue.js?v=1" defer></script>
+<script src="assets/js/vayuma-offline-queue.js?v=2" defer></script>
 <script src="assets/js/field-actions.js?v=2" defer></script>
 </body>
 </html>
@@ -209,6 +209,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $syncResult = syncFarmerDashboardState($conn, $id, $bFarmId, true);
             if (($syncResult['status'] ?? '') !== 'synced') throw new RuntimeException('Dashboard sync failed');
             if (!$conn->commit()) throw new RuntimeException('Save failed');
+            $_SESSION['active_farm_id'] = $bFarmId;
             $_SESSION['fw_farm_id'] = $bFarmId;
             $_SESSION['profile_hub_notice'] = t('su_saved');
             header('Location: profile.php?return_to=' . rawurlencode($returnTo) . '#su-farm'); exit;
@@ -404,9 +405,10 @@ if ($syncReady) {
     } catch (Throwable $e) { $suProfile = null; $suFarms = []; }
     $suOwnedIds = array_map(static fn($f) => (int)$f['id'], $suFarms);
     $suFarmId = (int)(($_GET['farm_id'] ?? $suOld['farm_enterprise']['farm_id'] ?? 0));
+    if (!in_array($suFarmId, $suOwnedIds, true)) $suFarmId = (int)($_SESSION['active_farm_id'] ?? $_SESSION['fw_farm_id'] ?? 0);
     if (!in_array($suFarmId, $suOwnedIds, true)) $suFarmId = (int)($suProfile['primary_farm_id'] ?? 0);
-    if (!in_array($suFarmId, $suOwnedIds, true)) $suFarmId = (int)(($_SESSION['fw_farm_id'] ?? 0));
     if (!in_array($suFarmId, $suOwnedIds, true)) $suFarmId = $suOwnedIds[0] ?? 0;
+    if ($suFarmId > 0) { $_SESSION['active_farm_id'] = $suFarmId; $_SESSION['fw_farm_id'] = $suFarmId; }
     foreach ($suFarms as $f) if ((int)$f['id'] === $suFarmId) $suFarm = $f;
     if ($suFarmId > 0) {
         try {
@@ -473,7 +475,7 @@ if ($suLocation && trim((string)($suLocation['county_name'] ?? '')) !== '') {
 $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family land' => 'Family / Communal', 'Communal land' => 'Communal land', 'Other' => 'Other'];
 ?>
 <!doctype html><html lang="<?= $h(vayuma_html_lang()) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><link rel="stylesheet" href="assets/css/community-media.css?v=3"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=4"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=5"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><link rel="stylesheet" href="assets/css/community-media.css?v=3"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=5"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
 <header class="vy-profile__header"><a href="<?= $h($returnTo) ?>"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><?= $returnTo === 'role.php' ? 'Back to category selection' : ($returnTo === 'subscription.php' ? 'Back to subscription' : 'Back to dashboard') ?></a><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
 <main class="vy-profile">
 <h1><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?></h1>

@@ -71,6 +71,15 @@ SET @sql = IF(
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- subscription_payments: allow paystack method + paystack fields
+-- Currency is snapshotted per checkout so a later plan edit cannot change how
+-- an already-started transaction is verified or how its receipt is displayed.
+SET @sql = IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments' AND COLUMN_NAME='currency')=0,
+  'ALTER TABLE subscription_payments ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT \'KES\' AFTER amount',
+  'SELECT 1'
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 SET @sql = IF(
   (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='subscription_payments' AND COLUMN_NAME='payment_method')>0,
   'ALTER TABLE subscription_payments MODIFY COLUMN payment_method ENUM(\'mpesa\',\'paystack\') NOT NULL DEFAULT \'mpesa\'',

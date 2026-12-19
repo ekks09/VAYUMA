@@ -170,7 +170,7 @@ body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
 
 <header class="header">
 
-    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> VAYUMA TRIX</h1>
+    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> VAYUMA TRIX</h1>
 
     <p>Smart Farming Ecosystem</p>
 
@@ -181,7 +181,7 @@ body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
 
     <div class="page-title">
 
-        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-crops"/></svg> List Your Produce</h2>
+        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> List Your Produce</h2>
 
         <p>
             Hello

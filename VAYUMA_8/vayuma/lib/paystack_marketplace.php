@@ -43,7 +43,7 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
     if ($buyerId < 1 || $orderId < 1 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
         throw new InvalidArgumentException('Enter a valid receipt email and order.');
     }
-    $config = paystack_config();
+    $config = paystack_client_config();
     $callback = (string)($config['marketplace_callback_url'] ?? '');
     if ($callback === '' || !preg_match('~^https://~i', $callback)) {
         throw new RuntimeException('Marketplace payment callback URL is not configured as HTTPS.');
@@ -56,7 +56,8 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
     $conn->begin_transaction();
     try {
         $stmt = $conn->prepare(
-            'SELECT o.id, o.order_code, o.buyer_id, o.seller_id, o.total_amount, o.status,
+            'SELECT o.id, o.order_code, o.listing_id, o.quantity, o.unit_price,
+                    o.buyer_id, o.seller_id, o.total_amount, o.status,
                     o.payment_status, sp.paystack_subaccount_code, sp.paystack_subaccount_status
              FROM mp_orders o
              INNER JOIN mp_seller_profiles sp ON sp.user_id=o.seller_id
@@ -69,6 +70,36 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
         $stmt->close();
         if (!$order) throw new DomainException('Order not found for this account.');
         if ((string)$order['status'] !== 'pending') throw new DomainException('Only a new order can be paid at placement.');
+        $listingId = (int)$order['listing_id'];
+        if ((string)$order['payment_status'] === 'pending') {
+            $pendingStmt = $conn->prepare("SELECT reference, authorization_url, status FROM mp_paystack_payments WHERE order_id=? ORDER BY id DESC LIMIT 1 FOR UPDATE");
+            if (!$pendingStmt) throw new RuntimeException('Payment status is unavailable.');
+            $pendingStmt->bind_param('i', $orderId);
+            $pendingStmt->execute();
+            $pending = $pendingStmt->get_result()->fetch_assoc();
+            $pendingStmt->close();
+            if ($pending && (string)$pending['status'] === 'pending'
+                && preg_match('~^https://checkout\.paystack\.com/~i', (string)($pending['authorization_url'] ?? ''))) {
+                $conn->commit();
+                return ['payment_id' => 0, 'order_id' => $orderId, 'reference' => (string)$pending['reference'], 'authorization_url' => (string)$pending['authorization_url']];
+            }
+            throw new DomainException('A payment is still being prepared. Check the order status before trying again.');
+        }
+        $listingStmt = $conn->prepare('SELECT id, status, quantity, price_per_unit FROM produce_listings WHERE id=? LIMIT 1 FOR UPDATE');
+        if (!$listingStmt) throw new RuntimeException('Current listing price is unavailable.');
+        $listingStmt->bind_param('i', $listingId);
+        $listingStmt->execute();
+        $currentListing = $listingStmt->get_result()->fetch_assoc();
+        $listingStmt->close();
+        if (!$currentListing || (string)$currentListing['status'] !== 'available') {
+            throw new DomainException('This listing is no longer available. Review your cart before paying.');
+        }
+        if ((float)$currentListing['quantity'] < (float)$order['quantity']) {
+            throw new DomainException('There is not enough stock for this quantity. Review your cart before paying.');
+        }
+        if (vayuma_paystack_minor_units($currentListing['price_per_unit']) !== vayuma_paystack_minor_units($order['unit_price'])) {
+            throw new DomainException('The seller changed this price. Review the updated price and place a new order before paying.');
+        }
         if (!in_array((string)$order['payment_status'], ['unpaid', 'payment_failed'], true)) {
             throw new DomainException('This order already has a payment in progress or a completed payment.');
         }
@@ -84,24 +115,37 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
             throw new RuntimeException('Marketplace fee configuration does not match the approved 2% setting.');
         }
         $split = vayuma_paystack_marketplace_split($grossMinor, $feeBps);
+        // Reserve inventory atomically before creating a provider checkout. The
+        // order row and listing row are locked in this transaction, so another
+        // checkout cannot consume the same units while the buyer is redirected.
+        $reservedQuantity = (string)$order['quantity'];
+        $reserveStmt = $conn->prepare("UPDATE produce_listings SET quantity=quantity-? WHERE id=? AND status='available' AND quantity>=?");
+        if (!$reserveStmt) throw new RuntimeException('Order stock could not be reserved.');
+        $reserveStmt->bind_param('sis', $reservedQuantity, $listingId, $reservedQuantity);
+        $reserveStmt->execute();
+        if ($reserveStmt->affected_rows !== 1) {
+            $reserveStmt->close();
+            throw new DomainException('Stock just changed. Review the available quantity before paying.');
+        }
+        $reserveStmt->close();
         $reference = 'VYMP-' . strtoupper(bin2hex(random_bytes(16)));
-        $gross = $grossMinor / 100;
-        $fee = $split['platform_fee_minor'] / 100;
-        $sellerAmount = $split['seller_minor'] / 100;
+        $gross = number_format($grossMinor / 100, 2, '.', '');
+        $fee = number_format($split['platform_fee_minor'] / 100, 2, '.', '');
+        $sellerAmount = number_format($split['seller_minor'] / 100, 2, '.', '');
         $currency = strtoupper((string)($config['currency'] ?? 'KES'));
         $status = 'pending';
         $stmt = $conn->prepare(
             'INSERT INTO mp_paystack_payments
-             (order_id, buyer_id, seller_id, reference, currency, gross_amount,
+             (order_id, buyer_id, seller_id, reference, currency, customer_email, gross_amount,
               platform_fee, seller_amount, subaccount_code, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         if (!$stmt) throw new RuntimeException('Payment record is unavailable.');
-        $stmt->bind_param('iiissdddss', $orderId, $buyerId, $order['seller_id'], $reference, $currency, $gross, $fee, $sellerAmount, $subaccount, $status);
+        $stmt->bind_param('iiisssdddss', $orderId, $buyerId, $order['seller_id'], $reference, $currency, $email, $gross, $fee, $sellerAmount, $subaccount, $status);
         $stmt->execute();
         $paymentId = (int)$stmt->insert_id;
         $stmt->close();
-        $stmt = $conn->prepare("UPDATE mp_orders SET payment_status='pending', payment_method='paystack' WHERE id=? AND buyer_id=? AND payment_status='unpaid'");
+        $stmt = $conn->prepare("UPDATE mp_orders SET payment_status='pending', payment_method='paystack', stock_reserved=1 WHERE id=? AND buyer_id=? AND payment_status='unpaid'");
         $stmt->bind_param('ii', $orderId, $buyerId);
         $stmt->execute();
         if ($stmt->affected_rows !== 1) throw new RuntimeException('Order status changed while payment was starting.');
@@ -121,7 +165,7 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
             'callback_url' => $callback,
             'subaccount' => $subaccount,
             'transaction_charge' => $split['platform_fee_minor'],
-            'channels' => $config['checkout_channels'], // Require Paystack mobile money; configured merchant-enabled methods can also appear.
+            'channels' => $config['checkout_channels'], // Only merchant-confirmed hosted-checkout methods are sent.
             'metadata' => [
                 'purpose' => 'vayuma_market_order',
                 'order_id' => $orderId,
@@ -145,21 +189,67 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
         // Initialization alone cannot charge a buyer (the hosted URL is never
         // returned), so mark this attempt failed and leave the order unpaid.
         try {
-            $conn->begin_transaction();
-            $fail = $conn->prepare("UPDATE mp_paystack_payments SET status='failed', failure_reason='Checkout initialization failed' WHERE id=? AND status='pending'");
-            $fail->bind_param('i', $paymentId);
-            $fail->execute();
-            $fail->close();
-            $reset = $conn->prepare("UPDATE mp_orders SET payment_status='unpaid', payment_method='paystack' WHERE id=? AND payment_status='pending' AND status='pending'");
-            $reset->bind_param('i', $orderId);
-            $reset->execute();
-            $reset->close();
-            $conn->commit();
+            vayuma_mp_paystack_fail($conn, $reference, 'Checkout initialization failed');
         } catch (Throwable $ignored) {
             try { $conn->rollback(); } catch (Throwable $ignoredRollback) {}
         }
         error_log('VAYUMA marketplace Paystack checkout initialization failed.');
         throw new RuntimeException('Payment could not be started. Check the order status before retrying.');
+    }
+}
+
+/** Mark a provider-confirmed terminal failure and release only this checkout's reservation. */
+function vayuma_mp_paystack_fail(mysqli $conn, string $reference, string $reason = 'Provider verified payment was not completed'): bool
+{
+    if ($reference === '' || strlen($reference) > 100) throw new InvalidArgumentException('Payment reference is invalid.');
+    $conn->begin_transaction();
+    try {
+        $stmt = $conn->prepare('SELECT id, order_id, status FROM mp_paystack_payments WHERE reference=? LIMIT 1 FOR UPDATE');
+        if (!$stmt) throw new RuntimeException('Payment status is unavailable.');
+        $stmt->bind_param('s', $reference);
+        $stmt->execute();
+        $payment = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$payment) throw new RuntimeException('No local marketplace payment matches this reference.');
+        if ((string)$payment['status'] !== 'pending') {
+            $conn->commit();
+            return false;
+        }
+        $orderId = (int)$payment['order_id'];
+        $stmt = $conn->prepare('SELECT listing_id, quantity, stock_reserved, payment_status FROM mp_orders WHERE id=? LIMIT 1 FOR UPDATE');
+        if (!$stmt) throw new RuntimeException('Order status is unavailable.');
+        $stmt->bind_param('i', $orderId);
+        $stmt->execute();
+        $order = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$order) throw new RuntimeException('Marketplace order is missing.');
+        $stmt = $conn->prepare("UPDATE mp_paystack_payments SET status='failed', failure_reason=? WHERE id=? AND status='pending'");
+        if (!$stmt) throw new RuntimeException('Payment status could not be updated.');
+        $safeReason = mb_substr(trim($reason), 0, 240);
+        $paymentId = (int)$payment['id'];
+        $stmt->bind_param('si', $safeReason, $paymentId);
+        $stmt->execute();
+        if ($stmt->affected_rows !== 1) throw new RuntimeException('Payment changed while recording failure.');
+        $stmt->close();
+        if ((int)($order['stock_reserved'] ?? 0) === 1) {
+            $quantity = (string)$order['quantity'];
+            $listingId = (int)$order['listing_id'];
+            $stock = $conn->prepare("UPDATE produce_listings SET quantity=quantity+?, status=IF(status='sold','available',status) WHERE id=?");
+            if (!$stock) throw new RuntimeException('Reserved stock could not be released.');
+            $stock->bind_param('si', $quantity, $listingId);
+            if (!$stock->execute() || $stock->affected_rows !== 1) throw new RuntimeException('Reserved stock could not be released.');
+            $stock->close();
+        }
+        $stmt = $conn->prepare("UPDATE mp_orders SET payment_status='unpaid', stock_reserved=0 WHERE id=? AND payment_status='pending'");
+        if (!$stmt) throw new RuntimeException('Order payment state could not be updated.');
+        $stmt->bind_param('i', $orderId);
+        if (!$stmt->execute()) throw new RuntimeException('Order payment state could not be updated.');
+        $stmt->close();
+        $conn->commit();
+        return true;
+    } catch (Throwable $e) {
+        $conn->rollback();
+        throw $e;
     }
 }
 
@@ -181,12 +271,36 @@ function vayuma_mp_paystack_settle(mysqli $conn, string $reference, array $verif
             throw new RuntimeException('Verified payment amount or currency does not match the stored order.');
         }
         $metadata = is_array($verified['metadata'] ?? null) ? $verified['metadata'] : [];
-        if (isset($metadata['order_id']) && (int)$metadata['order_id'] !== (int)$payment['order_id']) {
-            throw new RuntimeException('Verified payment metadata does not match the order.');
+        $expectedMetadata = [
+            'order_id' => (int)$payment['order_id'],
+            'payment_id' => (int)$payment['id'],
+            'buyer_id' => (int)$payment['buyer_id'],
+            'seller_id' => (int)$payment['seller_id'],
+            'domain' => 'marketplace',
+        ];
+        foreach ($expectedMetadata as $key => $expectedValue) {
+            if (!array_key_exists($key, $metadata) || (string)$metadata[$key] !== (string)$expectedValue) {
+                throw new RuntimeException('Verified payment metadata does not match the order.');
+            }
         }
-        if ((string)$payment['status'] === 'paid' || (string)$payment['status'] === 'refunded') {
+        $verifiedCustomer = is_array($verified['customer'] ?? null) ? $verified['customer'] : [];
+        $verifiedEmail = strtolower(trim((string)($verifiedCustomer['email'] ?? '')));
+        $expectedEmail = strtolower(trim((string)($payment['customer_email'] ?? '')));
+        if ($expectedEmail !== '' && ($verifiedEmail === '' || !hash_equals($expectedEmail, $verifiedEmail))) {
+            throw new RuntimeException('Verified payment customer does not match this checkout.');
+        }
+        if (in_array((string)$payment['status'], ['paid', 'refund_pending', 'refunded'], true)) {
+            $orderId = (int)$payment['order_id'];
+            $retryRefundClaim = (string)$payment['status'] === 'refund_pending'
+                && empty($payment['refund_requested_at']);
             $conn->commit();
-            return (int)$payment['order_id'];
+            // A verified charge may have committed just before the process
+            // stopped. An unclaimed refund-pending row can safely be claimed
+            // once; claimed requests are never retried automatically.
+            if ($retryRefundClaim) {
+                vayuma_mp_paystack_request_refund($conn, $orderId, 'The order could not be fulfilled after payment verification.');
+            }
+            return $orderId;
         }
         if ((string)$payment['status'] !== 'pending') throw new RuntimeException('This payment attempt is not pending.');
         $transactionId = (int)($verified['id'] ?? 0);
@@ -208,20 +322,56 @@ function vayuma_mp_paystack_settle(mysqli $conn, string $reference, array $verif
         if ($stmt->affected_rows !== 1) throw new RuntimeException('Payment changed during verification.');
         $stmt->close();
         $orderId = (int)$payment['order_id'];
-        $stmt = $conn->prepare('SELECT status FROM mp_orders WHERE id=? LIMIT 1 FOR UPDATE');
+        $stmt = $conn->prepare('SELECT status, listing_id, quantity, stock_reserved FROM mp_orders WHERE id=? LIMIT 1 FOR UPDATE');
         $stmt->bind_param('i', $orderId);
         $stmt->execute();
         $order = $stmt->get_result()->fetch_assoc();
         $stmt->close();
         if (!$order) throw new RuntimeException('Marketplace order disappeared during payment verification.');
-        $nextPaymentState = in_array((string)$order['status'], ['declined', 'cancelled'], true) ? 'refund_pending' : 'paid';
-        $stmt = $conn->prepare('UPDATE mp_orders SET payment_status=? WHERE id=? AND payment_method=\'paystack\'');
-        $stmt->bind_param('si', $nextPaymentState, $orderId);
-        $stmt->execute();
-        $stmt->close();
+        $nextPaymentState = 'refund_pending';
+        $reserveStock = false;
+        if ((string)$order['status'] === 'pending') {
+            $listingId = (int)$order['listing_id'];
+            $quantity = (string)$order['quantity'];
+            $reserveStock = (int)($order['stock_reserved'] ?? 0) === 1;
+            if (!$reserveStock) {
+                // Compatibility for pre-reservation pending checkouts. Current
+                // checkouts hold inventory before Paystack is contacted.
+                $stockStmt = $conn->prepare("UPDATE produce_listings SET quantity=quantity-? WHERE id=? AND status='available' AND quantity>=?");
+                if (!$stockStmt) throw new RuntimeException('Order stock could not be reserved.');
+                $stockStmt->bind_param('sis', $quantity, $listingId, $quantity);
+                $stockStmt->execute();
+                $reserveStock = $stockStmt->affected_rows === 1;
+                $stockStmt->close();
+            }
+            if ($reserveStock) {
+                $soldStmt = $conn->prepare("UPDATE produce_listings SET status='sold' WHERE id=? AND quantity<=0");
+                if ($soldStmt) { $soldStmt->bind_param('i', $listingId); $soldStmt->execute(); $soldStmt->close(); }
+                $nextPaymentState = 'paid';
+            } else {
+                // The charge is real but the last available stock was taken
+                // while the hosted payment was in progress. Do not fulfill it.
+                $cancelStmt = $conn->prepare("UPDATE mp_orders SET status='cancelled' WHERE id=? AND status='pending'");
+                $cancelStmt->bind_param('i', $orderId);
+                $cancelStmt->execute();
+                $cancelStmt->close();
+            }
+        }
+        if ($nextPaymentState === 'refund_pending') {
+            $refundStateStmt = $conn->prepare("UPDATE mp_paystack_payments SET status='refund_pending' WHERE id=? AND status='paid'");
+            if (!$refundStateStmt) throw new RuntimeException('Refund status could not be recorded.');
+            $refundStateStmt->bind_param('i', $paymentId);
+            if (!$refundStateStmt->execute()) throw new RuntimeException('Refund status could not be recorded.');
+            $refundStateStmt->close();
+        }
+        $orderStmt = $conn->prepare("UPDATE mp_orders SET payment_status=?, stock_reserved=? WHERE id=? AND payment_method='paystack'");
+        $reservedFlag = $reserveStock ? 1 : 0;
+        $orderStmt->bind_param('sii', $nextPaymentState, $reservedFlag, $orderId);
+        $orderStmt->execute();
+        $orderStmt->close();
         $conn->commit();
         if ($nextPaymentState === 'refund_pending') {
-            vayuma_mp_paystack_request_refund($conn, $orderId, 'Order was cancelled before payment completed.');
+            vayuma_mp_paystack_request_refund($conn, $orderId, 'The order could not be fulfilled after payment verification.');
         }
         return $orderId;
     } catch (Throwable $e) {
@@ -244,7 +394,8 @@ function vayuma_mp_paystack_request_refund(mysqli $conn, int $orderId, string $r
         $stmt->execute();
         $payment = $stmt->get_result()->fetch_assoc();
         $stmt->close();
-        if (!$payment || (string)$payment['status'] !== 'paid') {
+        if (!$payment || !in_array((string)$payment['status'], ['paid', 'refund_pending'], true)
+            || !empty($payment['refund_requested_at'])) {
             $conn->commit();
             return;
         }
@@ -253,12 +404,12 @@ function vayuma_mp_paystack_request_refund(mysqli $conn, int $orderId, string $r
         $transactionId = (int)($payment['transaction_id'] ?? 0);
         if ($transactionId < 1) throw new RuntimeException('Cannot safely refund without a verified transaction ID.');
         $safeReason = mb_substr(trim($reason), 0, 240);
-        $stmt = $conn->prepare("UPDATE mp_paystack_payments SET status='refund_pending', refund_requested_at=NOW(), failure_reason=? WHERE id=? AND status='paid'");
+        $stmt = $conn->prepare("UPDATE mp_paystack_payments SET status='refund_pending', refund_requested_at=NOW(), failure_reason=? WHERE id=? AND status IN ('paid','refund_pending') AND refund_requested_at IS NULL");
         $stmt->bind_param('si', $safeReason, $paymentId);
         $stmt->execute();
         if ($stmt->affected_rows !== 1) throw new RuntimeException('Refund was already requested.');
         $stmt->close();
-        $stmt = $conn->prepare("UPDATE mp_orders SET payment_status='refund_pending' WHERE id=? AND payment_method='paystack' AND payment_status='paid'");
+        $stmt = $conn->prepare("UPDATE mp_orders SET payment_status='refund_pending' WHERE id=? AND payment_method='paystack' AND payment_status IN ('paid','refund_pending')");
         $stmt->bind_param('i', $orderId);
         $stmt->execute();
         $stmt->close();

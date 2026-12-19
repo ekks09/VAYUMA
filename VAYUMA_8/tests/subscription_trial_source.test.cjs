@@ -10,17 +10,18 @@ test('trial claim is authenticated, CSRF protected and one-time', () => {
   assert.match(s, /logged_in/); assert.match(s, /vayuma_csrf_valid\(\)/);
   assert.match(s, /has_used_trial=0/); assert.match(s, /INTERVAL \? DAY/);
   assert.doesNotMatch(s, /p\.trial_days>0/);
-  assert.match(s, /p\.plan_type='paid'/);
+  assert.match(s, /\(float\)\(\$plan\['monthly_price'\] \?\? 0\) <= 0/);
 });
 test('every paid role receives a fixed 61-day free plan; free and negotiated roles do not', () => {
   const commercial = read('lib/subscription_commercial.php');
   assert.match(commercial, /const VAYUMA_TRIAL_DAYS = 61;/);
   assert.match(commercial, /function vayuma_trial_days_for_plan[\s\S]*?return VAYUMA_TRIAL_DAYS;/);
-  assert.match(commercial, /if \(\(\$subscription\['plan_type'\] \?\? ''\) !== 'paid'\) return false;/);
+  assert.match(commercial, /if \(\(float\)\(\$subscription\['monthly_price'\] \?\? 0\) <= 0\) return false;/);
   assert.doesNotMatch(commercial, /trial_days > 0 \(admin-configurable/);
   const library = read('lib/subscription_lib.php');
-  assert.match(library, /\$row\['trial_days'\] = \(\$row\['plan_type'\] \?\? ''\) === 'paid' \? 61 : 0;/);
-  assert.match(library, /'trial_days', "CASE WHEN p\.plan_type='paid' THEN 61 ELSE 0 END"/);
+  assert.match(library, /vayuma_schema_select\(\$conn, 'subscription_plans', 'p', 'trial_days', "0"\)/);
+  assert.match(library, /\$row\['trial_days'\] = \$row\['plan_type'\] === 'paid' \? 61 : 0;/);
+  assert.doesNotMatch(library, /p\.plan_type/);
   const admin = read('admin_subscriptions.php');
   assert.match(admin, /\$trialDays = VAYUMA_TRIAL_DAYS;/);
   assert.match(admin, /days · once per account/);
@@ -44,16 +45,17 @@ test('already-claimed free plans get their counting days raised to 61 in the bil
   assert.match(subscription, /61 free days/);
   assert.doesNotMatch(subscription, /30-day trial active/);
 });
-test('payment auto-enables on complete Paystack readiness and keeps an emergency off switch', () => {
+test('new Paystack checkouts require explicit opt-in while verified payments remain reconcilable', () => {
   const gate = read('includes/payment_gate.php');
-  assert.match(gate, /PAYMENTS_ENABLED/);
-  assert.match(gate, /\$paymentSwitch === '0'/);
-  assert.match(gate, /complete, mode-matched configuration auto-opens/i);
+  assert.match(gate, /getenv\('PAYMENTS_ENABLED'\) === '1'/);
+  assert.match(gate, /vayuma_payment_configuration_ready\(\)/);
+  assert.match(gate, /vayuma_require_payment_verification/);
   assert.match(gate, /sk_live_/);
   assert.match(gate, /APP_ENV/);
-  assert.match(gate, /webhook_secrets/);
-  assert.match(read('subscription.php'), /Paystack mobile-money term payments/);
-  assert.match(read('subscription.php'), /M-Pesa where enabled/);
+  assert.match(read('lib/paystack_client.php'), /webhook_secrets/);
+  assert.match(read('subscription.php'), /Secure Paystack checkout is temporarily unavailable/);
+  assert.match(read('subscription.php'), /One-time payment only\. No automatic future charges/);
+  assert.match(read('subscription.php'), /Access starts only after payment is verified/);
 });
 test('all dashboard templates render the shared banner', () => {
   for (const name of ['farmer','buyer','consumer','transport','cooperative','extension','finance','researcher','stakeholder'])

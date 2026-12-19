@@ -60,6 +60,8 @@ $vayumaSetupStrings = [
   'su_stage' => 'Current Stage',
   'su_anchor' => 'Planting / Calving / Batch Start Date',
   'su_anchor_hint' => 'Optional. Used to derive your growth stage and time your reminders.',
+  'su_agronomic_consent' => 'I agree that VAYUMA may use my farm details, location and crops to provide agricultural recommendations and services.',
+  'su_err_consent' => 'Please agree to the use of your farm details for agricultural recommendations before completing setup.',
   // Crop stages
   'su_stage_planned' => 'Planned / Not yet planted',
   'su_stage_land_prep' => 'Land preparation',
@@ -175,6 +177,8 @@ $vayumaSetupStrings = [
   'su_stage' => 'Hatua ya Sasa',
   'su_anchor' => 'Tarehe ya Kupanda / Kuzaa / Kuanza Kundi',
   'su_anchor_hint' => 'Hiari. Hutumika kubaini hatua ya ukuaji na kupanga vikumbusho.',
+  'su_agronomic_consent' => 'Ninakubali VAYUMA itumie maelezo ya shamba langu, eneo na mazao kutoa ushauri na huduma za kilimo.',
+  'su_err_consent' => 'Tafadhali kubali matumizi ya maelezo ya shamba kwa ushauri wa kilimo kabla ya kukamilisha usanidi.',
   // Crop stages
   'su_stage_planned' => 'Imepangwa / Haijapandwa bado',
   'su_stage_land_prep' => 'Maandalizi ya shamba',

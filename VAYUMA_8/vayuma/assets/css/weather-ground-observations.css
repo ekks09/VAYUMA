@@ -1,0 +1,33 @@
+/* Ground observations are explicitly separated from modeled weather values. */
+.wx-ground-report {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--wx-line, rgba(255,255,255,.14));
+  border-radius: 14px;
+  background: rgba(6, 18, 13, .58);
+  color: var(--wx-text, #f3f6f4);
+}
+.wx-ground-report__copy { display: grid; gap: 4px; min-width: 0; }
+.wx-ground-report__copy strong { font-size: .88rem; }
+.wx-ground-report__copy span { color: var(--wx-text-sub, #9cafa4); font-size: .75rem; line-height: 1.4; }
+.wx-ground-report__actions { display: flex; flex: 0 0 auto; gap: 8px; flex-wrap: wrap; }
+.wx-ground-report__actions button {
+  min-height: 44px; padding: 8px 12px; border: 1px solid rgba(110,231,183,.4);
+  border-radius: 10px; background: rgba(16,185,129,.12); color: #d9f9e7;
+  font: 700 .78rem/1.2 var(--font-sans, system-ui, sans-serif); cursor: pointer;
+}
+.wx-ground-report__actions button:hover { background: rgba(16,185,129,.22); }
+.wx-ground-report__actions button:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.wx-ground-report__actions button:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 767px) {
+  .wx-ground-report { align-items: stretch; flex-direction: column; }
+  .wx-ground-report__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wx-ground-report__actions button { min-width: 0; padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wx-ground-report__actions button { transition: none !important; }
+}

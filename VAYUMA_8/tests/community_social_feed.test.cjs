@@ -15,7 +15,8 @@ test('feed engine: multiple feed-managing algorithms (spec §7)', () => {
   for (const fn of ['vayuma_cf_foryou', 'vayuma_cf_following', 'vayuma_cf_circle', 'vayuma_cf_recycle', 'vayuma_cf_allocate', 'vayuma_cf_union_fetch']) {
     assert.ok(feed.includes('function ' + fn), fn);
   }
-  assert.ok(feed.includes("crc32((string)$pid) % 64"), 'deterministic 64-bucket walk');
+  assert.ok(feed.includes('function vayuma_cf_initial_bucket(int $pid, string $screen)'), 'deterministic per-screen 64-bucket walk');
+  assert.ok(feed.includes("crc32($pid . '|' . ($screen !== '' ? $screen : 'default') . '|bucket') % 64"), 'screen-seeded initial bucket');
   assert.ok(feed.includes('community_post_views'), 'zero-repeat NOT EXISTS filter');
   assert.ok(!feed.includes('ORDER BY RAND()'), 'no random sorts');
   assert.ok(feed.includes('UNION ALL'), 'one-statement hydration fetch');
@@ -26,7 +27,7 @@ test('feed engine: multiple feed-managing algorithms (spec §7)', () => {
 
 test('T67 feed reality pass (2026-12-15 user): photo never lost, endless feed, floating New posts', () => {
   const proxy = read('vayuma/community_image.php');
-  assert.ok(proxy.includes('uploads/u/\\d{4}/\\d{2}/[a-f0-9]{40}'), 'strict upload whitelist (no traversal)');
+  assert.ok(proxy.includes("^uploads(?:/u)?/") && proxy.includes('[a-f0-9]{40}') && proxy.includes('readfile'), 'anchored upload whitelist streams only hashed image paths');
   assert.ok(proxy.includes('readfile'), 'streams the photo');
 
   const js = read('vayuma/assets/js/community.js');
@@ -34,7 +35,7 @@ test('T67 feed reality pass (2026-12-15 user): photo never lost, endless feed, f
   assert.ok(js.includes('state.emptyStreak'), 'dupe-only pages keep the walk going');
   assert.ok(js.includes('cm-newposts'), 'floating New posts control exists');
   assert.ok(js.includes('checkForNewPosts') && js.includes('async function showNewPosts()'), 'poll and explicit pill action are separate');
-  assert.ok(js.includes("since_id: state.headId"), 'poll only checks ids newer than the displayed head');
+  assert.ok(js.includes("since_ts: state.sinceTs || ''") && js.includes("since_seq: state.sinceSeq || ''"), 'poll checks the stable timestamp-plus-key cursor');
   assert.ok(js.includes('newPostButtonLabel(state.newerCount)'), 'pill reports the number of new rows');
   assert.ok(js.includes('captureFeedAnchor()') && js.includes('mount.prepend(node)') && js.includes('restoreFeedAnchor(anchor)'), 'new rows prepend without moving the reading position');
   assert.ok(js.includes("$('#cmRefreshBtn').addEventListener('click', refreshFeedManually)"), 'manual refresh action stays available');
@@ -110,7 +111,7 @@ test('T68 endless feed + stationary header + market/ledger fixes stay in place',
   assert.ok(js.includes('cm-postbtn-away'), 'header Post swaps out while FAB is up (one + Post at a time)');
   const page = read('vayuma/community.php');
   assert.ok(page.includes('class="cm-topstack"'), 'header + tabs + toolbar stick together');
-  assert.ok(page.includes('community.css?v=community-15') && page.includes('community.js?v=community-15'), 'cache-busted merged community assets');
+  assert.ok(page.includes('community.css?v=community-19') && page.includes('community.js?v=community-18'), 'cache-busted merged community assets');
   const css = read('vayuma/assets/css/community.css');
   assert.ok(css.includes('.cm-topstack') && css.includes('.cm-fab-hidden'), 'topstack + fab hide-state styled');
   const store = read('vayuma/assets/css/storefront.css');
@@ -119,7 +120,7 @@ test('T68 endless feed + stationary header + market/ledger fixes stay in place',
   assert.ok(exp.includes("vayuma_ledger_gauge_markup($sum, 168, true, $sw ? 'sw' : 'en')"), 'gauge gets the lang string (array arg fataled the page)');
   assert.ok(!exp.includes("['fd_money_state_profit'"), 'array gauge arg gone');
   assert.ok(exp.includes('$sw ? $s : $en'), 'ledger labels honour the active language');
-  assert.ok(exp.includes('ledger.css?v=3'), 'ledger.css cache-busted after the PWA renovation');
+  assert.ok(exp.includes('ledger.css?v=4'), 'ledger.css cache-busted after the PWA renovation');
   const lcss = read('vayuma/assets/css/ledger.css');
   assert.ok(lcss.includes('T68 PWA renovation') && lcss.includes('.ledger-page .ch-header'), 'ledger page wears the PWA design');
 });

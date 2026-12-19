@@ -83,7 +83,8 @@ test('offline queue: IndexedDB store, UUID keys, flush, toggle integration', () 
   assert.ok(q.includes("'vayuma_sync_queue'"), 'store name');
   assert.ok(q.includes('idempotency_key'), 'idempotency keys');
   assert.ok(q.includes('randomUUID'), 'UUID generation');
-  assert.ok(q.includes('Saved Offline · Will Sync'), 'offline badge copy');
+  assert.ok(q.includes('Saved on this device · Will sync when connected'), 'pending changes are not mislabeled as server-saved');
+  assert.ok(q.includes('Waiting to sync'), 'online retry backlog has a distinct pending state');
   assert.ok(q.includes("addEventListener('online'"), 'flush on reconnect');
   const dp = read('assets/js/daily-plan.js');
   assert.ok(dp.includes('VayumaQueue.enqueue'), 'checklist enqueues offline');

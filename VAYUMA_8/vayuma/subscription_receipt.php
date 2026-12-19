@@ -21,7 +21,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) 
 $id = (int)($_GET['payment_id'] ?? 0);
 $uid = (int)$_SESSION['user_id'];
 
-$stmt = $conn->prepare('SELECT p.payment_method, p.status, p.amount, p.transaction_reference, p.mpesa_receipt_number, p.paystack_transaction_id, p.paid_at, p.subscription_expires_at, p.billing_interval, pl.stakeholder_name, pl.monthly_price
+$stmt = $conn->prepare('SELECT p.payment_method, p.status, p.amount, p.currency, p.transaction_reference, p.mpesa_receipt_number, p.paystack_transaction_id, p.paid_at, p.subscription_expires_at, p.billing_interval, pl.stakeholder_name, pl.monthly_price
     FROM subscription_payments p
     INNER JOIN user_subscriptions s ON s.id = p.subscription_id
     INNER JOIN subscription_plans pl ON pl.id = s.plan_id
@@ -67,13 +67,13 @@ require_once __DIR__ . '/includes/ui_simple.php';
         <?php foreach ($navLinks as $label => $href): ?>
           <?php $isActive = ($activePage === $href); ?>
           <a href="<?= htmlspecialchars($href) ?>" class="va-nav-item<?= $isActive ? ' va-nav-item--active' : '' ?>" <?= $isActive ? 'aria-current="page"' : '' ?>>
-            <span class="va-nav-icon"><?= $label === 'Dashboard' ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-dashboard"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg>' ?></span>
+            <span class="va-nav-icon"><?= $label === 'Dashboard' ? '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-dashboard"/></svg>' : '<svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg>' ?></span>
             <span><?= htmlspecialchars($label) ?></span>
           </a>
         <?php endforeach; ?>
       </nav>
       <div class="va-sidebar--bottom">
-        <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-logout"/></svg>Logout</a>
+        <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-logout"/></svg>Logout</a>
       </div>
     </aside>
     <?php endif; ?>
@@ -105,7 +105,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
           </div>
           <div class="va-receipt--field">
             <div class="va-receipt--field-label">Amount</div>
-            <div class="va-receipt--field-value va-receipt--amount">KSh <?= number_format((float)$p['amount'], 2) ?></div>
+            <div class="va-receipt--field-value va-receipt--amount"><?= htmlspecialchars(strtoupper((string)($p['currency'] ?? 'KES')), ENT_QUOTES, 'UTF-8') ?> <?= number_format((float)$p['amount'], 2) ?></div>
           </div>
           <div class="va-receipt--field">
             <div class="va-receipt--field-label">Currency</div>

@@ -133,7 +133,7 @@ $seasonUnits = vayuma_season_units();
     <title><?= $h($tr('Ledger', 'Leja')) ?> | VAYUMA TRIX</title>
     <?php require __DIR__ . '/includes/pwa.php'; ?>
     <link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
-    <link rel="stylesheet" href="assets/css/ledger.css?v=3">
+    <link rel="stylesheet" href="assets/css/ledger.css?v=4">
 </head>
 <body class="va-page">
     <div class="ch-page">
@@ -144,6 +144,9 @@ $seasonUnits = vayuma_season_units();
             <button type="button" class="btn btn--tonal" data-sheet-open="ledger-export" style="margin-left:auto;min-height:44px;"><?= $h($tr('Export', 'Hamisha')) ?></button>
         </header>
 
+        <?php if (empty($sum['available'])): ?>
+        <p class="ch-card" role="alert"><?= $h($tr('Ledger summary is temporarily unavailable. Your entries have not been changed; please try again.', 'Muhtasari wa leja haupatikani kwa muda. Rekodi zako hazijabadilishwa; tafadhali jaribu tena.')) ?></p>
+        <?php else: ?>
         <!-- T63: account-balance hero — the balance is the first thing read,
              with Revenue/Sales and Expenses one-tap filters beside it. -->
         <section class="ch-card ledger-hero" aria-label="<?= $h($tr('Account balance', 'Salio la akaunti')) ?>">
@@ -166,6 +169,8 @@ $seasonUnits = vayuma_season_units();
                 <?= vayuma_ledger_gauge_markup($sum, 168, true, $sw ? 'sw' : 'en') /* T68: 4th arg is the lang string — an array here fataled the whole page (TypeError) */ ?>
             </div>
         </section>
+        <p class="ledger-refresh-status" data-ledger-refresh-status hidden></p>
+        <?php endif; ?>
 
         <!-- period + filters (§6) -->
         <nav class="ch-tabs" aria-label="<?= $h($tr('Period', 'Kipindi')) ?>">
@@ -299,7 +304,7 @@ $seasonUnits = vayuma_season_units();
         ]); ?>
     </div>
     <script>window.VAYUMA_FARM_ID = <?= (int)$farmId ?>;</script>
-    <script src="assets/js/ledger-live.js?v=1" defer></script>
+    <script src="assets/js/ledger-live.js?v=2" defer></script>
     <script>
     (function () {
       'use strict';
@@ -322,9 +327,23 @@ $seasonUnits = vayuma_season_units();
       var csrf = '<?= $h($csrfToken) ?>';
       function call(method, body, done) {
         fetch('api/ledger/entry.php', { method: method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: csrf, farm_id: <?= (int)$farmId ?> }, body)) })
-          .then(function (r) { return r.json(); })
-          .then(function (j) { if (j && j.ok) { if (j.summary && window.VayumaLedger) window.VayumaLedger.render(j.summary); done(j); } })
-          .catch(function () {});
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { response: r, json: j }; }); })
+          .then(function (result) {
+            var j = result.json;
+            if (result.response.ok && j && j.ok) {
+              if (j.summary && window.VayumaLedger) window.VayumaLedger.render(j.summary);
+              if (typeof done === 'function') done(j);
+              return;
+            }
+            var message = window.VayumaFeedback
+              ? window.VayumaFeedback.responseText({ status: result.response.status, error: j && j.error }, j && j.error && j.error.code)
+              : 'We couldn’t save that change. Please try again.';
+            if (window.VayumaUI && window.VayumaUI.toast) window.VayumaUI.toast(message, 'error');
+          })
+          .catch(function () {
+            var message = window.VayumaFeedback ? window.VayumaFeedback.failureText('offline', 0) : 'Connection interrupted. Please try again.';
+            if (window.VayumaUI && window.VayumaUI.toast) window.VayumaUI.toast(message, 'error');
+          });
       }
       var editBtn = document.getElementById('detailEdit');
       if (editBtn) editBtn.addEventListener('click', function () {

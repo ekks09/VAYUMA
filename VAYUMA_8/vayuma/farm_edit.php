@@ -7,6 +7,7 @@
  * preserved if validation fails.
  */
 session_start();
+header('Cache-Control: private, no-store, max-age=0');
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
@@ -24,6 +25,11 @@ if (!$farm) {
     $_SESSION['farm_edit_flash'] = 'That farm was not found on your account.';
     header('Location: my_farms.php'); exit;
 }
+$editTokens = $_SESSION['farm_edit_submission_tokens'] ?? [];
+if (!is_array($editTokens)) $editTokens = [];
+if (!is_string($editTokens[$farmId] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $editTokens[$farmId])) $editTokens[$farmId] = bin2hex(random_bytes(32));
+$_SESSION['farm_edit_submission_tokens'] = $editTokens;
+$farmEditSubmissionToken = $editTokens[$farmId];
 
 $errors = $_SESSION['farm_edit_errors'] ?? []; unset($_SESSION['farm_edit_errors']);
 $old = $_SESSION['farm_edit_old'] ?? []; unset($_SESSION['farm_edit_old']);
@@ -36,6 +42,7 @@ $val = static function (string $key, $fallback = '') use ($old) {
 $err = static fn(string $k): ?string => is_string($errors[$k] ?? null) ? $errors[$k] : null;
 
 $loc = $farm['location'] ?? null;
+$farmLocationSignature = vayuma_farm_location_signature($farmId, $userId, is_array($loc) ? $loc : null, (string)($_SESSION['vayuma_csrf_token'] ?? ''));
 $saved = isset($_GET['saved']);
 $units = vayuma_farm_units();
 $tenures = vayuma_land_tenure_options();
@@ -66,7 +73,7 @@ $countiesStatic = vayuma_kenya_counties_static();
     </header>
 
     <?php if ($flash !== ''): ?><div class="fs-flash" role="alert"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
-    <?php if ($saved): ?><div class="fs-saved" role="status">Farm details and location saved successfully. <a href="weather.php?farm=<?= (int)$farm['id'] ?>&amp;refresh=1">Check fresh farm weather</a></div><?php endif; ?>
+    <?php if ($saved): ?><div class="fs-saved" role="status">Farm details and location saved successfully. <a href="weather.php?farm_id=<?= (int)$farm['id'] ?>&amp;refresh=1">Check fresh farm weather</a></div><?php endif; ?>
 
     <section class="fs-card">
         <h1 class="fs-title">Edit “<?= htmlspecialchars((string)$farm['farm_name'], ENT_QUOTES, 'UTF-8') ?>”</h1>
@@ -76,6 +83,9 @@ $countiesStatic = vayuma_kenya_counties_static();
         <form method="POST" action="auth/update_farm.php" novalidate data-offline-queue="update_farm">
             <?= vayuma_csrf_field() ?>
             <input type="hidden" name="farm_id" value="<?= (int)$farm['id'] ?>">
+            <input type="hidden" name="submission_token" value="<?= htmlspecialchars($farmEditSubmissionToken, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="location_updated_at" value="<?= htmlspecialchars((string)($loc['updated_at'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="location_signature" value="<?= htmlspecialchars($farmLocationSignature, ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="fs-field">
                 <label for="farm_name">Farm / shamba name <span class="fs-req">*</span></label>

@@ -8,7 +8,7 @@ $batch = (string)($_GET['batch'] ?? '');
 $reference = (string)($_GET['reference'] ?? '');
 $items = $_SESSION['mp_paystack_batches'][$batch] ?? null;
 if (!preg_match('/^[a-f0-9]{32}$/', $batch) || !is_array($items) || !$items) {
-    $_SESSION['market_payment_notice'] = 'Checkout is complete. Review each order to confirm its payment status.';
+    $_SESSION['market_payment_notice'] = 'checkout_complete';
     header('Location: ../../marketplace_orders.php');
     exit;
 }
@@ -21,7 +21,7 @@ foreach ($items as $i => $item) {
 }
 if ($index === null) {
     http_response_code(400);
-    $_SESSION['market_payment_notice'] = 'The checkout session could not be verified. Review your orders before retrying.';
+    $_SESSION['market_payment_notice'] = 'checkout_unverified';
     unset($_SESSION['mp_paystack_batches'][$batch]);
     header('Location: ../../marketplace_orders.php');
     exit;
@@ -32,6 +32,6 @@ if (is_array($next) && preg_match('~^https://checkout\.paystack\.com/~i', (strin
     exit;
 }
 unset($_SESSION['mp_paystack_batches'][$batch]);
-$_SESSION['market_payment_notice'] = 'Checkout steps are complete. Review the status of each order before arranging fulfilment.';
+$_SESSION['market_payment_notice'] = 'checkout_steps_complete';
 header('Location: ../../marketplace_orders.php');
 exit;

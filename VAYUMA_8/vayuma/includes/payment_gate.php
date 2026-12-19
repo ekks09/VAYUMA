@@ -1,21 +1,15 @@
 <?php
 /**
- * Paystack processing gate. Complete, mode-matched configuration auto-opens
- * processing; PAYMENTS_ENABLED=0 is an emergency stop. Live mode is restricted
- * to APP_ENV=production.
+ * Paystack configuration and processing gates.
+ * New transaction initialization is explicit opt-in. Verification/webhooks
+ * remain available with valid credentials when new checkout is paused so an
+ * already charged transaction can still be reconciled.
  */
-function vayuma_payment_processing_enabled(): bool
+function vayuma_payment_configuration_ready(): bool
 {
-    // Payments automatically become available once the complete Paystack
-    // configuration is valid. Keep an explicit emergency kill switch: 0
-    // always disables processing; unsupported values fail closed.
-    $paymentSwitch = getenv('PAYMENTS_ENABLED');
-    if ($paymentSwitch === '0') return false;
-    if ($paymentSwitch !== false && $paymentSwitch !== '' && $paymentSwitch !== '1') return false;
-
     try {
-        require_once __DIR__ . '/../lib/paystack.php';
-        $config = paystack_config();
+        require_once __DIR__ . '/../lib/paystack_client.php';
+        $config = paystack_client_config();
         $environment = strtolower(trim((string)($config['environment'] ?? '')));
         if (!in_array($environment, ['test', 'live'], true)) return false;
 
@@ -23,23 +17,21 @@ function vayuma_payment_processing_enabled(): bool
         if ($environment === 'live' && $appEnvironment !== 'production') return false;
         if ($environment === 'test' && $appEnvironment === 'production') return false;
 
-        $secretPrefix = $environment === 'live' ? 'sk_live_' : 'sk_test_';
         $secretKey = (string)($config['secret_key'] ?? '');
+        $secretPrefix = $environment === 'live' ? 'sk_live_' : 'sk_test_';
         if (!str_starts_with($secretKey, $secretPrefix) || str_starts_with($secretKey, 'YOUR_')) return false;
-        // Hosted checkout is server-side and needs only the secret key. If a
-        // public key is configured, still reject a mode mismatch.
+        // Hosted checkout is server-side and needs no public key. If one is
+        // configured, reject a key whose mode differs from the backend.
         $publicKey = trim((string)($config['public_key'] ?? ''));
-        $publicPrefix = $environment === 'live' ? 'pk_live_' : 'pk_test_';
-        if ($publicKey !== '' && !str_starts_with($publicKey, 'YOUR_')
-            && !str_starts_with($publicKey, $publicPrefix)) return false;
+        if ($publicKey !== '' && !str_starts_with($publicKey, 'YOUR_')) {
+            $publicPrefix = $environment === 'live' ? 'pk_live_' : 'pk_test_';
+            if (!str_starts_with($publicKey, $publicPrefix)) return false;
+        }
 
         if (strtoupper(trim((string)($config['currency'] ?? ''))) !== 'KES') return false;
-        if (!in_array('mobile_money', (array)($config['checkout_channels'] ?? []), true)) return false;
-
-        $webhookSecrets = array_filter((array)($config['webhook_secrets'] ?? []), static function ($secret): bool {
-            return is_string($secret) && trim($secret) !== '' && !str_starts_with(trim($secret), 'YOUR_');
-        });
-        if ($webhookSecrets === []) return false;
+        if (($config['capabilities_confirmed'] ?? '') !== '1'
+            || empty($config['checkout_channels'])
+            || array_diff((array)$config['checkout_channels'], (array)($config['channels'] ?? []))) return false;
 
         foreach ([
             $config['subscription_callback_url'] ?? '',
@@ -52,12 +44,30 @@ function vayuma_payment_processing_enabled(): bool
         }
 
         $feeBps = getenv('PAYSTACK_MARKETPLACE_FEE_BPS');
-        if ($feeBps !== false && $feeBps !== '' && $feeBps !== '200') return false;
+        if ($feeBps !== '200') return false;
         return true;
     } catch (Throwable $e) {
         // Fail closed; never disclose configuration values or exception details.
         error_log('VAYUMA Paystack readiness configuration unavailable.');
         return false;
+    }
+}
+
+/** Gate new hosted checkouts, not incoming transaction reconciliation. */
+function vayuma_payment_processing_enabled(): bool
+{
+    return getenv('PAYMENTS_ENABLED') === '1' && vayuma_payment_configuration_ready();
+}
+
+/** Gate browser returns/webhooks that only verify an existing payment. */
+function vayuma_require_payment_verification(): void
+{
+    if (!vayuma_payment_configuration_ready()) {
+        http_response_code(503);
+        header('Cache-Control: no-store');
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Payment verification is temporarily unavailable.';
+        exit;
     }
 }
 

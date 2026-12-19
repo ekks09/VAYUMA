@@ -6,71 +6,73 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..', 'vayuma');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('default Community feed pages the complete published archive by stable keyset', () => {
-  const feed = read('lib/community/Feed.php');
-  const recent = feed.slice(feed.indexOf('function vayuma_cf_archive_where'), feed.indexOf('function vayuma_cf_foryou'));
-  assert.ok(recent.includes("p.status = 'published'"), 'published posts across types are eligible');
-  assert.ok(recent.includes('p.id < '), 'subsequent pages use a stable descending id cursor');
-  assert.ok(recent.includes('ORDER BY p.id DESC LIMIT'), 'bounded indexed query, no OFFSET');
-  assert.ok(recent.includes('$take + 1'), 'one extra row determines whether another page exists');
-  assert.ok(recent.includes("'fa' => (int)($lastRow['id'] ?? 0)"), 'cursor advances to last item');
-  assert.ok(recent.includes('$next = null'), 'cursor is null only at actual exhaustion');
-  assert.ok(!recent.includes('INTERVAL 72 HOUR'), 'older uploads are not filtered out');
-  assert.ok(feed.includes('function vayuma_cf_newer('), 'since_id query supports polling without repaint');
-  assert.ok(feed.includes("' AND p.id > ' . $sinceId"), 'newer check is indexed by primary id');
-  const schema = read('database/migrations/community/2026_12_14_full_rebuild.sql');
-  assert.match(schema, /PRIMARY KEY\s*\(id\)/i, 'archive id is the ordered keyset index');
+test('default Community feed uses published artifact records and stable timestamp/post-key cursors', () => {
   const api = read('api/community/feed.php');
-  assert.ok(api.includes("} elseif ($sort === 'new')"), 'new feed requests use exhaustive pagination');
-  assert.ok(api.includes("array_key_exists('since_id', $_GET)"), 'new-post check has a distinct API path');
-  assert.ok(api.includes('vayuma_cf_newer('), 'new-post poll returns exact count and bounded rows');
+  const loader = read('lib/community/feed_artifact.php');
   const page = read('community.php');
-  assert.ok(page.includes('vayuma_cf_recent($conn, $feedProfile'), 'server-rendered first page uses same archive');
   const js = read('assets/js/community.js');
-  assert.ok(js.includes("tab: 'foryou', sort: 'new'"), 'the default For You feed reads the chronological DB archive');
-  assert.ok(page.includes("'new', 'all', false, true"), 'server first page omits already-viewed rows');
-  assert.ok(js.includes('nonce: screenNonce'), 'existing page nonce remains supported');
-  assert.ok(js.includes('state.generation++'), 'filter/tab reset invalidates stale responses');
-  assert.ok(js.includes('state.requestController.abort()'), 'superseded fetches are cancelled');
-  assert.ok(js.includes("since_id: state.headId"), 'newer-post polling is relative to the feed head');
-  assert.ok(js.includes('newPostButtonLabel(state.newerCount)'), 'pill includes the count of newer posts');
-  assert.ok(js.includes('async function showNewPosts()') && js.includes('captureFeedAnchor()') && js.includes('restoreFeedAnchor(anchor)'), 'newer posts prepend while preserving the reader anchor');
-  assert.ok(feed.includes('int $beforeId = 0') && feed.includes("$where .= ' AND p.id < ' . $beforeId"), 'newer feed supports keyset paging for large refresh batches');
-  assert.ok(api.includes("(int)($_GET['before_id'] ?? 0)"), 'API passes the newer-page key through to the feed query');
-  assert.ok(js.includes("$('#cmLoadMore').addEventListener('click'"), 'manual Load older fallback complements the observer');
+  assert.ok(api.includes('vayuma_cm_load_feed_artifact()'), 'request reads the atomically published artifact');
+  assert.ok(api.includes('if (empty($artifactResult[\'ok\']))'), 'artifact load failure is detected before feed response selection');
+  assert.ok(api.includes('vayuma_cm_feed_database_response($conn, $profile)'),
+    'missing or fixture-only artifact falls back to the authenticated, visibility-aware database feed');
+  assert.ok(api.includes("vayuma_cm_fail('server', 'Community feed is temporarily unavailable. Please retry shortly.', 503)"),
+    'database failure remains a 503 JSON envelope rather than an empty success');
+  assert.ok(loader.includes("'code' => 'migrate'"), 'missing artifact has a distinct setup response');
+  assert.ok(loader.includes("'code' => 'server'"), 'malformed artifact is not presented as an empty feed');
+  assert.ok(api.includes("$item['post_key'] === $cursor"), 'ranked page cursor advances by stable artifact key');
+  assert.ok(api.includes("'since_ts' => $latestPublished") && api.includes("'since_seq' => $latestPublishedKey"),
+    'freshness uses a deterministic timestamp plus post-key cursor');
+  assert.match(api, /if \(!\$includeNewPosts\) \{[\s\S]*?'new_count' => \$newPostCount[\s\S]*?'since_seq' => \$latestPublishedKey/,
+    'metadata polling reports the exact count and latest cursor without returning post rows');
+  assert.ok(api.includes("'new_cursor' => $includeNewPosts"), 'explicit retrieval carries its own keyset cursor');
+  assert.ok(api.includes('$posts = array_slice($newPosts, 0, 200)'), 'newer records are fetched in bounded batches');
+  assert.ok(api.includes("$typeFilter . $queryFilter"), 'poll ETags vary with current type and search filters');
+  assert.ok(api.includes('$queryTerms') && api.includes('$typeFilter'), 'filters are applied to the artifact pool before paging');
+  assert.ok(js.includes('nonce: screenNonce'), 'per-open recommendation session remains stable');
+  assert.ok(js.includes('state.generation++') && js.includes('state.requestController.abort()'),
+    'filter/tab changes reject superseded responses');
+  assert.ok(js.includes('persistFeedCursor(j.data, true)'), 'poll cursor stays pending until explicit retrieval');
+  assert.ok(js.includes('async function showNewPosts()') && js.includes('captureFeedAnchor()') && js.includes('restoreFeedAnchor(anchor)'),
+    'new rows are explicitly inserted while preserving the reader anchor');
+  assert.ok(js.includes("$('#cmLoadMore').addEventListener('click'"), 'manual pagination fallback remains available');
   assert.ok(js.includes('setTimeout(applyFeedFilters, 320)'), 'feed search is debounced');
   assert.ok(js.includes("$('#cmFeedType').addEventListener('change', applyFeedFilters)"), 'type filter resets the feed');
-  assert.ok(js.includes('resetEndNote();'), 'changing filters clears stale end-of-feed UI');
-  assert.ok(js.includes('state.ended = true;') && js.includes('renderEndModule()'), 'actual null cursor marks archive exhaustion');
-  assert.ok(!js.includes('renderFeed(false, true)'), 'new-post click does not use the stale silent repaint path');
   assert.ok(js.includes("mount.prepend(node)"), 'new posts are inserted above existing cards');
-  assert.ok(js.includes("(state.filterType || state.query) ? t('empty_filter')"), 'empty filters are distinct from an empty archive');
-  assert.ok(js.includes("retry.onclick = () => {\n      err.remove();\n      renderFeed(append);"), 'append errors retry the same cursor rather than wiping the feed');
-  const css = read('assets/css/community.css');
-  assert.ok(css.includes('body.community-route > .cm-header'), 'sticky rule is scoped to the persistent feed header');
-  assert.ok(css.includes('body.community-route .cm-header.is-hidden'), 'scroll hiding is neutralized for feed chrome');
-  assert.ok(css.includes('body.community-route .cm-postbtn { flex: 0 0 auto;'), 'post action stays visible in the pinned header');
+  assert.ok(cssContract(), 'Community scroll/header protections remain scoped');
+  function cssContract() {
+    const css = read('assets/css/community.css');
+    return css.includes('body.community-route > .cm-header')
+      && css.includes('body.community-route .cm-header.is-hidden')
+      && css.includes('body.community-route .cm-postbtn { flex: 0 0 auto;');
+  }
 });
 
-test('descending id keyset walks a 50,013-row archive in small batches without skips or repeats', () => {
-  const archive = Array.from({ length: 50013 }, (_, index) => 50013 - index);
+test('timestamp/post-key cursor walks 50,013 artifact records in bounded pages without skips or repeats', () => {
+  const records = Array.from({length: 50013}, (_, index) => ({
+    created_at: `2026-12-${String(1 + Math.floor(index / 8640)).padStart(2, '0')} ${String(Math.floor(index / 360) % 24).padStart(2, '0')}:00:00`,
+    post_key: index.toString(16).padStart(64, '0'),
+  })).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.post_key.localeCompare(a.post_key));
   const seen = new Set();
-  let cursor = 0;
-  let position = 0;
+  let cursor = null;
   let pageCount = 0;
-  while (position < archive.length) {
-    const page = [];
-    while (position < archive.length && page.length < 15) {
-      const id = archive[position++];
-      if (cursor === 0 || id < cursor) page.push(id);
+  while (true) {
+    let start = 0;
+    if (cursor) {
+      start = records.findIndex((row) => row.created_at === cursor.created_at && row.post_key === cursor.post_key) + 1;
+      assert.ok(start > 0, 'every page cursor points to the last row already returned');
     }
+    const page = records.slice(start, start + 200);
     if (!page.length) break;
-    for (const id of page) { assert.ok(!seen.has(id), `duplicate id ${id}`); seen.add(id); }
+    for (const row of page) {
+      const key = `${row.created_at}|${row.post_key}`;
+      assert.ok(!seen.has(key), `duplicate cursor row ${key}`);
+      seen.add(key);
+    }
     cursor = page[page.length - 1];
     pageCount++;
   }
   assert.equal(seen.size, 50013);
-  assert.equal(pageCount, Math.ceil(50013 / 15));
+  assert.equal(pageCount, Math.ceil(50013 / 200));
 });
 
 test('Cashbook route resolves the selected farm from authenticated owned farms', () => {

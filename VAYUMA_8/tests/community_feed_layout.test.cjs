@@ -67,6 +67,10 @@ const page = read('community.php');
 assert.ok(!page.includes('cm-avatar cm-avatar--32" id="cmMeBtn"'), 'blank avatar placeholder gone');
 assert.ok(page.includes('id="cmMeBtn"'), 'Me access kept (labeled chip)');
 const css = read('assets/css/community.css');
+assert.match(css, /html:has\(body\.community-route\) \{[\s\S]*?overflow-x: clip;[\s\S]*?overflow-y: auto !important;/,
+  'document root owns vertical scrolling while clipping intentional horizontal category-strip overflow');
+assert.match(css, /\.cm-strip\s*\{[\s\S]*?overflow-x:auto;overflow-y:hidden;/,
+  'category navigation retains its own horizontal touch scroll without widening the document');
 assert.ok(css.includes('.cm-view{padding-bottom:max(92px,calc(var(--dock-height, 66px)'), 'sub-views clear the dock (92px floor)');
 
 // ---------------- feed engine: group filters ----------------

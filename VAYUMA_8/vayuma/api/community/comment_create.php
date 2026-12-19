@@ -25,9 +25,10 @@ if ($guard !== null) { vayuma_cm_fail('validation', $guard, 422); }
 $depth = 0;
 $authorId = 0;
 if ($parentId) {
-    $res = $conn->query('SELECT depth, author_id FROM community_comments WHERE id = ' . (int)$parentId . ' LIMIT 1');
+    $res = $conn->query('SELECT depth, author_id, post_id FROM community_comments WHERE id = ' . (int)$parentId . ' LIMIT 1');
     $p = $res ? $res->fetch_assoc() : null;
     if (!$p) { vayuma_cm_fail('not_found', 'Parent comment not found.', 404); }
+    if ((int)$p['post_id'] !== $postId) { vayuma_cm_fail('validation', 'Parent comment belongs to another post.', 422); }
     $depth = (int)$p['depth'] + 1;
     if ($depth > 6) { vayuma_cm_fail('validation', 'Reply thread is too deep — start a new comment.', 422); }
     $authorId = (int)$p['author_id'];
@@ -52,8 +53,8 @@ if ($newId > 0) {
     if ($authorId !== $pid) {
         $type = $parentId ? 'reply_comment' : 'reply_post';
         $stmt = $conn->prepare('INSERT INTO community_notifications (profile_id, type, actor_id, post_id, comment_id)
-          SELECT id, ?, ?, ?, ? FROM community_profiles WHERE user_id = (SELECT user_id FROM community_profiles WHERE id = ?) LIMIT 1');
-        $stmt->bind_param('siiii', $type, $pid, $postId, $newId, $authorId);
+          VALUES (?, ?, ?, ?, ?)');
+        $stmt->bind_param('isiii', $authorId, $type, $pid, $postId, $newId);
         $stmt->execute();
         $stmt->close();
     }

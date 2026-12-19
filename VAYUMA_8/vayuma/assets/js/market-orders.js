@@ -8,7 +8,21 @@
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
     body: JSON.stringify(body),
     credentials: 'same-origin',
-  }).then((r) => r.json());
+  }).then((r) => r.json().catch(() => ({})).then((json) => Object.assign({}, json || {}, { _httpStatus: r.status, _httpOk: r.ok })));
+  const failureText = (j) => window.VayumaFeedback
+    ? window.VayumaFeedback.responseText({ error: j && j.error, status: j && j._httpStatus }, j && j.error && j.error.code)
+    : 'We couldn’t complete that just now. Please try again.';
+  const showStatus = (target, message, isError) => {
+    if (!target) return;
+    let node = target.parentElement && target.parentElement.querySelector(':scope > [data-market-action-status]');
+    if (!node) {
+      node = document.createElement('p');
+      node.setAttribute('data-market-action-status', '');
+      target.insertAdjacentElement('afterend', node);
+    }
+    if (window.VayumaFeedback) window.VayumaFeedback.setStatus(node, message, isError ? 'error' : 'saved');
+    else node.textContent = message;
+  };
 
   /* Favourite hearts (cards + detail page). */
   document.addEventListener('click', (e) => {
@@ -20,9 +34,12 @@
       fav.disabled = true;
       post('api/market/favourite.php', { listing_id: id }).then((j) => {
         fav.disabled = false;
-        if (j && j.ok) fav.classList.toggle('is-active', !!j.data.favourite);
-        else if (j && j.error && j.error.code === 'auth_required') location.href = 'login.php';
-      }).catch(() => { fav.disabled = false; });
+        if (j && j._httpOk && j.ok) {
+          fav.classList.toggle('is-active', !!j.data.favourite);
+          showStatus(fav, document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Imehifadhiwa.' : 'Saved.', false);
+        } else if (j && j.error && j.error.code === 'auth_required') location.href = 'login.php';
+        else showStatus(fav, failureText(j), true);
+      }).catch(() => { fav.disabled = false; showStatus(fav, failureText({ error: { code: 'offline' }, _httpStatus: 0 }), true); });
       return;
     }
     const cancel = e.target.closest('[data-cancel-order]');
@@ -32,9 +49,9 @@
       if (!id || !confirm('Cancel this order?')) return;
       cancel.disabled = true;
       post('api/market/order_update.php', { order_id: id, action: 'cancel' }).then((j) => {
-        if (j && j.ok) location.reload();
-        else { cancel.disabled = false; alert((j && j.error && j.error.message) || 'Could not cancel.'); }
-      }).catch(() => { cancel.disabled = false; });
+        if (j && j._httpOk && j.ok) location.reload();
+        else { cancel.disabled = false; showStatus(cancel, failureText(j), true); }
+      }).catch(() => { cancel.disabled = false; showStatus(cancel, failureText({ error: { code: 'offline' }, _httpStatus: 0 }), true); });
       return;
     }
     const trans = e.target.closest('[data-order-action]');
@@ -45,9 +62,9 @@
       if (!id || !action) return;
       trans.disabled = true;
       post('api/market/order_update.php', { order_id: id, action }).then((j) => {
-        if (j && j.ok) location.reload();
-        else { trans.disabled = false; alert((j && j.error && j.error.message) || 'Could not update.'); }
-      }).catch(() => { trans.disabled = false; });
+        if (j && j._httpOk && j.ok) location.reload();
+        else { trans.disabled = false; showStatus(trans, failureText(j), true); }
+      }).catch(() => { trans.disabled = false; showStatus(trans, failureText({ error: { code: 'offline' }, _httpStatus: 0 }), true); });
       return;
     }
     const report = e.target.closest('[data-report-listing]');
@@ -57,8 +74,9 @@
       const reason = prompt('Reason (scam / wrong_price / prohibited / duplicate / inappropriate / other):', 'scam');
       if (!reason) return;
       post('api/market/report.php', { listing_id: id, reason: reason.trim().slice(0, 60) }).then((j) => {
-        alert(j && j.ok ? 'Thank you — the listing was reported.' : ((j && j.error && j.error.message) || 'Could not report.'));
-      }).catch(() => {});
+        if (j && j._httpOk && j.ok) showStatus(report, document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Asante, ripoti yako imepokelewa.' : 'Thank you. Your report was received.', false);
+        else showStatus(report, failureText(j), true);
+      }).catch(() => showStatus(report, failureText({ error: { code: 'offline' }, _httpStatus: 0 }), true));
     }
   });
 
@@ -89,42 +107,97 @@
       modal.hidden = true;
       document.body.style.overflow = '';
     }));
-    const form = modal.querySelector('form');
-    if (form) form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (modal.getAttribute('data-payments-enabled') !== '1') {
-        alert('Paystack checkout is temporarily unavailable. No order was placed.');
-        return;
+    const quoteBox = modal.querySelector('[data-order-quote]');
+    const quoteStatus = modal.querySelector('[data-quote-status]');
+    let quoteToken = '';
+    const sw = document.documentElement.lang.toLowerCase().indexOf('sw') === 0;
+    const clearQuote = () => {
+      if (quoteToken !== '') {
+        quoteToken = '';
+        if (quoteBox) quoteBox.hidden = true;
+        const button = form && form.querySelector('button[type="submit"]');
+        if (button) button.textContent = button.getAttribute('data-label') || 'Review price & continue';
       }
-      const emailInput = form.querySelector('[name="email"]');
-      if (!emailInput || !emailInput.reportValidity()) return;
-      const btn = form.querySelector('button[type="submit"]');
-      if (btn) { btn.disabled = true; btn.textContent = 'Opening Paystack…'; }
-      post('api/market/order_create.php', {
-        listing_id: parseInt(form.querySelector('[name="listing_id"]').value, 10) || 0,
-        quantity: parseFloat(qty.value || '0') || 0,
-        fulfilment: fulfilSel ? fulfilSel.value : 'pickup',
-        delivery_address: (form.querySelector('[name="delivery_address"]') || {}).value || '',
-        buyer_note: (form.querySelector('[name="buyer_note"]') || {}).value || '',
-        email: emailInput.value.trim(),
-      }).then((j) => {
-        if (j && j.ok && j.data && j.data.checkout && /^https:\/\/checkout\.paystack\.com\//i.test(j.data.checkout.authorization_url || '')) {
-          window.location.assign(j.data.checkout.authorization_url);
+    };
+    const quoteBody = () => ({
+      items: [{ listing_id: parseInt(modal.querySelector('[name="listing_id"]').value, 10) || 0, quantity: parseFloat(qty.value || '0') || 0 }],
+      fulfilment: fulfilSel ? fulfilSel.value : 'pickup',
+      address: (modal.querySelector('[name="delivery_address"]') || {}).value || '',
+    });
+    const displayQuote = (quote, token, changed) => {
+      if (!quote || !Array.isArray(quote.items) || !quote.items.length) return;
+      const line = quote.items[0];
+      const quoteProduct = modal.querySelector('[data-quote-product]');
+      if (quoteProduct) quoteProduct.textContent = line.product_name + ' · ' + line.quantity + ' ' + line.unit + ' × KES ' + line.unit_price;
+      const set = (selector, text) => { const node = modal.querySelector(selector); if (node) node.textContent = text; };
+      set('[data-quote-subtotal]', 'KES ' + line.subtotal);
+      set('[data-quote-delivery]', 'KES ' + quote.delivery);
+      set('[data-quote-delivery-note]', quote.delivery_note || '');
+      set('[data-quote-fees]', 'KES ' + quote.fees);
+      set('[data-quote-discount]', '− KES ' + quote.discount);
+      set('[data-quote-total]', 'KES ' + quote.total);
+      if (totalEl) totalEl.textContent = 'KES ' + quote.total;
+      quoteToken = token || '';
+      if (quoteBox) quoteBox.hidden = false;
+      if (quoteStatus) quoteStatus.textContent = changed
+        ? (sw ? 'Bei au upatikanaji umebadilika. Kagua jumla hii mpya kabla ya kuendelea.' : 'Price or availability changed. Review this updated total before continuing.')
+        : (sw ? 'Bei na kiasi kilichopo vimehakikiwa. Thibitisha jumla hii ili kuendelea.' : 'Current price and stock checked. Confirm this total to continue.');
+    };
+    const form = modal.querySelector('form');
+    if (form) {
+      form.addEventListener('input', clearQuote);
+      form.addEventListener('change', clearQuote);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (modal.getAttribute('data-payments-enabled') !== '1') {
+          const disabledSubmit = form.querySelector('button[type="submit"]');
+          showStatus(disabledSubmit, sw ? 'Malipo hayapatikani kwa sasa. Hakuna agizo lililowekwa.' : 'Paystack checkout is unavailable. No order was placed.', true);
           return;
         }
-        if (j && j.ok) {
-          modal.querySelector('.mkt-modal__done').hidden = false;
-          modal.querySelector('.mkt-modal__form').hidden = true;
-          const codeEl = modal.querySelector('[data-order-code]');
-          if (codeEl) codeEl.textContent = j.data.order.order_code;
-        } else {
-          if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || 'Send request'; }
-          alert((j && j.error && j.error.message) || 'Could not place the order.');
+        const emailInput = form.querySelector('[name="email"]');
+        if (!emailInput || !emailInput.reportValidity()) return;
+        const btn = form.querySelector('button[type="submit"]');
+        if (!quoteToken) {
+          if (btn) { btn.disabled = true; btn.textContent = sw ? 'Inakagua bei…' : 'Checking current price…'; }
+          post('api/market/quote.php', quoteBody()).then((j) => {
+            if (j && j._httpOk && j.ok && j.data) {
+              displayQuote(j.data.quote, j.data.quote_token, false);
+              if (btn) { btn.disabled = false; btn.textContent = sw ? 'Thibitisha jumla · KES ' + j.data.quote.total : 'Confirm total · KES ' + j.data.quote.total; }
+            } else {
+              if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || 'Review price & continue'; }
+              showStatus(btn, failureText(j), true);
+            }
+          }).catch(() => {
+            if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || 'Review price & continue'; }
+            showStatus(btn, failureText({ error: { code: 'offline' }, _httpStatus: 0 }), true);
+          });
+          return;
         }
-      }).catch(() => {
-        if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || 'Send request'; }
-        alert('Network problem — please try again.');
+        if (btn) { btn.disabled = true; btn.textContent = sw ? 'Inafungua malipo salama…' : 'Opening secure checkout…'; }
+        const body = quoteBody();
+        body.quote_token = quoteToken;
+        body.email = emailInput.value.trim();
+        body.delivery_address = body.address;
+        body.buyer_note = (form.querySelector('[name="buyer_note"]') || {}).value || '';
+        delete body.address;
+        post('api/market/order_create.php', body).then((j) => {
+          if (j && !j.ok && j.error && j.error.code === 'quote_changed' && j.error.quote) {
+            displayQuote(j.error.quote, j.error.quote_token, true);
+            if (btn) { btn.disabled = false; btn.textContent = sw ? 'Thibitisha jumla mpya · KES ' + j.error.quote.total : 'Confirm updated total · KES ' + j.error.quote.total; }
+            return;
+          }
+          if (j && j._httpOk && j.ok && j.data && j.data.checkout
+              && /^https:\/\/checkout\.paystack\.com\//i.test(j.data.checkout.authorization_url || '')) {
+            location.assign(j.data.checkout.authorization_url);
+            return;
+          }
+          if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || 'Review price & continue'; }
+          showStatus(btn, (j && j.error && j.error.message) || failureText(j), true);
+        }).catch(() => {
+          if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || 'Review price & continue'; }
+          showStatus(btn, sw ? 'Muunganisho umekatika. Kagua Maagizo Yangu kabla ya kujaribu tena.' : 'Connection interrupted. Check My Orders before retrying.', true);
+        });
       });
-    });
+    }
   }
 })();

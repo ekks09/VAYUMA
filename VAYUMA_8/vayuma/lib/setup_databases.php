@@ -50,6 +50,7 @@ function vayuma_setup_files(): array
         'database/migrations/2026_12_trial_61_days.sql',
         'database/migrations/paystack_manual_renewal.sql',
         'database/migrations/paystack_marketplace_split.sql',
+        'database/migrations/paystack_checkout_integrity.sql',
     ];
 }
 
@@ -70,6 +71,7 @@ function vayuma_setup_autoload_files(): array
         'database/migrations/2026_12_trial_61_days.sql',
         'database/migrations/paystack_manual_renewal.sql',
         'database/migrations/paystack_marketplace_split.sql',
+        'database/migrations/paystack_checkout_integrity.sql',
     ];
     return array_values(array_diff(vayuma_setup_files(), $adminOnly));
 }

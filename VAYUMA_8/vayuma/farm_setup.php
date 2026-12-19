@@ -14,6 +14,7 @@ require_once __DIR__ . '/includes/schema_guard.php';
 require_once __DIR__ . '/lib/trial_reminders.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/farm_setup_catalogue.php';
+require_once __DIR__ . '/includes/farm_workspace.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: login.php'); exit; }
 if (($_SESSION['role'] ?? '') !== 'farmer') { header('Location: dashboard.php'); exit; }
@@ -24,6 +25,10 @@ $flash = (string)($_SESSION['farm_setup_flash'] ?? ''); unset($_SESSION['farm_se
 $saved = isset($_GET['saved']);
 $stepErrors = $_SESSION['farm_setup_errors'] ?? [];
 $stepOld = $_SESSION['farm_setup_old'] ?? [];
+if (!is_string($_SESSION['farm_setup_location_token'] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $_SESSION['farm_setup_location_token'])) {
+    $_SESSION['farm_setup_location_token'] = bin2hex(random_bytes(32));
+}
+$locationSubmissionToken = $_SESSION['farm_setup_location_token'];
 
 /* ---------- progress ---------- */
 $progress = ['current_step' => 'welcome', 'identity_done' => 0, 'location_done' => 0, 'baseline_done' => 0, 'review_done' => 0, 'active_farm_id' => 0, 'agronomic_consent_at' => null];
@@ -79,7 +84,7 @@ if ($farmId > 0 && $step !== 'welcome') {
             $farm = $stmt->get_result()->fetch_assoc(); $stmt->close();
         }
         if ($farm) {
-            $stmt = $conn->prepare('SELECT county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
+            $stmt = $conn->prepare('SELECT county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source, updated_at FROM farm_locations WHERE farm_id=? LIMIT 1');
             if ($stmt) {
                 $stmt->bind_param('i', $farmId); $stmt->execute();
                 $location = $stmt->get_result()->fetch_assoc(); $stmt->close();
@@ -97,6 +102,7 @@ if ($farmId > 0 && $step !== 'welcome') {
     } catch (Throwable $e) { error_log('VAYUMA farm prefill unavailable.'); $farmId = 0; }
 }
 if ($farmId > 0 && $step !== 'welcome' && !$farm) { header('Location: farm_setup.php'); exit; }
+$locationSnapshotSignature = vayuma_farm_location_signature($farmId, $userId, is_array($location) ? $location : null, (string)($_SESSION['vayuma_csrf_token'] ?? ''));
 
 /* ---------- old input overrides prefill ---------- */
 $old = $stepOld[$step] ?? [];
@@ -246,14 +252,14 @@ $todayIso = date('Y-m-d');
         </ul>
 
         <div class="fs-checklist" aria-label="Your setup checklist">
-            <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></span> Account created</div>
+            <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg></span> Account created</div>
             <?php if ($idRecorded === true): ?>
-                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></span> National ID recorded</div>
+                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg></span> National ID recorded</div>
             <?php elseif ($idRecorded === false): ?>
                 <a class="fs-chip fs-chip--todo" href="profile_setup.php">Add your National ID <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             <?php endif; ?>
             <?php if ($progress['review_done']): ?>
-                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261202#va-icon-checkmark"/></svg></span> Farm details complete</div>
+                <div class="fs-chip fs-chip--done"><span aria-hidden="true"><svg class="va-icon" width="12" height="12"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg></span> Farm details complete</div>
             <?php elseif ($progress['identity_done']): ?>
                 <div class="fs-chip fs-chip--todo">Farm details in progress</div>
             <?php else: ?>
@@ -312,8 +318,9 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title">Farm details</h1>
         <p class="fs-lead">Tell VAYUMA about this farm. You can register more farms later.</p>
-        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" data-queue-account="<?= (int)$userId ?>" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h(bin2hex(random_bytes(16))) ?>">
             <input type="hidden" name="step" value="identity">
             <?php if (isset($_GET['intent']) && $_GET['intent'] === 'new'): ?><input type="hidden" name="intent" value="new_farm"><?php endif; ?>
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
@@ -367,9 +374,13 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title"><?= $h(t('fs_loc_title')) ?></h1>
         <p class="fs-lead"><?= $h(t('fs_loc_lead')) ?></p>
-        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" id="locationForm" class="<?= $hasSavedGps ? 'is-gps' : '' ?>" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" data-queue-account="<?= (int)$userId ?>" id="locationForm" class="<?= $hasSavedGps ? 'is-gps' : '' ?>" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h(bin2hex(random_bytes(16))) ?>">
             <input type="hidden" name="step" value="location">
+            <input type="hidden" name="submission_token" value="<?= $h($locationSubmissionToken) ?>">
+            <input type="hidden" name="location_updated_at" value="<?= $h($location['updated_at'] ?? '') ?>">
+            <input type="hidden" name="location_signature" value="<?= $h($locationSnapshotSignature) ?>">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <input type="hidden" name="location_mode" id="location_mode" value="<?= $h($val('location_mode', ($location['location_source'] ?? 'catalogue') === 'manual' ? 'manual' : 'catalogue')) ?>">
             <input type="hidden" name="location_method" id="location_method" value="<?= $h($val('location_method', 'gps')) ?>">
@@ -489,8 +500,9 @@ $todayIso = date('Y-m-d');
     <section class="fs-card">
         <h1 class="fs-title"><?= $h(t('fs_base_title')) ?></h1>
         <p class="fs-lead"><?= $h(t('fs_base_lead')) ?></p>
-        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" id="baselineForm" novalidate>
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" data-queue-account="<?= (int)$userId ?>" id="baselineForm" novalidate>
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h(bin2hex(random_bytes(16))) ?>">
             <input type="hidden" name="step" value="baseline">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <script id="cropMap" type="application/json"><?= $cropMapJs ?></script>
@@ -666,8 +678,9 @@ $todayIso = date('Y-m-d');
             </div>
         </div>
 
-        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step">
+        <form method="POST" action="auth/save_farm_step.php" data-offline-queue="save_farm_step" data-queue-account="<?= (int)$userId ?>">
             <?= vayuma_csrf_field() ?>
+            <input type="hidden" name="client_request_uuid" value="<?= $h(bin2hex(random_bytes(16))) ?>">
             <input type="hidden" name="step" value="review">
             <?php if ($farmId > 0): ?><input type="hidden" name="farm_id" value="<?= (int)$farmId ?>"><?php endif; ?>
             <div class="fs-actions">

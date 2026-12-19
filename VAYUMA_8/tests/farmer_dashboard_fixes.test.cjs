@@ -108,6 +108,40 @@ test('upstream weather failures keep the resolved farm point for an accurate ret
   assert.match(unavailable, /'mode' => \$coords\['mode'\]/);
 });
 
+test('farm location writes are single-flight, session-bound, ownership-checked and optimistic', () => {
+  const setup = read('farm_setup.php');
+  const edit = read('farm_edit.php');
+  const save = read('auth/save_farm_step.php');
+  const update = read('auth/update_farm.php');
+  const workspace = read('includes/farm_workspace.php');
+  const js = read('frontend/js/farm-setup.js');
+  for (const [page, src] of [['setup', setup], ['edit', edit]]) {
+    assert.match(src, /location_updated_at/ , page + ' sends the loaded location version');
+    assert.match(src, /location_signature/, page + ' sends the signed snapshot');
+    assert.match(src, /submission_token/, page + ' sends a session-bound submit token');
+    assert.match(src, /Cache-Control: private, no-store/, page + ' is never served from stale page cache');
+  }
+  for (const [handler, src] of [['setup', save], ['edit', update]]) {
+    assert.match(src, /hash_equals\(/, handler + ' verifies tokens/snapshots in constant time');
+    assert.match(src, /FOR UPDATE/, handler + ' locks the farm/location in a transaction');
+    assert.match(src, /vayuma_farm_location_signature\(/, handler + ' rejects stale location snapshots');
+    assert.match(src, /vayuma_owned_farm|farm_setup_owned_farm/, handler + ' checks farm ownership');
+  }
+  assert.match(workspace, /function vayuma_farm_location_signature\(/);
+  assert.match(js, /form\.dataset\.vayumaSubmitLock/);
+  assert.match(js, /form\.setAttribute\('aria-busy', 'true'\)/);
+  assert.match(js, /button\.disabled = true/);
+  assert.match(update, /expireCacheForRefresh\(\$farmId, \$userId\)/, 'saved farm weather cache is invalidated');
+  assert.match(update, /UPDATE farmer_onboarding_progress SET active_farm_id/);
+  assert.match(read('farmer_dashboard.php'), /Cache-Control: private, no-store/);
+  const weather = read('weather.php');
+  assert.match(weather, /Cache-Control: private, no-store/);
+  assert.match(weather, /\$_GET\['farm_id'\]/, 'weather accepts the explicit farm_id route');
+  assert.match(weather, /foreach \(\$ownedFarms as \$f\)/, 'requested weather farm is resolved only from owned farms');
+  const profile = read('profile.php');
+  assert.match(profile, /\$_SESSION\['active_farm_id'\] = \$suFarmId/, 'profile return flow keeps the selected farm active');
+  assert.match(read('sw.js'), /private\\|no-store\\|no-cache/, 'service worker will not cache personalized farm pages');
+});
 test('checklist renders AI tasks without the AI suggested badge', () => {
   const plan = read('lib/farm_daily_plan.php');
   assert.match(plan, /\$badgeHtml = \(string\)\$item\['source'\] === 'ai'\s*\?\s*''/s);

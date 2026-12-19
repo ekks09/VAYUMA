@@ -88,7 +88,7 @@ foreach ($stubRoles as $stub) {
 }
 check('10 stakeholder dashboards render through the shared core (one nav integration)', $stubsOk);
 check('shared core carries the role-aware bottom nav', strpos($coreSrc, 'mobile_bottom_nav.php') !== false);
-check('shared core loads the mobile shell stylesheet', strpos($coreSrc, 'frontend/css/mobile-app.css?v=4') !== false);
+check('shared core loads the mobile shell stylesheet', strpos($coreSrc, 'frontend/css/mobile-app.css?v=5') !== false);
 foreach (['transport_dashboard.php', 'finance_dashboard.php', 'stakeholder_dashboard.php'] as $page) {
     $src = file_get_contents($appRoot . '/' . $page);
     check("$page carries the shared nav + mobile shell", strpos($src, 'mobile_bottom_nav.php') !== false && strpos($src, 'm-has-nav') !== false);
@@ -214,7 +214,7 @@ check('buyer summary replaces static stat text with real counts', strpos(file_ge
 foreach (['stakeholder_dashboard_core.php', 'stakeholder_dashboard.php', 'cooperative_dashboard.php', 'extension_dashboard.php', 'researcher_dashboard.php', 'finance_dashboard.php', 'consumer_dashboard.php', 'transport_dashboard.php'] as $page) {
     check("$page carries shared quick actions", strpos(file_get_contents($appRoot . '/' . $page), 'vayuma_workspace_quick_actions') !== false);
 }
-check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=4') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
+check('finance dashboard loads the mobile stylesheet with its bottom nav (5A regression)', strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile-app.css?v=5') !== false && strpos(file_get_contents($appRoot . '/finance_dashboard.php'), 'mobile_bottom_nav.php') !== false);
 check('farmer dashboard has no emoji icons', preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $farmerSrc) === 0);
 $swSrc2 = file_get_contents($appRoot . '/sw.js');
 check('cache version bumped for shared styles (v35)', strpos($swSrc2, 'vayuma-public-v35') !== false);
@@ -237,7 +237,7 @@ $orderSrc = file_get_contents($appRoot . '/place_order.php');
 check('legacy cash-style order endpoint is retired and cannot mutate orders', strpos($orderSrc, 'endpoint retired') !== false && strpos($orderSrc, 'no order was created') !== false && strpos($orderSrc, 'INSERT INTO orders') === false);
 $marketOrderSrc = file_get_contents($appRoot . '/lib/market_orders.php');
 check('Paystack order engine keeps row locks and concurrency-safe stock validation', strpos($marketOrderSrc, 'FOR UPDATE') !== false && strpos($marketOrderSrc, 'begin_transaction') !== false && strpos($marketOrderSrc, 'quantity >= ?') !== false);
-check('new order records its payment method before settlement', strpos($marketOrderSrc, 'payment_method)') !== false && strpos($marketOrderSrc, "'paystack'") !== false);
+check('new order records its payment method and checkout token before settlement', strpos($marketOrderSrc, 'payment_method, checkout_token)') !== false && strpos($marketOrderSrc, "'paystack'") !== false);
 check('payments are never marked paid by a user action', strpos($orderSrc, "'paid'") === false);
 
 $updateSrc = file_get_contents($appRoot . '/auth/update_listing.php');

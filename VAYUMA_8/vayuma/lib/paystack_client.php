@@ -13,8 +13,10 @@
  *   paystack_client_verify(string $reference) -> array   // GET /transaction/verify/:reference
  *   paystack_client_refund(int $transactionId, int $amountMinor, string $reason) -> array  // POST /refund
  *
- * Requires: PAYSTACK_SECRET_KEY, PAYSTACK_PUBLIC_KEY, PAYSTACK_WEBHOOK_SECRET
- * All must be non-placeholder values matching the configured environment.
+ * Requires a server-side API secret, explicit merchant-confirmed checkout
+ * channels, and a matching currency. Standard webhook HMAC uses the API secret;
+ * alternate timestamped-signature secrets are optional. A public key is optional
+ * because the browser never initializes this hosted checkout.
  */
 
 declare(strict_types=1);
@@ -33,17 +35,33 @@ function paystack_client_config(): array
         }
 
         // Fail startup if required keys are missing or placeholders.
-        $required = ['secret_key', 'public_key', 'webhook_secrets', 'currency', 'checkout_channels'];
+        $required = ['secret_key', 'webhook_secrets', 'currency', 'checkout_channels', 'capabilities_confirmed'];
         foreach ($required as $key) {
-            if (!array_key_exists($key, $config) || (string)$config[$key] === '') {
+            if (!array_key_exists($key, $config)) {
+                throw new RuntimeException('Paystack configuration key missing: ' . $key);
+            }
+            // webhook secrets and checkout channels are arrays; avoid silently
+            // coercing them to the string "Array" during configuration checks.
+            if ($key === 'webhook_secrets' || $key === 'checkout_channels') {
+                if (!is_array($config[$key])) throw new RuntimeException('Paystack configuration key has an invalid type: ' . $key);
+                continue;
+            }
+            if (!is_scalar($config[$key]) || trim((string)$config[$key]) === '') {
                 throw new RuntimeException('Paystack configuration key missing: ' . $key);
             }
         }
 
         $secretKey = (string)($config['secret_key'] ?? '');
-        $publicKey = (string)($config['public_key'] ?? '');
-        $environment = strtolower(trim((string)($config['environment'] ?? 'test')));
-
+        $publicKey = trim((string)($config['public_key'] ?? ''));
+        $environment = strtolower(trim((string)($config['environment'] ?? '')));
+        $appEnvironment = strtolower(trim((string)getenv('APP_ENV')));
+        if (!in_array($appEnvironment, ['production', 'staging', 'development', 'local', 'test'], true)) {
+            throw new RuntimeException('APP_ENV must be explicitly configured before payment processing.');
+        }
+        $requiredMode = $appEnvironment === 'production' ? 'live' : 'test';
+        if ($environment !== $requiredMode) {
+            throw new RuntimeException('Paystack mode does not match the application environment.');
+        }
         if ($secretKey === '' || str_starts_with($secretKey, 'YOUR_')) {
             throw new RuntimeException('PAYSTACK_SECRET_KEY is not configured.');
         }
@@ -52,21 +70,24 @@ function paystack_client_config(): array
             throw new RuntimeException('PAYSTACK_SECRET_KEY does not match the configured environment (' . $environment . ').');
         }
 
-        if ($publicKey === '' || str_starts_with($publicKey, 'YOUR_')) {
-            throw new RuntimeException('PAYSTACK_PUBLIC_KEY is not configured.');
-        }
-        $publicPrefix = $environment === 'live' ? 'pk_live_' : 'pk_test_';
-        if (!str_starts_with($publicKey, $publicPrefix)) {
-            throw new RuntimeException('PAYSTACK_PUBLIC_KEY does not match the configured environment (' . $environment . ').');
-        }
-
-        $webhookSecrets = array_filter((array)($config['webhook_secrets'] ?? []), static function ($s): bool {
-            return is_string($s) && trim($s) !== '' && !str_starts_with(trim($s), 'YOUR_');
-        });
-        if ($webhookSecrets === []) {
-            throw new RuntimeException('PAYSTACK_WEBHOOK_SECRET is not configured.');
+        if ($publicKey !== '' && !str_starts_with($publicKey, 'YOUR_')) {
+            $publicPrefix = $environment === 'live' ? 'pk_live_' : 'pk_test_';
+            if (!str_starts_with($publicKey, $publicPrefix)) {
+                throw new RuntimeException('PAYSTACK_PUBLIC_KEY does not match the configured environment (' . $environment . ').');
+            }
         }
 
+        if ((string)$config['capabilities_confirmed'] !== '1') {
+            throw new RuntimeException('Paystack merchant capabilities have not been confirmed.');
+        }
+        $configuredChannels = array_values(array_unique((array)$config['checkout_channels']));
+        if ($configuredChannels === [] || array_diff($configuredChannels, (array)($config['channels'] ?? []))) {
+            throw new RuntimeException('Paystack checkout channels have not been confirmed.');
+        }
+
+        // Paystack's standard X-Paystack-Signature is verified with the API
+        // secret above. Optional webhookSecrets support the separate timestamped
+        // Paystack-Signature format when that format is configured by the host.
         if (strtoupper(trim((string)($config['currency'] ?? ''))) !== 'KES') {
             throw new RuntimeException('PAYSTACK_CURRENCY must be KES for VAYUMA Kenya.');
         }
@@ -90,14 +111,32 @@ function paystack_client_config(): array
  *
  * Returns Paystack initialize response data array.
  */
+function paystack_amount_minor_units($amount): int
+{
+    $value = trim((string)$amount);
+    if (!preg_match('/^(?:0|[1-9][0-9]*)(?:\\.([0-9]{1,2}))?$/', $value)) {
+        throw new InvalidArgumentException('Payment amount must be a positive decimal with at most two places.');
+    }
+    [$whole, $fraction] = array_pad(explode('.', $value, 2), 2, '');
+    if (strlen($whole) > 10) throw new InvalidArgumentException('Payment amount is outside the supported range.');
+    $minor = ((int)$whole * 100) + (int)str_pad($fraction, 2, '0');
+    if ($minor < 1 || $minor > 1000000000000) {
+        throw new InvalidArgumentException('Payment amount is outside the supported range.');
+    }
+    return $minor;
+}
+
 function paystack_client_initialize(array $payload): array
 {
+    if (getenv('PAYMENTS_ENABLED') !== '1') {
+        throw new RuntimeException('New Paystack checkout is not explicitly enabled.');
+    }
     $config = paystack_client_config();
 
     $defaults = [
-        'currency' => 'KES',
+        'currency' => $config['currency'] ?? '',
         'callback_url' => $config['callback_url'] ?? '',
-        'channels' => $config['checkout_channels'] ?? ['mobile_money'],
+        'channels' => $config['checkout_channels'] ?? [],
     ];
     $payload = array_merge($defaults, $payload);
 
@@ -108,16 +147,21 @@ function paystack_client_initialize(array $payload): array
         throw new InvalidArgumentException('Payment amount must be greater than zero.');
     }
 
-    // Amount in KES minor units (cents equivalent). Server-computed — never trust client amounts.
-    $payload['amount'] = (int)round((float)$payload['amount'] * 100);
-    if ($payload['amount'] < 1 || $payload['amount'] > 1000000000000) {
-        throw new InvalidArgumentException('Payment amount is outside the supported range.');
+    // Paystack accepts integer minor units. Parse the server-calculated decimal
+    // exactly; do not let binary floating-point rounding change the charge.
+    $payload['amount'] = paystack_amount_minor_units($payload['amount']);
+    $payloadCurrency = strtoupper(trim((string)($payload['currency'] ?? '')));
+    if ($payloadCurrency !== strtoupper((string)$config['currency'])) {
+        throw new InvalidArgumentException('Payment currency does not match the configured merchant currency.');
     }
-
-    $channel = $payload['channel'] ?? 'mobile_money';
-    if (!in_array($channel, (array)($config['channels'] ?? []), true)) {
-        throw new InvalidArgumentException('Unsupported Paystack channel: ' . $channel);
+    $allowedCheckoutChannels = (array)$config['checkout_channels'];
+    $requestedChannels = $payload['channels'] ?? $allowedCheckoutChannels;
+    if (!is_array($requestedChannels) || $requestedChannels === []
+        || array_diff($requestedChannels, $allowedCheckoutChannels)) {
+        throw new InvalidArgumentException('Checkout methods are not enabled for this merchant account.');
     }
+    $payload['channels'] = array_values(array_unique($requestedChannels));
+    unset($payload['channel'], $payload['mobile_money']);
 
     // Metadata must declare a domain for audit and routing.
     $metadata = $payload['metadata'] ?? [];
@@ -127,15 +171,15 @@ function paystack_client_initialize(array $payload): array
     if (!in_array($metadata['domain'] ?? '', ['subscription', 'marketplace'], true)) {
         throw new InvalidArgumentException('Payment metadata domain must be subscription or marketplace.');
     }
-
-    // Mobile money requires phone and provider
-    if ($channel === 'mobile_money') {
-        if (empty($payload['mobile_money']['phone'])) {
-            throw new InvalidArgumentException('Mobile money phone number is required.');
-        }
-        if (empty($payload['mobile_money']['provider'])) {
-            throw new InvalidArgumentException('Mobile money provider is required.');
-        }
+    $reference = trim((string)($payload['reference'] ?? ''));
+    if ($reference === '') $reference = 'VY-' . strtoupper(bin2hex(random_bytes(16)));
+    if (strlen($reference) > 100 || !preg_match('/^[A-Za-z0-9._-]+$/', $reference)) {
+        throw new InvalidArgumentException('Payment reference is invalid.');
+    }
+    $payload['reference'] = $reference;
+    $callback = trim((string)($payload['callback_url'] ?? ''));
+    if (!filter_var($callback, FILTER_VALIDATE_URL) || strtolower((string)parse_url($callback, PHP_URL_SCHEME)) !== 'https') {
+        throw new InvalidArgumentException('A verified HTTPS payment callback is required.');
     }
 
     $response = paystack_api('/transaction/initialize', 'POST', $payload);
@@ -162,6 +206,9 @@ function paystack_client_verify(string $reference): array
         throw new RuntimeException($response['message'] ?? 'Paystack verification failed.');
     }
     $data = $response['data'] ?? $response;
+    if (!is_array($data) || !hash_equals(trim($reference), (string)($data['reference'] ?? ''))) {
+        throw new RuntimeException('Verified transaction reference does not match the request.');
+    }
     if (strtoupper((string)($data['currency'] ?? '')) !== 'KES') {
         throw new RuntimeException('Verified transaction currency is not KES.');
     }

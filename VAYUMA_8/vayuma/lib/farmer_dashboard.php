@@ -2,8 +2,9 @@
 /**
  * VAYUMA — Farmer dashboard cards (deterministic, no AI, no writes).
  *
- *   • Farm Setup Progress  — ONE card for every setup nudge (profile, free
- *     month, farm location, first crop, planting dates, first listing).
+ *   • Farm Profile Checklist — post-setup completeness nudges (location, first
+ *     crop, planting dates, payout details); lifecycle completion lives in the
+ *     shared intelligence profile and gates dashboard access separately.
  *   • Today & Next 7 Days  — the daily checklist plus the calendar rows of the
  *     coming week, with a single "set planting date" prompt.
  *   • Marketplace          — zero state ("No produce listed yet") until the
@@ -66,7 +67,7 @@ function vayuma_fd_arrow(): string
 
 function vayuma_fd_sprite(string $icon): string
 {
-    return '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261202#va-icon-' . vayuma_fd_h($icon) . '"/></svg>';
+    return '<svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-' . vayuma_fd_h($icon) . '"/></svg>';
 }
 
 /** Short date label: "Today", "Tomorrow", else "Wed 2 Dec" (en / sw). */

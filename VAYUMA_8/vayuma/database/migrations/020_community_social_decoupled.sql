@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS community_post_comments (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   post_key VARCHAR(64) NOT NULL COMMENT 'references post_key, not community_posts.id',
   parent_id BIGINT UNSIGNED NULL COMMENT 'nullable thread parent (self-referential)',
+  depth TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'thread depth, capped by API',
   user_id INT NOT NULL COMMENT 'matches users.id (INT); no FK to community_posts',
   author_display VARCHAR(120) NOT NULL COMMENT 'display name rendered in-app',
   body VARCHAR(1500) NOT NULL COMMENT 'sanitized plain text, 1..1500 chars',

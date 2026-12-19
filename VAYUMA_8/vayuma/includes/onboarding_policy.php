@@ -55,13 +55,41 @@ function vayuma_onboarding_phone(string $raw): ?string
     return $phone;
 }
 
+/** Canonicalize county display variants (e.g. legacy Muranga and Murang'a) to one saved value. */
+function vayuma_onboarding_county_key(string $name): string
+{
+    return strtolower((string)(preg_replace('/[^a-z]/i', '', trim($name)) ?? ''));
+}
+
+function vayuma_onboarding_counties(): array
+{
+    require_once __DIR__ . '/farm_setup_catalogue.php';
+    return vayuma_kenya_counties_static();
+}
+
+function vayuma_onboarding_canonical_county(string $raw, array $allowed = []): ?string
+{
+    $key = vayuma_onboarding_county_key($raw);
+    if ($key === '') return null;
+    $canonical = null;
+    foreach (vayuma_onboarding_counties() as $county) {
+        if (vayuma_onboarding_county_key($county) === $key) { $canonical = $county; break; }
+    }
+    if ($canonical === null) return null;
+    if ($allowed !== []) {
+        $allowedKeys = array_map(static fn($name) => vayuma_onboarding_county_key((string)$name), $allowed);
+        if (!in_array($key, $allowedKeys, true)) return null;
+    }
+    return $canonical;
+}
+
 /** Validation does not grant consent or create a VAYUMA login. National ID is optional for staff intake; account claim still verifies it separately. */
 function vayuma_onboarding_validate(array $input, array $counties, bool $farmerIdOptional = true): array
 {
     $get = static fn(string $key): string => is_string($input[$key] ?? null) ? trim($input[$key]) : '';
     $name = $get('full_name');
     $phone = vayuma_onboarding_phone($get('phone'));
-    $county = $get('county');
+    $county = vayuma_onboarding_canonical_county($get('county'), $counties) ?? '';
     $activity = $get('activity');
     $size = $get('farm_size');
     $unit = $get('farm_size_unit');
@@ -97,7 +125,7 @@ function vayuma_onboarding_validate(array $input, array $counties, bool $farmerI
     require_once __DIR__ . '/role_routes.php';
     if ($name === '' || mb_strlen($name, 'UTF-8') > 100 || mb_strlen($name, 'UTF-8') < 2) return [null, 'Enter a full name of 2 to 100 characters.'];
     if ($phone === null) return [null, 'Enter a valid phone number.'];
-    if (!in_array($county, $counties, true)) return [null, 'Select a valid county.'];
+    if ($county === '') return [null, 'Choose one of the 47 Kenyan counties from the County list.'];
     if (vayuma_role_route($role, 'dashboard') === null) return [null, 'Select a valid stakeholder category.'];
     if (!in_array($language, ['en', 'sw'], true)) return [null, 'Select a preferred language.'];
     if ($get('consent') !== 'yes') return [null, 'Confirm the person agreed to this record.'];

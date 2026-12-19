@@ -222,6 +222,8 @@ if (!function_exists('vayuma_ledger_summary')) {
         $typesE = $types;
 
         $out = [
+            'available' => true,
+            'error_code' => null,
             'period' => $period,
             'currency' => 'KES',
             'as_of' => $now->format('c'),
@@ -237,50 +239,50 @@ if (!function_exists('vayuma_ledger_summary')) {
 
         try {
             $sql = 'SELECT CAST(ROUND(COALESCE(SUM(e.amount),0)*100) AS SIGNED) AS cents, COUNT(e.id) AS cnt'
-                . ' FROM farm_expenses e WHERE' . substr($where, 1) . $dateExp . $delExp;
+                . ' FROM farm_expenses e WHERE ' . ltrim($where) . $dateExp . $delExp;
             $stmt = $conn->prepare($sql);
-            if ($stmt) {
-                $stmt->bind_param($typesE, ...$params);
-                $stmt->execute();
-                $row = $stmt->get_result()->fetch_assoc();
-                $stmt->close();
-                $out['expenses']['cents'] = (int)($row['cents'] ?? 0);
-                $out['expenses']['count'] = (int)($row['cnt'] ?? 0);
-            }
+            if (!$stmt) throw new RuntimeException('ledger expense summary prepare failed');
+            $stmt->bind_param($typesE, ...$params);
+            if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('ledger expense summary query failed'); }
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            $out['expenses']['cents'] = (int)($row['cents'] ?? 0);
+            $out['expenses']['count'] = (int)($row['cnt'] ?? 0);
+
             $sql = 'SELECT CAST(ROUND(COALESCE(SUM(s.amount),0)*100) AS SIGNED) AS cents, COUNT(s.id) AS cnt'
-                . ' FROM farm_sales s WHERE' . substr($where, 1) . $dateSale . $delSale;
+                . ' FROM farm_sales s WHERE ' . ltrim($where) . $dateSale . $delSale;
             $stmt = $conn->prepare($sql);
-            if ($stmt) {
-                $stmt->bind_param($typesE, ...$params);
-                $stmt->execute();
-                $row = $stmt->get_result()->fetch_assoc();
-                $stmt->close();
-                $out['sales']['cents'] = (int)($row['cents'] ?? 0);
-                $out['sales']['count'] = (int)($row['cnt'] ?? 0);
-            }
+            if (!$stmt) throw new RuntimeException('ledger sales summary prepare failed');
+            $stmt->bind_param($typesE, ...$params);
+            if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('ledger sales summary query failed'); }
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            $out['sales']['cents'] = (int)($row['cents'] ?? 0);
+            $out['sales']['count'] = (int)($row['cnt'] ?? 0);
 
             // Where expenses went (top categories, honest percentages).
             $sql = 'SELECT e.expense_category AS category, CAST(ROUND(COALESCE(SUM(e.amount),0)*100) AS SIGNED) AS cents'
-                . ' FROM farm_expenses e WHERE' . substr($where, 1) . $dateExp . $delExp
+                . ' FROM farm_expenses e WHERE ' . ltrim($where) . $dateExp . $delExp
                 . ' GROUP BY e.expense_category ORDER BY cents DESC LIMIT 8';
             $stmt = $conn->prepare($sql);
-            if ($stmt) {
-                $stmt->bind_param($typesE, ...$params);
-                $stmt->execute();
-                $res = $stmt->get_result();
-                while ($r = $res->fetch_assoc()) {
-                    $c = (int)($r['cents'] ?? 0);
-                    $out['by_category'][] = [
-                        'category' => (string)($r['category'] ?? 'other'),
-                        'total' => number_format($c / 100, 2, '.', ''),
-                        'cents' => $c,
-                        'pct' => $out['expenses']['cents'] > 0 ? (int)round($c / $out['expenses']['cents'] * 100) : 0,
-                    ];
-                }
-                $stmt->close();
+            if (!$stmt) throw new RuntimeException('ledger category summary prepare failed');
+            $stmt->bind_param($typesE, ...$params);
+            if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('ledger category summary query failed'); }
+            $res = $stmt->get_result();
+            while ($res && ($r = $res->fetch_assoc())) {
+                $c = (int)($r['cents'] ?? 0);
+                $out['by_category'][] = [
+                    'category' => (string)($r['category'] ?? 'other'),
+                    'total' => number_format($c / 100, 2, '.', ''),
+                    'cents' => $c,
+                    'pct' => $out['expenses']['cents'] > 0 ? (int)round($c / $out['expenses']['cents'] * 100) : 0,
+                ];
             }
+            $stmt->close();
         } catch (Throwable $e) {
-            error_log('VAYUMA ledger summary skipped: ' . substr($e->getMessage(), 0, 140));
+            $out['available'] = false;
+            $out['error_code'] = 'ledger_summary_unavailable';
+            error_log('VAYUMA ledger summary query failed: ' . get_class($e));
         }
 
         $expC = $out['expenses']['cents'];
@@ -353,7 +355,7 @@ if (!function_exists('vayuma_ledger_filtered_totals')) {
             [$where, $types, $params] = vayuma_ledger_filter_where($alias, $typeVal, $filters, $userId, $farmId, $del);
             if ($where === null) continue;
             try {
-                $sql = "SELECT CAST(ROUND(COALESCE(SUM({$alias}.amount),0)*100) AS SIGNED) AS cents, COUNT({$alias}.id) AS cnt FROM {$table} {$alias} WHERE" . substr($where, 1);
+                $sql = "SELECT CAST(ROUND(COALESCE(SUM({$alias}.amount),0)*100) AS SIGNED) AS cents, COUNT({$alias}.id) AS cnt FROM {$table} {$alias} WHERE " . ltrim($where);
                 $stmt = $conn->prepare($sql);
                 if (!$stmt) continue;
                 $stmt->bind_param($types, ...$params);

@@ -1,41 +1,47 @@
-/* VAYUMA — offline save queue (low-bandwidth field use).
- *
- * Forms marked [data-offline-queue] never lose a save: when the network is
- * down (or the POST fails), the submission is serialized into localStorage
- * with a client_request_uuid and replayed when connectivity returns. The
- * server deduplicates on that uuid (vayuma_sync_receipts), so a retry can
- * never double-save. The user always sees the state: "Saving…", "Saved
- * offline — will sync", "Synced".
- */
+/* VAYUMA — account-isolated offline form queue.
+ * Setup saves carry client_request_uuid so server retries are idempotent.
+ * Local storage means "saved on this device" until the server confirms sync. */
 (function () {
   'use strict';
   var KEY = 'vayuma_offline_queue_v1';
+  var replaying = false;
 
   function load() {
-    try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; }
+    try {
+      var value = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(value) ? value.filter(function (item) { return item && item.action && item.payload; }) : [];
+    } catch (e) { return []; }
   }
   function save(items) {
-    try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { /* storage full: keep going */ }
+    try { localStorage.setItem(KEY, JSON.stringify(items)); return true; }
+    catch (e) { return false; }
   }
   function uuid() {
-    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-    return 'q-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    var bytes = new Uint8Array(16);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (var i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return Array.from(bytes).map(function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+  }
+  function accountId(form) {
+    var field = form && form.getAttribute('data-queue-account');
+    var meta = document.querySelector('meta[name="vayuma-account-id"]');
+    var value = field || (meta && meta.content) || '';
+    return /^\d{1,12}$/.test(String(value)) && Number(value) > 0 ? String(Number(value)) : '';
   }
   function isSwahili() {
     return (document.documentElement.getAttribute('lang') || '').toLowerCase().indexOf('sw') === 0;
   }
-
-  /* Inline status line under the submit button — never silent. */
   function statusFor(form) {
     var el = form.querySelector('[data-offline-status]');
     if (el && el.isConnected) return el;
     el = document.createElement('p');
     el.setAttribute('data-offline-status', '');
     el.hidden = true;
+    el.setAttribute('role', 'status');
     el.style.cssText = 'margin:8px 0 0;font-size:12px;font-weight:600;';
     var btn = form.querySelector('button[type="submit"], input[type="submit"]');
-    if (btn && btn.parentNode) btn.parentNode.appendChild(el);
-    else form.appendChild(el);
+    if (btn && btn.parentNode) btn.parentNode.appendChild(el); else form.appendChild(el);
     return el;
   }
   function say(form, message, tone) {
@@ -44,85 +50,209 @@
     el.hidden = !message;
     el.style.color = tone === 'error' ? '#B42318' : (tone === 'success' ? '#0C5C2C' : '#52655A');
   }
-
-  function enqueue(form) {
-    var fd = new FormData(form);
-    var uuidVal = fd.get('client_request_uuid');
-    if (!uuidVal) {
-      fd.set('client_request_uuid', uuid());
+  function values(form, submitter) {
+    var fd = new FormData(form), payload = {};
+    fd.forEach(function (v, k) { if (typeof v === 'string') payload[k] = v; });
+    // FormData(form) omits the clicked button. Setup relies on submitter names
+    // for explicit choices such as "Set date later" and location-only saves.
+    if (submitter && submitter.name) payload[submitter.name] = String(submitter.value || '');
+    return payload;
+  }
+  function queueKey(item) {
+    return String(item.account_id || '') + ':' + String(item.client_request_uuid || '') + ':' + String(item.endpoint || '');
+  }
+  function enqueue(form, payload) {
+    var account = accountId(form);
+    if (!account) {
+      say(form, isSwahili() ? 'Hifadhi imeshindikana. Ingia tena kisha ujaribu.' : 'Could not save this change locally. Sign in and try again.', 'error');
+      return false;
     }
-    var payload = {};
-    fd.forEach(function (v, k) {
-      if (typeof v === 'string') payload[k] = v; /* files wait for connectivity */
-    });
+    payload = payload || values(form);
+    if (!payload.client_request_uuid) payload.client_request_uuid = uuid();
     var items = load();
-    items.push({
+    var item = {
       action: form.getAttribute('action'),
       endpoint: form.getAttribute('data-offline-queue') || 'form',
+      account_id: account,
+      client_request_uuid: payload.client_request_uuid,
       payload: payload,
       queued_at: new Date().toISOString()
-    });
-    save(items);
-    say(form, isSwahili() ? 'Imehifadhiwa hapa nitakapokuwa mtandaoni — rudi upendavyo.' : 'Saved on this device — will sync when you are back online.', 'success');
+    };
+    if (!items.some(function (existing) { return queueKey(existing) === queueKey(item); })) {
+      if (items.length >= 100) {
+        say(form, isSwahili() ? 'Foleni imejaa; unganisha mtandao na usawazishe kwanza.' : 'The offline queue is full. Reconnect and sync before adding another save.', 'error');
+        return false;
+      }
+      items.push(item);
+      if (!save(items)) {
+        say(form, isSwahili() ? 'Hifadhi ya kifaa haipatikani. Usifunge ukurasa; jaribu tena ukiwa mtandaoni.' : 'Device storage is unavailable. Keep this page open and retry when connected.', 'error');
+        return false;
+      }
+    }
+    say(form, isSwahili() ? 'Imehifadhiwa kwenye kifaa hiki — itasawazishwa mtandao ukirudi.' : 'Saved on this device — not yet on the server. It will sync when you reconnect.', 'pending');
+    return true;
   }
-
-  function replay() {
-    var items = load();
-    if (!items.length) return;
-    save([]);
-    var remaining = [];
-    var done = 0;
-    items.forEach(function (item) {
-      var body = new URLSearchParams();
-      Object.keys(item.payload || {}).forEach(function (k) { body.append(k, item.payload[k]); });
-      fetch(item.action, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString()
-      }).then(function (r) {
-        done++;
-        if (!r.ok) remaining.push(item);
-        if (done === items.length && remaining.length) {
-          var merged = load().concat(remaining);
-          save(merged);
-        }
-        if (done === items.length) {
-          document.querySelectorAll('form[data-offline-queue]').forEach(function (f) {
-            var st = f.querySelector('[data-offline-status]');
-            if (st && !st.hidden && remaining.length === 0) say(f, isSwahili() ? 'Imesawazishwa.' : 'Synced.', 'success');
-          });
-        }
-      }).catch(function () {
-        done++;
-        remaining.push(item);
-        if (done === items.length) {
-          save(load().concat(remaining));
+  function unlock(form) {
+    form.dispatchEvent(new CustomEvent('vayuma:save-unlocked', { bubbles: true }));
+  }
+  function requestBody(payload) {
+    var body = new URLSearchParams();
+    Object.keys(payload || {}).forEach(function (k) { body.append(k, payload[k]); });
+    return body;
+  }
+  function setupRedirectIsSuccess(item, response) {
+    var endpoint = String(item.endpoint || ''), payload = item.payload || {};
+    if (!/^setup_wizard_step_[123]$/.test(endpoint) && endpoint !== 'save_farm_step') return response.ok;
+    var u;
+    try { u = new URL(response.url, location.href); } catch (e) { return false; }
+    if (/login\.php$/i.test(u.pathname)) return false;
+    if (endpoint.indexOf('setup_wizard_step_') === 0) {
+      var step = Number(endpoint.slice(-1));
+      if (step < 3) return /setup_wizard\.php$/i.test(u.pathname) && u.searchParams.get('step') === String(step + 1);
+      return /farmer_dashboard\.php$/i.test(u.pathname) && ['complete', 'done'].includes(u.searchParams.get('setup'));
+    }
+    var stepName = String(payload.step || '');
+    var filename = u.pathname.split('/').pop();
+    if (stepName === 'identity') return filename === 'farm_setup.php' && u.searchParams.get('step') === 'location';
+    if (stepName === 'location') return (filename === 'farm_setup.php' && u.searchParams.get('step') === 'baseline')
+      || (filename === 'farmer_dashboard.php' && u.searchParams.get('location_saved') === '1');
+    if (stepName === 'baseline') return filename === 'farm_setup.php' && u.searchParams.get('step') === 'review';
+    if (stepName === 'review') return filename === 'farmer_dashboard.php' && ['done', 'complete'].includes(u.searchParams.get('setup'));
+    return response.ok;
+  }
+  function expectedSuccess(item, response) {
+    if (!response.ok) return false;
+    var type = response.headers.get('content-type') || '';
+    if (type.indexOf('application/json') !== -1) {
+      return response.clone().json().then(function (data) { return !!(data && data.ok === true); }).catch(function () { return false; });
+    }
+    if (/^setup_wizard_step_[123]$/.test(String(item.endpoint || '')) || item.endpoint === 'save_farm_step') {
+      return setupRedirectIsSuccess(item, response);
+    }
+    return !/login\.php/i.test(response.url || '');
+  }
+  function submitSetupOnline(form, payload) {
+    var account = accountId(form);
+    if (!account) { say(form, 'Sign in again before saving.', 'error'); unlock(form); return; }
+    say(form, isSwahili() ? 'Inahifadhi…' : 'Saving to the server…', 'pending');
+    fetch(form.getAttribute('action'), {
+      method: 'POST', credentials: 'same-origin', redirect: 'follow',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'text/html, application/json' },
+      body: requestBody(payload).toString()
+    }).then(function (response) {
+      if (response.redirected && response.ok) {
+        // The server's redirect occurs only after its transaction commits; a
+        // validation redirect returns to the same step and renders field errors.
+        window.location.assign(response.url);
+        return;
+      }
+      return expectedSuccess({ endpoint: form.getAttribute('data-offline-queue'), payload: payload }, response).then(function (applied) {
+        if (applied) window.location.assign(response.url || location.href);
+        else {
+          say(form, isSwahili() ? 'Haijahifadhiwa. Kagua ujumbe kisha ujaribu tena.' : 'The server did not confirm this save. Review the message and retry.', 'error');
+          unlock(form);
         }
       });
+    }).catch(function () {
+      if (!enqueue(form, payload)) { unlock(form); return; }
+      unlock(form);
     });
+  }
+  function replay() {
+    if (replaying) return Promise.resolve();
+    var meta = document.querySelector('meta[name="vayuma-account-id"]');
+    var account = meta && /^\d{1,12}$/.test(meta.content) && Number(meta.content) > 0 ? String(Number(meta.content)) : '';
+    if (!account) return Promise.resolve(); // logged out: retain every account's data untouched
+    var initial = load();
+    var eligible = initial.filter(function (item) { return String(item.account_id || '') === account && !item.needs_attention; });
+    if (!eligible.length) return Promise.resolve();
+    replaying = true;
+    var completed = new Set();
+    var attention = new Map();
+    var retry = new Set();
+    return (async function () {
+      try {
+        for (var i = 0; i < eligible.length; i++) {
+          var item = eligible[i];
+          try {
+            var response = await fetch(item.action, {
+              method: 'POST', credentials: 'same-origin', redirect: 'follow',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'text/html, application/json', 'X-Vayuma-Offline-Replay': '1' },
+              body: requestBody(item.payload).toString()
+            });
+            var applied = await expectedSuccess(item, response);
+            if (applied) completed.add(queueKey(item));
+            else {
+              var updated = Object.assign({}, item, { needs_attention: true });
+              attention.set(queueKey(item), updated);
+              if (response.status >= 500 || response.status === 0) retry.add(queueKey(item));
+            }
+          } catch (e) {
+            retry.add(queueKey(item));
+            break; // Preserve this and all later saves if the connection drops.
+          }
+        }
+        // Re-read to retain writes queued concurrently by another tab.
+        var latest = load();
+        var eligibleKeys = new Set(eligible.map(queueKey));
+        var result = latest.filter(function (item) {
+          var key = queueKey(item);
+          if (!eligibleKeys.has(key)) return true;
+          if (completed.has(key)) return false;
+          return true;
+        });
+        eligible.forEach(function (item) {
+          var key = queueKey(item);
+          if (completed.has(key)) return;
+          if (attention.has(key)) {
+            var index = result.findIndex(function (x) { return queueKey(x) === key; });
+            if (index >= 0) result[index] = attention.get(key);
+            else result.push(attention.get(key));
+          }
+        });
+        save(result);
+        document.dispatchEvent(new CustomEvent('vayuma:offline-queue-replayed', { detail: { account_id: account, synced: completed.size, pending: result.filter(function (item) { return String(item.account_id || '') === account; }).length } }));
+      } finally { replaying = false; }
+    })();
   }
 
   document.addEventListener('submit', function (e) {
     var form = e.target;
-    if (!form || !form.tagName || form.tagName !== 'FORM') return;
-    if (!form.hasAttribute('data-offline-queue')) return;
+    if (!form || form.tagName !== 'FORM' || !form.hasAttribute('data-offline-queue')) return;
+    var account = accountId(form);
+    if (!account) { e.preventDefault(); say(form, 'Sign in again before saving this change.', 'error'); unlock(form); return; }
+    // Setup forms use fetch so a connection loss during an online POST is also
+    // recoverable. Their submission UUID makes the retry safe after a timeout.
+    var endpoint = form.getAttribute('data-offline-queue') || '';
+    if (/^setup_wizard_step_[123]$/.test(endpoint) || endpoint === 'save_farm_step') {
+      e.preventDefault();
+      var payload = values(form, e.submitter);
+      if (!payload.client_request_uuid) {
+        payload.client_request_uuid = uuid();
+        var input = document.createElement('input'); input.type = 'hidden'; input.name = 'client_request_uuid'; input.value = payload.client_request_uuid; form.appendChild(input);
+      }
+      if (navigator.onLine === false) { enqueue(form, payload); unlock(form); return; }
+      submitSetupOnline(form, payload);
+      return;
+    }
     if (navigator.onLine === false) {
       e.preventDefault();
-      enqueue(form);
+      var offlinePayload = values(form, e.submitter);
+      if (!offlinePayload.client_request_uuid) offlinePayload.client_request_uuid = uuid();
+      enqueue(form, offlinePayload);
     }
-    /* Online: let the normal POST through; shell-feedback shows "Saving…".
-       If the request dies mid-flight the page reload shows the banner and the
-       server-side uuid guard keeps a retry clean. */
   });
-
-  window.addEventListener('online', function () { replay(); });
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { if (navigator.onLine !== false) replay(); });
-  } else if (navigator.onLine !== false) {
-    replay();
-  }
-
-  /* Small public surface for tests + the shell. */
+  document.addEventListener('vayuma:save-unlocked', function (e) {
+    var form = e.target;
+    if (form && form.tagName === 'FORM') {
+      form.removeAttribute('aria-busy');
+      form.querySelectorAll('input[data-submitter-proxy="1"]').forEach(function (proxy) { proxy.remove(); });
+      form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) { button.disabled = false; });
+    }
+  });
+  window.addEventListener('online', replay);
+  window.addEventListener('pageshow', function () { if (navigator.onLine !== false) replay(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { if (navigator.onLine !== false) replay(); });
+  else if (navigator.onLine !== false) replay();
   window.vayumaOfflineQueue = { load: load, replay: replay };
 })();

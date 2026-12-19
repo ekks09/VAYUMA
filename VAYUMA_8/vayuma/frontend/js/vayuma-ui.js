@@ -126,6 +126,12 @@
     } else {
       mobile.addListener(setClosedState);
     }
+    window.addEventListener("pageshow", function (event) {
+      if (!event.persisted) return;
+      // bfcache restores can revive the drawer's open class while the user is
+      // returning to the page. Always restore a usable, unlocked shell.
+      window.vaCloseSidebar();
+    });
     setClosedState();
   }
 
