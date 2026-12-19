@@ -92,6 +92,32 @@ jobs:
           probe_get 'health-db' '/health.php?check=db'
           if [ "$CODE" = "200" ]; then ok "GET /health.php?check=db" "200 database reachable"; else bad "GET /health.php?check=db" "$CODE FAIL (database unreachable)"; fi
 
+          # Community feed readiness: schema (votes/comments/metrics/feed
+          # algorithm/verification audit) + packaged non-fixture artifact.
+          # 503 = pending admin Database Setup or first build with sources;
+          # reported as pending (the app serves, degraded) not as a broken
+          # release. Never echoes paths, sources or post content.
+          CODE=$(curl -sS -m 60 -o /tmp/probe_community -w '%{http_code}' "$BASE/health.php?check=community" || echo 000)
+          if grep -qE 'sk_(live|test)_[A-Za-z0-9]+' /tmp/probe_community 2>/dev/null; then
+            bad 'community-health' 'response contains a secret-key pattern; body suppressed'
+          else
+            C_SCHEMA=$(jq -r '.schema_ready // false' /tmp/probe_community 2>/dev/null || echo false)
+            C_ARTIFACT=$(jq -r '.artifact_ready // false' /tmp/probe_community 2>/dev/null || echo false)
+            C_POSTS=$(jq -r '.artifact_posts // 0' /tmp/probe_community 2>/dev/null || echo 0)
+            C_FAILSCHEMA=$(jq -r 'if (.schema|type) == "object" then ([.schema | to_entries[] | select(.value == false) | .key] | join(", ")) else "unavailable" end' /tmp/probe_community 2>/dev/null || echo '')
+            if [ "$CODE" = "200" ] && [ "$C_ARTIFACT" = "true" ] && [ "$C_SCHEMA" = "true" ]; then
+              ok "GET /health.php?check=community" "200 schema ready + non-fixture artifact ($C_POSTS posts)"
+            elif [ "$CODE" = "200" ] && ! jq -e 'has("artifact_ready")' /tmp/probe_community >/dev/null 2>&1; then
+              pend "GET /health.php?check=community" "200 but build predates community diagnostics"
+            elif [ "$CODE" = "200" ]; then
+              pend "GET /health.php?check=community" "200 but readiness incomplete — schema: $C_SCHEMA (${C_FAILSCHEMA:-none}); artifact: $C_ARTIFACT ($C_POSTS posts)"
+            elif [ "$CODE" = "503" ]; then
+              pend "GET /health.php?check=community" "503 — schema failing: ${C_FAILSCHEMA:-none}; artifact ready: $C_ARTIFACT (run admin Database Setup or rebuild with live sources)"
+            else
+              bad "GET /health.php?check=community" "$CODE FAIL"
+            fi
+          fi
+
           # Payment configuration diagnostics: named failing checks only (no
           # configuration values are ever echoed), plus schema/extension state
           # and the deployed Render commit for stale-deploy detection.
