@@ -292,12 +292,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['fd_action'
     exit;
 }
 
-/* Keep Staff Access visible for farmer accounts, alongside the persistent
-   install action; the workspace bar below owns the greeting and farm switcher. */
+/* The workspace bar below owns the greeting and farm switcher; the shared
+   header carries language, notifications and the profile menu (Phase 3:
+   Staff Access entries were removed from the top bar and dropdown). */
 $bootSkeleton = 'farmer';
 $topbarLanguage = 'compact';
 $hideTopbarTrialPill = true;
-$hideNonStaffTopbarEntry = false;
 $showTopbarProfilePill = true;
 $fdShell = true;
 $GLOBALS['vayumaNcSetupPush'] = false;

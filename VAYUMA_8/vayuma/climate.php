@@ -392,7 +392,7 @@ Choose a location to see general, unreviewed decision-support guidance.
 <script src="frontend/js/climate-guidance.js?v=2" defer></script>
 
 
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 </body>
 
 </html>

@@ -525,7 +525,7 @@ body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
 </main>
 
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 <script src="assets/js/produce-form.js?v=2" defer></script>
 <?php vayuma_offline_script('add_produce'); ?>
 </body>

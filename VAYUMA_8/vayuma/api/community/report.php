@@ -15,16 +15,45 @@ vayuma_cm_rate_or_fail($conn, $pid, 'report', 30, 86400);
 $in = array_merge($_POST, vayuma_cm_body_json());
 $targetType = (string)($in['target_type'] ?? 'post');
 $targetId = (int)($in['target_id'] ?? 0);
+$postKey = strtolower(trim((string)($in['post_key'] ?? '')));
 $reason = vayuma_cm_str($in, 'reason', 24);
 $note = vayuma_cm_str($in, 'note', 255);
-if (!in_array($targetType, ['post','comment','profile'], true) || $targetId < 1) {
+if (!in_array($targetType, ['post','comment','profile'], true)) {
     vayuma_cm_fail('validation', 'Bad report payload.', 422);
 }
 if (!in_array($reason, ['spam','scam','harmful_advice','abuse','wrong_info','other'], true)) { $reason = 'other'; }
+
+// Artifact-backed external post: no community_posts row exists, so the
+// report is recorded against the served 64-hex post_key (migration 023)
+// with target_id 0. No author exists to notify; moderation reads the key.
+$artifactPostKey = '';
+if ($targetType === 'post' && $targetId < 1 && $postKey !== '') {
+    if (!preg_match('/^[a-f0-9]{64}$/D', $postKey)) {
+        vayuma_cm_fail('validation', 'Bad report payload.', 422);
+    }
+    require_once __DIR__ . '/../../includes/schema_guard.php';
+    if (!vayuma_schema_has_column($conn, 'community_reports', 'post_key')) {
+        vayuma_cm_fail('server', 'Reporting external posts requires the pending schema update.', 503);
+    }
+    $artifactPostKey = $postKey;
+}
+if ($targetId < 1 && $artifactPostKey === '') {
+    vayuma_cm_fail('validation', 'Bad report payload.', 422);
+}
 // Resolve the target and its author server-side before recording a report; a
 // caller-supplied ID alone must never create a notification or moderation row.
 $targetTable = $targetType === 'post' ? 'community_posts' : ($targetType === 'comment' ? 'community_comments' : 'community_profiles');
 $targetFields = $targetType === 'profile' ? 'id, id AS author_id' : 'id, author_id' . ($targetType === 'comment' ? ', post_id' : '');
+if ($artifactPostKey !== '') {
+    $target = null;
+    $targetId = 0;
+    $stmt = $conn->prepare('INSERT IGNORE INTO community_reports (reporter_id, target_type, target_id, reason, note, post_key) VALUES (?,?,?,?,?,?)');
+    $stmt->bind_param('sisiss', $pid, $targetType, $targetId, $reason, $note, $artifactPostKey);
+    $stmt->execute();
+    $isNew = $stmt->affected_rows === 1;
+    $stmt->close();
+    vayuma_cm_json(true, ['ok' => true, 'recorded' => $isNew]);
+}
 $targetRes = $conn->query('SELECT ' . $targetFields . ' FROM ' . $targetTable . ' WHERE id = ' . $targetId . ' LIMIT 1');
 $target = $targetRes ? $targetRes->fetch_assoc() : null;
 if (!$target) { vayuma_cm_fail('not_found', 'Report target not found.', 404); }

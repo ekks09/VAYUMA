@@ -103,6 +103,6 @@ function transport_h($value) { return htmlspecialchars((string)$value, ENT_QUOTE
 <button type="submit" class="va-form-btn">Save Transport Profile</button>
 </form>
 </main>
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 </body>
 </html>

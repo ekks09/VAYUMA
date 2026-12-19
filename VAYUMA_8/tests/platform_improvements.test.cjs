@@ -6,12 +6,14 @@ const path = require('node:path');
 const app = path.join(__dirname, '../vayuma');
 const read = (file) => fs.readFileSync(path.join(app, file), 'utf8');
 
-test('farmer header keeps Staff Access visible without changing portal authorization', () => {
+test('farmer header carries no Staff Access entry and portal authorization is unchanged', () => {
   const dashboard = read('farmer_dashboard.php');
   const menu = read('includes/header_user_menu.php');
   const staffGate = read('includes/staff_admin_nav.php');
-  assert.match(dashboard, /\$hideNonStaffTopbarEntry\s*=\s*false;/, 'farmer dashboard explicitly keeps the topbar portal visible');
-  assert.match(menu, /class="vy-staff-entry" href="onboarding\.php"/);
+  assert.ok(!dashboard.includes('hideNonStaffTopbarEntry'), 'dead topbar staff flag removed with the entry');
+  assert.ok(!menu.includes('vy-staff-entry') && !menu.includes('href="onboarding.php">Staff Access'),
+    'Staff Access removed from top bar and profile dropdown');
+  assert.ok((menu.match(/href="staff_accounts\.php"/g) || []).length === 1, 'exactly one Staff Accounts entry');
   assert.match(staffGate, /vayuma_staff_unlocked|staff.*passphrase|staff.*session/i);
 });
 

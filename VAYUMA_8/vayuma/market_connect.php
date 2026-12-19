@@ -283,7 +283,7 @@ $navLinks = [
 $mktCounties = ['Baringo','Bomet','Bungoma','Busia','Elgeyo-Marakwet','Embu','Garissa','Homa Bay','Isiolo','Kajiado','Kakamega','Kericho','Kiambu','Kilifi','Kirinyaga','Kisii','Kisumu','Kitui','Kwale','Laikipia','Lamu','Machakos','Makueni','Mandera','Marsabit','Meru','Migori','Mombasa','Murang\'a','Nairobi','Nakuru','Nandi','Narok','Nyamira','Nyandarua','Nyeri','Samburu','Siaya','Taita-Taveta','Tana River','Tharaka-Nithi','Trans Nzoia','Turkana','Uasin Gishu','Vihiga','Wajir','West Pokot'];
 require_once __DIR__ . '/lib/market_store.php';
 ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=6">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container<?= $dashboardShell ? ' va-simple-dashboard-grid' : '' ?>">
     <?php if ($dashboardShell): ?>
@@ -360,6 +360,7 @@ require_once __DIR__ . '/lib/market_store.php';
         </form>
         <a class="mkt-store-head__cart" href="cart.php" aria-label="My cart"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1.6"/><circle cx="18" cy="21" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/></svg><span class="mkt-cart-badge" hidden>0</span></a>
         <a class="mkt-store-head__sell" href="add_produce.php"><?= vayuma_market_h(t('mkt_sell')) ?></a>
+        <div class="mkt-store-head__lang"><?php vayuma_language_selector(true); ?></div>
       </header>
 
       <!-- 2026-12-13: slim sticky filter strip (was the bulky mkt-bar row) -->
@@ -381,21 +382,27 @@ require_once __DIR__ . '/lib/market_store.php';
               <option value="latest" <?= $sort === 'latest' ? 'selected' : '' ?>><?= vayuma_market_h(t('mkt_sort_latest')) ?></option>
             </select>
           </div>
+          <!-- 2026-12-19 Phase 4: the More-filters dropdown lives OUTSIDE
+               the scrollable chip rail — an overflow-x rail clips absolutely
+               positioned panels, so the price/availability popover was cut
+               off at every width. The rail keeps only inline chips. -->
+          <div class="mkt-bar__extras">
+            <details class="mkt-more">
+              <summary><?= vayuma_market_h(t('mkt_filter_more')) ?></summary>
+              <div class="mkt-more__panel">
+                <?php if ($mktHasAvail): ?>
+                  <button type="submit" name="availability" value="ready" class="mkt-chip<?= $availability === 'ready' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_ready')) ?></button>
+                  <button type="submit" name="availability" value="preharvest" class="mkt-chip<?= $availability === 'preharvest' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_preharvest')) ?></button>
+                  <button type="submit" name="availability" value="bulk" class="mkt-chip<?= $availability === 'bulk' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_bulk')) ?></button>
+                <?php endif; ?>
+                <input type="number" name="min_price" placeholder="<?= vayuma_market_h(t('mkt_min_price')) ?>" value="<?= vayuma_market_h($minPrice) ?>" inputmode="numeric" aria-label="<?= vayuma_market_h(t('mkt_min_price')) ?>">
+                <input type="number" name="max_price" placeholder="<?= vayuma_market_h(t('mkt_max_price')) ?>" value="<?= vayuma_market_h($maxPrice) ?>" inputmode="numeric" aria-label="<?= vayuma_market_h(t('mkt_max_price')) ?>">
+                <button type="submit" class="mkt-chip is-active"><?= vayuma_market_h(t('mkt_filter_apply')) ?></button>
+              </div>
+            </details>
+          </div>
           <div class="mkt-bar__row">
               <button type="submit" name="verified" value="1" class="mkt-chip<?= $verifiedOnly ? ' is-active' : '' ?>"><?= vayuma_svg_glyph('star') ?> <?= vayuma_market_h(t('mkt_filter_verified')) ?></button>
-              <details class="mkt-more">
-            <summary><?= vayuma_market_h(t('mkt_filter_more')) ?></summary>
-            <div class="mkt-more__panel">
-              <?php if ($mktHasAvail): ?>
-                <button type="submit" name="availability" value="ready" class="mkt-chip<?= $availability === 'ready' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_ready')) ?></button>
-                <button type="submit" name="availability" value="preharvest" class="mkt-chip<?= $availability === 'preharvest' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_preharvest')) ?></button>
-                <button type="submit" name="availability" value="bulk" class="mkt-chip<?= $availability === 'bulk' ? ' is-active' : '' ?>"><?= vayuma_market_h(t('mkt_avail_bulk')) ?></button>
-              <?php endif; ?>
-              <input type="number" name="min_price" placeholder="<?= vayuma_market_h(t('mkt_min_price')) ?>" value="<?= vayuma_market_h($minPrice) ?>">
-              <input type="number" name="max_price" placeholder="<?= vayuma_market_h(t('mkt_max_price')) ?>" value="<?= vayuma_market_h($maxPrice) ?>">
-              <button type="submit" class="mkt-chip is-active"><?= vayuma_market_h(t('mkt_filter_apply')) ?></button>
-            </div>
-          </details>
               <span class="mkt-bar__count tnum"><?= number_format($totalListings) ?> <?= vayuma_market_h(t('mkt_listings')) ?></span>
               <a class="mkt-chip mkt-chip--clear" href="market_connect.php"><?= vayuma_market_h(t('mkt_filter_clear')) ?></a>
           </div>

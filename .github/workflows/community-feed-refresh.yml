@@ -1,0 +1,88 @@
+# Community feed source canary.
+#
+# Runs the exact ingestion chain the production Docker build runs
+# (fetch -> validate -> curate -> dedupe -> package -> verify) against the
+# live configured sources on a schedule, so a broken source, empty response,
+# timeout, HTTP failure, invalid JSON or duplicate flood turns into a RED
+# workflow run within six hours instead of a silently stale Community feed.
+#
+# Harvested payloads are deliberately never committed (see .gitignore): the
+# production image regenerates the artifact from these same sources at every
+# build. This job exists for scheduled freshness verification and visibility.
+name: Community Feed Refresh Canary
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # every 6 hours, off the hour to avoid the top-of-hour rush
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: community-feed-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Fetch, curate and verify live sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install image-mirror dependencies
+        run: python3 -m pip install --quiet pillow
+
+      - name: Run the production ingestion chain
+        id: refresh
+        run: |
+          set -euo pipefail
+          python3 scripts/community_seed_pipeline/refresh_feed.py \
+            --public-feed-only --min-posts 1 --limit 2500 --pool-target 1000 \
+            --work-dir "${RUNNER_TEMP}/community-feed-work"
+
+      - name: Verify the packaged artifact pair
+        run: python3 scripts/community_seed_pipeline/verify_packaged_artifacts.py
+
+      - name: Publish source health summary
+        if: always()
+        run: |
+          set -euo pipefail
+          health="${RUNNER_TEMP}/community-feed-work/fetch_health.json"
+          python3 - "$health" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys, pathlib
+          p = pathlib.Path(sys.argv[1])
+          if not p.is_file():
+              print("## Community feed source health\n\n:no_entry: No health report was produced — the fetch stage failed before any source could report.")
+              sys.exit(0)
+          data = json.loads(p.read_text(encoding="utf-8"))
+          rows = data.get("sources", [])
+          print("## Community feed source health")
+          print(f"Live fetch performed: **{data.get('live_fetch_performed')}**  |  Last successful fetch: `{data.get('last_success_at') or 'never'}`")
+          print("")
+          print("| Source | Status | Received | Records | Last success | Error |")
+          print("|---|---|---:|---:|---|---|")
+          for r in rows:
+              err = str(r.get("error") or "").replace("|", "/")[:120]
+              print(f"| {r.get('id')} | {r.get('status')} | {r.get('records_received')} | {r.get('records')} | {r.get('last_success_at') or '-'} | {err or '-'} |")
+          bad = [r for r in rows if r.get("status") not in ("ok", "fixture_only")]
+          if bad:
+              print("")
+              print(f":warning: {len(bad)} source(s) did not fetch cleanly — investigate before the next production build relies on them.")
+          PY
+
+      - name: Upload health report for operators
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: community-feed-health
+          path: ${{ runner.temp }}/community-feed-work/fetch_health.json
+          if-no-files-found: warn
+          retention-days: 30

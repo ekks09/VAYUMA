@@ -354,7 +354,7 @@ $year = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->form
     </footer>
 
 </div>
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 <script>
 /* 2026-12-13 (user: "Maintain the Constant PWA function"): the installed app
    must never show the web landing. If this screen is opened from the PWA (or

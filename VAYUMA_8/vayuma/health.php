@@ -99,6 +99,82 @@ if ($check === 'payments') {
 }
 
 if (!in_array($check, ['db', 'onboarding'], true)) {
+    // Community readiness: feed schema + packaged artifact, value-free
+    // booleans only (no paths, no source URLs, no post content).
+    if ($check === 'community') {
+        $schema = [];
+        $dbOk = false;
+        $connected = (require __DIR__ . '/config/db.php') !== false;
+        if ($connected) {
+            try {
+                $probe = $conn->query('SELECT 1');
+                if ($probe && $probe->fetch_row()) {
+                    $dbOk = true;
+                    $probe->free();
+                }
+            } catch (Throwable $e) {
+                $dbOk = false;
+            }
+        }
+        if ($dbOk) {
+            require_once __DIR__ . '/includes/schema_guard.php';
+            $schema['control_table_community_profiles'] = is_array(vayuma_schema_inspect($conn, 'community_profiles'));
+            foreach ([
+                'community_posts', 'community_circles', 'community_votes', 'community_bookmarks',
+                'community_post_votes', 'community_post_comments', 'community_post_metrics',
+                'community_post_bookmarks', 'community_feed_preferences', 'community_feed_exposure',
+                'community_feed_sessions', 'community_notifications', 'community_reports',
+                'community_hidden_posts', 'stakeholder_verification_logs',
+            ] as $table) {
+                $schema['table_' . $table] = is_array(vayuma_schema_inspect($conn, $table));
+            }
+            foreach ([
+                'community_notifications' => ['post_key'],
+                'community_hidden_posts' => ['post_key'],
+                'community_reports' => ['post_key'],
+            ] as $table => $columns) {
+                foreach ($columns as $column) {
+                    $schema['column_' . $table . '.' . $column] = vayuma_schema_has_column($conn, $table, $column);
+                }
+            }
+            $conn->close();
+        }
+        $schemaReady = $dbOk && $schema !== [] && !in_array(false, $schema, true);
+
+        // Packaged feed artifact: present, parseable, not fixture-only, non-empty.
+        $artifactReady = false;
+        $artifactCount = 0;
+        $artifactPath = __DIR__ . '/assets/community-feed/community_feed_current.json';
+        if (is_file($artifactPath) && @filesize($artifactPath) > 0) {
+            $raw = @file_get_contents($artifactPath);
+            $decoded = $raw !== false ? json_decode($raw, true) : null;
+            if (is_array($decoded)
+                && ($decoded['pool_meta']['content_origin'] ?? '') !== 'fixture_only'
+                && (int)($decoded['count'] ?? 0) > 0
+                && is_array($decoded['posts'] ?? null)) {
+                $artifactReady = true;
+                $artifactCount = (int)$decoded['count'];
+            }
+        }
+
+        $ready = $dbOk && $schemaReady && $artifactReady;
+        if (!$ready) {
+            http_response_code(503);
+            error_log('VAYUMA community readiness unavailable: database=' . ($dbOk ? 'ok' : 'unavailable')
+                . ' schema=' . ($schemaReady ? 'ok' : 'incomplete')
+                . ' artifact=' . ($artifactReady ? 'ok' : 'unavailable'));
+        }
+        echo json_encode([
+            'status' => $ready ? 'ok' : 'unavailable',
+            'database' => $dbOk ? 'connected' : 'unavailable',
+            'schema' => $schema,
+            'schema_ready' => $schemaReady,
+            'artifact_ready' => $artifactReady,
+            'artifact_posts' => $artifactCount,
+            'commit' => getenv('RENDER_GIT_COMMIT') ?: null,
+        ]);
+        exit;
+    }
     echo json_encode(['status' => 'ok', 'database' => 'not_checked']);
     exit;
 }

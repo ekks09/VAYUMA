@@ -128,7 +128,7 @@ class PipelineTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("artifact pair is required", result.stderr)
 
-    def test_rss_relief_kamis_and_open_meteo_parsers_use_fixture_payloads(self):
+    def test_rss_relief_and_kamis_parsers_use_fixture_payloads(self):
         manifest = json.loads((PIPELINE / "sources.json").read_text(encoding="utf-8"))
         sources = {row["id"]: row for row in manifest["sources"]}
         rss = b'''<rss version="2.0"><channel><item><title>Kenya maize harvest outlook</title><link>https://www.fao.org/news/a?utm_source=feed</link><description>Updated crop and rainfall outlook for Kenyan farmers.</description><pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>'''
@@ -152,24 +152,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(parsed_relief[0]["_public_feed_eligible"], False)
         self.assertEqual(parsed_relief[0]["published_at"], "2026-12-17 08:00:00")
 
-        weather = {
-            "daily": {
-                "time": ["2026-12-19"],
-                "temperature_2m_max": [25.5],
-                "temperature_2m_min": [None],
-                "precipitation_sum": [None],
-                "et0_fao_evapotranspiration": [4.2],
-                "wind_speed_10m_max": [17],
-            }
-        }
-        daily = fetch_sources.parse_open_meteo_daily(weather, sources["open_meteo_agriculture"],
-            {"name": "Nakuru", "latitude": -0.3, "longitude": 36.08})
-        self.assertEqual(len(daily), 1)
-        self.assertIn("25.5 °C", daily[0]["excerpt"])
-        self.assertIn("4.2 mm", daily[0]["excerpt"])
-        self.assertNotIn("rainfall", daily[0]["excerpt"].lower())
-        self.assertIn("not a farm observation", daily[0]["excerpt"])
-        self.assertEqual(daily[0]["category"], "weather")
+        # Open-Meteo is weather data, never a Community post source: the
+        # connector and its parser must not exist in this pipeline any more.
+        self.assertNotIn("open_meteo_daily", fetch_sources.FETCHERS)
+        self.assertNotIn("open_meteo_agriculture", sources)
 
         kamis_html = b'''<table><tr><th>Commodity</th><th>Market</th><th>Wholesale Price</th><th>Unit</th><th>Date</th></tr><tr><td>Maize</td><td>Nakuru</td><td>KES 3,400</td><td>90 kg bag</td><td>2026-12-17</td></tr></table>'''
         market = fetch_sources.parse_kamis_tables(kamis_html, sources["kamis_market_bulletins"])
@@ -466,7 +452,7 @@ class PipelineTests(unittest.TestCase):
     def https_endpoint_sources_config(self, records_path):
         config = self.root / "sources.json"
         config.write_text(json.dumps({"sources": [{"id": "fixture", "name": "fixture", "type": "local_jsonl",
-            "parser": "local_jsonl_records", "endpoint": "https://api.open-meteo.com/v1/forecast",
+            "parser": "local_jsonl_records", "endpoint": "https://www.fao.org/feeds/news-en.xml",
             "path": str(records_path),
             "enabled": True, "category_map": {}, "localization": {"policy": "preserve_source_language"},
             "timeout_sec": 2, "retry_attempts": 1, "retry_backoff_sec": 0.1,
@@ -509,9 +495,9 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(data["pool_meta"]["content_origin"], "configured_sources")
         # The operator health report keeps full diagnostics (it is not the feed).
         report = json.loads(health.read_text(encoding="utf-8"))
-        self.assertEqual(report["sources"][0]["endpoint"], "https://api.open-meteo.com/v1/forecast")
+        self.assertEqual(report["sources"][0]["endpoint"], "https://www.fao.org/feeds/news-en.xml")
         # Re-injecting the endpoint into an artifact must fail validation closed.
-        data["pool_meta"]["source_health"]["sources"][0]["endpoint"] = "https://api.open-meteo.com/v1/forecast"
+        data["pool_meta"]["source_health"]["sources"][0]["endpoint"] = "https://www.fao.org/feeds/news-en.xml"
         with self.assertRaisesRegex(ValueError, "external URL"):
             refresh_feed.validate_artifact(data)
 
@@ -698,7 +684,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("missing local media", result.stderr)
 
         write_pair(now, pool_meta_extra={"source_health": {"sources": [
-            {"id": "fixture", "endpoint": "https://api.open-meteo.com/v1/forecast"}]}})
+            {"id": "fixture", "endpoint": "https://www.fao.org/feeds/news-en.xml"}]}})
         result = run_verify()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("prohibited external URL", result.stderr)
@@ -740,12 +726,27 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(posts), 2)
         self.assertEqual(int(meta["pool_size"]), 2)
         self.assertEqual(len(posts), int(meta["pool_size"]))
+        # The canonical-URL sidecar exists, carries publication metadata, and
+        # never leaks external links into the served artifacts themselves.
+        out_index = self.root / "source_index.json"
+        code = curate_and_dedupe.main(["--input", str(staged_in), "--output", str(out_jsonl),
+            "--pool-output", str(out_pool), "--report", str(out_report), "--source-index", str(out_index),
+            "--target", "10", "--pool-target", "10", "--min-posts", "1"])
+        self.assertEqual(code, 0)
+        index = json.loads(out_index.read_text(encoding="utf-8"))
+        self.assertIn("entries", index)
+        for key, entry in index["entries"].items():
+            self.assertRegex(key, r"^[a-f0-9]{16,64}$")
+            self.assertTrue(entry["canonical_url"].startswith("https://"))
+            self.assertIn(entry["license_tier"], {"metadata_only_attribution_required", "metadata_review_required", "attribution"})
+        for record in refresh_feed._read_jsonl(out_jsonl):
+            self.assertNotIn("source_url", record)
 
     def test_failed_subprocess_diagnostics_never_print_external_urls(self):
         config = self.root / "sources.json"
         config.write_text('{"sources":[],"image_cdn_allowlist":[]}', encoding="utf-8")
         current, pool = self.root / "current.json", self.root / "pool.json"
-        hostile = ("fetch failed for https://api.open-meteo.com/v1/forecast?x=1 "
+        hostile = ("fetch failed for https://www.fao.org/feeds/news-en.xml?x=1 "
                    "after redirect to www.bad.example/path")
         stdout, stderr = io.StringIO(), io.StringIO()
         with mock.patch.object(refresh_feed.subprocess, "run",
@@ -755,7 +756,7 @@ class PipelineTests(unittest.TestCase):
                     "--pool-output", str(pool), "--work-dir", str(self.root / "work")])
         self.assertEqual(code, 1)
         combined = stdout.getvalue() + stderr.getvalue()
-        self.assertNotIn("api.open-meteo.com", combined)
+        self.assertNotIn("www.fao.org", combined)
         self.assertNotIn("bad.example", combined)
         self.assertIn("[redacted-url]", combined)
 

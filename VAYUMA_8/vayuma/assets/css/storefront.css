@@ -468,6 +468,32 @@
 .mkt-empty p{color:var(--mkt-muted,#475569);margin:0 0 14px;font-size:14px}
 .mkt-product-card.is-sold .mkt-product-card__media::after{content:"";position:absolute;inset:0;background:rgba(15,23,42,.45)}
 .mkt-product-card.is-sold .mkt-product-card__media{position:relative}
+
+/* ---------- orders / seller-shop page shell (2026-12-19 Phase 4/6:
+   .mkt-page, .mkt-topbar, .mkt-back and .mkt-topbar__title had NO rules in
+   any stylesheet — the headers rendered unstyled on mobile) ---------- */
+.mkt-page { background: var(--mkt-bg, #F6F9F7); color: var(--mkt-ink, #0f172a); min-height: 100vh; }
+.mkt-topbar {
+  position: sticky; top: 0; z-index: 38;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-top));
+  background: #FFFFFF; border-bottom: 1px solid var(--mkt-border, #e2e8f0);
+}
+.mkt-back {
+  flex: 0 0 auto; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--mkt-border, #e2e8f0); border-radius: 12px;
+  background: var(--mkt-card, #fff); color: var(--mkt-ink, #0f172a);
+}
+.mkt-topbar__title { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 800; color: var(--mkt-ink, #0f172a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mkt-topbar__lang { flex: 0 0 auto; display: flex; align-items: center; }
+.mkt-orders { padding: 14px 14px calc(28px + env(safe-area-inset-bottom)); max-width: 960px; margin: 0 auto; }
+
+/* Store header language slot (compact EN/SW switch inside the dark store bar) */
+.vayuma-store .mkt-store-head__lang { flex: 0 0 auto; display: flex; align-items: center; }
+@media (max-width: 420px) {
+  .vayuma-store .mkt-store-head__sell { grid-column: 1 / 3; }
+  .vayuma-store .mkt-store-head__lang { grid-column: 3; grid-row: 2; justify-self: end; align-self: center; }
+}
 .mkt-soldout{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2;background:#fff;color:#b91c1c;font-weight:900;font-size:12px;letter-spacing:.08em;padding:6px 12px;border-radius:999px}
 @media (min-width:700px){.mkt-modal{align-items:center}.mkt-modal__panel{border-radius:22px}}
 
@@ -510,6 +536,13 @@
 /* 2026-12-15 user (market header collisions): row 2 is a horizontal chip
    rail — gap 8px, never wraps, scrolls on overflow, children never shrink
    or truncate their labels. */
+/* 2026-12-19 Phase 4: the More-filters trigger/panel sits outside the
+   scrolling rail (the rail's overflow-x would clip the popover). */
+.vayuma-store .mkt-bar__extras { position: relative; display: flex; justify-content: flex-start; }
+.vayuma-store .mkt-bar__extras .mkt-more__panel {
+  position: absolute; left: 0; right: auto; top: calc(100% + 6px); z-index: 46;
+  max-width: calc(100vw - 24px);
+}
 .vayuma-store .mkt-bar__row { display: flex; align-items: center; gap: 8px; overflow-x: auto; }
 .vayuma-store .mkt-bar__row > * { flex-shrink: 0; white-space: nowrap; }
 /* 2026-12-15 user polish: the county/sort dropdowns share one 2-col grid row
@@ -538,7 +571,7 @@
   border-radius: 14px; padding: 10px; display: flex; flex-wrap: wrap; gap: 6px; min-width: 240px;
 }
 .vayuma-store .mkt-more__panel input {
-  height: 36px; border-radius: 12px; border: 1px solid #24352C; background: #0B1210; color: #E8F3EE; padding: 0 10px; font-size: 12px;
+  height: 40px; min-width: 96px; border-radius: 12px; border: 1px solid #24352C; background: #0B1210; color: #E8F3EE; padding: 0 10px; font-size: 13px;
 }
 .vayuma-store .mkt-promo {
   margin: 12px; height: 96px; border-radius: 14px; background: linear-gradient(120deg, #065F46, #10B981);

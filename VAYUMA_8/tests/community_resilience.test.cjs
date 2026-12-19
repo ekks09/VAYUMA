@@ -22,7 +22,12 @@ assert.ok(js.includes('const node = safeCard(item);'), 'search loop uses safeCar
 assert.ok(js.includes('const fresh = j && j.ok && j.data ? safeCard(j.data.post) : null;'), 'create prepend guarded');
 assert.ok(js.includes('if (!post || (post.id == null && post.post_key == null)) return null;'), 'malformed rows are rejected while valid artifact post_key records are accepted');
 assert.ok(js.includes('if (post.id == null && post.post_key) post.id = post.post_key;'), 'decoupled artifact keys normalize to the client card identity');
-assert.ok(js.includes("post.author.handle = post.author.handle || 'vayuma_desk';"), 'missing author metadata is safely normalized using the artifact desk identity');
+// 2026-12-19: normalization still fills missing authors, but external source
+// cards keep a source byline (never an invented official VAYUMA identity),
+// and server-provided authors keep their authoritative official flag.
+assert.ok(js.includes("post.author.handle = 'vayuma_desk';"), 'missing author metadata is safely normalized using the artifact desk identity');
+assert.ok(js.includes('post.author.is_official = !!post.author.is_official;'), 'server-provided author authority is preserved');
+assert.ok(js.includes('post.author.is_external = true;'), 'external source cards are marked as external');
 assert.ok(js.includes("post.circle.name = post.circle.name || t('community');"), 'missing circle metadata is safely normalized');
 assert.ok(js.includes("const offline = j && j.error && j.error.code === 'offline';"), 'offline = factual fetch failure');
 assert.ok(!js.includes("if (!navigator.onLine) $('#cmOffline').hidden = false;"), 'no boot-time offline from navigator');

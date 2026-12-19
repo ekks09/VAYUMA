@@ -12,7 +12,10 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('feed cards are avatar-first like X/Reddit', () => {
   const js = read('assets/js/community.js');
-  assert.ok(js.includes("avatarNode(post.author.handle, post.author.is_official, 32)"), 'author avatar leads the card');
+  // 2026-12-19: external source cards show the source name in the avatar;
+  // profile-backed cards still lead with the author handle.
+  assert.ok(js.includes("avatarNode(hasProfile ? post.author.handle : post.author.display_name, post.author.is_official, 32)"), 'author avatar leads the card');
+  assert.ok(js.includes('const hasProfile = !!post.author.handle && !post.author.is_external;'), 'external sources are not treated as profiles');
   assert.ok(js.includes("el('span', 'cm-name', post.author.display_name || post.author.handle)"), 'display name on top');
   assert.ok(js.includes("el('div', 'cm-who__sub')"), 'sub line for r/circle + @handle');
   // Pin override 2026-12-14 (user: "Kill the Reddit-inspired r/ presentation"):

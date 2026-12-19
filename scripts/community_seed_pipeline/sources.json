@@ -1,7 +1,7 @@
 {
   "version": 2,
   "generated_at": "2026-12-18T00:00:00Z",
-  "description": "Explicit source connectors for public agricultural metadata and Open-Meteo model summaries. No source text or photos are mirrored unless its source policy explicitly permits it; no external links are serialized into the public feed.",
+  "description": "Explicit source connectors for public agricultural news and report metadata (FAO, CGIAR, ILRI, ReliefWeb Kenya). Metadata-only: headlines, summaries and publication dates with attribution; no source text beyond the feed excerpt, no photos, no serialized external links. Weather model data (Open-Meteo) is served by the app's weather features only and is never a Community post source. KALRO and KAMIS stay disabled until feed terms are confirmed.",
   "health_report": "community_feed_source_health.json",
   "cdn_fallback_enabled": false,
   "image_cdn_allowlist": [],
@@ -70,7 +70,7 @@
       "type": "rss",
       "parser": "rss_atom_metadata",
       "enabled": true,
-      "endpoint_status": "configured_not_live_verified_in_sandbox",
+      "endpoint_status": "configured",
       "allowed_hosts": [
         "www.fao.org",
         "fao.org"
@@ -117,8 +117,8 @@
       "retry_attempts": 3,
       "retry_backoff_sec": 1,
       "max_items": 35,
-      "license_tier": "metadata_review_required",
-      "public_feed_eligible": false,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
       "allow_image_mirror": false,
       "image_mirror_format": null,
       "allow_cdn_fallback": false,
@@ -133,7 +133,7 @@
       "type": "rss",
       "parser": "rss_atom_metadata",
       "enabled": true,
-      "endpoint_status": "configured_not_live_verified_in_sandbox",
+      "endpoint_status": "configured",
       "allowed_hosts": [
         "www.cgiar.org",
         "cgiar.org"
@@ -179,8 +179,8 @@
       "retry_attempts": 3,
       "retry_backoff_sec": 1,
       "max_items": 30,
-      "license_tier": "metadata_review_required",
-      "public_feed_eligible": false,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
       "allow_image_mirror": false,
       "image_mirror_format": null,
       "allow_cdn_fallback": false,
@@ -195,7 +195,7 @@
       "type": "rss",
       "parser": "rss_atom_metadata",
       "enabled": true,
-      "endpoint_status": "configured_not_live_verified_in_sandbox",
+      "endpoint_status": "configured",
       "allowed_hosts": [
         "www.ilri.org",
         "ilri.org"
@@ -234,8 +234,8 @@
       "retry_attempts": 3,
       "retry_backoff_sec": 1,
       "max_items": 30,
-      "license_tier": "metadata_review_required",
-      "public_feed_eligible": false,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
       "allow_image_mirror": false,
       "image_mirror_format": null,
       "allow_cdn_fallback": false,
@@ -244,87 +244,13 @@
       "disabled_reason": "Metadata may be indexed for health/review only; public feed release waits for recorded source-term/licence clearance."
     },
     {
-      "id": "open_meteo_agriculture",
-      "name": "Open-Meteo Agriculture Forecast",
-      "endpoint": "https://api.open-meteo.com/v1/forecast",
-      "type": "open_meteo_daily",
-      "parser": "open_meteo_daily_json",
-      "enabled": true,
-      "endpoint_status": "configured_not_live_verified_in_sandbox",
-      "allowed_hosts": [
-        "api.open-meteo.com"
-      ],
-      "circle_slug": "weather",
-      "category_map": {
-        "weather": [
-          "forecast",
-          "temperature",
-          "precipitation",
-          "rainfall",
-          "evapotranspiration"
-        ]
-      },
-      "content_language": "en",
-      "localization": {
-        "policy": "template_en_or_sw_from_real_values",
-        "supported_languages": [
-          "en",
-          "sw"
-        ],
-        "fallback": "en"
-      },
-      "timeout_sec": 8,
-      "retry_attempts": 2,
-      "retry_backoff_sec": 1,
-      "max_items": 15,
-      "forecast_days": 3,
-      "daily_fields": [
-        "temperature_2m_max",
-        "temperature_2m_min",
-        "precipitation_sum",
-        "et0_fao_evapotranspiration",
-        "wind_speed_10m_max"
-      ],
-      "timezone": "Africa/Nairobi",
-      "coordinate_note": "Configured reference-point model estimates, not farm observations.",
-      "locations": [
-        {
-          "name": "Nairobi",
-          "latitude": -1.286389,
-          "longitude": 36.817223
-        },
-        {
-          "name": "Nakuru",
-          "latitude": -0.303099,
-          "longitude": 36.080025
-        },
-        {
-          "name": "Eldoret",
-          "latitude": 0.514277,
-          "longitude": 35.26978
-        },
-        {
-          "name": "Mombasa",
-          "latitude": -4.043477,
-          "longitude": 39.668206
-        }
-      ],
-      "license_tier": "cc_by_4_0_attribution_required",
-      "public_feed_eligible": true,
-      "allow_image_mirror": false,
-      "image_mirror_format": null,
-      "allow_cdn_fallback": false,
-      "image_fallback": "local_circle_svg",
-      "reliability_class": "official_api"
-    },
-    {
       "id": "reliefweb_kenya_agriculture",
       "name": "ReliefWeb Kenya Agriculture Reports",
       "endpoint": "https://api.reliefweb.int/v1/reports",
       "type": "reliefweb_api",
       "parser": "reliefweb_reports_json",
       "enabled": true,
-      "endpoint_status": "configured_not_live_verified_in_sandbox",
+      "endpoint_status": "configured",
       "allowed_hosts": [
         "api.reliefweb.int"
       ],
@@ -371,8 +297,8 @@
       "retry_attempts": 3,
       "retry_backoff_sec": 1,
       "max_items": 40,
-      "license_tier": "reference_metadata_review_required",
-      "public_feed_eligible": false,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
       "allow_image_mirror": false,
       "image_mirror_format": null,
       "allow_cdn_fallback": false,

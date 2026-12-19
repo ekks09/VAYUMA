@@ -26,6 +26,10 @@ DEFAULT_INPUT = ARTIFACTS / "fetched_sources.jsonl"
 DEFAULT_OUTPUT = ARTIFACTS / "community_feed_staged.jsonl"
 DEFAULT_POOL_OUTPUT = ARTIFACTS / "community_feed_pool.json"
 DEFAULT_REPORT = ARTIFACTS / "curation_report.json"
+# Canonical source links and publication metadata live in a sidecar index:
+# the served feed artifacts are zero-external-link by contract, but dedup,
+# attribution auditing and licensing still need the original URLs.
+DEFAULT_SOURCE_INDEX = ARTIFACTS / "community_feed_source_index.json"
 
 COUNTIES = [
     "Nairobi", "Kiambu", "Nakuru", "Meru", "Nyeri", "Murang'a", "Kirinyaga", "Embu",
@@ -173,8 +177,6 @@ def candidate_score(record: dict[str, Any], category: str, now: datetime | None 
             freshness = max(0.0, min(1.0, 1.0 / (1.0 + age_days / 14.0)))
         except ValueError:
             pass
-    if record.get("source_type") == "open_meteo_daily" and record.get("harvested_at"):
-        freshness = 1.0  # model response was fetched now; date is explicitly a forecast target
     reliability_class = str(record.get("_source_reliability_class", "research_org"))
     reliability = RELIABILITY_WEIGHT.get(reliability_class, 0.75)
     return {
@@ -281,6 +283,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="pool artifact path (JSON object containing pool_meta and posts)")
     parser.add_argument("--min-posts", type=int, default=1,
                         help="fail without writing outputs if fewer unique valid records are curated")
+    parser.add_argument("--source-index", type=Path, default=DEFAULT_SOURCE_INDEX,
+                        help="sidecar JSON mapping post_key -> canonical source URL + publication metadata")
     parser.add_argument("--dry-run", action="store_true", help="validate and report without writing output")
     args = parser.parse_args(argv)
     if args.min_posts < 1:
@@ -314,6 +318,7 @@ def main(argv: list[str] | None = None) -> int:
                 raw_records.append(record)
 
     accepted: list[dict[str, Any]] = []
+    source_index: dict[str, dict[str, Any]] = {}
     rejected_duplicate = rejected_invalid = 0
     seen_external_ids: set[str] = set()
     seen_title_hashes: set[str] = set()
@@ -396,6 +401,20 @@ def main(argv: list[str] | None = None) -> int:
         if external_id:
             seen_external_ids.add(external_id)
         accepted.append(post)
+        # Sidecar: keep the canonical source URL + publication metadata out of
+        # the zero-link served artifact but durably recorded for attribution,
+        # dedup auditing and licence compliance.
+        canonical_url = str(raw.get("source_url", "")).strip()
+        if canonical_url.startswith(("http://", "https://")):
+            source_index[post["post_key"]] = {
+                "source_id": post["source_id"] or str(raw.get("_source_id", "")).strip(),
+                "source_name": post["source_name"],
+                "canonical_url": canonical_url,
+                "source_title": post["source_title"],
+                "published_at": post["source_published_at"],
+                "license_tier": post["source_license_tier"] or "metadata_review_required",
+                "ingested_at": post["ingested_at"],
+            }
         stats["records_accepted"] += 1
         category_counts[category] += 1
         if len(accepted) >= args.target:
@@ -432,6 +451,11 @@ def main(argv: list[str] | None = None) -> int:
         "zero_link_enforced": True,
     }
     atomic_write_text(args.pool_output, json.dumps({"pool_meta": pool_meta, "posts": pool_posts}, ensure_ascii=False))
+    atomic_write_text(args.source_index, json.dumps({
+        "generated_at": generated_at,
+        "note": "Sidecar only: canonical source links are never serialized into served feed artifacts.",
+        "entries": source_index,
+    }, indent=2, ensure_ascii=False))
     report = {
         "total_posts": len(accepted), "target": args.target,
         "rejected_duplicates": rejected_duplicate, "rejected_invalid": rejected_invalid,

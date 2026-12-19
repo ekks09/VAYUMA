@@ -437,7 +437,7 @@ $waterDisplay = trim((string)($profile['irrigation'] ?? '')) ?: 'Not provided';
 /* Farming readiness values are calculated in PHP from the saved farmer profile. */
 </script>
 
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 </body>
 
 </html>

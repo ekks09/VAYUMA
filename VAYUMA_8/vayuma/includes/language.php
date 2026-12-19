@@ -1142,13 +1142,13 @@ function vayuma_language_selector(bool $compact = false): void {
         <a href="<?= htmlspecialchars(vayuma_language_url('sw'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" title="Kiswahili" class="<?= $current_language === 'sw' ? 'active' : '' ?>"<?= $current_language === 'sw' ? ' aria-current="true"' : '' ?>>SW</a>
     </nav>
     <style>
-    .va-language-selector--compact { display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 2px; margin-left: auto; font-size: 11px; position: relative; z-index: 2; border: 1px solid var(--border-subtle, rgba(255,255,255,.12)); border-radius: 9999px; background: var(--bg-surface-elevated, rgba(23,34,28,.9)); }
+    .va-language-selector--compact { display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 2px; margin-left: auto; flex: 0 0 auto; font-size: 11px; position: relative; z-index: 2; border: 1px solid var(--border-subtle, rgba(255,255,255,.12)); border-radius: 9999px; background: var(--bg-surface-elevated, rgba(23,34,28,.9)); }
     .va-language-selector--compact a { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 26px; min-height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 9999px; text-decoration: none; font-weight: 700; letter-spacing: .04em; color: var(--text-secondary, #9CAFA5); background: transparent; transition: background-color .15s ease, color .15s ease; }
     .va-language-selector--compact a.active { background: var(--accent-primary, #10B981); border-color: var(--accent-primary, #10B981); color: #03140D; }
     .va-language-selector--compact a:focus-visible { outline: 3px solid var(--accent-primary, #10B981); outline-offset: 2px; }
     .va-language-selector--compact + .va-topbar--user { margin-left: 8px; }
     </style>
-        <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-4" defer></script><?php endif;
+        <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-5" defer></script><?php endif;
         return;
     }
     $printAssets = !$assetsPrinted;
@@ -1204,6 +1204,6 @@ function vayuma_language_selector(bool $compact = false): void {
         <a href="<?= htmlspecialchars(vayuma_language_url('en'), ENT_QUOTES, 'UTF-8') ?>" lang="en" hreflang="en" class="<?= $current_language === 'en' ? 'active' : '' ?>"<?= $current_language === 'en' ? ' aria-current="true"' : '' ?>>English</a>
         <a href="<?= htmlspecialchars(vayuma_language_url('sw'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" class="<?= $current_language === 'sw' ? 'active' : '' ?>"<?= $current_language === 'sw' ? ' aria-current="true"' : '' ?>>Kiswahili</a>
     </nav>
-    <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-4" defer></script><?php endif; ?>
+    <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-5" defer></script><?php endif; ?>
     <?php
 }

@@ -333,7 +333,7 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
     <?php if ($dashboardUrl !== null): ?><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary">Open dashboard</a><?php endif; ?>
   <?php elseif ($paid && $status === 'trialing' && $dashboardAccessible): ?>
     <h2>61-day free plan active</h2>
-    <p><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?> remaining. Your trial ends <?= h(date('d M Y', strtotime((string)$subscription['trial_ends_at']))) ?>.</p>
+    <p><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?> remaining.<?php if (!empty($subscription['trial_started_at'])): ?> Your 61-day trial started <?= h(date('d M Y', strtotime((string)$subscription['trial_started_at']))) ?> and ends <?php else: ?> Your trial ends <?php endif; ?><?= h(date('d M Y', strtotime((string)$subscription['trial_ends_at']))) ?> (server UTC).</p>
     <?php if ($monthlyPriceFormatted !== null): ?><p>Your category price is <?= h($subscriptionCurrency) ?> <?= h($monthlyPriceFormatted) ?> / <?= h(str_replace('_', ' ', $billingInterval)) ?> after the trial. Nothing is charged automatically; payment must be started and confirmed.</p><?php endif; ?>
     <?php if ($dashboardUrl !== null): ?><a href="<?= h($dashboardUrl) ?>" class="va-btn va-btn--primary">Continue to dashboard</a><?php endif; ?>
   <?php elseif ($paid && $status === 'active' && $dashboardAccessible && $dashboardUrl !== null): ?>
@@ -454,6 +454,12 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
         <strong><?= h(ucfirst(str_replace('_', ' ', (string)$status))) ?></strong>
         <span>Current subscription state</span>
       </div>
+      <?php if (!empty($subscription['trial_started_at'])): ?>
+      <div class="va-admin-metric">
+        <strong><?= h(date('d M Y', strtotime((string)$subscription['trial_started_at']))) ?></strong>
+        <span>Trial started (server UTC)</span>
+      </div>
+      <?php endif; ?>
       <div class="va-admin-metric">
         <?php if ($remainingDays !== null): ?>
           <strong><?= (int)$remainingDays ?> day<?= (int)$remainingDays === 1 ? '' : 's' ?></strong>

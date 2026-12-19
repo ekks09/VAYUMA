@@ -30,9 +30,12 @@ test('Tier 0 header: localized EAT date + Staff Access', () => {
   assert.ok(dash.includes("$fdEatToday->format('N')"), 'weekday formatted in EAT');
   assert.ok(dash.includes('fd-eat-date'), 'date element');
   assert.doesNotMatch(read('assets/css/farmer-dashboard-redesign.css'), /\.fd-eat-date\s*\{[^}]*display:\s*none/, 'date stays visible');
-  // 2026-12-12 master-spec D08 override: Staff Access is staff/admin only.
-  assert.match(read('includes/header_user_menu.php'), /\$vyShowStaffTopbar = \$vyIsStaff;/, 'Staff Access gated to staff roles');
-  assert.match(read('includes/header_user_menu.php'), /class="vy-staff-entry" href="onboarding\.php"/, 'shared header shows Staff Access');
+  // 2026-12-19 master spec (Phase 3): Staff Access is removed from the top
+  // bar AND the profile dropdown; exactly one gated Staff Accounts link remains.
+  const headerMenu = read('includes/header_user_menu.php');
+  assert.ok(!headerMenu.includes('vy-staff-entry'), 'no Staff Access entry in the top bar');
+  assert.ok(!headerMenu.includes('href="onboarding.php">Staff Access'), 'no Staff Access entry in the dropdown');
+  assert.match(headerMenu, /vyIsStaffUnlocked[^>]*\)\s*:\s*\?><a class="vy-user-menu__link" href="staff_accounts\.php">Staff Accounts<\/a>/, 'single staff-unlock-gated Staff Accounts entry');
 });
 
 test('timeline upcoming sits collapsed under one toggle', () => {

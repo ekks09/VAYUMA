@@ -77,4 +77,4 @@ function oldv($profile,$key,$fallback=''){return htmlspecialchars((string)($prof
 </div></div>
 <script>
 (async()=>{const s=document.getElementById('county_id'),selected=Number(s.dataset.selected||0);try{const r=await fetch('api/location_options.php?type=county');const d=await r.json();if(!r.ok||!d.success)throw Error();s.innerHTML='<option value="">Select county</option>';d.items.forEach(x=>{const o=new Option(x.name,x.id);if(Number(x.id)===selected)o.selected=true;s.add(o);});}catch(e){s.innerHTML='<option value="">County list unavailable &mdash; refresh</option>';s.disabled=true;console.error(e);}})();
-</script><script src="assets/js/vayuma-language.js" defer></script></body></html>
+</script><script src="assets/js/vayuma-language.js?v=language-5" defer></script></body></html>

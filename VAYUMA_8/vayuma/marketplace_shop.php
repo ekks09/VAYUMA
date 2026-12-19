@@ -64,12 +64,13 @@ if ($lst) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title><?= $h($shopName) ?> | <?= $h($tr('Soko', 'Soko')) ?> · VAYUMA</title>
 <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
-<link rel="stylesheet" href="assets/css/storefront.css?v=5">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
 </head>
 <body class="mkt-page">
 <header class="mkt-topbar">
   <a class="mkt-back" href="market_connect.php" aria-label="<?= $h($tr('Back to Soko', 'Rudi Sokoni')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
   <h1 class="mkt-topbar__title"><?= $h($shopName) ?></h1>
+  <div class="mkt-topbar__lang"><?php vayuma_language_selector(true); ?></div>
 </header>
 
 <main class="mkt-shop">
@@ -104,6 +105,6 @@ if ($lst) {
   </div>
   <?php endif; ?>
 </main>
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 </body>
 </html>

@@ -149,6 +149,21 @@ if (!function_exists('vayuma_schema_columns')) {
             ],
             'farm_objectives.sql' => ['tables' => ['farm_objectives']],
             'marketplace_bulletins.sql' => ['tables' => ['marketplace_bulletins']],
+            '020_community_social_decoupled.sql' => [
+                'tables' => ['community_post_votes', 'community_post_comments', 'community_post_metrics', 'community_post_bookmarks'],
+            ],
+            '022_community_feed_algorithm.sql' => [
+                'tables' => ['community_feed_preferences', 'community_feed_exposure', 'community_feed_sessions'],
+            ],
+            'phase7_admin_verification.sql' => [
+                'tables' => ['stakeholder_verification_logs'],
+            ],
+            '023_community_artifact_post_keys.sql' => [
+                'columns' => [
+                    'community_hidden_posts' => ['post_key'],
+                    'community_reports' => ['post_key'],
+                ],
+            ],
             'categories.sql' => ['tables' => ['produce_categories']],
         ];
     }

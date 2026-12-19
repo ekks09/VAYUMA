@@ -222,7 +222,7 @@ $transportDelivered = vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM delivery
 
 
 <script src="frontend/js/vayuma-ui.js?v=2" defer></script>
-<script src="assets/js/vayuma-language.js" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
 <?php $activePage = basename($_SERVER['PHP_SELF']); require_once __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <script src="frontend/js/mobile-ui.js?v=2" defer></script>
 </body>
