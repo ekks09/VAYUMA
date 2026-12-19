@@ -107,7 +107,7 @@ test('language persistence: cookie + localStorage + users.preferred_lang endpoin
   assert.ok(js.includes("localStorage.setItem('vayuma_lang'"), 'localStorage mirror');
   assert.ok(js.includes('api/preference.php'), 'DB write fired on toggle');
   assert.ok(js.includes("'Farm Expenses':'Gharama za Shamba'"), 'updated farm-expense label is translated');
-  assert.ok(lang.includes('vayuma-language.js?v=language-4'), 'updated translation asset is cache-busted');
+  assert.ok(lang.includes('vayuma-language.js?v=language-5'), 'updated translation asset is cache-busted');
   const pref = read('api/preference.php');
   assert.ok(pref.includes('UPDATE users SET preferred_lang'), 'endpoint persists');
   assert.ok(pref.includes('vayuma_csrf_valid'), 'endpoint is CSRF-checked');
