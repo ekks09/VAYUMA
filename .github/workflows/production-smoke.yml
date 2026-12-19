@@ -102,13 +102,14 @@ jobs:
             COMMIT=$(jq -r '.commit // "unknown"' /tmp/probe_payments 2>/dev/null || echo unknown)
             FAILCFG=$(jq -r 'if (.config|type) == "object" then ([.config | to_entries[] | select(.value == false) | .key | select(. != "ready" and . != "processing")] | join(", ")) else "" end' /tmp/probe_payments 2>/dev/null || echo '')
             SCHEMA_OK=$(jq -r '.schema_ready // false' /tmp/probe_payments 2>/dev/null || echo false)
+            FAILSCHEMA=$(jq -r 'if (.schema|type) == "object" then ([.schema | to_entries[] | select(.value == false) | .key] | join(", ")) else "unavailable" end' /tmp/probe_payments 2>/dev/null || echo '')
             EXT_FAIL=$(jq -r 'if (.extensions|type) == "object" then ([.extensions | to_entries[] | select(.value == false) | .key] | join(", ")) else "" end' /tmp/probe_payments 2>/dev/null || echo '')
             if [ "$CODE" = "200" ] && jq -e '.config' /tmp/probe_payments >/dev/null 2>&1; then
               ok "GET /health.php?check=payments" "200 config + schema + extensions ready (commit $COMMIT)"
             elif [ "$CODE" = "200" ]; then
               pend "GET /health.php?check=payments" "200 but no config payload — build predates diagnostics (commit $COMMIT)"
             elif [ "$CODE" = "503" ]; then
-              pend "GET /health.php?check=payments" "503 — failing: ${FAILCFG:-none-named}; extensions missing: ${EXT_FAIL:-none}; schema_ready=$SCHEMA_OK (commit $COMMIT)"
+              pend "GET /health.php?check=payments" "503 — config failing: ${FAILCFG:-none}; extensions missing: ${EXT_FAIL:-none}; schema failing: ${FAILSCHEMA:-none} (commit $COMMIT)"
             else
               bad "GET /health.php?check=payments" "$CODE FAIL"
             fi
@@ -162,7 +163,7 @@ jobs:
             echo "::error::production smoke found hard failures (see table above)"
           elif [ "$PENDING" -ne 0 ]; then
             STATE="pending"
-            echo "::warning::app and database are healthy; Paystack live configuration is not in place yet"
+            echo "::warning::app and database are healthy; one or more readiness probes report pending items (see annotations)"
           else
             STATE="ready"
             echo "Production smoke: all probes passed, live checkout gates open."
