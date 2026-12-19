@@ -129,7 +129,7 @@ function vayuma_mo_quote(mysqli $conn, array $items, int $buyerId, string $fulfi
     }
     // Current listings have no configured delivery tariff, discount, or buyer
     // tax. Delivery is arranged with the seller and is explicitly not charged
-    // by VAYUMA at checkout; the 2% split commission is seller-side only.
+    // by VAYUMA at checkout; the configured split commission is seller-side only.
     $deliveryMinor = 0;
     $feesMinor = 0;
     $discountMinor = 0;

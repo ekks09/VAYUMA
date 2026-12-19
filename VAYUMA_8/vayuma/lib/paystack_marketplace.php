@@ -5,6 +5,7 @@
  * refunds, webhook reconciliation, and seller subaccount checks are reviewed.
  */
 require_once __DIR__ . '/paystack_client.php';
+require_once __DIR__ . '/../includes/payment_gate.php';
 
 /** Convert a decimal KES amount to the provider's minor-unit integer safely. */
 function vayuma_paystack_minor_units($amount): int
@@ -21,7 +22,7 @@ function vayuma_paystack_minor_units($amount): int
     return $minor;
 }
 
-/** Integer-rounded split in basis points; defaults to VAYUMA's selected 2%. */
+/** Integer-rounded split in basis points; defaults to VAYUMA's selected 2% (the fee is an explicit per-environment setting). */
 function vayuma_paystack_marketplace_split(int $grossMinor, int $feeBps = 200): array
 {
     if ($grossMinor < 1 || $feeBps < 0 || $feeBps > 3000) {
@@ -108,11 +109,12 @@ function vayuma_mp_paystack_start(mysqli $conn, int $buyerId, int $orderId, stri
             throw new DomainException('This seller is not enabled for online payments yet. Choose another order or contact support.');
         }
         $grossMinor = vayuma_paystack_minor_units($order['total_amount']);
-        $feeBps = (int)(getenv('PAYSTACK_MARKETPLACE_FEE_BPS') !== false
-            ? getenv('PAYSTACK_MARKETPLACE_FEE_BPS') : 200);
-        if ($feeBps !== 200) {
-            // The approved commercial setting is 2%; fail closed if runtime differs.
-            throw new RuntimeException('Marketplace fee configuration does not match the approved 2% setting.');
+        // Explicit per-environment commercial setting (staging 200 = 2%,
+        // production 299 = 2.99%) validated by the shared helper; missing or
+        // malformed values fail closed here as well as at the gate.
+        $feeBps = vayuma_marketplace_fee_bps();
+        if ($feeBps === null) {
+            throw new RuntimeException('Marketplace fee configuration is missing or invalid.');
         }
         $split = vayuma_paystack_marketplace_split($grossMinor, $feeBps);
         // Reserve inventory atomically before creating a provider checkout. The

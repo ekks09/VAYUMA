@@ -190,6 +190,30 @@ test('standard Paystack webhook HMAC is checked against the server secret', () =
   assert.deepEqual(JSON.parse(result.stdout), [true, false]);
 });
 
+test('timestamped Paystack-Signature requires a configured webhook secret and fresh timestamp', () => {
+  const security = path.join(root, 'lib/paystack_webhook_security.php');
+  const code = `require ${JSON.stringify(security)};
+    $raw='{"event":"charge.success"}'; $api='fake-api-secret'; $wh='fake-webhook-secret'; $t=time();
+    $modern='t='.$t.',v1='.hash_hmac('sha512',$t.'.'.$raw,$wh);
+    $prefixed='t='.$t.',v1=sha512:'.hash_hmac('sha512',$t.'.'.$raw,$wh);
+    $stale='t='.($t-400).',v1='.hash_hmac('sha512',($t-400).'.'.$raw,$wh);
+    $garbage='t='.$t.',v1='.str_repeat('a',128);
+    echo json_encode([
+      paystack_verify_webhook_signature($raw,$api,[$wh],['HTTP_PAYSTACK_SIGNATURE'=>$modern]),
+      paystack_verify_webhook_signature($raw,$api,[$wh],['HTTP_PAYSTACK_SIGNATURE'=>$prefixed]),
+      paystack_verify_webhook_signature($raw,$api,[],['HTTP_PAYSTACK_SIGNATURE'=>$modern]),
+      paystack_verify_webhook_signature($raw,$api,[$wh],['HTTP_PAYSTACK_SIGNATURE'=>$stale]),
+      paystack_verify_webhook_signature($raw,$api,[$wh],['HTTP_PAYSTACK_SIGNATURE'=>$garbage]),
+      paystack_verify_webhook_signature($raw,$api,[$wh],['HTTP_X_PAYSTACK_SIGNATURE'=>hash_hmac('sha512',$raw,$api)]),
+      paystack_verify_webhook_signature($raw,$api,[$wh],['HTTP_X_PAYSTACK_SIGNATURE'=>hash_hmac('sha512',$raw,$wh)]),
+    ]);`;
+  const result = spawnSync(php, ['-r', code], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  // valid modern (raw hex and prefixed forms) accept; missing secret, stale
+  // timestamp, malformed digest reject; legacy header uses the API secret only.
+  assert.deepEqual(JSON.parse(result.stdout), [true, true, false, false, false, true, false]);
+});
+
 test('marketplace checkout binds expiring quotes to the buyer and reserves/refunds stock idempotently', () => {
   const quote = read('api/market/quote.php');
   const checkout = read('api/market/checkout.php');

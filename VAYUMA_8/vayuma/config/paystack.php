@@ -31,12 +31,15 @@ if (!$isProduction && is_file($localConfigPath)) {
 
 $setting = static function (string $environmentVariable, string $configKey, string $default = '') use ($localConfig, $isProduction): string {
     $environmentValue = getenv($environmentVariable);
-    if ($environmentValue !== false && $environmentValue !== '') {
-        return (string)$environmentValue;
+    // Trim at the source: Render/portal edits routinely introduce a stray
+    // trailing newline or space that would otherwise poison key, URL and
+    // channel values and fail every downstream validation.
+    if ($environmentValue !== false && trim((string)$environmentValue) !== '') {
+        return trim((string)$environmentValue);
     }
     if ($isProduction) return $default;
     $localValue = $localConfig[$configKey] ?? '';
-    return is_string($localValue) && $localValue !== '' ? $localValue : $default;
+    return is_string($localValue) && trim($localValue) !== '' ? trim($localValue) : $default;
 };
 
 $subscriptionCallbackUrl = $setting('PAYSTACK_SUBSCRIPTION_CALLBACK_URL', 'subscription_callback_url');

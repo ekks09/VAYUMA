@@ -92,6 +92,28 @@ jobs:
           probe_get 'health-db' '/health.php?check=db'
           if [ "$CODE" = "200" ]; then ok "GET /health.php?check=db" "200 database reachable"; else bad "GET /health.php?check=db" "$CODE FAIL (database unreachable)"; fi
 
+          # Payment configuration diagnostics: named failing checks only (no
+          # configuration values are ever echoed), plus schema/extension state
+          # and the deployed Render commit for stale-deploy detection.
+          CODE=$(curl -sS -m 60 -o /tmp/probe_payments -w '%{http_code}' "$BASE/health.php?check=payments" || echo 000)
+          if grep -qE 'sk_(live|test)_[A-Za-z0-9]+' /tmp/probe_payments 2>/dev/null; then
+            bad 'payments-health' 'response contains a secret-key pattern; body suppressed'
+          else
+            COMMIT=$(jq -r '.commit // "unknown"' /tmp/probe_payments 2>/dev/null || echo unknown)
+            FAILCFG=$(jq -r 'if (.config|type) == "object" then ([.config | to_entries[] | select(.value == false) | .key | select(. != "ready" and . != "processing")] | join(", ")) else "" end' /tmp/probe_payments 2>/dev/null || echo '')
+            SCHEMA_OK=$(jq -r '.schema_ready // false' /tmp/probe_payments 2>/dev/null || echo false)
+            EXT_FAIL=$(jq -r 'if (.extensions|type) == "object" then ([.extensions | to_entries[] | select(.value == false) | .key] | join(", ")) else "" end' /tmp/probe_payments 2>/dev/null || echo '')
+            if [ "$CODE" = "200" ] && jq -e '.config' /tmp/probe_payments >/dev/null 2>&1; then
+              ok "GET /health.php?check=payments" "200 config + schema + extensions ready (commit $COMMIT)"
+            elif [ "$CODE" = "200" ]; then
+              pend "GET /health.php?check=payments" "200 but no config payload — build predates diagnostics (commit $COMMIT)"
+            elif [ "$CODE" = "503" ]; then
+              pend "GET /health.php?check=payments" "503 — failing: ${FAILCFG:-none-named}; extensions missing: ${EXT_FAIL:-none}; schema_ready=$SCHEMA_OK (commit $COMMIT)"
+            else
+              bad "GET /health.php?check=payments" "$CODE FAIL"
+            fi
+          fi
+
           # Webhook route: 405 (method not allowed) means the payment
           # configuration gate PASSED (live key + mode + flags + URLs ready).
           # 503 means configuration is incomplete.
@@ -173,7 +195,7 @@ jobs:
             echo "|---|---|"
             echo "${TABLE_DATA:-| (no results captured) | |}"
             echo ""
-            echo "Interpretation: \`405\` on the webhook = payment configuration gate PASSED (live key + mode + flags + HTTPS URLs). \`503\` = configuration incomplete. \`401\` on the unsigned POST = signature validation active. \`405\` on \`paystack_start\` = new-checkout gate OPEN; \`503\` = paused."
+            echo "Interpretation: \`405\` on the webhook = payment configuration gate PASSED (live key + mode + flags + HTTPS URLs). \`503\` = configuration incomplete. \`401\` on the unsigned POST = signature validation active. \`405\` on \`paystack_start\` = new-checkout gate OPEN; \`503\` = paused. The \`check=payments\` probe lists failing configuration check names (booleans only) plus schema readiness and the deployed Render commit."
             echo ""
             echo "The job stays green while only the payment configuration is pending, so the PR remains mergeable; hard application/database failures fail the check."
           } > /tmp/comment.md

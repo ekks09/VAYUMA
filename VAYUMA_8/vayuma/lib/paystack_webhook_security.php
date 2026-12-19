@@ -23,9 +23,13 @@ function paystack_verify_webhook_signature(
                 }
                 $timestamp = (int)$value;
             } elseif ($name === 'v1') {
+                // Paystack sends the raw hex digest after "v1="; some
+                // gateways prefix it (e.g. "sha512=<hex>"). Accept both —
+                // the digest is still verified with hash_equals below.
                 $colon = strpos($value, ':');
-                if ($colon !== false) {
-                    $signatures[] = strtolower(substr($value, $colon + 1));
+                $provided = strtolower($colon === false ? $value : substr($value, $colon + 1));
+                if (preg_match('/^[a-f0-9]{128}$/', $provided)) {
+                    $signatures[] = $provided;
                 }
             }
         }

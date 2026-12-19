@@ -15,9 +15,13 @@ require_once __DIR__ . '/lib/market_store.php';
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
 $paystackMarketplaceEnabled = vayuma_payment_processing_enabled();
 $sw = function_exists('vayuma_lang_is_sw') && vayuma_lang_is_sw();
+// Reflect the operator-configured platform fee (e.g. 2.99%) instead of a
+// hard-coded percentage; falls back to a generic phrase when unset/invalid.
+$feePercent = vayuma_marketplace_fee_bps();
+$feeLabel = $feePercent === null ? null : vayuma_marketplace_fee_label();
 $sellerSettlementNotice = $sw
-    ? 'Malipo ya mteja yakithibitishwa, Paystack hutumia akaunti ndogo iliyothibitishwa ya muuzaji kwa mgawanyo uliosanidiwa. Hii haimaanishi kuwa fedha tayari zimeingia benki ya muuzaji; muda wa malipo hutegemea Paystack. Ada ya jukwaa ya VAYUMA ya 2% inatumika. Mikokoteni yenye wauzaji wengi hutumia malipo tofauti mfululizo.'
-    : 'After customer payment is verified, Paystack uses the verified seller subaccount for the configured split. This does not mean funds have reached the seller’s bank; settlement timing depends on Paystack. VAYUMA’s 2% platform fee applies. Multi-seller carts use separate sequential checkouts.';
+    ? 'Malipo ya mteja yakithibitishwa, Paystack hutumia akaunti ndogo iliyothibitishwa ya muuzaji kwa mgawanyo uliosanidiwa. Hii haimaanishi kuwa fedha tayari zimeingia benki ya muuzaji; muda wa malipo hutegemea Paystack. Ada ya jukwaa ya VAYUMA' . ($feeLabel !== null ? ' ya ' . $feeLabel : '') . ' inatumika. Mikokoteni yenye wauzaji wengi hutumia malipo tofauti mfululizo.'
+    : 'After customer payment is verified, Paystack uses the verified seller subaccount for the configured split. This does not mean funds have reached the seller’s bank; settlement timing depends on Paystack. VAYUMA’s' . ($feeLabel !== null ? ' ' . $feeLabel : '') . ' platform fee applies. Multi-seller carts use separate sequential checkouts.';
 $pageTitle = 'My Cart · VAYUMA Agri Store';
 ?>
 <!DOCTYPE html>
