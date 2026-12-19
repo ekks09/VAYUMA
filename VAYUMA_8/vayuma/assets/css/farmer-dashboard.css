@@ -302,6 +302,18 @@ time, .vy-mk-kpi strong {
   height: 56px; min-height: 56px; max-height: 56px;
   display: flex; align-items: center; gap: 12px; flex-wrap: nowrap;
 }
+/* Stationary shell header: dashboard content scrolls beneath the bar on
+   mobile and desktop. Scoped to the farmer shell so the guarantee never
+   depends on stylesheet load order, and root scroll-padding keeps anchor
+   jumps and scrollIntoView targets clear of the bar (no obscured content). */
+.fd-shell .va-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--va-z-sticky, 200);
+}
+html:has(body.fd-shell) {
+  scroll-padding-top: calc(56px + var(--safe-top, env(safe-area-inset-top, 0px)) + 12px);
+}
 .fd-shell .va-topbar--brand { min-width: 0; }
 .fd-shell .va-topbar--brand > span { min-width: 0; }
 .fd-shell .va-topbar--brand strong { white-space: nowrap; }

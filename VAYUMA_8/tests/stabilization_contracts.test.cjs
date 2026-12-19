@@ -36,7 +36,11 @@ test('dashboard completion gate remains backed by the shared lifecycle profile',
 test('Community pull refresh resets transient gesture state after cancellation and history restore', () => {
   const js = read('assets/js/community.js');
   const css = read('assets/css/community.css');
-  assert.match(js, /distance >= 72 && window\.scrollY === 0/);
+  // Refresh only arms when the document itself is at rest at the top: the
+  // sticky header stack must never be treated as "the page scrolled", and a
+  // mid-feed pull can never steal vertical gestures (scroll-fix contract).
+  assert.match(js, /const atTop = \(\) => \(window\.scrollY \|\| 0\) <= 1/);
+  assert.match(js, /distance >= 72 && atTop\(\)/);
   assert.match(js, /touchcancel', reset/);
   assert.match(js, /addEventListener\('pageshow', reset\)/);
   assert.match(js, /pageshow', \(event\) => \{[\s\S]*closeTopOverlay\(true\)/);

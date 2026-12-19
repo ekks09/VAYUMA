@@ -528,6 +528,12 @@ a.vy-stat:hover { border-color: rgba(16, 185, 129, 0.35); }
   background: var(--bg-surface); border: 1px solid var(--edge); border-top-color: var(--edge-top);
   border-radius: var(--radius-inner);
 }
+/* [hidden] must beat the author display declarations on the banner and its
+   dismiss button — author rules otherwise override the UA [hidden] rule, so
+   dismissing a Free Plan / trial notice left it on screen and the stored
+   preference never appeared to work. Same pattern as .vy-celebrate[hidden]. */
+.vy-trial[hidden] { display: none; }
+.vy-trial [data-dismiss-free-banner][hidden] { display: none; }
 .vy-trial__pill { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px; border-radius: var(--radius-pill); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em; background: var(--accent-emerald-soft); color: #6EE7B7; white-space: nowrap; }
 .vy-trial__body { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
 .vy-trial__title { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); }

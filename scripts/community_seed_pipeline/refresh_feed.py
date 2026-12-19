@@ -32,6 +32,16 @@ except ImportError:
     Image = None
     HAS_PIL = False
 
+from link_safety import (  # noqa: E402
+    PROHIBITED_LINK_KEYS,
+    contains_prohibited_reference,
+    is_approved_media_path,
+    redact_urls,
+    sanitize_metadata,
+    strip_prohibited_references as _shared_strip_external_links,
+    strip_record_links as _shared_strip_record_links,
+)
+
 PIPELINE = Path(__file__).resolve().parent
 ROOT = PIPELINE.parents[1]
 APP_ROOT = Path(os.environ.get("VAYUMA_FEED_APP_ROOT", str(ROOT / "VAYUMA_8" / "vayuma"))).resolve()
@@ -48,7 +58,7 @@ USER_AGENT = "VayumaSeedMirror/1.0 (metadata+image mirror; metadata@seed.vayuma.
 
 _URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 _ANCHOR_RE = re.compile(r"<a\s+[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
-_SOURCE_URL_KEYS = {"source_url", "url", "link", "external_url", "guid_url", "author_url", "source_domain", "feed_url"}
+_SOURCE_URL_KEYS = PROHIBITED_LINK_KEYS
 _VALID_CIRCLES = {
     "maize", "dairy", "poultry", "livestock", "potatoes", "legumes", "vegetables",
     "fruits", "cash-crops", "pests", "soil", "irrigation", "weather", "market",
@@ -61,15 +71,12 @@ def sha256_text(text: str) -> str:
 
 
 def strip_external_links(text: str) -> str:
-    if not text:
-        return text
-    text = _ANCHOR_RE.sub(r"\2", text)
-    return re.sub(r"\s+", " ", _URL_RE.sub("", text)).strip()
+    return _shared_strip_external_links(text)
 
 
 def strip_record_links(record: dict[str, Any]) -> dict[str, Any]:
-    return {key: strip_external_links(value) if isinstance(value, str) else value
-            for key, value in record.items() if key not in _SOURCE_URL_KEYS}
+    # Recursive: nested objects/arrays are scrubbed the same way as top level.
+    return _shared_strip_record_links(record)
 
 
 def load_source_config(sources_file: Path) -> tuple[dict[str, dict[str, Any]], list[str]]:
@@ -141,7 +148,7 @@ def mirror_image(image_url: str, circle_slug: str, source_id: str,
             raise
         return f"/assets/community-media/{name}", True, False
     except Exception as exc:
-        print(f"[image-fallback] {source_id}: {exc}", file=sys.stderr)
+        print(f"[image-fallback] {source_id}: {redact_urls(str(exc))}", file=sys.stderr)
         return fallback, False, False
 
 
@@ -179,20 +186,9 @@ def _contains_http(value: Any) -> bool:
 
 
 def _contains_forbidden_link_field(value: Any) -> bool:
-    if isinstance(value, dict):
-        for key, child in value.items():
-            if str(key).casefold() in {"source_url", "url", "link", "external_url", "target_blank", "href", "src"}:
-                return True
-            if _contains_forbidden_link_field(child):
-                return True
-    elif isinstance(value, list):
-        return any(_contains_forbidden_link_field(child) for child in value)
-    elif isinstance(value, str):
-        if re.search(r"<[^>]*\btarget\s*=\s*[\"\x27]?_blank\b", value, re.IGNORECASE):
-            return True
-        if re.search(r"(?:https?|ftp|mailto|javascript|data|file)\s*:", value, re.IGNORECASE):
-            return True
-    return False
+    # Shared fail-closed detector: forbidden keys, target=_blank, raw and
+    # encoded/obfuscated scheme references, protocol-relative and www hosts.
+    return contains_prohibited_reference(value)
 
 
 def validate_record(record: Any) -> bool:
@@ -205,7 +201,7 @@ def validate_record(record: Any) -> bool:
     if not re.fullmatch(r"[a-f0-9]{16,64}", key):
         return False
     image = str(record.get("image_url", ""))
-    if not image.startswith("/assets/community-media/"):
+    if not is_approved_media_path(image):
         return False
     return True
 
@@ -230,6 +226,10 @@ def validate_artifact(data: Any, min_posts: int = 1) -> None:
         if post["post_key"] in keys:
             raise ValueError(f"artifact contains duplicate post_key {post['post_key']}")
         keys.add(post["post_key"])
+    # Artifact-wide pass over metadata (pool_meta, source_health, ...): link
+    # keys and encoded/obfuscated references anywhere fail the build closed.
+    if contains_prohibited_reference(data):
+        raise ValueError("artifact contains a prohibited link field or obfuscated external reference")
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -364,13 +364,14 @@ def _read_health(path: Path) -> dict[str, Any]:
 def _call_stage(command: list[str], label: str) -> bool:
     result = subprocess.run(command, capture_output=True, text=True)
     if result.stdout.strip():
-        print(result.stdout.rstrip())
+        print(redact_urls(result.stdout.rstrip()))
     if result.returncode != 0:
         detail = result.stderr.strip() or result.stdout.strip() or "no subprocess diagnostics"
-        print(f"[error] required stage {label} failed (exit {result.returncode}): {detail[-1500:]}", file=sys.stderr)
+        # Build logs must never contain full external URLs.
+        print(f"[error] required stage {label} failed (exit {result.returncode}): {redact_urls(detail)[-1500:]}", file=sys.stderr)
         return False
     if result.stderr.strip():
-        print(result.stderr.rstrip(), file=sys.stderr)
+        print(redact_urls(result.stderr.rstrip()), file=sys.stderr)
     return True
 
 
@@ -486,9 +487,17 @@ def _build_from_staged(args: argparse.Namespace, input_path: Path, pool_path: Pa
     elif source_health is None:
         source_health = {}
 
+    # Embedded diagnostics are sanitized before publication: link-bearing
+    # keys (endpoint, url, ...) and any strippable reference are removed so
+    # the artifact satisfies the zero-link invariant. The standalone health
+    # report file keeps full operator diagnostics; only what is serialized
+    # into the public feed is scrubbed here.
+    source_health = sanitize_metadata(source_health) if isinstance(source_health, dict) else {}
+    source_pool_meta = sanitize_metadata(source_pool_meta) if isinstance(source_pool_meta, dict) else {}
+
     ensure_circle_svgs(args.media_dir)
     image_cache: dict[tuple[str, str, str], tuple[str, bool, bool]] = {}
-    counts = {"mirrored": 0, "svg_fallback": 0}
+    counts = {"mirrored": 0, "svg_fallback": 0, "invalid_skipped": 0}
 
     def prepare(records: list[dict[str, Any]], cap: int) -> list[dict[str, Any]]:
         posts: list[dict[str, Any]] = []
@@ -496,7 +505,9 @@ def _build_from_staged(args: argparse.Namespace, input_path: Path, pool_path: Pa
             record = strip_record_links(dict(raw_record))
             image_url = str(record.get("image_url", "") or "")
             circle = str(record.get("circle_slug", "general"))
-            source_id = str(record.get("_source_id", ""))
+            # Curated posts carry `source_id`; raw staged records carry
+            # `_source_id`. Mirror eligibility must work for both.
+            source_id = str(record.get("_source_id") or record.get("source_id") or "")
             cache_key = (image_url, circle, source_id)
             if cache_key not in image_cache:
                 image_cache[cache_key] = mirror_image(image_url, circle, source_id,
@@ -507,7 +518,12 @@ def _build_from_staged(args: argparse.Namespace, input_path: Path, pool_path: Pa
                 counts["mirrored"] += 1
             else:
                 counts["svg_fallback"] += 1
+                # A circle SVG fallback is not a photo: keep attribution honest.
+                if str(record.get("image_kind", "")) == "photo":
+                    record["image_kind"] = "circle_svg"
+                    record["image_credit"] = ""
             if not validate_record(record):
+                counts["invalid_skipped"] += 1
                 continue
             posts.append(record)
         # IDs must be unique across each independently served artifact.
@@ -578,7 +594,7 @@ def _build_from_staged(args: argparse.Namespace, input_path: Path, pool_path: Pa
             removed_media += 1
     artifact_bytes = sum(path.stat().st_size for path in (args.output, args.pool_output) if path.is_file())
     media_bytes = sum(path.stat().st_size for path in args.media_dir.rglob("*") if path.is_file())
-    print(f"Published current={args.output} ({len(current_posts)} posts), pool={args.pool_output} ({len(pool_posts)} posts); mirrored={counts['mirrored']}, svg_fallback={counts['svg_fallback']}, stale_media_pruned={removed_media}")
+    print(f"Published current={args.output} ({len(current_posts)} posts), pool={args.pool_output} ({len(pool_posts)} posts); mirrored={counts['mirrored']}, svg_fallback={counts['svg_fallback']}, invalid_skipped={counts['invalid_skipped']}, stale_media_pruned={removed_media}")
     print(f"Artifact bytes={artifact_bytes}; media bytes={media_bytes}")
     return 0
 

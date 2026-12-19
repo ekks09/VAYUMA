@@ -325,8 +325,10 @@ if (!function_exists('vayuma_trial_banner')) {
             . '</div>';
         if ($dismissableState) {
             // Per-account preference only; losing storage never changes subscription access.
+            // Key is scoped to this notice id + this signed-in account, so one
+            // staff member's dismissal never mutes another account's notices.
             $key = 'vayuma_subscription_notice_' . $dismissalNotice . '_' . $userId;
-            $html .= '<script>(function(){var banner=document.currentScript.previousElementSibling,button=banner.querySelector("[data-dismiss-free-banner]"),key=' . json_encode($key) . ';if(!button)return;try{if(localStorage.getItem(key)==="1")banner.hidden=true;}catch(e){}button.hidden=false;button.addEventListener("click",function(){banner.hidden=true;try{localStorage.setItem(key,"1");}catch(e){}});}());</script>';
+            $html .= '<script>(function(){var s=document.currentScript,banner=s&&s.previousElementSibling;if(!banner)return;var button=banner.querySelector("[data-dismiss-free-banner]"),key=' . json_encode($key) . ';if(!button)return;try{if(localStorage.getItem(key)==="1"){banner.hidden=true;}}catch(e){}button.hidden=false;button.addEventListener("click",function(){banner.hidden=true;try{localStorage.setItem(key,"1");}catch(e){}});}());</script>';
         }
         return $html;
     }

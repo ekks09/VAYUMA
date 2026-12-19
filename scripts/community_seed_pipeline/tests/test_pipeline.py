@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
+import contextlib
 
 import sys
 PIPELINE = Path(__file__).resolve().parents[1]
@@ -457,6 +458,328 @@ class PipelineTests(unittest.TestCase):
             "--media-dir", str(self.media), "--work-dir", str(self.root / "work"), "--min-posts", "2"])
         self.assertEqual(code, 1)
         self.assertEqual((current.read_bytes(), pool.read_bytes()), before)
+
+    # ------------------------------------------------------------------
+    # Zero-external-link invariant and Docker step #11 regressions
+    # ------------------------------------------------------------------
+
+    def https_endpoint_sources_config(self, records_path):
+        config = self.root / "sources.json"
+        config.write_text(json.dumps({"sources": [{"id": "fixture", "name": "fixture", "type": "local_jsonl",
+            "parser": "local_jsonl_records", "endpoint": "https://api.open-meteo.com/v1/forecast",
+            "path": str(records_path),
+            "enabled": True, "category_map": {}, "localization": {"policy": "preserve_source_language"},
+            "timeout_sec": 2, "retry_attempts": 1, "retry_backoff_sec": 0.1,
+            "reliability_class": "research_org", "license_tier": "metadata_review_required",
+            "public_feed_eligible": True, "max_items": 20, "allow_image_mirror": False,
+            "image_mirror_format": None, "allow_cdn_fallback": False,
+            "image_fallback": "local_circle_svg"}],
+            "cdn_fallback_enabled": False, "image_cdn_allowlist": [],
+            "source_reliability_classes": {"research_org": 0.9}}), encoding="utf-8")
+        return config
+
+    def test_public_feed_build_sanitizes_health_endpoint_metadata(self):
+        """Regression for the Render Docker step #11 failure.
+
+        The fetch/curate health report carries each source's https endpoint;
+        it must never be serialized into the published artifact, while the
+        standalone health report keeps it for operator diagnostics.
+        """
+        feed = self.root / "source.jsonl"
+        self.write_jsonl(feed, [
+            self.source_record("Maize planting spacing in Kiambu", "Farmers compare maize row spacing before the rains.", "m1"),
+            self.source_record("Dairy milk hygiene for small farms", "Clean milk handling reduces contamination on dairy farms.", "d1"),
+            self.source_record("Market price transport costs", "Compare market prices and transport costs before selling produce.", "k1"),
+        ])
+        config = self.https_endpoint_sources_config(feed)
+        current, pool = self.root / "current.json", self.root / "pool.json"
+        health = self.root / "health.json"
+        code = refresh_feed.main(["--sources-file", str(config), "--output", str(current),
+            "--pool-output", str(pool), "--health-output", str(health),
+            "--media-dir", str(self.media), "--work-dir", str(self.root / "work"),
+            "--limit", "20", "--pool-target", "20", "--min-posts", "1"])
+        self.assertEqual(code, 0, "https endpoint metadata must not fail the artifact build")
+        text = current.read_text(encoding="utf-8")
+        self.assertNotIn("https://", text)
+        self.assertNotIn("http://", text)
+        data = json.loads(text)
+        for entry in data["pool_meta"]["source_health"]["sources"]:
+            self.assertNotIn("endpoint", entry, "link-bearing keys must be scrubbed from embedded health")
+            self.assertIn("endpoint_status", entry, "non-link diagnostics must survive")
+        self.assertEqual(data["pool_meta"]["content_origin"], "configured_sources")
+        # The operator health report keeps full diagnostics (it is not the feed).
+        report = json.loads(health.read_text(encoding="utf-8"))
+        self.assertEqual(report["sources"][0]["endpoint"], "https://api.open-meteo.com/v1/forecast")
+        # Re-injecting the endpoint into an artifact must fail validation closed.
+        data["pool_meta"]["source_health"]["sources"][0]["endpoint"] = "https://api.open-meteo.com/v1/forecast"
+        with self.assertRaisesRegex(ValueError, "external URL"):
+            refresh_feed.validate_artifact(data)
+
+    def test_every_prohibited_link_key_fails_closed(self):
+        keys = ("source_url", "url", "link", "external_url", "endpoint", "href", "src",
+                "guid_url", "author_url", "feed_url", "source_domain", "target_blank")
+        for key in keys:
+            data = self.artifacts()
+            data["posts"][0][key] = True if key == "target_blank" else "/local/relative"
+            with self.assertRaises(ValueError, msg=f"post key {key} must be rejected"):
+                refresh_feed.validate_artifact(data)
+            data = self.artifacts()
+            data["pool_meta"][key] = True if key == "target_blank" else "/local/relative"
+            with self.assertRaises(ValueError, msg=f"metadata key {key} must be rejected"):
+                refresh_feed.validate_artifact(data)
+
+    def test_nested_encoded_and_obfuscated_references_fail_closed(self):
+        hostile_metadata = [
+            ("nested endpoint", {"source_health": {"sources": [{"endpoint": "https://api.bad.example/v1"}]}}),
+            ("percent encoded", {"note": "Info https%3A%2F%2Fbad.example/path"}),
+            ("unicode escaped", {"note": "Info https\\u003a\\u002f\\u002f bad.example"}),
+            ("space obfuscated", {"note": "Info h t t p : / /bad.example today"}),
+            ("protocol relative", {"note": "See //cdn.bad.example/x.png now"}),
+            ("www host", {"note": "See www.bad.example/x now"}),
+            ("target blank", {"note": '<a href="/local" target="_blank">open</a>'}),
+            ("mailto scheme", {"note": "Write mailto:person@bad.example now"}),
+            ("markdown link", {"note": "[Guide](https://bad.example/x)"}),
+        ]
+        for name, extra in hostile_metadata:
+            data = self.artifacts()
+            data["pool_meta"].update(extra)
+            with self.assertRaises(ValueError, msg=f"metadata must reject {name}"):
+                refresh_feed.validate_artifact(data)
+        hostile_posts = [
+            {"attribution": {"url": "https://bad.example"}},
+            {"references": ["https://bad.example/x"]},
+            {"title": "[Guide](https://bad.example/x)"},
+            {"title": 'Open <a href="https://bad.example" target="_blank">this</a>'},
+            {"title": "plain https://bad.example/x"},
+        ]
+        for patch in hostile_posts:
+            data = self.artifacts()
+            data["posts"][0].update(patch)
+            with self.assertRaises(ValueError, msg=f"post must reject {patch}"):
+                refresh_feed.validate_artifact(data)
+
+    def test_strip_removes_raw_link_forms_but_obfuscated_forms_are_rejected(self):
+        cases = {
+            'Read <a href="https://bad.example">the guide</a> now': "Read the guide now",
+            "Check https://bad.example/path today": "Check today",
+            "[Guide](https://bad.example/x) details": "Guide details",
+            "Visit www.bad.example/path now": "Visit now",
+            "See //cdn.bad.example/img.png now": "See now",
+            "Mail ftp://files.bad.example/x.txt now": "Mail now",
+        }
+        for raw, expected in cases.items():
+            cleaned = refresh_feed.strip_external_links(raw)
+            self.assertEqual(cleaned, expected, raw)
+            self.assertFalse(refresh_feed._contains_forbidden_link_field(cleaned), cleaned)
+        # Obfuscated/encoded forms are never rewritten into safety: they fail closed.
+        for hostile in ("Info h t t p : / /bad.example", "Info https%3A%2F%2Fbad.example",
+                        "Info https\\u003a\\u002f\\u002f bad.example"):
+            self.assertTrue(refresh_feed._contains_forbidden_link_field(hostile), hostile)
+
+    def test_validate_record_media_policy_allows_only_approved_local_media(self):
+        base = {"post_key": "c" * 64, "body_paragraphs": ["Body text for media validation."]}
+        self.assertTrue(refresh_feed.validate_record(
+            dict(base, image_url="/assets/community-media/circles/maize.svg")))
+        hashed = "community_image.php?f=uploads/2026/12/" + "a" * 40 + ".webp"
+        self.assertTrue(refresh_feed.validate_record(dict(base, image_url=hashed)))
+        self.assertTrue(refresh_feed.validate_record(dict(base, image_url="/" + hashed)))
+        for bad in ("", "https://cdn.bad.example/x.webp", "//cdn.bad.example/x.webp",
+                    "/assets/community-media/../uploads/x.webp", "/uploads/x.webp"):
+            self.assertFalse(refresh_feed.validate_record(dict(base, image_url=bad)), bad)
+
+    def test_mirror_stage_localizes_external_images_and_verification_passes(self):
+        feed = self.root / "source.jsonl"
+        self.write_jsonl(feed, [
+            dict(self.source_record("Maize planting spacing in Kiambu",
+                                    "Farmers compare maize row spacing before the rains.", "m1"),
+                 image_url="https://img.invalid/maize.jpg"),
+            dict(self.source_record("Dairy milk hygiene for small farms",
+                                    "Clean milk handling reduces contamination on dairy farms.", "d1"),
+                 image_url="https://img.invalid/dairy.jpg"),
+        ])
+        config = self.sources_config(feed)
+        app = self.root / "app"
+        current = app / "assets" / "community-feed" / "community_feed_current.json"
+        pool = app / "assets" / "community-feed" / "community_feed_pool.json"
+        media = app / "assets" / "community-media"
+        # 1) Mirror disabled: external images fall back to local circle SVGs and
+        #    the photo attribution is corrected, never an external URL.
+        code = refresh_feed.main(["--sources-file", str(config), "--output", str(current),
+            "--pool-output", str(pool), "--media-dir", str(media), "--work-dir", str(self.root / "work1"),
+            "--limit", "10", "--pool-target", "10", "--min-posts", "1"])
+        self.assertEqual(code, 0)
+        data = json.loads(current.read_text(encoding="utf-8"))
+        self.assertNotIn("img.invalid", json.dumps(data))
+        for post in data["posts"]:
+            self.assertTrue(post["image_url"].startswith("/assets/community-media/circles/"))
+            self.assertEqual(post["image_kind"], "circle_svg")
+            self.assertEqual(post["image_credit"], "")
+        # 2) Mirror enabled with a successful download: local WebP is written
+        #    and referenced; packaged media verification then passes.
+        mirror_config = self.root / "mirror-sources.json"
+        config_data = json.loads(config.read_text(encoding="utf-8"))
+        config_data["sources"][0]["allow_image_mirror"] = True
+        config_data["sources"][0]["image_mirror_format"] = "webp"
+        mirror_config.write_text(json.dumps(config_data), encoding="utf-8")
+        with mock.patch.object(refresh_feed, "HAS_PIL", True), \
+             mock.patch.object(refresh_feed, "Image") as image_module, \
+             mock.patch.object(refresh_feed.urllib.request, "urlopen", return_value=FakeResponse()):
+            image_module.open.return_value = FakeImage()
+            code = refresh_feed.main(["--sources-file", str(mirror_config), "--output", str(current),
+                "--pool-output", str(pool), "--media-dir", str(media), "--work-dir", str(self.root / "work2"),
+                "--limit", "10", "--pool-target", "10", "--min-posts", "1"])
+        self.assertEqual(code, 0)
+        data = json.loads(current.read_text(encoding="utf-8"))
+        self.assertNotIn("img.invalid", json.dumps(data))
+        for post in data["posts"]:
+            self.assertTrue(post["image_url"].startswith("/assets/community-media/"))
+            self.assertTrue(post["image_url"].endswith(".webp"))
+            self.assertEqual(post["image_kind"], "photo")
+            relative = post["image_url"][len("/assets/community-media/"):]
+            self.assertTrue((media / relative).is_file(), "mirrored media file must exist on disk")
+        # 3) The packaged-artifact verifier accepts this freshly built pair.
+        env = dict(os.environ, VAYUMA_FEED_APP_ROOT=str(app))
+        result = __import__("subprocess").run([sys.executable, str(PIPELINE / "verify_packaged_artifacts.py")],
+            env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("fresh, media-complete, and zero-link safe", result.stdout)
+
+    def test_verify_packaged_artifacts_rejects_stale_missing_media_and_unsafe_content(self):
+        import subprocess
+        from datetime import datetime, timedelta, timezone
+        app = self.root / "app"
+        feed_dir = app / "assets" / "community-feed"
+        media_dir = app / "assets" / "community-media" / "circles"
+        feed_dir.mkdir(parents=True, exist_ok=True)
+        media_dir.mkdir(parents=True, exist_ok=True)
+        (media_dir / "maize.svg").write_text("<svg/>", encoding="utf-8")
+
+        def write_pair(generated_at, image_url="/assets/community-media/circles/maize.svg",
+                       origin="configured_sources", pool_meta_extra=None):
+            post = {"post_key": "f" * 64, "body_paragraphs": ["A valid packaged post."],
+                    "image_url": image_url}
+            meta = {"pool_size": 1, "generated_at": generated_at, "content_origin": origin}
+            if pool_meta_extra:
+                meta.update(pool_meta_extra)
+            payload = json.dumps({"posts": [post], "count": 1, "pool_meta": meta})
+            (feed_dir / "community_feed_current.json").write_text(payload, encoding="utf-8")
+            (feed_dir / "community_feed_pool.json").write_text(payload, encoding="utf-8")
+
+        def run_verify(extra_env=None):
+            env = dict(os.environ, VAYUMA_FEED_APP_ROOT=str(app))
+            env.update(extra_env or {})
+            return subprocess.run([sys.executable, str(PIPELINE / "verify_packaged_artifacts.py")],
+                env=env, capture_output=True, text=True)
+
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        write_pair(now)
+        result = run_verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("fresh, media-complete, and zero-link safe", result.stdout)
+
+        write_pair((datetime.now(timezone.utc) - timedelta(hours=9)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        result = run_verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("stale", result.stderr)
+
+        write_pair("")
+        result = run_verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing or invalid generated_at", result.stderr)
+
+        write_pair((datetime.now(timezone.utc) + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        result = run_verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("future", result.stderr)
+
+        write_pair(now, image_url="/assets/community-media/does-not-exist.webp")
+        result = run_verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing local media", result.stderr)
+
+        write_pair(now, pool_meta_extra={"source_health": {"sources": [
+            {"id": "fixture", "endpoint": "https://api.open-meteo.com/v1/forecast"}]}})
+        result = run_verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("prohibited external URL", result.stderr)
+
+        write_pair(now, origin="fixture_only")
+        result = run_verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fixture-only", result.stderr)
+
+        # Age window is configurable but must remain fail-closed by default.
+        write_pair((datetime.now(timezone.utc) - timedelta(minutes=40)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        result = run_verify({"VAYUMA_FEED_MAX_AGE_MINUTES": "10"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("stale", result.stderr)
+
+    def test_curator_output_formats_match_refresh_consumers(self):
+        staged_in = self.root / "input.jsonl"
+        self.write_jsonl(staged_in, [
+            self.source_record("Maize planting spacing guide", "Plant maize at the start of rains using suitable spacing.", "a"),
+            self.source_record("Dairy milk hygiene for small farms", "Clean milk handling reduces contamination on dairy farms.", "b"),
+        ])
+        out_jsonl = self.root / "staged.jsonl"
+        out_pool = self.root / "pool.json"
+        out_report = self.root / "report.json"
+        code = curate_and_dedupe.main(["--input", str(staged_in), "--output", str(out_jsonl),
+            "--pool-output", str(out_pool), "--report", str(out_report),
+            "--target", "10", "--pool-target", "10", "--min-posts", "1"])
+        self.assertEqual(code, 0)
+        # staged output is JSONL (one JSON object per line) for _read_jsonl
+        records = refresh_feed._read_jsonl(out_jsonl)
+        self.assertEqual(len(records), 2)
+        for record in records:
+            self.assertRegex(record["post_key"], r"^[a-f0-9]{16,64}$")
+        # pool output is a single JSON object for _read_pool
+        raw = json.loads(out_pool.read_text(encoding="utf-8"))
+        self.assertIn("posts", raw)
+        self.assertIn("pool_meta", raw)
+        posts, meta = refresh_feed._read_pool(out_pool)
+        self.assertEqual(len(posts), 2)
+        self.assertEqual(int(meta["pool_size"]), 2)
+        self.assertEqual(len(posts), int(meta["pool_size"]))
+
+    def test_failed_subprocess_diagnostics_never_print_external_urls(self):
+        config = self.root / "sources.json"
+        config.write_text('{"sources":[],"image_cdn_allowlist":[]}', encoding="utf-8")
+        current, pool = self.root / "current.json", self.root / "pool.json"
+        hostile = ("fetch failed for https://api.open-meteo.com/v1/forecast?x=1 "
+                   "after redirect to www.bad.example/path")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with mock.patch.object(refresh_feed.subprocess, "run",
+                               return_value=SimpleNamespace(returncode=7, stdout="", stderr=hostile)):
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = refresh_feed.main(["--sources-file", str(config), "--output", str(current),
+                    "--pool-output", str(pool), "--work-dir", str(self.root / "work")])
+        self.assertEqual(code, 1)
+        combined = stdout.getvalue() + stderr.getvalue()
+        self.assertNotIn("api.open-meteo.com", combined)
+        self.assertNotIn("bad.example", combined)
+        self.assertIn("[redacted-url]", combined)
+
+    def test_docker_build_step_generates_and_verifies_a_fresh_artifact(self):
+        dockerfile = (PIPELINE.parents[1] / "VAYUMA_8/Dockerfile").read_text(encoding="utf-8")
+        self.assertNotIn("--fixture", dockerfile, "the build must never publish a fixture artifact")
+        self.assertIn("--public-feed-only --min-posts 1", dockerfile)
+        self.assertIn("test -s /opt/vayuma/community_seed_pipeline/sources.json", dockerfile)
+        self.assertIn("verify_packaged_artifacts.py", dockerfile)
+        self.assertIn("VAYUMA_FEED_APP_ROOT=/var/www/html/vayuma", dockerfile)
+        verify_src = (PIPELINE / "verify_packaged_artifacts.py").read_text(encoding="utf-8")
+        self.assertIn("VAYUMA_FEED_MAX_AGE_MINUTES", verify_src)
+        self.assertIn("missing local media", verify_src)
+        self.assertIn("fixture-only community feed", verify_src)
+        refresh_src = (PIPELINE / "refresh_feed.py").read_text(encoding="utf-8")
+        self.assertNotIn("generate_main", refresh_src)
+        self.assertNotIn("generate_posts", refresh_src)
+        self.assertIn("sanitize_metadata", refresh_src)
+        # The protected stage patch stays byte-for-byte unchanged.
+        patch_path = PIPELINE.parents[1] / "community_pipeline_stage.patch"
+        if patch_path.is_file():
+            import hashlib
+            digest = hashlib.sha256(patch_path.read_bytes()).hexdigest()
+            self.assertEqual(digest, "7b892828eba3dc1298268db6b8081dbb09888ba3edf3e20dbf06859fbd8b989a")
 
 
 if __name__ == "__main__":

@@ -284,12 +284,13 @@ body.community-route [data-vayuma-fab]{display:none!important}
 html:has(body.community-route) {
   /* The document root owns vertical scrolling, matching the shared PWA shell.
      A body scrollport here becomes the nearer touch target and can trap feed
-     scrolling on mobile browsers. */
+     scrolling on mobile browsers. No -webkit-overflow-scrolling: touch here —
+     that legacy property turns the root into a composited momentum scroller
+     on WebKit and is a known source of frozen touch scrolling. */
   height: auto !important;
   min-height: 100%;
   overflow-x: clip;
   overflow-y: auto !important;
-  -webkit-overflow-scrolling: touch;
   scroll-padding-top: calc(var(--hdr-h) + var(--strip-h) + var(--safe-t));
   overscroll-behavior-y: contain;
 }

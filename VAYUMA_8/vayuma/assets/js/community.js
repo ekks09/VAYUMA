@@ -1143,6 +1143,10 @@ async function refreshFeedManually() {
   let startX = 0;
   let distance = 0;
   let tracking = false;
+  // "At the very top" with a 1px tolerance: sub-pixel scroll offsets and a
+  // scroll that is still settling must not silently disarm the gesture, while
+  // anything meaningfully scrolled stays out of reach of pull-to-refresh.
+  const atTop = () => (window.scrollY || 0) <= 1;
   const reset = () => {
     tracking = false;
     distance = 0;
@@ -1152,7 +1156,7 @@ async function refreshFeedManually() {
   document.addEventListener('touchstart', (event) => {
     const target = event.target;
     tracking = event.touches.length === 1 && !state.loading && !manualRefreshBusy
-      && window.scrollY === 0
+      && atTop()
       && target instanceof Element
       && !!target.closest('#cmPullHint, #cm-feed');
     startY = tracking ? event.touches[0].clientY : 0;
@@ -1161,6 +1165,9 @@ async function refreshFeedManually() {
   }, { passive: true });
   document.addEventListener('touchmove', (event) => {
     if (!tracking || event.touches.length !== 1) return;
+    // The document is moving (or no longer at the very top): the reader is
+    // scrolling — stand down completely instead of competing with the browser.
+    if (!atTop()) { reset(); return; }
     const dx = event.touches[0].clientX - startX;
     const dy = event.touches[0].clientY - startY;
     // A horizontal gesture is always left to the category strip/browser; it
@@ -1170,19 +1177,20 @@ async function refreshFeedManually() {
     if (distance > 12) {
       hint.classList.add('is-pulling');
       hintText.textContent = distance >= 72 ? t('pull_release') : t('pull_refresh');
-      // Only block native scroll when the pull clearly intends a refresh
-      // (>= 72px from the top). Smaller movements let the page scroll down
-      // naturally — previously every movement > 12px called preventDefault()
-      // which trapped users at the top of the feed after pull-to-refresh.
-      if (distance >= 72 && window.scrollY === 0) {
-        event.preventDefault();
-      }
-    } else {
+      // Never call preventDefault() here. Cancelling a touchmove poisons the
+      // whole touch gesture on touch engines: once the default is cancelled
+      // before the scroll starts, that same finger movement can no longer
+      // scroll the feed — users were left unable to scroll down after any
+      // deliberate or accidental top pull. The pull is only detected; the
+      // browser keeps ownership of scrolling, and release triggers refresh.
+    } else if (hint.classList.contains('is-pulling')) {
+      hint.classList.remove('is-pulling');
       hintText.textContent = t('pull_refresh');
     }
-  }, { passive: false });
+  }, { passive: true });
   document.addEventListener('touchend', () => {
-    const shouldRefresh = tracking && distance >= 72 && window.scrollY === 0;
+    const shouldRefresh = tracking && distance >= 72 && atTop()
+      && !state.loading && !manualRefreshBusy;
     reset();
     // Deliberate pull-to-refresh keeps the reader in place and checks for new
     // posts; the explicit toolbar control uses the same feed-only behavior.

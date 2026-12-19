@@ -81,12 +81,16 @@ test('manual and pull refresh preserve the reader, and the new-post control does
   assert.match(js, /\$\('#cmRefreshBtn'\)\.addEventListener\('click', refreshFeedManually\)/,
     'the toolbar refresh remains a feed-only update control');
   assert.match(js, /function enablePullDownRefresh\(\)[\s\S]*?distance >= 72/);
-  assert.match(js, /const shouldRefresh = tracking && distance >= 72 && window\.scrollY === 0[\s\S]*?if \(shouldRefresh\) refreshFeedManually\(\)/,
+  assert.match(js, /const shouldRefresh = tracking && distance >= 72 && atTop\(\)[\s\S]*?if \(shouldRefresh\) refreshFeedManually\(\)/,
     'a deliberate mobile pull checks for new posts without navigating or losing the reader position');
   assert.match(js, /if \(state\.loading\) \{\s*manualRefreshBusy = false/,
     'manual toolbar refresh handles concurrent feed work rather than racing its cursor');
-  assert.match(css, /html:has\(body\.community-route\)[\s\S]*?overflow-y: auto !important;[\s\S]*?-webkit-overflow-scrolling: touch/,
+  const rootBlock = (css.match(/html:has\(body\.community-route\) \{[^}]*\}/) || [])[0];
+  assert.ok(rootBlock, 'the Community root scrollport block exists');
+  assert.match(rootBlock, /overflow-y: auto !important;/,
     'Community enables native vertical document scrolling inside the PWA');
+  assert.ok(!rootBlock.replace(/\/\*[\s\S]*?\*\//g, '').includes('-webkit-overflow-scrolling'),
+    'the root must not opt into the legacy WebKit momentum scroller that freezes touch scrolling');
   assert.match(css, /body\.community-route[\s\S]*?overflow-y: visible !important[\s\S]*?touch-action: auto;/,
     'the body does not create a competing scrollport or block the category strip gesture axis');
   assert.match(css, /\.cm-strip\s*\{[\s\S]*?overflow-x:auto;overflow-y:hidden;/,
@@ -117,6 +121,14 @@ test('pull gesture only refreshes after a deliberate vertical pull at the top an
   w.manualRefreshBusy=false;
   w.refreshFeedManually=()=>{refreshes++;};
   w.eval(source.slice(start,end+5));
+  const handlerSrc=source.slice(start,end+5);
+  const handlerCode=handlerSrc.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'');
+  assert.ok(!handlerCode.includes('preventDefault'),
+    'the pull handler never cancels touch events — cancelling a touchmove poisons the whole gesture and blocks scrolling');
+  assert.match(handlerSrc, /addEventListener\('touchmove', \(event\) => \{[\s\S]*?\}, \{ passive: true \}\)/,
+    'the touchmove listener stays passive so the browser always owns scrolling');
+  assert.match(handlerSrc, /const atTop = \(\) => \(window\.scrollY \|\| 0\) <= 1/,
+    'pull-to-refresh arms only at the very top with tolerance for sub-pixel scroll offsets');
   const touch=(type,x,y,target=feed)=>{
     const event=new w.Event(type,{bubbles:true,cancelable:true});
     if(type==='touchstart'||type==='touchmove') Object.defineProperty(event,'touches',{value:[{clientX:x,clientY:y}]});
@@ -130,13 +142,19 @@ test('pull gesture only refreshes after a deliberate vertical pull at the top an
   assert.equal(hint.classList.contains('is-pulling'),false,'release clears the pull indicator');
 
   touch('touchstart',100,100); const deliberate=touch('touchmove',101,180); touch('touchend');
-  assert.equal(deliberate.defaultPrevented,true,'only the 72px deliberate top pull is intercepted');
+  assert.equal(deliberate.defaultPrevented,false,'even the 72px deliberate top pull never cancels the touch');
   assert.equal(refreshes,1,'deliberate pull preserves the feed-only refresh action');
   assert.equal(hint.classList.contains('is-pulling'),false,'completed refresh releases gesture state');
 
   touch('touchstart',100,100); const horizontal=touch('touchmove',180,108); touch('touchend');
   assert.equal(horizontal.defaultPrevented,false,'horizontal category gestures are not captured');
   assert.equal(refreshes,1);
+
+  w.scrollY=0; touch('touchstart',100,100); touch('touchmove',101,180);
+  w.scrollY=36; const scrolledMid=touch('touchmove',101,240); touch('touchend');
+  assert.equal(scrolledMid.defaultPrevented,false,'a gesture that starts scrolling is never cancelled');
+  assert.equal(hint.classList.contains('is-pulling'),false,'the indicator stands down once the document scrolls');
+  assert.equal(refreshes,1,'a pull that turned into real scrolling does not refresh');
 
   w.scrollY=20; touch('touchstart',100,100); touch('touchmove',100,190); touch('touchend');
   assert.equal(refreshes,1,'pull gesture is inactive while the document is already scrolled');

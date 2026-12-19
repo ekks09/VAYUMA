@@ -147,11 +147,15 @@ function vayuma_cm_contains_prohibited_reference(mixed $value): bool
     if (preg_match('~(?:https?|ftp|mailto|tel|javascript|data|file)\s*:~i', $compact)) {
         return true;
     }
-    if (preg_match('~(?:^|[^a-z0-9])//(?:www\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}~i', $compact)) {
-        return true;
-    }
-    if (preg_match('~(?:^|[^a-z0-9@])www\.(?:[a-z0-9-]+\.)+[a-z]{2,}~i', $compact)) {
-        return true;
+    // Protocol-relative and www hosts are tested on both the decoded original
+    // and the compacted copy so removing whitespace cannot hide a host.
+    foreach ([$decoded, $compact] as $candidate) {
+        if (preg_match('~(?:^|[^a-z0-9])//(?:www\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}~i', $candidate)) {
+            return true;
+        }
+        if (preg_match('~(?:^|[^a-z0-9@])www\.(?:[a-z0-9-]+\.)+[a-z]{2,}~i', $candidate)) {
+            return true;
+        }
     }
     return false;
 }

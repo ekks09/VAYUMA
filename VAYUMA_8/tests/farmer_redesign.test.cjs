@@ -194,7 +194,7 @@ test('(f) no break-all letter wrapping and no placeholder ellipses', () => {
 
 test('(f) cache-busting versions bumped for every touched asset', () => {
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=19'));
+  assert.ok(php.includes('assets/css/farmer-dashboard.css?v=20'));
   // 2026-12-12 T21: v5→v6 — Season Summary alignment polish.
   // 2026-12-12 T21 r2: four-zone v7 + redesign v11 (widget collapse root-cause fix).
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=7'));

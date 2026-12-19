@@ -30,7 +30,7 @@ test('SQL pack: editor-ready and re-runnable (user: "some tables already exist")
 test('community UI follows the VAYUMA CSS system (2026-12-12 user order)', () => {
   const page = read('vayuma/community.php');
   assert.ok(page.includes('assets/css/vayuma-tokens.css?v=6'), 'vayuma-tokens loaded');
-  assert.ok(page.includes('frontend/css/brand-system.css?v=16'), 'brand-system loaded');
+  assert.ok(page.includes('frontend/css/brand-system.css?v=17'), 'brand-system loaded');
   const css = read('vayuma/assets/css/community.css');
   assert.ok(css.includes('--bg:var(--bg-base)'), 'brand base surfaces');
   assert.ok(css.includes('--font:var(--font-sans)'), 'brand font (Plus Jakarta Sans)');
