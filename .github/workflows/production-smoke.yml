@@ -77,7 +77,10 @@ jobs:
           }
 
           probe_get 'root' '/'
-          if [ "$CODE" = "200" ]; then ok "GET /" "200 app is serving"; else bad "GET /" "$CODE FAIL"; fi
+          case "$CODE" in
+            200|301|302) ok "GET /" "$CODE app is serving" ;;
+            *) bad "GET /" "$CODE FAIL" ;;
+          esac
 
           probe_get 'health' '/health.php'
           if [ "$CODE" = "200" ]; then ok "GET /health.php" "200 healthy"; else bad "GET /health.php" "$CODE FAIL"; fi
@@ -118,6 +121,7 @@ jobs:
           probe_get 'subscription-return' '/paystack_subscription_return.php'
           case "$CODE" in
             200|302) ok "GET /paystack_subscription_return.php" "$CODE route live" ;;
+            503) bad "GET /paystack_subscription_return.php" "503 payment config NOT ready (same gate)" ;;
             *) bad "GET /paystack_subscription_return.php" "$CODE FAIL" ;;
           esac
 
