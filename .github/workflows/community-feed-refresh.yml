@@ -78,9 +78,9 @@ jobs:
           set -euo pipefail
           python3 scripts/community_seed_pipeline/refresh_feed.py \
             --public-feed-only --min-posts 1 --limit 2500 --pool-target 1000
-          # Age check is the runtime cache's concern (staleness is surfaced in
-          # the application); this run just produced it seconds ago.
-          python3 scripts/community_seed_pipeline/verify_packaged_artifacts.py --min-age-minutes 0
+          # The cache was just written, so the strict default freshness
+          # window (VAYUMA_FEED_MAX_AGE_MINUTES) passes by construction.
+          python3 scripts/community_seed_pipeline/verify_packaged_artifacts.py
           mkdir -p "$RUNNER_TEMP"
           posts="$(jq -r '.count // 0' VAYUMA_8/vayuma/assets/community-feed/community_feed_current.json)"
           jq -c --argjson posts "$posts" \
