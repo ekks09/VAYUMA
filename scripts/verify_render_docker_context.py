@@ -120,13 +120,21 @@ def main() -> None:
     expected = {
         "type": "web",
         "runtime": "docker",
-        "rootDir": ".",
         "dockerfilePath": "./VAYUMA_8/Dockerfile",
         "dockerContext": ".",
     }
     for key, value in expected.items():
         if service.get(key) != value:
             die(f"vayuma-staging {key} must be {value!r}, got {service.get(key)!r}")
+    # rootDir must stay omitted. Render resolves dockerfilePath and dockerContext
+    # relative to rootDir, and both are written repository-root-relative here.
+    # The live deploy that ran with `rootDir: .` reached Docker with an empty
+    # build context (transferring context: 2B), so all COPY sources were missing.
+    if "rootDir" in service:
+        die(
+            "vayuma-staging must omit rootDir; the live deploy with "
+            "rootDir: '.' received an empty build context (transferring context: 2B)"
+        )
 
     # Production is intentionally not declared by the checked-in staging-only
     # Blueprint; don't infer the protected Render service's settings from it.
@@ -137,7 +145,7 @@ def main() -> None:
     dockerfile_specific_ignore = DOCKERFILE.with_name(DOCKERFILE.name + ".dockerignore")
     if dockerfile_specific_ignore.exists():
         die("unexpected Dockerfile-specific ignore file makes context filtering ambiguous")
-    # With rootDir/dockerContext both set to '.', the root ignore file is the
+    # With rootDir omitted and dockerContext '.', the root ignore file is the
     # effective one. VAYUMA_8/.dockerignore is retained for other local contexts
     # but must not decide what the repository-root production build receives.
     rules = read_dockerignore(ROOT_IGNORE)
@@ -216,7 +224,7 @@ def main() -> None:
 
     print("Render Docker context verification passed")
     print("  service: vayuma-staging (Blueprint only)")
-    print("  rootDir: .")
+    print("  rootDir: omitted (repository root)")
     print("  dockerfilePath: ./VAYUMA_8/Dockerfile")
     print("  dockerContext: .")
     print(f"  COPY sources: {len(copies)} checked; available tracked files: {available}")

@@ -59,6 +59,7 @@ test('Render Blueprint targets the free staging Docker service', () => {
   assert.match(blueprint, /^\s+plan:\s*free\s*$/m);
   assert.match(blueprint, /^\s+dockerfilePath:\s*\.\/VAYUMA_8\/Dockerfile\s*$/m);
   assert.match(blueprint, /^\s+dockerContext:\s*\.\s*$/m);
+  assert.doesNotMatch(blueprint, /^\s+rootDir:/m, 'rootDir stays omitted so Docker paths resolve from the repository root');
   assert.match(blueprint, /^\s+healthCheckPath:\s*\/health\.php\s*$/m);
   assert.match(blueprint, /key:\s*APP_ENV\s*\n\s*value:\s*staging/);
   assert.match(blueprint, /key:\s*PAYMENTS_ENABLED\s*\n\s*value:\s*"1"/);
