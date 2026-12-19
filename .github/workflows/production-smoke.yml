@@ -49,8 +49,7 @@ jobs:
           emit() {
             # $1 = label, $2 = result, $3 = level (notice|warning|error)
             printf '%-52s %s\n' "$1" "$2" | tee -a /tmp/table
-            TABLE="${TABLE}
-| \`$1\` | $2 |"
+            TABLE="${TABLE}"$'\n'"| \`$1\` | $2 |"
             if [ "$3" = "error" ]; then
               echo "::error title=$1::$2"
             elif [ "$3" = "warning" ]; then
