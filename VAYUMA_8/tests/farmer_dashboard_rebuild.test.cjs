@@ -22,7 +22,7 @@ function balanced(source) {
 }
 
 test('scoped farmer glass skin follows the shared foundations without replacing global tokens', () => {
-  const base = dash.indexOf('assets/css/farmer-dashboard.css?v=19');
+  const base = dash.indexOf('assets/css/farmer-dashboard.css?v=20');
   const zone = dash.indexOf('assets/css/four-zone-overview.css?v=7'); // 2026-12-12 T21 r2 v6→v7 cache-bust
   const rebuild = dash.indexOf('assets/css/farmer-dashboard-redesign.css?v=11');
   assert.ok(base > -1 && zone > base && rebuild > zone);

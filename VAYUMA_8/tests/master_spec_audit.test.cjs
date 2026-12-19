@@ -197,5 +197,5 @@ test('PWA scroll clearance: dvh shells, dock clearance, containment, 44px Logout
 // 2026-12-13 PWA finish (pin override): cache bumped to v54 with the new
 // marketplace precache set — version pins track the current CACHE name.
   assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v54'"), 'sw v54 for responsive shell assets');
-  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=19'), 'dashboard css v14');
+  assert.ok(read('farmer_dashboard.php').includes('farmer-dashboard.css?v=20'), 'dashboard css v14');
 });

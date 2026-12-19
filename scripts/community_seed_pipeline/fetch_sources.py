@@ -27,6 +27,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
+from link_safety import redact_urls
+
 PIPELINE = Path(__file__).resolve().parent
 ROOT = PIPELINE.parents[1]
 DEFAULT_SOURCES = PIPELINE / "sources.json"
@@ -672,7 +674,8 @@ def main(argv: list[str] | None = None) -> int:
             entry["failure"] = f"{type(exc).__name__}: {exc}"
             entry["attempts_used"] = int(source.get("_attempts_used", 0))
             failed = True
-            print(f"[source-error:{source['id']}] {entry['failure']} (attempts={entry['attempts_used']})", file=sys.stderr)
+            # Build logs must never contain full external URLs.
+            print(f"[source-error:{source['id']}] {redact_urls(str(entry['failure']))} (attempts={entry['attempts_used']})", file=sys.stderr)
         health["sources"].append(entry)
 
     health["total_records_received"] = sum(source["records_received"] for source in health["sources"])

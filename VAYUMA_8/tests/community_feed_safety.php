@@ -81,4 +81,40 @@ $localResponse = [
 ];
 check(!vayuma_cm_contains_prohibited_reference($localResponse), 'local images and safe text remain serializable');
 
-fwrite(STDOUT, "PASS community zero-link safety (" . count($cases) . " sanitizer cases, recursive response scan, and local image path allowlist)\n");
+// --- Artifact metadata fail-closed (mirrors the pipeline invariant) --------
+$endpointMetadata = [
+    'pool_meta' => ['source_health' => ['sources' => [[
+        'id' => 'open_meteo_agriculture',
+        'endpoint' => 'https://api.open-meteo.com/v1/forecast',
+        'status' => 'ok',
+    ]]]],
+];
+check(vayuma_cm_contains_prohibited_reference($endpointMetadata), 'embedded source endpoint URLs are detected in artifact metadata');
+$scrubbedMetadata = vayuma_cm_sanitize_response_data($endpointMetadata);
+check(!vayuma_cm_contains_prohibited_reference($scrubbedMetadata), 'sanitized endpoint metadata passes the recursive guard');
+check(($scrubbedMetadata['pool_meta']['source_health']['sources'][0]['status'] ?? '') === 'ok', 'non-link health fields survive sanitization');
+check(!isset($scrubbedMetadata['pool_meta']['source_health']['sources'][0]['endpoint']) || $scrubbedMetadata['pool_meta']['source_health']['sources'][0]['endpoint'] === '', 'endpoint values never survive sanitization with content');
+
+// --- Encoded, obfuscated, and markup forms in posts ------------------------
+$hostilePosts = [
+    'markdown link' => ['posts' => [['title' => '[Guide](https://bad.example/x)']]],
+    'percent-encoded scheme' => ['posts' => [['note' => 'Info %68ttp%3A%2F%2Fbad.example/path']]],
+    'space-obfuscated scheme' => ['posts' => [['body' => 'Info h t t p : / /bad.example today']]],
+    'protocol-relative host' => ['posts' => [['note' => 'See //cdn.bad.example/x.png now']]],
+    'www host' => ['posts' => [['note' => 'See www.bad.example/x now']]],
+    'external image URL' => ['posts' => [['image_url' => 'https://cdn.bad.example/x.webp']]],
+    'target blank markup' => ['posts' => [['title' => '<a href="/local" target="_blank">open</a>']]],
+];
+foreach ($hostilePosts as $name => $value) {
+    check(vayuma_cm_contains_prohibited_reference($value), "hostile post case detected: {$name}");
+}
+$approvedMedia = [
+    'posts' => [
+        ['image_url' => '/assets/community-media/circles/maize.svg'],
+        ['image_url' => '/assets/community-media/' . str_repeat('a', 16) . '.webp'],
+        ['image_url' => 'community_image.php?f=uploads/2026/12/' . str_repeat('b', 40) . '.webp'],
+    ],
+];
+check(!vayuma_cm_contains_prohibited_reference($approvedMedia), 'approved seed media and hashed upload endpoint remain allowed');
+
+fwrite(STDOUT, "PASS community zero-link safety (" . count($cases) . " sanitizer cases, recursive response scan, local image path allowlist, artifact metadata guard, and encoded-form detection)\n");

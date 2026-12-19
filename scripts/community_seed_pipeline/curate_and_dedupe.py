@@ -49,11 +49,14 @@ VALID_CIRCLES = {item for groups in CIRCLE_MAP.values() for item in groups} | {
 }
 FLAIR_MAP = {"crops": "guide", "livestock": "guide", "markets": "market", "weather": "guide", "peer": "question"}
 
-_DQ = chr(34)
-_SQ = chr(39)
-_URL_RE = re.compile(r"https?://[^\s<>" + _DQ + _SQ + r"]+", re.IGNORECASE)
-_ANCHOR_RE = re.compile(r"<a\s+[^>]*href=" + _DQ + r"([^" + _DQ + r"]+)" + _DQ + r"[^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
-_SOURCE_URL_KEYS = {"source_url", "url", "link", "external_url", "guid_url", "author_url", "source_domain", "feed_url"}
+from link_safety import (  # noqa: E402
+    PROHIBITED_LINK_KEYS,
+    contains_prohibited_reference,
+    strip_prohibited_references,
+    strip_record_links as _shared_strip_record_links,
+)
+
+_SOURCE_URL_KEYS = PROHIBITED_LINK_KEYS
 
 
 def atomic_write_text(path: Path, text: str) -> None:
@@ -98,21 +101,12 @@ def minhash_similarity(a: str, b: str) -> float:
 
 
 def strip_external_links(text: str) -> str:
-    if not text:
-        return text
-    text = _ANCHOR_RE.sub(r"\2", text)
-    text = _URL_RE.sub("", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
+    return strip_prohibited_references(text)
 
 
 def strip_record_links(record: dict[str, Any]) -> dict[str, Any]:
-    cleaned: dict[str, Any] = {}
-    for key, value in record.items():
-        if key.lower() in _SOURCE_URL_KEYS:
-            continue
-        cleaned[key] = strip_external_links(value) if isinstance(value, str) else value
-    return cleaned
+    # Recursive: nested objects/arrays are scrubbed the same way as top level.
+    return _shared_strip_record_links(record)
 
 
 def detect_category(text: str) -> str:
@@ -385,7 +379,14 @@ def main(argv: list[str] | None = None) -> int:
             rejected_invalid += 1
             stats["rejected_invalid"] += 1
             continue
-        if "https://" in json.dumps(post).lower() or "http://" in json.dumps(post).lower():
+        # Fail closed on every prohibited reference except image_url, which the
+        # refresh stage re-resolves locally (WebP mirror or circle SVG fallback)
+        # before publication. An external image URL never reaches the artifact.
+        image_ref = str(post.get("image_url", "") or "")
+        probe = dict(post)
+        if image_ref:
+            probe["image_url"] = ""
+        if contains_prohibited_reference(probe):
             rejected_invalid += 1
             stats["rejected_invalid"] += 1
             continue
