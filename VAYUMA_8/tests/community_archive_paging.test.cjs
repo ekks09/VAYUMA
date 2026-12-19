@@ -12,7 +12,11 @@ test('default Community feed uses published artifact records and stable timestam
   const page = read('community.php');
   const js = read('assets/js/community.js');
   assert.ok(api.includes('vayuma_cm_load_feed_artifact()'), 'request reads the atomically published artifact');
-  assert.ok(api.includes("vayuma_cm_fail($code"), 'missing or invalid artifact fails closed in the JSON envelope');
+  assert.ok(api.includes('if (empty($artifactResult[\'ok\']))'), 'artifact load failure is detected before feed response selection');
+  assert.ok(api.includes('vayuma_cm_feed_database_response($conn, $profile)'),
+    'missing or fixture-only artifact falls back to the authenticated, visibility-aware database feed');
+  assert.ok(api.includes("vayuma_cm_fail('server', 'Community feed is temporarily unavailable. Please retry shortly.', 503)"),
+    'database failure remains a 503 JSON envelope rather than an empty success');
   assert.ok(loader.includes("'code' => 'migrate'"), 'missing artifact has a distinct setup response');
   assert.ok(loader.includes("'code' => 'server'"), 'malformed artifact is not presented as an empty feed');
   assert.ok(api.includes("$item['post_key'] === $cursor"), 'ranked page cursor advances by stable artifact key');

@@ -438,6 +438,7 @@ html body .va-sub-banner .va-sub-banner--content { flex: 1 1 220px; min-width: 0
 html body .va-sub-banner .va-sub-banner--title { font-size: 0.9rem; margin: 0; color: var(--text-primary); }
 html body .va-sub-banner .va-sub-banner--sub { font-size: 0.8rem; margin: 2px 0 0; color: var(--text-secondary); }
 html body .va-sub-banner .va-sub-banner--actions { width: auto; flex: 0 0 auto; gap: 8px; }
+html body .va-sub-banner [data-dismiss-free-banner] { min-height: 44px; gap: 6px; }
 html body .va-sub-banner--active { border-color: rgba(16, 185, 129, 0.25); }
 html body .va-sub-banner--payment-due { background: #1A1608; border-color: rgba(245, 158, 11, 0.35); }
 html body .va-sub-banner--expired { background: #1B0F0F; border-color: rgba(239, 68, 68, 0.35); }

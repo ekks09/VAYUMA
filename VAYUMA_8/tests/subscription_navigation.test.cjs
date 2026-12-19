@@ -25,7 +25,9 @@ function subscription_is_accessible($sub) { return $sub['status']==='active'; }
         assert.match(r.stdout, new RegExp(`href="${dashboard}"[^>]*>Continue to Dashboard`));
         assert.doesNotMatch(r.stdout, /Paystack mobile-money term payments/);
       } else {
-        assert.match(r.stdout, /Paystack mobile-money term payments/);
+        assert.match(r.stdout, /Your plan and price come from the VAYUMA pricing catalogue/);
+        assert.match(r.stdout, /Access starts only after payment is verified/);
+        assert.match(r.stdout, /Secure Paystack checkout is temporarily unavailable/);
         assert.doesNotMatch(r.stdout, /Subscription active/);
         assert.doesNotMatch(r.stdout, new RegExp(`href="${dashboard}"[^>]*>Continue to Dashboard`));
       }

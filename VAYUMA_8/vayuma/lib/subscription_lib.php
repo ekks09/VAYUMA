@@ -135,6 +135,23 @@ function subscription_plan_for_role($conn, string $role, bool $lock = false): ?a
     return $plan ?: null;
 }
 
+function vayuma_subscription_user_is_staff($conn, int $userId): bool
+{
+    if ($userId < 1) return false;
+    try {
+        $stmt = $conn->prepare('SELECT is_staff FROM users WHERE id=? LIMIT 1');
+        if (!$stmt) return false;
+        $stmt->bind_param('i', $userId);
+        if (!$stmt->execute() || !($result = $stmt->get_result())) { $stmt->close(); return false; }
+        $row = $result->fetch_assoc();
+        $stmt->close();
+        return (int)($row['is_staff'] ?? 0) === 1;
+    } catch (Throwable $exception) {
+        error_log('VAYUMA staff notice metadata unavailable: ' . get_class($exception));
+        return false;
+    }
+}
+
 function subscription_for_user($conn, int $userId): ?array
 {
     // Staff and exempt accounts bypass all subscription logic entirely.
@@ -144,6 +161,8 @@ function subscription_for_user($conn, int $userId): ?array
             'user_id' => $userId,
             'plan_id' => null,
             'status' => 'free_account',
+            // Presentation metadata only; the exemption/access decision above is unchanged.
+            'is_staff' => vayuma_subscription_user_is_staff($conn, $userId),
             'role_key' => null,
             'plan_type' => null,
             'monthly_price' => 0,

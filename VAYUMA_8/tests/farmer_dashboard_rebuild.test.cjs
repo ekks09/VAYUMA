@@ -64,7 +64,7 @@ test('rebuilt overview keeps the four-zone order and server-backed interactions'
   for (const contract of [
     'data-fd-task-complete', 'data-activity-id=', 'data-csrf-token=',
     'vayuma_fh_render_lifecycle(', 'vayuma_quick_drawers_render(',
-    'quick-drawers.js?v=3', 'farmer-focus.js?v=4', 'field-actions.js?v=2',
+    'quick-drawers.js?v=3', 'farmer-focus.js?v=5', 'field-actions.js?v=2',
     'vayuma_fh_lifecycle($fdZoneCropRow, $fdTodayIso)',
   ]) assert.ok(dash.includes(contract), `${contract} preserved`);
   assert.ok(read('lib/farmer_hub_intelligence.php').includes('data-field-action="advance_stage"'), 'stage action contract preserved');

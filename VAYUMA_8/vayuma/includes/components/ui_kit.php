@@ -217,16 +217,21 @@ if (!function_exists('vayuma_trial_banner')) {
         $countdown = '';
         $actions = '';
         $viewPlan = '<a href="subscription.php" class="va-btn va-btn--outline va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_view', 'View plan')) . '</a>';
-        $dismissableState = false;   // 2026-12-14: info strips get a Dismiss (user report: banner never dismisses)
+        $dismissableState = false;   // informational notices may be dismissed without changing plan access
+        $dismissalNotice = 'free-plan-v1';
         $legacy = 'va-sub-banner--active';
 
         if ($planType === 'free') {
-            $dismissableState = $dismissFree;
+            // `free_account` is the canonical no-payment entitlement used for
+            // staff exemptions. Let that account dismiss only this notice; the
+            // client-side preference never changes plan or access state.
+            // Never persist a dismissal under the shared/ambiguous user_id=0 key.
+            $dismissableState = $userId > 0 && ($dismissFree || ($status === 'free_account' && !empty($subscription['is_staff'])));
             $legacy = 'va-sub-banner--free';
             $pill = vayuma_ui_t('trial_pill_free', 'FREE PLAN');
             $title = vayuma_ui_t('trial_title_free', 'Free plan — no payment needed');
             $sub = 'Your account does not require payment. Access is active.';
-            $actions = $dismissFree ? '<button type="button" class="va-btn va-btn--ghost va-btn--sm" data-dismiss-free-banner hidden>' . vayuma_ui_h(vayuma_ui_t('dismiss', 'Dismiss')) . '</button>' : '';
+            $actions = '';
         } elseif ($planType === 'negotiated') {
             $legacy = 'va-sub-banner--negotiated';
             $pill = vayuma_ui_t('trial_pill_negotiated', 'PARTNER PLAN');
@@ -243,6 +248,7 @@ if (!function_exists('vayuma_trial_banner')) {
             $actions = '<a href="subscription.php#subscription-details" class="va-btn va-btn--accent va-btn--sm">' . vayuma_ui_h(vayuma_ui_t('trial_cta_renew', 'Renew')) . '</a>';
         } elseif ($state['key'] === 'trial') {
             $dismissableState = true;
+            $dismissalNotice = 'trial-active-v1';
             // Dashboards whose topbar already carries the trial pill (same state +
             // days-left condition) suppress this duplicate strip; every other
             // state — payment due, expired, claimable — always renders in full.
@@ -276,6 +282,7 @@ if (!function_exists('vayuma_trial_banner')) {
             $trialEligible = $planType === 'paid' && (int)($subscription['trial_days'] ?? 0) > 0 && empty($subscription['has_used_trial']);
             $csrf = (string)($_SESSION['vayuma_csrf_token'] ?? '');
             if ($trialEligible) {
+                $dismissalNotice = 'trial-claim-v1';
                 $legacy = 'va-sub-banner--payment-due';
                 $tone = 'gold';
                 $dismissableState = true;
@@ -301,7 +308,10 @@ if (!function_exists('vayuma_trial_banner')) {
 
         $classes = 'vy-trial va-sub-banner ' . $legacy . ($tone !== 'ok' ? ' vy-trial--' . $tone : '');
         if ($dismissableState) {
-            $dismissBtn = '<button type="button" class="va-btn va-btn--ghost va-btn--sm" data-dismiss-free-banner hidden>' . vayuma_ui_h(vayuma_ui_t('dismiss', 'Dismiss')) . '</button>';
+            $dismissLabel = $dismissalNotice === 'free-plan-v1'
+                ? vayuma_ui_t('dismiss_free_plan_notice', 'Dismiss Free Plan notice')
+                : vayuma_ui_t('dismiss_notice', 'Dismiss notice');
+            $dismissBtn = '<button type="button" class="va-btn va-btn--ghost va-btn--sm" data-dismiss-free-banner hidden aria-label="' . vayuma_ui_h($dismissLabel) . '"><span aria-hidden="true">×</span><span>' . vayuma_ui_h(vayuma_ui_t('dismiss', 'Dismiss')) . '</span></button>';
             if (strpos($actions, 'data-dismiss-free-banner') === false) { $actions .= $dismissBtn; }
         }
         $freeAttr = $dismissableState ? ' data-free-banner' : '';
@@ -315,7 +325,7 @@ if (!function_exists('vayuma_trial_banner')) {
             . '</div>';
         if ($dismissableState) {
             // Per-account preference only; losing storage never changes subscription access.
-            $key = 'vayuma_free_access_dismissed_' . $userId;
+            $key = 'vayuma_subscription_notice_' . $dismissalNotice . '_' . $userId;
             $html .= '<script>(function(){var banner=document.currentScript.previousElementSibling,button=banner.querySelector("[data-dismiss-free-banner]"),key=' . json_encode($key) . ';if(!button)return;try{if(localStorage.getItem(key)==="1")banner.hidden=true;}catch(e){}button.hidden=false;button.addEventListener("click",function(){banner.hidden=true;try{localStorage.setItem(key,"1");}catch(e){}});}());</script>';
         }
         return $html;

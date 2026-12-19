@@ -32,6 +32,7 @@ $paymentNoticeLabels = [
     'payment_confirmed' => $tr('Paystack confirmed your order payment.', 'Paystack imethibitisha malipo ya agizo lako.'),
     'refund_pending' => $tr('Payment was received, but the item could not be reserved. A refund is being processed.', 'Malipo yamepokelewa, lakini bidhaa haikuweza kuhifadhiwa. Marejesho ya pesa yanashughulikiwa.'),
     'payment_not_verified' => $tr('Paystack has not confirmed this payment yet. Do not pay again; your order will update after verification.', 'Paystack bado haijathibitisha malipo haya. Usilipe tena; agizo litasasishwa baada ya uthibitisho.'),
+    'payment_failed' => $tr('Paystack confirmed this payment did not complete. Your reserved stock was released; you can retry from this order.', 'Paystack imethibitisha kuwa malipo hayakukamilika. Bidhaa iliyohifadhiwa imerudishwa; unaweza kujaribu tena kutoka kwenye agizo hili.'),
     'payment_refunded' => $tr('This payment has been refunded.', 'Malipo haya yamerejeshwa.'),
     'payment_already_confirmed' => $tr('Payment already confirmed.', 'Malipo tayari yamethibitishwa.'),
     'verification_unavailable' => $tr('We could not confirm this payment yet. Check the order status before trying again.', 'Hatukuweza kuthibitisha malipo haya kwa sasa. Kagua hali ya agizo kabla ya kujaribu tena.'),

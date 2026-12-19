@@ -111,7 +111,7 @@ test('T68 endless feed + stationary header + market/ledger fixes stay in place',
   assert.ok(js.includes('cm-postbtn-away'), 'header Post swaps out while FAB is up (one + Post at a time)');
   const page = read('vayuma/community.php');
   assert.ok(page.includes('class="cm-topstack"'), 'header + tabs + toolbar stick together');
-  assert.ok(page.includes('community.css?v=community-16') && page.includes('community.js?v=community-16'), 'cache-busted merged community assets');
+  assert.ok(page.includes('community.css?v=community-19') && page.includes('community.js?v=community-18'), 'cache-busted merged community assets');
   const css = read('vayuma/assets/css/community.css');
   assert.ok(css.includes('.cm-topstack') && css.includes('.cm-fab-hidden'), 'topstack + fab hide-state styled');
   const store = read('vayuma/assets/css/storefront.css');
@@ -120,7 +120,7 @@ test('T68 endless feed + stationary header + market/ledger fixes stay in place',
   assert.ok(exp.includes("vayuma_ledger_gauge_markup($sum, 168, true, $sw ? 'sw' : 'en')"), 'gauge gets the lang string (array arg fataled the page)');
   assert.ok(!exp.includes("['fd_money_state_profit'"), 'array gauge arg gone');
   assert.ok(exp.includes('$sw ? $s : $en'), 'ledger labels honour the active language');
-  assert.ok(exp.includes('ledger.css?v=3'), 'ledger.css cache-busted after the PWA renovation');
+  assert.ok(exp.includes('ledger.css?v=4'), 'ledger.css cache-busted after the PWA renovation');
   const lcss = read('vayuma/assets/css/ledger.css');
   assert.ok(lcss.includes('T68 PWA renovation') && lcss.includes('.ledger-page .ch-header'), 'ledger page wears the PWA design');
 });

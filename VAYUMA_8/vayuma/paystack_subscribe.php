@@ -40,6 +40,7 @@ if (vayuma_subscription_exempt($conn, $userId)) {
 }
 $paymentId = 0;
 $transactionOpen = false;
+$providerInitializationAttempted = false;
 try {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
         throw new InvalidArgumentException('Enter a valid email address for the Paystack receipt.');
@@ -125,6 +126,10 @@ try {
     $config = paystack_client_config();
     $callback = (string)($config['subscription_callback_url'] ?? '');
     if ($callback === '') throw new RuntimeException('The subscription callback URL is not configured.');
+    // Once the provider request is sent, a timeout can mean Paystack created
+    // the hosted transaction but the response was lost. Preserve the pending
+    // reference in that ambiguous case; never invite a duplicate charge.
+    $providerInitializationAttempted = true;
     $result = paystack_client_initialize([
         'email' => $email,
         'amount' => $price,
@@ -161,20 +166,22 @@ try {
     if ($transactionOpen) {
         try { $conn->rollback(); } catch (Throwable $ignored) {}
     }
-    if ($paymentId > 0) {
+    if ($paymentId > 0 && !$providerInitializationAttempted) {
         try {
-            $stmt = $conn->prepare("UPDATE subscription_payments SET status='failed', result_description='Checkout initialization failed' WHERE id=? AND status='pending'");
+            $stmt = $conn->prepare("UPDATE subscription_payments SET status='failed', result_description='Checkout initialization not attempted' WHERE id=? AND status='pending'");
             $stmt->bind_param('i', $paymentId);
             $stmt->execute();
             $stmt->close();
         } catch (Throwable $ignored) {}
     }
     error_log('VAYUMA Paystack subscription checkout unavailable.');
-    $_SESSION['subscription_error'] = $e instanceof InvalidArgumentException && $e->getMessage() === 'Plan confirmation mismatch.'
+    $_SESSION['subscription_error'] = $providerInitializationAttempted
+        ? $L('The payment request may still be processing. Do not pay again; check your subscription status shortly.', 'Ombi la malipo linaweza kuwa linaendelea. Usilipe tena; kagua hali ya usajili wako hivi karibuni.')
+        : ($e instanceof InvalidArgumentException && $e->getMessage() === 'Plan confirmation mismatch.'
         ? $L('The plan price or billing term changed. Review the updated plan before paying.', 'Bei au muda wa mpango umebadilika. Kagua maelezo mapya kabla ya kulipa.')
         : ($e instanceof InvalidArgumentException
             ? $L('Check the plan price and receipt email, then try again.', 'Kagua bei ya mpango na barua pepe ya risiti, kisha ujaribu tena.')
-            : $L('We could not start this payment. Check its status before trying again.', 'Hatukuweza kuanzisha malipo haya. Kagua hali yake kabla ya kujaribu tena.'));
+            : $L('We could not start this payment. Check its status before trying again.', 'Hatukuweza kuanzisha malipo haya. Kagua hali yake kabla ya kujaribu tena.')));
     header('Location: subscription.php');
     exit;
 }

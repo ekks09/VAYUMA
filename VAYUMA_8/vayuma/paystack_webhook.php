@@ -96,16 +96,7 @@ if ($marketReference !== '' && in_array($eventName, ['charge.success', 'charge.f
                 if ($verifiedState === 'success') {
                     vayuma_mp_paystack_settle($conn, $marketReference, $verifiedMarketTransaction);
                 } elseif (in_array($verifiedState, ['failed', 'abandoned', 'cancelled'], true)) {
-                    $conn->begin_transaction();
-                    $failStmt = $conn->prepare("UPDATE mp_paystack_payments SET status='failed', failure_reason='Provider verified payment was not completed' WHERE reference=? AND status='pending'");
-                    $failStmt->bind_param('s', $marketReference);
-                    $failStmt->execute();
-                    $failStmt->close();
-                    $orderStmt = $conn->prepare("UPDATE mp_orders o INNER JOIN mp_paystack_payments p ON p.order_id=o.id SET o.payment_status='unpaid', o.payment_method='paystack' WHERE p.reference=? AND p.status='failed' AND o.payment_status='pending'");
-                    $orderStmt->bind_param('s', $marketReference);
-                    $orderStmt->execute();
-                    $orderStmt->close();
-                    $conn->commit();
+                    vayuma_mp_paystack_fail($conn, $marketReference, 'Provider verified payment was not completed');
                 } else {
                     // Return non-2xx so Paystack can retry after delayed verification.
                     throw new RuntimeException('Marketplace transaction is not in a terminal provider state.');

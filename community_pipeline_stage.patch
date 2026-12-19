@@ -1,0 +1,1491 @@
+diff --git a/scripts/community_seed_pipeline/README_SEED.md b/scripts/community_seed_pipeline/README_SEED.md
+index 1ad9c9c..e8c8054 100644
+--- a/scripts/community_seed_pipeline/README_SEED.md
++++ b/scripts/community_seed_pipeline/README_SEED.md
+@@ -1,19 +1,33 @@
+-# VAYUMA Community Post Seeder - Kenyan Agricultural Content
++# Community feed pipeline
+ 
+-## File: community_posts_kenya.jsonl
++This directory contains the source-ingestion, curation, and artifact-refresh pipeline. The production refresh path is:
+ 
+-This file contains 1,000+ curated Kenyan agricultural community posts for seeding the VAYUMA community feed. 
++1. `fetch_sources.py` fetches enabled configured sources into a fresh temporary-workdir `fetched_sources.jsonl`.
++2. `curate_and_dedupe.py` validates/deduplicates those records and emits a curated JSONL stage plus a JSON pool object.
++3. `refresh_feed.py` validates and mirrors/falls back images, then publishes `community_feed_current.json` and `community_feed_pool.json` only after both candidates pass validation.
+ 
+-**Content Source:** Curated from real Kenyan agricultural knowledge (KALRO, CIMMYT, ILRI, KENAFF, county extension guides, FAO Kenya, Ministry of Agriculture). All content is original educational material - NOT AI-generated images or fake content.
++Run a refresh from the repository root:
+ 
+-**Image Policy:** Each post references real, practical Kenyan agricultural imagery. Users can upload their own photos via the community composer, which stores to `community_post_media` and serves via `community_image.php`. Seed posts reference placeholder image paths that map to real Kenyan farming scenes.
++```sh
++python3 scripts/community_seed_pipeline/refresh_feed.py
++```
+ 
+-**Structure per post (JSONL):**
+-- id, author_id (Vayuma_VC official), post_type (vc_guide), circle_slug, flair, county_tag
+-- title, body, search_text, image_url, image_kind (photo/card)
+-- source_name (KALRO/CIMMYT/ILRI/KENAFF), source_title, source_url, source_license (CC-BY-4.0)
+-- content_hash (SHA1 dedupe), seed_key (idempotency), risk_tier (A=safe)
+-- quality_score, shuffle_bucket (0-63 for deck distribution)
+-- status (published), created_at
++Network ingestion is part of that command. It does not reuse previous stage output: required subprocess failure, no fresh records, malformed stage data, insufficient `--min-posts`, or artifact validation failure aborts before replacing the published artifacts. Current defaults require at least one valid post; set `--min-posts` higher where an environment has a known minimum. A smaller-than-target feed is an honest partial result, never filled with generated generic posts.
+ 
+-**To seed:** Use `scripts/community_seed_pipeline/seed_tidb.php` with this JSONL file.
+\ No newline at end of file
++The pipeline defaults its outputs under `scripts/community_seed_pipeline/artifacts/` (gitignored). To test a deterministic local source without contacting the network, configure one `local_jsonl` source with a path to a JSONL file and run:
++
++```sh
++python3 -m unittest discover -s scripts/community_seed_pipeline/tests -v
++```
++
++`allow_image_mirror` is enforced per source. Disabled mirroring, missing image URLs, or failed image fetch/conversion use a first-party circle SVG. An allowlisted external CDN fallback is deliberately not emitted: the PHP community feed allows only first-party image paths. If mirroring is enabled, generated WebP files are on the pipeline host's filesystem; this alone does **not** ensure they persist across a Render redeploy or exist on the serving web instance.
++
++## Artifact contract and deployment note
++
++Both published artifacts are JSON objects with `posts`, `count`, and `pool_meta`; `community_feed_pool.json` is read/written as JSON. The refresh reader can read legacy JSONL pool data for migration/testing, but the publisher writes JSON. The PHP feed currently loads only `community_feed_current.json`; no PHP consumer of `community_feed_pool.json` was found.
++
++The PHP path is relative to `VAYUMA_8/vayuma/api/community/feed.php` and resolves to `VAYUMA_8/scripts/community_seed_pipeline/artifacts/community_feed_current.json` in a checkout. The Python defaults resolve to repository-root `scripts/community_seed_pipeline/artifacts/`. The two paths are not currently provisioned together. `render.yaml` sets `dockerContext: ./VAYUMA_8`; that build context cannot access repository-root `scripts/`, and `VAYUMA_8/Dockerfile` currently copies only `vayuma/`. No deployment packaging change is made by this pipeline stage. Decide separately whether to move/package artifacts inside the app context, build from repository root with a reviewed Dockerfile/context change, or fetch versioned artifacts from durable object storage at deploy/runtime. Render local disk persistence and mirrored-image persistence must be verified for the chosen plan.
++
++## Tests
++
++The tests use temporary JSONL sources, stubbed image I/O, subprocess failure injection, corrupt artifacts, and rename failure injection. They make no external network requests and do not access a database.
+diff --git a/scripts/community_seed_pipeline/curate_and_dedupe.py b/scripts/community_seed_pipeline/curate_and_dedupe.py
+index 22f9ea2..02a758a 100644
+--- a/scripts/community_seed_pipeline/curate_and_dedupe.py
++++ b/scripts/community_seed_pipeline/curate_and_dedupe.py
+@@ -24,6 +24,8 @@ import argparse
+ import hashlib
+ import json
+ import re
++import os
++import tempfile
+ import sys
+ from datetime import datetime, timezone
+ from pathlib import Path
+@@ -33,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]  # repo root
+ ARTIFACTS = ROOT / "scripts" / "community_seed_pipeline" / "artifacts"
+ DEFAULT_INPUT = ARTIFACTS / "fetched_sources.jsonl"
+ DEFAULT_OUTPUT = ARTIFACTS / "community_feed_staged.jsonl"
+-DEFAULT_POOL_OUTPUT = ARTIFACTS / "community_feed_pool.jsonl"
++DEFAULT_POOL_OUTPUT = ARTIFACTS / "community_feed_pool.json"
+ DEFAULT_REPORT = ARTIFACTS / "curation_report.json"
+ 
+ # Kenyan counties used for realistic county_tag assignment
+@@ -47,7 +49,7 @@ COUNTIES = [
+     "Tharaka Nithi", "Vihiga", "All Kenya",
+ ]
+ 
+-# Topic buckets with minimum quotas (targeting >= 1000 total)
++# Per-topic maximums; actual output may be smaller than the requested target. Never synthesize filler.
+ QUOTAS = {
+     "crops": 300,
+     "livestock": 200,
+@@ -82,6 +84,23 @@ _ANCHOR_RE = re.compile(r"<a\s+[^>]*href=" + _DQ + r"([^" + _DQ + r"]+)" + _DQ +
+ _SOURCE_URL_KEYS = {"source_url", "url", "link", "guid_url", "author_url", "source_domain", "feed_url"}
+ 
+ 
++def atomic_write_text(path: Path, text: str) -> None:
++    path.parent.mkdir(parents=True, exist_ok=True)
++    fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
++    try:
++        with os.fdopen(fd, "w", encoding="utf-8") as handle:
++            handle.write(text)
++            handle.flush()
++            os.fsync(handle.fileno())
++        os.replace(tmp_name, path)
++    except Exception:
++        try:
++            os.unlink(tmp_name)
++        except FileNotFoundError:
++            pass
++        raise
++
++
+ def normalize_text(text: str) -> str:
+     text = text.lower()
+     text = re.sub(r"[^a-z0-9\s]", " ", text)
+@@ -277,7 +296,9 @@ def main(argv: list[str] | None = None) -> int:
+     parser.add_argument("--pool-target", type=int, default=1000,
+                         help="rolling candidate pool target (300-1000+)")
+     parser.add_argument("--pool-output", type=Path, default=DEFAULT_POOL_OUTPUT,
+-                        help="pool artifact path (JSONL with pool_meta header)")
++                        help="pool artifact path (JSON object containing pool_meta and posts)")
++    parser.add_argument("--min-posts", type=int, default=1,
++                        help="fail without writing outputs if fewer unique valid records are curated")
+     parser.add_argument("--dry-run", action="store_true", help="Dry run: parse and count but do not write output")
+     args = parser.parse_args(argv)
+ 
+@@ -285,25 +306,49 @@ def main(argv: list[str] | None = None) -> int:
+         print(f"Input not found: {args.input}. Run fetch_sources.py first.", file=sys.stderr)
+         return 1
+ 
++    if args.min_posts < 1:
++        parser.error("--min-posts must be at least 1")
+     raw_records: list[dict[str, Any]] = []
+     with args.input.open("r", encoding="utf-8") as handle:
+-        for line in handle:
++        for line_no, line in enumerate(handle, 1):
+             line = line.strip()
+-            if line:
+-                raw_records.append(json.loads(line))
++            if not line:
++                continue
++            try:
++                record = json.loads(line)
++            except json.JSONDecodeError as exc:
++                print(f"[error] invalid JSON at {args.input}:{line_no}: {exc}", file=sys.stderr)
++                return 1
++            if isinstance(record, dict):
++                raw_records.append(record)
+ 
+     print(f"Loaded {len(raw_records)} fetched source records")
+ 
+     accepted: list[dict[str, Any]] = []
+     rejected_duplicate = 0
++    rejected_invalid = 0
++    seen_external_ids: set[str] = set()
+     category_counts: dict[str, int] = {k: 0 for k in QUOTAS}
+     seen_hashes: set[str] = set()
+     seen_keys: set[str] = set()
+ 
+     for record in raw_records:
+         record = strip_record_links(record)
+-        combined = f"{record.get('title','')} {record.get('excerpt','')}"
++        title = str(record.get("title", "")).strip()
++        excerpt = str(record.get("excerpt", "")).strip()
++        combined = f"{title} {excerpt}".strip()
++        if not title or len(normalize_text(combined)) < 12:
++            rejected_invalid += 1
++            continue
++        external_id = str(record.get("external_id", "")).strip()
++        if external_id and external_id in seen_external_ids:
++            rejected_duplicate += 1
++            continue
++        if external_id:
++            seen_external_ids.add(external_id)
+         category = detect_category(combined)
++        if category == "general":
++            category = "peer"
+ 
+         if category_counts.get(category, 0) >= QUOTAS.get(category, 0):
+             continue
+@@ -342,40 +387,10 @@ def main(argv: list[str] | None = None) -> int:
+         if sum(category_counts.values()) >= args.target:
+             break
+ 
+-    fill_idx = 0
+-    while sum(category_counts.values()) < args.target:
+-        category = "peer"
+-        if category_counts.get(category, 0) >= QUOTAS.get(category, 0):
+-            for cat, q in QUOTAS.items():
+-                if category_counts.get(cat, 0) < q:
+-                    category = cat
+-                    break
+-            else:
+-                break
+-        county = COUNTIES[(len(accepted) + fill_idx) % len(COUNTIES)]
+-        circle = assign_circle(category)
+-        flair = FLAIR_MAP.get(category, "question")
+-        title = f"Kenyan {category} discussion #{len(accepted) + fill_idx + 1}"
+-        body = f"Practical {category} question for Kenyan farmers. What has worked on your shamba? Share county and season."
+-        ch = hashlib.sha1(normalize_text(f"{title} {body}").encode()).hexdigest()
+-        if ch in seen_hashes:
+-            fill_idx += 1
+-            continue
+-        seen_hashes.add(ch)
+-        record = {"title": title, "excerpt": body, "source_name": "VAYUMA editorial",
+-                  "source_url": "", "source_license": "CC-BY-4.0", "source_year": 2026,
+-                  "published_at": "2026-12-18 00:00:00"}
+-        post = build_post(record, category, county, circle, flair,
+-                          len(accepted) + fill_idx + 1, args.target)
+-        if post["post_key"] in seen_keys:
+-            fill_idx += 1
+-            continue
+-        seen_keys.add(post["post_key"])
+-        accepted.append(post)
+-        category_counts[category] = category_counts.get(category, 0) + 1
+-        fill_idx += 1
+-
+     total = len(accepted)
++    if total < args.min_posts:
++        print(f"[error] only {total} valid unique source posts; minimum required is {args.min_posts}. No curation outputs were replaced.", file=sys.stderr)
++        return 1
+     print(f"Curated {total} posts (rejected {rejected_duplicate} near-duplicates)")
+     print("Category counts:", json.dumps(category_counts, indent=2))
+ 
+@@ -383,42 +398,40 @@ def main(argv: list[str] | None = None) -> int:
+         post.pop("_category", None)
+ 
+     if not args.dry_run:
+-        args.output.parent.mkdir(parents=True, exist_ok=True)
+-        with args.output.open("w", encoding="utf-8") as handle:
+-            for post in accepted[:args.target]:
+-                handle.write(json.dumps(post, ensure_ascii=False) + "\n")
++        output_text = "".join(json.dumps(post, ensure_ascii=False) + "\n" for post in accepted[:args.target])
++        atomic_write_text(args.output, output_text)
+ 
+-        # Pool artifact: all curated posts up to pool_target, with pool_meta header.
++        # Public pool format is JSON, matching the PHP/API artifact contract.
+         pool_posts = accepted[:args.pool_target]
++        generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+         pool_meta = {
+-            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
++            "generated_at": generated_at,
+             "pool_size": len(pool_posts),
+             "pool_target": args.pool_target,
+             "cursor_version": sha256_text(
+-                f"{len(pool_posts)}|{args.pool_target}|{datetime.now(timezone.utc).strftime('%Y-%m-%d')}"
++                f"{len(pool_posts)}|{args.pool_target}|{generated_at[:10]}"
+             )[:16],
+             "category_counts": category_counts,
+             "rejected_near_duplicates": rejected_duplicate,
++            "rejected_invalid": rejected_invalid,
+             "input_records": len(raw_records),
+             "zero_link_enforced": True,
+         }
+-        with args.pool_output.open("w", encoding="utf-8") as handle:
+-            handle.write(json.dumps({"pool_meta": pool_meta}, ensure_ascii=False) + "\n")
+-            for post in pool_posts:
+-                handle.write(json.dumps(post, ensure_ascii=False) + "\n")
++        atomic_write_text(args.pool_output, json.dumps({"pool_meta": pool_meta, "posts": pool_posts},
++                                                       ensure_ascii=False))
+ 
+     report = {
+         "total_posts": total,
+         "target": args.target,
+         "rejected_near_duplicates": rejected_duplicate,
++        "rejected_invalid": rejected_invalid,
+         "category_counts": category_counts,
+         "input_records": len(raw_records),
+         "output_file": str(args.output),
+         "zero_link_enforced": True,
+     }
+     if not args.dry_run:
+-        with args.report.open("w", encoding="utf-8") as handle:
+-            json.dump(report, handle, indent=2, ensure_ascii=False)
++        atomic_write_text(args.report, json.dumps(report, indent=2, ensure_ascii=False))
+         print(f"Wrote curation report to {args.report}")
+     return 0
+ 
+diff --git a/scripts/community_seed_pipeline/fetch_sources.py b/scripts/community_seed_pipeline/fetch_sources.py
+index a611776..6538be9 100644
+--- a/scripts/community_seed_pipeline/fetch_sources.py
++++ b/scripts/community_seed_pipeline/fetch_sources.py
+@@ -21,6 +21,8 @@ import hashlib
+ import html
+ import json
+ import re
++import os
++import tempfile
+ import sys
+ import time
+ import urllib.error
+@@ -77,6 +79,8 @@ def load_sources(path: Path) -> list[dict[str, Any]]:
+     with path.open("r", encoding="utf-8") as handle:
+         data = json.load(handle)
+     sources = data.get("sources", [])
++    for source in sources:
++        source["_config_dir"] = str(path.resolve().parent)
+     return [s for s in sources if s.get("enabled", True)]
+ 
+ 
+@@ -306,30 +310,35 @@ def fetch_wikipedia(source: dict[str, Any], seen: set[str], target: int) -> list
+     return records
+ 
+ 
+-def fetch_internal_json(source: dict[str, Any], seen: set[str], target: int) -> list[dict[str, Any]]:
+-    """Internal VAYUMA editorial desk entries — no network fetch, synthetic records."""
++def fetch_local_jsonl(source: dict[str, Any], seen: set[str], target: int) -> list[dict[str, Any]]:
++    """Read explicitly curated local JSONL records (also supports offline fixtures)."""
++    source_path = Path(str(source.get("path", "")))
++    if not source_path.is_absolute():
++        source_path = Path(source.get("_config_dir", ".")) / source_path
++    if not source_path.is_file():
++        raise FileNotFoundError(f"local source JSONL not found: {source_path}")
+     records: list[dict[str, Any]] = []
+-    desk = source["name"]
+-    bucket = source.get("topic_buckets", ["general"])[0] if source.get("topic_buckets") else "general"
+-    count = min(int(source.get("max_items", 20)), target)
+-    for i in range(count):
+-        title = f"{desk} — {bucket.title()} insight {i + 1}"
+-        excerpt = f"Practical {bucket} guidance for Kenyan smallholders from the VAYUMA {desk.lower()} desk."
+-        url = f"internal://vayuma/editorial/{bucket}/{i + 1}"
+-        record = {
+-            "external_id": sha256_text(url),
+-            "_source_id": source["id"],
+-            "source_name": source["name"],
+-            "source_url": "",  # internal — no external link
+-            "title": title,
+-            "excerpt": excerpt,
+-            "published_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+-            "image_url": "",
+-            "harvested_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+-            "source_type": "json_feed",
+-        }
+-        records.append(record)
+-    print(f"[internal:{desk}] {len(records)}/{target}")
++    with source_path.open("r", encoding="utf-8") as handle:
++        for line_no, line in enumerate(handle, 1):
++            if not line.strip():
++                continue
++            record = json.loads(line)
++            if not isinstance(record, dict) or not str(record.get("title", "")).strip():
++                print(f"[skip] invalid local source record at {source_path}:{line_no}", file=sys.stderr)
++                continue
++            external_id = str(record.get("external_id") or sha256_text(json.dumps(record, sort_keys=True)))
++            if external_id in seen:
++                continue
++            seen.add(external_id)
++            item = dict(record)
++            item["external_id"] = external_id
++            item["_source_id"] = source["id"]
++            item.setdefault("source_name", source["name"])
++            item.setdefault("source_type", "local_jsonl")
++            records.append(item)
++            if len(records) >= target:
++                break
++    print(f"[local:{source['name']}] {len(records)}/{target}")
+     return records
+ 
+ 
+@@ -338,7 +347,7 @@ FETCHERS = {
+     "atom": fetch_generic_feed,
+     "reliefweb_api": fetch_reliefweb,
+     "wikipedia_api": fetch_wikipedia,
+-    "json_feed": fetch_internal_json,
++    "local_jsonl": fetch_local_jsonl,
+ }
+ 
+ 
+@@ -356,8 +365,6 @@ def main(argv: list[str] | None = None) -> int:
+     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+     parser.add_argument("--dry-run", action="store_true",
+                         help="Dry run: fetch and count but do not write output file")
+-    parser.add_argument("--offline-fallback", action="store_true",
+-                        help="Use curated JSONL fallback when network is unavailable")
+     args = parser.parse_args(argv)
+ 
+     if not 1 <= args.limit <= 10000:
+@@ -394,26 +401,19 @@ def main(argv: list[str] | None = None) -> int:
+             batch = fetcher(source, seen, per_source_limit)
+             stats["items"] = len(batch)
+             records.extend(batch)
+-        except Exception as exc:  # isolate per-source failures
++        except Exception as exc:  # isolate per-source failures, but never reuse old output
+             stats["errors"] += 1
+             stats["status"] = "failed"
++            source_stats[source["id"]] = stats
+             print(f"[error] {source['name']} ({ftype}): {exc}", file=sys.stderr)
+             failed_sources.append(source["name"])
+             continue
+         source_stats[source["id"]] = stats
+         print(f"[feed:{source['name']}] {len(batch)}/{per_source_limit}")
+ 
+-    if args.offline_fallback and not records:
+-        fallback = ROOT / "scripts" / "community_seed_pipeline" / "artifacts" / "fetched_sources.jsonl"
+-        if fallback.exists():
+-            print("[offline-fallback] Using existing fetched_sources.jsonl", file=sys.stderr)
+-            with fallback.open("r", encoding="utf-8") as handle:
+-                for line in handle:
+-                    line = line.strip()
+-                    if line:
+-                        records.append(json.loads(line))
+-                        if len(records) >= args.limit:
+-                            break
++    if not records:
++        print("[error] no fresh valid source records were fetched; existing stage output was left untouched.", file=sys.stderr)
++        return 1
+ 
+     if args.dry_run:
+         print(f"[dry-run] Would write {len(records[:args.pool_target])} source references to {args.output}")
+@@ -424,9 +424,20 @@ def main(argv: list[str] | None = None) -> int:
+         return 0
+ 
+     args.output.parent.mkdir(parents=True, exist_ok=True)
+-    with args.output.open("w", encoding="utf-8") as handle:
+-        for record in records[:args.pool_target]:
+-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
++    fd, tmp_name = tempfile.mkstemp(prefix=args.output.name + ".", suffix=".tmp", dir=args.output.parent)
++    try:
++        with os.fdopen(fd, "w", encoding="utf-8") as handle:
++            for record in records[:args.pool_target]:
++                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
++            handle.flush()
++            os.fsync(handle.fileno())
++        os.replace(tmp_name, args.output)
++    except Exception:
++        try:
++            os.unlink(tmp_name)
++        except FileNotFoundError:
++            pass
++        raise
+     print(f"Wrote {len(records[:args.pool_target])} source references to {args.output}")
+     if failed_sources:
+         print(f"Isolated failures (healthy sources unaffected): {', '.join(failed_sources)}")
+diff --git a/scripts/community_seed_pipeline/refresh_feed.py b/scripts/community_seed_pipeline/refresh_feed.py
+index 327fa06..27de402 100644
+--- a/scripts/community_seed_pipeline/refresh_feed.py
++++ b/scripts/community_seed_pipeline/refresh_feed.py
+@@ -1,26 +1,9 @@
+ #!/usr/bin/env python3
+-"""
+-VAYUMA Community Seed Pipeline — Step 3: refresh_feed.py (orchestrator).
+-
+-Orchestrates scheduled/manual refresh:
+-    fetch_sources  ->  curate_and_dedupe  ->  mirror images  ->  atomic artifact swap
+-    ->  community_seed_log
+-
+-Mirror-first policy: build-time download + WebP optimization to
+-assets/community-media/<sha256>.webp is attempted FIRST for every external
+-image. Only if mirroring fails AND the source explicitly enables
+-`allow_cdn_fallback: true` AND the image URL hostname matches
+-`image_cdn_allowlist` (from sources.json) is the original CDN URL emitted.
+-Otherwise, fall back to the local circle SVG
+-(/assets/community-media/circles/<circle_slug>.svg).
+-
+-Zero `LONGBLOB` / binary image columns in TiDB — images are never stored in
+-the database.
++"""Build and atomically publish the local community feed artifacts.
+ 
+-Retention/pruning: unreferenced WebP files older than 7 days are pruned;
+-total assets/community-media/ disk size is reported in community_seed_log.
+-
+-Supports --dry-run, --limit, --pool-target, --sources-file flags.
++Default execution runs fetch_sources.py and curate_and_dedupe.py in an isolated
++work directory. Supplying --input skips those subprocess stages and consumes an
++explicit curated JSONL fixture/input. No previous stage output is ever reused.
+ """
+ from __future__ import annotations
+ 
+@@ -30,46 +13,43 @@ import io
+ import json
+ import os
+ import re
++import shutil
++import subprocess
+ import sys
++import tempfile
+ import time
+ import urllib.error
+ import urllib.request
+ from pathlib import Path
+ from typing import Any
+-from xml.etree import ElementTree as ET
+ 
+ try:
+     from PIL import Image
+     HAS_PIL = True
+ except ImportError:
++    Image = None
+     HAS_PIL = False
+ 
+-ROOT = Path(__file__).resolve().parents[2]  # repo root
++ROOT = Path(__file__).resolve().parents[2]
+ PIPELINE = ROOT / "scripts" / "community_seed_pipeline"
+ ARTIFACTS = PIPELINE / "artifacts"
+ STAGED_INPUT = ARTIFACTS / "community_feed_staged.jsonl"
+ CURRENT_ARTIFACT = ARTIFACTS / "community_feed_current.json"
+-TMP_ARTIFACT = ARTIFACTS / "community_feed.tmp.json"
++POOL_ARTIFACT = ARTIFACTS / "community_feed_pool.json"
+ MEDIA_DIR = ROOT / "VAYUMA_8" / "vayuma" / "assets" / "community-media"
+ CIRCLE_SVG_DIR = MEDIA_DIR / "circles"
+-IMAGE_MAX_SIZE_BYTES = 2_000_000  # 2 MB cap
++IMAGE_MAX_SIZE_BYTES = 2_000_000
+ REQUEST_TIMEOUT = 15
+ USER_AGENT = "VayumaSeedMirror/1.0 (metadata+image mirror; metadata@seed.vayuma.app)"
+-PRUNE_OLDER_DAYS = 7
+ 
+-_DQ = chr(34)  # "
+-_SQ = chr(39)  # '
+-_URL_RE = re.compile(r"https?://[^\s<>" + _DQ + _SQ + r"]+", re.IGNORECASE)
+-_ANCHOR_RE = re.compile(r"<a\s+[^>]*href=" + _DQ + r"([^" + _DQ + r"]+)" + _DQ + r"[^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
++_URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
++_ANCHOR_RE = re.compile(r"<a\s+[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+ _SOURCE_URL_KEYS = {"source_url", "url", "link", "guid_url", "author_url", "source_domain", "feed_url"}
+-
+-
+-def sha256_file(path: Path) -> str:
+-    h = hashlib.sha256()
+-    with path.open("rb") as handle:
+-        for chunk in iter(lambda: handle.read(65536), b""):
+-            h.update(chunk)
+-    return h.hexdigest()
++_VALID_CIRCLES = {
++    "maize", "dairy", "poultry", "livestock", "potatoes", "legumes", "vegetables",
++    "fruits", "cash-crops", "pests", "soil", "irrigation", "weather", "market",
++    "fish-bees", "general",
++}
+ 
+ 
+ def sha256_text(text: str) -> str:
+@@ -80,378 +60,368 @@ def strip_external_links(text: str) -> str:
+     if not text:
+         return text
+     text = _ANCHOR_RE.sub(r"\2", text)
+-    text = _URL_RE.sub("", text)
+-    text = re.sub(r"\s+", " ", text).strip()
+-    return text
++    return re.sub(r"\s+", " ", _URL_RE.sub("", text)).strip()
+ 
+ 
+ def strip_record_links(record: dict[str, Any]) -> dict[str, Any]:
+-    cleaned = {}
+-    for key, value in record.items():
+-        if key in _SOURCE_URL_KEYS:
+-            continue
+-        if isinstance(value, str):
+-            cleaned[key] = strip_external_links(value)
+-        else:
+-            cleaned[key] = value
+-    return cleaned
++    return {key: strip_external_links(value) if isinstance(value, str) else value
++            for key, value in record.items() if key not in _SOURCE_URL_KEYS}
+ 
+ 
+ def load_source_config(sources_file: Path) -> tuple[dict[str, dict[str, Any]], list[str]]:
+-    """
+-    Load sources.json and return:
+-      (source_id -> source config, image_cdn_allowlist)
+-    """
+     with sources_file.open("r", encoding="utf-8") as handle:
+         data = json.load(handle)
+     sources = data.get("sources", [])
+-    by_id = {s["id"]: s for s in sources if "id" in s}
+-    cdn_allowlist = data.get("image_cdn_allowlist", []) or []
+-    return by_id, cdn_allowlist
++    if not isinstance(sources, list):
++        raise ValueError("sources configuration must contain a sources array")
++    by_id = {str(source["id"]): source for source in sources
++             if isinstance(source, dict) and source.get("id")}
++    return by_id, list(data.get("image_cdn_allowlist", []) or [])
+ 
+ 
+-def hostname_of(url: str) -> str:
+-    try:
+-        from urllib.parse import urlparse
+-        return urlparse(url).hostname or ""
+-    except Exception:
+-        return ""
+-
++def mirror_image(image_url: str, circle_slug: str, source_id: str,
++                 source_config: dict[str, dict[str, Any]], cdn_allowlist: list[str] | None = None,
++                 media_dir: Path = MEDIA_DIR) -> tuple[str, bool, bool]:
++    """Mirror only when the source explicitly allows it; otherwise use local SVG.
+ 
+-def mirror_image(
+-    image_url: str,
+-    circle_slug: str,
+-    source_id: str,
+-    source_config: dict[str, dict[str, Any]],
+-    cdn_allowlist: list[str],
+-) -> tuple[str, bool, bool]:
++    CDN URLs are intentionally never emitted: the runtime response contract
++    permits only first-party media paths. Third tuple value remains for callers
++    of the older helper and is always False.
+     """
+-    Mirror-first image handling.
+-
+-    Returns (local_path, mirrored, cdn_fallback):
+-      - local_path: "/assets/community-media/<hash>.webp" or
+-                    "/assets/community-media/circles/<slug>.svg" or
+-                    original CDN URL (if fallback allowed)
+-      - mirrored: True if successfully mirrored to local WebP
+-      - cdn_fallback: True if emitted the original CDN URL
+-    """
+-    if not image_url or not HAS_PIL:
+-        return f"/assets/community-media/circles/{circle_slug}.svg", False, False
+-
+-    src = source_config.get(source_id, {})
+-    allow_cdn_fallback = bool(src.get("allow_cdn_fallback", False))
+-
+-    # --- Step 1: attempt build-time mirror ---
++    circle = circle_slug if circle_slug in _VALID_CIRCLES else "general"
++    fallback = f"/assets/community-media/circles/{circle}.svg"
++    config = source_config.get(source_id, {})
++    if not image_url or not config.get("allow_image_mirror", False) or not HAS_PIL:
++        return fallback, False, False
+     try:
+-        req = urllib.request.Request(image_url, headers={
+-            "User-Agent": USER_AGENT,
+-            "Accept": "image/*",
+-        })
+-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as response:
+-            content_type = response.headers.get("Content-Type", "")
+-            if not content_type.lower().startswith("image/"):
+-                raise ValueError(f"not an image: {content_type}")
++        request = urllib.request.Request(image_url, headers={"User-Agent": USER_AGENT, "Accept": "image/*"})
++        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
++            if not response.headers.get("Content-Type", "").lower().startswith("image/"):
++                raise ValueError("response is not an image")
+             payload = response.read(IMAGE_MAX_SIZE_BYTES + 1)
+-            if len(payload) > IMAGE_MAX_SIZE_BYTES:
+-                raise ValueError("file too large")
+-    except (urllib.error.URLError, urllib.error.HTTPError, OSError, TimeoutError, ValueError):
+-        payload = None
+-
+-    if payload is not None:
++        if len(payload) > IMAGE_MAX_SIZE_BYTES:
++            raise ValueError("image exceeds size limit")
++        image = Image.open(io.BytesIO(payload)).convert("RGB")
++        image.thumbnail((1200, 1200))
++        output = io.BytesIO()
++        image.save(output, format="WEBP", quality=82)
++        media_dir.mkdir(parents=True, exist_ok=True)
++        name = hashlib.sha256(payload).hexdigest()[:16] + ".webp"
++        target = media_dir / name
++        fd, temporary = tempfile.mkstemp(prefix=name + ".", suffix=".tmp", dir=media_dir)
+         try:
+-            img = Image.open(io.BytesIO(payload))
+-            img = img.convert("RGB")
+-            img.thumbnail((1200, 1200))
+-            digest = sha256_text(image_url + str(len(payload)))
+-            out_name = f"{digest[:16]}.webp"
+-            out_path = MEDIA_DIR / out_name
+-            MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+-            buffer = io.BytesIO()
+-            img.save(buffer, format="WEBP", quality=82)
+-            out_path.write_bytes(buffer.getvalue())
+-            return f"/assets/community-media/{out_name}", True, False
++            with os.fdopen(fd, "wb") as handle:
++                handle.write(output.getvalue())
++                handle.flush()
++                os.fsync(handle.fileno())
++            os.replace(temporary, target)
+         except Exception:
+-            pass
+-
+-    # --- Step 2: mirror failed — consider CDN fallback ---
+-    host = hostname_of(image_url)
+-    if allow_cdn_fallback and host and host in cdn_allowlist:
+-        return image_url, False, True
+-
+-    # --- Step 3: circle SVG fallback ---
+-    return f"/assets/community-media/circles/{circle_slug}.svg", False, False
+-
+-
+-def ensure_circle_svgs() -> None:
+-    """Create minimal circle fallback SVGs if missing."""
+-    CIRCLE_SVG_DIR.mkdir(parents=True, exist_ok=True)
+-    circles = [
+-        "maize", "dairy", "poultry", "livestock", "potatoes", "legumes",
+-        "vegetables", "fruits", "cash-crops", "pests", "soil", "irrigation",
+-        "weather", "market", "fish-bees", "general",
+-    ]
+-    for circle in circles:
+-        svg_path = CIRCLE_SVG_DIR / f"{circle}.svg"
+-        if not svg_path.exists():
+-            svg_path.write_text(
+-                f'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" '
+-                f'viewBox="0 0 800 600"><rect width="800" height="600" fill="#10B981"/>'
+-                f'<text x="50%" y="50%" font-family="sans-serif" font-size="24" '
+-                f'fill="#FFFFFF" text-anchor="middle">{circle.title()}</text></svg>',
+-                encoding="utf-8",
+-            )
+-
+-
+-def media_dir_size_bytes() -> int:
+-    """Total bytes of all files under assets/community-media/."""
+-    total = 0
+-    if MEDIA_DIR.exists():
+-        for f in MEDIA_DIR.rglob("*"):
+-            if f.is_file():
+-                try:
+-                    total += f.stat().st_size
+-                except OSError:
+-                    pass
+-    return total
+-
+-
+-def prune_unreferenced_media(referenced_hashes: set[str]) -> int:
+-    """Remove WebP files under assets/community-media/ that are not referenced
+-    and older than PRUNE_OLDER_DAYS. Circle SVGs are never pruned."""
+-    pruned = 0
+-    cutoff = time.time() - (PRUNE_OLDER_DAYS * 86400)
+-    if not MEDIA_DIR.exists():
+-        return 0
+-    for f in list(MEDIA_DIR.rglob("*.webp")):
+-        name = f.name
+-        # Extract hash prefix from filename <hash>.webp
+-        hash_prefix = name[:-5] if name.endswith(".webp") else ""
+-        if hash_prefix in referenced_hashes:
++            Path(temporary).unlink(missing_ok=True)
++            raise
++        return f"/assets/community-media/{name}", True, False
++    except Exception as exc:
++        print(f"[image-fallback] {source_id}: {exc}", file=sys.stderr)
++        return fallback, False, False
++
++
++def ensure_circle_svgs(media_dir: Path = MEDIA_DIR) -> None:
++    circles_dir = media_dir / "circles"
++    circles_dir.mkdir(parents=True, exist_ok=True)
++    for circle in sorted(_VALID_CIRCLES):
++        path = circles_dir / f"{circle}.svg"
++        if path.exists():
+             continue
++        content = (f'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" '
++                   f'viewBox="0 0 800 600"><rect width="800" height="600" fill="#10B981"/>'
++                   f'<text x="50%" y="50%" font-family="sans-serif" font-size="24" '
++                   f'fill="#FFFFFF" text-anchor="middle">{circle.title()}</text></svg>')
++        fd, temporary = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=circles_dir)
+         try:
+-            if f.stat().st_mtime < cutoff:
+-                f.unlink()
+-                pruned += 1
+-        except OSError:
+-            pass
+-    return pruned
+-
+-
+-def validate_record(record: dict[str, Any]) -> bool:
+-    """Zero-link invariant: no http(s):// in any field, non-empty body_paragraphs."""
+-    payload = json.dumps(record, ensure_ascii=False)
+-    if "http://" in payload or "https://" in payload:
++            with os.fdopen(fd, "w", encoding="utf-8") as handle:
++                handle.write(content)
++                handle.flush()
++                os.fsync(handle.fileno())
++            os.replace(temporary, path)
++        except Exception:
++            Path(temporary).unlink(missing_ok=True)
++            raise
++
++
++def _contains_http(value: Any) -> bool:
++    if isinstance(value, str):
++        return bool(re.search(r"https?://", value, re.IGNORECASE))
++    if isinstance(value, dict):
++        return any(_contains_http(item) for item in value.values())
++    if isinstance(value, list):
++        return any(_contains_http(item) for item in value)
++    return False
++
++
++def validate_record(record: Any) -> bool:
++    if not isinstance(record, dict) or _contains_http(record):
++        return False
++    paragraphs = record.get("body_paragraphs")
++    if not isinstance(paragraphs, list) or not any(isinstance(p, str) and p.strip() for p in paragraphs):
+         return False
+-    if not record.get("body_paragraphs") or not any(p.strip() for p in record["body_paragraphs"]):
++    key = str(record.get("post_key", ""))
++    if not re.fullmatch(r"[a-f0-9]{16,64}", key):
+         return False
+-    if not record.get("post_key") or not re.fullmatch(r"[a-f0-9]{16,64}", record["post_key"]):
++    image = str(record.get("image_url", ""))
++    if not (image.startswith("/assets/community-media/") or image.startswith("/uploads/")):
+         return False
+     return True
+ 
+ 
++def validate_artifact(data: Any, min_posts: int = 1) -> None:
++    if not isinstance(data, dict) or not isinstance(data.get("posts"), list):
++        raise ValueError("artifact must be an object containing a posts array")
++    posts = data["posts"]
++    if len(posts) < min_posts:
++        raise ValueError(f"artifact has {len(posts)} posts; minimum is {min_posts}")
++    if int(data.get("count", len(posts))) != len(posts):
++        raise ValueError("artifact count does not match posts length")
++    meta = data.get("pool_meta")
++    if not isinstance(meta, dict) or int(meta.get("pool_size", -1)) != len(posts):
++        raise ValueError("artifact pool_meta.pool_size does not match posts length")
++    if _contains_http(data):
++        raise ValueError("artifact contains a prohibited external URL reference")
++    keys: set[str] = set()
++    for index, post in enumerate(posts):
++        if not validate_record(post):
++            raise ValueError(f"artifact post {index} failed schema or zero-link validation")
++        if post["post_key"] in keys:
++            raise ValueError(f"artifact contains duplicate post_key {post['post_key']}")
++        keys.add(post["post_key"])
++
++
++def _read_jsonl(path: Path) -> list[dict[str, Any]]:
++    records = []
++    with path.open("r", encoding="utf-8") as handle:
++        for line_no, line in enumerate(handle, 1):
++            if not line.strip():
++                continue
++            try:
++                record = json.loads(line)
++            except json.JSONDecodeError as exc:
++                raise ValueError(f"invalid staged JSON at {path}:{line_no}: {exc}") from exc
++            if not isinstance(record, dict):
++                raise ValueError(f"staged record at {path}:{line_no} is not an object")
++            records.append(record)
++    return records
++
++
++def _read_pool(path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
++    """Read current JSON pool format and legacy JSONL header+records."""
++    text = path.read_text(encoding="utf-8")
++    try:
++        data = json.loads(text)
++        if isinstance(data, dict) and isinstance(data.get("posts"), list):
++            return data["posts"], dict(data.get("pool_meta", {}))
++    except json.JSONDecodeError:
++        pass
++    rows = [json.loads(line) for line in text.splitlines() if line.strip()]
++    if rows and isinstance(rows[0], dict) and isinstance(rows[0].get("pool_meta"), dict):
++        return rows[1:], rows[0]["pool_meta"]
++    raise ValueError(f"unsupported pool serialization in {path}; expected JSON or legacy JSONL")
++
++
++def _atomic_commit(payloads: dict[Path, dict[str, Any]], min_posts: int) -> None:
++    staged: dict[Path, Path] = {}
++    backups: dict[Path, Path | None] = {}
++    committed: list[Path] = []
++    try:
++        for destination, data in payloads.items():
++            validate_artifact(data, min_posts=min_posts)
++            destination.parent.mkdir(parents=True, exist_ok=True)
++            fd, temp_name = tempfile.mkstemp(prefix=destination.name + ".", suffix=".tmp", dir=destination.parent)
++            temp_path = Path(temp_name)
++            staged[destination] = temp_path
++            with os.fdopen(fd, "w", encoding="utf-8") as handle:
++                json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
++                handle.flush()
++                os.fsync(handle.fileno())
++            # Parse and validate the bytes actually staged for publication.
++            with temp_path.open("r", encoding="utf-8") as handle:
++                validate_artifact(json.load(handle), min_posts=min_posts)
++            if destination.exists():
++                fd, backup_name = tempfile.mkstemp(prefix=destination.name + ".", suffix=".bak", dir=destination.parent)
++                os.close(fd)
++                backup = Path(backup_name)
++                shutil.copy2(destination, backup)
++                backups[destination] = backup
++            else:
++                backups[destination] = None
++
++        for destination, temp_path in staged.items():
++            os.replace(temp_path, destination)
++            committed.append(destination)
++    except Exception:
++        rollback_errors = []
++        for destination in reversed(committed):
++            backup = backups.get(destination)
++            try:
++                if backup is None:
++                    destination.unlink(missing_ok=True)
++                else:
++                    os.replace(backup, destination)
++                    backups[destination] = None
++            except Exception as exc:
++                rollback_errors.append(f"{destination}: {exc}")
++        if rollback_errors:
++            raise RuntimeError("artifact publication failed and rollback was incomplete: " + "; ".join(rollback_errors))
++        raise
++    finally:
++        for path in staged.values():
++            path.unlink(missing_ok=True)
++        for backup in backups.values():
++            if backup is not None:
++                backup.unlink(missing_ok=True)
++
++
++def _call_stage(command: list[str], label: str) -> bool:
++    result = subprocess.run(command, capture_output=True, text=True)
++    if result.stdout.strip():
++        print(result.stdout.rstrip())
++    if result.returncode != 0:
++        detail = result.stderr.strip() or result.stdout.strip() or "no subprocess diagnostics"
++        print(f"[error] required stage {label} failed (exit {result.returncode}): {detail[-1500:]}", file=sys.stderr)
++        return False
++    if result.stderr.strip():
++        print(result.stderr.rstrip(), file=sys.stderr)
++    return True
++
++
+ def main(argv: list[str] | None = None) -> int:
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("--input", type=Path, default=STAGED_INPUT)
++    parser.add_argument("--input", type=Path, default=None,
++                        help="explicit curated JSONL input; skips fetch/curate subprocesses")
+     parser.add_argument("--output", type=Path, default=CURRENT_ARTIFACT)
+-    parser.add_argument("--tmp", type=Path, default=TMP_ARTIFACT)
++    parser.add_argument("--pool-output", type=Path, default=POOL_ARTIFACT)
+     parser.add_argument("--media-dir", type=Path, default=MEDIA_DIR)
+-    parser.add_argument("--limit", type=int, default=2500,
+-                        help="max posts in active feed window")
+-    parser.add_argument("--pool-target", type=int, default=1000,
+-                        help="rolling candidate pool target (300-1000+)")
+-    parser.add_argument("--pool-output", type=Path,
+-                        default=ARTIFACTS / "community_feed_pool.json",
+-                        help="pool artifact path (JSON)")
+-    parser.add_argument("--dry-run", action="store_true",
+-                        help="Dry run: fetch/curate/mirror but do not swap artifact")
+-    parser.add_argument("--sources-file", type=Path,
+-                        default=PIPELINE / "sources.json")
++    parser.add_argument("--work-dir", type=Path, default=None,
++                        help="isolated stage files directory (defaults to a temporary directory)")
++    parser.add_argument("--limit", type=int, default=2500)
++    parser.add_argument("--pool-target", type=int, default=1000)
++    parser.add_argument("--min-posts", type=int, default=1,
++                        help="minimum unique posts required before either artifact can be replaced")
++    parser.add_argument("--sources-file", type=Path, default=PIPELINE / "sources.json")
+     args = parser.parse_args(argv)
+-
+     if not 1 <= args.limit <= 10000:
+         parser.error("--limit must be between 1 and 10000")
+     if not 1 <= args.pool_target <= 5000:
+         parser.error("--pool-target must be between 1 and 5000")
++    if args.min_posts < 1:
++        parser.error("--min-posts must be at least 1")
++    if args.output.resolve() == args.pool_output.resolve():
++        parser.error("--output and --pool-output must be different paths")
+ 
+-    # --- Load source config for CDN fallback decisions ---
+-    source_config, cdn_allowlist = load_source_config(args.sources_file)
++    try:
++        source_config, cdn_allowlist = load_source_config(args.sources_file)
++        if args.input is None:
++            if args.work_dir is None:
++                with tempfile.TemporaryDirectory(prefix="vayuma-feed-build-") as directory:
++                    return _run_stages(args, Path(directory), source_config, cdn_allowlist)
++            args.work_dir.mkdir(parents=True, exist_ok=True)
++            return _run_stages(args, args.work_dir, source_config, cdn_allowlist)
++        return _build_from_staged(args, args.input, None, source_config, cdn_allowlist)
++    except Exception as exc:
++        print(f"[error] community feed refresh failed: {exc}", file=sys.stderr)
++        return 1
+ 
+-    # --- Step 1: fetch ---
+-    from fetch_sources import main as fetch_main
+-    import subprocess
++
++def _run_stages(args: argparse.Namespace, work_dir: Path,
++                source_config: dict[str, dict[str, Any]], cdn_allowlist: list[str]) -> int:
++    fetched = work_dir / "fetched_sources.jsonl"
++    staged = work_dir / "community_feed_staged.jsonl"
++    curated_pool = work_dir / "curated_pool.json"
++    report = work_dir / "curation_report.json"
+     fetch_cmd = [sys.executable, str(PIPELINE / "fetch_sources.py"),
+-                 "--sources-file", str(args.sources_file),
+-                 "--limit", str(args.limit), "--pool-target", str(args.pool_target),
+-                 "--output", str(ARTIFACTS / "fetched_sources.jsonl")]
+-    if args.dry_run:
+-        fetch_cmd.append("--dry-run")
+-    fetch_result = subprocess.run(fetch_cmd, capture_output=True, text=True)
+-    if fetch_result.returncode != 0 and not args.dry_run:
+-        print(f"[warn] fetch_sources exited {fetch_result.returncode}: {fetch_result.stderr[-500:]}", file=sys.stderr)
+-
+-    # --- Step 2: curate ---
++                 "--sources-file", str(args.sources_file), "--limit", str(args.limit),
++                 "--pool-target", str(args.pool_target), "--output", str(fetched)]
++    if not _call_stage(fetch_cmd, "fetch_sources.py"):
++        return 1
+     curate_cmd = [sys.executable, str(PIPELINE / "curate_and_dedupe.py"),
+-                  "--input", str(ARTIFACTS / "fetched_sources.jsonl"),
+-                  "--pool-output", str(args.pool_output),
+-                  "--report", str(ARTIFACTS / "curation_report.json"),
+-                  "--target", str(args.limit), "--pool-target", str(args.pool_target)]
+-    if args.dry_run:
+-        curate_cmd.append("--dry-run")
+-    curate_result = subprocess.run(curate_cmd, capture_output=True, text=True)
+-    if curate_result.returncode != 0 and not args.dry_run:
+-        print(f"[warn] curate_and_dedupe exited {curate_result.returncode}: {curate_result.stderr[-500:]}", file=sys.stderr)
+-
+-    if args.dry_run:
+-        print("[dry-run] fetch + curate complete; not swapping artifact.")
+-        return 0
+-
+-    # --- Step 3: mirror images + build current artifact ---
+-    if not args.input.exists():
+-        print(f"Staged input not found: {args.input}", file=sys.stderr)
++                  "--input", str(fetched), "--output", str(staged),
++                  "--pool-output", str(curated_pool), "--report", str(report),
++                  "--target", str(args.limit), "--pool-target", str(args.pool_target),
++                  "--min-posts", str(args.min_posts)]
++    if not _call_stage(curate_cmd, "curate_and_dedupe.py"):
+         return 1
+-
+-    ensure_circle_svgs()
+-
+-    staged: list[dict[str, Any]] = []
+-    with args.input.open("r", encoding="utf-8") as handle:
+-        for line in handle:
+-            line = line.strip()
+-            if line:
+-                staged.append(json.loads(line))
+-
+-    mirrored = 0
+-    cdn_fallback = 0
+-    svg_fallback = 0
+-    current: list[dict[str, Any]] = []
+-    referenced_hashes: set[str] = set()
+-    for record in staged[:args.limit]:
+-        record = strip_record_links(record)
+-        image_url = record.get("image_url", "") or ""
+-        circle = record.get("circle_slug", "general")
+-        source_id = record.get("_source_id", "")
+-
+-        if image_url and image_url.startswith("http"):
+-            local, was_mirrored, was_cdn = mirror_image(
+-                image_url, circle, source_id, source_config, cdn_allowlist
+-            )
+-            if was_mirrored:
+-                mirrored += 1
+-                # Track hash for pruning
+-                hash_prefix = local.split("/")[-1][:16]
+-                referenced_hashes.add(hash_prefix)
+-            elif was_cdn:
+-                cdn_fallback += 1
+-            else:
+-                svg_fallback += 1
++    return _build_from_staged(args, staged, curated_pool, source_config, cdn_allowlist)
++
++
++def _build_from_staged(args: argparse.Namespace, input_path: Path, pool_path: Path | None,
++                       source_config: dict[str, dict[str, Any]], cdn_allowlist: list[str]) -> int:
++    if not input_path.is_file():
++        raise FileNotFoundError(f"explicit fresh staged input not found: {input_path}")
++    staged = _read_jsonl(input_path)
++    if not staged:
++        raise ValueError("staged input contains no source records")
++    if pool_path is not None:
++        pool_staged, source_pool_meta = _read_pool(pool_path)
++    else:
++        pool_staged, source_pool_meta = staged, {}
++    if not pool_staged:
++        raise ValueError("curated pool contains no source records")
++
++    ensure_circle_svgs(args.media_dir)
++    image_cache: dict[tuple[str, str, str], tuple[str, bool, bool]] = {}
++    counts = {"mirrored": 0, "svg_fallback": 0}
++
++    def prepare(records: list[dict[str, Any]], cap: int) -> list[dict[str, Any]]:
++        posts: list[dict[str, Any]] = []
++        for raw_record in records[:cap]:
++            record = strip_record_links(dict(raw_record))
++            image_url = str(record.get("image_url", "") or "")
++            circle = str(record.get("circle_slug", "general"))
++            source_id = str(record.get("_source_id", ""))
++            cache_key = (image_url, circle, source_id)
++            if cache_key not in image_cache:
++                image_cache[cache_key] = mirror_image(image_url, circle, source_id,
++                                                      source_config, cdn_allowlist, args.media_dir)
++            local, mirrored, _ = image_cache[cache_key]
+             record["image_url"] = local
+-        elif not image_url:
+-            record["image_url"] = f"/assets/community-media/circles/{circle}.svg"
+-            svg_fallback += 1
+-
+-        if validate_record(record):
+-            current.append(record)
+-
+-    # Atomic swap: write tmp, validate, then replace current artifact
+-    args.tmp.parent.mkdir(parents=True, exist_ok=True)
+-    pool_meta = {
+-        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+-        "pool_size": len(current),
++            if mirrored:
++                counts["mirrored"] += 1
++            else:
++                counts["svg_fallback"] += 1
++            if not validate_record(record):
++                continue
++            posts.append(record)
++        # IDs must be unique across each independently served artifact.
++        unique: list[dict[str, Any]] = []
++        seen: set[str] = set()
++        for post in posts:
++            if post["post_key"] not in seen:
++                seen.add(post["post_key"])
++                unique.append(post)
++        return unique
++
++    current_posts = prepare(staged, args.limit)
++    pool_posts = prepare(pool_staged, args.pool_target)
++    if len(current_posts) < args.min_posts or len(pool_posts) < args.min_posts:
++        raise ValueError(f"insufficient valid unique records after validation: current={len(current_posts)}, pool={len(pool_posts)}, minimum={args.min_posts}")
++
++    generated_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
++    version = sha256_text("|".join(p["post_key"] for p in pool_posts))[:16]
++    common_meta = {
++        "generated_at": generated_at,
+         "pool_target": args.pool_target,
+-        "cursor_version": sha256_text(
+-            f"{len(current)}|{args.pool_target}|{time.strftime('%Y-%m-%d', time.gmtime())}"
+-        )[:16],
+-        "mirrored_images": mirrored,
+-        "cdn_fallback_images": cdn_fallback,
+-        "svg_fallback_images": svg_fallback,
++        "cursor_version": version,
++        "mirrored_images": counts["mirrored"],
++        "svg_fallback_images": counts["svg_fallback"],
+         "zero_link_enforced": True,
++        "source_pool_meta": source_pool_meta,
+     }
+-    with args.tmp.open("w", encoding="utf-8") as handle:
+-        json.dump({"posts": current, "pool_meta": pool_meta,
+-                   "count": len(current), "mirrored_images": mirrored,
+-                   "cdn_fallback_images": cdn_fallback,
+-                   "svg_fallback_images": svg_fallback,
+-                   "updated_at": pool_meta["generated_at"]},
+-                  handle, ensure_ascii=False)
+-
+-    # Validate tmp before swap
+-    with args.tmp.open("r", encoding="utf-8") as handle:
+-        tmp_data = json.load(handle)
+-    tmp_posts = tmp_data.get("posts", [])
+-    if not all(validate_record(p) for p in tmp_posts):
+-        print("[error] tmp artifact failed zero-link validation; not swapping.", file=sys.stderr)
+-        args.tmp.unlink(missing_ok=True)
+-        return 1
+-
+-    os.replace(args.tmp, args.output)
+-    print(f"Atomically swapped {args.output} ({len(current)} posts; "
+-          f"mirrored={mirrored}, cdn_fallback={cdn_fallback}, svg_fallback={svg_fallback})")
+-
+-    # Write pool artifact (copy from pool_output if it exists, else build from staged)
+-    pool_tmp = args.tmp.with_name("community_feed_pool.tmp.json")
+-    pool_out = args.pool_output
+-    if args.pool_output.exists():
+-        with args.pool_output.open("r", encoding="utf-8") as handle:
+-            pool_data = json.load(handle)
+-        if "pool_meta" in pool_data and "posts" in pool_data:
+-            print(f"Pool artifact already valid at {args.pool_output} ({len(pool_data.get('posts', []))} posts)")
+-    else:
+-        pool_posts = []
+-        for record in staged[:args.pool_target]:
+-            record = strip_record_links(record)
+-            image_url = record.get("image_url", "") or ""
+-            circle = record.get("circle_slug", "general")
+-            source_id = record.get("_source_id", "")
+-            if image_url and image_url.startswith("http"):
+-                local, _, _ = mirror_image(image_url, circle, source_id, source_config, cdn_allowlist)
+-                record["image_url"] = local
+-            elif not image_url:
+-                record["image_url"] = f"/assets/community-media/circles/{circle}.svg"
+-            if validate_record(record):
+-                pool_posts.append(record)
+-        pool_meta_full = {
+-            "generated_at": pool_meta["generated_at"],
+-            "pool_size": len(pool_posts),
+-            "pool_target": args.pool_target,
+-            "cursor_version": pool_meta["cursor_version"],
+-            "mirrored_images": mirrored,
+-            "cdn_fallback_images": cdn_fallback,
+-            "svg_fallback_images": svg_fallback,
+-            "zero_link_enforced": True,
+-        }
+-        pool_tmp.parent.mkdir(parents=True, exist_ok=True)
+-        with pool_tmp.open("w", encoding="utf-8") as handle:
+-            json.dump({"pool_meta": pool_meta_full, "posts": pool_posts},
+-                      handle, ensure_ascii=False)
+-        os.replace(pool_tmp, pool_out)
+-        print(f"Atomically swapped {pool_out} ({len(pool_posts)} pool posts)")
+-
+-    # --- Retention: prune unreferenced media older than PRUNE_OLDER_DAYS ---
+-    pruned = prune_unreferenced_media(referenced_hashes)
+-    media_size = media_dir_size_bytes()
+-    if pruned:
+-        print(f"Pruned {pruned} unreferenced WebP files; media dir size: {media_size} bytes")
+-
+-    # --- Step 4: seed log ---
+-    try:
+-        run_id = sha256_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + str(len(current)))
+-        log_path = ARTIFACTS / "community_seed_log.jsonl"
+-        with log_path.open("a", encoding="utf-8") as handle:
+-            handle.write(json.dumps({
+-                "run_id": run_id,
+-                "source_count": len(staged),
+-                "items_staged": len(current),
+-                "mirrored_images": mirrored,
+-                "cdn_fallback_images": cdn_fallback,
+-                "svg_fallback_images": svg_fallback,
+-                "pruned_files": pruned,
+-                "media_size_bytes": media_size,
+-                "status": "ok",
+-                "error_summary": "",
+-                "artifact_path": str(args.output),
+-            }) + "\n")
+-    except Exception as exc:
+-        print(f"[warn] seed log write failed: {exc}", file=sys.stderr)
+-
++    current = {"posts": current_posts,
++               "pool_meta": {**common_meta, "pool_size": len(current_posts)},
++               "count": len(current_posts), "mirrored_images": counts["mirrored"],
++               "svg_fallback_images": counts["svg_fallback"], "updated_at": generated_at}
++    pool = {"posts": pool_posts,
++            "pool_meta": {**common_meta, "pool_size": len(pool_posts)},
++            "count": len(pool_posts), "updated_at": generated_at}
++    _atomic_commit({args.output: current, args.pool_output: pool}, args.min_posts)
++    print(f"Published current={args.output} ({len(current_posts)} posts), pool={args.pool_output} ({len(pool_posts)} posts); mirrored={counts['mirrored']}, svg_fallback={counts['svg_fallback']}")
+     return 0
+ 
+ 
+diff --git a/scripts/community_seed_pipeline/sources.json b/scripts/community_seed_pipeline/sources.json
+index acd5380..54e0c6b 100644
+--- a/scripts/community_seed_pipeline/sources.json
++++ b/scripts/community_seed_pipeline/sources.json
+@@ -159,7 +159,7 @@
+       "type": "json_feed",
+       "url": "internal://vayuma/editorial/crops",
+       "circle_slug": "general",
+-      "enabled": true,
++      "enabled": false,
+       "priority": 1,
+       "max_items": 50,
+       "timeout_sec": 5,
+@@ -174,7 +174,7 @@
+       "type": "json_feed",
+       "url": "internal://vayuma/editorial/livestock",
+       "circle_slug": "general",
+-      "enabled": true,
++      "enabled": false,
+       "priority": 1,
+       "max_items": 40,
+       "timeout_sec": 5,
+@@ -189,7 +189,7 @@
+       "type": "json_feed",
+       "url": "internal://vayuma/editorial/markets",
+       "circle_slug": "market",
+-      "enabled": true,
++      "enabled": false,
+       "priority": 1,
+       "max_items": 40,
+       "timeout_sec": 5,
+@@ -204,7 +204,7 @@
+       "type": "json_feed",
+       "url": "internal://vayuma/editorial/weather",
+       "circle_slug": "weather",
+-      "enabled": true,
++      "enabled": false,
+       "priority": 1,
+       "max_items": 30,
+       "timeout_sec": 5,
+@@ -219,7 +219,7 @@
+       "type": "json_feed",
+       "url": "internal://vayuma/editorial/peer",
+       "circle_slug": "general",
+-      "enabled": true,
++      "enabled": false,
+       "priority": 1,
+       "max_items": 40,
+       "timeout_sec": 5,
+diff --git a/scripts/community_seed_pipeline/tests/test_pipeline.py b/scripts/community_seed_pipeline/tests/test_pipeline.py
+new file mode 100644
+index 0000000..d119ce7
+--- /dev/null
++++ b/scripts/community_seed_pipeline/tests/test_pipeline.py
+@@ -0,0 +1,217 @@
++import io
++import json
++import os
++import tempfile
++import unittest
++from pathlib import Path
++from types import SimpleNamespace
++from unittest import mock
++
++import sys
++PIPELINE = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(PIPELINE))
++import curate_and_dedupe
++import refresh_feed
++
++
++class FakeHeaders(dict):
++    pass
++
++
++class FakeResponse:
++    headers = FakeHeaders({"Content-Type": "image/png"})
++    def __enter__(self): return self
++    def __exit__(self, *args): return False
++    def read(self, size=-1): return b"fixture-image-bytes"
++
++
++class FakeImage:
++    def convert(self, mode): return self
++    def thumbnail(self, size): pass
++    def save(self, output, format, quality): output.write(b"webp-fixture")
++
++
++class PipelineTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.root = Path(self.tmp.name)
++        self.media = self.root / "media"
++
++    def tearDown(self):
++        self.tmp.cleanup()
++
++    def source_record(self, title, excerpt, external_id, image_url=""):
++        return {"title": title, "excerpt": excerpt, "external_id": external_id,
++                "source_name": "Fixture Extension", "source_url": "https://source.invalid/item",
++                "image_url": image_url, "published_at": "2026-11-10 12:00:00"}
++
++    def write_jsonl(self, path, records):
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_text("".join(json.dumps(row) + "\n" for row in records), encoding="utf-8")
++
++    def sources_config(self, records_path):
++        config = self.root / "sources.json"
++        config.write_text(json.dumps({"sources": [{"id": "fixture", "name": "fixture", "type": "local_jsonl",
++            "path": str(records_path), "enabled": True, "max_items": 20, "allow_image_mirror": False}],
++            "image_cdn_allowlist": []}), encoding="utf-8")
++        return config
++
++    def artifacts(self, post_key="a" * 64):
++        post = {"post_key": post_key, "body_paragraphs": ["A valid test post."],
++                "image_url": "/assets/community-media/circles/maize.svg"}
++        meta = {"pool_size": 1}
++        return {"posts": [post], "count": 1, "pool_meta": meta}
++
++    def test_end_to_end_valid_local_ingestion_invalid_and_duplicate_records(self):
++        feed = self.root / "source.jsonl"
++        records = [
++            self.source_record("Maize planting spacing in Kiambu", "Farmers compare maize row spacing before the rains.", "maize-1"),
++            self.source_record("Dairy milk hygiene for small farms", "Clean milk handling reduces contamination on dairy farms.", "dairy-1"),
++            self.source_record("Market price transport costs", "Compare market prices and transport costs before selling produce.", "market-1"),
++            self.source_record("Maize planting spacing in Kiambu", "Different wording but repeated source identity.", "maize-1"),
++            {"title": "", "excerpt": "invalid source row", "external_id": "invalid"},
++        ]
++        self.write_jsonl(feed, records)
++        config = self.sources_config(feed)
++        out_current, out_pool = self.root / "current.json", self.root / "pool.json"
++        code = refresh_feed.main(["--sources-file", str(config), "--output", str(out_current),
++            "--pool-output", str(out_pool), "--media-dir", str(self.media), "--work-dir", str(self.root / "work"),
++            "--limit", "20", "--pool-target", "20", "--min-posts", "2"])
++        self.assertEqual(code, 0)
++        current = json.loads(out_current.read_text())
++        pool = json.loads(out_pool.read_text())
++        self.assertEqual(current["count"], 3)
++        self.assertEqual(pool["pool_meta"]["pool_size"], 3)
++        self.assertTrue(all(p["image_url"].startswith("/assets/community-media/circles/") for p in pool["posts"]))
++        self.assertFalse(any("discussion #" in p["title"].lower() for p in pool["posts"]))
++        self.assertTrue((self.media / "circles" / "maize.svg").is_file())
++
++    def test_curator_does_not_fabricate_posts_and_fails_minimum(self):
++        staged = self.root / "few.jsonl"
++        self.write_jsonl(staged, [self.source_record("Maize planting spacing guide", "Plant maize at the start of rains using suitable spacing.", "only")])
++        output, pool, report = self.root / "out.jsonl", self.root / "pool.json", self.root / "report.json"
++        output.write_text("old staged remains\n")
++        code = curate_and_dedupe.main(["--input", str(staged), "--output", str(output), "--pool-output", str(pool),
++            "--report", str(report), "--target", "5", "--pool-target", "5", "--min-posts", "2"])
++        self.assertEqual(code, 1)
++        self.assertEqual(output.read_text(), "old staged remains\n")
++        self.assertFalse(pool.exists())
++        self.assertFalse(report.exists())
++
++    def test_curator_rejects_invalid_and_duplicate_records_without_filling_target(self):
++        staged = self.root / "input.jsonl"
++        rows = [
++            self.source_record("Maize planting spacing guide", "Plant maize at the start of rains using suitable spacing.", "same"),
++            self.source_record("Maize spacing alternative wording", "A different maize planting and spacing report from one source id.", "same"),
++            {"title": "", "excerpt": "missing title"},
++        ]
++        self.write_jsonl(staged, rows)
++        output, pool, report = self.root / "posts.jsonl", self.root / "pool.json", self.root / "report.json"
++        code = curate_and_dedupe.main(["--input", str(staged), "--output", str(output), "--pool-output", str(pool),
++            "--report", str(report), "--target", "10", "--pool-target", "10", "--min-posts", "1"])
++        self.assertEqual(code, 0)
++        curated = [json.loads(line) for line in output.read_text().splitlines()]
++        self.assertEqual(len(curated), 1)
++        self.assertNotIn("discussion #", curated[0]["title"].lower())
++        self.assertEqual(json.loads(report.read_text())["rejected_invalid"], 1)
++        self.assertEqual(json.loads(pool.read_text())["pool_meta"]["pool_size"], 1)
++
++    def test_pool_json_and_legacy_jsonl_are_both_readable(self):
++        json_path = self.root / "pool.json"
++        data = {"pool_meta": {"pool_size": 1}, "posts": [{"post_key": "a" * 64}]}
++        json_path.write_text(json.dumps(data))
++        posts, meta = refresh_feed._read_pool(json_path)
++        self.assertEqual((len(posts), meta["pool_size"]), (1, 1))
++        jsonl_path = self.root / "pool.jsonl"
++        jsonl_path.write_text(json.dumps({"pool_meta": {"pool_size": 1}}) + "\n" + json.dumps(data["posts"][0]) + "\n")
++        posts, meta = refresh_feed._read_pool(jsonl_path)
++        self.assertEqual((len(posts), meta["pool_size"]), (1, 1))
++
++    def test_required_subprocess_failure_never_reuses_old_stage_or_artifacts(self):
++        current, pool = self.root / "current.json", self.root / "pool.json"
++        current.write_text(json.dumps(self.artifacts()))
++        pool.write_text(json.dumps(self.artifacts("b" * 64)))
++        before = (current.read_bytes(), pool.read_bytes())
++        config = self.root / "sources.json"
++        config.write_text('{"sources":[],"image_cdn_allowlist":[]}')
++        with mock.patch.object(refresh_feed.subprocess, "run", return_value=SimpleNamespace(returncode=17, stdout="", stderr="fixture failure")):
++            code = refresh_feed.main(["--sources-file", str(config), "--output", str(current), "--pool-output", str(pool),
++                "--work-dir", str(self.root / "work")])
++        self.assertEqual(code, 1)
++        self.assertEqual((current.read_bytes(), pool.read_bytes()), before)
++
++        # A successful fetch followed by a failed curator must likewise abort.
++        results = [SimpleNamespace(returncode=0, stdout="fetch staged fixture", stderr=""),
++                   SimpleNamespace(returncode=9, stdout="", stderr="curator fixture failure")]
++        with mock.patch.object(refresh_feed.subprocess, "run", side_effect=results) as runner:
++            code = refresh_feed.main(["--sources-file", str(config), "--output", str(current), "--pool-output", str(pool),
++                "--work-dir", str(self.root / "work2")])
++        self.assertEqual(code, 1)
++        self.assertEqual(runner.call_count, 2)
++        self.assertEqual((current.read_bytes(), pool.read_bytes()), before)
++
++    def test_image_mirror_respects_source_toggle_and_failed_or_missing_images_fallback(self):
++        config = {"allowed": {"allow_image_mirror": True}, "blocked": {"allow_image_mirror": False}}
++        with mock.patch.object(refresh_feed, "HAS_PIL", True), mock.patch.object(refresh_feed, "Image") as image_module, \
++             mock.patch.object(refresh_feed.urllib.request, "urlopen", return_value=FakeResponse()) as urlopen:
++            image_module.open.return_value = FakeImage()
++            disabled = refresh_feed.mirror_image("https://img.invalid/a", "maize", "blocked", config, [], self.media)
++            self.assertEqual(disabled, ("/assets/community-media/circles/maize.svg", False, False))
++            urlopen.assert_not_called()
++            mirrored = refresh_feed.mirror_image("https://img.invalid/a", "maize", "allowed", config, [], self.media)
++            self.assertTrue(mirrored[0].startswith("/assets/community-media/"))
++            self.assertTrue(mirrored[1])
++            urlopen.assert_called_once()
++        missing = refresh_feed.mirror_image("", "maize", "allowed", config, [], self.media)
++        self.assertEqual(missing, ("/assets/community-media/circles/maize.svg", False, False))
++        with mock.patch.object(refresh_feed, "HAS_PIL", True), mock.patch.object(refresh_feed.urllib.request, "urlopen", side_effect=OSError("offline")):
++            failed = refresh_feed.mirror_image("https://img.invalid/missing", "dairy", "allowed", config, [], self.media)
++        self.assertEqual(failed, ("/assets/community-media/circles/dairy.svg", False, False))
++
++    def test_corrupt_artifact_is_rejected_before_commit(self):
++        corrupt = {"posts": [], "count": 4, "pool_meta": {"pool_size": 0}}
++        with self.assertRaisesRegex(ValueError, "count does not match"):
++            refresh_feed.validate_artifact(corrupt, min_posts=0)
++        linked = self.artifacts()
++        linked["posts"][0]["title"] = "not allowed https://bad.invalid"
++        with self.assertRaisesRegex(ValueError, "external URL"):
++            refresh_feed.validate_artifact(linked)
++
++    def test_atomic_second_file_failure_rolls_back_first_and_preserves_old_artifacts(self):
++        current, pool = self.root / "current.json", self.root / "pool.json"
++        old_current, old_pool = json.dumps(self.artifacts()).encode(), json.dumps(self.artifacts("b" * 64)).encode()
++        current.write_bytes(old_current)
++        pool.write_bytes(old_pool)
++        new_current = self.artifacts("c" * 64)
++        new_pool = self.artifacts("d" * 64)
++        original_replace = os.replace
++        failed = {"done": False}
++        def fail_pool_once(src, dst):
++            if Path(dst) == pool and str(src).endswith(".tmp") and not failed["done"]:
++                failed["done"] = True
++                raise OSError("simulated second rename failure")
++            return original_replace(src, dst)
++        with mock.patch.object(refresh_feed.os, "replace", side_effect=fail_pool_once):
++            with self.assertRaisesRegex(OSError, "second rename"):
++                refresh_feed._atomic_commit({current: new_current, pool: new_pool}, 1)
++        self.assertEqual(current.read_bytes(), old_current)
++        self.assertEqual(pool.read_bytes(), old_pool)
++        self.assertFalse(list(self.root.glob("*.tmp")))
++        self.assertFalse(list(self.root.glob("*.bak")))
++
++    def test_insufficient_source_records_do_not_replace_valid_artifacts(self):
++        feed = self.root / "source.jsonl"
++        self.write_jsonl(feed, [self.source_record("Maize planting spacing guide", "Plant maize at the start of rains using suitable spacing.", "one")])
++        config = self.sources_config(feed)
++        current, pool = self.root / "current.json", self.root / "pool.json"
++        current.write_text(json.dumps(self.artifacts()))
++        pool.write_text(json.dumps(self.artifacts("b" * 64)))
++        before = current.read_bytes(), pool.read_bytes()
++        code = refresh_feed.main(["--sources-file", str(config), "--output", str(current), "--pool-output", str(pool),
++            "--media-dir", str(self.media), "--work-dir", str(self.root / "work"), "--min-posts", "2"])
++        self.assertEqual(code, 1)
++        self.assertEqual((current.read_bytes(), pool.read_bytes()), before)
++
++
++if __name__ == "__main__":
++    unittest.main(verbosity=2)

@@ -13,7 +13,11 @@ test('feed uses the published artifact read path and fails closed without mutati
   const feed = read('api/community/feed.php');
   const loader = read('lib/community/feed_artifact.php');
   assert.ok(feed.includes('vayuma_cm_load_feed_artifact()'), 'feed reads the atomically published artifact');
-  assert.ok(feed.includes("vayuma_cm_fail($code"), 'artifact failures use the API error envelope');
+  assert.ok(feed.includes('if (empty($artifactResult[\'ok\']))'), 'artifact availability is handled before selecting a response source');
+  assert.ok(feed.includes('vayuma_cm_feed_database_response($conn, $profile)'),
+    'unavailable fixture/artifact falls back to the authenticated database feed');
+  assert.ok(feed.includes("vayuma_cm_fail('server', 'Community feed is temporarily unavailable. Please retry shortly.', 503)"),
+    'database feed failures use the API error envelope');
   assert.ok(loader.includes("'code' => 'migrate'"), 'missing artifacts remain distinct from empty artifacts');
   assert.ok(loader.includes("'code' => 'server'"), 'malformed artifacts fail closed');
   assert.ok(!feed.includes('vayuma_setup_autoload('),

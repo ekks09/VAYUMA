@@ -62,13 +62,141 @@ if (PHP_SAPI === 'cli' && getenv('VAYUMA_COMMUNITY_FEED_ARTIFACT_TEST') === '1')
 
 session_start();
 require_once __DIR__ . '/../../lib/community/core.php';
+vayuma_cm_request_id();
+set_exception_handler(static function (Throwable $error): void {
+    vayuma_cm_log_failure('feed_uncaught', $error, 503, ['dependency' => 'community_database']);
+    vayuma_cm_fail('server', 'Community feed is temporarily unavailable. Please retry shortly.', 503);
+});
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../lib/community/Feed.php';
 vayuma_cm_method('GET');
 $conn->set_charset('utf8mb4');
 
 $uid = vayuma_cm_user_id();
 $profile = vayuma_cm_profile($conn);
 $pid = (int)($profile['id'] ?? 0);
+
+/**
+ * Serve the established database-backed Community feed when the generated
+ * public artifact is unavailable, or when the requested view needs social
+ * identity/following semantics. This reuses Feed.php's moderation, block,
+ * hidden-post, ranking, diversity and cursor rules; it never fabricates posts.
+ */
+function vayuma_cm_feed_database_response(mysqli $conn, ?array $profile): never
+{
+    $feedProfile = is_array($profile) ? $profile : ['id' => 0, 'county' => ''];
+    $tab = strtolower(trim((string)($_GET['tab'] ?? 'foryou')));
+    $sort = strtolower(trim((string)($_GET['sort'] ?? 'new')));
+    $range = strtolower(trim((string)($_GET['range'] ?? 'all')));
+    $circle = strtolower(trim((string)($_GET['circle'] ?? '')));
+    $postType = strtolower(trim((string)($_GET['type'] ?? '')));
+    if (!in_array($postType, ['farmer_live', 'vc_guide', 'vc_alert', 'vc_market'], true)) $postType = '';
+    $query = trim((string)($_GET['q'] ?? ''));
+    $query = function_exists('mb_substr') ? mb_substr($query, 0, 80, 'UTF-8') : substr($query, 0, 80);
+    $limit = max(1, min(50, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
+    $cursor = (string)($_GET['cursor'] ?? '');
+    if (strlen($cursor) > 512) $cursor = '';
+    $followingOnly = $tab === 'following';
+    $isPoll = (string)($_GET['poll'] ?? '') === '1' && (string)($_GET['since_ts'] ?? '') !== '';
+    $includeNew = (string)($_GET['include_posts'] ?? '') === '1' && (string)($_GET['since_ts'] ?? '') !== '';
+    $sinceRaw = strtolower(trim((string)($_GET['since_seq'] ?? '')));
+    $sinceId = preg_match('/^[a-f0-9]{1,16}$/D', $sinceRaw) ? (int)hexdec($sinceRaw) : 0;
+    $newCursorRaw = strtolower(trim((string)($_GET['new_cursor'] ?? '')));
+    $beforeId = preg_match('/^[a-f0-9]{1,16}$/D', $newCursorRaw) ? (int)hexdec($newCursorRaw) : 0;
+
+    try {
+        $feed = null;
+        if ($isPoll || $includeNew) {
+            $newer = vayuma_cf_newer(
+                $conn, $feedProfile, $sinceId, $includeNew ? min(50, $limit) : 1,
+                $circle !== '' ? $circle : null, $postType, $query, $followingOnly, $includeNew ? $beforeId : 0
+            );
+            $latest = $newer['posts'][0] ?? null;
+            $latestId = (int)($newer['head_id'] ?? $sinceId);
+            $latestTs = is_array($latest) ? (string)($latest['created_at'] ?? '') : (string)($_GET['since_ts'] ?? '');
+            if ($includeNew) {
+                $newRows = is_array($newer['posts'] ?? null) ? $newer['posts'] : [];
+                $more = (int)($newer['new_count'] ?? 0) > count($newRows);
+                $data = [
+                    'posts' => $newRows,
+                    'new_count' => (int)($newer['new_count'] ?? 0),
+                    'new_has_more' => $more,
+                    'new_cursor' => $newRows ? sprintf('%016x', (int)($newRows[count($newRows) - 1]['id'] ?? 0)) : '',
+                    'since_ts' => $latestTs,
+                    'since_seq' => sprintf('%016x', max(0, $latestId)),
+                ];
+                vayuma_cm_json(true, $data);
+            }
+            vayuma_cm_json(true, [
+                'has_new' => (int)($newer['new_count'] ?? 0) > 0,
+                'new_count' => (int)($newer['new_count'] ?? 0),
+                'latest_published_at' => $latestTs,
+                'since_ts' => $latestTs,
+                'since_seq' => sprintf('%016x', max(0, $latestId)),
+                'pool_version' => 'database-fallback',
+                'session_nonce' => (string)($_GET['session_nonce'] ?? ''),
+            ]);
+        }
+
+        if ($circle !== '' && $query === '' && $postType === '') {
+            $circleSort = in_array($sort, ['new', 'best', 'top'], true) ? $sort : 'best';
+            $feed = vayuma_cf_circle($conn, $feedProfile, $circle, $circleSort, $range, $cursor !== '' ? $cursor : null, $limit, (string)($_GET['nonce'] ?? ''));
+        } elseif ($followingOnly && $query === '' && $postType === '' && $circle === '' && $sort === 'new') {
+            $feed = vayuma_cf_following($conn, $feedProfile, $cursor !== '' ? $cursor : null, $limit, (string)($_GET['nonce'] ?? ''));
+        } elseif ($tab === 'foryou' && in_array($sort, ['new', 'best'], true) && $query === '' && $postType === '' && $circle === '') {
+            // The artifact endpoint ranks the default For You view with its
+            // recommendation model even though the client label says "New".
+            // Keep that same algorithm in fallback mode rather than silently
+            // downgrading the main tab to an unranked recent query.
+            $feed = vayuma_cf_foryou($conn, $feedProfile, $cursor !== '' ? $cursor : null, $limit, 'best', (string)($_GET['nonce'] ?? ''));
+        } else {
+            $feed = vayuma_cf_recent(
+                $conn, $feedProfile, $cursor !== '' ? $cursor : null, $limit,
+                $circle !== '' ? $circle : null, $postType, $query,
+                in_array($sort, ['new', 'best', 'top'], true) ? $sort : 'new', $range,
+                $followingOnly, false
+            );
+        }
+        if (!is_array($feed) || !is_array($feed['posts'] ?? null)) {
+            throw new RuntimeException('Community database feed returned an invalid result');
+        }
+        $posts = $feed['posts'];
+        $exclude = array_values(array_filter(array_map('trim', explode(',', (string)($_GET['exclude_keys'] ?? ''))), static fn($key) => preg_match('/^[1-9][0-9]{0,18}$/D', $key)));
+        if ($exclude) {
+            $excludeSet = array_fill_keys(array_slice($exclude, 0, 60), true);
+            $posts = array_values(array_filter($posts, static fn($post) => !isset($excludeSet[(string)($post['id'] ?? '')])));
+        }
+        $latestTs = '';
+        $latestId = 0;
+        foreach ($feed['posts'] as $post) {
+            $postId = (int)($post['id'] ?? 0);
+            if ($postId > $latestId) {
+                $latestId = $postId;
+                $latestTs = (string)($post['created_at'] ?? '');
+            }
+        }
+        $nextCursor = (string)($feed['next_cursor'] ?? '');
+        $data = [
+            'posts' => $posts,
+            'next_cursor' => $nextCursor,
+            'has_more' => $nextCursor !== '',
+            'circle' => $circle,
+            'mode' => $sort,
+            'count' => count($posts),
+            'pool_version' => 'database-fallback',
+            'session_nonce' => (string)($_GET['session_nonce'] ?? ''),
+            'since_ts' => $latestTs,
+            'since_seq' => $latestId > 0 ? sprintf('%016x', $latestId) : '',
+            'new_count' => 0,
+            'new_has_more' => false,
+            'new_cursor' => '',
+        ];
+        vayuma_cm_json(true, $data);
+    } catch (Throwable $error) {
+        vayuma_cm_log_failure('feed_database_fallback', $error, 503, ['dependency' => 'community_database']);
+        vayuma_cm_fail('server', 'Community feed is temporarily unavailable. Please retry shortly.', 503);
+    }
+}
 
 // Feed preferences and per-open session metadata use the existing tables only.
 $feedPreferences = ['preferred_circles' => [], 'feed_mode' => 'ranked'];
@@ -138,15 +266,25 @@ if ($excludeRaw !== '') {
 
 // --- Load artifact -----------------------------------------------------------
 $artifactResult = vayuma_cm_load_feed_artifact();
-if (empty($artifactResult['ok'])) {
-    $code = (string)($artifactResult['code'] ?? 'server');
-    // Keep diagnostics useful for operators without exposing paths or parser
-    // details in the public API response.
-    error_log('VAYUMA community feed unavailable: artifact_' . preg_replace('/[^a-z0-9_]/i', '', $code));
-    if ($code === 'migrate') {
-        vayuma_cm_fail('migrate', (string)($artifactResult['message'] ?? 'Community feed setup is incomplete. Please check Admin > Database Setup.'), 503);
+$requestedTab = strtolower(trim((string)($_GET['tab'] ?? 'foryou')));
+$requestedSort = strtolower(trim((string)($_GET['sort'] ?? 'new')));
+$cursorUsesArtifactKey = $cursor === '' || preg_match('/^[a-f0-9]{16,64}$/D', $cursor);
+$needsDatabaseFeed = empty($artifactResult['ok'])
+    || $requestedTab === 'following'
+    || $circle !== ''
+    || $requestedSort !== 'new'
+    || !$cursorUsesArtifactKey;
+if ($needsDatabaseFeed) {
+    $failureCode = (string)($artifactResult['code'] ?? '');
+    if (empty($artifactResult['ok'])) {
+        // The checked-in artifacts are explicitly marked fixture-only. They
+        // must not be served to users, but the established moderated DB feed
+        // remains a safe source when available.
+        vayuma_cm_log_failure('feed_artifact_load', new RuntimeException('feed artifact unavailable'), 200, [
+            'dependency' => 'community_feed_artifact', 'stage' => $failureCode,
+        ]);
     }
-    vayuma_cm_fail($code, (string)($artifactResult['message'] ?? 'Community feed is temporarily unavailable. Please try again later.'), 503);
+    vayuma_cm_feed_database_response($conn, $profile);
 }
 if (!empty($artifactResult['fallback'])) {
     error_log('VAYUMA community feed using validated pool artifact fallback');

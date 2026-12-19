@@ -74,22 +74,36 @@ function vayuma_cf_snapshot(mysqli $conn, array $profile): array
     }
     $joined = [];
     $muted = [];
-    $res = $conn->query('SELECT circle_slug, muted FROM community_circle_members WHERE profile_id = ' . $pid);
-    while ($res && ($r = $res->fetch_assoc())) {
-        $joined[(string)$r['circle_slug']] = true;
-        if ((int)$r['muted'] === 1) {
-            $muted[(string)$r['circle_slug']] = true;
+    // Membership/follow data improves ranking and personalization, but a
+    // missing optional table must not turn the public feed into a 503.
+    if (vayuma_cm_table_exists($conn, 'community_circle_members')) {
+        $res = $conn->query('SELECT circle_slug, muted FROM community_circle_members WHERE profile_id = ' . $pid);
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $joined[(string)$r['circle_slug']] = true;
+                if ((int)$r['muted'] === 1) $muted[(string)$r['circle_slug']] = true;
+            }
+        } else {
+            error_log('VAYUMA community optional snapshot query unavailable: circle_members');
         }
     }
     $following = [];
-    $res = $conn->query('SELECT following_id FROM community_follows WHERE follower_id = ' . $pid);
-    while ($res && ($r = $res->fetch_assoc())) {
-        $following[(int)$r['following_id']] = true;
+    if (vayuma_cm_table_exists($conn, 'community_follows')) {
+        $res = $conn->query('SELECT following_id FROM community_follows WHERE follower_id = ' . $pid);
+        if ($res) {
+            while ($r = $res->fetch_assoc()) $following[(int)$r['following_id']] = true;
+        } else {
+            error_log('VAYUMA community optional snapshot query unavailable: follows');
+        }
     }
     $blocked = [];
-    $res = $conn->query('SELECT blocked_id FROM community_blocks WHERE blocker_id = ' . $pid);
-    while ($res && ($r = $res->fetch_assoc())) {
-        $blocked[(int)$r['blocked_id']] = true;
+    // Blocks are visibility-critical, not optional personalization: if the
+    // table exists but its rows cannot be read, fail closed rather than show
+    // content whose visibility cannot be established.
+    if (vayuma_cm_table_exists($conn, 'community_blocks')) {
+        $res = $conn->query('SELECT blocked_id FROM community_blocks WHERE blocker_id = ' . $pid);
+        if (!$res) throw new RuntimeException('Community visibility data is unavailable.');
+        while ($r = $res->fetch_assoc()) $blocked[(int)$r['blocked_id']] = true;
     }
     $snap = [
         'ts' => time(),
@@ -359,6 +373,7 @@ function vayuma_cf_union_fetch(mysqli $conn, int $pid, array $branches): array
         $sql .= "(SELECT '{$b['src']}' AS src, " . $b['select'] . ' ' . $b['where'] . ' ORDER BY ' . $b['order'] . ' LIMIT ' . (int)$b['limit'] . ')';
     }
     $res = $conn->query($sql);
+    if (!$res) throw new RuntimeException('Community feed query failed.');
     $rows = [];
     $seenIds = [];
     while ($res && ($r = $res->fetch_assoc())) {
@@ -395,6 +410,7 @@ function vayuma_cf_fallback_posts(mysqli $conn, int $pid, int $limit, ?string $c
         $where .= ' AND ' . vayuma_cf_circle_pred($conn, $circle);
     }
     $res = $conn->query("SELECT 'P' AS src, " . vayuma_cf_hydrate_cols($conn, $pid) . ' ' . $where . ' ORDER BY MOD(p.id * 13 + ' . (int)$pid . ', 1009), p.id DESC LIMIT ' . max(1, (int)$limit));
+    if (!$res) throw new RuntimeException('Community fallback content query failed.');
     [$names, $accents] = vayuma_cm_circle_maps($conn);
     $posts = [];
     while ($res && ($r = $res->fetch_assoc())) {

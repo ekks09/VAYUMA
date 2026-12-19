@@ -117,8 +117,8 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
 <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=15">
-<link rel="stylesheet" href="assets/css/community.css?v=community-17">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=16">
+<link rel="stylesheet" href="assets/css/community.css?v=community-19">
 </head>
 <body class="community-route vy-community">
 <a class="cm-skip" href="#cm-feed">Skip to feed</a>
@@ -277,7 +277,7 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
 <div class="cm-view" id="cmView"></div>
 
 <script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<script type="module" src="assets/js/community.js?v=community-17"></script>
+<script type="module" src="assets/js/community.js?v=community-18"></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

@@ -95,9 +95,9 @@ try {
     $stmt = $conn->query("SELECT role, COUNT(*) AS n FROM users GROUP BY role ORDER BY n DESC");
     while ($stmt && ($row = $stmt->fetch_assoc())) {
         $roleBreakdown[] = ['role' => $row['role'] ?? 'none', 'n' => (int)$row['n']];
-        $stmt->free_result();
     }
-} catch (Throwable $e) { error_log('Admin role breakdown failed: ' . $e->getMessage()); }
+    if ($stmt) $stmt->free();
+} catch (Throwable $e) { error_log('VAYUMA_ADMIN_ERROR ' . json_encode(['timestamp' => gmdate(DATE_ATOM), 'endpoint' => 'admin_dashboard.php', 'operation' => 'role_breakdown', 'exception_class' => get_class($e)])); }
 
 // ---- Subscription status breakdown ----
 $subStatusBreakdown = [];
@@ -105,9 +105,9 @@ try {
     $stmt = $conn->query("SELECT status, COUNT(*) AS n FROM user_subscriptions GROUP BY status ORDER BY n DESC");
     while ($stmt && ($row = $stmt->fetch_assoc())) {
         $subStatusBreakdown[] = ['status' => $row['status'] ?? 'none', 'n' => (int)$row['n']];
-        $stmt->free_result();
     }
-} catch (Throwable $e) { error_log('Admin sub status breakdown failed: ' . $e->getMessage()); }
+    if ($stmt) $stmt->free();
+} catch (Throwable $e) { error_log('VAYUMA_ADMIN_ERROR ' . json_encode(['timestamp' => gmdate(DATE_ATOM), 'endpoint' => 'admin_dashboard.php', 'operation' => 'subscription_status_breakdown', 'exception_class' => get_class($e)])); }
 
 // ---- Recent registrations (last 7 days) ----
 $recentRegistrations = [];
@@ -115,9 +115,9 @@ try {
     $stmt = $conn->query("SELECT id, full_name, phone, email, role, created_at FROM users WHERE created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY) ORDER BY created_at DESC LIMIT 8");
     while ($stmt && ($row = $stmt->fetch_assoc())) {
         $recentRegistrations[] = $row;
-        $stmt->free_result();
     }
-} catch (Throwable $e) { error_log('Admin recent registrations failed: ' . $e->getMessage()); }
+    if ($stmt) $stmt->free();
+} catch (Throwable $e) { error_log('VAYUMA_ADMIN_ERROR ' . json_encode(['timestamp' => gmdate(DATE_ATOM), 'endpoint' => 'admin_dashboard.php', 'operation' => 'recent_registrations', 'exception_class' => get_class($e)])); }
 
 // ---- Staff accounts with onboarding data (recent staff) ----
 $staffAccounts = [];
@@ -139,9 +139,9 @@ try {
     ");
     while ($stmt && ($row = $stmt->fetch_assoc())) {
         $staffAccounts[] = $row;
-        $stmt->free_result();
     }
-} catch (Throwable $e) { error_log('Admin staff accounts breakdown failed: ' . $e->getMessage()); }
+    if ($stmt) $stmt->free();
+} catch (Throwable $e) { error_log('VAYUMA_ADMIN_ERROR ' . json_encode(['timestamp' => gmdate(DATE_ATOM), 'endpoint' => 'admin_dashboard.php', 'operation' => 'staff_accounts', 'exception_class' => get_class($e)])); }
 $queueKeys = ['communityPending','verificationPending','knowledgePending','negotiatedPending','bankPending'];
 $queueTotal = 0;
 foreach ($queueKeys as $key) $queueTotal += (int)($stats[$key] ?? 0);

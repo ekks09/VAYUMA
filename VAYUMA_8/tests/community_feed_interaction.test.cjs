@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '..', 'vayuma');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
@@ -77,11 +78,71 @@ test('manual and pull refresh preserve the reader, and the new-post control does
   assert.match(js, /count > 0 && \(window\.scrollY \|\| 0\) <= 2/);
   assert.match(js, /if \(anchor\.scrollY > 2\) restoreFeedAnchor\(anchor\)/);
   assert.match(js, /if \(state\.fabNewCount > 0\) \{\s*\/\/ Explicit retrieval[\s\S]*?await showNewPosts\(\)/);
+  assert.match(js, /\$\('#cmRefreshBtn'\)\.addEventListener\('click', refreshFeedManually\)/,
+    'the toolbar refresh remains a feed-only update control');
   assert.match(js, /function enablePullDownRefresh\(\)[\s\S]*?distance >= 72/);
+  assert.match(js, /const shouldRefresh = tracking && distance >= 72 && window\.scrollY === 0[\s\S]*?if \(shouldRefresh\) refreshFeedManually\(\)/,
+    'a deliberate mobile pull checks for new posts without navigating or losing the reader position');
   assert.match(js, /if \(state\.loading\) \{\s*manualRefreshBusy = false/,
-    'manual refresh handles concurrent feed work rather than racing its cursor');
+    'manual toolbar refresh handles concurrent feed work rather than racing its cursor');
+  assert.match(css, /html:has\(body\.community-route\)[\s\S]*?overflow-y: auto !important;[\s\S]*?-webkit-overflow-scrolling: touch/,
+    'Community enables native vertical document scrolling inside the PWA');
+  assert.match(css, /body\.community-route[\s\S]*?overflow-y: visible !important[\s\S]*?touch-action: auto;/,
+    'the body does not create a competing scrollport or block the category strip gesture axis');
+  assert.match(css, /\.cm-strip\s*\{[\s\S]*?overflow-x:auto;overflow-y:hidden;/,
+    'category pills retain their dedicated horizontal native touch scroller');
+  assert.match(css, /overscroll-behavior-y: contain/,
+    'Community retains its app-style pull boundary while the custom feed refresh remains active');
   assert.ok(css.includes('position: sticky; top: calc(var(--hdr-h) + var(--safe-t) + var(--strip-h))'));
   assert.match(js, /top:calc\(var\(--hdr-h,56px\) \+ var\(--strip-h,48px\) \+ 48px/,
     'the floating count is placed below the stationary header stack');
   assert.ok(html.includes('id="cmPostFab"'), 'dedicated Post action remains available');
+});
+
+test('pull gesture only refreshes after a deliberate vertical pull at the top and always resets', () => {
+  const source=read('assets/js/community.js');
+  const start=source.indexOf('(function enablePullDownRefresh() {');
+  const end=source.indexOf('\n})();',start);
+  assert.ok(start>=0 && end>start,'the production pull handler is present');
+  const dom=new JSDOM('<div id="cmPullHint"><span id="cmPullHintText"></span></div><div id="cm-feed"></div>',
+    {runScripts:'outside-only',url:'https://vayuma.test/community.php'});
+  const w=dom.window;
+  const hint=w.document.querySelector('#cmPullHint');
+  const feed=w.document.querySelector('#cm-feed');
+  let refreshes=0;
+  Object.defineProperty(w,'scrollY',{value:0,writable:true});
+  w.$=(selector)=>w.document.querySelector(selector);
+  w.t=(key)=>key;
+  w.state={loading:false};
+  w.manualRefreshBusy=false;
+  w.refreshFeedManually=()=>{refreshes++;};
+  w.eval(source.slice(start,end+5));
+  const touch=(type,x,y,target=feed)=>{
+    const event=new w.Event(type,{bubbles:true,cancelable:true});
+    if(type==='touchstart'||type==='touchmove') Object.defineProperty(event,'touches',{value:[{clientX:x,clientY:y}]});
+    (type==='touchend'||type==='touchcancel'?w.document:target).dispatchEvent(event);
+    return event;
+  };
+
+  touch('touchstart',100,100); const ordinary=touch('touchmove',102,140); touch('touchend');
+  assert.equal(ordinary.defaultPrevented,false,'ordinary vertical movement remains native scrolling');
+  assert.equal(refreshes,0,'sub-threshold movement does not refresh');
+  assert.equal(hint.classList.contains('is-pulling'),false,'release clears the pull indicator');
+
+  touch('touchstart',100,100); const deliberate=touch('touchmove',101,180); touch('touchend');
+  assert.equal(deliberate.defaultPrevented,true,'only the 72px deliberate top pull is intercepted');
+  assert.equal(refreshes,1,'deliberate pull preserves the feed-only refresh action');
+  assert.equal(hint.classList.contains('is-pulling'),false,'completed refresh releases gesture state');
+
+  touch('touchstart',100,100); const horizontal=touch('touchmove',180,108); touch('touchend');
+  assert.equal(horizontal.defaultPrevented,false,'horizontal category gestures are not captured');
+  assert.equal(refreshes,1);
+
+  w.scrollY=20; touch('touchstart',100,100); touch('touchmove',100,190); touch('touchend');
+  assert.equal(refreshes,1,'pull gesture is inactive while the document is already scrolled');
+  w.scrollY=0; w.state.loading=true;
+  touch('touchstart',100,100); touch('touchmove',100,190); touch('touchcancel');
+  assert.equal(refreshes,1,'feed work and cancelled gestures cannot trigger refresh');
+  assert.equal(hint.classList.contains('is-pulling'),false,'cancel always clears visual state');
+  dom.window.close();
 });

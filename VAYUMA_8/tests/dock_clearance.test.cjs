@@ -114,7 +114,7 @@ test('asset versions and SW cache bumped so phones fetch the fix', () => {
 // Responsive shell and SVG assets changed: use a fresh public cache plus versioned URLs.
   assert.ok(read('sw.js').includes("const CACHE = 'vayuma-public-v54'"), 'sw v54');
   const pwa = read('includes/pwa.php');
-  assert.ok(pwa.includes('brand-system.css?v=15'), 'brand v15');
+  assert.ok(pwa.includes('brand-system.css?v=16'), 'brand v15');
   assert.ok(pwa.includes('vayuma-tokens.css?v=6'), 'tokens v6');
   assert.ok(pwa.includes('pwa-install.css?v=install-8'), 'install v8');
   assert.ok(pwa.includes('ai-chat.css?v=23'), 'ai-chat v23');

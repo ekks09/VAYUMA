@@ -86,6 +86,24 @@ $priceCandidate = $subscription['monthly_price'] ?? null;
 $priceConfigured = !$paid || (is_numeric($priceCandidate) && (float)$priceCandidate > 0);
 $monthlyPriceFormatted = $paid && $priceConfigured ? number_format((float)$priceCandidate, 2) : null;
 $status = $subscription['status'] ?? 'payment_due';
+$pendingPaystackPayment = null;
+try {
+    if ($paid && in_array((string)$status, ['payment_due', 'expired'], true)) {
+        $pendingStmt = $conn->prepare("SELECT id, amount, currency, billing_interval, paystack_reference, paystack_authorization_url, created_at
+            FROM subscription_payments WHERE user_id=? AND payment_method='paystack' AND status='pending'
+            ORDER BY id DESC LIMIT 1");
+        if ($pendingStmt) {
+            $pendingUserId = (int)$_SESSION['user_id'];
+            $pendingStmt->bind_param('i', $pendingUserId);
+            $pendingStmt->execute();
+            $pendingPaystackPayment = $pendingStmt->get_result()->fetch_assoc() ?: null;
+            $pendingStmt->close();
+        }
+    }
+} catch (Throwable $pendingPaymentError) {
+    // A missing optional migration must not break the subscription page.
+    error_log('VAYUMA pending subscription payment lookup unavailable.');
+}
 $billingInterval = $subscription['plan_billing_interval'] ?? $subscription['billing_interval'] ?? 'monthly';
 $role = (string)($_SESSION['role'] ?? '');
 $profileRoute = vayuma_role_route($role, 'profile');
@@ -363,7 +381,22 @@ $checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
         <span class="vy-payment-options__state"><?= h($paymentProcessingEnabled && $enabledPaymentMethodsText !== ''
             ? $L('Available', 'Inapatikana') : $L('Temporarily unavailable', 'Hayapatikani kwa sasa')) ?></span>
       </div>
-      <?php if ($paystackRenewalDue && $priceConfigured && $paymentProcessingEnabled && $enabledPaymentMethodsText !== ''): ?>
+      <?php if ($pendingPaystackPayment): ?>
+        <div class="va-alert va-alert--warning" role="status" style="margin-top:12px;">
+          <strong><?= h($L('Payment pending verification', 'Malipo yanasubiri uthibitisho')) ?></strong>
+          <p><?= h($L('Do not start another payment. Your existing checkout is still linked to this plan.', 'Usianzishe malipo mengine. Malipo yako ya sasa bado yameunganishwa na mpango huu.')) ?></p>
+          <p><?= h(strtoupper((string)($pendingPaystackPayment['currency'] ?? $subscriptionCurrency))) ?> <?= h(number_format((float)($pendingPaystackPayment['amount'] ?? 0), 2)) ?> · <?= h(ucfirst(str_replace('_', ' ', (string)($pendingPaystackPayment['billing_interval'] ?? $billingInterval)))) ?></p>
+          <?php if (vayuma_payment_configuration_ready() && trim((string)($pendingPaystackPayment['paystack_reference'] ?? '')) !== ''): ?>
+            <form method="post" action="paystack_subscription_resume.php" style="display:grid;gap:10px;margin-top:12px;">
+              <?= vayuma_csrf_field() ?>
+              <input type="hidden" name="payment_id" value="<?= (int)$pendingPaystackPayment['id'] ?>">
+              <button type="submit" class="va-btn va-btn--primary"><?= h($L('Resume existing Paystack checkout', 'Endelea na malipo yaliyopo ya Paystack')) ?></button>
+            </form>
+          <?php else: ?>
+            <p><?= h($L('The checkout link is not available yet. Do not create another payment; check this page again shortly.', 'Kiungo cha malipo bado hakipatikani. Usianzishe malipo mengine; kagua ukurasa huu tena hivi karibuni.')) ?></p>
+          <?php endif; ?>
+        </div>
+      <?php elseif ($paystackRenewalDue && $priceConfigured && $paymentProcessingEnabled && $enabledPaymentMethodsText !== ''): ?>
         <form method="post" action="paystack_subscribe.php" style="display:grid;gap:10px;margin-top:12px;">
           <?= vayuma_csrf_field() ?>
           <input type="hidden" name="expected_amount" value="<?= h($monthlyPriceFormatted ?? '') ?>">

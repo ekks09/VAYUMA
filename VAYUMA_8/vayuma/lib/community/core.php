@@ -44,10 +44,44 @@ function vayuma_cm_table_exists(mysqli $conn, string $name): bool
 
 /* ---------------------------------------------------------------- envelope */
 
+/** Request correlation id shared by the safe response header and structured logs. */
+function vayuma_cm_request_id(): string
+{
+    static $requestId = null;
+    if (is_string($requestId)) return $requestId;
+    $incoming = trim((string)($_SERVER['HTTP_X_REQUEST_ID'] ?? ''));
+    $requestId = preg_match('/^[A-Za-z0-9._-]{8,80}$/D', $incoming) ? $incoming : bin2hex(random_bytes(16));
+    if (!headers_sent()) header('X-Request-ID: ' . $requestId);
+    return $requestId;
+}
+
+/** Structured logging deliberately excludes SQL text, credentials and user data. */
+function vayuma_cm_log_failure(string $operation, Throwable $error, int $httpStatus, array $safeContext = []): void
+{
+    $context = [];
+    foreach (['dependency', 'table', 'stage', 'db_code', 'sqlstate'] as $key) {
+        if (isset($safeContext[$key]) && is_scalar($safeContext[$key])) $context[$key] = substr((string)$safeContext[$key], 0, 48);
+    }
+    if ($error instanceof mysqli_sql_exception) {
+        $context['db_code'] = substr((string)$error->getCode(), 0, 16);
+        if (method_exists($error, 'getSqlState')) $context['sqlstate'] = substr((string)$error->getSqlState(), 0, 5);
+    }
+    error_log('VAYUMA_API_ERROR ' . json_encode([
+        'timestamp' => gmdate(DATE_ATOM),
+        'request_id' => vayuma_cm_request_id(),
+        'endpoint' => basename((string)($_SERVER['SCRIPT_NAME'] ?? 'community-api')),
+        'operation' => substr($operation, 0, 64),
+        'exception_class' => get_class($error),
+        'http_status' => $httpStatus,
+        'context' => $context,
+    ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+}
+
 /** @param array|string $dataOrError */
 function vayuma_cm_json(bool $ok, $dataOrError, int $status = 200): void
 {
     http_response_code($status);
+    vayuma_cm_request_id();
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: private, no-store, max-age=0');
     header('X-Content-Type-Options: nosniff');

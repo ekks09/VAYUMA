@@ -29,7 +29,7 @@ if (isset($_GET['farm_id']) && $_GET['farm_id'] !== '') {
     }
     $farmId = (int)$rawFarmId;
     try {
-        $owner = $conn->prepare('SELECT id FROM farms WHERE id=? AND user_id=? AND status="active" LIMIT 1');
+        $owner = $conn->prepare("SELECT id FROM farms WHERE id=? AND user_id=? AND status='active' LIMIT 1");
         if (!$owner) throw new RuntimeException('ownership query unavailable');
         $owner->bind_param('ii', $farmId, $userId);
         if (!$owner->execute()) { $owner->close(); throw new RuntimeException('ownership query failed'); }

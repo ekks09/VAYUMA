@@ -282,11 +282,28 @@ body.community-route [data-vayuma-fab]{display:none!important}
    reachable while scrolling, and give the long-form social feed a calm reading
    column on tablets and desktop without changing its full-bleed mobile cards. */
 html:has(body.community-route) {
+  /* The document root owns vertical scrolling, matching the shared PWA shell.
+     A body scrollport here becomes the nearer touch target and can trap feed
+     scrolling on mobile browsers. */
+  height: auto !important;
+  min-height: 100%;
   overflow-x: clip;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
   scroll-padding-top: calc(var(--hdr-h) + var(--strip-h) + var(--safe-t));
   overscroll-behavior-y: contain;
 }
-body.community-route { min-height: 100dvh; overflow-x: clip; overscroll-behavior-y: contain; touch-action: auto; }
+body.community-route {
+  height: auto !important;
+  min-height: 100dvh;
+  overflow-x: clip;
+  overflow-y: visible !important;
+  overscroll-behavior-y: contain;
+  overscroll-behavior: contain;
+  /* Do not constrain the body gesture axis: the category strip owns its
+     horizontal native scroller while the document remains vertically scrollable. */
+  touch-action: auto;
+}
 body.community-route > .cm-header {
   position: sticky; top: 0; z-index: var(--z-hdr); transform: none;
   padding-top: max(var(--safe-t), env(safe-area-inset-top, 0px));

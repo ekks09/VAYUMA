@@ -24,7 +24,7 @@ $conn=new FakeDb();
 function ensure_user_subscription($conn,$id,$role){return ['plan_type'=>'paid','status'=>'active','stakeholder_name'=>'Farmer','monthly_price'=>299,'plan_billing_interval'=>'monthly','expires_at'=>'2026-02-01'];} function subscription_is_accessible($s){return true;}
 `);
   function render(file,user){const code=`session_start(); $_SESSION=['user_id'=>${user},'logged_in'=>true,'role'=>'farmer','phone'=>'0712345678']; $_SERVER['REQUEST_METHOD']='GET'; $_SERVER['PHP_SELF']=${JSON.stringify(file)}; $_GET=['payment_id'=>'42']; require ${JSON.stringify(path.join(dir,file))};`;const r=spawnSync(php,['-d','display_errors=0','-r',code],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout;}
-  const owner=render('subscription.php',7);assert.match(owner,/subscription_receipt\.php\?payment_id=42/);assert.match(owner,/KSh 299\.00/);
+  const owner=render('subscription.php',7);assert.match(owner,/subscription_receipt\.php\?payment_id=42/);assert.match(owner,/KES 299\.00/);
   const other=render('subscription.php',8);assert.doesNotMatch(other,/subscription_receipt\.php\?payment_id=42/);assert.match(other,/No confirmed subscription payments yet/);
   const receipt=render('subscription_receipt.php',7);assert.match(receipt,/sample-receipt/);assert.match(receipt,/01 Feb 2026/);assert.match(receipt,/Print Receipt/);
   const denied=render('subscription_receipt.php',8);assert.match(denied,/Receipt unavailable/);assert.doesNotMatch(denied,/sample-receipt/);

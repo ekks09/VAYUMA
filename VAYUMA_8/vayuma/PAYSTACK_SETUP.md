@@ -88,7 +88,7 @@ Use the actual deployed origin and application subdirectory in callback URLs. Do
 
 1. Complete Paystack's seller onboarding/KYC and create or confirm the seller subaccount in the merchant dashboard.
 2. Independently compare the Paystack subaccount and seller identity. Do not accept an unverified code from a seller-facing form.
-3. In **Admin → Marketplace console → Seller Paystack settlement accounts**, save the `ACCT_...` subaccount code as `Verified`. The change is CSRF-protected and written to `mp_seller_paystack_audit` with the acting admin ID.
+3. After that independent Paystack check, in **Admin → Marketplace console → Seller Paystack settlement accounts**, save the `ACCT_...` subaccount code as `Verified`. The change is CSRF-protected and written to `mp_seller_paystack_audit` with the acting admin ID; the application itself does not call Paystack to verify the code.
 4. A missing, disabled, or unverified seller account blocks online checkout for any cart containing that seller.
 
 Seller subaccount settlement, processing-fee allocation, reversal behavior, and Paystack's availability of split settlement for the VAYUMA merchant account must be confirmed with Paystack and in sandbox before activation.
@@ -99,6 +99,7 @@ Seller subaccount settlement, processing-fee allocation, reversal behavior, and 
 
 - `paystack_subscribe.php` accepts an authenticated, CSRF-protected POST and a receipt email. It creates a pending `subscription_payments` record from the server's plan amount/interval and starts a one-time hosted transaction.
 - `paystack_subscription_return.php` verifies the transaction with Paystack before calling `paystack_apply_verified_subscription_payment()`.
+- `subscription.php` surfaces an existing pending checkout and `paystack_subscription_resume.php` re-verifies the same reference before redirecting back to its hosted URL; it never initializes a replacement transaction.
 - `lib/paystack_subscription_payments.php` checks the stored amount and currency, applies provider separation, records a safe subset of transaction details, extends the term, and sets `auto_renew=0`.
 - `subscription.php` presents Paystack as unavailable while the payment gate is closed and exposes its checkout form only when runtime readiness checks pass.
 - Recurring invoice and provider-subscription webhook events are ignored. The manual-renewal migration sets `auto_renew=0`; before production, separately confirm in the Paystack dashboard that no previously created remote recurring subscriptions remain active, since a database change cannot cancel provider-side billing.
@@ -107,13 +108,13 @@ Seller subaccount settlement, processing-fee allocation, reversal behavior, and 
 ### Marketplace split checkout
 
 - `cart.php` exposes the Paystack checkout UI only when the global payment gate is open; when closed, checkout is unavailable and no alternative cash flow is offered.
-- `api/market/checkout.php` accepts Paystack checkout with mandatory mobile money and optional configured merchant-enabled methods, validates seller readiness, and creates cart orders already tagged `paystack` so sellers cannot accept them as cash during initialization.
-- `api/market/order_create.php` also routes the product-page Request-to-Buy flow through Paystack checkout with the same mandatory mobile-money channel; there is no separate cash checkout path for new marketplace orders.
+- `api/market/checkout.php` accepts Paystack checkout using only the merchant-enabled channels explicitly configured in server settings, validates seller readiness, and creates cart orders tagged `paystack` so sellers cannot accept them as cash during initialization.
+- `api/market/order_create.php` also routes the product-page Request-to-Buy flow through the same server-configured hosted checkout; there is no separate cash checkout path for new marketplace orders.
 - The old `place_order.php` cash-style POST is retired and non-mutating; legacy forms link back to the gated Paystack product flow instead of creating unpaid orders.
-- `api/market/paystack_start.php` creates a separate hosted transaction per cart order, associates the seller subaccount, sets a 2% platform transaction charge, and stores a random reference before redirecting.
+- `api/market/paystack_start.php` stores a durable pending payment/reference and atomically reserves listing quantity before calling Paystack; it associates the manually verified seller subaccount and sends the existing 2% transaction-charge setting. Commercial approval and fee payer remain external prerequisites.
 - `assets/js/store-cart.js` starts seller transactions sequentially. Callback return uses `api/market/paystack_continue.php` to advance through the same session's checkout batch.
 - `api/market/paystack_return.php` verifies with Paystack; a browser redirect alone never settles an order.
-- `paystack_webhook.php` verifies the signature, deduplicates marketplace events, verifies successful transactions with Paystack, and reconciles refund events.
+- `paystack_webhook.php` verifies the signature, deduplicates marketplace events, verifies successful transactions with Paystack, releases reservations only after provider-confirmed terminal failure, and reconciles refund events. `cron/paystack_marketplace_reconcile.php` rechecks pending attempts older than 45 minutes; pending/unknown/provider-timeout results retain stock for safety.
 - `lib/market_orders.php` blocks seller acceptance until Paystack payment is confirmed. Declines/cancellations after payment enter refund processing.
 
 ## Required test and review before activation

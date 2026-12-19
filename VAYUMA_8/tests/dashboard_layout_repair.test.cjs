@@ -192,7 +192,7 @@ test('cache-busting versions bump only what changed', () => {
   // redesign v10→v11 (overflow-wrap:anywhere root-cause fix + stream full-span).
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=7'));
   assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=11'));
-  assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));
+  assert.ok(php.includes('assets/js/farmer-focus.js?v=5'));
   assert.ok(php.includes('assets/css/daily-plan.css?v=4'));
   assert.ok(php.includes('assets/js/daily-plan.js?v=2'));
   assert.doesNotMatch(php, /assets\/css\/today-hub\.css|assets\/js\/(today-hub|farm-intelligence)\.js/);

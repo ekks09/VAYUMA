@@ -821,6 +821,25 @@ async function renderFeed(append = false) {
   if (!append && state.rendered.size === 0 && !mount.querySelector('.cm-card')) mount.textContent = '';
   if (!j.ok) {
     if (j.error && j.error.code === 'aborted') { finish(); return; }
+    // Keep the page's server-rendered DB snapshot visible as a visual-only
+    // stale cache if the live request fails. Do not adopt its cursor or advance
+    // polling state: only a successful feed response owns pagination metadata.
+    if (!append && state.rendered.size === 0 && state.tab === 'foryou' && state.sort === 'new'
+      && !state.circle && !state.filterType && !state.query
+      && boot.feed && Array.isArray(boot.feed.posts)) {
+      const cached = document.createDocumentFragment();
+      for (const post of boot.feed.posts) {
+        if (!post || (post.id == null && post.post_key == null)) continue;
+        const key = String(post.id == null ? post.post_key : post.id);
+        if (state.rendered.has(key)) continue;
+        const node = safeCard(post);
+        if (!node) continue;
+        state.rendered.add(key);
+        cached.appendChild(node);
+        observeCard(key, node);
+      }
+      if (cached.childNodes.length) mount.appendChild(cached);
+    }
     const offline = j && j.error && j.error.code === 'offline';
     const migrate = j && j.error && j.error.code === 'migrate';
     if (migrate) {
@@ -868,7 +887,7 @@ async function renderFeed(append = false) {
     if (j.data.has_more !== undefined) state.ended = !j.data.has_more;
   }
     const posts = (j.data && Array.isArray(j.data.posts)) ? j.data.posts : [];
-  if (!posts.length && !append) {
+  if (!posts.length && !append && state.rendered.size === 0) {
     persistFeedCursor(j.data, false);
     const invite = el('div', 'cm-empty-invite');
     invite.appendChild(el('div', null, (state.filterType || state.query) ? t('empty_filter') : t('empty_feed')));
@@ -1165,6 +1184,8 @@ async function refreshFeedManually() {
   document.addEventListener('touchend', () => {
     const shouldRefresh = tracking && distance >= 72 && window.scrollY === 0;
     reset();
+    // Deliberate pull-to-refresh keeps the reader in place and checks for new
+    // posts; the explicit toolbar control uses the same feed-only behavior.
     if (shouldRefresh) refreshFeedManually();
   }, { passive: true });
   document.addEventListener('touchcancel', reset, { passive: true });

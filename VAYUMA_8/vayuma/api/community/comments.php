@@ -11,14 +11,18 @@
  */
 session_start();
 require_once __DIR__ . '/../../lib/community/core.php';
-require_once __DIR__ . '/../../config/db.php';
-
-$conn->set_charset('utf8mb4');
-
+vayuma_cm_request_id();
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+set_exception_handler(static function (Throwable $error) use (&$method): void {
+    vayuma_cm_log_failure('comments_' . strtolower($method), $error, 503, ['dependency' => 'community_database']);
+    vayuma_cm_fail('server', 'Comments are temporarily unavailable. Please try again.', 503);
+});
+require_once __DIR__ . '/../../config/db.php';
+$conn->set_charset('utf8mb4');
 
 // ----------------------------- GET: list comments --------------------------
 if ($method === 'GET') {
+    vayuma_cm_require_user();
     $postKey = (string)($_GET['post_key'] ?? '');
     $cursor = (string)($_GET['cursor'] ?? '');
     $limit = max(1, min(VAYUMA_CM_PAGE_MAX, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
@@ -60,7 +64,7 @@ if ($method === 'GET') {
     }
         $stmt->close();
     } catch (Throwable $e) {
-        error_log('VAYUMA community comments read failed: ' . get_class($e));
+        vayuma_cm_log_failure('comments_read', $e, 503, ['dependency' => 'community_post_comments']);
         vayuma_cm_fail('server', 'Comments are temporarily unavailable. Please try again.', 503);
     }
 
@@ -104,7 +108,7 @@ if ($method === 'GET') {
         $cnt->close();
         $total = (int)($crow['n'] ?? 0);
     } catch (Throwable $e) {
-        error_log('VAYUMA community comments count failed: ' . get_class($e));
+        vayuma_cm_log_failure('comments_count', $e, 503, ['dependency' => 'community_post_comments']);
         vayuma_cm_fail('server', 'Comments are temporarily unavailable. Please try again.', 503);
     }
 
@@ -113,6 +117,7 @@ if ($method === 'GET') {
 
 // ----------------------------- POST: create comment ------------------------
 vayuma_cm_method('POST');
+vayuma_cm_require_user();
 vayuma_cm_require_csrf();
 $profile = vayuma_cm_profile($conn, true);
 $profileId = (int)$profile['id'];
@@ -196,8 +201,12 @@ if ($parentId) {
     }
 }
 
-$conn->begin_transaction();
+$transactionStarted = false;
 try {
+    if (!$conn->begin_transaction()) {
+        throw new RuntimeException('comment transaction could not start');
+    }
+    $transactionStarted = true;
     $stmt = $conn->prepare(
         'INSERT INTO community_post_comments (post_key, parent_id, user_id, author_display, body, client_mutation_id, depth, status, created_at, updated_at)
          VALUES (?,?,?,?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP())');
@@ -215,8 +224,9 @@ try {
          VALUES (?, 0, 0, 0, 1, UTC_TIMESTAMP())
          ON DUPLICATE KEY UPDATE comment_count = comment_count + 1, updated_at = UTC_TIMESTAMP()'
     );
+    if (!$metricStmt) throw new RuntimeException('comment metric prepare failed');
     $metricStmt->bind_param('s', $postKey);
-    $metricStmt->execute();
+    if (!$metricStmt->execute()) { $metricStmt->close(); throw new RuntimeException('comment metric update failed'); }
     $metricStmt->close();
 
     // Replies notify the original comment author, not the replying account.
@@ -230,10 +240,12 @@ try {
         if (!$notice->execute()) { $notice->close(); throw new RuntimeException('reply notification insert failed'); }
         $notice->close();
     }
-    $conn->commit();
+    if (!$conn->commit()) throw new RuntimeException('comment transaction commit failed');
+    $transactionStarted = false;
 } catch (Throwable $e) {
-    $conn->rollback();
-    vayuma_cm_fail('server', "Couldn't save your comment.", 500);
+    if ($transactionStarted) $conn->rollback();
+    vayuma_cm_log_failure('comments_create', $e, 503, ['dependency' => 'community_post_comments']);
+    vayuma_cm_fail('server', 'Comment save is temporarily unavailable. Please try again.', 503);
 }
 
 vayuma_cm_json(true, [

@@ -60,7 +60,7 @@ test('artifact feed preserves HMAC jitter, session nonce, MMR spacing and explor
   // the client ships the boot-screen nonce fix, cache bump to community-8.
   // Pin override 2026-12-15 user (T67 feed reality pass): the client ships the
   // image-proxy fallback + floating New posts control — cache bump community-9.
-  assert.ok(read('community.php').includes('community.js?v=community-16'), 'cache-busted client');
+  assert.ok(read('community.php').includes('community.js?v=community-18'), 'cache-busted client');
 });
 
 // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the gz payload + CLI loader are retired;

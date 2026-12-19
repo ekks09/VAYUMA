@@ -38,8 +38,10 @@ require_once __DIR__ . '/includes/language.php';require_once __DIR__.'/includes/
 </style></head><body>
 <?php vayuma_language_selector(); ?><header class="top"><div class="va-profile-brand">VAYUMA TRIX<small>AGRITECH INNOVATIONS KENYA</small></div><a class="va-profile-back" href="farmer_dashboard.php"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Dashboard</a></header><main class="container"><?php require __DIR__ . '/includes/workspace_back.php'; ?><div class="eyebrow">FARM BUSINESS</div><h1 class="title"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> Produce Requests</h1><p class="muted">Requests from buyers and other farmers interested in your produce.</p><?php if($sellerOrderNotice!==''):?><p class="<?= $sellerOrderNoticeType==='success'?'va-profile-welcome':'va-profile-error' ?>" role="<?= $sellerOrderNoticeType==='success'?'status':'alert' ?>"><?=htmlspecialchars($sellerOrderNotice,ENT_QUOTES,'UTF-8')?></p><?php endif;?><?php
 $mpOrders = [];
-$mpSt = $conn->prepare("SELECT o.*, pl.produce_name, pl.location, u.full_name AS buyer_name, u.phone AS buyer_phone
+$mpSt = $conn->prepare("SELECT o.*, pl.produce_name, pl.location, u.full_name AS buyer_name, u.phone AS buyer_phone,
+        pp.status AS paystack_attempt_status, pp.seller_amount AS paystack_seller_amount
     FROM mp_orders o LEFT JOIN produce_listings pl ON pl.id = o.listing_id LEFT JOIN users u ON u.id = o.buyer_id
+    LEFT JOIN mp_paystack_payments pp ON pp.id=(SELECT MAX(p2.id) FROM mp_paystack_payments p2 WHERE p2.order_id=o.id)
     WHERE o.seller_id = ? ORDER BY o.created_at DESC LIMIT 40");
 if ($mpSt) {
     $mpSt->bind_param('i', $userId);
@@ -51,7 +53,7 @@ if ($mpSt) {
 ?>
 <?php echo vayuma_mo_notifications_html($conn, $userId, false); ?><div class="va-profile-card" style="margin-bottom:var(--va-space-6);"><div class="va-profile-label">STORE ORDERS</div><h2>Request to Buy</h2><p class="muted">Orders from the Soko store. Accepting one decrements your stock automatically — no overselling.</p>
 <?php if (!$mpOrders): ?><div class="empty"><h3>No store orders yet</h3><p>When buyers tap Request to Buy on your produce, the orders appear here.</p></div>
-<?php else: ?><div class="table-wrap"><table class="orders"><thead><tr><th>Code</th><th>Produce</th><th>Buyer</th><th>Qty</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody>
+<?php else: ?><div class="table-wrap"><table class="orders"><thead><tr><th>Code</th><th>Produce</th><th>Buyer</th><th>Qty</th><th>Total</th><th>Status</th><th>Payment / split</th><th>Action</th></tr></thead><tbody>
 <?php foreach ($mpOrders as $o): ?><tr>
   <td><?= htmlspecialchars((string)$o['order_code'], ENT_QUOTES, 'UTF-8') ?></td>
   <td><strong><?= htmlspecialchars((string)($o['produce_name'] ?? 'Produce'), ENT_QUOTES, 'UTF-8') ?></strong><br><?= htmlspecialchars((string)($o['location'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
@@ -59,6 +61,14 @@ if ($mpSt) {
   <td><?= htmlspecialchars((string)$o['quantity'], ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars((string)($o['unit'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
   <td>KES <span class="tnum"><?= number_format((float)$o['total_amount'], 2) ?></span></td>
   <td><span class="badge"><?= htmlspecialchars(ucfirst((string)$o['status']), ENT_QUOTES, 'UTF-8') ?></span></td>
+  <td>
+    <?= htmlspecialchars(ucfirst(str_replace('_', ' ', (string)($o['payment_status'] ?? 'unpaid'))), ENT_QUOTES, 'UTF-8') ?>
+    <?php if (($o['payment_method'] ?? '') === 'paystack' && ($o['paystack_attempt_status'] ?? '') === 'paid'): ?>
+      <br><small>Split amount: KES <?= number_format((float)($o['paystack_seller_amount'] ?? 0), 2) ?>. Bank payout completion is not tracked in VAYUMA.</small>
+    <?php elseif (($o['payment_method'] ?? '') === 'paystack' && ($o['payment_status'] ?? '') === 'pending'): ?>
+      <br><small>Waiting for server-verified payment.</small>
+    <?php endif; ?>
+  </td>
   <td>
     <?php if ((string)$o['status'] === 'pending'): ?>
       <button class="btn" data-order-action="<?= (int)$o['id'] ?>" data-order-verb="accept" data-busy-label="Accepting…">Accept</button>

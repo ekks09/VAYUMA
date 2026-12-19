@@ -67,7 +67,17 @@ $processingEventName = $eventName === 'invoice.update'
 // Paystack payloads do not always include a top-level event ID. The raw-body
 // digest is stable across retries and avoids collapsing unrelated events.
 $eventId = hash('sha256', $raw);
-$payload = json_encode($event, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+// Retain only reconciliation fields. Paystack's original event may contain
+// customer and authorization details that are unnecessary for our audit trail.
+$payload = json_encode([
+    'event' => substr($eventName, 0, 80),
+    'reference' => substr($reference, 0, 100),
+    'transaction_id' => substr($transactionId, 0, 40),
+    'status' => substr($invoiceStatus, 0, 30),
+    'subscription_code' => substr($subscriptionCode, 0, 100),
+    'currency' => strtoupper(substr((string)($data['currency'] ?? ''), 0, 3)),
+    'amount' => is_numeric($data['amount'] ?? null) ? (int)$data['amount'] : null,
+], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 $stmt = $conn->prepare(
     'INSERT IGNORE INTO payment_events
      (event_id, event_type, reference, paystack_subscription_code, paystack_transaction_id, payload)

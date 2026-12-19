@@ -16,11 +16,19 @@ test('(a) farm list hydrates stored coordinates for load/reload/deploy', () => {
   assert.match(ws, /WHERE f\.user_id = \? AND f\.status = "active"/);
 });
 
-test('(a) dashboard resolves GET->session->first owned farm and re-saves session', () => {
+test('(a) dashboard resolves GET, session, persisted active/primary, then first owned farm', () => {
   const php = read('farmer_dashboard.php');
   assert.ok(php.includes("$farmId = (int)($_GET['farm_id'] ?? 0);"));
-  assert.ok(php.includes("if ($farmId < 1 || !in_array($farmId, $ownedIds, true)) $farmId = (int)($_SESSION['fw_farm_id'] ?? 0);"));
-  assert.ok(php.includes('if ($farmId > 0) $_SESSION[\'fw_farm_id\'] = $farmId;'));
+  assert.match(php, /\$_SESSION\['active_farm_id'\] \?\? \$_SESSION\['fw_farm_id'\]/,
+    'session selection is accepted only when still in the owned-farm list');
+  assert.match(php, /SELECT active_farm_id FROM farmer_onboarding_progress WHERE user_id=\?/,
+    'persisted onboarding selection is restored for the authenticated user');
+  assert.match(php, /SELECT primary_farm_id FROM farmer_intelligence_profiles WHERE user_id=\?/,
+    'persisted primary farm is the next authoritative fallback');
+  assert.match(php, /if \(\$farmId < 1 \|\| !in_array\(\$farmId, \$ownedIds, true\)\) \$farmId = \$ownedIds\[0\] \?\? 0;/,
+    'unowned or missing IDs fall back to an owned farm only');
+  assert.ok(php.includes("$_SESSION['active_farm_id'] = $farmId; $_SESSION['fw_farm_id'] = $farmId;"),
+    'the validated selection is synchronized back to the session');
 });
 
 test('(a) selected farm re-reads its saved location row for coords + names', () => {
@@ -191,7 +199,7 @@ test('(f) cache-busting versions bumped for every touched asset', () => {
   // 2026-12-12 T21 r2: four-zone v7 + redesign v11 (widget collapse root-cause fix).
   assert.ok(php.includes('assets/css/four-zone-overview.css?v=7'));
   assert.ok(php.includes('assets/css/farmer-dashboard-redesign.css?v=11'));
-  assert.ok(php.includes('assets/js/farmer-focus.js?v=4'));
+  assert.ok(php.includes('assets/js/farmer-focus.js?v=5'));
   assert.ok(php.includes('assets/css/daily-plan.css?v=4'));/* 2026-12-12 user-ordered checklist redo */
   assert.ok(php.includes('assets/js/daily-plan.js?v=2'));
   assert.doesNotMatch(php, /assets\/css\/today-hub\.css|assets\/js\/(today-hub|farm-intelligence)\.js/,

@@ -31,7 +31,8 @@ try {
         $_SESSION['market_payment_notice'] = 'reference_unmatched';
     } elseif ((string)$payment['status'] !== 'paid' && (string)$payment['status'] !== 'refunded') {
         $verified = paystack_client_verify($reference);
-        if (($verified['status'] ?? '') === 'success') {
+        $providerStatus = strtolower(trim((string)($verified['status'] ?? '')));
+        if ($providerStatus === 'success') {
             vayuma_mp_paystack_settle($conn, $reference, $verified);
             $stateStmt = $conn->prepare('SELECT status FROM mp_paystack_payments WHERE reference=? AND buyer_id=? LIMIT 1');
             $stateStmt->bind_param('si', $reference, $userId);
@@ -42,7 +43,12 @@ try {
             $_SESSION['market_payment_notice'] = $paymentConfirmed
                 ? 'payment_confirmed'
                 : 'refund_pending';
+        } elseif (in_array($providerStatus, ['failed', 'abandoned', 'cancelled'], true)) {
+            vayuma_mp_paystack_fail($conn, $reference, 'Provider verified payment was not completed');
+            $_SESSION['market_payment_notice'] = 'payment_failed';
         } else {
+            // Keep the checkout and stock reservation pending. A browser return
+            // is not enough to classify an unknown or delayed provider state.
             $_SESSION['market_payment_notice'] = 'payment_not_verified';
         }
     } else {

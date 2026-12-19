@@ -51,7 +51,8 @@ test('summary SQL has required WHERE whitespace and reports failures instead of 
   assert.match(lib, /\$out\['available'\] = false/);
   assert.match(lib, /ledger_summary_unavailable/);
   const api = read('api/ledger/summary.php');
-  assert.match(api, /WHERE id=\? AND user_id=\? AND status="active"/);
+  assert.match(api, /WHERE id=\? AND user_id=\? AND status='active'/,
+    'active status uses a single-quoted string literal for MySQL/TiDB compatibility');
   assert.match(api, /farm_access_denied/);
   assert.match(api, /temporarily unavailable/);
   const apiHt = read('api/.htaccess');
