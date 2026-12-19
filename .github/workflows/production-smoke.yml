@@ -7,6 +7,10 @@ name: Production Paystack smoke
 # Response bodies are scanned and never printed if they look like they contain
 # a secret key.
 #
+# Results are published as check annotations and a PR comment so they are
+# readable through the GitHub API (Actions log downloads are not reachable
+# from every environment).
+#
 # Triggers:
 #  - workflow_dispatch (after this file lands on the default branch)
 #  - pull_request labeled 'production-smoke' (runs from the PR head branch)
@@ -19,6 +23,10 @@ on:
         default: 'https://vayuma-app.onrender.com'
   pull_request:
     types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   smoke:
@@ -37,14 +45,29 @@ jobs:
           esac
           FAIL=0
           CODE=""
-          report() { printf '%-52s %s\n' "$1" "$2"; }
+          TABLE=""
+          emit() {
+            # $1 = label, $2 = result, $3 = level (notice|warning|error)
+            printf '%-52s %s\n' "$1" "$2" | tee -a /tmp/table
+            TABLE="${TABLE}
+| \`$1\` | $2 |"
+            if [ "$3" = "error" ]; then
+              echo "::error title=$1::$2"
+            elif [ "$3" = "warning" ]; then
+              echo "::warning title=$1::$2"
+            else
+              echo "::notice title=$1::$2"
+            fi
+          }
+          ok()   { emit "$1" "$2" "notice"; }
+          bad()  { emit "$1" "$2" "error"; FAIL=1; }
           scan_body() {
             if grep -qE 'sk_(live|test)_[A-Za-z0-9]+' /tmp/probe_body 2>/dev/null; then
-              echo "::error::$1 response contains a secret-key pattern; body suppressed"
-              FAIL=1
+              bad "$1" "response contains a secret-key pattern; body suppressed"
             fi
           }
 
+          : > /tmp/table
           # Warm-up: Render free services cold-start; retry until first byte.
           curl -sS -m 60 --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null "$BASE/health.php" || true
 
@@ -55,22 +78,22 @@ jobs:
           }
 
           probe_get 'root' '/'
-          if [ "$CODE" = "200" ]; then report "GET /" "200 app is serving"; else report "GET /" "$CODE FAIL"; FAIL=1; fi
+          if [ "$CODE" = "200" ]; then ok "GET /" "200 app is serving"; else bad "GET /" "$CODE FAIL"; fi
 
           probe_get 'health' '/health.php'
-          if [ "$CODE" = "200" ]; then report "GET /health.php" "200 healthy"; else report "GET /health.php" "$CODE FAIL"; FAIL=1; fi
+          if [ "$CODE" = "200" ]; then ok "GET /health.php" "200 healthy"; else bad "GET /health.php" "$CODE FAIL"; fi
 
           probe_get 'health-db' '/health.php?check=db'
-          if [ "$CODE" = "200" ]; then report "GET /health.php?check=db" "200 database reachable"; else report "GET /health.php?check=db" "$CODE FAIL (database unreachable)"; FAIL=1; fi
+          if [ "$CODE" = "200" ]; then ok "GET /health.php?check=db" "200 database reachable"; else bad "GET /health.php?check=db" "$CODE FAIL (database unreachable)"; fi
 
           # Webhook route: 405 (method not allowed) means the payment
           # configuration gate PASSED (live key + mode + flags + URLs ready).
           # 503 means configuration is incomplete.
           probe_get 'webhook-get' '/paystack_webhook.php'
           case "$CODE" in
-            405) report "GET /paystack_webhook.php" "405 payment config READY (signature gate armed)" ;;
-            503) report "GET /paystack_webhook.php" "503 payment config NOT ready"; FAIL=1 ;;
-            *)   report "GET /paystack_webhook.php" "$CODE FAIL"; FAIL=1 ;;
+            405) ok "GET /paystack_webhook.php" "405 payment config READY (signature gate armed)" ;;
+            503) bad "GET /paystack_webhook.php" "503 payment config NOT ready" ;;
+            *)   bad "GET /paystack_webhook.php" "$CODE FAIL" ;;
           esac
 
           # Unsigned POST: signature validation must reject with 401.
@@ -79,34 +102,64 @@ jobs:
             "$BASE/paystack_webhook.php" || echo 000)
           scan_body 'webhook-post'
           case "$CODE" in
-            401) report "POST /paystack_webhook.php (no signature)" "401 signature validation ACTIVE" ;;
-            503) report "POST /paystack_webhook.php (no signature)" "503 payment config NOT ready"; FAIL=1 ;;
-            *)   report "POST /paystack_webhook.php (no signature)" "$CODE FAIL"; FAIL=1 ;;
+            401) ok "POST /paystack_webhook.php (no signature)" "401 signature validation ACTIVE" ;;
+            503) bad "POST /paystack_webhook.php (no signature)" "503 payment config NOT ready" ;;
+            *)   bad "POST /paystack_webhook.php (no signature)" "$CODE FAIL" ;;
           esac
 
           # New-checkout gate: 503 = new checkout intentionally paused;
           # 405 = processing gate OPEN (live initialization enabled).
           probe_get 'marketplace-start' '/api/market/paystack_start.php'
           case "$CODE" in
-            405) report "GET /api/market/paystack_start.php" "405 processing gate OPEN (live checkout enabled)" ;;
-            503) report "GET /api/market/paystack_start.php" "503 new checkout PAUSED (PAYMENTS_ENABLED/config)" ;;
-            *)   report "GET /api/market/paystack_start.php" "$CODE FAIL"; FAIL=1 ;;
+            405) ok "GET /api/market/paystack_start.php" "405 processing gate OPEN (live checkout enabled)" ;;
+            503) bad "GET /api/market/paystack_start.php" "503 new checkout PAUSED (PAYMENTS_ENABLED/config)" ;;
+            *)   bad "GET /api/market/paystack_start.php" "$CODE FAIL" ;;
           esac
 
           probe_get 'subscription-return' '/paystack_subscription_return.php'
           case "$CODE" in
-            200|302) report "GET /paystack_subscription_return.php" "$CODE route live" ;;
-            *) report "GET /paystack_subscription_return.php" "$CODE FAIL"; FAIL=1 ;;
+            200|302) ok "GET /paystack_subscription_return.php" "$CODE route live" ;;
+            *) bad "GET /paystack_subscription_return.php" "$CODE FAIL" ;;
           esac
 
           probe_get 'cart' '/cart.php'
           case "$CODE" in
-            200|302) report "GET /cart.php" "$CODE route live" ;;
-            *) report "GET /cart.php" "$CODE FAIL"; FAIL=1 ;;
+            200|302) ok "GET /cart.php" "$CODE route live" ;;
+            *) bad "GET /cart.php" "$CODE FAIL" ;;
           esac
 
           if [ "$FAIL" -ne 0 ]; then
             echo "::error::production smoke found failures (see table above)"
-            exit 1
+          else
+            echo "Production smoke: all probes passed."
           fi
-          echo "Production smoke: all probes passed."
+          echo "TABLE_DATA<<EOF" >> "$GITHUB_ENV"
+          cat /tmp/table >> "$GITHUB_ENV"
+          echo "EOF" >> "$GITHUB_ENV"
+          echo "SMOKE_FAIL=$FAIL" >> "$GITHUB_ENV"
+
+      - name: Publish results to the pull request
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_URL: ${{ github.event.inputs.base_url || 'https://vayuma-app.onrender.com' }}
+        run: |
+          set -u
+          STATUS="${SMOKE_FAIL:-1}"
+          if [ "$STATUS" = "0" ]; then STATE="✅ all probes passed"; else STATE="❌ failures detected"; fi
+          {
+            echo "### Production Paystack smoke — $STATE"
+            echo ""
+            echo "Probed \`$BASE_URL\` at $(date -u +%Y-%m-%dT%H:%M:%SZ) from run ${GITHUB_RUN_ID} (read-only; no checkout, charge, refund or transfer)."
+            echo ""
+            echo "| Probe | Result |"
+            echo "|---|---|"
+            echo "${TABLE_DATA:-| (no results captured) | |}"
+            echo ""
+            echo "Interpretation: \`405\` on the webhook = payment configuration gate PASSED (live key + mode + flags + HTTPS URLs). \`503\` = configuration incomplete. \`401\` on the unsigned POST = signature validation active. \`405\` on \`paystack_start\` = new-checkout gate OPEN; \`503\` = paused."
+          } > /tmp/comment.md
+          jq -n --rawfile body /tmp/comment.md '{body:$body}' > /tmp/comment.json
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --input /tmp/comment.json > /dev/null
+          echo "Posted results to PR #$PR_NUMBER"
+          if [ "$STATUS" != "0" ]; then exit 1; fi
