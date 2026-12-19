@@ -263,6 +263,30 @@ $icons = [
           <div class="ac-panel-stats"><div><strong><?= $stats['community'] === null ? '—' : number_format($stats['community']) ?></strong><small>published posts</small></div><div><strong><?= $stats['communityPending'] === null ? '—' : number_format($stats['communityPending']) ?></strong><small>pending review</small></div></div>
           <div class="ac-panel-actions"><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_probe"><button class="ac-button ac-button--soft" type="submit">Run feed health check</button></form><form method="post" onsubmit="return confirm('Seed community starter material? This is safe to repeat.');"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_seed"><button class="ac-button ac-button--soft" type="submit">Seed starter content</button></form><a class="ac-button ac-button--soft" href="community_inbox.php">Open community inbox</a></div>
           <?php if ($probe): ?><div class="ac-health" role="status"><strong>Feed check · <?= (int)($probe['rows'] ?? 0) ?> posts returned</strong><p><?= $h($probe['error'] ?? 'Feed returned posts successfully.') ?></p><?php if (!empty($probe['facts'])): ?><small><?php foreach (array_slice($probe['facts'], 0, 4, true) as $fact => $value): ?><?= $h($fact) ?>: <?= (int)$value ?> · <?php endforeach; ?></small><?php endif; ?></div><?php endif; ?>
+          <?php $srcDiag = vayuma_admin_source_diagnostics(); ?>
+          <div class="ac-health" role="status">
+            <strong>External source ingestion · <?= $h(strtoupper($srcDiag['overall'])) ?><?= $srcDiag['artifact_posts'] > 0 ? ' · ' . (int)$srcDiag['artifact_posts'] . ' external updates cached' : ' · no cached external updates' ?></strong>
+            <p><?= $srcDiag['artifact_generated_at'] !== null
+                ? 'Cache written ' . (int)($srcDiag['artifact_age_minutes'] ?? 0) . ' min ago (original publisher dates preserved; stale items are labelled in the feed).'
+                : 'No runtime feed cache yet — the first scheduled ingestion run publishes it; farmer posts stay visible meanwhile.' ?>
+               Scheduled trigger secret: <?= $srcDiag['trigger_configured'] ? 'configured' : 'not configured on this host' ?>.</p>
+            <?php if (!$srcDiag['available']): ?>
+              <small>Source manifest unavailable to this host — configuration cannot be read.</small>
+            <?php else: ?>
+              <small>
+              <?php foreach ($srcDiag['sources'] as $src): ?>
+                <div><?= $h($src['name']) ?> — <strong><?= $h($src['state']) ?></strong>
+                  <?= $src['enabled'] ? '· HTTP ' . ($src['last_http_status'] !== null ? (int)$src['last_http_status'] : '—') : '' ?>
+                  · received <?= (int)$src['records_received'] ?> · dup <?= (int)$src['duplicates_rejected'] ?>
+                  · last success <?= $src['last_successful_fetch'] !== null ? $h(substr($src['last_successful_fetch'], 0, 16)) : 'never' ?>
+                  <?= $src['next_retry_at'] !== null ? '· retry ' . $h(substr($src['next_retry_at'], 11, 5) . 'Z') : '' ?>
+                  <?= $src['failure'] !== null ? '· ' . $h($src['failure']) : '' ?>
+                  <?= !$src['enabled'] && $src['disabled_reason'] !== null ? '· ' . $h($src['disabled_reason']) : '' ?></div>
+              <?php endforeach; ?>
+              </small>
+              <small><?= $h($srcDiag['note']) ?></small>
+            <?php endif; ?>
+          </div>
           <div class="ac-list"><h3>Pending posts</h3><?php if (!$pendingPosts): ?><p class="ac-empty">No posts awaiting moderation.</p><?php endif; ?><?php foreach ($pendingPosts as $post): ?><div class="ac-list-row"><span class="ac-list-avatar ac-list-avatar--blue">C</span><span class="ac-list-copy"><strong><?= $h($post['title'] ?? 'Community post') ?></strong><small><?= $h($post['circle_slug'] ?? 'Community') ?> · <?= $h($post['post_type'] ?? '') ?></small></span><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><input type="hidden" name="mod_action" value="publish"><button class="ac-mini-action" type="submit">Publish</button></form><form method="post" onsubmit="return confirm('Reject this community post?');"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><input type="hidden" name="mod_action" value="reject"><button class="ac-mini-action ac-mini-action--danger" type="submit">Reject</button></form></div><?php endforeach; ?></div>
           <a class="ac-panel-link" href="community.php">Open Community <span>→</span></a>
         </article>

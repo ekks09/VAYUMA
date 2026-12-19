@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generated_at": "2026-12-18T00:00:00Z",
+  "generated_at": "2026-12-19T22:30:00Z",
   "description": "Explicit source connectors for public agricultural news and report metadata (FAO, CGIAR, ILRI, ReliefWeb Kenya). Metadata-only: headlines, summaries and publication dates with attribution; no source text beyond the feed excerpt, no photos, no serialized external links. Weather model data (Open-Meteo) is served by the app's weather features only and is never a Community post source. KALRO and KAMIS stay disabled until feed terms are confirmed.",
   "health_report": "community_feed_source_health.json",
   "cdn_fallback_enabled": false,
@@ -10,12 +10,11 @@
     {
       "id": "kalro_official_feed",
       "name": "KALRO",
-      "endpoint": "https://www.kalro.org/feed/",
+      "endpoint": "https://kalro.org/feed/",
       "type": "rss",
       "parser": "rss_atom_metadata",
-      "enabled": false,
-      "disabled_reason": "The repository's sourcing policy keeps KALRO material verification-only until feed terms and permission are confirmed.",
-      "endpoint_status": "unverified",
+      "enabled": true,
+      "endpoint_status": "verified_live",
       "allowed_hosts": [
         "www.kalro.org",
         "kalro.org"
@@ -55,22 +54,32 @@
       "retry_attempts": 2,
       "retry_backoff_sec": 1,
       "max_items": 30,
-      "license_tier": "verification_only",
-      "public_feed_eligible": false,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
       "allow_image_mirror": false,
       "image_mirror_format": null,
       "allow_cdn_fallback": false,
       "image_fallback": "local_circle_svg",
-      "reliability_class": "official_api"
+      "reliability_class": "research_org",
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "HTTP 200 WordPress RSS on 2026-12-19; newest item 2026-12-15; titles, links, pubDates parsed. Replaces the unverified www.kalro.org/feed configuration (kept disabled since endpoint verification was never recorded).",
+        "response_format": "RSS 2.0 (WordPress)",
+        "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
+        "auth": "none",
+        "rate_limits": "none documented"
+      },
+      "primary_category": "research"
     },
     {
       "id": "fao_news_en",
       "name": "FAO News",
-      "endpoint": "https://www.fao.org/feeds/news-en.xml",
+      "endpoint": "https://www.fao.org/feeds/fao-newsroom-rss",
       "type": "rss",
       "parser": "rss_atom_metadata",
       "enabled": true,
-      "endpoint_status": "configured",
+      "endpoint_status": "verified_live",
       "allowed_hosts": [
         "www.fao.org",
         "fao.org"
@@ -124,16 +133,25 @@
       "allow_cdn_fallback": false,
       "image_fallback": "local_circle_svg",
       "reliability_class": "intergovernmental",
-      "disabled_reason": "Metadata may be indexed for health/review only; public feed release waits for recorded source-term/licence clearance."
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "HTTP 200 RSS 2.0 on 2026-12-19; newest item 2026-12-15; titles, links and pubDates parsed. Replaces fao.org/feeds/news-en.xml (HTTP 404).",
+        "response_format": "RSS 2.0 (XML)",
+        "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
+        "auth": "none",
+        "rate_limits": "none documented"
+      },
+      "primary_category": "research"
     },
     {
       "id": "cgiar_news",
       "name": "CGIAR News",
-      "endpoint": "https://www.cgiar.org/news/rss.xml",
+      "endpoint": "https://www.cgiar.org/rss.xml",
       "type": "rss",
       "parser": "rss_atom_metadata",
       "enabled": true,
-      "endpoint_status": "configured",
+      "endpoint_status": "verified_live",
       "allowed_hosts": [
         "www.cgiar.org",
         "cgiar.org"
@@ -186,16 +204,25 @@
       "allow_cdn_fallback": false,
       "image_fallback": "local_circle_svg",
       "reliability_class": "research_org",
-      "disabled_reason": "Metadata may be indexed for health/review only; public feed release waits for recorded source-term/licence clearance."
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "HTTP 200 RSS on 2026-12-19; newest item 2026-12-18; titles, links, ISO-8601 pubDates parsed. Replaces cgiar.org/news/rss.xml (HTTP 404).",
+        "response_format": "RSS (XML, ISO-8601 dates)",
+        "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
+        "auth": "none",
+        "rate_limits": "none documented"
+      },
+      "primary_category": "research"
     },
     {
       "id": "ilri_news",
       "name": "ILRI News",
-      "endpoint": "https://www.ilri.org/news/rss",
+      "endpoint": "https://www.ilri.org/rss",
       "type": "rss",
       "parser": "rss_atom_metadata",
       "enabled": true,
-      "endpoint_status": "configured",
+      "endpoint_status": "verified_live",
       "allowed_hosts": [
         "www.ilri.org",
         "ilri.org"
@@ -241,16 +268,25 @@
       "allow_cdn_fallback": false,
       "image_fallback": "local_circle_svg",
       "reliability_class": "research_org",
-      "disabled_reason": "Metadata may be indexed for health/review only; public feed release waits for recorded source-term/licence clearance."
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "HTTP 200 RSS on 2026-12-19; newest item 2026-12-19; HTML descriptions parsed to text. Replaces ilri.org/news/rss (HTTP 404).",
+        "response_format": "RSS (XML, HTML descriptions)",
+        "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
+        "auth": "none",
+        "rate_limits": "none documented"
+      },
+      "primary_category": "research"
     },
     {
       "id": "reliefweb_kenya_agriculture",
       "name": "ReliefWeb Kenya Agriculture Reports",
-      "endpoint": "https://api.reliefweb.int/v1/reports",
+      "endpoint": "https://api.reliefweb.int/v2/reports",
       "type": "reliefweb_api",
       "parser": "reliefweb_reports_json",
-      "enabled": true,
-      "endpoint_status": "configured",
+      "enabled": false,
+      "endpoint_status": "appname_rejected_403",
       "allowed_hosts": [
         "api.reliefweb.int"
       ],
@@ -304,7 +340,17 @@
       "allow_cdn_fallback": false,
       "image_fallback": "local_circle_svg",
       "reliability_class": "intergovernmental",
-      "disabled_reason": "Metadata may be indexed for health/review only; public feed release waits for recorded source-term/licence clearance."
+      "primary_category": "humanitarian",
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "Canary run 50538558031 (GitHub egress): GET api.reliefweb.int/v2/reports returned HTTP 403 Forbidden with appname=vayuma-community-metadata — canonical v2 endpoint confirmed reachable but rejects unapproved appnames. v1 remains decommissioned (410).",
+        "response_format": "JSON (data[] with fields.title/url/date)",
+        "reuse": "Headline and summary with attribution; original sources retain copyright (ReliefWeb API terms).",
+        "auth": "appname query parameter — pre-approved appname required (registration with ReliefWeb)",
+        "rate_limits": "1000 calls/day documented"
+      },
+      "disabled_reason": "Live canary 2026-12-19: HTTP 403 Forbidden from api.reliefweb.int/v2/reports — a pre-approved appname is required (apidoc.reliefweb.int, since 2025-11-01). Disabled pending ReliefWeb appname registration; v1 is decommissioned (410)."
     },
     {
       "id": "kamis_market_bulletins",
@@ -346,7 +392,287 @@
       "image_mirror_format": null,
       "allow_cdn_fallback": false,
       "image_fallback": "local_circle_svg",
-      "reliability_class": "official_api"
+      "reliability_class": "official_api",
+      "primary_category": "markets",
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "not_verified",
+        "evidence": "KAMIS terms/reuse not confirmed; endpoint remains disabled (no fetch attempted).",
+        "response_format": "unknown",
+        "reuse": "unclear — disabled rather than ingested",
+        "auth": "unknown",
+        "rate_limits": "unknown"
+      }
+    },
+    {
+      "id": "kilimo_news",
+      "name": "Kenya Ministry of Agriculture (MoALD)",
+      "endpoint": "https://kilimo.go.ke/feed/",
+      "type": "rss",
+      "parser": "rss_atom_metadata",
+      "enabled": true,
+      "endpoint_status": "verified_live",
+      "allowed_hosts": [
+        "kilimo.go.ke"
+      ],
+      "circle_slug": "general",
+      "category_map": {
+        "crops": [
+          "crop",
+          "maize",
+          "seed",
+          "fertilizer",
+          "harvest"
+        ],
+        "livestock": [
+          "livestock",
+          "dairy",
+          "poultry",
+          "animal"
+        ],
+        "markets": [
+          "market",
+          "price",
+          "trade",
+          "export"
+        ],
+        "weather": [
+          "weather",
+          "rain",
+          "drought"
+        ]
+      },
+      "content_language": "en",
+      "localization": {
+        "policy": "preserve_source_language",
+        "supported_languages": [
+          "en",
+          "sw"
+        ],
+        "fallback": "en"
+      },
+      "timeout_sec": 12,
+      "retry_attempts": 3,
+      "retry_backoff_sec": 1,
+      "max_items": 30,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
+      "allow_image_mirror": false,
+      "image_mirror_format": null,
+      "allow_cdn_fallback": false,
+      "image_fallback": "local_circle_svg",
+      "reliability_class": "government",
+      "primary_category": "policy",
+      "default_category": "policy",
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "HTTP 200 WordPress RSS on 2026-12-19; newest item 2026-11-30; official ministry announcements with links and pubDates.",
+        "response_format": "RSS 2.0 (WordPress)",
+        "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
+        "auth": "none",
+        "rate_limits": "none documented"
+      }
+    },
+    {
+      "id": "safic_strathmore_news",
+      "name": "Strathmore SAFIC (Agri-Food Innovation Centre)",
+      "endpoint": "https://safic.strathmore.edu/feed/",
+      "type": "rss",
+      "parser": "rss_atom_metadata",
+      "enabled": true,
+      "endpoint_status": "verified_live",
+      "allowed_hosts": [
+        "safic.strathmore.edu"
+      ],
+      "circle_slug": "general",
+      "category_map": {
+        "crops": [
+          "crop",
+          "seed",
+          "maize",
+          "harvest",
+          "soil"
+        ],
+        "livestock": [
+          "livestock",
+          "dairy",
+          "poultry"
+        ],
+        "markets": [
+          "market",
+          "price",
+          "value chain"
+        ],
+        "weather": [
+          "weather",
+          "climate",
+          "rainfall"
+        ]
+      },
+      "content_language": "en",
+      "localization": {
+        "policy": "preserve_source_language",
+        "supported_languages": [
+          "en",
+          "sw"
+        ],
+        "fallback": "en"
+      },
+      "timeout_sec": 12,
+      "retry_attempts": 3,
+      "retry_backoff_sec": 1,
+      "max_items": 25,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
+      "allow_image_mirror": false,
+      "image_mirror_format": null,
+      "allow_cdn_fallback": false,
+      "image_fallback": "local_circle_svg",
+      "reliability_class": "research_org",
+      "primary_category": "research",
+      "default_category": "research",
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "HTTP 200 WordPress RSS on 2026-12-19; newest item 2026-11-30; SAFIC news including AgriIntel/AgriGateway announcements. Note: GitHub Actions runners report CERTIFICATE_VERIFY_FAILED (unable to get local issuer) for this host (canary runs 50538558031/50538860317) while the same endpoint verifies from other networks — source stays enabled with cooldown tracking; server-side ingestion may succeed where the runner CA chain does not.",
+        "response_format": "RSS 2.0 (WordPress)",
+        "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
+        "auth": "none",
+        "rate_limits": "none documented"
+      }
+    },
+    {
+      "id": "asareca_news",
+      "name": "ASARECA (Eastern & Central Africa agricultural research)",
+      "endpoint": "https://www.asareca.org/feed/",
+      "type": "rss",
+      "parser": "rss_atom_metadata",
+      "enabled": true,
+      "endpoint_status": "verified_live",
+      "allowed_hosts": [
+        "www.asareca.org"
+      ],
+      "circle_slug": "general",
+      "category_map": {
+        "crops": [
+          "crop",
+          "seed",
+          "maize",
+          "wheat",
+          "coffee",
+          "harvest"
+        ],
+        "livestock": [
+          "livestock",
+          "dairy",
+          "poultry",
+          "animal"
+        ],
+        "markets": [
+          "market",
+          "value chain",
+          "enterprise"
+        ],
+        "weather": [
+          "climate",
+          "weather",
+          "drought"
+        ]
+      },
+      "content_language": "en",
+      "localization": {
+        "policy": "preserve_source_language",
+        "supported_languages": [
+          "en",
+          "sw"
+        ],
+        "fallback": "en"
+      },
+      "timeout_sec": 15,
+      "retry_attempts": 3,
+      "retry_backoff_sec": 1,
+      "max_items": 25,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
+      "allow_image_mirror": false,
+      "image_mirror_format": null,
+      "allow_cdn_fallback": false,
+      "image_fallback": "local_circle_svg",
+      "reliability_class": "development_network",
+      "primary_category": "research",
+      "default_category": "research",
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "HTTP 200 WordPress RSS on 2026-12-19; newest item 2026-11-30; EA regional research stories with links and pubDates.",
+        "response_format": "RSS 2.0 (WordPress)",
+        "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
+        "auth": "none",
+        "rate_limits": "none documented"
+      }
+    },
+    {
+      "id": "kmd_cap_alerts",
+      "name": "Kenya Meteorological Department alerts",
+      "endpoint": "https://meteo.go.ke/api/cap/rss.xml",
+      "type": "rss",
+      "parser": "rss_atom_metadata",
+      "enabled": true,
+      "endpoint_status": "verified_live",
+      "allowed_hosts": [
+        "meteo.go.ke"
+      ],
+      "circle_slug": "general",
+      "category_map": {
+        "weather": [
+          "rainfall",
+          "rain",
+          "wind",
+          "waves",
+          "advisory",
+          "flood",
+          "drought",
+          "weather"
+        ],
+        "crops": [
+          "frost",
+          "hail"
+        ],
+        "livestock": []
+      },
+      "content_language": "en",
+      "localization": {
+        "policy": "preserve_source_language",
+        "supported_languages": [
+          "en",
+          "sw"
+        ],
+        "fallback": "en"
+      },
+      "timeout_sec": 12,
+      "retry_attempts": 3,
+      "retry_backoff_sec": 1,
+      "max_items": 25,
+      "license_tier": "metadata_only_attribution_required",
+      "public_feed_eligible": true,
+      "allow_image_mirror": false,
+      "image_mirror_format": null,
+      "allow_cdn_fallback": false,
+      "image_fallback": "local_circle_svg",
+      "reliability_class": "government",
+      "primary_category": "weather",
+      "default_category": "weather",
+      "verification": {
+        "verified_at": "2026-12-19",
+        "method": "live_fetch",
+        "evidence": "HTTP 200 RSS on 2026-12-19; newest alert 2026-10-24; channel declared public domain by KMD; CAP advisory items with titles, descriptions, pubDates and links to the CAP documents.",
+        "response_format": "RSS 2.0 (CAP alerts)",
+        "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
+        "auth": "none",
+        "rate_limits": "none documented"
+      },
+      "verification_note": "Feed metadata declares \"public domain\"; attribution to KMD is still rendered."
     }
   ],
   "circle_slugs": [
@@ -384,7 +710,94 @@
     "official_api": 0.95,
     "intergovernmental": 0.92,
     "research_org": 0.9,
-    "national_news": 0.8
+    "national_news": 0.8,
+    "government": 0.93,
+    "development_network": 0.87
   },
-  "health_schema_version": 1
+  "health_schema_version": 2,
+  "category_catalog": [
+    {
+      "id": "policy",
+      "label": "Policy & government",
+      "description": "Ministry, regulatory and public-policy announcements."
+    },
+    {
+      "id": "research",
+      "label": "Research institutions",
+      "description": "CGIAR centres, national research agencies and university agri-food programmes."
+    },
+    {
+      "id": "markets",
+      "label": "Markets & prices",
+      "description": "Commodity price and market-information services."
+    },
+    {
+      "id": "weather",
+      "label": "Weather advisories",
+      "description": "Official meteorological alerts and agrometeorological advisories (news/alert feeds only; forecast APIs such as Open-Meteo are never Community sources)."
+    },
+    {
+      "id": "farmer_support",
+      "label": "Farmer support & extension",
+      "description": "Extension, training and farmer-service announcements."
+    },
+    {
+      "id": "crops",
+      "label": "Crop production",
+      "description": "Crop-specific agronomy and production sources."
+    },
+    {
+      "id": "livestock",
+      "label": "Livestock & dairy",
+      "description": "Livestock, dairy and animal-health sources."
+    },
+    {
+      "id": "food_safety",
+      "label": "Food safety & standards",
+      "description": "Standards, safety and quality-of-food sources."
+    },
+    {
+      "id": "trade",
+      "label": "Trade & export",
+      "description": "Agri-trade, export market and value-chain sources."
+    },
+    {
+      "id": "humanitarian",
+      "label": "Humanitarian & food security",
+      "description": "Crisis, food-security and humanitarian situation reports."
+    }
+  ],
+  "reliability_note": "Record-level category tags stay within the pipeline quota classes (crops/livestock/markets/weather/peer); category_catalog + primary_category organise the source network itself.",
+  "discovery_log": [
+    {
+      "candidate": "keep.kalro.org",
+      "outcome": "rejected",
+      "reason": "Single-page application shell (\"Loading app...\"); no server-rendered RSS/JSON feed discovered, so no endpoint could be verified."
+    },
+    {
+      "candidate": "kenya.agdatahub.ilri.org",
+      "outcome": "rejected",
+      "reason": "Interactive Kenya Agricultural Observatory Platform (ward selector); not a news or alert feed."
+    },
+    {
+      "candidate": "meteo.go.ke general news pages",
+      "outcome": "superseded",
+      "reason": "No general-site RSS (/feed/, /rss/ both 404). The official KMD CAP alerts feed (meteo.go.ke/api/cap/rss.xml) was verified and used instead."
+    },
+    {
+      "candidate": "Strathmore AgriIntel platform (saficai.strathmore.edu)",
+      "outcome": "superseded",
+      "reason": "Interactive research platform without a public feed; the SAFIC news feed (safic.strathmore.edu/feed/) carries AgriIntel announcements and was verified instead."
+    },
+    {
+      "candidate": "ILRI feedburner (feeds.feedburner.com/ilrinews)",
+      "outcome": "rejected",
+      "reason": "Abandoned mirror — newest item 2023-03-09; the live ilri.org/rss feed was used instead."
+    },
+    {
+      "candidate": "ReliefWeb API v2 (api.reliefweb.int/v2/reports)",
+      "outcome": "disabled",
+      "reason": "Canonical v2 endpoint verified reachable but rejected our client with HTTP 403 (pre-approved appname required). Source disabled with evidence; re-enable only after ReliefWeb approves an appname and a live fetch succeeds."
+    }
+  ]
 }

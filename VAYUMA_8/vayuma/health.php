@@ -171,6 +171,42 @@ if (!in_array($check, ['db', 'onboarding'], true)) {
             'schema_ready' => $schemaReady,
             'artifact_ready' => $artifactReady,
             'artifact_posts' => $artifactCount,
+            'artifact_origin' => is_array($decoded ?? null) ? (string)($decoded['pool_meta']['content_origin'] ?? '') : null,
+            'artifact_generated_at' => is_array($decoded ?? null) && isset($decoded['pool_meta']['generated_at'])
+                ? (string)$decoded['pool_meta']['generated_at'] : null,
+            'artifact_age_minutes' => (static function () use ($decoded): ?int {
+                $stamp = is_array($decoded ?? null) && isset($decoded['pool_meta']['generated_at'])
+                    ? strtotime((string)$decoded['pool_meta']['generated_at'] . ' UTC') : false;
+                return $stamp === false ? null : (int)floor((time() - $stamp) / 60);
+            })(),
+            'ingestion' => (static function (): array {
+                $redact = static fn(string $text): string => (string)preg_replace('~https?://[^\s"\'<>]+~i', '[redacted-url]', $text);
+                $report = ['overall' => 'never_run', 'generated_at' => null,
+                    'trigger_configured' => trim((string)(getenv('VAYUMA_COMMUNITY_INGEST_TOKEN') ?: '')) !== '',
+                    'sources' => []];
+                $healthFile = __DIR__ . '/assets/community-feed/community_feed_source_health.json';
+                if (is_file($healthFile)) {
+                    $decodedHealth = json_decode((string)file_get_contents($healthFile), true);
+                    if (is_array($decodedHealth)) {
+                        $report['overall'] = (string)($decodedHealth['overall'] ?? 'unknown');
+                        $report['generated_at'] = isset($decodedHealth['generated_at'])
+                            ? (string)$decodedHealth['generated_at'] : null;
+                        foreach ((array)($decodedHealth['sources'] ?? []) as $row) {
+                            if (!is_array($row)) {
+                                continue;
+                            }
+                            $report['sources'][] = [
+                                'id' => (string)($row['id'] ?? ''),
+                                'state' => (string)($row['status'] ?? 'unknown'),
+                                'last_success' => isset($row['last_successful_fetch']) ? (string)$row['last_successful_fetch'] : null,
+                                'records' => (int)($row['records_received'] ?? 0),
+                                'failure' => !empty($row['failure']) ? $redact((string)$row['failure']) : null,
+                            ];
+                        }
+                    }
+                }
+                return $report;
+            })(),
             'commit' => getenv('RENDER_GIT_COMMIT') ?: null,
         ]);
         exit;

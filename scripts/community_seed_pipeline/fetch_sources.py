@@ -46,6 +46,75 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# Permanently broken configuration: re-hitting these every run is pointless.
+PERMANENT_HTTP_STATUSES = {400, 401, 403, 404, 410, 451}
+
+
+def failure_cooldown_seconds(consecutive_failures: int, http_status: int | None) -> int:
+    """Circuit-breaker window after a failed attempt.
+
+    Permanent 4xx configuration errors cool down for 12 hours. Transient
+    failures retry on the next scheduled run for the first failure, then back
+    off (30m, 1h, 2h, 4h, capped at 6h) so a persistently failing provider
+    is never hammered while healthy providers keep running every cycle.
+    """
+    if http_status in PERMANENT_HTTP_STATUSES:
+        return 43200
+    if consecutive_failures <= 1:
+        return 0
+    return min(21600, 1800 * (2 ** (consecutive_failures - 2)))
+
+
+def cooldown_until(previous: dict[str, Any]) -> float | None:
+    """Epoch time until which a source must not be re-attempted, or None."""
+    if str(previous.get("status") or "") != "failed":
+        return None
+    try:
+        last_attempt = datetime.strptime(str(previous.get("last_attempt_at")),
+                                         "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    except (ValueError, TypeError):
+        return None
+    try:
+        consecutive = max(1, int(previous.get("consecutive_failures") or 1))
+    except (TypeError, ValueError):
+        consecutive = 1
+    raw_status = previous.get("last_http_status")
+    try:
+        http_status = int(raw_status) if raw_status is not None else None
+    except (TypeError, ValueError):
+        http_status = None
+    cooldown = failure_cooldown_seconds(consecutive, http_status)
+    if cooldown <= 0:
+        return None
+    return last_attempt + cooldown
+
+
+def iso_at(epoch: float) -> str:
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def compute_overall(health: dict[str, Any], attempted_ids: set[str]) -> str:
+    """Overall ingestion state from actual provider health and content.
+
+    healthy   — content arrived and no attempted provider failed or cooled down
+    degraded  — content arrived with some providers down, OR fetches succeeded
+                but yielded no new content (a truthful 'no new content' run)
+    unavailable — no attempted provider produced any records this run
+    """
+    attempted = [row for row in health.get("sources", [])
+                 if isinstance(row, dict) and row.get("id") in attempted_ids]
+    ok_rows = [row for row in attempted if row.get("status") in ("ok", "empty")]
+    down_rows = [row for row in attempted if row.get("status") in ("failed", "cooldown")]
+    records = int(health.get("total_records_ingested") or 0)
+    if records > 0 and not down_rows:
+        return "healthy"
+    if records > 0:
+        return "degraded"
+    if ok_rows:
+        return "degraded"
+    return "unavailable"
+
+
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -156,6 +225,7 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
     timeout = max(2, min(60, int(source.get("timeout_sec", 15))))
     backoff = max(0.1, min(30.0, float(source.get("retry_backoff_sec", 1))))
     source["_attempts_used"] = 0
+    source["_last_http_status"] = None
     last_error = "request failed"
     for attempt in range(attempts):
         source["_attempts_used"] = attempt + 1
@@ -171,12 +241,14 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
         try:
             with opener.open(request, timeout=timeout) as response:
                 payload = response.read(MAX_RESPONSE_BYTES + 1)
+                source["_last_http_status"] = int(getattr(response, "status", 0) or 200)
                 _last_request_at = time.monotonic()
                 if len(payload) > MAX_RESPONSE_BYTES:
                     raise SourceFetchError(f"response exceeds {MAX_RESPONSE_BYTES} bytes")
                 return payload
         except urllib.error.HTTPError as exc:
             _last_request_at = time.monotonic()
+            source["_last_http_status"] = int(exc.code)
             last_error = f"HTTP {exc.code}: {exc.reason}"
             if exc.code not in (408, 425, 429) and exc.code < 500:
                 break
@@ -550,9 +622,27 @@ def main(argv: list[str] | None = None) -> int:
             "records_ingested": 0, "records_accepted": 0, "duplicates_rejected": 0,
             "last_successful_fetch": previous_sources.get(source["id"], {}).get("last_successful_fetch"),
             "attempts_used": 0, "last_attempt_at": None, "failure": None,
+            "last_http_status": previous_sources.get(source["id"], {}).get("last_http_status"),
+            "consecutive_failures": int(previous_sources.get(source["id"], {}).get("consecutive_failures") or 0),
+            "next_retry_at": None,
         }
         if source["id"] not in selected_ids:
             health["sources"].append(entry)
+            continue
+        # Circuit breaker: a provider that failed its last attempt inside the
+        # cooldown window is skipped (status=cooldown) so permanently broken
+        # endpoints are not re-hammered, while every other source still runs.
+        previous_row = previous_sources.get(source["id"], {})
+        retry_at = cooldown_until(previous_row)
+        if retry_at is not None and time.time() < retry_at:
+            entry["status"] = "cooldown"
+            entry["failure"] = previous_row.get("failure")
+            entry["last_attempt_at"] = previous_row.get("last_attempt_at")
+            entry["last_http_status"] = previous_row.get("last_http_status")
+            entry["next_retry_at"] = iso_at(retry_at)
+            health["sources"].append(entry)
+            print(f"[source:{source['id']}] status=cooldown until {entry['next_retry_at']} "
+                  f"(previous failure preserved; no request sent)")
             continue
         fetcher = FETCHERS.get(source["type"])
         per_source_limit = min(args.limit, int(source.get("max_items", args.limit)), args.pool_target)
@@ -590,11 +680,26 @@ def main(argv: list[str] | None = None) -> int:
             entry["status"] = "ok" if unique_batch else "empty"
             entry["last_successful_fetch"] = utc_now()
             entry["attempts_used"] = int(source.get("_attempts_used", 1))
+            entry["last_http_status"] = source.get("_last_http_status")
+            entry["consecutive_failures"] = 0
+            entry["next_retry_at"] = None
             print(f"[source:{source['id']}] status={entry['status']} received={entry['records_received']} accepted={entry['records_accepted']} duplicates={entry['duplicates_rejected']}")
         except Exception as exc:
             entry["status"] = "failed"
             entry["failure"] = f"{type(exc).__name__}: {exc}"
             entry["attempts_used"] = int(source.get("_attempts_used", 0))
+            entry["last_http_status"] = source.get("_last_http_status")
+            try:
+                entry["consecutive_failures"] = int(previous_row.get("consecutive_failures") or 0) + 1
+            except (TypeError, ValueError):
+                entry["consecutive_failures"] = 1
+            raw_status = entry["last_http_status"]
+            try:
+                status_code = int(raw_status) if raw_status is not None else None
+            except (TypeError, ValueError):
+                status_code = None
+            cooldown = failure_cooldown_seconds(entry["consecutive_failures"], status_code)
+            entry["next_retry_at"] = iso_at(time.time() + cooldown) if cooldown > 0 else None
             failed = True
             # Build logs must never contain full external URLs.
             print(f"[source-error:{source['id']}] {redact_urls(str(entry['failure']))} (attempts={entry['attempts_used']})", file=sys.stderr)
@@ -604,8 +709,10 @@ def main(argv: list[str] | None = None) -> int:
     health["total_records_ingested"] = len(records)
     health["total_records_accepted"] = 0  # curator fills this field
     health["sources_failed"] = sum(source["status"] == "failed" for source in health["sources"])
+    health["sources_cooling_down"] = sum(source["status"] == "cooldown" for source in health["sources"])
     health["source_attempted_count"] = len(selected)
     health["source_configured_count"] = len(sources)
+    health["overall"] = compute_overall(health, selected_ids)
     atomic_write_json(health_path, health)
     if args.dry_run:
         print(f"[dry-run] {len(records)} records fetched; health report: {health_path}")

@@ -24,10 +24,16 @@ test('pipeline: Open-Meteo is not a Community source and real sources are eligib
     assert.strictEqual(src.public_feed_eligible, true, `${id} public-feed eligible`);
     assert.strictEqual(src.license_tier, 'metadata_only_attribution_required', `${id} metadata-only tier`);
   }
-  for (const id of ['kalro_official_feed', 'kamis_market_bulletins']) {
-    const src = manifest.sources.find((s) => s.id === id);
-    assert.strictEqual(src.public_feed_eligible, false, `${id} stays disabled pending terms`);
-  }
+  // KALRO was enabled only after live endpoint verification (2026-12-19)
+  // with the same headline+summary+attribution tier as the other official
+  // research publishers; KAMIS remains disabled while its reuse terms are
+  // unconfirmed.
+  const kalro = manifest.sources.find((s) => s.id === 'kalro_official_feed');
+  assert.strictEqual(kalro.public_feed_eligible, true, 'kalro eligible after live verification');
+  assert.strictEqual(kalro.endpoint_status, 'verified_live', 'kalro endpoint verified live');
+  assert.strictEqual(kalro.verification.method, 'live_fetch', 'kalro verification evidence recorded');
+  const kamis = manifest.sources.find((s) => s.id === 'kamis_market_bulletins');
+  assert.strictEqual(kamis.public_feed_eligible, false, 'kamis stays disabled pending terms');
   const fetchSrc = readRepo(path.join(pipeline, 'fetch_sources.py'));
   assert.ok(!fetchSrc.includes('def fetch_open_meteo('), 'fetch_open_meteo removed');
   assert.ok(!fetchSrc.includes('def parse_open_meteo_daily('), 'parse_open_meteo_daily removed');

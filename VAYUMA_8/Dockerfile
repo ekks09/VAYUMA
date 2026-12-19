@@ -11,13 +11,21 @@ RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-avail
     && sed -ri 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' /etc/apache2/sites-available/000-default.conf
 COPY VAYUMA_8/vayuma/ /var/www/html/vayuma/
 COPY scripts/community_seed_pipeline/ /opt/vayuma/community_seed_pipeline/
-# The image carries the offline-capable Python pipeline, manifest and local fixtures.
-# Publishing a fixture artifact into this image is intentionally not part of the build.
-RUN python3 /opt/vayuma/community_seed_pipeline/refresh_feed.py \
-      --public-feed-only --min-posts 1 --limit 2500 --pool-target 1000 \
-    && test -s /opt/vayuma/community_seed_pipeline/sources.json \
+# The image carries the offline-capable Python pipeline, source manifest and
+# local fixture catalogue. Image construction must be deterministic: it never
+# contacts external content providers (FAO, CGIAR, ILRI, ReliefWeb, ...) and
+# never generates feed content. The feed artifact pair is a refreshable
+# runtime cache written by server-side ingestion after deployment
+# (cron/community_ingest.php + .github/workflows/community-feed-refresh.yml),
+# so a provider outage can never break a build and a build can never ship
+# fabricated posts. This step validates the packaged application itself:
+# source-manifest schema and media policy, fixture catalogue readability,
+# link-safety behaviour, pipeline imports — plus full content-integrity
+# checks (schema, non-fixture, media completeness, zero-link safety) if an
+# artifact pair is present in the context. Fail-closed either way.
+RUN test -s /opt/vayuma/community_seed_pipeline/sources.json \
     && test -s /opt/vayuma/community_seed_pipeline/fixtures/community_feed_fixture.jsonl \
-    && python3 /opt/vayuma/community_seed_pipeline/verify_packaged_artifacts.py
+    && python3 /opt/vayuma/community_seed_pipeline/verify_packaged_artifacts.py --offline
 # Fail the build if the verified-TLS implementation is not supported by this image.
 RUN php -r 'require "/var/www/html/vayuma/config/db_tls.php"; $flags = vayuma_verified_mysqlnd_flags(mysqli_get_client_info(), PHP_VERSION_ID, extension_loaded("openssl")); if (!($flags & MYSQLI_CLIENT_SSL) || !($flags & (1 << 30))) exit(1);'
 COPY VAYUMA_8/ops/php-production.ini /usr/local/etc/php/conf.d/vayuma.ini
