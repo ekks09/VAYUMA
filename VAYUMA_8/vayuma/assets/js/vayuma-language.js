@@ -90,7 +90,30 @@
     'My Produce':'Mazao Yangu','My Listings':'Matangazo Yangu','Manage Orders':'Simamia Maagizo',
     'Delivery':'Uwasilishaji','Deliveries':'Usafirishaji','Request Delivery':'Omba Usafirishaji',
     'Bank Transfer':'Uhamisho wa Benki','M-Pesa':'M-Pesa','Pay Now':'Lipa Sasa',
-    'Payment History':'Historia ya Malipo','Transaction Reference':'Nambari ya Muamala'
+    'Payment History':'Historia ya Malipo','Transaction Reference':'Nambari ya Muamala',
+    /* 2026-12-19 Phase 3 — header/profile menu + Verification Centre. */
+    'Staff Accounts':'Akaunti za Wafanyakazi','Change account category':'Badilisha aina ya akaunti',
+    'Profile & Settings':'Wasifu na Mipangilio','Manage subscription':'Simamia usajili',
+    'Verified':'Imethibitishwa','Verification Centre':'Kituo cha Uthibitisho',
+    'Approve / Verify':'Idhinisha / Thibitisha','Reject':'Kataa',
+    'Return to pending (reconsideration)':'Rudi kwenye inasubiri (kufikiria upya)',
+    'Revoke verification':'Ondoa uthibitisho','Review & decide':'Kagua na uamue',
+    'Eligibility complete':'Mahitaji yamekamilika',
+    'Eligibility: complete':'Mahitaji: yamekamilika',
+    'Eligibility: incomplete':'Mahitaji: hayajakamilika',
+    'Review history':'Historia ya uamuzi','Application history':'Historia ya maombi',
+    'Submitted documents':'Hati zilizowasilishwa','Organisation':'Shirika','Applicant':'Mwombaji',
+    'Search organisations or applicants':'Tafuta mashirika au wawombaji',
+    'Decision note — required when rejecting':'Dokezo la uamuzi — linahitajika unapokataa',
+    'Reason (recorded in the review history)':'Sababu (imeandikwa kwenye historia ya uamuzi)',
+    'No applications match this filter.':'Hakuna maombi yanayolingana na kichujio hiki.',
+    'Nothing needs a decision right now.':'Hakuna kitu kinachohitaji uamuzi sasa hivi.',
+    'No applications yet — new submissions land here.':'Bado hakuna maombi — maombi mapya yataonekana hapa.',
+    'No decisions recorded yet.':'Bado hakuna maamuzi yaliyorekodiwa.',
+    'Submitted':'Imewasilishwa','Updated':'Imesasishwa',
+    'Market':'Soko','Accounts':'Akaunti','Community':'Jamii','More':'Zaidi','Cart':'Kikapu',
+    'Subscriptions':'Usajili','Details':'Maelezo','Documents':'Hati',
+    'Back to Admin Control Room':'Rudi kwenye Chumba cha Udhibiti cha Msimamizi'
   };
 
   const normalized = new Map(Object.entries(dictionary).map(([a,b]) => [a.toLocaleLowerCase(), b]));

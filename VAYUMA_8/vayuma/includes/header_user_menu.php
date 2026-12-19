@@ -37,9 +37,10 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     // never pinned on the top header (it crowded the language selector).
     $vyIsAdmin = function_exists('vayuma_account_is_site_admin') && vayuma_account_is_site_admin($vyUserIdInt);
     $vyIsStaffUnlocked = function_exists('vayuma_staff_unlocked') && vayuma_staff_unlocked($vyUserIdInt);
-    // D08 (2026-12-12 master spec): Staff Access topbar entry is staff/admin
-    // only; the avatar menu keeps the link (multi-staff identities included).
-    $vyShowStaffTopbar = $vyIsStaff;
+    // 2026-12-19 master spec (Phase 3): Staff Access is gone from the top
+    // bar AND the profile dropdown. The single staff entry is "Staff
+    // Accounts" in the dropdown, shown only with the staff unlock; the
+    // destination enforces its own server-side gate.
     $vyProfilePill = !empty($showTopbarProfilePill);
     $vyShortName = trim((string)(explode(' ', $vyName)[0] ?? $vyName));
     $vyH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
@@ -51,9 +52,9 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
   Free Trial: <?= (int)$vyState['days_left'] ?> day<?= (int)$vyState['days_left'] === 1 ? '' : 's' ?> left
 </a>
 <?php endif; ?>
-<?php if ($vyShowStaffTopbar): ?><a class="vy-staff-entry" href="onboarding.php">Staff Access</a><?php endif; ?>
-<?php /* 2026-12-14 user order + PR #81 rejection: NO admin entries in shared
-   headers — admin tools live inside the Staff Access portal only. */ ?>
+<?php /* 2026-12-19 master spec: no Staff Access entry in the top bar; no
+   admin entries in shared headers — staff tools are reachable only through
+   the single Staff Accounts link below (staff-unlock gated). */ ?>
 <?php require __DIR__ . '/notification_bell.php'; ?>
 <details class="vy-user-menu<?= $vyProfilePill ? ' vy-user-menu--pill' : '' ?>">
   <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">
@@ -75,8 +76,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     <a class="vy-user-menu__link" href="<?= $vyH($vyProfile) ?>">Profile &amp; Settings</a>
     <a class="vy-user-menu__link" href="feature_access.php?feature=ai">VAYUMA TRIX AI</a>
     <a class="vy-user-menu__link" href="role.php">Change account category</a>
-    <a class="vy-user-menu__link" href="onboarding.php">Staff Access</a>
-    <?php if (!empty($vyIsStaffUnlocked)): ?><a class="vy-user-menu__link" href="staff_accounts.php">Staff accounts</a><?php endif; ?>
+    <?php if (!empty($vyIsStaffUnlocked)): ?><a class="vy-user-menu__link" href="staff_accounts.php">Staff Accounts</a><?php endif; ?>
     <?php /* Admin dashboard link removed (2026-12-14): portal-only. */ ?>
     <a class="vy-user-menu__link" href="auth/logout.php">Sign out</a>
   </div>
