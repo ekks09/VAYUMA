@@ -2,9 +2,11 @@
 """Fetch explicitly configured public agricultural source metadata.
 
 This is a source indexer, not a scraper: it reads RSS/Atom metadata, the
-ReliefWeb report API, Open-Meteo daily model output, or explicitly enabled
-KAMIS HTML tables. It never follows article links or downloads source images.
-Every run emits per-source health, retry, record, and last-success fields.
+ReliefWeb report API, or explicitly enabled KAMIS HTML tables. It never
+follows article links or downloads source images. Weather model providers
+(for example Open-Meteo) are deliberately NOT Community post sources —
+weather data stays in the app's weather features. Every run emits
+per-source health, retry, record, and last-success fields.
 """
 from __future__ import annotations
 
@@ -345,85 +347,6 @@ def fetch_reliefweb(source: dict[str, Any], seen: set[str], target: int) -> list
     return _dedupe_records(records, seen, target, source)
 
 
-def _number_or_none(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
-        return None
-    return float(value)
-
-
-def parse_open_meteo_daily(data: dict[str, Any], source: dict[str, Any], location: dict[str, Any]) -> list[dict[str, Any]]:
-    daily = data.get("daily")
-    if not isinstance(daily, dict) or not isinstance(daily.get("time"), list):
-        raise SourceFetchError("Open-Meteo response has no daily.time series")
-    times = daily["time"]
-    if not times:
-        return []
-    language = str(source.get("localization", {}).get("output_language", source.get("content_language", "en")))
-    county = clean_text(location.get("name", "Kenya reference station"), 80)
-    records = []
-    fields = {
-        "temperature_2m_max": ("max", "°C"),
-        "temperature_2m_min": ("min", "°C"),
-        "precipitation_sum": ("rainfall", "mm"),
-        "et0_fao_evapotranspiration": ("reference evapotranspiration", "mm"),
-        "wind_speed_10m_max": ("maximum wind", "km/h"),
-    }
-    for index, date_value in enumerate(times[:int(source.get("forecast_days", 3))]):
-        date_value = str(date_value)
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_value):
-            continue
-        facts: list[str] = []
-        identity_values: list[str] = []
-        for key, (label, unit) in fields.items():
-            series = daily.get(key)
-            raw = series[index] if isinstance(series, list) and index < len(series) else None
-            number = _number_or_none(raw)
-            if number is not None:
-                value = f"{number:g} {unit}"
-                facts.append(f"{label}: {value}")
-                identity_values.append(f"{key}={number:g}")
-        if not facts:
-            continue
-        if language == "sw":
-            title = f"Utabiri wa hali ya hewa: {county} · {date_value}"
-            excerpt = f"Makadirio ya modeli ya Open-Meteo katika kituo cha marejeo, si kipimo cha shamba. " + "; ".join(facts) + "."
-        else:
-            title = f"Weather model summary: {county} · {date_value}"
-            excerpt = f"Open-Meteo model estimate at a configured reference point, not a farm observation. " + "; ".join(facts) + "."
-        canonical = sha256_text(f"open-meteo|{county.casefold()}|{date_value}")
-        records.append({
-            "external_id": canonical, "canonical_content_id": canonical,
-            "_source_id": source["id"], "source_name": source["name"],
-            "source_url": source["endpoint"], "title": title, "excerpt": excerpt,
-            "published_at": "", "harvested_at": utc_now(), "image_url": "",
-            "source_type": source["type"], "language": language, "category": "weather",
-            "circle_slug": "weather", "county_tag": county,
-            "model_forecast_date": date_value, "_source_reliability_class": "official_api",
-            "_public_feed_eligible": bool(source.get("public_feed_eligible", False)),
-        })
-    return records
-
-
-def fetch_open_meteo(source: dict[str, Any], seen: set[str], target: int) -> list[dict[str, Any]]:
-    records: list[dict[str, Any]] = []
-    for location in source.get("locations", []):
-        if len(records) >= target:
-            break
-        params = {
-            "latitude": location["latitude"], "longitude": location["longitude"],
-            "daily": ",".join(source["daily_fields"]),
-            "forecast_days": int(source.get("forecast_days", 3)),
-            "timezone": source.get("timezone", "Africa/Nairobi"),
-        }
-        payload = safe_get(source, params)
-        try:
-            data = json.loads(payload)
-        except json.JSONDecodeError as exc:
-            raise SourceFetchError(f"invalid Open-Meteo JSON: {exc}") from exc
-        records.extend(parse_open_meteo_daily(data, source, location))
-    return _dedupe_records(records, seen, target, source)
-
-
 class _TableParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -558,7 +481,6 @@ FETCHERS = {
     "rss": fetch_rss,
     "atom": fetch_rss,
     "reliefweb_api": fetch_reliefweb,
-    "open_meteo_daily": fetch_open_meteo,
     "kamis_html": fetch_kamis_html,
     "local_jsonl": fetch_local_jsonl,
 }
