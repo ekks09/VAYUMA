@@ -125,13 +125,15 @@ test('admin console exposes read-only source diagnostics without config writes',
     'diagnostics must never write the manifest');
 });
 
-test('refresh workflow prefers server-side ingestion with runner fallback', () => {
+test('refresh workflow runs server-side on a 15-minute cadence and fails closed on runner-only fetch', () => {
   const wf = read('.github/workflows/community-feed-refresh.yml');
   assert.ok(wf.includes('workflow_dispatch'), 'manual dispatch required');
-  assert.ok(wf.includes('cron:'), 'schedule required');
+  assert.ok(wf.includes("cron: '*/15 * * * *'"), 'quarter-hour recurring schedule required');
+  assert.ok(wf.includes('group: community-feed-refresh-production'), 'overlapping scheduled runs are serialized');
   assert.ok(wf.includes('cron/community_ingest.php'), 'server-side trigger endpoint required');
   assert.ok(wf.includes('X-Ingest-Token'), 'token header required');
-  assert.ok(wf.includes('Runner-side ingestion fallback'), 'runner fallback required');
+  assert.ok(wf.includes('Runner-side ingestion fallback'), 'runner diagnostic fallback is available');
+  assert.ok(wf.includes('cannot publish to the deployed Community API'), 'runner-only fetch cannot count as a successful production refresh');
   assert.ok(wf.includes('verify_packaged_artifacts.py --offline'),
     'offline static verification must run in CI too');
   assert.ok(wf.includes('community-summary.json'), 'normalised per-source summary required');

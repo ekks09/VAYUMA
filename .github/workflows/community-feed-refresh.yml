@@ -10,11 +10,9 @@
 # existing artifacts untouched on failure, and external feed sources are
 # never stored in the database.
 #
-# Fallback path (runner-side): executed only when the server-side trigger is
-# unavailable (secret not configured, host unreachable, run rejected). It
-# validates the exact production pipeline end to end from GitHub's network,
-# records per-source health and verifies the artifact with a 0-minute age
-# window; the application then picks the cache up from the deploy context.
+# Diagnostic fallback (runner-side): when server-side ingestion is unavailable,
+# run source diagnostics but never report or imply that runner output updated the
+# deployed feed. The scheduled job fails so the missing runtime delivery is visible.
 #
 # Failures are reported per source (disabled/empty ok; failed/cooldown warn)
 # and do not break the workflow unless no source can be reached at all.
@@ -25,10 +23,16 @@ on:
   push:
     branches: [main]  # repopulate the runtime cache soon after a deploy lands
   schedule:
-    - cron: '17 */6 * * *'  # every 6 hours
+    - cron: '*/15 * * * *'  # production refresh target: every 15 minutes; source cooldowns still apply
 
 permissions:
   contents: read
+
+# GitHub-hosted schedules can overlap a long slow-provider run. Serialize
+# refreshes and never cancel a worker after it has started publishing.
+concurrency:
+  group: community-feed-refresh-production
+  cancel-in-progress: false
 
 jobs:
   refresh:
@@ -124,9 +128,11 @@ jobs:
           fi
           posts="$(jq -r '.count // 0' VAYUMA_8/vayuma/assets/community-feed/community_feed_current.json)"
           jq -c --argjson posts "$posts" \
-            '{path: "runner", sources: (.sources // []), overall: (.overall // "unknown"),
+            '{path: "runner_diagnostic_only", sources: (.sources // []), overall: (.overall // "unknown"),
               generated_at: .generated_at, artifact_posts: $posts}' \
             "$HEALTH" > "$RUNNER_TEMP/community-summary.json"
+          echo "::error::Runner-side fetching cannot publish to the deployed Community API. Server-side ingestion must succeed for this scheduled run to pass."
+          exit 1
 
       - name: Normalise server-side summary
         if: steps.server_ingest.outputs.performed == 'true'
@@ -172,8 +178,10 @@ jobs:
           print("")
           if path == "server":
               print("Cache refreshed in place on the application host — no deploy context change.")
+          elif path == "runner_diagnostic_only":
+              print("Runner-side diagnostic fetch is not the deployed feed and was not published to the application.")
           else:
-              print("Runner-side cache written into the workspace deploy context.")
+              print("No application feed publication was confirmed.")
           if unhealthy:
               print(f"::warning::{unhealthy} source(s) in a non-healthy state — see the table above.")
           EOF
