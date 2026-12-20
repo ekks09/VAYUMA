@@ -66,6 +66,17 @@ test('CLI ingestion worker is CLI-only and runs the packaged pipeline', () => {
   assert.ok(cli.includes('exit($result[\'ok\'] ? 0 : 1)'), 'honest exit code required');
 });
 
+test('Apache allowlists the Community admin endpoints under the API deny-all rule', () => {
+  const apiRules = read('VAYUMA_8/vayuma/api/.htaccess');
+  const adminRules = read('VAYUMA_8/vayuma/api/admin/community/.htaccess');
+  assert.ok(apiRules.includes('Require all denied'), 'API root remains deny-by-default');
+  assert.ok(adminRules.includes('^(trigger_ingest|review_source)\\.php$'), 'only the two intended admin endpoints are exposed');
+  assert.ok(adminRules.includes('Require all granted'), 'Apache can hand allowlisted endpoints to PHP');
+  assert.ok(!adminRules.includes('Files *'), 'the admin subdirectory must not broadly expose PHP files');
+  assert.ok(exists('VAYUMA_8/vayuma/api/admin/community/trigger_ingest.php'));
+  assert.ok(exists('VAYUMA_8/vayuma/api/admin/community/review_source.php'));
+});
+
 test('HTTP ingestion trigger is token-guarded with cooldown and no secret leakage', () => {
   const web = read('VAYUMA_8/vayuma/cron/community_ingest.php');
   assert.ok(web.includes("REQUEST_METHOD") && web.includes('method_not_allowed'),
