@@ -59,8 +59,8 @@ if (strlen($postKey) === 16) {
 
 // Idempotency: same client_mutation_id already processed -> return current state
 if ($clientMutationId !== '') {
-    $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE user_id = ? AND client_mutation_id = ? LIMIT 1');
-    $stmt->bind_param('is', $userId, $clientMutationId);
+    $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE user_id = ? AND client_mutation_id = ? AND post_key = ? LIMIT 1');
+    $stmt->bind_param('iss', $userId, $clientMutationId, $postKey);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -78,6 +78,20 @@ if ($clientMutationId !== '') {
 
 $conn->begin_transaction();
 try {
+    // Materialize then lock one per-post metrics row before reading the user's
+    // current vote. This serializes concurrent vote changes on the same post,
+    // including the first vote when no metrics row existed yet.
+    $metricLock = $conn->prepare('INSERT IGNORE INTO community_post_metrics (post_key, upvotes, downvotes, score, comment_count) VALUES (?,0,0,0,0)');
+    if (!$metricLock) throw new RuntimeException('Vote metrics lock unavailable');
+    $metricLock->bind_param('s', $postKey);
+    if (!$metricLock->execute()) { $metricLock->close(); throw new RuntimeException('Vote metrics lock failed'); }
+    $metricLock->close();
+    $metricLock = $conn->prepare('SELECT post_key FROM community_post_metrics WHERE post_key=? FOR UPDATE');
+    if (!$metricLock) throw new RuntimeException('Vote metrics lock unavailable');
+    $metricLock->bind_param('s', $postKey);
+    if (!$metricLock->execute() || !$metricLock->get_result()->fetch_assoc()) { $metricLock->close(); throw new RuntimeException('Vote metrics lock failed'); }
+    $metricLock->close();
+
     // Existing vote for this user + post_key
     $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE post_key = ? AND user_id = ? FOR UPDATE');
     $stmt->bind_param('si', $postKey, $userId);
@@ -106,15 +120,13 @@ try {
     $upDelta = ($vote === 1 ? 1 : 0) - ($old === 1 ? 1 : 0);
     $downDelta = ($vote === -1 ? 1 : 0) - ($old === -1 ? 1 : 0);
     $netDelta = $vote - $old;
-    $metrics = $conn->prepare('INSERT INTO community_post_metrics (post_key, upvotes, downvotes, score, comment_count, updated_at)
-        VALUES (?, ?, ?, ?, 0, UTC_TIMESTAMP())
-        ON DUPLICATE KEY UPDATE
-        upvotes = upvotes + VALUES(upvotes),
-        downvotes = downvotes + VALUES(downvotes),
-        score = score + VALUES(score),
-        updated_at = UTC_TIMESTAMP()');
+    $metrics = $conn->prepare('UPDATE community_post_metrics
+        SET upvotes=GREATEST(0, upvotes + ?),
+            downvotes=GREATEST(0, downvotes + ?),
+            score=score + ?, updated_at=UTC_TIMESTAMP()
+        WHERE post_key=?');
     if (!$metrics) throw new RuntimeException('Vote metrics unavailable');
-    $metrics->bind_param('siii', $postKey, $upDelta, $downDelta, $netDelta);
+    $metrics->bind_param('iiis', $upDelta, $downDelta, $netDelta, $postKey);
     if (!$metrics->execute()) { $metrics->close(); throw new RuntimeException('Vote metrics update failed'); }
     $metrics->close();
     $conn->commit();

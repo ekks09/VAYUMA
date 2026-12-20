@@ -8,12 +8,17 @@ if (isset($_GET['id'])) {
     if (($_SESSION['logged_in'] ?? false) !== true || (int)($_SESSION['user_id'] ?? 0) < 1) { http_response_code(401); exit; }
     $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
     if (!$id || $id < 1) { http_response_code(404); exit; }
-    $stmt = $conn->prepare("SELECT m.blob_bytes,m.mime,p.status,cp.user_id FROM community_post_media m JOIN community_posts p ON p.id=m.post_id JOIN community_profiles cp ON cp.id=p.author_id WHERE m.id=? AND m.storage_driver='tidb_blob' LIMIT 1");
+    $stmt = $conn->prepare("SELECT m.blob_bytes,m.mime,m.content_sha256,p.status,cp.user_id FROM community_post_media m JOIN community_posts p ON p.id=m.post_id JOIN community_profiles cp ON cp.id=p.author_id WHERE m.id=? AND m.storage_driver='tidb_blob' LIMIT 1");
     if (!$stmt) { http_response_code(503); exit; }
     $stmt->bind_param('i', $id); $stmt->execute(); $row = $stmt->get_result()->fetch_assoc(); $stmt->close();
     if (!$row || ($row['status'] !== 'published' && (int)$row['user_id'] !== (int)$_SESSION['user_id'])) { http_response_code(404); exit; }
     $allowed = ['image/jpeg','image/png','image/webp']; $mime = (string)$row['mime']; $bytes = (string)$row['blob_bytes'];
-    if (!in_array($mime, $allowed, true) || $bytes === '') { http_response_code(404); exit; }
+    if (!in_array($mime, $allowed, true) || $bytes === ''
+        || ($row['content_sha256'] !== null
+            && (!is_string($row['content_sha256'])
+                || !hash_equals((string)$row['content_sha256'], hash('sha256', $bytes))))) {
+        http_response_code(404); exit;
+    }
     header('Content-Type: ' . $mime); header('Content-Length: ' . strlen($bytes)); echo $bytes; exit;
 }
 // Existing legacy static-upload fallback remains supported while old records are migrated.
