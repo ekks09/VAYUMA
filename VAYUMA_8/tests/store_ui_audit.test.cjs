@@ -47,6 +47,8 @@ test('readable tabs, unclipped banner, clean 48px squircles', () => {
   assert.ok(/\.vayuma-store \.mkt-promo \{[^}]*height: auto/s.test(css), 'banner grows with text');
   assert.ok(/\.vayuma-store \.mkt-cat-tile__badge \{[^}]*width: 48px/s.test(css), '48px badge');
   assert.ok(/\.vayuma-store \.mkt-cat-tile__badge \{[^}]*background: #13221C/s.test(css), 'uniform squircle');
+  assert.ok(/@media \(max-width: 600px\) \{[\s\S]*?\.vayuma-store \.mkt-promo \{[\s\S]*?flex-direction: column/s.test(css), 'promo stacks on phone widths so copy is not crushed beside the CTA');
+  assert.ok(/\.vayuma-store \.mkt-promo__copy \{[^}]*width: 100%/s.test(css), 'mobile promo copy receives full width');
   const market = read('market_connect.php');
   for (const icon of ['icon-dairy.png', 'icon-livestock.png', 'icon-fertilizer.png', 'icon-allitems.png']) {
     assert.ok(market.includes(icon), icon + ' used (no letter squares)');
