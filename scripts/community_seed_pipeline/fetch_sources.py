@@ -16,6 +16,7 @@ import html
 import json
 import math
 import os
+import random
 import re
 import sys
 import tempfile
@@ -25,6 +26,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -69,6 +71,17 @@ def cooldown_until(previous: dict[str, Any]) -> float | None:
     """Epoch time until which a source must not be re-attempted, or None."""
     if str(previous.get("status") or "") != "failed":
         return None
+    explicit_retry = previous.get("next_retry_at")
+    if explicit_retry:
+        try:
+            retry_dt = datetime.fromisoformat(str(explicit_retry).replace("Z", "+00:00"))
+            if retry_dt.tzinfo is None:
+                retry_dt = retry_dt.replace(tzinfo=timezone.utc)
+            retry_epoch = retry_dt.timestamp()
+            if retry_epoch > time.time():
+                return retry_epoch
+        except (ValueError, TypeError, OverflowError):
+            pass
     try:
         last_attempt = datetime.strptime(str(previous.get("last_attempt_at")),
                                          "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
@@ -103,7 +116,7 @@ def compute_overall(health: dict[str, Any], attempted_ids: set[str]) -> str:
     """
     attempted = [row for row in health.get("sources", [])
                  if isinstance(row, dict) and row.get("id") in attempted_ids]
-    ok_rows = [row for row in attempted if row.get("status") in ("ok", "empty")]
+    ok_rows = [row for row in attempted if row.get("status") in ("ok", "empty", "unchanged")]
     down_rows = [row for row in attempted if row.get("status") in ("failed", "cooldown")]
     records = int(health.get("total_records_ingested") or 0)
     if records > 0 and not down_rows:
@@ -193,6 +206,10 @@ class SourceFetchError(RuntimeError):
     pass
 
 
+class SourceNotModified(Exception):
+    """Conditional GET returned HTTP 304; source check succeeded unchanged."""
+
+
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     def __init__(self, allowed_hosts: set[str]):
         super().__init__()
@@ -232,16 +249,23 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
         wait = REQUEST_DELAY_SECONDS - (time.monotonic() - _last_request_at)
         if wait > 0:
             time.sleep(wait)
-        request = urllib.request.Request(url, headers={
+        headers = {
             "User-Agent": USER_AGENT,
             "Accept-Language": f"{source.get('content_language', 'en')}, en;q=0.8",
             "Accept": "application/rss+xml, application/atom+xml, application/json, text/html;q=0.8, */*;q=0.2",
-        })
+        }
+        if source.get("_previous_etag"):
+            headers["If-None-Match"] = str(source["_previous_etag"])
+        if source.get("_previous_last_modified"):
+            headers["If-Modified-Since"] = str(source["_previous_last_modified"])
+        request = urllib.request.Request(url, headers=headers)
         opener = urllib.request.build_opener(SafeRedirectHandler(allowed))
         try:
             with opener.open(request, timeout=timeout) as response:
                 payload = response.read(MAX_RESPONSE_BYTES + 1)
                 source["_last_http_status"] = int(getattr(response, "status", 0) or 200)
+                source["_response_etag"] = response.headers.get("ETag")
+                source["_response_last_modified"] = response.headers.get("Last-Modified")
                 _last_request_at = time.monotonic()
                 if len(payload) > MAX_RESPONSE_BYTES:
                     raise SourceFetchError(f"response exceeds {MAX_RESPONSE_BYTES} bytes")
@@ -249,10 +273,31 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
         except urllib.error.HTTPError as exc:
             _last_request_at = time.monotonic()
             source["_last_http_status"] = int(exc.code)
+            if exc.code == 304:
+                source["_not_modified"] = True
+                source["_response_etag"] = exc.headers.get("ETag") if exc.headers else None
+                source["_response_last_modified"] = exc.headers.get("Last-Modified") if exc.headers else None
+                raise SourceNotModified()
             last_error = f"HTTP {exc.code}: {exc.reason}"
             if exc.code not in (408, 425, 429) and exc.code < 500:
                 break
             retry_after = exc.headers.get("Retry-After", "") if exc.headers else ""
+            if exc.code == 429 and retry_after:
+                # Do not retry before the publisher's requested time. Record a
+                # bounded next-attempt time instead of sleeping a worker that
+                # may be supervised with a shorter execution deadline.
+                try:
+                    delay = max(0.0, float(retry_after))
+                except ValueError:
+                    try:
+                        retry_at = parsedate_to_datetime(retry_after)
+                        if retry_at.tzinfo is None:
+                            retry_at = retry_at.replace(tzinfo=timezone.utc)
+                        delay = max(0.0, retry_at.timestamp() - time.time())
+                    except (TypeError, ValueError, OverflowError):
+                        delay = backoff * (2 ** attempt)
+                source["_retry_after_epoch"] = time.time() + min(86400.0, delay)
+                break
             try:
                 delay = min(30.0, max(0.0, float(retry_after))) if retry_after else backoff * (2 ** attempt)
             except ValueError:
@@ -583,6 +628,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="fetch only enabled sources explicitly approved for public feed publication")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--health-output", type=Path, default=None)
+    parser.add_argument("--previous-health", type=Path, default=None,
+                        help="persistent prior health state for cooldowns and conditional HTTP validators")
     parser.add_argument("--dry-run", action="store_true", help="fetch and report without writing fetched JSONL")
     args = parser.parse_args(argv)
     if not 1 <= args.limit <= 10000 or not 1 <= args.pool_target <= 5000:
@@ -595,9 +642,10 @@ def main(argv: list[str] | None = None) -> int:
         selected = [s for s in selected if s.get("circle_slug") == args.circle or s.get("circle_slug") == "general"]
     health_path = args.health_output or args.output.with_name(manifest.get("health_report", "community_feed_source_health.json"))
     previous_sources: dict[str, dict[str, Any]] = {}
-    if health_path.is_file():
+    previous_health_path = args.previous_health or health_path
+    if previous_health_path.is_file():
         try:
-            previous_health = json.loads(health_path.read_text(encoding="utf-8"))
+            previous_health = json.loads(previous_health_path.read_text(encoding="utf-8"))
             previous_sources = {str(row.get("id")): row for row in previous_health.get("sources", []) if isinstance(row, dict)}
         except (json.JSONDecodeError, OSError):
             print(f"[warn] previous source-health report is unreadable: {health_path}", file=sys.stderr)
@@ -625,6 +673,8 @@ def main(argv: list[str] | None = None) -> int:
             "last_http_status": previous_sources.get(source["id"], {}).get("last_http_status"),
             "consecutive_failures": int(previous_sources.get(source["id"], {}).get("consecutive_failures") or 0),
             "next_retry_at": None,
+            "etag": previous_sources.get(source["id"], {}).get("etag"),
+            "last_modified": previous_sources.get(source["id"], {}).get("last_modified"),
         }
         if source["id"] not in selected_ids:
             health["sources"].append(entry)
@@ -651,6 +701,9 @@ def main(argv: list[str] | None = None) -> int:
         source.pop("_duplicates_rejected_fetch", None)
         source.pop("_rejected_invalid_fetch", None)
         entry["last_attempt_at"] = utc_now()
+        source["_previous_etag"] = previous_row.get("etag")
+        source["_previous_last_modified"] = previous_row.get("last_modified")
+        time.sleep(random.uniform(0.0, float(source.get("poll_jitter_seconds", 3))))
         try:
             if fetcher is None:
                 raise ValueError(f"unsupported parser type {source['type']}")
@@ -679,11 +732,24 @@ def main(argv: list[str] | None = None) -> int:
             entry["rejected_invalid"] = int(source.get("_rejected_invalid_fetch", 0))
             entry["status"] = "ok" if unique_batch else "empty"
             entry["last_successful_fetch"] = utc_now()
+            entry["etag"] = source.get("_response_etag") or entry.get("etag")
+            entry["last_modified"] = source.get("_response_last_modified") or entry.get("last_modified")
             entry["attempts_used"] = int(source.get("_attempts_used", 1))
             entry["last_http_status"] = source.get("_last_http_status")
             entry["consecutive_failures"] = 0
             entry["next_retry_at"] = None
             print(f"[source:{source['id']}] status={entry['status']} received={entry['records_received']} accepted={entry['records_accepted']} duplicates={entry['duplicates_rejected']}")
+        except SourceNotModified:
+            entry["status"] = "unchanged"
+            entry["last_http_status"] = 304
+            entry["last_successful_fetch"] = utc_now()
+            entry["last_attempt_at"] = utc_now()
+            entry["attempts_used"] = int(source.get("_attempts_used", 1))
+            entry["etag"] = source.get("_response_etag") or entry.get("etag")
+            entry["last_modified"] = source.get("_response_last_modified") or entry.get("last_modified")
+            entry["consecutive_failures"] = 0
+            entry["next_retry_at"] = None
+            print(f"[source:{source['id']}] status=unchanged http=304")
         except Exception as exc:
             entry["status"] = "failed"
             entry["failure"] = f"{type(exc).__name__}: {exc}"
@@ -699,7 +765,11 @@ def main(argv: list[str] | None = None) -> int:
             except (TypeError, ValueError):
                 status_code = None
             cooldown = failure_cooldown_seconds(entry["consecutive_failures"], status_code)
-            entry["next_retry_at"] = iso_at(time.time() + cooldown) if cooldown > 0 else None
+            retry_epoch = source.get("_retry_after_epoch")
+            if isinstance(retry_epoch, (int, float)):
+                entry["next_retry_at"] = iso_at(max(time.time() + cooldown, float(retry_epoch)))
+            else:
+                entry["next_retry_at"] = iso_at(time.time() + cooldown) if cooldown > 0 else None
             failed = True
             # Build logs must never contain full external URLs.
             print(f"[source-error:{source['id']}] {redact_urls(str(entry['failure']))} (attempts={entry['attempts_used']})", file=sys.stderr)

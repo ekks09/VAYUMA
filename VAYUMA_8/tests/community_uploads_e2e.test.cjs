@@ -19,8 +19,12 @@ test('composer + uploads: client compression and server re-encode (spec §4.9/§
   const api = read('vayuma/api/community/create_post.php');
   assert.ok(api.includes('imagewebp'), 'server re-encode strips EXIF');
   assert.ok(api.includes("$storedExt = 'jpg'"), 'JPEG fallback is given a truthful filename when GD lacks WebP encoding');
-  assert.ok(api.includes("$hash . '.' . $storedExt"), 'stored extension matches the encoded bytes');
+  assert.ok(api.includes('$imageBlob = $blob'), 're-encoded image bytes are retained for TiDB persistence');
   assert.ok(api.includes("$encoded && $blob !== ''"), 'failed/empty image encodes never get saved as successful uploads');
+  assert.ok(api.includes("storage_driver,storage_key,url,mime,width,height,file_size,blob_bytes"), 'post media is persisted with its post association in TiDB');
+  assert.ok(api.includes('$conn->begin_transaction()') && api.includes('$conn->commit()'), 'post and media association commit atomically');
+  assert.ok(api.includes('> 8 * 1024 * 1024'), 'server enforces upload size limit');
+  assert.ok(api.includes('new finfo(FILEINFO_MIME_TYPE)'), 'server checks file MIME signature');
   const proxy = read('vayuma/community_image.php');
   assert.ok(proxy.includes('webp|jpg|jpeg|png'), 'image proxy accepts each truthful stored image type');
   assert.ok(api.includes('random_int(0, 63)'), 'shuffle_bucket assigned');

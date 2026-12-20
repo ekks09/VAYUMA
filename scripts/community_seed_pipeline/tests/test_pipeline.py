@@ -1047,6 +1047,46 @@ class SourceNetworkV3Tests(unittest.TestCase):
         self.assertEqual(attempts["healthy_rss"], 2, "healthy source keeps running")
         self.assertEqual(rows["healthy_rss"]["status"], "ok")
 
+    def test_conditional_304_is_a_successful_unchanged_check(self):
+        import email.message
+        source = {"endpoint": "https://feed.example.test/rss", "allowed_hosts": ["feed.example.test"],
+                  "timeout_sec": 4, "retry_attempts": 1, "retry_backoff_sec": 0.1,
+                  "_previous_etag": '"v1"', "_previous_last_modified": "Sun, 20 Dec 2026 00:00:00 GMT"}
+        headers = email.message.Message()
+        headers["ETag"] = '"v1"'
+        headers["Last-Modified"] = "Sun, 20 Dec 2026 00:00:00 GMT"
+        error = fetch_sources.urllib.error.HTTPError(source["endpoint"], 304, "Not Modified", headers, None)
+        class FakeOpener:
+            def open(self, request, timeout):
+                self.request = request
+                raise error
+        opener = FakeOpener()
+        with mock.patch.object(fetch_sources.urllib.request, "build_opener", return_value=opener):
+            with mock.patch.object(fetch_sources.time, "sleep"):
+                with self.assertRaises(fetch_sources.SourceNotModified):
+                    fetch_sources.safe_get(source)
+        self.assertEqual(source["_last_http_status"], 304)
+        self.assertEqual(source["_response_etag"], '"v1"')
+        self.assertEqual(opener.request.get_header("If-none-match"), '"v1"')
+        self.assertEqual(opener.request.get_header("If-modified-since"), "Sun, 20 Dec 2026 00:00:00 GMT")
+
+    def test_429_retry_after_is_persisted_without_early_retry(self):
+        import email.message
+        source = {"endpoint": "https://feed.example.test/rss", "allowed_hosts": ["feed.example.test"],
+                  "timeout_sec": 4, "retry_attempts": 3, "retry_backoff_sec": 0.1}
+        headers = email.message.Message(); headers["Retry-After"] = "3600"
+        error = fetch_sources.urllib.error.HTTPError(source["endpoint"], 429, "Too Many Requests", headers, None)
+        class FakeOpener:
+            def open(self, request, timeout):
+                raise error
+        with mock.patch.object(fetch_sources.urllib.request, "build_opener", return_value=FakeOpener()):
+            with mock.patch.object(fetch_sources.time, "sleep") as sleep:
+                with self.assertRaises(fetch_sources.SourceFetchError):
+                    fetch_sources.safe_get(source)
+        self.assertEqual(source["_last_http_status"], 429)
+        self.assertGreaterEqual(source["_retry_after_epoch"] - fetch_sources.time.time(), 3598)
+        self.assertEqual(sleep.call_count, 0, "do not retry before Retry-After")
+
 class ExternalPostIdentityTests(unittest.TestCase):
     """P3: external post IDs are stable deterministic fingerprints, never
     array indexes — interactions survive artifact refreshes."""

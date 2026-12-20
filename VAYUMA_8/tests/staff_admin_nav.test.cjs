@@ -75,16 +75,17 @@ test('desktop sidebars render NO portal group (2026-12-14 user order)', () => {
   assert.ok(!generic.includes('vayuma_staff_admin_links()'), 'generic sidebar carries no portal links');
 });
 
-test('account menu carries exactly one Staff Accounts entry and no Staff Access (2026-12-19 Phase 3)', () => {
-  // Pin rewrite: Staff Access left the top bar and the popover; the single
-  // remaining staff entry is the unlock-gated Staff Accounts link.
+test('account menu exposes Staff Access and preserves separate Staff Accounts', () => {
   const menu = read('includes/header_user_menu.php');
   assert.ok(!menu.includes('href="admin_dashboard.php">Admin</a>'), 'no topbar Admin pill');
   assert.ok(!menu.includes('admin_dashboard.php'), 'no admin links in the shared menu');
-  assert.ok(!menu.includes('href="onboarding.php">Staff Access'), 'no Staff Access in the popover');
-  assert.ok(!menu.includes('vy-staff-entry'), 'no Staff Access in the top bar');
-  assert.ok(menu.includes('href="staff_accounts.php">Staff Accounts</a>'), 'single Staff Accounts entry');
-  assert.ok((menu.match(/href="staff_accounts\.php"/g) || []).length === 1, 'exactly one staff entry in the menu');
+  assert.ok(menu.includes("if (!empty($vyIsStaff)): ?>"), 'Staff Access uses staff eligibility');
+  assert.ok(menu.includes('href="onboarding.php">Staff Access</a>'), 'Staff Access is in account menu');
+  assert.ok(!menu.includes('vy-staff-entry'), 'no Staff Access in the main navigation');
+  assert.ok(menu.includes("if (!empty($vyIsStaffUnlocked)): ?>"), 'Staff Accounts remains unlock-gated');
+  assert.ok(menu.includes('href="staff_accounts.php">Staff Accounts</a>'), 'Staff Accounts stays separate');
+  assert.equal((menu.match(/href="onboarding\.php">Staff Access/g) || []).length, 1, 'exactly one Staff Access entry');
+  assert.equal((menu.match(/href="staff_accounts\.php">Staff Accounts/g) || []).length, 1, 'exactly one Staff Accounts entry');
 });
 
 test('onboarding workspace menu links admins onward to the admin console', () => {

@@ -83,9 +83,21 @@ $guard = vayuma_cm_link_guard($conn, $pid, $title . ' ' . $body);
 if ($guard !== null) { vayuma_cm_fail('validation', $guard, 422); }
 
 $imageUrl = null; $imageW = null; $imageH = null; $imageColor = null;
+$imageBlob = null; $imageMime = null;
 if ($hasImage) {
     vayuma_cm_rate_or_fail($conn, $pid, 'image_upload', 12, 86400);
-    $info = @getimagesize($_FILES['image']['tmp_name']);
+    $upload = $_FILES['image'];
+    if ((int)($upload['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK || (int)($upload['size'] ?? 0) < 1 || (int)$upload['size'] > 8 * 1024 * 1024) {
+        vayuma_cm_fail('validation', 'Image must be no larger than 8 MB.', 422);
+    }
+    $sniff = new finfo(FILEINFO_MIME_TYPE);
+    $detected = $sniff->file($upload['tmp_name']);
+    if (!in_array($detected, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        vayuma_cm_fail('validation', 'Upload a valid JPEG, PNG, or WebP image.', 422);
+    }
+    $info = @getimagesize($upload['tmp_name']);
+    if (!$info || ($info['mime'] ?? '') !== $detected) { vayuma_cm_fail('validation', 'Image signature is invalid.', 422); }
+    $imageMime = $detected;
     if (!$info || $info[0] > 4000 || $info[1] > 4000) { vayuma_cm_fail('validation', 'Image unreadable or too large.', 422); }
     $src = @imagecreatefromstring((string)file_get_contents($_FILES['image']['tmp_name']));
     if ($src) {
@@ -140,30 +152,19 @@ if ($hasImage) {
         }
         $blob = (string)ob_get_clean();
         imagedestroy($src); imagedestroy($dst);
-        $hash = sha1($blob);
-        $dir = 'u/' . gmdate('Y/m');
-        $abs = __DIR__ . '/../../uploads/' . $dir;
-        if (!is_dir($abs)) { @mkdir($abs, 0775, true); }
-        $rel = $dir . '/' . $hash . '.' . $storedExt;
-        if ($encoded && $blob !== '' && @file_put_contents(__DIR__ . '/../../uploads/' . $rel, $blob) !== false) {
-            $imageUrl = 'uploads/' . $rel;
+        if ($encoded && $blob !== '') {
+            $imageBlob = $blob;
+            $imageMime = $storedExt === 'webp' ? 'image/webp' : 'image/jpeg';
+            $imageUrl = 'pending-db-media';
             $imageW = $nw; $imageH = $nh;
         }
     } elseif ($info) {
         // GD cannot decode this format here (e.g. WEBP builds without the
         // codec): keep the ORIGINAL bytes so the photo is never silently
         // lost — browsers render the original just fine.
-        $cmMime = (string)($info['mime'] ?? '');
-        $cmExt = ['image/webp' => 'webp', 'image/jpeg' => 'jpg', 'image/png' => 'png'][$cmMime] ?? 'jpg';
-        $cmRaw = (string)@file_get_contents($_FILES['image']['tmp_name']);
-        $dir = 'u/' . gmdate('Y/m');
-        $abs = __DIR__ . '/../../uploads/' . $dir;
-        if (!is_dir($abs)) { @mkdir($abs, 0775, true); }
-        $rel = $dir . '/' . sha1($cmRaw) . '.' . $cmExt;
-        if ($cmRaw !== '' && @file_put_contents(__DIR__ . '/../../uploads/' . $rel, $cmRaw) !== false) {
-            $imageUrl = 'uploads/' . $rel;
-            $imageW = (int)$info[0]; $imageH = (int)$info[1];
-        }
+        // For decodable, signature-verified uploads, re-encode and persist
+        // bytes in TiDB; never fall back to non-database temporary storage.
+        $imageBlob = null;
     }
 }
 // 2026-12-15 user: a photo that cannot be stored must fail loudly — never
@@ -185,6 +186,7 @@ $normalized = mb_strtolower(preg_replace('/[^a-z0-9\s]/i', '', $title . ' ' . $b
 $contentHash = sha1($normalized);
 $searchText = mb_strtolower($title . ' ' . mb_substr($body, 0, 900)) . ' ' . $flair . ' ' . $circle;
 
+$conn->begin_transaction();
 $stmt = $conn->prepare('INSERT INTO community_posts
   (author_id, post_type, circle_slug, flair, county_tag, title, body, search_text,
    image_url, image_w, image_h, image_color, content_hash, risk_tier, quality_score, shuffle_bucket,
@@ -192,6 +194,7 @@ $stmt = $conn->prepare('INSERT INTO community_posts
   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
 if (!$stmt) {
     // Old/absent community_posts schema (e.g. the retired reddit-era shape).
+    $conn->rollback();
     error_log('VAYUMA create_post prepare failed: ' . $conn->error);
     vayuma_cm_fail('migrate', 'Community database schema is out of date — run the community setup SQL.', 503);
 }
@@ -202,10 +205,29 @@ $stmt->bind_param('issssssssiisssdis', $pid, $type, $circle, $flair, $county, $t
     $imageUrl, $imageW, $imageH, $imageColor, $contentHash, $risk, $qs, $b, $status);
 if (!$stmt->execute()) {
     $stmt->close();
+    $conn->rollback();
     vayuma_cm_fail('validation', 'Duplicate post (same content) — try adding a detail.', 422);
 }
 $newId = (int)$conn->insert_id;
 $stmt->close();
+if ($imageBlob !== null) {
+    $media = $conn->prepare("INSERT INTO community_post_media (post_id,user_id,storage_driver,storage_key,url,mime,width,height,file_size,blob_bytes,created_at) VALUES (?,?,'tidb_blob',?,'',?,?,?, ?, ?,UTC_TIMESTAMP())");
+    if (!$media) { $conn->rollback(); vayuma_cm_fail('server', 'Image persistence is unavailable.', 503); }
+    $storageKey = bin2hex(random_bytes(24));
+    $mime = (string)$imageMime; $width = (int)$imageW; $height = (int)$imageH; $bytes = strlen($imageBlob);
+    $nullBlob = null;
+    $media->bind_param('iissiiib', $newId, $uid, $storageKey, $mime, $width, $height, $bytes, $nullBlob);
+    $media->send_long_data(7, $imageBlob);
+    if (!$media->execute()) { $media->close(); $conn->rollback(); vayuma_cm_fail('server', 'Image could not be persisted.', 503); }
+    $mediaId = (int)$conn->insert_id; $media->close();
+    $imageUrl = 'community_image.php?id=' . $mediaId;
+    $update = $conn->prepare('UPDATE community_posts SET image_url=? WHERE id=? AND author_id=?');
+    if (!$update) { $conn->rollback(); vayuma_cm_fail('server', 'Image association failed.', 503); }
+    $update->bind_param('sii', $imageUrl, $newId, $pid);
+    if (!$update->execute()) { $update->close(); $conn->rollback(); vayuma_cm_fail('server', 'Image association failed.', 503); }
+    $update->close();
+}
+if (!$conn->commit()) { $conn->rollback(); vayuma_cm_fail('server', 'Post could not be committed.', 503); }
 
 try {
     $res = $conn->query('SELECT p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
