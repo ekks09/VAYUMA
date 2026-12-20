@@ -123,10 +123,10 @@ test('pull gesture only refreshes after a deliberate vertical pull at the top an
   w.eval(source.slice(start,end+5));
   const handlerSrc=source.slice(start,end+5);
   const handlerCode=handlerSrc.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'');
-  assert.ok(!handlerCode.includes('preventDefault'),
-    'the pull handler never cancels touch events — cancelling a touchmove poisons the whole gesture and blocks scrolling');
-  assert.match(handlerSrc, /addEventListener\('touchmove', \(event\) => \{[\s\S]*?\}, \{ passive: true \}\)/,
-    'the touchmove listener stays passive so the browser always owns scrolling');
+  assert.ok(handlerCode.includes('preventDefault'),
+    'only a downward gesture begun at the top is cancelled to keep the pull gesture anchored');
+  assert.match(handlerSrc, /addEventListener\('touchmove', \(event\) => \{[\s\S]*?\}, \{ passive: false \}\)/,
+    'the touchmove listener can cancel only the deliberate top-edge pull');
   assert.match(handlerSrc, /const atTop = \(\) => \(window\.scrollY \|\| 0\) <= 1/,
     'pull-to-refresh arms only at the very top with tolerance for sub-pixel scroll offsets');
   const touch=(type,x,y,target=feed)=>{
@@ -137,12 +137,12 @@ test('pull gesture only refreshes after a deliberate vertical pull at the top an
   };
 
   touch('touchstart',100,100); const ordinary=touch('touchmove',102,140); touch('touchend');
-  assert.equal(ordinary.defaultPrevented,false,'ordinary vertical movement remains native scrolling');
+  assert.equal(ordinary.defaultPrevented,true,'downward movement at document top is held for pull-to-refresh');
   assert.equal(refreshes,0,'sub-threshold movement does not refresh');
   assert.equal(hint.classList.contains('is-pulling'),false,'release clears the pull indicator');
 
   touch('touchstart',100,100); const deliberate=touch('touchmove',101,180); touch('touchend');
-  assert.equal(deliberate.defaultPrevented,false,'even the 72px deliberate top pull never cancels the touch');
+  assert.equal(deliberate.defaultPrevented,true,'a deliberate top pull remains anchored while refresh is armed');
   assert.equal(refreshes,1,'deliberate pull preserves the feed-only refresh action');
   assert.equal(hint.classList.contains('is-pulling'),false,'completed refresh releases gesture state');
 

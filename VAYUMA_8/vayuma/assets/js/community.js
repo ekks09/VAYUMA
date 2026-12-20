@@ -195,7 +195,7 @@ function toast(msg, actionLabel, action) {
 /* ------------------------------------------------------------------- API */
 function csrf() { return boot.csrf || ''; }
 async function api(path, body, method = 'GET', signal = null) {
-  const opts = method === 'GET' ? { credentials: 'same-origin' } : {
+  const opts = method === 'GET' ? { credentials: 'same-origin', cache: 'no-store' } : {
     method, credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
     body: JSON.stringify(body || {}),
@@ -370,12 +370,15 @@ function buildCard(post) {
     followBtn.onclick = (e) => { e.stopPropagation(); toggleFollow(post.author, followBtn); };
     top.appendChild(followBtn);
   }
-  const moreBtn = el('button', 'cm-iconbtn');
-  moreBtn.style.cssText = 'margin-left:auto;width:40px;height:40px;min-width:40px';
-  moreBtn.innerHTML = ic('more-horizontal');
-  moreBtn.setAttribute('aria-label', 'Post menu');
-  moreBtn.onclick = (e) => { e.stopPropagation(); openPostMenu(post); };
-  top.appendChild(moreBtn);
+  const isResearchItem = String(post.source_id || '').startsWith('research:');
+  if (!isResearchItem) {
+    const moreBtn = el('button', 'cm-iconbtn');
+    moreBtn.style.cssText = 'margin-left:auto;width:40px;height:40px;min-width:40px';
+    moreBtn.innerHTML = ic('more-horizontal');
+    moreBtn.setAttribute('aria-label', 'Post menu');
+    moreBtn.onclick = (e) => { e.stopPropagation(); openPostMenu(post); };
+    top.appendChild(moreBtn);
+  }
   who.appendChild(top);
   const sub = el('div', 'cm-who__sub');
   const circleLink = el('a', 'cm-circle-link', post.circle.name);
@@ -460,30 +463,43 @@ function buildCard(post) {
     }
   }
 
-  // action bar §4.6
-  const actions = el('div', 'cm-actions');
-  const vote = buildVote(post, () => renderFeed());
-  actions.appendChild(vote);
-  const cmt = el('button', 'cm-cmt-pill');
-  cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
-  cmt.onclick = (e) => { e.stopPropagation(); toggleInlineComments(post, card, cmt); };
-  actions.appendChild(cmt);
-  const right = el('div', 'cm-right');
-  const saveBtn = el('button');
-  saveBtn.innerHTML = ic(post.saved ? 'bookmark-check' : 'bookmark');
-  if (post.saved) saveBtn.classList.add('is-saved');
-  saveBtn.setAttribute('aria-label', t('save'));
-  saveBtn.onclick = (e) => { e.stopPropagation(); toggleSave(post, saveBtn); };
-  const shareBtn = el('button');
-  shareBtn.innerHTML = ic('share-2');
-  shareBtn.setAttribute('aria-label', t('share'));
-  shareBtn.onclick = (e) => { e.stopPropagation(); sharePost(post); };
-  right.appendChild(saveBtn);
-  right.appendChild(shareBtn);
-  actions.appendChild(right);
-  card.appendChild(actions);
-
-  card.addEventListener('click', () => openDetail(post.id));
+  // Publisher cards are attribution-only, not VAYUMA-authored posts: they have
+  // no VAYUMA vote/comment record and therefore expose no misleading actions.
+  if (isResearchItem) {
+    const sourceUrl = post.source && post.source.url;
+    if (sourceUrl) {
+      const sourceLink = el('a', 'cm-source-row', 'View original publisher item');
+      sourceLink.href = sourceUrl;
+      sourceLink.target = '_blank';
+      sourceLink.rel = 'noopener noreferrer';
+      sourceLink.addEventListener('click', (event) => event.stopPropagation());
+      card.appendChild(sourceLink);
+    }
+    card.addEventListener('click', () => { if (sourceUrl) window.open(sourceUrl, '_blank', 'noopener'); });
+  } else {
+    const actions = el('div', 'cm-actions');
+    const vote = buildVote(post, () => renderFeed());
+    actions.appendChild(vote);
+    const cmt = el('button', 'cm-cmt-pill');
+    cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
+    cmt.onclick = (e) => { e.stopPropagation(); toggleInlineComments(post, card, cmt); };
+    actions.appendChild(cmt);
+    const right = el('div', 'cm-right');
+    const saveBtn = el('button');
+    saveBtn.innerHTML = ic(post.saved ? 'bookmark-check' : 'bookmark');
+    if (post.saved) saveBtn.classList.add('is-saved');
+    saveBtn.setAttribute('aria-label', t('save'));
+    saveBtn.onclick = (e) => { e.stopPropagation(); toggleSave(post, saveBtn); };
+    const shareBtn = el('button');
+    shareBtn.innerHTML = ic('share-2');
+    shareBtn.setAttribute('aria-label', t('share'));
+    shareBtn.onclick = (e) => { e.stopPropagation(); sharePost(post); };
+    right.appendChild(saveBtn);
+    right.appendChild(shareBtn);
+    actions.appendChild(right);
+    card.appendChild(actions);
+    card.addEventListener('click', () => openDetail(post.id));
+  }
   return card;
 }
 
@@ -570,7 +586,7 @@ function buildVote(post, rerender) {
     api('vote.php', body, 'POST')
       .then((j) => {
         if (!j || !j.ok) {
-          if (j && j.error && ['offline', 'server'].includes(j.error.code)) { keepPendingLocally(); return; }
+          if (j && j.error && j.error.code === 'offline') { keepPendingLocally(); return; }
           toast(j && j.error && j.error.message ? j.error.message : (boot.lang === 'sw' ? 'Kura haikuhifadhiwa. Jaribu tena.' : 'Your vote wasn’t saved. Please try again.'));
           return;
         }
@@ -1203,29 +1219,23 @@ async function refreshFeedManually() {
   }, { passive: true });
   document.addEventListener('touchmove', (event) => {
     if (!tracking || event.touches.length !== 1) return;
-    // The document is moving (or no longer at the very top): the reader is
-    // scrolling — stand down completely instead of competing with the browser.
-    if (!atTop()) { reset(); return; }
     const dx = event.touches[0].clientX - startX;
     const dy = event.touches[0].clientY - startY;
-    // A horizontal gesture is always left to the category strip/browser; it
-    // can never arm or cancel the vertical pull-refresh state.
-    if (Math.abs(dx) > Math.abs(dy)) { reset(); return; }
-    distance = Math.max(0, dy);
+    // A horizontal gesture and upward/normal feed scrolling remain native.
+    // A downward gesture begun at the document top is the deliberate refresh
+    // gesture; cancel only that movement so the page stays anchored at scrollY=0.
+    if (Math.abs(dx) > Math.abs(dy) || dy <= 0) { reset(); return; }
+    if (!atTop()) { reset(); return; }
+    distance = dy;
+    if (distance > 0 && event.cancelable) event.preventDefault();
     if (distance > 12) {
       hint.classList.add('is-pulling');
       hintText.textContent = distance >= 72 ? t('pull_release') : t('pull_refresh');
-      // Never call preventDefault() here. Cancelling a touchmove poisons the
-      // whole touch gesture on touch engines: once the default is cancelled
-      // before the scroll starts, that same finger movement can no longer
-      // scroll the feed — users were left unable to scroll down after any
-      // deliberate or accidental top pull. The pull is only detected; the
-      // browser keeps ownership of scrolling, and release triggers refresh.
     } else if (hint.classList.contains('is-pulling')) {
       hint.classList.remove('is-pulling');
       hintText.textContent = t('pull_refresh');
     }
-  }, { passive: true });
+  }, { passive: false });
   document.addEventListener('touchend', () => {
     const shouldRefresh = tracking && distance >= 72 && atTop()
       && !state.loading && !manualRefreshBusy;

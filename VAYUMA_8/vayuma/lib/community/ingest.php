@@ -56,13 +56,17 @@ function vayuma_community_redact_urls(string $text): string
 function vayuma_community_run_ingestion(array $options = []): array
 {
     $started = microtime(true);
+    $dryRun = !empty($options['dry_run']);
     $timeoutSec = max(60, min(900, (int)($options['timeout_sec'] ?? 540)));
     $pipeline = vayuma_community_pipeline();
     $appRoot = dirname(__DIR__, 2); // .../vayuma
     $healthPath = $appRoot . '/assets/community-feed/community_feed_source_health.json';
+    $stageStats = ['fetched_count' => 0, 'filtered_host_count' => 0, 'upserted_count' => 0,
+        'skipped_existing_count' => 0, 'http_status' => null, 'db_error' => null, 'manifest_mismatches' => []];
+    $stageError = null;
 
     $finish = static function (bool $ok, ?string $error, string $stdout, string $stderr,
-                               ?array $health) use ($started, $healthPath, $appRoot): array {
+                               ?array $health) use ($started, $healthPath, $appRoot, &$stageStats, &$stageError): array {
         $generatedAt = null;
         $posts = 0;
         $current = $appRoot . '/assets/community-feed/community_feed_current.json';
@@ -75,6 +79,12 @@ function vayuma_community_run_ingestion(array $options = []): array
                 $posts = (int)($decoded['count'] ?? 0);
             }
         }
+        $diagnostics = $stageStats;
+        if (is_array($health['sources'] ?? null)) foreach ($health['sources'] as $sourceHealth) {
+            if (is_array($sourceHealth) && isset($sourceHealth['last_http_status'])) { $diagnostics['http_status'] = (int)$sourceHealth['last_http_status']; break; }
+        }
+        if ($stageError !== null) $diagnostics['db_error'] = $stageError;
+        error_log('community_ingestion_diagnostics=' . json_encode($diagnostics, JSON_UNESCAPED_SLASHES));
         return [
             'ok' => $ok,
             'error' => $error,
@@ -84,6 +94,8 @@ function vayuma_community_run_ingestion(array $options = []): array
             'health' => $health,
             'artifact_generated_at' => $generatedAt,
             'artifact_posts' => $posts,
+            'research_stage' => $stageStats,
+            'research_stage_error' => $stageError,
         ];
     };
 
@@ -165,6 +177,17 @@ function vayuma_community_run_ingestion(array $options = []): array
         }
     }
     $exitCode = proc_close($proc);
+    $fetchedMetadata = $workDir . '/fetched_sources.jsonl';
+    if (is_file($fetchedMetadata)) {
+        try {
+            require_once $appRoot . '/config/db.php';
+            if (!isset($conn) || !$conn instanceof mysqli) throw new RuntimeException('community_database_unavailable');
+            require_once __DIR__ . '/research_staging.php';
+            $stageStats = vayuma_community_stage_research_metadata($fetchedMetadata, $pipeline['dir'] . '/sources.json', $conn, $dryRun);
+        } catch (Throwable $stageFailure) {
+            $stageError = preg_replace('/[^a-zA-Z0-9_:-]/', '', $stageFailure->getMessage()) ?: 'research_stage_failed';
+        }
+    }
     vayuma_community_cleanup_dir($workDir);
 
     $health = null;
@@ -186,6 +209,9 @@ function vayuma_community_run_ingestion(array $options = []): array
     }
     if ($health === null) {
         return $finish(false, 'health_report_missing', $stdout, $stderr, null);
+    }
+    if ($stageError !== null) {
+        return $finish(false, 'research_stage_failed', $stdout, $stderr, $health);
     }
     return $finish(true, null, $stdout, $stderr, $health);
 }
@@ -220,6 +246,15 @@ function vayuma_community_ingestion_summary(array $result): array
         'generated_at' => isset($health['generated_at']) ? (string)$health['generated_at'] : null,
         'artifact_generated_at' => isset($result['artifact_generated_at']) ? (string)$result['artifact_generated_at'] : null,
         'artifact_posts' => (int)($result['artifact_posts'] ?? 0),
+        'fetched_count' => (int)($result['research_stage']['fetched_count'] ?? 0),
+        'filtered_host_count' => (int)($result['research_stage']['filtered_host_count'] ?? 0),
+        'upserted_count' => (int)($result['research_stage']['upserted_count'] ?? 0),
+        'skipped_existing_count' => (int)($result['research_stage']['skipped_existing_count'] ?? 0),
+        'http_status' => $result['research_stage']['http_status'] ?? (function () use ($sources) { foreach ($sources as $s) if ($s['last_http_status'] !== null) return $s['last_http_status']; return null; })(),
+        'db_error' => $result['research_stage']['db_error'] ?? ($result['research_stage_error'] ?? null),
+        'manifest_mismatches' => is_array($result['research_stage']['manifest_mismatches'] ?? null) ? $result['research_stage']['manifest_mismatches'] : [],
+        'research_stage' => is_array($result['research_stage'] ?? null) ? $result['research_stage'] : null,
+        'research_stage_error' => isset($result['research_stage_error']) ? (string)$result['research_stage_error'] : null,
         'sources' => $sources,
     ];
 }

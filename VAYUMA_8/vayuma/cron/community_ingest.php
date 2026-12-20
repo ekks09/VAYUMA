@@ -46,6 +46,16 @@ if ($provided === '' || !hash_equals($expected, $provided)) {
 
 require_once dirname(__DIR__) . '/lib/community/ingest.php';
 
+// Cross-process non-blocking lock: filesystem state belongs to the application
+// worker, not TiDB. A second trigger receives 429 rather than racing artifact
+// publication. The OS releases the lock if PHP exits or the worker restarts.
+$lockPath = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'vayuma-community-ingest.lock';
+$ingestLock = @fopen($lockPath, 'c');
+if (!$ingestLock || !@flock($ingestLock, LOCK_EX | LOCK_NB)) {
+    if (is_resource($ingestLock)) { fclose($ingestLock); }
+    vayuma_ingest_response(429, ['ok' => false, 'error' => 'ingestion_already_running', 'retry_after_sec' => 60]);
+}
+
 // Minimum interval: one run per 60 seconds regardless of caller cadence.
 $appRoot = dirname(__DIR__);
 $healthPath = $appRoot . '/assets/community-feed/community_feed_source_health.json';
@@ -68,7 +78,8 @@ if (is_file($healthPath)) {
     }
 }
 
-$result = vayuma_community_run_ingestion();
+$dryRun = (string)($_SERVER['HTTP_X_STAGING_DRY_RUN'] ?? '') === 'true';
+$result = vayuma_community_run_ingestion(['dry_run' => $dryRun]);
 $summary = vayuma_community_ingestion_summary($result);
 if (!$result['ok'] && in_array($result['error'], ['python_unavailable', 'pipeline_unavailable', 'workdir_unavailable'], true)) {
     vayuma_ingest_response(503, $summary);

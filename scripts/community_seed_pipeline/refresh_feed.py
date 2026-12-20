@@ -443,7 +443,8 @@ def _run_stages(args: argparse.Namespace, work_dir: Path,
     fetch_cmd = [sys.executable, str(PIPELINE / "fetch_sources.py"),
                  "--sources-file", str(args.sources_file), "--limit", str(args.limit),
                  "--pool-target", str(args.pool_target), "--output", str(fetched),
-                 "--health-output", str(fetch_health)]
+                 "--health-output", str(fetch_health),
+                 "--previous-health", str(args.health_output)]
     if args.public_feed_only:
         fetch_cmd.append("--public-feed-only")
     if not _call_stage(fetch_cmd, "fetch_sources.py"):
