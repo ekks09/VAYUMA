@@ -89,7 +89,8 @@ function vayuma_cm_is_local_image_path(string $path): bool
         '~^/?community_image\\.php\\?f=uploads(?:/u)?/\\d{4}/\\d{2}/[a-f0-9]{40}\\.(?:webp|jpe?g|png)$~iD',
         $path
     ) === 1;
-    return ($isSeedMedia || $isCommunityUpload) && vayuma_cm_is_local_resource_reference($path);
+    $isDatabaseMedia = preg_match('~^/?community_image\\.php\\?id=[1-9][0-9]{0,18}$~D', $path) === 1;
+    return ($isSeedMedia || $isCommunityUpload || $isDatabaseMedia) && vayuma_cm_is_local_resource_reference($path);
 }
 
 /** Recursively remove external references before the final response assertion. */
