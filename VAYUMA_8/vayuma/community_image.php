@@ -19,7 +19,13 @@ if (isset($_GET['id'])) {
                 || !hash_equals((string)$row['content_sha256'], hash('sha256', $bytes))))) {
         http_response_code(404); exit;
     }
-    header('Content-Type: ' . $mime); header('Content-Length: ' . strlen($bytes)); echo $bytes; exit;
+    $etag = '"' . (string)($row['content_sha256'] ?: hash('sha256', $bytes)) . '"';
+    header('ETag: ' . $etag);
+    header('Content-Type: ' . $mime); header('Content-Length: ' . strlen($bytes));
+    if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && trim((string)$_SERVER['HTTP_IF_NONE_MATCH']) === $etag) {
+        http_response_code(304); header_remove('Content-Length'); exit;
+    }
+    echo $bytes; exit;
 }
 // Existing legacy static-upload fallback remains supported while old records are migrated.
 $cmImgPath = ltrim((string)($_GET['f'] ?? ''), '/');

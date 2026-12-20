@@ -78,7 +78,8 @@ if (is_file($healthPath)) {
     }
 }
 
-$result = vayuma_community_run_ingestion();
+$dryRun = (string)($_SERVER['HTTP_X_STAGING_DRY_RUN'] ?? '') === 'true';
+$result = vayuma_community_run_ingestion(['dry_run' => $dryRun]);
 $summary = vayuma_community_ingestion_summary($result);
 if (!$result['ok'] && in_array($result['error'], ['python_unavailable', 'pipeline_unavailable', 'workdir_unavailable'], true)) {
     vayuma_ingest_response(503, $summary);

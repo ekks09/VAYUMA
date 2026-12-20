@@ -871,3 +871,21 @@ body:not(:has(.mkt-contact-bar)):has(.mkt-actionbar):has(.m-nav) main { padding-
 }
 .vayuma-store .mkt-store-head__search { padding-right: 14px; }
 @media (max-width: 420px) { .vayuma-store .mkt-store-head__search { padding-right: 10px; } }
+
+/* Narrow phone layout: give the Swahili promo headline the full card width,
+   then place its CTA below it instead of squeezing the copy into a sliver. */
+@media (max-width: 600px) {
+  .vayuma-store .mkt-promo {
+    height: auto;
+    min-height: 0;
+    padding: 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 10px;
+  }
+  .vayuma-store .mkt-promo__copy { width: 100%; flex: 0 1 auto; }
+  .vayuma-store .mkt-promo__copy strong { line-height: 1.25; overflow-wrap: anywhere; }
+  .vayuma-store .mkt-promo__copy span { line-height: 1.35; }
+  .vayuma-store .mkt-promo__cta { align-self: flex-start; max-width: 100%; white-space: nowrap; }
+}

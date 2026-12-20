@@ -116,5 +116,11 @@ $approvedMedia = [
     ],
 ];
 check(!vayuma_cm_contains_prohibited_reference($approvedMedia), 'approved seed media and hashed upload endpoint remain allowed');
+$publisherAttribution = ['source' => ['name' => 'FAO News', 'url' => 'https://www.fao.org/news/example']];
+$publisherSanitized = vayuma_cm_sanitize_response_data($publisherAttribution);
+check(($publisherSanitized['source']['url'] ?? '') === 'https://www.fao.org/news/example', 'allowlisted publisher URL is retained only inside source attribution');
+check(!vayuma_cm_contains_prohibited_reference($publisherSanitized), 'allowlisted publisher attribution passes the scoped safety check');
+$hostileAttribution = vayuma_cm_sanitize_response_data(['source' => ['url' => 'https://evil.example/post']]);
+check(!isset($hostileAttribution['source']['url']), 'unapproved publisher URL is removed');
 
 fwrite(STDOUT, "PASS community zero-link safety (" . count($cases) . " sanitizer cases, recursive response scan, local image path allowlist, artifact metadata guard, and encoded-form detection)\n");

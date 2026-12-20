@@ -196,3 +196,35 @@ test('fetch stage implements cooldown, HTTP status tracking and honest overall s
   assert.ok(fetch.includes('def compute_overall'), 'overall healthy/degraded/unavailable required');
   assert.ok(fetch.includes('health["overall"]'), 'overall written into the health report');
 });
+
+test('research staging upserts only metadata and preserves editorial review on retry', () => {
+  const staging = read('VAYUMA_8/vayuma/lib/community/research_staging.php');
+  assert.ok(staging.includes('INSERT INTO community_research_sources'), 'staging writes to existing table');
+  assert.ok(staging.includes('ON DUPLICATE KEY UPDATE'), 'external_id retries are idempotent');
+  const update = staging.slice(staging.indexOf('ON DUPLICATE KEY UPDATE'), staging.indexOf('\n    if (!$stmt)'));
+  for (const reviewed of ['editorial_status', 'source_terms_status', 'image_rights_status', 'public_feed_eligible', 'reviewed_by', 'reviewed_at', 'review_note']) {
+    assert.ok(!update.includes(reviewed), `${reviewed} is not overwritten on retry`);
+  }
+  assert.ok(staging.includes("'needs_review','unknown','unverified',0"), 'safe insert defaults are explicit');
+  assert.ok(staging.includes('function vayuma_community_review_research_source'), 'review service helper exists');
+  assert.ok(staging.includes("$terms === 'reviewed_allowed'"), 'terms gate required');
+  assert.ok(staging.includes("['verified_reusable', 'not_provided']"), 'image rights gate required');
+  assert.ok(staging.includes("$editorial === 'approved'"), 'editorial approval gate required');
+  const runner = read('VAYUMA_8/vayuma/lib/community/ingest.php');
+  assert.ok(runner.includes('vayuma_community_stage_research_metadata'), 'scheduled runner invokes metadata persistence');
+  assert.ok(runner.includes("$workDir . '/fetched_sources.jsonl'"), 'stages the raw source metadata output');
+});
+
+test('approved research records are gated in the Community API', () => {
+  const feed = read('VAYUMA_8/vayuma/api/community/feed.php');
+  assert.ok(feed.includes("editorial_status='approved' AND source_terms_status='reviewed_allowed'"));
+  assert.ok(feed.includes("image_rights_status IN ('verified_reusable','not_provided') AND public_feed_eligible=1"));
+  assert.ok(feed.includes("'source_url' => (string)$item['source_url']"), 'attribution URL remains metadata');
+  assert.ok(feed.includes('LIMIT 10000'), 'large approved archive remains cursor/offset pageable');
+  assert.ok(feed.includes("$_GET['post_type']"), 'post_type alias is supported alongside type');
+  assert.ok(feed.includes("$_GET['offset']"), 'bounded offset pagination is supported when cursor is absent');
+  assert.ok(feed.includes("'next_offset'"), 'offset continuation token is returned');
+  assert.ok(read('VAYUMA_8/vayuma/assets/js/community.js').includes('isResearchItem'), 'research cards render without farmer vote/comment actions');
+  const safety = read('VAYUMA_8/vayuma/lib/community/feed_safety.php');
+  assert.ok(safety.includes('vayuma_cm_is_approved_publisher_url'), 'publisher URL is allowlisted for source attribution only');
+});

@@ -370,12 +370,15 @@ function buildCard(post) {
     followBtn.onclick = (e) => { e.stopPropagation(); toggleFollow(post.author, followBtn); };
     top.appendChild(followBtn);
   }
-  const moreBtn = el('button', 'cm-iconbtn');
-  moreBtn.style.cssText = 'margin-left:auto;width:40px;height:40px;min-width:40px';
-  moreBtn.innerHTML = ic('more-horizontal');
-  moreBtn.setAttribute('aria-label', 'Post menu');
-  moreBtn.onclick = (e) => { e.stopPropagation(); openPostMenu(post); };
-  top.appendChild(moreBtn);
+  const isResearchItem = String(post.source_id || '').startsWith('research:');
+  if (!isResearchItem) {
+    const moreBtn = el('button', 'cm-iconbtn');
+    moreBtn.style.cssText = 'margin-left:auto;width:40px;height:40px;min-width:40px';
+    moreBtn.innerHTML = ic('more-horizontal');
+    moreBtn.setAttribute('aria-label', 'Post menu');
+    moreBtn.onclick = (e) => { e.stopPropagation(); openPostMenu(post); };
+    top.appendChild(moreBtn);
+  }
   who.appendChild(top);
   const sub = el('div', 'cm-who__sub');
   const circleLink = el('a', 'cm-circle-link', post.circle.name);
@@ -460,30 +463,43 @@ function buildCard(post) {
     }
   }
 
-  // action bar §4.6
-  const actions = el('div', 'cm-actions');
-  const vote = buildVote(post, () => renderFeed());
-  actions.appendChild(vote);
-  const cmt = el('button', 'cm-cmt-pill');
-  cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
-  cmt.onclick = (e) => { e.stopPropagation(); toggleInlineComments(post, card, cmt); };
-  actions.appendChild(cmt);
-  const right = el('div', 'cm-right');
-  const saveBtn = el('button');
-  saveBtn.innerHTML = ic(post.saved ? 'bookmark-check' : 'bookmark');
-  if (post.saved) saveBtn.classList.add('is-saved');
-  saveBtn.setAttribute('aria-label', t('save'));
-  saveBtn.onclick = (e) => { e.stopPropagation(); toggleSave(post, saveBtn); };
-  const shareBtn = el('button');
-  shareBtn.innerHTML = ic('share-2');
-  shareBtn.setAttribute('aria-label', t('share'));
-  shareBtn.onclick = (e) => { e.stopPropagation(); sharePost(post); };
-  right.appendChild(saveBtn);
-  right.appendChild(shareBtn);
-  actions.appendChild(right);
-  card.appendChild(actions);
-
-  card.addEventListener('click', () => openDetail(post.id));
+  // Publisher cards are attribution-only, not VAYUMA-authored posts: they have
+  // no VAYUMA vote/comment record and therefore expose no misleading actions.
+  if (isResearchItem) {
+    const sourceUrl = post.source && post.source.url;
+    if (sourceUrl) {
+      const sourceLink = el('a', 'cm-source-row', 'View original publisher item');
+      sourceLink.href = sourceUrl;
+      sourceLink.target = '_blank';
+      sourceLink.rel = 'noopener noreferrer';
+      sourceLink.addEventListener('click', (event) => event.stopPropagation());
+      card.appendChild(sourceLink);
+    }
+    card.addEventListener('click', () => { if (sourceUrl) window.open(sourceUrl, '_blank', 'noopener'); });
+  } else {
+    const actions = el('div', 'cm-actions');
+    const vote = buildVote(post, () => renderFeed());
+    actions.appendChild(vote);
+    const cmt = el('button', 'cm-cmt-pill');
+    cmt.innerHTML = ic('message-square', 18) + `<span>${post.comment_count > 0 ? fmtCount(post.comment_count) : t('comment')}</span>`;
+    cmt.onclick = (e) => { e.stopPropagation(); toggleInlineComments(post, card, cmt); };
+    actions.appendChild(cmt);
+    const right = el('div', 'cm-right');
+    const saveBtn = el('button');
+    saveBtn.innerHTML = ic(post.saved ? 'bookmark-check' : 'bookmark');
+    if (post.saved) saveBtn.classList.add('is-saved');
+    saveBtn.setAttribute('aria-label', t('save'));
+    saveBtn.onclick = (e) => { e.stopPropagation(); toggleSave(post, saveBtn); };
+    const shareBtn = el('button');
+    shareBtn.innerHTML = ic('share-2');
+    shareBtn.setAttribute('aria-label', t('share'));
+    shareBtn.onclick = (e) => { e.stopPropagation(); sharePost(post); };
+    right.appendChild(saveBtn);
+    right.appendChild(shareBtn);
+    actions.appendChild(right);
+    card.appendChild(actions);
+    card.addEventListener('click', () => openDetail(post.id));
+  }
   return card;
 }
 

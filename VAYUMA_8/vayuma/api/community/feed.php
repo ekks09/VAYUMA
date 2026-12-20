@@ -89,7 +89,7 @@ function vayuma_cm_feed_database_response(mysqli $conn, ?array $profile): never
     $sort = strtolower(trim((string)($_GET['sort'] ?? 'new')));
     $range = strtolower(trim((string)($_GET['range'] ?? 'all')));
     $circle = strtolower(trim((string)($_GET['circle'] ?? '')));
-    $postType = strtolower(trim((string)($_GET['type'] ?? '')));
+    $postType = strtolower(trim((string)($_GET['type'] ?? $_GET['post_type'] ?? '')));
     if (!in_array($postType, ['farmer_live', 'vc_guide', 'vc_alert', 'vc_market'], true)) $postType = '';
     $query = trim((string)($_GET['q'] ?? ''));
     $query = function_exists('mb_substr') ? mb_substr($query, 0, 80, 'UTF-8') : substr($query, 0, 80);
@@ -230,13 +230,14 @@ if ($uid > 0) {
 
 // --- Parse query params ------------------------------------------------------
 $circle   = strtolower(trim((string)($_GET['circle'] ?? '')));
-$typeFilter = strtolower(trim((string)($_GET['type'] ?? '')));
+$typeFilter = strtolower(trim((string)($_GET['type'] ?? $_GET['post_type'] ?? '')));
 if (!in_array($typeFilter, ['farmer_live', 'vc_guide', 'vc_alert', 'vc_market'], true)) $typeFilter = '';
 $queryFilter = trim((string)($_GET['q'] ?? ''));
 if (function_exists('mb_substr')) $queryFilter = mb_substr($queryFilter, 0, 80, 'UTF-8');
 else $queryFilter = substr($queryFilter, 0, 80);
 $limit    = max(1, min(VAYUMA_CM_PAGE_MAX, (int)($_GET['limit'] ?? VAYUMA_CM_PAGE_DEFAULT)));
 $cursor   = (string)($_GET['cursor'] ?? '');
+$offset   = $cursor === '' ? max(0, min(10000, (int)($_GET['offset'] ?? 0))) : 0;
 $mode     = strtolower(trim((string)($_GET['mode'] ?? $feedPreferences['feed_mode'])));
 $session  = substr((string)($_GET['session_nonce'] ?? ''), 0, 64);
 $deviceId = substr((string)($_GET['device_id'] ?? ''), 0, 64);
@@ -301,6 +302,47 @@ if (!empty($artifactResult['fallback'])) {
 $artifact = $artifactResult['artifact'];
 $poolMeta = $artifact['pool_meta'];
 $posts = $artifact['posts'];
+
+// Editorially approved publisher metadata is a first-class feed lane. Excerpts
+// are the bounded RSS/API metadata field; article pages and images are never
+// fetched here. The four gates are rechecked at read time, so stale artifacts
+// or an incomplete admin decision cannot expose a staged item.
+try {
+    if (vayuma_cm_table_exists($conn, 'community_research_sources')) {
+        $research = $conn->query("SELECT external_id,source_name,source_url,title,excerpt,published_at,category,harvested_at
+            FROM community_research_sources
+            WHERE editorial_status='approved' AND source_terms_status='reviewed_allowed'
+              AND image_rights_status IN ('verified_reusable','not_provided') AND public_feed_eligible=1
+            ORDER BY COALESCE(published_at,harvested_at) DESC, external_id DESC LIMIT 10000");
+        while ($research && ($item = $research->fetch_assoc())) {
+            $researchType = strtolower((string)($item['category'] ?? '')) === 'markets' ? 'vc_market' : 'vc_guide';
+            $researchCircle = match (strtolower((string)($item['category'] ?? ''))) {
+                'crops' => 'maize', 'livestock' => 'livestock', 'markets' => 'market',
+                'weather' => 'weather', default => 'general',
+            };
+            if ($circle !== '' && $circle !== $researchCircle) continue;
+            $pubAt = (string)($item['published_at'] ?: $item['harvested_at']);
+            $excerpt = trim(strip_external_links_php((string)($item['excerpt'] ?? '')));
+            $posts[] = [
+                'post_key' => (string)$item['external_id'], 'type' => $researchType, 'post_type' => $researchType,
+                'flair' => $researchType === 'vc_market' ? 'market' : 'guide', 'circle_slug' => $researchCircle,
+                'title' => strip_external_links_php((string)$item['title']), 'summary' => $excerpt,
+                'body' => $excerpt, 'body_paragraphs' => $excerpt !== '' ? [$excerpt] : [],
+                'image_url' => '', 'image_path' => '', 'image_alt' => '',
+                'created_at' => $pubAt, 'published_at' => $pubAt,
+                'desk_label' => strip_external_links_php((string)$item['source_name']),
+                'source_name' => strip_external_links_php((string)$item['source_name']),
+                'source_title' => strip_external_links_php((string)$item['title']),
+                'source_url' => (string)$item['source_url'], 'source_type' => 'publisher_metadata',
+                'source_license_tier' => 'metadata_only_attribution_required', 'source_id' => 'research:' . (string)$item['external_id'],
+                'author' => null, 'county' => '', 'risk_tier' => 'A', 'quality_score' => 0.8,
+            ];
+        }
+        if ($research) $research->free();
+    }
+} catch (Throwable $researchError) {
+    error_log('VAYUMA Community research feed lane unavailable: ' . get_class($researchError));
+}
 
 // --- Farmer posts are first-class ------------------------------------------
 // Merge the freshest moderated database posts into the artifact discovery
@@ -622,6 +664,8 @@ if ($cursor !== '') {
         }
     }
     if (!$found) $ordered = [];
+} elseif ($offset > 0) {
+    $ordered = array_slice($ordered, $offset);
 }
 if ($excludedKeys !== []) {
     $ordered = array_values(array_filter($ordered, static fn($item) => !in_array($item['post_key'], $excludedKeys, true)));
@@ -740,7 +784,10 @@ foreach ($pagePosts as $p) {
             'display_name' => strip_external_links_php((string)($p['author']['display_name'] ?? '')),
             'is_official' => !empty($p['author']['is_official']),
             'is_following' => !empty($p['author']['is_following']),
+            'is_external' => !empty($p['author']['is_external']),
         ];
+    } elseif (str_starts_with((string)($p['source_id'] ?? ''), 'research:')) {
+        $authorOut = ['handle' => '', 'display_name' => $sourceName, 'is_official' => false, 'is_following' => false, 'is_external' => true];
     }
     $out[] = [
         'post_key' => $pk,
@@ -762,7 +809,9 @@ foreach ($pagePosts as $p) {
         'source_title' => $sourceTitle,
         'source_license_tier' => $licenseTier,
         'source_type' => strip_external_links_php((string)($p['source_type'] ?? '')),
-        'source' => ['name' => $sourceName, 'title' => $sourceTitle, 'url' => '', 'license' => $sourceLicense, 'year' => null],
+        'source' => ['name' => $sourceName, 'title' => $sourceTitle,
+            'url' => str_starts_with((string)($p['source_id'] ?? ''), 'research:') ? (string)($p['source_url'] ?? '') : '',
+            'license' => $sourceLicense, 'year' => null],
         'county' => strip_external_links_php((string)($p['county_tag'] ?? $p['county'] ?? '')),
         'risk_tier' => strip_external_links_php((string)($p['risk_tier'] ?? 'A')),
         'image_w' => is_numeric($p['image_w'] ?? null) ? (int)$p['image_w'] : null,
@@ -824,6 +873,7 @@ vayuma_cm_json(true, [
     'posts' => $out,
     'next_cursor' => $nextCursor,
     'has_more' => $hasMore,
+    'next_offset' => $cursor === '' && $hasMore ? $offset + count($pagePosts) : null,
     'circle' => $circle,
     'mode' => $mode,
     'count' => count($out),

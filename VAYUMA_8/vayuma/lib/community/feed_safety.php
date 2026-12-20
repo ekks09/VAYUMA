@@ -81,6 +81,27 @@ function vayuma_cm_is_local_resource_reference(string $reference): bool
     return true;
 }
 
+/** True only for an HTTPS attribution URL on an enabled manifest publisher host. */
+function vayuma_cm_is_approved_publisher_url(string $url): bool
+{
+    $parts = parse_url(trim($url));
+    if (!is_array($parts) || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
+        || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) return false;
+    $host = strtolower((string)$parts['host']);
+    $pipeline = trim((string)(getenv('VAYUMA_FEED_PIPELINE_DIR') ?: ''));
+    $candidates = array_filter([$pipeline . '/sources.json', dirname(__DIR__, 4) . '/scripts/community_seed_pipeline/sources.json']);
+    foreach ($candidates as $file) {
+        $manifest = json_decode((string)@file_get_contents($file), true);
+        foreach (($manifest['sources'] ?? []) as $source) {
+            if (empty($source['enabled']) || empty($source['public_feed_eligible'])) continue;
+            foreach ((array)($source['allowed_hosts'] ?? []) as $allowed) {
+                if ($host === strtolower((string)$allowed)) return true;
+            }
+        }
+    }
+    return false;
+}
+
 /** True only for the pipeline's first-party community media namespace. */
 function vayuma_cm_is_local_image_path(string $path): bool
 {
@@ -94,7 +115,7 @@ function vayuma_cm_is_local_image_path(string $path): bool
 }
 
 /** Recursively remove external references before the final response assertion. */
-function vayuma_cm_sanitize_response_data(mixed $value): mixed
+function vayuma_cm_sanitize_response_data(mixed $value, string $parentKey = ''): mixed
 {
     if (is_array($value)) {
         $clean = [];
@@ -103,13 +124,18 @@ function vayuma_cm_sanitize_response_data(mixed $value): mixed
             if ($keyText !== '' && preg_match('/(?:^|_)(?:source|external)_?(?:url|link)(?:$|_)/i', $keyText)) {
                 continue;
             }
+            if ($keyText === 'url' && $parentKey === 'source' && is_string($child)
+                && vayuma_cm_is_approved_publisher_url($child)) {
+                $clean[$key] = trim($child);
+                continue;
+            }
             if ($keyText !== '' && preg_match('/(?:url|link|href|src|image_path)$/i', $keyText)) {
                 if (is_string($child) && vayuma_cm_is_local_resource_reference($child)) {
                     $clean[$key] = trim(vayuma_cm_decode_link_encodings($child));
                 }
                 continue;
             }
-            $clean[$key] = vayuma_cm_sanitize_response_data($child);
+            $clean[$key] = vayuma_cm_sanitize_response_data($child, $keyText);
         }
         return $clean;
     }
@@ -120,15 +146,17 @@ function vayuma_cm_sanitize_response_data(mixed $value): mixed
 }
 
 /** Detect encoded/escaped external references recursively in response values. */
-function vayuma_cm_contains_prohibited_reference(mixed $value): bool
+function vayuma_cm_contains_prohibited_reference(mixed $value, string $parentKey = ''): bool
 {
     if (is_array($value)) {
         foreach ($value as $key => $child) {
+            if (is_string($key) && $key === 'url' && $parentKey === 'source'
+                && is_string($child) && vayuma_cm_is_approved_publisher_url($child)) continue;
             if (is_string($key) && (preg_match('/(?:^|_)(?:source|external)_?(?:url|link)(?:$|_)/i', $key)
                 || vayuma_cm_contains_prohibited_reference($key))) {
                 return true;
             }
-            if (vayuma_cm_contains_prohibited_reference($child)) {
+            if (vayuma_cm_contains_prohibited_reference($child, (string)$key)) {
                 return true;
             }
         }

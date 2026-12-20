@@ -211,13 +211,17 @@ function vayuma_setup_community_converge(mysqli $conn): array
             } catch (Throwable $e) { $out['errors'][] = $table . '.' . $cm[1] . ': ' . $e->getMessage(); }
         }
     }
-    // Idempotent reference seeds from the rebuild (circles + @Vayuma_VC): the
-    // CREATEs alone cannot converge data. Without circles the feed had no P
-    // slots to fill and stayed empty over a full corpus (2026-12-14).
-    // community_circles.slug is a PRIMARY KEY, so INSERT IGNORE is a safe
-    // no-op on re-runs; the profiles statement carries its own NOT EXISTS.
+    // Converge reference data only (circles + @Vayuma_VC). The rebuild file
+    // also contains 40 example community_posts INSERTs; executing those from
+    // a routine schema convergence silently fabricates/reintroduces feed
+    // content on ordinary requests and admin health/seed actions. Keep those
+    // examples available for an explicit, reviewed SQL operation, but never
+    // apply them as part of runtime convergence.
     if (preg_match_all('/^INSERT[\s\S]*?;\s*$/m', $sql, $ins)) {
         foreach ($ins[0] as $stmt) {
+            if (preg_match('/^INSERT\s+(?:IGNORE\s+)?INTO\s+`?community_posts`?/i', trim($stmt))) {
+                continue;
+            }
             $stmt = preg_replace('/^INSERT\s+INTO/i', 'INSERT IGNORE INTO', rtrim(trim($stmt), ';'));
             try { $conn->query($stmt); }
             catch (Throwable $e) { $out['errors'][] = 'seed: ' . $e->getMessage(); }

@@ -152,7 +152,7 @@ if ($hasImage) {
         }
         $blob = (string)ob_get_clean();
         imagedestroy($src); imagedestroy($dst);
-        if ($encoded && $blob !== '') {
+        if ($encoded && $blob !== '' && strlen($blob) <= 2621440) {
             $imageBlob = $blob;
             $imageMime = $storedExt === 'webp' ? 'image/webp' : 'image/jpeg';
             $imageUrl = 'pending-db-media';
