@@ -301,13 +301,16 @@ function vayuma_cf_weighted_pick(array $rows, int $take): array
     return $out;
 }
 
-/** Generated kn:<fact>:<county>:<edition> copies are localizations of one fact,
- * not independent posts. Keep the canonical county/edition (Mombasa + edition
- * 1) in every feed/archive query; this also hides legacy copies already seeded. */
+/** Hide legacy generated/localized material from user-facing database feeds.
+ * vf-* are repository-authored example field notes (not farmer submissions or
+ * publisher imports); kn:* are generated county/edition copies, of which only
+ * the canonical edition is eligible. Rows stay in TiDB for audit and existing
+ * references/interactions; this predicate only excludes them from feed reads. */
 function vayuma_cf_seed_unique_filter(string $alias = 'p'): string
 {
     $alias = preg_match('/^[a-zA-Z][a-zA-Z0-9_]*$/D', $alias) ? $alias : 'p';
-    return " AND ({$alias}.seed_key IS NULL OR {$alias}.seed_key NOT LIKE 'kn:%' OR RIGHT({$alias}.seed_key, 4) = ':1:1')";
+    return " AND ({$alias}.seed_key IS NULL OR {$alias}.seed_key NOT LIKE 'vf-%')"
+        . " AND ({$alias}.seed_key IS NULL OR {$alias}.seed_key NOT LIKE 'kn:%' OR RIGHT({$alias}.seed_key, 4) = ':1:1')";
 }
 
 /** Hydration columns shared by every branch (spec §7.3.4: one statement). */

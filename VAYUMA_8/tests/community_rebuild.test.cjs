@@ -135,3 +135,21 @@ test('no fabricated social proof in the seed path (spec §0.6)', () => {
   const feed = read('vayuma/lib/community/Feed.php');
   assert.ok(feed.includes("'Field Guide'") || read('vayuma/lib/community/core.php').includes("'Field Guide'"), 'Field Guide display_time');
 });
+
+test('legacy repository examples are retained in TiDB but excluded from database feeds', () => {
+  const feed = read('vayuma/lib/community/Feed.php');
+  assert.ok(feed.includes("seed_key NOT LIKE 'vf-%'"),
+    'vf-* migration examples are excluded without deleting or mutating records');
+  assert.ok(feed.includes("RIGHT({$alias}.seed_key, 4) = ':1:1'"),
+    'existing canonical county-edition rule remains in place');
+});
+
+test('runtime convergence never auto-inserts example Community posts', () => {
+  const setup = read('vayuma/lib/setup_databases.php');
+  const start = setup.indexOf('function vayuma_setup_community_converge');
+  const converge = setup.slice(start, setup.indexOf('function vayuma_setup_autoload(mysqli', start));
+  assert.ok(converge.includes("community_posts`?/i"),
+    'community_posts migration inserts are explicitly skipped during convergence');
+  assert.match(converge, /also contains 40 example community_posts INSERTs/,
+    'the intentional non-seeding behavior is documented');
+});
