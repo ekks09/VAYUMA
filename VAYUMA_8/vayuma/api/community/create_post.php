@@ -211,13 +211,14 @@ if (!$stmt->execute()) {
 $newId = (int)$conn->insert_id;
 $stmt->close();
 if ($imageBlob !== null) {
-    $media = $conn->prepare("INSERT INTO community_post_media (post_id,user_id,storage_driver,storage_key,url,mime,width,height,file_size,blob_bytes,created_at) VALUES (?,?,'tidb_blob',?,'',?,?,?, ?, ?,UTC_TIMESTAMP())");
+    $media = $conn->prepare("INSERT INTO community_post_media (post_id,user_id,storage_driver,storage_key,url,mime,width,height,file_size,content_sha256,blob_bytes,created_at) VALUES (?,?,'tidb_blob',?,'',?,?,?,?,?,?,UTC_TIMESTAMP())");
     if (!$media) { $conn->rollback(); vayuma_cm_fail('server', 'Image persistence is unavailable.', 503); }
     $storageKey = bin2hex(random_bytes(24));
     $mime = (string)$imageMime; $width = (int)$imageW; $height = (int)$imageH; $bytes = strlen($imageBlob);
+    $sha256 = hash('sha256', $imageBlob);
     $nullBlob = null;
-    $media->bind_param('iissiiib', $newId, $uid, $storageKey, $mime, $width, $height, $bytes, $nullBlob);
-    $media->send_long_data(7, $imageBlob);
+    $media->bind_param('iissiiisb', $newId, $uid, $storageKey, $mime, $width, $height, $bytes, $sha256, $nullBlob);
+    $media->send_long_data(8, $imageBlob);
     if (!$media->execute()) { $media->close(); $conn->rollback(); vayuma_cm_fail('server', 'Image could not be persisted.', 503); }
     $mediaId = (int)$conn->insert_id; $media->close();
     $imageUrl = 'community_image.php?id=' . $mediaId;

@@ -19,6 +19,10 @@ test('artifact-backed social writes and feed reads use users.id for user_id colu
   assert.match(comments, /\$stmt->bind_param\('siisssis', \$postKey, \$parentId, \$userId/);
   assert.match(vote, /\$userId = \(int\)\(\$profile\['user_id'\]/);
   assert.match(vote, /\$stmt->bind_param\('siss', \$postKey, \$userId, \$vote/);
+  assert.match(vote, /INSERT IGNORE INTO community_post_metrics/);
+  assert.match(vote, /SELECT post_key FROM community_post_metrics WHERE post_key=\? FOR UPDATE/);
+  assert.match(vote, /AND post_key = \?/,
+    'idempotency lookup is scoped to the same stable post key');
   assert.match(feed, /\$uid = vayuma_cm_user_id\(\)/);
   assert.match(feed, /community_post_votes WHERE user_id = \? AND post_key IN/);
   assert.match(feed, /community_feed_exposure \(user_id, post_key/);

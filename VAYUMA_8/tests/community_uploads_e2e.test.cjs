@@ -21,7 +21,7 @@ test('composer + uploads: client compression and server re-encode (spec §4.9/§
   assert.ok(api.includes("$storedExt = 'jpg'"), 'JPEG fallback is given a truthful filename when GD lacks WebP encoding');
   assert.ok(api.includes('$imageBlob = $blob'), 're-encoded image bytes are retained for TiDB persistence');
   assert.ok(api.includes("$encoded && $blob !== ''"), 'failed/empty image encodes never get saved as successful uploads');
-  assert.ok(api.includes("storage_driver,storage_key,url,mime,width,height,file_size,blob_bytes"), 'post media is persisted with its post association in TiDB');
+  assert.ok(api.includes('community_post_media (post_id,user_id,storage_driver,storage_key,url,mime,width,height,file_size,content_sha256,blob_bytes'), 'post media and SHA-256 are persisted with their post association in TiDB');
   assert.ok(api.includes('$conn->begin_transaction()') && api.includes('$conn->commit()'), 'post and media association commit atomically');
   assert.ok(api.includes('> 8 * 1024 * 1024'), 'server enforces upload size limit');
   assert.ok(api.includes('new finfo(FILEINFO_MIME_TYPE)'), 'server checks file MIME signature');
