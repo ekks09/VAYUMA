@@ -85,6 +85,22 @@ VAYUMA_CLAIM_ENABLED=1
 ```
 
 - Staff Access requires a signed-in account **and** the staff passphrase. When `VAYUMA_ONBOARDING_PHONES` is set, the signed-in account's current phone must also be allowed; explicit site admins in `VAYUMA_ADMIN_USER_IDS` are trusted. The older `VAYUMA_ONBOARDING_ALLOWED_PHONES` and `VAYUMA_STAFF_ONBOARD_PHONES` names remain aliases, but new deployments should use `VAYUMA_ONBOARDING_PHONES` everywhere.
+- **Who sees the "Staff Access" entry in the account menu** (2026-12-22 field question:
+  "on my account I see Staff Access, other phones don't"). The entry is rendered per
+  request by `includes/header_user_menu.php`, so it is a permission decision, not a
+  deployment one — committing code does not make it appear for anyone. It shows when ANY
+  of these is true for the signed-in account: (1) its user ID is a site admin
+  (`config/admin.php` `$ADMIN_USER_IDS`, or env `VAYUMA_ADMIN_USER_IDS`); (2) this session
+  has completed the staff passphrase unlock (`vayuma_staff_unlocked`); (3) this session has
+  additionally unlocked admin tools (`vayuma_staff_admin_active`, 30-minute idle TTL); or
+  (4) `VAYUMA_ONBOARDING_PHONES` contains the phone currently stored on that account and
+  that account is the only owner of the phone identity. Two traps that cost time:
+  `users.is_staff = 1` in the database does **not** reveal this entry — it only exempts the
+  account from subscription expiry (`lib/subscription_lib.php`); and routes (2)/(3) live in
+  a PHP session file on the server, so they vanish on every redeploy, restart or free-tier
+  spin-down and on each new device. For a team, configure (1) or (4) so visibility is
+  deterministic; the passphrase remains the second factor for the portal itself, and
+  `onboarding.php` answers directly at its URL even when the menu entry is not yet visible.
 - Claiming requires **both** flags. The farmer enters the enrolled phone and National ID and sets an email and password for sign-in; the claim flow does not send SMS and needs no SMS-provider credentials. Five incorrect National ID attempts lock the claim. With either feature flag off, claim CTAs and claim actions stay disabled; staff intake itself is not disabled by these claiming flags.
 - Without a valid `VAYUMA_FARMER_ID_KEY` (or before the ID-storage column migration is applied), IDs are never stored in plaintext. Staff and farmers can still save the rest of onboarding; claiming and ID correction stay unavailable until the key/schema is configured. The profile page explains this instead of failing the whole setup.
 - If the location seed has not run, staff county entry uses the validated 47-county catalogue. Detailed sub-county/ward choices still require the official location migration/seed.
