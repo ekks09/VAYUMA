@@ -21,6 +21,13 @@ test('service worker upgrades public cache and bypasses manifest',async()=>{
  const caches={keys:async()=>['vayuma-public-v16','vayuma-public-v17','vayuma-public-v18','vayuma-public-v19','other-app-cache'],delete:async key=>{deleted.push(key);},open:async()=>({})};
  const self={registration:{scope:'https://example.test/app/'},clients:{claim:async()=>{claimed=true;}},addEventListener:(type,fn)=>listeners[type]=fn};
  vm.runInNewContext(read('sw.js').toString(),{URL,self,caches,fetch:async()=>{},Response});
- let wait;listeners.activate({waitUntil:p=>{wait=p}});await wait;assert.deepEqual(deleted.sort(),['vayuma-public-v16','vayuma-public-v17','vayuma-public-v18']);assert.ok(claimed);
+ let wait;listeners.activate({waitUntil:p=>{wait=p}});await wait;
+ // Pin override (2026-12-22 consistent versioning): activate purges by RULE, not
+ // by a hand-kept list. The curated list is why devices accumulated buckets they
+ // could never leave — v54 shipped while v19 sat there, served by a worker that no
+ // longer exists. Every stale vayuma-* bucket goes; a third-party cache on the same
+ // origin ('other-app-cache') is still untouched, and the active bucket survives.
+ assert.deepEqual(deleted.sort(),['vayuma-public-v16','vayuma-public-v17','vayuma-public-v18','vayuma-public-v19']);
+ assert.ok(!deleted.includes('vayuma-public-v54'),'the active bucket is never deleted');assert.ok(claimed);
  let intercepted=false;listeners.fetch({request:{method:'GET',url:'https://example.test/app/manifest.json?v=brand-2',mode:'cors',headers:new Headers()},respondWith:()=>{intercepted=true;}});assert.equal(intercepted,false);
 });

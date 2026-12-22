@@ -40,7 +40,49 @@ Options -Indexes
     ForceType application/manifest+json
   </Files>
 </IfModule>
+# ─────────────────────────────────────────────────────────────────────────────
+# Consistent versioning (2026-12-22).
+#
+# The app had no document policy: Apache answered HTML with no Cache-Control, so
+# browsers applied heuristic freshness and users kept loading the previous
+# release's pages, CSS and service-worker shell after a deploy — while 149 page
+# scripts hand-minted `?v=` tokens unrelated to the file contents.
+#
+# The policy is enforced here (it covers all 187 page scripts, whether or not
+# they send their own headers) and mirrored by includes/app_version.php, which
+# generates the content-hashed tokens and the X-Vayuma-Version identity.
+#
+#   • documents             → never cached
+#   • ?v=…-<content hash>   → immutable (the URL cannot outlive its bytes)
+#   • every other asset     → always revalidated (ETag / If-Modified-Since → 304)
+#   • sw.js and manifest    → always revalidated, so an update is found now
+# ─────────────────────────────────────────────────────────────────────────────
 <IfModule mod_headers.c>
+  # A token ending in "-<10 hex>" was minted by includes/app_version.php from the
+  # file's own contents. Only those may be cached forever: a hand-written
+  # `?v=20261218` does not change when the file does, so marking it immutable
+  # would strand browsers on stale CSS for a year.
+  <IfModule mod_setenvif.c>
+    SetEnvIf Query_String "(^|&)v=[0-9A-Za-z._-]*-[0-9a-f]{10}($|&)" vayuma_content_hashed=1
+  </IfModule>
+
+  # 1. HTML documents and PHP pages: never reused, never shared. Signed-in
+  #    screens must not survive in a cache on a device used by several farmers.
+  <FilesMatch "\.(?:php|html)$">
+    Header setifempty Cache-Control "no-cache, no-store, must-revalidate"
+    Header setifempty Pragma "no-cache"
+    Header setifempty Expires "0"
+  </FilesMatch>
+
+  # 2. Static assets: revalidate by default, immutable when content-hashed.
+  <FilesMatch "\.(?:css|js|mjs|woff2|woff|ttf|otf|webp|avif|png|jpg|jpeg|svg|gif|ico)$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+    Header set Cache-Control "public, max-age=31536000, immutable" env=vayuma_content_hashed
+    Header set Cache-Control "public, max-age=0, must-revalidate" env=!vayuma_content_hashed
+  </FilesMatch>
+
+  # 3. Discovery files last so they override the asset rules above (mod_headers
+  #    applies in order): a cached worker is why an update never lands.
   <FilesMatch "^(sw\.js|manifest\.(?:webmanifest|json))$">
     Header set Cache-Control "no-cache"
   </FilesMatch>

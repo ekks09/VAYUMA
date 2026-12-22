@@ -7,6 +7,8 @@ require_once __DIR__ . '/includes/account_admin.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/admin_console.php';
+require_once __DIR__ . '/includes/app_version.php';
+vayuma_version_headers();
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !vayuma_admin_panel_access()) {
     http_response_code(403);
     exit('Administrator access is not enabled for this account. Open Admin from Staff Access after unlocking admin tools.');
@@ -193,7 +195,7 @@ $icons = [
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#07140f"><meta name="robots" content="noindex,nofollow">
 <title>Admin Control Room | VAYUMA TRIX</title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/admin-control.css?v=2">
+<link rel="stylesheet" href="<?= vayuma_asset('assets/css/admin-control.css?v=2') ?>">
 </head>
 <body class="admin-control-page">
 <div class="ac-shell">

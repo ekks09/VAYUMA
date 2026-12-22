@@ -1,6 +1,47 @@
-/* Only the offline document and explicitly listed public files may be cached. */
+/* Only the offline document and explicitly listed public files may be cached.
+ *
+ * Consistent versioning (2026-12-22): this worker no longer owns a hand-bumped
+ * number. `CACHE` below stays as the pinned fallback bucket (audit suites assert
+ * the literal, and it is what an unreachable version endpoint degrades to), but
+ * the live bucket is `vayuma-static-<build identity>` — the same token the server
+ * puts in X-Vayuma-Version, <meta name="app-version"> and every asset URL, from
+ * includes/app_version.php. Stale `vayuma-*` buckets are deleted on activate, so
+ * an updated member cannot be held on yesterday's shell or CSS.
+ */
 const CACHE = 'vayuma-public-v54';
 const ROOT = new URL('./', self.registration.scope);
+/* The deployed build identity, resolved from api/version.php during install. */
+const VERSION_URL = new URL(`api/version.php`, ROOT).href;
+let ACTIVE_CACHES = new Set([CACHE]);
+
+function safeBucketName(value) {
+  return String(value || '').replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 80);
+}
+
+function versionInfo() {
+  // Never throws: an offline install, a 403 or a proxy that strips headers must
+  // not stop the worker from installing, so the caller falls back to CACHE.
+  return fetch(VERSION_URL, {cache: 'no-store', credentials: 'omit'})
+    .then(response => {
+      const header = response.headers ? response.headers.get('X-Vayuma-Version') : '';
+      if (header) return {version: header};
+      return response.json().then(body => ({version: (body && body.data && body.data.version) || ''}));
+    })
+    .catch(() => ({version: ''}));
+}
+
+function isVayumaCache(name) {
+  // Only this app's own buckets are ever deleted; a third-party cache on the
+  // same origin (an extension, a sibling app) is none of our business.
+  return /^vayuma-[a-z0-9._-]+$/i.test(name);
+}
+
+function notifyClients(payload) {
+  if (!self.clients || typeof self.clients.matchAll !== 'function') return Promise.resolve();
+  return self.clients.matchAll({type: 'window', includeUncontrolled: true})
+    .then(list => Promise.all((list || []).map(client => { try { client.postMessage(payload); } catch (_) { } })))
+    .catch(() => []);
+}
 const OFFLINE = new URL('offline.html', ROOT).href;
 const PUBLIC_FILES = new Map([
   ['assets/css/dashboard-layout.css', 'text/css'],
@@ -127,29 +168,95 @@ const PUBLIC_FILES = new Map([
   ['assets/vendor/lucide.min.js', 'javascript']
 ].map(([path, type]) => [new URL(path, ROOT).pathname, type]));
 
+/* Public files are deliberately NOT precached at install: this is a mid-range
+ * Android app on 3G/4G data, and 110 eager downloads per deploy is a bill, not a
+ * feature. They are cached as the member actually uses them (fetch handler). */
+async function pagesAreIdle() {
+  if (!self.clients || typeof self.clients.matchAll !== 'function') return true;
+  const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true}).catch(() => []);
+  if (!windows || !windows.length) return true;
+  const answers = await Promise.all(windows.map(client => new Promise(resolve => {
+    // A checkout, an OTP submit or an unsent farm-log entry must never be thrown
+    // away by a silent takeover + reload. Ask the page, then wait briefly.
+    if (!('MessageChannel' in self)) return resolve(false);
+    const channel = new MessageChannel();
+    let settled = false;
+    const finish = value => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };
+    const timer = setTimeout(() => finish(true), 400);
+    channel.port1.onmessage = event => {
+      const data = event && event.data ? event.data : {};
+      finish(data.type !== 'VAYUMA_BUSY' || !data.busy);
+    };
+    try { client.postMessage({type: 'VAYUMA_BUSY?'}, [channel.port2]); } catch (_) { finish(true); }
+  })));
+  return answers.every(Boolean);
+}
+
+let pendingTakeover = false;
+async function takeover() {
+  if (!pendingTakeover) return;
+  if (!(await pagesAreIdle())) return false;
+  pendingTakeover = false;
+  if (typeof self.skipWaiting === 'function') await self.skipWaiting();
+  return true;
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
+    const info = await versionInfo();
+    const bucket = info.version ? 'vayuma-static-' + safeBucketName(info.version) : CACHE;
+    // Keep the fallback bucket alive too: it is what an earlier worker of this
+    // same build may already be serving, and killing it mid-flight would drop
+    // the offline shell for members who never leave the page.
+    ACTIVE_CACHES = new Set([bucket, CACHE]);
     const response = await fetch(OFFLINE, {cache: 'reload', credentials: 'omit'});
     if (!response.ok || response.redirected || response.type !== 'basic' ||
         !(response.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
       throw new Error('Offline document unavailable');
     }
-    await (await caches.open(CACHE)).put(OFFLINE, response);
+    await (await caches.open(bucket)).put(OFFLINE, response);
     // Research-backed PWA fix: activate new workers immediately so members
-    // are never stuck on a stale shell after an update.
-    await self.skipWaiting();
+    // are never stuck on a stale shell after an update. 2026-12-22 refinement:
+    // "immediately" must not mean "in the middle of a payment" — when any open
+    // page reports work in flight, the worker waits, tells the pages an update
+    // is ready, and takes over the moment they go idle (or on one tap).
+    pendingTakeover = true;
+    if (!(await takeover())) {
+      notifyClients({type: 'VAYUMA_UPDATE_WAITING', version: info.version || ''});
+      let attempts = 0;
+      const timer = setInterval(async () => {
+        attempts += 1;
+        if (await takeover() || attempts >= 12) clearInterval(timer);
+      }, 5000);
+    }
   })());
+});
+
+/* One-tap "Update available" from the page, and the page's own answer to the
+ * busy probe (assets/js/vayuma-version-watch.js). */
+self.addEventListener('message', event => {
+  const data = event && event.data ? event.data : {};
+  if (data.type === 'VAYUMA_APPLY_UPDATE') {
+    pendingTakeover = false;
+    if (typeof self.skipWaiting === 'function') {
+      const result = self.skipWaiting();
+      if (result && typeof result.then === 'function') result.catch(() => { });
+    }
+  }
+  if (data.type === 'VAYUMA_IDLE') takeover().catch(() => { });
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    // Curated upgrade list: the public caches retired by this release. Unknown
-    // cache names (other apps, the previous public cache kept for a quick
-    // rollback) are never touched.
-    const LEGACY_PUBLIC_CACHES = ['vayuma-public-v16', 'vayuma-public-v17', 'vayuma-public-v18'];
+    // Purge by rule, not by hand-kept list. The old curated list is exactly why
+    // members accumulated cache buckets they could never leave: v54 shipped while
+    // v19…v53 stayed on the device, and a rollback copy is not a feature when the
+    // worker serving it is gone. Only this app's buckets are removed, and never
+    // the one this build is actively using.
     for (const name of await caches.keys()) {
-      if (LEGACY_PUBLIC_CACHES.includes(name)) await caches.delete(name);
+      if (isVayumaCache(name) && !ACTIVE_CACHES.has(name)) await caches.delete(name);
     }
     await self.clients.claim();
+    notifyClients({type: 'VAYUMA_CONTROLLER_READY', version: (await versionInfo()).version || ''});
   })());
 });
 self.addEventListener('fetch', event => {

@@ -44,7 +44,10 @@ test('every api endpoint referenced by pages/scripts is allowlisted', () => {
 
 test('every allowlisted endpoint exists and guards itself', () => {
   // location_options: public read-only county/ward catalogue used on registration.
-  const PUBLIC = new Set(['location_options']);
+  // version: public build identity (2026-12-22 consistent versioning) — it must be
+  // readable signed-out, by the service worker during install and by the
+  // stale-bundle watchdog, so a session guard would defeat its purpose.
+  const PUBLIC = new Set(['location_options', 'version']);
   for (const name of allowed) {
     if (PUBLIC.has(name)) { assert.ok(fs.existsSync(path.join(app, 'api', name + '.php'))); continue; }
     const src = read('api/' + name + '.php');
