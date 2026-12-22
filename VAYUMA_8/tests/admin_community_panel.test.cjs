@@ -151,8 +151,11 @@ test('workflow actions run on Node 24 and install the declared pipeline dependen
     'pipeline dependencies come from requirements.txt');
   assert.ok(workflow.includes('import certifi'), 'the run proves the CA bundle resolved');
   assert.ok(workflow.includes('failure_severity=degrade'), 'annotations distinguish non-blocking sources');
-  const verify = read('.github/workflows/verify-render-docker-context.yml');
-  assert.ok(!/actions\/checkout@v4|actions\/setup-python@v5/.test(verify), 'the sibling pipeline workflow upgraded too');
+  for (const sibling of ['verify-render-docker-context', 'production-smoke']) {
+    const other = read(`.github/workflows/${sibling}.yml`);
+    assert.ok(!/actions\/(checkout|setup-python|setup-node)@v[1-5]\b/.test(other),
+      `${sibling}: no action still runs on Node 20`);
+  }
 });
 
 test('TLS: verification is strict, certifi is the default bundle, and one bad chain cannot fail the run', () => {
