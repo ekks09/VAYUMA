@@ -11,3 +11,43 @@
 .va-sidebar--visual .va-action-symbol--money,.va-sidebar--visual .va-action-symbol--card{background:#fff0dc;color:#98571b}
 .va-sidebar--visual .va-action-symbol--ai,.va-sidebar--visual .va-action-symbol--book,.va-sidebar--visual .va-action-symbol--people{background:#f0eafe;color:#6946a1}
 .va-sidebar--visual :is(.va-nav-item,.va-dash-sidebar--nav-item,.va-logout-item,.va-install-entry)[aria-disabled="true"] .va-action-symbol{filter:grayscale(.65);opacity:.75}
+
+/* ── Redesigned farmer navigation (2026-12-22) ─────────────────────────────────────
+   One tint per subject family, so colour carries meaning: land and crops are green,
+   money and trade are amber/blue, advisory and AI are violet, warnings are clay.
+   Names come from frontend/images/nav-icons.svg via data-nav-icon, so PHP and the
+   overlay tile share the same vocabulary. */
+.va-sidebar--visual .va-action-symbol--overview,
+.va-sidebar--visual .va-action-symbol--farms,
+.va-sidebar--visual .va-action-symbol--barn,
+.va-sidebar--visual .va-action-symbol--score{background:#e4f4e9;color:#087443}
+.va-sidebar--visual .va-action-symbol--livestock,
+.va-sidebar--visual .va-action-symbol--soil,
+.va-sidebar--visual .va-action-symbol--opportunity,
+.va-sidebar--visual .va-action-symbol--produce{background:#f0f6db;color:#4f7010}
+.va-sidebar--visual .va-action-symbol--tasks,
+.va-sidebar--visual .va-action-symbol--climate,
+.va-sidebar--visual .va-action-symbol--weather{background:#fff4d9;color:#996000}
+.va-sidebar--visual .va-action-symbol--market,
+.va-sidebar--visual .va-action-symbol--schemes,
+.va-sidebar--visual .va-action-symbol--services{background:#e7f2ff;color:#245c9c}
+.va-sidebar--visual .va-action-symbol--cashbook,
+.va-sidebar--visual .va-action-symbol--subscription{background:#fff0dc;color:#98571b}
+.va-sidebar--visual .va-action-symbol--community,
+.va-sidebar--visual .va-action-symbol--ai{background:#f0eafe;color:#6946a1}
+.va-sidebar--visual .va-action-symbol--crop-health,
+.va-sidebar--visual .va-action-symbol--verify{background:#e9f8f2;color:#0f766e}
+.va-sidebar--visual .va-action-symbol--help,
+.va-sidebar--visual .va-action-symbol--default{background:#eef1f4;color:#3f5560}
+.va-sidebar--visual .va-action-symbol--exit{background:#fff0ed;color:#ad3f36}
+/* The active row keeps one accent for every destination: colour identifies the
+   section, the accent identifies where you are. */
+.va-sidebar--visual :is(.va-nav-item--active,[aria-current="page"]) .va-action-symbol{background:#087443;color:#fff}
+/* Without JavaScript the server-rendered sprite icon is what the member sees, so it
+   gets the same tile treatment instead of a bare 20px stroke. Scoped to the shell that
+   opted in, and only while the overlay has NOT run. */
+.va-sidebar:not(.va-sidebar--visual) .va-nav-item .va-nav-icon,
+.va-dash-sidebar:not(.va-sidebar--visual) .va-nav-item .va-nav-icon{display:inline-grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:#eef7f1;color:#087443}
+.va-sidebar:not(.va-sidebar--visual) .va-nav-item--active .va-nav-icon{background:#087443;color:#fff}
+@media (prefers-reduced-motion:no-preference){.va-sidebar--visual .va-action-symbol{transition:background .16s ease,color .16s ease}}
+@media (prefers-contrast:more){.va-sidebar--visual .va-action-symbol{background:#fff;color:currentColor;border:1px solid currentColor}}

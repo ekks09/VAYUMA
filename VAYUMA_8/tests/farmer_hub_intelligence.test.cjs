@@ -94,8 +94,11 @@ test('sidebar labels shortened and header pill unclipped', () => {
   }
   assert.doesNotMatch(php, /'Crops & Enterprises' =>|'Expenses & Ledger' =>|'Government Schemes' =>/);
   const icons = read('includes/dashboard_farmer_icon.php');
-  assert.match(icons, /'Crops & Livestock'=>'livestock'/);
-  assert.match(icons, /'Community'=>'cooperative'/);
+  /* 2026-12-22 icon redesign: the glyph is now chosen by DESTINATION, not by English
+   * label, because the label-keyed map rendered every Kiswahili sidebar as one identical
+   * 'checkmark'. Same meanings, honest keys — see tests/farmer_sidebar_icons.test.cjs. */
+  assert.match(icons, /'crops_enterprises\.php'\s*=>\s*'livestock'/, 'Crops & Livestock keeps a livestock glyph');
+  assert.match(icons, /'community\.php'\s*=>\s*'community'/, 'Local Pulse keeps a community glyph');
   const css = read('assets/css/farmer-dashboard.css');
   assert.match(css, /\.fd-shell \.va-sidebar--nav a\.va-nav-item > span \{[^}]*white-space: normal;/s);
   assert.match(css, /\.fd-shell \.va-topbar--user \{ flex: none;/);

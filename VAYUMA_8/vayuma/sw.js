@@ -83,6 +83,7 @@ const PUBLIC_FILES = new Map([
   ['frontend/js/profile-photo.js', 'javascript'],
   ['frontend/js/vayuma-ui.js', 'javascript'],
   ['frontend/images/icons.svg', 'image/svg+xml'],
+  ['frontend/images/nav-icons.svg', 'image/svg+xml'],
   ['assets/images/brand/app-icon-192.png', 'image/png'],
   ['assets/images/brand/app-icon-512.png', 'image/png'],
   ['assets/images/brand/maskable-192.png', 'image/png'],
