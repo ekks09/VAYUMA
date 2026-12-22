@@ -177,13 +177,22 @@ function vayuma_cm_heartbeat_due(int $lastRunTs, int $now, int $intervalSeconds 
  * A circle is only filled when it is genuinely quiet, and a key that already
  * exists in the corpus (any week) is skipped so the bank keeps moving forward.
  */
-function vayuma_cm_heartbeat_plan(array $catalogue, array $circleLatest, array $publishedKeys, array $everCount, string $cycle, int $cap, int $now, int $corpusTotal = 0): array
+function vayuma_cm_heartbeat_plan(array $catalogue, array $circleLatest, array $publishedKeys, array $everCount, string $cycle, int $cap, int $now, int $corpusTotal = 0, array $circleTotals = []): array
 {
     $cap = max(1, $cap);
     $quiet = [];
     foreach ($circleLatest as $slug => $lastTs) {
         // An empty circle (last = 0) is always quiet — that is the priority case.
         $quiet[$slug] = ((int)$lastTs === 0) || (($now - (int)$lastTs) >= VAYUMA_HEARTBEAT_QUIET_HOURS * 3600);
+        // A circle that has only ever held one or two posts also counts as needing a
+        // prompt even when its last post was minutes ago: an active but visibly empty
+        // circle still reads as a dead circle to a member opening it. Only applies when
+        // the caller supplied real totals, so a caller checking the pure time rule can
+        // leave it out.
+        if (array_key_exists($slug, $circleTotals)
+            && (int)$circleTotals[$slug] < VAYUMA_HEARTBEAT_CIRCLE_MIN_POSTS) {
+            $quiet[$slug] = true;
+        }
     }
     $quietPool = [];
     $anyPool = [];
@@ -365,9 +374,11 @@ function vayuma_cm_heartbeat_run($conn, array $opts = []): array
     $latest = vayuma_cm_heartbeat_circle_latest($conn);
     $report['circles'] = count($latest);
     $quietLatest = [];
+    $circleTotals = [];
     $corpusTotal = 0;
     foreach ($latest as $slug => $row) {
         $quietLatest[$slug] = (int)$row['last'];
+        $circleTotals[$slug] = (int)$row['total'];
         $corpusTotal += (int)$row['total'];
     }
     $report['corpus'] = $corpusTotal;
@@ -376,7 +387,7 @@ function vayuma_cm_heartbeat_run($conn, array $opts = []): array
     $known = vayuma_cm_heartbeat_existing_keys($conn);
     $plan = array_slice(
         vayuma_cm_heartbeat_plan(vayuma_cm_heartbeat_catalogue(), $quietLatest,
-            $known['keys'], $known['ever'], $cycle, $remaining, $now, $corpusTotal),
+            $known['keys'], $known['ever'], $cycle, $remaining, $now, $corpusTotal, $circleTotals),
         0, $remaining
     );
     if (!$plan) {

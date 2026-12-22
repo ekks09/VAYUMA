@@ -238,6 +238,29 @@ test('the planner fills empty and quiet circles, one prompt each, capped', { ski
 });
 
 // ── the writer, against the scripted connection ───────────────────────────────
+test('a thin circle counts as needing a prompt even when it just posted', { skip: phpAvailable ? false : 'no PHP runtime' }, () => {
+  const body = heartbeatProgram([tableStubs]) + `
+    $catalogue = [
+      ['k' => 'c1', 'circle' => 'weather', 'flair' => 'question', 'risk' => 'A', 'title' => 'C1', 'body' => 'w'],
+      ['k' => 'd1', 'circle' => 'livestock', 'flair' => 'tip', 'risk' => 'A', 'title' => 'D1', 'body' => 'v'],
+    ];
+    $now = 1770000000;
+    $fresh = ['weather' => $now - 60, 'livestock' => $now - 60];
+    // Same timestamps; only the per-circle totals differ.
+    $thin = vayuma_cm_heartbeat_plan($catalogue, $fresh, [], [], '2026-12', 6, $now, 400,
+      ['weather' => 1, 'livestock' => 9]);
+    $stocked = vayuma_cm_heartbeat_plan($catalogue, $fresh, [], [], '2026-12', 6, $now, 400,
+      ['weather' => 4, 'livestock' => 9]);
+    echo json_encode(['thin' => array_column($thin, 'circle'), 'stocked' => array_column($stocked, 'circle')]);
+  `;
+  const r = JSON.parse(runPhp(body));
+  assert.deepEqual(r.thin, ['weather'], 'a circle with one post is topped up to the minimum');
+  assert.deepEqual(r.stocked, [], 'a fresh, well-stocked circle is still left alone');
+  // The rule is only real if the writer actually supplies the totals.
+  const runBody = extractFn(heartbeatSrc, 'vayuma_cm_heartbeat_run');
+  assert.match(runBody, /\$corpusTotal, \$circleTotals\)/, 'run() passes per-circle totals to the planner');
+});
+
 test('run() publishes due prompts once, as official guides, and reports it', { skip: phpAvailable ? false : 'no PHP runtime' }, () => {
   const out = runPhp(heartbeatProgram([tableStubs, fakeConn]) + `
     $GLOBALS['INSERTED'] = [];
