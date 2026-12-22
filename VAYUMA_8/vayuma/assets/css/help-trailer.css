@@ -2,67 +2,74 @@
    VAYUMA — floating help launcher & welcome-film panel
    ---------------------------------------------------------------------
    Rendered by includes/help_trailer.php on every screen (via includes/
-   pwa.php). The button is a transparent glass tile parked BOTTOM-LEFT:
-   bottom-right belongs to the AI assistant launcher (.vayuma-ai-fab) and
-   the bottom centre to the toast stack and the mobile dock, so this layer
-   mirrors the launcher's geometry instead of competing with it.
+   pwa.php). The tile is a transparent glass question mark parked
+   BOTTOM-LEFT: bottom-right belongs to the AI assistant launcher
+   (.vayuma-ai-fab) and the bottom centre to the toast stack + mobile dock.
 
-   Contract inherited from assets/css/vayuma-tokens.css:
-     • backdrop-filter only on floating layers (this is one);
-     • motion is transform/opacity only and dies under prefers-reduced-motion;
-     • no !important anywhere; dock clearance uses the shared tokens.
+   2026-12-22 redesign pass (user: "the UI you created doesn't look polished,
+   they just look like vertically aligned text that don't fit well horizontally,
+   plus no good UI card formats"):
+     • quick-start destinations are real cards — icon tile, title, one-line
+       description, chevron — in a 2-column grid on wide sheets and a single
+       column on phones, so rows never stretch across 600px of dead space;
+     • the film sits in a framed media card with a caption bar, so it reads as
+       content rather than an embedded rectangle;
+     • a proper empty-state card replaces the bare sentence when no video exists;
+     • typography comes from the app font stack (the earlier `font: … inherit`
+       shorthand was invalid CSS and silently dropped).
+   Motion is transform/opacity only and dies under prefers-reduced-motion.
    ===================================================================== */
 
-.vy-help { position: relative; }
+.vy-help { position: relative; font-family: var(--vy-font, var(--vy-sans, "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif)); }
 
 /* ---------- 1. The launcher ------------------------------------------ */
 .vy-help-fab {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
   bottom: 84px;                       /* desktop / no dock */
-  z-index: 40;                        /* same tier as the AI launcher */
+  z-index: 40;                        /* same tier as the AI launcher, never above modals */
   width: 54px; height: 54px; padding: 0;
   display: grid; place-items: center;
-  border: 1px solid rgba(16, 185, 129, .38);
-  border-radius: 16px;
-  /* Transparent: the page shows through the glass, so the button never hides
-     content on the dense dashboards. */
-  background: var(--bg-glass, rgba(17, 24, 20, .74));
+  border: 1px solid rgba(16, 185, 129, .42);
+  border-radius: 17px;
+  /* Transparent glass: content stays readable underneath on dense dashboards. */
+  background: var(--bg-glass, rgba(17, 24, 20, .78));
   -webkit-backdrop-filter: var(--glass-blur, blur(14px));
   backdrop-filter: var(--glass-blur, blur(14px));
   color: var(--accent-emerald, #10B981);
-  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, .55);
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .06);
   cursor: pointer;
-  transition: transform 120ms ease, border-color 160ms ease, box-shadow 160ms ease, opacity 180ms ease;
+  transition: transform 140ms ease, border-color 180ms ease, box-shadow 180ms ease, opacity 200ms ease;
 }
-.vy-help-fab svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.vy-help-fab:hover { border-color: rgba(16, 185, 129, .72); transform: translateY(-1px); }
-.vy-help-fab:active { transform: scale(.94); }
+.vy-help-fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.vy-help-fab:hover { border-color: rgba(16, 185, 129, .8); transform: translateY(-2px); }
+.vy-help-fab:active { transform: scale(.93); }
 .vy-help-fab:focus-visible { outline: 3px solid var(--accent-emerald, #10B981); outline-offset: 3px; }
 
-/* "You haven't seen the film yet" nudge. Purely decorative, removed by JS once
-   the panel has been opened on this device. */
+/* "You haven't seen the film yet" nudge; JS drops it after the first open. */
 .vy-help-fab__dot {
-  position: absolute; top: 9px; right: 9px;
-  width: 9px; height: 9px; border-radius: 50%;
+  position: absolute; top: 8px; right: 8px;
+  width: 10px; height: 10px; border-radius: 50%;
   background: var(--accent-gold, #F59E0B);
-  box-shadow: 0 0 0 0 rgba(245, 158, 11, .55);
-  animation: vy-help-pulse 2.6s ease-out infinite;
+  box-shadow: 0 0 0 3px rgba(9, 13, 11, .9), 0 0 0 0 rgba(245, 158, 11, .5);
+  animation: vy-help-pulse 2.8s ease-out infinite;
 }
 .vy-help[data-seen="1"] .vy-help-fab__dot { display: none; }
 @keyframes vy-help-pulse {
-  0%   { box-shadow: 0 0 0 0 rgba(245, 158, 11, .5); }
-  70%  { box-shadow: 0 0 0 11px rgba(245, 158, 11, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+  0%   { box-shadow: 0 0 0 3px rgba(9, 13, 11, .9), 0 0 0 0 rgba(245, 158, 11, .5); }
+  70%  { box-shadow: 0 0 0 3px rgba(9, 13, 11, .9), 0 0 0 12px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 3px rgba(9, 13, 11, .9), 0 0 0 0 rgba(245, 158, 11, 0); }
 }
 .vy-help-fab__tip {
   position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%);
-  padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(16, 185, 129, .28);
-  background: var(--bg-surface-elevated, #18221D); color: var(--text-primary, #eaf3ec);
-  font: 600 12px/1.2 inherit; white-space: nowrap;
-  opacity: 0; pointer-events: none; transition: opacity 160ms ease;
+  padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, .28);
+  background: var(--bg-surface-elevated, #18221D); color: #eaf3ec;
+  font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity 180ms ease;
 }
 .vy-help-fab:hover .vy-help-fab__tip, .vy-help-fab:focus-visible .vy-help-fab__tip { opacity: 1; }
+/* Hover labels do not exist on touch, and would risk a horizontal overflow. */
+@media (hover: none) { .vy-help-fab__tip { display: none; } }
 
 /* ---------- 2. Mobile dock clearance --------------------------------- */
 @media (max-width: 1024px) {
@@ -70,85 +77,156 @@
 }
 /* A page that died half-way owns the screen (same rule the AI launcher obeys). */
 body:has(#vy-page-fatal) .vy-help { display: none; }
-/* An open chat drawer or install prompt already owns the corner: sit back. */
+/* Never float above the open assistant drawer. */
 body:has(.vy-chat-overlay) .vy-help-fab { opacity: 0; pointer-events: none; }
 
-/* ---------- 3. Backdrop + panel -------------------------------------- */
+/* ---------- 3. Backdrop + sheet -------------------------------------- */
 .vy-help-backdrop {
   position: fixed; inset: 0; z-index: 10030;
-  background: rgba(5, 10, 8, .68);
-  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-  opacity: 0; transition: opacity 180ms ease;
+  background: rgba(5, 10, 8, .72);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  opacity: 0; transition: opacity 200ms ease;
 }
 .vy-help.is-open .vy-help-backdrop { opacity: 1; }
 
 .vy-help-panel {
   position: fixed; z-index: 10040;
-  left: 50%; bottom: 0; transform: translate(-50%, 16px);
-  width: min(100vw, 600px);
-  max-height: min(92dvh, 780px);
+  left: 50%; bottom: 0; transform: translate(-50%, 18px);
+  width: min(100vw, 660px);
+  max-height: min(92dvh, 820px);
   overflow-y: auto; overscroll-behavior: contain;
-  padding: 18px 18px calc(20px + env(safe-area-inset-bottom, 0px));
-  border: 1px solid rgba(16, 185, 129, .22);
+  padding: 20px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid rgba(16, 185, 129, .2);
   border-bottom: 0;
-  border-radius: 22px 22px 0 0;
-  background: var(--bg-surface, #111814);
-  box-shadow: 0 -18px 48px rgba(0, 0, 0, .5);
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(180deg, #141d18 0%, var(--bg-surface, #111814) 42%);
+  box-shadow: 0 -22px 60px rgba(0, 0, 0, .58);
   color: var(--text-primary, #eaf3ec);
   opacity: 0; visibility: hidden;
-  transition: opacity 200ms ease, transform 240ms cubic-bezier(.22, 1, .36, 1), visibility 200ms;
+  transition: opacity 200ms ease, transform 260ms cubic-bezier(.22, 1, .36, 1), visibility 200ms;
 }
 .vy-help.is-open .vy-help-panel { opacity: 1; transform: translate(-50%, 0); visibility: visible; }
 @media (min-width: 720px) {
   .vy-help-panel {
-    bottom: auto; top: 50%; transform: translate(-50%, calc(-50% + 14px));
-    width: min(92vw, 600px); border-radius: 22px; border-bottom: 1px solid rgba(16, 185, 129, .22);
-    padding-bottom: 20px;
+    bottom: auto; top: 50%; transform: translate(-50%, calc(-50% + 16px));
+    width: min(92vw, 660px); border-radius: 24px; border-bottom: 1px solid rgba(16, 185, 129, .2);
+    padding-bottom: 22px;
   }
   .vy-help.is-open .vy-help-panel { transform: translate(-50%, -50%); }
 }
+/* `hidden` is how the JS expresses the closed state. An author-level display on
+   .vy-help-panel would override the UA's [hidden] { display: none }, leaving an
+   invisible dialog in the layout and the accessibility tree — so say it explicitly.
+   Specificity (class + attribute) beats the plain class rules above, and it is
+   declared after them, so the open transition still runs. */
+.vy-help-panel[hidden], .vy-help-backdrop[hidden] { display: none; }
+
 body.vy-help-scroll-lock { overflow: hidden; }
 
-/* ---------- 4. Panel contents ---------------------------------------- */
-.vy-help__head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
-.vy-help__eyebrow { margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--accent-emerald, #10B981); text-transform: uppercase; }
-.vy-help__head h2 { margin: 0; font-size: 1.16rem; font-weight: 800; letter-spacing: -.01em; }
-.vy-help__close {
-  margin-left: auto; flex: none; width: 44px; height: 44px;
-  border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px;
-  background: transparent; color: inherit; font-size: 22px; line-height: 1; cursor: pointer;
+/* ---------- 4. Header ------------------------------------------------ */
+.vy-help__head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+.vy-help__eyebrow {
+  margin: 0 0 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .16em;
+  color: var(--accent-emerald, #10B981); text-transform: uppercase;
 }
-.vy-help__close:hover { border-color: rgba(16, 185, 129, .5); }
+.vy-help__head h2 { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.vy-help__sub { margin: 5px 0 0; font-size: .84rem; line-height: 1.5; color: #9fb0a5; }
+.vy-help__close {
+  margin-left: auto; flex: none; width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px;
+  background: rgba(255, 255, 255, .03); color: #cfdcd3;
+  font-size: 20px; line-height: 1; cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, transform 120ms ease;
+}
+.vy-help__close:hover { border-color: rgba(16, 185, 129, .55); color: #fff; transform: rotate(90deg); }
 .vy-help__close:focus-visible { outline: 3px solid var(--accent-emerald, #10B981); outline-offset: 2px; }
 
-.vy-help__media { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+/* ---------- 5. The film card ---------------------------------------- */
+.vy-help__media {
+  position: relative; border-radius: 16px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: #040705; aspect-ratio: 16 / 9;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .4), 0 14px 34px -18px rgba(0, 0, 0, .8);
+}
 .vy-help__video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
-.vy-help__hint, .vy-help__missing { margin: 10px 0 0; font-size: .84rem; line-height: 1.5; color: var(--text-secondary, #a9b8ad); }
+.vy-help__caption {
+  display: flex; align-items: center; gap: 10px;
+  margin: 10px 0 0; padding: 0 2px;
+  font-size: .8rem; color: #9fb0a5;
+}
+.vy-help__chip {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px; border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, .3); background: rgba(16, 185, 129, .1);
+  color: var(--accent-emerald, #10B981); font-size: 11px; font-weight: 700; white-space: nowrap;
+}
 
-.vy-help__links { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+/* Empty state: the film is not on the host yet. */
+.vy-help__empty {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px; border-radius: 16px;
+  border: 1px dashed rgba(16, 185, 129, .32);
+  background: rgba(16, 185, 129, .05);
+}
+.vy-help__empty svg { flex: none; width: 34px; height: 34px; fill: none; stroke: var(--accent-emerald, #10B981); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.vy-help__empty p { margin: 0; font-size: .84rem; line-height: 1.55; color: #b8c8bd; }
+.vy-help__empty strong { display: block; font-size: .92rem; color: #eaf3ec; margin-bottom: 2px; }
+
+/* ---------- 6. Quick-start cards ------------------------------------- */
+.vy-help__section-label {
+  margin: 18px 2px 9px; font-size: 10.5px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: #7d8f84;
+}
+.vy-help__links {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: 1fr; gap: 10px;
+}
+@media (min-width: 560px) { .vy-help__links { grid-template-columns: 1fr 1fr; } }
 .vy-help__links a {
-  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px;
-  padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px;
-  background: var(--bg-surface-elevated, #18221D); text-decoration: none; color: inherit;
-  transition: border-color 160ms ease, transform 120ms ease;
+  display: grid; grid-template-columns: 40px 1fr 18px; align-items: center; gap: 12px;
+  min-height: 66px; padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, .09); border-radius: 16px;
+  background: var(--bg-surface-elevated, #18221D);
+  color: inherit; text-decoration: none;
+  transition: border-color 180ms ease, transform 140ms ease, background 180ms ease;
 }
-.vy-help__links a:hover { border-color: rgba(16, 185, 129, .5); transform: translateY(-1px); }
+.vy-help__links a:hover { border-color: rgba(16, 185, 129, .55); background: #1b2620; transform: translateY(-2px); }
 .vy-help__links a:focus-visible { outline: 3px solid var(--accent-emerald, #10B981); outline-offset: 2px; }
-.vy-help__links strong { font-size: .93rem; font-weight: 700; }
-.vy-help__links small { grid-column: 1; font-size: .78rem; color: var(--text-secondary, #a9b8ad); }
-.vy-help__links span { grid-row: 1 / span 2; align-self: center; color: var(--accent-emerald, #10B981); font-weight: 700; }
-
-.vy-help__foot { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .07); font-size: .78rem; color: var(--text-muted, #8c958e); }
-.vy-help__ghost {
-  margin-left: auto; flex: none; padding: 8px 12px; border: 0; border-radius: 999px;
-  background: transparent; color: var(--text-secondary, #a9b8ad); font: 600 .78rem/1 inherit; cursor: pointer;
+.vy-help__ico {
+  width: 40px; height: 40px; display: grid; place-items: center;
+  border-radius: 12px; background: rgba(16, 185, 129, .12);
+  color: var(--accent-emerald, #10B981);
 }
-.vy-help__ghost:hover { color: var(--text-primary, #eaf3ec); background: rgba(255, 255, 255, .06); }
+.vy-help__ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.vy-help__copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: break-word; }
+.vy-help__copy strong { font-size: .92rem; font-weight: 700; letter-spacing: -.01em; }
+.vy-help__copy small { font-size: .77rem; line-height: 1.45; color: #93a49a; }
+/* Touch has no :hover, so give the press itself a state. */
+.vy-help__links a:active { transform: scale(.985); border-color: rgba(16, 185, 129, .45); }
+.vy-help__go { color: var(--accent-emerald, #10B981); font-size: 17px; font-weight: 800; justify-self: end; }
+
+/* ---------- 7. Footer ------------------------------------------------ */
+.vy-help__foot {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .07);
+  font-size: .77rem; color: #7d8f84;
+}
+.vy-help__ghost {
+  margin-left: auto; flex: none; padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 999px;
+  background: transparent; color: #a9b8ad; font-size: .77rem; font-weight: 700; cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+.vy-help__ghost:hover { color: #eaf3ec; background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .2); }
+.vy-help__ghost:focus-visible { outline: 3px solid var(--accent-emerald, #10B981); outline-offset: 2px; }
 .vy-help[hidden] { display: none; }
 
-/* ---------- 5. Reduced motion ---------------------------------------- */
+/* ---------- 8. Reduced motion ---------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .vy-help-fab__dot { animation: none; }
-  .vy-help-fab, .vy-help-fab__tip, .vy-help-backdrop, .vy-help-panel, .vy-help__links a { transition: none; }
+  .vy-help-fab, .vy-help-fab__tip, .vy-help-backdrop, .vy-help-panel,
+  .vy-help__links a, .vy-help__close { transition: none; }
   .vy-help-fab:hover, .vy-help__links a:hover { transform: none; }
+  .vy-help__close:hover { transform: none; }
 }

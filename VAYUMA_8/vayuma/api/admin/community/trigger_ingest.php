@@ -24,8 +24,19 @@ function trigger_json(int $status, array $data): never {
 }
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') { header('Allow: POST'); trigger_json(405,['ok'=>false,'error'=>'method_not_allowed']); }
 if (empty($_SESSION['user_id']) || (($_SESSION['logged_in'] ?? false) !== true)) trigger_json(403,['ok'=>false,'error'=>'admin_required']);
+// The admin gate lives in includes/account_admin.php (vayuma_admin_panel_access),
+// NOT in config/admin.php, which only defines is_vayuma_admin(). Requiring just
+// config/admin.php left the function undefined, `function_exists()` returned false
+// and EVERY request — including a genuinely unlocked admin — was refused with
+// admin_required. Fixed 2026-12-22 (user: "Sync external Feeds … displays error that
+// i should signin Again from Staff access … despite actually doing that").
 require_once dirname(__DIR__, 3) . '/config/admin.php';
-if (!function_exists('vayuma_admin_panel_access') || !vayuma_admin_panel_access()) trigger_json(403,['ok'=>false,'error'=>'admin_required']);
+require_once dirname(__DIR__, 3) . '/includes/account_admin.php';
+if (!function_exists('vayuma_admin_panel_access')) {
+    // A missing gate must never masquerade as "you are not an admin".
+    trigger_json(500, ['ok' => false, 'error' => 'admin_gate_unavailable']);
+}
+if (!vayuma_admin_panel_access()) trigger_json(403,['ok'=>false,'error'=>'admin_required']);
 require_once dirname(__DIR__, 3) . '/includes/csrf.php';
 if (!function_exists('vayuma_csrf_valid') || !vayuma_csrf_valid()) trigger_json(403,['ok'=>false,'error'=>'csrf_invalid']);
 $token=trim((string)(getenv('VAYUMA_COMMUNITY_INGEST_TOKEN') ?: ''));

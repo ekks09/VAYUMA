@@ -69,6 +69,29 @@ test('the tile is bottom-left, transparent and clears the dock', () => {
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/, 'motion optional');
 });
 
+test('panel is a card layout, not a vertical text list (2026-12-22 polish pass)', () => {
+  assert.match(css, /\.vy-help__links \{[^}]*display: grid;[^}]*\}/, 'quick-start items are a grid');
+  assert.match(css, /@media \(min-width: 560px\) \{ \.vy-help__links \{ grid-template-columns: 1fr 1fr; \} \}/,
+    'two columns on a wide sheet so rows do not stretch across dead space');
+  assert.match(css, /\.vy-help__links a \{[\s\S]*?grid-template-columns: 40px 1fr 18px;[\s\S]*?min-height: 66px/,
+    'each card is icon tile + copy + chevron with a real height');
+  assert.match(css, /\.vy-help__ico \{[\s\S]*?background: rgba\(16, 185, 129, \.12\)/, 'icon tiles are visible, not bare glyphs');
+  assert.match(css, /\.vy-help__empty \{[\s\S]*?border: 1px dashed/, 'a missing film gets an empty-state card, not a bare sentence');
+  assert.match(css, /\.vy-help__copy \{[^}]*min-width: 0;[^}]*overflow-wrap: break-word/, 'long words cannot push a card wider than the sheet');
+  assert.match(css, /\.vy-help__links a:active/, 'press feedback on touch, where :hover never fires');
+  assert.match(css, /\.vy-help__media \{[\s\S]*?border-radius: 16px;[\s\S]*?aspect-ratio: 16 \/ 9/, 'the film sits in a framed 16:9 card');
+  assert.match(css, /@media \(hover: none\) \{ \.vy-help-fab__tip \{ display: none; \} \}/, 'no hover label on touch, no overflow risk');
+  assert.match(css, /\.vy-help-panel\[hidden\], \.vy-help-backdrop\[hidden\] \{ display: none; \}/,
+    'a closed panel leaves the layout and the accessibility tree, not just the paint');
+  assert.ok(!/font:[^;]*\binherit\b/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')),
+    'no invalid font shorthand (it silently dropped the declaration before)');
+  for (const cls of ['vy-help__ico', 'vy-help__copy', 'vy-help__go', 'vy-help__empty', 'vy-help__caption', 'vy-help__sub']) {
+    assert.ok(helper.includes(cls), `markup carries ${cls}`);
+  }
+  assert.match(helper, /vy-help__section-label/, 'the links block is labelled');
+  assert.match(helper, /data-first-run=/, 'first-run attribute still rendered (no undefined-variable notice)');
+});
+
 test('accessibility: dialog semantics, Esc, focus return, video paused', () => {
   assert.match(helper, /role="dialog" aria-modal="true"/, 'panel is a dialog');
   assert.match(helper, /aria-labelledby="vy-help-title"/, 'and is named');
@@ -99,11 +122,21 @@ test('mounted from the shared head without putting a div in <head>', () => {
     'its assets are fingerprinted too');
 });
 
-test('the docs name the exact path and the commit recipe', () => {
+test('the docs answer the storage question for Render Free + GitHub + TiDB', () => {
   const howto = fs.readFileSync(path.join(ROOT, 'VAYUMA_8/docs/VIDEO_TRAILER_HOWTO.md'), 'utf8');
   assert.ok(howto.includes('VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4'), 'drop path stated');
   assert.ok(howto.includes('VAYUMA_TRAILER_URL'), 'external hosting documented');
   assert.ok(howto.includes('+faststart'), 'streaming-safe export documented');
+  assert.match(howto, /Where to save the video \(Render Free \+ GitHub \+ TiDB\)/, 'named for the real stack');
+  assert.match(howto, /git push origin main/, 'push step spelled out');
+  assert.match(howto, /ephemeral filesystem/, 'says why the running Render box is not the home');
+  assert.match(howto, /cannot.*attach a persistent disk/, 'no false hope about free-tier disks');
+  assert.match(howto, /spin-down after 15 idle minutes/, 'the exact reason a runtime upload disappears');
+  assert.match(howto, /Store the bytes in TiDB[\s\S]{0,80}❌/, 'TiDB ruled out for video bytes');
+  assert.match(howto, /Content-Disposition: attachment/, 'raw/release-asset URLs ruled out, with the reason');
+  assert.match(howto, /≤ ~15 MB/, 'a size rule justified by the deploy pipeline');
+  assert.match(howto, /accept-ranges: bytes/, 'a way to prove the server actually streams it');
+  assert.ok(!/free instances[^\n]*can attach/i.test(howto), 'never claims a free disk');
   const brief = fs.readFileSync(path.join(ROOT, 'VAYUMA_8/docs/vayuma-welcome-trailer-prompt.md'), 'utf8');
   assert.ok(brief.includes('Maize · Dairy · Poultry'), 'circle names come from the real seed');
 });

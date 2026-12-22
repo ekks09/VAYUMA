@@ -7,8 +7,14 @@ header('Cache-Control: no-store');
 function review_json(int $status, array $body): never { http_response_code($status); echo json_encode($body, JSON_UNESCAPED_SLASHES); exit; }
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') { header('Allow: POST'); review_json(405, ['ok'=>false,'error'=>'method_not_allowed']); }
 if (empty($_SESSION['user_id']) || (($_SESSION['logged_in'] ?? false) !== true)) review_json(403, ['ok'=>false,'error'=>'admin_required']);
+// Same defect as trigger_ingest.php (2026-12-22): the admin gate function lives in
+// includes/account_admin.php, so without that require the endpoint denied everyone.
 require_once dirname(__DIR__, 3) . '/config/admin.php';
-if (!function_exists('vayuma_admin_panel_access') || !vayuma_admin_panel_access()) review_json(403, ['ok'=>false,'error'=>'admin_required']);
+require_once dirname(__DIR__, 3) . '/includes/account_admin.php';
+if (!function_exists('vayuma_admin_panel_access')) {
+    review_json(500, ['ok' => false, 'error' => 'admin_gate_unavailable']);
+}
+if (!vayuma_admin_panel_access()) review_json(403, ['ok'=>false,'error'=>'admin_required']);
 require_once dirname(__DIR__, 3) . '/includes/csrf.php';
 if (!function_exists('vayuma_csrf_valid') || !vayuma_csrf_valid()) review_json(403, ['ok'=>false,'error'=>'csrf_invalid']);
 $input = json_decode((string)file_get_contents('php://input'), true);
