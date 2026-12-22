@@ -41,6 +41,7 @@ from link_safety import (  # noqa: E402
     strip_prohibited_references as _shared_strip_external_links,
     strip_record_links as _shared_strip_record_links,
 )
+from pipeline_tls import TlsPolicyError, build_client_context  # noqa: E402
 
 PIPELINE = Path(__file__).resolve().parent
 ROOT = PIPELINE.parents[1]
@@ -122,8 +123,16 @@ def mirror_image(image_url: str, circle_slug: str, source_id: str,
     if not image_url.lower().startswith("https://"):
         return fallback, False, False
     try:
+        # Mirrors use the same strict trust policy as feed metadata (certifi
+        # bundle, TLS 1.2+, hostname check): publisher imagery is never
+        # downloaded over an unverified connection.
+        context, _tls = build_client_context({})
+    except TlsPolicyError as exc:
+        print(f"[image-fallback] {source_id}: refused TLS policy ({exc})", file=sys.stderr)
+        return fallback, False, False
+    try:
         request = urllib.request.Request(image_url, headers={"User-Agent": USER_AGENT, "Accept": "image/*"})
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT, context=context) as response:
             if not response.headers.get("Content-Type", "").lower().startswith("image/"):
                 raise ValueError("response is not an image")
             payload = response.read(IMAGE_MAX_SIZE_BYTES + 1)

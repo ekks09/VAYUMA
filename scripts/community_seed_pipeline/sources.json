@@ -3,6 +3,14 @@
   "generated_at": "2026-12-19T22:30:00Z",
   "description": "Explicit source connectors for public agricultural news and report metadata (FAO, CGIAR, ILRI, ReliefWeb Kenya). Metadata-only: headlines, summaries and publication dates with attribution; no source text beyond the feed excerpt, no photos, no serialized external links. Weather model data (Open-Meteo) is served by the app's weather features only and is never a Community post source. KALRO and KAMIS stay disabled until feed terms are confirmed.",
   "health_report": "community_feed_source_health.json",
+  "tls_policy": {
+    "verification": "strict_always",
+    "ca_bundle": "certifi (scripts/community_seed_pipeline/requirements.txt); override with the VAYUMA_FEED_CA_BUNDLE environment variable",
+    "ssl_verify": "Only 'strict' is accepted. Values that mean 'do not verify' (none, insecure, off, false, skip) are rejected by load_manifest() and the source fails closed instead.",
+    "ssl_ca_bundle": "Optional per-source PEM file inside this directory holding a publisher's missing intermediate certificate. Adding the missing link completes the chain while CERT_REQUIRED + hostname verification stay on. Absolute paths and '..' escapes are refused.",
+    "failure_severity": "'blocking' (default) fails the run; 'degrade' reports the source as status=degraded with its cooldown and a warning, so one publisher's broken certificate chain cannot hide a healthy run for everyone else.",
+    "never": "CERT_NONE / check_hostname=False is banned by policy: an unverified HTTPS fetch would let any position on the network impersonate a publisher whose metadata the public Community feed renders."
+  },
   "cdn_fallback_enabled": false,
   "image_cdn_allowlist": [],
   "image_fallback": "local_circle_svg",
@@ -482,6 +490,9 @@
       "parser": "rss_atom_metadata",
       "enabled": true,
       "endpoint_status": "verified_live",
+      "ssl_verify": "strict",
+      "failure_severity": "degrade",
+      "ssl_note": "Strathmore serves an incomplete TLS chain (leaf without its intermediate CA) on some networks, which Python's strict verifier rejects with 'CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate' (GitHub Actions canaries 50538558031 / 50538860317). Verification stays strict: the pipeline verifies against the certifi bundle (requirements.txt). To restore this source, capture the missing intermediate — `openssl s_client -connect safic.strathmore.edu:443 -showcerts < /dev/null` — save it as tls/safic-strathmore-intermediate.pem in this directory and set \"ssl_ca_bundle\": \"tls/safic-strathmore-intermediate.pem\" on this source. Until that PEM is committed, failure_severity=degrade keeps one flaky university certificate from failing the whole scheduled run: the source reports status=degraded, keeps its retry cooldown, and the workflow records a warning instead of an error.",
       "allowed_hosts": [
         "safic.strathmore.edu"
       ],
@@ -535,7 +546,7 @@
       "verification": {
         "verified_at": "2026-12-19",
         "method": "live_fetch",
-        "evidence": "HTTP 200 WordPress RSS on 2026-12-19; newest item 2026-11-30; SAFIC news including AgriIntel/AgriGateway announcements. Note: GitHub Actions runners report CERTIFICATE_VERIFY_FAILED (unable to get local issuer) for this host (canary runs 50538558031/50538860317) while the same endpoint verifies from other networks — source stays enabled with cooldown tracking; server-side ingestion may succeed where the runner CA chain does not.",
+        "evidence": "HTTP 200 WordPress RSS on 2026-12-19; newest item 2026-11-30; SAFIC news including AgriIntel/AgriGateway announcements. Note: GitHub Actions runners report CERTIFICATE_VERIFY_FAILED (unable to get local issuer) for this host (canary runs 50538558031/50538860317) while the same endpoint verifies from other networks — the pipeline now verifies against the certifi CA bundle; the source stays enabled with cooldown tracking and failure_severity=degrade, so this publisher cannot fail an otherwise healthy run.",
         "response_format": "RSS 2.0 (WordPress)",
         "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
         "auth": "none",
