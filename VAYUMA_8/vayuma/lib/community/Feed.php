@@ -560,6 +560,17 @@ function vayuma_cf_recent(mysqli $conn, array $profile, ?string $cursorRaw, int 
             's' => 'recent',
         ]);
     }
+    // 2026-12-22: the circle and following lanes already top up from the published
+    // corpus; the archive/"new" lane did not, so a viewer whose unseen set was empty got
+    // a blank screen while ~40 published guides sat in the database. Fill short pages,
+    // flagged as recaps so the card labels them honestly.
+    if (count($posts) < $take) {
+        $before = count($posts);
+        $posts = vayuma_cf_topup($conn, $pid, $posts, $take, $circle);
+        for ($i = $before; $i < count($posts); $i++) {
+            $posts[$i]['is_recap'] = true;
+        }
+    }
     return ['posts' => $posts, 'next_cursor' => $next, 'tab' => 'foryou'];
 }
 
@@ -892,8 +903,17 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
 
     // ---- short page → recycle (6th algorithm) ----------------------------
     if (count($page) < min(12, $limit)) {
+        $need = $limit - count($page);
+        // Cool-down scales with how much is still unseen, so a member who has read
+        // the whole (small) corpus sees it again tomorrow instead of in 30 days.
         try {
-            $recaps = vayuma_cf_recycle($conn, $pid, $limit - count($page));
+            $size = vayuma_cf_corpus_size($conn, $pid);
+            $hours = vayuma_cf_recycle_hours($size['seen'], $size['corpus']);
+        } catch (Throwable $sizeError) {
+            $hours = 72;
+        }
+        try {
+            $recaps = $pid > 0 ? vayuma_cf_recycle($conn, $pid, $need, $hours) : [];
         } catch (Throwable $recycleError) {
             // Recap is best-effort: a broken recycle query must shorten the
             // page, never 500 the whole feed (2026-12-14 feed outage).
@@ -903,6 +923,28 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
         foreach ($recaps as $r) {
             $r['is_recap'] = 1;
             $page[] = $r;
+            $need--;
+        }
+        // Still short — the view history is empty or the recycle window has not
+        // elapsed. Serve the published corpus regardless, newest-best first. This is
+        // the difference between "nothing to show" and a feed that looks alive.
+        if ($need > 0) {
+            try {
+                $have = [];
+                foreach ($page as $r) {
+                    $have[] = (int)($r['id'] ?? 0);
+                }
+                foreach (vayuma_cf_refill($conn, $pid, $have, $need) as $r) {
+                    if ($need <= 0) {
+                        break;
+                    }
+                    $r['is_recap'] = 1;
+                    $page[] = $r;
+                    $need--;
+                }
+            } catch (Throwable $fillError) {
+                error_log('VAYUMA cf refill skipped: ' . $fillError->getMessage());
+            }
         }
     }
 
@@ -1162,14 +1204,91 @@ function vayuma_cf_range_sql(string $range): string
 
 /* -------------------------------------- 6. Recap recycle (pool exhausted) -- */
 
-function vayuma_cf_recycle(mysqli $conn, int $pid, int $limit): array
+/**
+ * 2026-12-22 (user: "no posts load at all — they were only visible for the first
+ * day"). The zero-repeat memory was paired with a FIXED 30-day recycle window on the
+ * assumption of an endless external content firehose. This host has no firehose (no
+ * cron, no ingestion secret, no artifact), so a member who read the corpus once was
+ * shown an EMPTY feed for a month — the community looked dead while the posts were
+ * sitting published in the database the whole time.
+ *
+ * The cool-down therefore scales with how much is still unseen: a member with plenty
+ * of fresh material keeps the quiet month-long recap horizon, while a member who has
+ * read everything gets the corpus back after a day. Bounds: 24 hours minimum (a post
+ * never reappears the same day it was read) and 720 hours maximum (never worse than
+ * the old behaviour). Ops can raise the floor with VAYUMA_COMMUNITY_RECAP_HOURS.
+ */
+function vayuma_cf_recycle_hours(int $seenCount, int $corpusCount): int
+{
+    $floor = (int)(getenv('VAYUMA_COMMUNITY_RECAP_HOURS') ?: 0);
+    $floor = $floor >= 24 ? $floor : 24;
+    $corpus = max(0, $corpusCount);
+    $unseen = max(0, $corpus - max(0, $seenCount));
+    if ($corpus === 0) {
+        return max($floor, 720);
+    }
+    // Every unseen post buys the viewer another 18 days of quiet before recaps start.
+    $hours = (int)round(720 * ($unseen / $corpus));
+    return max($floor, min(720, $hours));
+}
+
+/** Published corpus size for a viewer (hidden/blocked rows excluded). */
+function vayuma_cf_corpus_size(mysqli $conn, int $pid): array
 {
     $p = (int)$pid;
+    $seenTable = $p > 0 && vayuma_cm_table_exists($conn, 'community_post_views');
+    $res = $conn->query("SELECT COUNT(*) AS corpus,
+            " . ($seenTable ? "SUM(CASE WHEN v.post_id IS NULL THEN 0 ELSE 1 END)" : "0") . " AS seen
+        FROM community_posts p
+        " . ($seenTable ? "LEFT JOIN community_post_views v ON v.profile_id = {$p} AND v.post_id = p.id" : '') . "
+        WHERE p.status = 'published' AND p.quality_score >= 0.6" . vayuma_cf_seed_unique_filter('p'));
+    $row = $res ? $res->fetch_assoc() : null;
+    return ['corpus' => (int)($row['corpus'] ?? 0), 'seen' => (int)($row['seen'] ?? 0)];
+}
+
+function vayuma_cf_recycle(mysqli $conn, int $pid, int $limit, int $hours = 72): array
+{
+    $p = (int)$pid;
+    $hours = max(24, min(720, (int)$hours));
     $res = $conn->query("SELECT " . vayuma_cf_hydrate_cols($conn, $p) . "
         JOIN community_post_views rv ON rv.profile_id = {$p} AND rv.post_id = p.id
         WHERE p.status = 'published' AND p.quality_score >= 0.6" . vayuma_cf_seed_unique_filter('p') . "
-          AND rv.viewed_at < NOW() - INTERVAL 30 DAY
-        ORDER BY rv.viewed_at ASC LIMIT " . (int)$limit);
+          AND rv.viewed_at < NOW() - INTERVAL {$hours} HOUR
+        ORDER BY rv.viewed_at ASC LIMIT " . max(1, (int)$limit));
+    $rows = [];
+    while ($res && ($r = $res->fetch_assoc())) {
+        $rows[] = $r;
+    }
+    return $rows;
+}
+
+/**
+ * Last-resort refill: published content the viewer has already read, newest first,
+ * ignoring the view history entirely. Called only when a page would otherwise be short
+ * or empty, and the rows arrive flagged is_recap so the card shows "Worth another look"
+ * instead of pretending to be new. This is the guarantee a social feed needs: as long as
+ * anything is published, the feed renders something.
+ */
+function vayuma_cf_refill(mysqli $conn, int $pid, array $haveIds, int $need): array
+{
+    $need = max(1, min(50, (int)$need));
+    if ($need < 1) {
+        return [];
+    }
+    $p = (int)$pid;
+    $where = "WHERE p.status = 'published'" . vayuma_cf_seed_unique_filter('p');
+    if ($p > 0 && vayuma_cm_table_exists($conn, 'community_hidden_posts')) {
+        $where .= " AND (p.author_id = {$p} OR NOT EXISTS (SELECT 1 FROM community_hidden_posts h WHERE h.profile_id = {$p} AND h.post_id = p.id))";
+    }
+    if ($p > 0 && vayuma_cm_table_exists($conn, 'community_blocks')) {
+        $where .= " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$p})";
+    }
+    $ids = array_values(array_filter(array_map('intval', $haveIds), static fn(int $id) => $id > 0));
+    if ($ids) {
+        $where .= ' AND p.id NOT IN (' . implode(',', $ids) . ')';
+    }
+    $res = $conn->query("SELECT 'R' AS src, " . vayuma_cf_hydrate_cols($conn, $p) . "
+        FROM community_posts p {$where} ORDER BY p.quality_score DESC, p.id DESC LIMIT " . ($need * 3));
     $rows = [];
     while ($res && ($r = $res->fetch_assoc())) {
         $rows[] = $r;

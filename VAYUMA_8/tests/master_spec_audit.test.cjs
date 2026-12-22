@@ -30,11 +30,14 @@ test('Tier 0 header: localized EAT date + Staff Access', () => {
   assert.ok(dash.includes("$fdEatToday->format('N')"), 'weekday formatted in EAT');
   assert.ok(dash.includes('fd-eat-date'), 'date element');
   assert.doesNotMatch(read('assets/css/farmer-dashboard-redesign.css'), /\.fd-eat-date\s*\{[^}]*display:\s*none/, 'date stays visible');
-  // 2026-12-19 master spec (Phase 3): Staff Access is removed from the top
-  // bar AND the profile dropdown; exactly one gated Staff Accounts link remains.
+  // 2026-12-19 master spec (Phase 3) removed the Staff Access entry from the TOP BAR
+  // (it crowded the language selector). 2026-12-22 user order supersedes the second half
+  // of that rule: the entry stays in the account dropdown for EVERY signed-in account,
+  // because the staff passphrase inside onboarding.php is the actual protection.
   const headerMenu = read('includes/header_user_menu.php');
   assert.ok(!headerMenu.includes('vy-staff-entry'), 'no Staff Access entry in the top bar');
-  assert.ok(!headerMenu.includes('href="onboarding.php">Staff Access'), 'no Staff Access entry in the dropdown');
+  assert.equal((headerMenu.match(/href="onboarding\.php">Staff Access<\/a>/g) || []).length, 1,
+    'one unconditional Staff Access entry, in the account dropdown');
   assert.match(headerMenu, /vyIsStaffUnlocked[^>]*\)\s*:\s*\?><a class="vy-user-menu__link" href="staff_accounts\.php">Staff Accounts<\/a>/, 'single staff-unlock-gated Staff Accounts entry');
 });
 

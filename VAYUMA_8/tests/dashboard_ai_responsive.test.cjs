@@ -6,12 +6,14 @@ test('free banner stacks with full-width copy and wrapping actions on mobile',()
  assert.match(s,/vayuma_trial_banner\(/);
  assert.match(css,/@media \(max-width: 767px\) \{\s*\.vy-trial \{ flex-wrap: wrap;/);assert.match(css,/\.vy-trial__actions \{ width: 100%; flex-wrap: wrap; \}/);
 });
-test('responsive navigation keeps compact workspace actions without a Staff Access entry',()=>{
+test('responsive navigation keeps compact workspace actions and one account-menu Staff Access entry',()=>{
  const css=read('frontend/css/user-menu.css'), menu=read('includes/header_user_menu.php'), layout=read('assets/css/dashboard-layout.css'),page=read('extension_dashboard.php');
- // 2026-12-19 Phase 3: staff entry markup and CSS removed at source (not hidden);
- // the popover keeps exactly one unlock-gated Staff Accounts link.
+ // 2026-12-19 Phase 3 removed the top-bar staff entry markup and CSS at source (not hidden).
+ // 2026-12-22: the dropdown entry is unconditional for all accounts; the popover keeps
+ // exactly one unlock-gated Staff Accounts link.
  assert.ok(!css.includes('.vy-staff-entry'), 'no orphaned staff-entry CSS');
- assert.ok(!menu.includes('vy-staff-entry') && !menu.includes('href="onboarding.php">Staff Access'), 'no Staff Access entry');
+ assert.ok(!menu.includes('vy-staff-entry'), 'no top-bar staff entry markup');
+ assert.equal((menu.match(/href="onboarding\.php">Staff Access<\/a>/g) || []).length, 1, 'one Staff Access entry, in the dropdown');
  assert.ok((menu.match(/href="staff_accounts\.php"/g) || []).length === 1, 'one Staff Accounts entry');
  assert.match(layout,/padding-bottom:max\(96px/);assert.match(layout,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);assert.match(page,/va-ext-actions[\s\S]*va-ext-profile/);
 });

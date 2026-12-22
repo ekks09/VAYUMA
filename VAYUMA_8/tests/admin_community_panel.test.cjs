@@ -203,7 +203,7 @@ test('stylesheet ships the new panel classes and cache-busts the admin bundle', 
     assert.ok(styles.includes(cls), `missing style: ${cls}`);
   }
   assert.ok(styles.includes('.ac-button[disabled]'), 'disabled controls are visibly inert');
-  assert.ok(dashboard.includes('admin-control.css?v=2'), 'stylesheet cache-busted for the new layout');
-  assert.ok(dashboard.includes("vayuma_asset('assets/css/admin-control.css?v=2')"),
+  assert.ok(dashboard.includes('admin-control.css?v=4'), 'stylesheet cache-busted for the new layout');
+  assert.ok(dashboard.includes("vayuma_asset('assets/css/admin-control.css?v=4')"),
     'and emitted through the content-hash fingerprinter, not a hand-kept token');
 });

@@ -79,8 +79,14 @@ test('account menu exposes Staff Access and preserves separate Staff Accounts', 
   const menu = read('includes/header_user_menu.php');
   assert.ok(!menu.includes('href="admin_dashboard.php">Admin</a>'), 'no topbar Admin pill');
   assert.ok(!menu.includes('admin_dashboard.php'), 'no admin links in the shared menu');
-  assert.ok(menu.includes("if (!empty($vyIsStaff)): ?>"), 'Staff Access uses staff eligibility');
+  // 2026-12-22 user order: the entry is visible to every signed-in account; the
+  // passphrase (and optional phone allowlist) enforced inside onboarding.php is the gate.
   assert.ok(menu.includes('href="onboarding.php">Staff Access</a>'), 'Staff Access is in account menu');
+  assert.ok(!/if \(!empty\(\$vyIsStaff\}\)\)/.test(menu) && !menu.includes('if (!empty($vyIsStaff)): ?>'),
+    'no eligibility conditional left on the entry');
+  assert.ok(!menu.includes('$vyStaffPhones'), 'the menu no longer reads the staff phone list');
+  assert.ok(!menu.includes("require_once __DIR__ . '/onboarding_config.php'"),
+    'menu dropped its onboarding includes (they existed only for that query)');
   assert.ok(!menu.includes('vy-staff-entry'), 'no Staff Access in the main navigation');
   assert.ok(menu.includes("if (!empty($vyIsStaffUnlocked)): ?>"), 'Staff Accounts remains unlock-gated');
   assert.ok(menu.includes('href="staff_accounts.php">Staff Accounts</a>'), 'Staff Accounts stays separate');
