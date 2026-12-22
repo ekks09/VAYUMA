@@ -75,7 +75,7 @@ Options -Indexes
   </FilesMatch>
 
   # 2. Static assets: revalidate by default, immutable when content-hashed.
-  <FilesMatch "\.(?:css|js|mjs|woff2|woff|ttf|otf|webp|avif|png|jpg|jpeg|svg|gif|ico)$">
+  <FilesMatch "\.(?:css|js|mjs|woff2|woff|ttf|otf|webp|avif|png|jpg|jpeg|svg|gif|ico|mp4|webm|m4v)$">
     Header set Cache-Control "public, max-age=0, must-revalidate"
     Header set Cache-Control "public, max-age=31536000, immutable" env=vayuma_content_hashed
     Header set Cache-Control "public, max-age=0, must-revalidate" env=!vayuma_content_hashed

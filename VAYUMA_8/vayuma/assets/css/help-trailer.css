@@ -1,0 +1,154 @@
+/* =====================================================================
+   VAYUMA — floating help launcher & welcome-film panel
+   ---------------------------------------------------------------------
+   Rendered by includes/help_trailer.php on every screen (via includes/
+   pwa.php). The button is a transparent glass tile parked BOTTOM-LEFT:
+   bottom-right belongs to the AI assistant launcher (.vayuma-ai-fab) and
+   the bottom centre to the toast stack and the mobile dock, so this layer
+   mirrors the launcher's geometry instead of competing with it.
+
+   Contract inherited from assets/css/vayuma-tokens.css:
+     • backdrop-filter only on floating layers (this is one);
+     • motion is transform/opacity only and dies under prefers-reduced-motion;
+     • no !important anywhere; dock clearance uses the shared tokens.
+   ===================================================================== */
+
+.vy-help { position: relative; }
+
+/* ---------- 1. The launcher ------------------------------------------ */
+.vy-help-fab {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: 84px;                       /* desktop / no dock */
+  z-index: 40;                        /* same tier as the AI launcher */
+  width: 54px; height: 54px; padding: 0;
+  display: grid; place-items: center;
+  border: 1px solid rgba(16, 185, 129, .38);
+  border-radius: 16px;
+  /* Transparent: the page shows through the glass, so the button never hides
+     content on the dense dashboards. */
+  background: var(--bg-glass, rgba(17, 24, 20, .74));
+  -webkit-backdrop-filter: var(--glass-blur, blur(14px));
+  backdrop-filter: var(--glass-blur, blur(14px));
+  color: var(--accent-emerald, #10B981);
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, .55);
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 160ms ease, box-shadow 160ms ease, opacity 180ms ease;
+}
+.vy-help-fab svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.vy-help-fab:hover { border-color: rgba(16, 185, 129, .72); transform: translateY(-1px); }
+.vy-help-fab:active { transform: scale(.94); }
+.vy-help-fab:focus-visible { outline: 3px solid var(--accent-emerald, #10B981); outline-offset: 3px; }
+
+/* "You haven't seen the film yet" nudge. Purely decorative, removed by JS once
+   the panel has been opened on this device. */
+.vy-help-fab__dot {
+  position: absolute; top: 9px; right: 9px;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--accent-gold, #F59E0B);
+  box-shadow: 0 0 0 0 rgba(245, 158, 11, .55);
+  animation: vy-help-pulse 2.6s ease-out infinite;
+}
+.vy-help[data-seen="1"] .vy-help-fab__dot { display: none; }
+@keyframes vy-help-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(245, 158, 11, .5); }
+  70%  { box-shadow: 0 0 0 11px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+.vy-help-fab__tip {
+  position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%);
+  padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(16, 185, 129, .28);
+  background: var(--bg-surface-elevated, #18221D); color: var(--text-primary, #eaf3ec);
+  font: 600 12px/1.2 inherit; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity 160ms ease;
+}
+.vy-help-fab:hover .vy-help-fab__tip, .vy-help-fab:focus-visible .vy-help-fab__tip { opacity: 1; }
+
+/* ---------- 2. Mobile dock clearance --------------------------------- */
+@media (max-width: 1024px) {
+  .vy-help-fab { bottom: var(--dock-float-bottom, calc(68px + 28px + 20px)); }
+}
+/* A page that died half-way owns the screen (same rule the AI launcher obeys). */
+body:has(#vy-page-fatal) .vy-help { display: none; }
+/* An open chat drawer or install prompt already owns the corner: sit back. */
+body:has(.vy-chat-overlay) .vy-help-fab { opacity: 0; pointer-events: none; }
+
+/* ---------- 3. Backdrop + panel -------------------------------------- */
+.vy-help-backdrop {
+  position: fixed; inset: 0; z-index: 10030;
+  background: rgba(5, 10, 8, .68);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  opacity: 0; transition: opacity 180ms ease;
+}
+.vy-help.is-open .vy-help-backdrop { opacity: 1; }
+
+.vy-help-panel {
+  position: fixed; z-index: 10040;
+  left: 50%; bottom: 0; transform: translate(-50%, 16px);
+  width: min(100vw, 600px);
+  max-height: min(92dvh, 780px);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid rgba(16, 185, 129, .22);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--bg-surface, #111814);
+  box-shadow: 0 -18px 48px rgba(0, 0, 0, .5);
+  color: var(--text-primary, #eaf3ec);
+  opacity: 0; visibility: hidden;
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(.22, 1, .36, 1), visibility 200ms;
+}
+.vy-help.is-open .vy-help-panel { opacity: 1; transform: translate(-50%, 0); visibility: visible; }
+@media (min-width: 720px) {
+  .vy-help-panel {
+    bottom: auto; top: 50%; transform: translate(-50%, calc(-50% + 14px));
+    width: min(92vw, 600px); border-radius: 22px; border-bottom: 1px solid rgba(16, 185, 129, .22);
+    padding-bottom: 20px;
+  }
+  .vy-help.is-open .vy-help-panel { transform: translate(-50%, -50%); }
+}
+body.vy-help-scroll-lock { overflow: hidden; }
+
+/* ---------- 4. Panel contents ---------------------------------------- */
+.vy-help__head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.vy-help__eyebrow { margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--accent-emerald, #10B981); text-transform: uppercase; }
+.vy-help__head h2 { margin: 0; font-size: 1.16rem; font-weight: 800; letter-spacing: -.01em; }
+.vy-help__close {
+  margin-left: auto; flex: none; width: 44px; height: 44px;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px;
+  background: transparent; color: inherit; font-size: 22px; line-height: 1; cursor: pointer;
+}
+.vy-help__close:hover { border-color: rgba(16, 185, 129, .5); }
+.vy-help__close:focus-visible { outline: 3px solid var(--accent-emerald, #10B981); outline-offset: 2px; }
+
+.vy-help__media { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+.vy-help__video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
+.vy-help__hint, .vy-help__missing { margin: 10px 0 0; font-size: .84rem; line-height: 1.5; color: var(--text-secondary, #a9b8ad); }
+
+.vy-help__links { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.vy-help__links a {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px;
+  padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px;
+  background: var(--bg-surface-elevated, #18221D); text-decoration: none; color: inherit;
+  transition: border-color 160ms ease, transform 120ms ease;
+}
+.vy-help__links a:hover { border-color: rgba(16, 185, 129, .5); transform: translateY(-1px); }
+.vy-help__links a:focus-visible { outline: 3px solid var(--accent-emerald, #10B981); outline-offset: 2px; }
+.vy-help__links strong { font-size: .93rem; font-weight: 700; }
+.vy-help__links small { grid-column: 1; font-size: .78rem; color: var(--text-secondary, #a9b8ad); }
+.vy-help__links span { grid-row: 1 / span 2; align-self: center; color: var(--accent-emerald, #10B981); font-weight: 700; }
+
+.vy-help__foot { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .07); font-size: .78rem; color: var(--text-muted, #8c958e); }
+.vy-help__ghost {
+  margin-left: auto; flex: none; padding: 8px 12px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--text-secondary, #a9b8ad); font: 600 .78rem/1 inherit; cursor: pointer;
+}
+.vy-help__ghost:hover { color: var(--text-primary, #eaf3ec); background: rgba(255, 255, 255, .06); }
+.vy-help[hidden] { display: none; }
+
+/* ---------- 5. Reduced motion ---------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .vy-help-fab__dot { animation: none; }
+  .vy-help-fab, .vy-help-fab__tip, .vy-help-backdrop, .vy-help-panel, .vy-help__links a { transition: none; }
+  .vy-help-fab:hover, .vy-help__links a:hover { transform: none; }
+}

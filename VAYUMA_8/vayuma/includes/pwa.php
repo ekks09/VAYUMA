@@ -6,6 +6,7 @@
 // the audit pins) while the URL the browser requests is fingerprinted.
 require_once __DIR__ . '/app_version.php';
 vayuma_version_headers();
+require_once __DIR__ . '/help_trailer.php';   // floating ? help launcher + welcome film
 require_once __DIR__ . '/svg_glyphs.php';
 // A fatal error later in the page shows a Reload card + searchable log ref instead of a silent dark page.
 require_once __DIR__ . '/page_fatal_guard.php'; ?>
@@ -144,6 +145,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <script src="<?= vayuma_asset("frontend/js/page-loader.js?v=1") ?>" defer></script>
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-next-steps.css?v=next-steps-1") ?>">
 <script src="<?= vayuma_asset("assets/js/next-steps.js?v=1") ?>" defer></script>
+<?php vayuma_help_head(); // CSS + JS + <template> carrying the help launcher ?>
 <?php
 // The launcher is available to signed-in accounts. The full AI page mounts its own instance.
 if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'ai_advisor.php'):

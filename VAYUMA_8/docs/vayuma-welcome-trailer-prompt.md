@@ -213,20 +213,23 @@ Additional product-accuracy rules the model must not violate:
 
 ---
 
-## 9. When the video is done (next step, not built yet)
+## 9. Where the video goes once it exists (already built, 2026-12-22)
 
-You said you'd come back for the in-app surface. When you do, the seam is already
-there: `pwa_welcome.php` today shows four static slides
-(`assets/images/pwa/slide-1-welcome-landscape` … `slide-4-irrigation-crops`) for the
-installed-app welcome, and `welcome.php` is the web landing. So the plan will be:
+The in-app surface is live in the codebase now — you only supply the mp4:
 
-1. Add the trailer as a **first-run only** surface on those two entry points
-   (skip for returning users, muted-by-default, one tap to expand, 4G/wifi gate).
-2. Drive it from a `seen_welcome_video` flag on the user record plus a
-   localStorage fallback for signed-out visitors.
-3. Deep-link each chapter (sign up, farm setup, circles, marketplace) to the real
-   screen so the trailer doubles as the tutorial's table of contents.
-4. Respect the existing splash/`data-va-boot` loading state and the reduced-motion
-   preference already enforced app-wide.
+- **Drop path:** `VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4`
+  (optional `…-poster.jpg`), or set `VAYUMA_TRAILER_URL` to an HTTPS host
+  (R2/Bucket/CDN, or a YouTube/Vimeo link which becomes a privacy embed).
+- **Surface:** a transparent glass `?` tile, bottom-left on every screen, with a
+  gold pulse dot until the member has opened it. Click → panel with the film plus
+  quick-start links (circles, dashboard, Soko, weather). Esc, backdrop tap and the
+  close button all dismiss it; `?help=trailer` deep-links straight to it.
+- **First-run:** auto-opens once per device for a new member, ~1.8 s after load, and
+  never while a form is submitting, on a background tab, or over a dead page.
+  `localStorage.vayuma_help_trailer_seen` keeps it quiet afterwards; the panel's
+  **Hide help button** removes the tile for that device.
+- **Why bottom-left:** bottom-right is the AI assistant tile and the bottom centre is
+  the toast stack + mobile dock, both with existing clearance rules.
 
-Nothing from this section is implemented yet — say the word and I'll build it.
+Step-by-step generation, ffmpeg normalisation and troubleshooting:
+**`VAYUMA_8/docs/VIDEO_TRAILER_HOWTO.md`**.

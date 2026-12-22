@@ -49,7 +49,7 @@ const VAYUMA_VERSION_ENV_KEYS = ['BUILD_SHA', 'RENDER_GIT_COMMIT', 'GIT_SHA', 'A
 const VAYUMA_SHELL_PROBES = ['sw.js', 'manifest.json', 'includes/app_version.php', 'includes/pwa.php'];
 
 /** Static asset families that may be fingerprinted and cached immutably. */
-const VAYUMA_ASSET_EXTENSIONS = ['css', 'js', 'mjs', 'woff2', 'woff', 'ttf', 'webp', 'png', 'jpg', 'jpeg', 'svg', 'gif', 'ico', 'avif'];
+const VAYUMA_ASSET_EXTENSIONS = ['css', 'js', 'mjs', 'woff2', 'woff', 'ttf', 'webp', 'png', 'jpg', 'jpeg', 'svg', 'gif', 'ico', 'avif', 'mp4', 'webm', 'm4v'];
 
 /**
  * Application document root (the directory Apache serves, where sw.js lives).
