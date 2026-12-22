@@ -70,11 +70,22 @@ test('Apache allowlists the Community admin endpoints under the API deny-all rul
   const apiRules = read('VAYUMA_8/vayuma/api/.htaccess');
   const adminRules = read('VAYUMA_8/vayuma/api/admin/community/.htaccess');
   assert.ok(apiRules.includes('Require all denied'), 'API root remains deny-by-default');
-  assert.ok(adminRules.includes('^(trigger_ingest|review_source)\\.php$'), 'only the two intended admin endpoints are exposed');
   assert.ok(adminRules.includes('Require all granted'), 'Apache can hand allowlisted endpoints to PHP');
   assert.ok(!adminRules.includes('Files *'), 'the admin subdirectory must not broadly expose PHP files');
-  assert.ok(exists('VAYUMA_8/vayuma/api/admin/community/trigger_ingest.php'));
-  assert.ok(exists('VAYUMA_8/vayuma/api/admin/community/review_source.php'));
+  // 2026-12-22 live defect: this test used to assert a hard-coded pair of names, so a
+  // new endpoint that was never added to the allowlist still satisfied it - while Apache
+  // answered the browser with 403 HTML before PHP ran, and the Control Room reported
+  // "the heartbeat could not run". The allowlist is now derived from the directory, so a
+  // file that exists but is unreachable (or a grant with no file) fails the suite.
+  const listed = (adminRules.match(/<FilesMatch "\^\(([^)]+)\)\\\.php\$">/) || [null, ''])[1]
+    .split('|').map((x) => x.trim()).filter(Boolean).sort();
+  const onDisk = fs.readdirSync(path.join(ROOT, 'VAYUMA_8/vayuma/api/admin/community'))
+    .filter((f) => f.endsWith('.php')).map((f) => f.replace(/\.php$/, '')).sort();
+  assert.deepEqual(listed, onDisk,
+    'the Apache allowlist must match the endpoints on disk, exactly');
+  for (const name of ['trigger_ingest', 'review_source', 'heartbeat', 'health']) {
+    assert.ok(exists('VAYUMA_8/vayuma/api/admin/community/' + name + '.php'), name + ' must exist');
+  }
 });
 
 test('HTTP ingestion trigger is token-guarded with cooldown and no secret leakage', () => {
