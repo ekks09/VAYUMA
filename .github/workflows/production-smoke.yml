@@ -231,14 +231,128 @@ jobs:
           echo "Posted results to PR #$PR_NUMBER"
           if [ "$SMOKE" = "hard" ]; then exit 1; fi
 
+  # Consistent versioning gate (2026-12-22): the four surfaces that must agree on
+  # one build identity are checked against the LIVE origin after a deploy —
+  # document cache headers, X-Vayuma-Version, <meta name="app-version">,
+  # api/version.php, a fingerprinted asset and sw.js. This is the automated form of
+  # `curl -I https://<domain>/` + the DevTools Cache Storage inspection, so a
+  # release is announced only once stale bundles are provably impossible.
+  version-consistency:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'production-smoke')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify cache policy and build identity on the deployed origin
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url || 'https://vayuma-app.onrender.com' }}
+        run: |
+          set -u
+          fail=0
+          note() { printf '%s\n' "$1"; }
+          bad() { printf '::error title=Versioning gate::%s\n' "$1"; fail=1; }
+
+          headers=$(mktemp)
+          body=$(mktemp)
+          if ! curl -sSL --max-time 45 -D "$headers" -o "$body" "$BASE_URL/"; then
+            bad "cannot reach $BASE_URL/ — the deploy may not have landed yet"
+            exit 1
+          fi
+
+          # 1. documents must never be reused
+          html_cc=$(tr -d '\r' < "$headers" | grep -im1 '^cache-control:' | cut -d' ' -f2- || true)
+          case "$html_cc" in
+            *no-store*|*no-cache**) note "ok   document Cache-Control: $html_cc" ;;
+            *) bad "document Cache-Control is '$html_cc' — HTML must be no-cache/no-store (expecting .htaccess setifempty or app_version.php)" ;;
+          esac
+
+          # 2. the identity header exists
+          header_version=$(tr -d '\r' < "$headers" | grep -im1 '^x-vayuma-version:' | cut -d' ' -f2- || true)
+          if [ -z "$header_version" ]; then
+            bad "no X-Vayuma-Version header on the document — includes/app_version.php is not running"
+          else
+            note "ok   X-Vayuma-Version: $header_version"
+          fi
+
+          # 3. the identity the page itself declares must match the header
+          meta_version=$(grep -oE 'name="app-version" content="[^"]+"' "$body" | head -1 | sed 's/.*content="//;s/"$//' || true)
+          if [ -z "$meta_version" ]; then
+            bad "no <meta name=app-version> — includes/pwa.php is not emitting the identity"
+          elif [ -n "$header_version" ] && [ "$meta_version" != "$header_version" ]; then
+            bad "document says $meta_version but the server says $header_version (two different builds answered)"
+          else
+            note "ok   meta app-version matches the header"
+          fi
+
+          # 4. api/version.php must agree and must not be cacheable
+          api_headers=$(mktemp); api_body=$(mktemp)
+          if curl -sSL --max-time 30 -D "$api_headers" -o "$api_body" "$BASE_URL/api/version.php"; then
+            api_cc=$(tr -d '\r' < "$api_headers" | grep -im1 '^cache-control:' | cut -d' ' -f2- || true)
+            case "$api_cc" in *no-store*) note "ok   api/version.php is no-store" ;; *) bad "api/version.php Cache-Control '$api_cc' must be no-store" ;; esac
+            api_version=$(sed -n 's/.*"version":\"\([^"]*\"\).*/\1/p' "$api_body" | sed 's/"$//' | head -1)
+            if [ -z "$api_version" ]; then
+              bad "api/version.php returned no version (Apache allowlist? see api/.htaccess)"
+            elif [ -n "$meta_version" ] && [ "$api_version" != "$meta_version" ]; then
+              bad "api/version.php ($api_version) disagrees with the page ($meta_version)"
+            else
+              note "ok   api/version.php reports $api_version"
+            fi
+          else
+            bad "api/version.php is unreachable (blocked by api/.htaccess or not deployed)"
+          fi
+
+          # 5. a fingerprinted asset must be immutable; an unhashed one must not be
+          asset=$(grep -oE '(href|src)="(assets|frontend)/[^"]+\?v=[^"&]*-[0-9a-f]{10}"' "$body" | head -1 | sed 's/^[a-z]*="//;s/"$//' || true)
+          if [ -z "$asset" ]; then
+            bad "no content-hashed asset URL found in the document head — fingerprinting is not live"
+          else
+            asset_headers=$(mktemp)
+            asset_status=$(curl -sSIL --max-time 30 -o /dev/null -D "$asset_headers" -w '%{http_code}' "$BASE_URL/$asset" || echo 000)
+            asset_cc=$(tr -d '\r' < "$asset_headers" | grep -im1 '^cache-control:' | cut -d' ' -f2- || true)
+            if [ "$asset_status" != "200" ]; then
+              bad "fingerprinted asset $asset answered $asset_status"
+            else
+              case "$asset_cc" in
+                *immutable*|*max-age=31536000*) note "ok   $asset is immutable ($asset_cc)" ;;
+                *) bad "content-hashed asset $asset is not immutable (Cache-Control '$asset_cc') — mod_headers env= rule not applied" ;;
+              esac
+            fi
+          fi
+
+          # 6. the worker is revalidated and build-stamped
+          sw_headers=$(mktemp); sw_body=$(mktemp)
+          if curl -sSL --max-time 30 -D "$sw_headers" -o "$sw_body" "$BASE_URL/sw.js"; then
+            sw_cc=$(tr -d '\r' < "$sw_headers" | grep -im1 '^cache-control:' | cut -d' ' -f2- || true)
+            case "$sw_cc" in
+              *no-cache*|*no-store*|*max-age=0*) note "ok   sw.js is revalidated ($sw_cc)" ;;
+              *) bad "sw.js Cache-Control '$sw_cc' allows caching a stale worker" ;;
+            esac
+            grep -q 'vayuma-static-' "$sw_body" \
+              && note "ok   sw.js derives its cache bucket from the build identity" \
+              || bad "sw.js has no vayuma-static- bucket: an old worker will keep serving the previous shell"
+          else
+            bad "sw.js unreachable"
+          fi
+
+          # 7. the identity must be commit-shaped once Render provides it
+          case "$header_version" in
+            dev-*) note "note  identity is the shell-hash fallback: set BUILD_SHA (Render supplies RENDER_GIT_COMMIT automatically)" ;;
+          esac
+
+          if [ "$fail" -ne 0 ]; then
+            echo "::error title=Versioning gate::deployed bundle does not satisfy the consistent-versioning contract (see individual annotations)"
+            exit 1
+          fi
+          printf 'Versioning gate passed for %s (build %s)\n' "$BASE_URL" "${header_version:-unknown}"
+
   # Phase 8 real-browser acceptance: headless Chrome against the live origin.
   # Public, credential-free surfaces only — no accounts, no payments.
   browser-acceptance:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # 2026-12-22: v7 of both actions runs on Node 24, so the runner no longer
+      # logs the Node 20 deprecation warning.
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
       - name: Install puppeteer-core (system Chrome)

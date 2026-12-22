@@ -1,14 +1,22 @@
 <?php // Shared PWA metadata. Paths are relative to the application document root.
+// Consistent versioning (2026-12-22): this is the shared <head> for the app's
+// screens, so it is where the build identity becomes visible to the browser.
+// Asset URLs below are emitted through vayuma_asset(), which appends each file's
+// own content hash — the literal `?v=` tokens stay in source (release intent and
+// the audit pins) while the URL the browser requests is fingerprinted.
+require_once __DIR__ . '/app_version.php';
+vayuma_version_headers();
+require_once __DIR__ . '/help_trailer.php';   // floating ? help launcher + welcome film
 require_once __DIR__ . '/svg_glyphs.php';
 // A fatal error later in the page shows a Reload card + searchable log ref instead of a silent dark page.
 require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="manifest" href="manifest.json?v=brand-2">
-<link rel="icon" href="assets/images/brand/favicon.ico?v=brand-2" sizes="any">
-<script src="assets/js/vayuma-build.js?v=1" defer></script>
-<link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/brand.css?v=4">
-<link rel="stylesheet" href="frontend/css/pwa-splash.css?v=4">
+<link rel="icon" href="<?= vayuma_asset("assets/images/brand/favicon.ico?v=brand-2") ?>" sizes="any">
+<script src="<?= vayuma_asset("assets/js/vayuma-build.js?v=1") ?>" defer></script>
+<link rel="preload" href="<?= vayuma_asset("assets/fonts/plus-jakarta-sans-latin-400-normal.woff2") ?>" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= vayuma_asset("assets/fonts/plus-jakarta-sans-latin-700-normal.woff2") ?>" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/brand.css?v=4") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("frontend/css/pwa-splash.css?v=4") ?>">
 <script>
 // VAYUMA branded initial loading experience (Step 5A). The surface is added
 // for every context (browser and installed app), paints as soon as the first
@@ -96,6 +104,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
   if (document.readyState !== 'loading') finish();
 })();
 </script>
+<?= vayuma_version_meta() ?>
 <meta name="theme-color" content="#090D0B">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -106,33 +115,37 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <meta name="vayuma-authenticated" content="1">
 <?php if (isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] > 0): ?><meta name="vayuma-account-id" content="<?= (int)$_SESSION['user_id'] ?>"><?php endif; ?>
 <?php endif; ?>
-<link rel="apple-touch-icon" href="assets/images/brand/apple-touch-icon.png?v=brand-2">
-<link rel="stylesheet" href="assets/css/vayuma-ui.css?v=5">
-<link rel="stylesheet" href="frontend/css/pwa-install.css?v=install-8">
-<script src="frontend/js/pwa.js?v=install-10" defer></script>
-<script src="frontend/js/shell-feedback.js?v=2" defer></script>
-<script src="frontend/js/offline-queue.js?v=1" defer></script>
-<link rel="stylesheet" href="frontend/css/user-menu.css?v=5">
-<script src="frontend/js/user-menu.js?v=1" defer></script>
-<script src="frontend/js/feedback.js?v=1" defer></script>
-<link rel="stylesheet" href="frontend/css/dashboard-sidebar-icons.css?v=1">
-<script src="frontend/js/dashboard-sidebar-icons.js?v=3" defer></script>
-<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
-<link rel="stylesheet" href="frontend/css/brand-system.css?v=17">
-<link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
-<link rel="stylesheet" href="assets/css/components-steps.css?v=phase-1">
-<link rel="stylesheet" href="assets/css/components-crops.css?v=phase-1">
-<link rel="stylesheet" href="assets/css/components-empty.css?v=phase-1">
-<link rel="stylesheet" href="assets/css/components-map.css?v=phase-4">
-<link rel="stylesheet" href="assets/css/components-ratings.css?v=phase-4">
-<link rel="stylesheet" href="assets/css/components-offline.css?v=phase-5">
-<link rel="stylesheet" href="assets/css/components-phase8.css?v=phase-8">
-<link rel="stylesheet" href="assets/css/components-weather.css?v=weather-5">
-<link rel="stylesheet" href="assets/css/components-subscribe.css?v=subscribe-1">
-<script src="assets/js/vayuma-motion.js?v=1" defer></script>
-<script src="frontend/js/page-loader.js?v=1" defer></script>
-<link rel="stylesheet" href="assets/css/components-next-steps.css?v=next-steps-1">
-<script src="assets/js/next-steps.js?v=1" defer></script>
+<link rel="apple-touch-icon" href="<?= vayuma_asset("assets/images/brand/apple-touch-icon.png?v=brand-2") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/vayuma-ui.css?v=5") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("frontend/css/pwa-install.css?v=install-8") ?>">
+<script src="<?= vayuma_asset("frontend/js/pwa.js?v=install-10") ?>" defer></script>
+<script src="<?= vayuma_asset("frontend/js/shell-feedback.js?v=2") ?>" defer></script>
+<script src="<?= vayuma_asset("frontend/js/offline-queue.js?v=1") ?>" defer></script>
+<link rel="stylesheet" href="<?= vayuma_asset("frontend/css/user-menu.css?v=5") ?>">
+<script src="<?= vayuma_asset("frontend/js/user-menu.js?v=1") ?>" defer></script>
+<script src="<?= vayuma_asset("frontend/js/feedback.js?v=1") ?>" defer></script>
+<link rel="stylesheet" href="<?= vayuma_asset("frontend/css/dashboard-sidebar-icons.css?v=1") ?>">
+<script src="<?= vayuma_asset("frontend/js/dashboard-sidebar-icons.js?v=3") ?>" defer></script>
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/vayuma-tokens.css?v=6") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("frontend/css/brand-system.css?v=17") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/premium-craft.css?v=2") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-steps.css?v=phase-1") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-crops.css?v=phase-1") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-empty.css?v=phase-1") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-map.css?v=phase-4") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-ratings.css?v=phase-4") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-offline.css?v=phase-5") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-phase8.css?v=phase-8") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-weather.css?v=weather-5") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-subscribe.css?v=subscribe-1") ?>">
+<script src="<?= vayuma_asset("assets/js/vayuma-motion.js?v=1") ?>" defer></script>
+<!-- Stale-bundle watchdog: compares this document's identity with the server and
+     recovers (one guarded reload, or a one-tap banner while work is in flight). -->
+<script src="<?= vayuma_asset('assets/js/vayuma-version-watch.js') ?>" defer></script>
+<script src="<?= vayuma_asset("frontend/js/page-loader.js?v=1") ?>" defer></script>
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-next-steps.css?v=next-steps-1") ?>">
+<script src="<?= vayuma_asset("assets/js/next-steps.js?v=1") ?>" defer></script>
+<?php vayuma_help_head(); // CSS + JS + <template> carrying the help launcher ?>
 <?php
 // The launcher is available to signed-in accounts. The full AI page mounts its own instance.
 if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'ai_advisor.php'):
@@ -140,6 +153,6 @@ if (($_SESSION['logged_in'] ?? false) === true && isset($_SESSION['user_id']) &&
 ?>
 <meta name="vayuma-ai-csrf" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 <meta name="vayuma-ui-lang" content="<?= htmlspecialchars((string)($GLOBALS['current_language'] ?? 'en'), ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="frontend/css/ai-chat.css?v=23">
-<script src="frontend/js/ai-chat.js?v=22" defer></script>
+<link rel="stylesheet" href="<?= vayuma_asset("frontend/css/ai-chat.css?v=23") ?>">
+<script src="<?= vayuma_asset("frontend/js/ai-chat.js?v=22") ?>" defer></script>
 <?php endif; ?>

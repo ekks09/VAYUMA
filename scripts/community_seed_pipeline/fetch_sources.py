@@ -7,6 +7,12 @@ follows article links or downloads source images. Weather model providers
 (for example Open-Meteo) are deliberately NOT Community post sources —
 weather data stays in the app's weather features. Every run emits
 per-source health, retry, record, and last-success fields.
+
+TLS: every fetch verifies the publisher strictly against the certifi CA
+bundle (see ``pipeline_tls.py``); the manifest can never switch verification
+off. A publisher serving an incomplete chain is repaired with a per-source
+``ssl_ca_bundle`` PEM, and ``failure_severity: degrade`` keeps that one
+publisher from failing an otherwise healthy scheduled run.
 """
 from __future__ import annotations
 
@@ -18,6 +24,7 @@ import math
 import os
 import random
 import re
+import ssl
 import sys
 import tempfile
 import time
@@ -32,6 +39,15 @@ from pathlib import Path
 from typing import Any
 
 from link_safety import redact_urls
+from pipeline_tls import (
+    CA_BUNDLE_ENV,
+    TlsPolicyError,
+    build_client_context,
+    is_ssl_verification_error,
+    policy_summary,
+    ssl_remediation_hint,
+    validate_source_tls_keys,
+)
 
 PIPELINE = Path(__file__).resolve().parent
 ROOT = PIPELINE.parents[1]
@@ -69,7 +85,7 @@ def failure_cooldown_seconds(consecutive_failures: int, http_status: int | None)
 
 def cooldown_until(previous: dict[str, Any]) -> float | None:
     """Epoch time until which a source must not be re-attempted, or None."""
-    if str(previous.get("status") or "") != "failed":
+    if str(previous.get("status") or "") not in ("failed", "degraded"):
         return None
     explicit_retry = previous.get("next_retry_at")
     if explicit_retry:
@@ -113,11 +129,16 @@ def compute_overall(health: dict[str, Any], attempted_ids: set[str]) -> str:
     degraded  — content arrived with some providers down, OR fetches succeeded
                 but yielded no new content (a truthful 'no new content' run)
     unavailable — no attempted provider produced any records this run
+
+    ``degraded`` rows (a failure declared non-blocking through
+    ``failure_severity: degrade`` in the manifest) count as a provider being
+    down for the overall state — the feed says so honestly — but they never
+    fail a run the way a ``failed``/``cooldown`` row does.
     """
     attempted = [row for row in health.get("sources", [])
                  if isinstance(row, dict) and row.get("id") in attempted_ids]
     ok_rows = [row for row in attempted if row.get("status") in ("ok", "empty", "unchanged")]
-    down_rows = [row for row in attempted if row.get("status") in ("failed", "cooldown")]
+    down_rows = [row for row in attempted if row.get("status") in ("failed", "cooldown", "degraded")]
     records = int(health.get("total_records_ingested") or 0)
     if records > 0 and not down_rows:
         return "healthy"
@@ -126,6 +147,26 @@ def compute_overall(health: dict[str, Any], attempted_ids: set[str]) -> str:
     if ok_rows:
         return "degraded"
     return "unavailable"
+
+
+def classify_failure(exc: BaseException) -> str:
+    """Coarse failure taxonomy for the health report and the admin screen."""
+    text = f"{type(exc).__name__}: {exc}"
+    if isinstance(exc, ssl.SSLCertVerificationError) or is_ssl_verification_error(text):
+        return "ssl_certificate"
+    if isinstance(exc, urllib.error.HTTPError):
+        return "http_status"
+    if isinstance(exc, SourceNotModified):
+        return "not_modified"
+    if isinstance(exc, ET.ParseError) or "invalid RSS" in text or "invalid ReliefWeb" in text:
+        return "parse"
+    if isinstance(exc, (TimeoutError,)) or "timed out" in text.lower():
+        return "timeout"
+    if isinstance(exc, urllib.error.URLError) or isinstance(exc, OSError):
+        return "network"
+    if "allowed_hosts" in text or "policy" in text.lower():
+        return "policy"
+    return "unknown"
 
 
 def sha256_text(text: str) -> str:
@@ -198,6 +239,10 @@ def load_manifest(path: Path) -> dict[str, Any]:
             raise ValueError(f"mirrorable source {sid} must explicitly select WebP")
         if not isinstance(source["enabled"], bool) or not isinstance(source["category_map"], dict):
             raise ValueError(f"invalid enabled/category_map setting for {sid}")
+        try:
+            validate_source_tls_keys(source)
+        except TlsPolicyError as exc:
+            raise ValueError(f"unsafe TLS/failure policy on source {sid}: {exc}") from exc
         source["_config_dir"] = str(path.resolve().parent)
     return data
 
@@ -227,7 +272,12 @@ _last_request_at = 0.0
 
 
 def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> bytes:
-    """Fetch HTTPS from a manifest-allowlisted host with source retry policy."""
+    """Fetch HTTPS from a manifest-allowlisted host with source retry policy.
+
+    Certificate verification is always strict (see ``pipeline_tls``); the
+    context is rebuilt per source so an ``ssl_ca_bundle`` completing an
+    incomplete publisher chain can never leak into another source.
+    """
     global _last_request_at
     endpoint = str(source["endpoint"])
     parsed = urllib.parse.urlsplit(endpoint)
@@ -235,6 +285,12 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
     allowed = {str(h).lower() for h in source.get("allowed_hosts", [])}
     if parsed.scheme != "https" or host not in allowed:
         raise SourceFetchError("configured HTTPS host is not in allowed_hosts")
+    try:
+        context, tls_description = build_client_context(source, source.get("_config_dir"))
+    except TlsPolicyError as exc:
+        source["_failure_kind"] = "policy"
+        raise SourceFetchError(f"refused TLS policy for {source.get('id')}: {exc}") from exc
+    source["_tls"] = tls_description
     url = endpoint
     if params:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params, doseq=True)
@@ -244,6 +300,7 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
     source["_attempts_used"] = 0
     source["_last_http_status"] = None
     last_error = "request failed"
+    last_failure_kind = "unknown"
     for attempt in range(attempts):
         source["_attempts_used"] = attempt + 1
         wait = REQUEST_DELAY_SECONDS - (time.monotonic() - _last_request_at)
@@ -259,7 +316,8 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
         if source.get("_previous_last_modified"):
             headers["If-Modified-Since"] = str(source["_previous_last_modified"])
         request = urllib.request.Request(url, headers=headers)
-        opener = urllib.request.build_opener(SafeRedirectHandler(allowed))
+        opener = urllib.request.build_opener(
+            SafeRedirectHandler(allowed), urllib.request.HTTPSHandler(context=context))
         try:
             with opener.open(request, timeout=timeout) as response:
                 payload = response.read(MAX_RESPONSE_BYTES + 1)
@@ -268,13 +326,17 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
                 source["_response_last_modified"] = response.headers.get("Last-Modified")
                 _last_request_at = time.monotonic()
                 if len(payload) > MAX_RESPONSE_BYTES:
+                    source["_failure_kind"] = "policy"
                     raise SourceFetchError(f"response exceeds {MAX_RESPONSE_BYTES} bytes")
+                source["_failure_kind"] = None
                 return payload
         except urllib.error.HTTPError as exc:
             _last_request_at = time.monotonic()
             source["_last_http_status"] = int(exc.code)
+            last_failure_kind = "http_status"
             if exc.code == 304:
                 source["_not_modified"] = True
+                source["_failure_kind"] = None
                 source["_response_etag"] = exc.headers.get("ETag") if exc.headers else None
                 source["_response_last_modified"] = exc.headers.get("Last-Modified") if exc.headers else None
                 raise SourceNotModified()
@@ -306,12 +368,26 @@ def safe_get(source: dict[str, Any], params: dict[str, Any] | None = None) -> by
                 time.sleep(min(30.0, delay))
         except (OSError, TimeoutError, ValueError, urllib.error.URLError) as exc:
             _last_request_at = time.monotonic()
-            last_error = f"{type(exc).__name__}: {exc}"
+            detail = f"{type(exc).__name__}: {exc}"
+            last_failure_kind = classify_failure(exc)
+            if last_failure_kind == "ssl_certificate":
+                # Name the fix in the record itself: the operator sees this in
+                # the admin source table and in the workflow annotations.
+                detail = (f"{detail} — {ssl_remediation_hint(source)}"
+                          f" (trust store: {tls_description.get('trust', 'system')}, CA_BUNDLE_ENV={CA_BUNDLE_ENV})")
+            last_error = detail
+            if last_failure_kind == "ssl_certificate":
+                # A chain that fails strict verification fails identically on
+                # every attempt; retrying only burns the run budget.
+                source["_failure_kind"] = last_failure_kind
+                break
             if attempt + 1 < attempts:
                 time.sleep(min(30.0, backoff * (2 ** attempt)))
         except SourceFetchError:
+            source.setdefault("_failure_kind", "policy")
             raise
     source["_last_error"] = last_error
+    source["_failure_kind"] = source.get("_failure_kind") or last_failure_kind
     raise SourceFetchError(last_error)
 
 
@@ -673,6 +749,11 @@ def main(argv: list[str] | None = None) -> int:
             "last_http_status": previous_sources.get(source["id"], {}).get("last_http_status"),
             "consecutive_failures": int(previous_sources.get(source["id"], {}).get("consecutive_failures") or 0),
             "next_retry_at": None,
+            "failure_kind": None,
+            "failure_severity": str(source.get("failure_severity") or "blocking"),
+            "blocking": str(source.get("failure_severity") or "blocking").strip().lower() != "degrade",
+            "remediation": None,
+            "tls": None,
             "etag": previous_sources.get(source["id"], {}).get("etag"),
             "last_modified": previous_sources.get(source["id"], {}).get("last_modified"),
         }
@@ -689,6 +770,9 @@ def main(argv: list[str] | None = None) -> int:
             entry["failure"] = previous_row.get("failure")
             entry["last_attempt_at"] = previous_row.get("last_attempt_at")
             entry["last_http_status"] = previous_row.get("last_http_status")
+            entry["failure_kind"] = previous_row.get("failure_kind")
+            entry["remediation"] = previous_row.get("remediation")
+            entry["tls"] = previous_row.get("tls")
             entry["next_retry_at"] = iso_at(retry_at)
             health["sources"].append(entry)
             print(f"[source:{source['id']}] status=cooldown until {entry['next_retry_at']} "
@@ -732,6 +816,7 @@ def main(argv: list[str] | None = None) -> int:
             entry["rejected_invalid"] = int(source.get("_rejected_invalid_fetch", 0))
             entry["status"] = "ok" if unique_batch else "empty"
             entry["last_successful_fetch"] = utc_now()
+            entry["tls"] = source.get("_tls")
             entry["etag"] = source.get("_response_etag") or entry.get("etag")
             entry["last_modified"] = source.get("_response_last_modified") or entry.get("last_modified")
             entry["attempts_used"] = int(source.get("_attempts_used", 1))
@@ -751,8 +836,21 @@ def main(argv: list[str] | None = None) -> int:
             entry["next_retry_at"] = None
             print(f"[source:{source['id']}] status=unchanged http=304")
         except Exception as exc:
-            entry["status"] = "failed"
+            severity = str(source.get("failure_severity") or "blocking").strip().lower()
+            kind = str(source.get("_failure_kind") or classify_failure(exc))
+            blocking = severity != "degrade"
+            # A source explicitly marked non-blocking is reported honestly as
+            # degraded (it IS down) without failing the whole scheduled run —
+            # one publisher's broken certificate chain cannot hide the fact
+            # that every other provider refreshed successfully.
+            entry["status"] = "failed" if blocking else "degraded"
             entry["failure"] = f"{type(exc).__name__}: {exc}"
+            entry["failure_kind"] = kind
+            entry["blocking"] = blocking
+            entry["failure_severity"] = severity
+            entry["tls"] = source.get("_tls")
+            if kind == "ssl_certificate":
+                entry["remediation"] = ssl_remediation_hint(source)
             entry["attempts_used"] = int(source.get("_attempts_used", 0))
             entry["last_http_status"] = source.get("_last_http_status")
             try:
@@ -770,16 +868,19 @@ def main(argv: list[str] | None = None) -> int:
                 entry["next_retry_at"] = iso_at(max(time.time() + cooldown, float(retry_epoch)))
             else:
                 entry["next_retry_at"] = iso_at(time.time() + cooldown) if cooldown > 0 else None
-            failed = True
+            failed = failed or blocking
             # Build logs must never contain full external URLs.
-            print(f"[source-error:{source['id']}] {redact_urls(str(entry['failure']))} (attempts={entry['attempts_used']})", file=sys.stderr)
+            marker = "source-degraded" if not blocking else "source-error"
+            print(f"[{marker}:{source['id']}] {redact_urls(str(entry['failure']))} (attempts={entry['attempts_used']})", file=sys.stderr)
         health["sources"].append(entry)
 
     health["total_records_received"] = sum(source["records_received"] for source in health["sources"])
     health["total_records_ingested"] = len(records)
     health["total_records_accepted"] = 0  # curator fills this field
     health["sources_failed"] = sum(source["status"] == "failed" for source in health["sources"])
+    health["sources_degraded"] = sum(source["status"] == "degraded" for source in health["sources"])
     health["sources_cooling_down"] = sum(source["status"] == "cooldown" for source in health["sources"])
+    health["tls_policy"] = policy_summary()
     health["source_attempted_count"] = len(selected)
     health["source_configured_count"] = len(sources)
     health["overall"] = compute_overall(health, selected_ids)

@@ -1,0 +1,18 @@
+# Community feed pipeline — runtime dependencies.
+#
+# Installed by:
+#   * .github/workflows/community-feed-refresh.yml  (python -m pip install -r this file)
+#   * VAYUMA_8/Dockerfile                           (apt python3-certifi / python3-pil)
+#
+# certifi is REQUIRED, not optional: fetch_sources.py verifies every publisher
+# over HTTPS against this CA bundle (see pipeline_tls.py). Without it the
+# pipeline falls back to whatever root store the host image carries, which is
+# how the "unable to get local issuer certificate" canaries were produced.
+# Verification is never disabled — an incomplete publisher chain is completed
+# with a per-source `ssl_ca_bundle` PEM committed beside sources.json.
+certifi>=2024.8.30
+
+# Pillow is only used to convert mirrored publisher images to WebP when a
+# source sets allow_image_mirror. No source does today, so mirroring falls
+# back to first-party circle SVGs when Pillow is absent.
+Pillow>=10.3.0

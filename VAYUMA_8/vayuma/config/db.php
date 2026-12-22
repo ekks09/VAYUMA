@@ -11,6 +11,12 @@ $isDevelopment = in_array($environment, ['development', 'test'], true);
 
 require_once __DIR__ . '/db_diagnostics.php';
 require_once __DIR__ . '/db_tls.php';
+// Consistent versioning (2026-12-22): every page that reaches the database
+// bootstrap gets the build identity header and a non-cached document policy
+// before a single byte of HTML is emitted. Pages that never include this file
+// are still covered by the setifempty rules in .htaccess. CLI-safe.
+require_once __DIR__ . '/../includes/app_version.php';
+vayuma_version_headers();
 $diagnosticsEnabled = vayuma_db_diagnostics_enabled($environment);
 $driverErrorLogged = false;
 $failureStage = 'configuration';

@@ -1,19 +1,26 @@
+import contextlib
+import http.server
 import io
 import json
 import os
+import shutil
+import ssl
+import subprocess
 import tempfile
 import threading
+import time
 import unittest
+import urllib.error
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
-import contextlib
 
 import sys
 PIPELINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PIPELINE))
 import curate_and_dedupe
 import fetch_sources
+import pipeline_tls
 import refresh_feed
 
 
@@ -892,9 +899,6 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(digest, "7b892828eba3dc1298268db6b8081dbb09888ba3edf3e20dbf06859fbd8b989a")
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
 class SourceNetworkV3Tests(unittest.TestCase):
     """Priority 2/4 contracts: verified endpoints, 10-category organisation,
     cross-run cooldown (no endless 404/410 retries) and honest overall state."""
@@ -1104,3 +1108,254 @@ class ExternalPostIdentityTests(unittest.TestCase):
         self.assertNotEqual(key1, key4)
         self.assertNotEqual(
             key1, curate_and_dedupe.compute_post_key("livestock", "Maize prices rise in Nakuru", "2026-12-01T09:00:00Z"))
+
+
+# --- fixtures for CommunityTlsPolicyTests -----------------------------------
+# A minimal RSS body served over a local HTTPS listener. The listener is
+# configured with a leaf certificate whose issuing CA is NOT in the client's
+# trust store, which reproduces the exact production symptom (publisher serves
+# an incomplete chain) without contacting any external host.
+TLS_RSS_BODY = (b'<?xml version="1.0"?><rss version="2.0"><channel><title>TLS fixture</title>'
+                b'<item><title>Maize prices steady</title>'
+                b'<link>https://localhost/item/1</link>'
+                b'<description>Maize market note.</description>'
+                b'<pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>')
+
+
+class TLSFixtureHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):  # noqa: N802 - http.server API
+        body = TLS_RSS_BODY
+        self.send_response(200)
+        self.send_header("Content-Type", "application/rss+xml")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class CommunityTlsPolicyTests(unittest.TestCase):
+    """TLS trust policy contracts (2026-12-22).
+
+    Background: the Community Feed Refresh canaries failed
+    `safic_strathmore_news` with
+    `[SSL: CERTIFICATE_VERIFY_FAILED] ... unable to get local issuer
+    certificate` because that publisher serves a leaf without its
+    intermediate. These tests pin the replacement behaviour: verification is
+    always strict, an incomplete chain is repaired with a per-source
+    `ssl_ca_bundle`, and one flaky publisher cannot fail a whole run
+    (`failure_severity: degrade`).
+
+    A local HTTPS server presenting ONLY a leaf certificate reproduces the
+    real failure; no external host is contacted.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        if shutil.which("openssl") is None:
+            raise unittest.SkipTest("openssl is required for the TLS chain fixtures")
+        cls.work = Path(tempfile.mkdtemp(prefix="vayuma-tls-"))
+        common = ["-subj"]
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-days", "2",
+                        "-nodes", "-keyout", str(cls.work / "ca.key"), "-out", str(cls.work / "ca.pem"),
+                        *common, "/CN=Vayuma Test CA", "-addext", "basicConstraints=critical,CA:TRUE"],
+                       check=True, capture_output=True)
+        subprocess.run(["openssl", "req", "-newkey", "rsa:2048", "-nodes",
+                        "-keyout", str(cls.work / "leaf.key"), "-out", str(cls.work / "leaf.csr"),
+                        *common, "/CN=localhost"], check=True, capture_output=True)
+        (cls.work / "leaf.ext").write_text("subjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=CA:FALSE\n")
+        subprocess.run(["openssl", "x509", "-req", "-in", str(cls.work / "leaf.csr"),
+                        "-CA", str(cls.work / "ca.pem"), "-CAkey", str(cls.work / "ca.key"),
+                        "-CAcreateserial", "-days", "2", "-out", str(cls.work / "leaf.pem"),
+                        "-extfile", str(cls.work / "leaf.ext")], check=True, capture_output=True)
+        # The server presents ONLY the leaf: exactly the incomplete-chain
+        # situation reported for safic.strathmore.edu on GitHub runners.
+        cls.server = http.server.HTTPServer(("127.0.0.1", 0), TLSFixtureHandler)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(str(cls.work / "leaf.pem"), str(cls.work / "leaf.key"))
+        cls.server.socket = context.wrap_socket(cls.server.socket, server_side=True)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.port = cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, {}, clear=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop(pipeline_tls.CA_BUNDLE_ENV, None)
+        pipeline_tls._CONTEXT_CACHE.clear()
+        self.addCleanup(pipeline_tls._CONTEXT_CACHE.clear)
+        delay = mock.patch.object(fetch_sources, "REQUEST_DELAY_SECONDS", 0)
+        delay.start()
+        self.addCleanup(delay.stop)
+
+    def source(self, **extra):
+        base = {"id": "tls_probe", "endpoint": f"https://localhost:{self.port}/feed/",
+                "allowed_hosts": ["localhost"], "timeout_sec": 6, "retry_attempts": 1,
+                "retry_backoff_sec": 0.1, "_config_dir": str(self.work)}
+        base.update(extra)
+        return base
+
+    def test_certifi_is_the_default_trust_store(self):
+        # certifi is declared in requirements.txt, so a correctly provisioned
+        # host resolves to it; where it is genuinely absent the pipeline must
+        # still verify against the system store rather than skip verification.
+        present = pipeline_tls.certifi_ca_bundle()
+        self.assertEqual(pipeline_tls.trusted_ca_bundle(),
+                         (present, "certifi") if present else (None, "system"))
+        with mock.patch.object(pipeline_tls, "certifi_ca_bundle", return_value=str(self.work / "ca.pem")):
+            cafile, origin = pipeline_tls.trusted_ca_bundle()
+            self.assertEqual((cafile, origin), (str(self.work / "ca.pem"), "certifi"))
+        with mock.patch.dict(os.environ, {pipeline_tls.CA_BUNDLE_ENV: str(self.work / "ca.pem")}):
+            self.assertEqual(pipeline_tls.trusted_ca_bundle()[1], "env")
+        with mock.patch.dict(os.environ, {pipeline_tls.CA_BUNDLE_ENV: str(self.work / "missing.pem")}):
+            with self.assertRaises(pipeline_tls.TlsPolicyError):
+                pipeline_tls.trusted_ca_bundle()
+
+    def test_context_is_always_strict(self):
+        context, description = pipeline_tls.build_client_context(self.source(), str(self.work))
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertEqual(description["verify"], "strict")
+
+    def test_verification_can_never_be_disabled(self):
+        for policy in ("none", "insecure", "off", "false", "skip", "no-verify", "weird"):
+            with self.subTest(policy=policy):
+                with self.assertRaises(pipeline_tls.TlsPolicyError):
+                    pipeline_tls.build_client_context(self.source(ssl_verify=policy), str(self.work))
+        manifest = json.loads((PIPELINE / "sources.json").read_text(encoding="utf-8"))
+        manifest["sources"][0]["ssl_verify"] = "none"
+        path = self.work / "insecure_sources.json"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaises(ValueError) as caught:
+            fetch_sources.load_manifest(path)
+        self.assertIn("TLS/failure policy", str(caught.exception))
+
+    def test_incomplete_chain_is_repaired_by_ssl_ca_bundle(self):
+        with self.assertRaises(fetch_sources.SourceFetchError) as caught:
+            fetch_sources.safe_get(self.source())
+        self.assertEqual("ssl_certificate", fetch_sources.classify_failure(caught.exception))
+        self.assertIn("ssl_ca_bundle", str(caught.exception))
+        source = self.source(ssl_ca_bundle="ca.pem")
+        payload = fetch_sources.safe_get(source)
+        self.assertIn(b"Maize prices steady", payload)
+        self.assertEqual(["ca.pem"], source["_tls"]["extra_bundles"])
+        self.assertEqual("strict", source["_tls"]["verify"])
+
+    def test_bundle_paths_stay_inside_the_manifest_directory(self):
+        for bundle in ("/etc/hosts", "../secrets.pem", "absent.pem"):
+            with self.subTest(bundle=bundle):
+                source = self.source(ssl_ca_bundle=bundle)
+                with self.assertRaises(fetch_sources.SourceFetchError) as caught:
+                    fetch_sources.safe_get(source)
+                self.assertIn("refused TLS policy", str(caught.exception))
+                self.assertEqual("policy", source["_failure_kind"])
+
+    def _degrade_manifest(self, work: Path, severity: str) -> Path:
+        base = {"type": "rss", "parser": "rss_atom_metadata", "enabled": True,
+                "circle_slug": "general", "category_map": {"crops": ["maize"]},
+                "content_language": "en",
+                "localization": {"policy": "preserve_source_language",
+                                 "supported_languages": ["en"], "fallback": "en"},
+                "timeout_sec": 4, "retry_attempts": 1, "retry_backoff_sec": 0.1,
+                "max_items": 10, "reliability_class": "research_org",
+                "public_feed_eligible": True, "allow_cdn_fallback": False,
+                "allow_image_mirror": False, "image_mirror_format": None,
+                "image_fallback": "local_circle_svg"}
+        flaky = dict(base, id="flaky_tls", name="Flaky TLS publisher",
+                     endpoint="https://flaky.test/feed/", allowed_hosts=["flaky.test"],
+                     ssl_verify="strict", failure_severity=severity)
+        steady = dict(base, id="steady_rss", name="Steady publisher",
+                      endpoint="https://steady.test/feed/", allowed_hosts=["steady.test"])
+        manifest_path = work / "sources.json"
+        manifest_path.write_text(json.dumps({
+            "cdn_fallback_enabled": False, "image_cdn_allowlist": [],
+            "health_schema_version": 2,
+            "source_reliability_classes": {"research_org": 0.9},
+            "sources": [flaky, steady],
+        }), encoding="utf-8")
+        return manifest_path
+
+    @staticmethod
+    def _ssl_failure(source, params=None):
+        if source["id"] == "flaky_tls":
+            raise fetch_sources.SourceFetchError(
+                "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: "
+                "unable to get local issuer certificate (_ssl.c:1018)>")
+        return TLS_RSS_BODY
+
+    def test_degrade_severity_keeps_a_run_healthy_for_other_sources(self):
+        work = Path(tempfile.mkdtemp())
+        manifest_path = self._degrade_manifest(work, "degrade")
+        health_path = work / "health.json"
+        output = work / "records.jsonl"
+        args = ["--sources-file", str(manifest_path), "--output", str(output),
+                "--health-output", str(health_path), "--public-feed-only"]
+        with mock.patch.object(fetch_sources, "safe_get", side_effect=self._ssl_failure):
+            with mock.patch.object(fetch_sources.time, "sleep"):
+                self.assertEqual(0, fetch_sources.main(args))
+                # Dry-run exits non-zero on any failure, so it proves the
+                # scheduled workflow no longer dies on this one publisher.
+                self.assertEqual(0, fetch_sources.main(args + ["--dry-run"]))
+        report = json.loads(health_path.read_text(encoding="utf-8"))
+        rows = {row["id"]: row for row in report["sources"]}
+        self.assertEqual("degraded", rows["flaky_tls"]["status"])
+        self.assertFalse(rows["flaky_tls"]["blocking"])
+        self.assertEqual("degrade", rows["flaky_tls"]["failure_severity"])
+        self.assertEqual("ssl_certificate", rows["flaky_tls"]["failure_kind"])
+        self.assertIn("ssl_ca_bundle", rows["flaky_tls"]["remediation"])
+        self.assertEqual("ok", rows["steady_rss"]["status"])
+        self.assertEqual(1, report["sources_degraded"])
+        self.assertEqual(0, report["sources_failed"])
+        self.assertEqual("degraded", report["overall"])
+        self.assertEqual("strict", report["tls_policy"]["verification"])
+        self.assertEqual(1, len(output.read_text(encoding="utf-8").strip().splitlines()))
+
+    def test_blocking_severity_still_fails_closed(self):
+        work = Path(tempfile.mkdtemp())
+        manifest_path = self._degrade_manifest(work, "blocking")
+        health_path = work / "health.json"
+        args = ["--sources-file", str(manifest_path), "--output", str(work / "records.jsonl"),
+                "--health-output", str(health_path), "--public-feed-only", "--dry-run"]
+        with mock.patch.object(fetch_sources, "safe_get", side_effect=self._ssl_failure):
+            with mock.patch.object(fetch_sources.time, "sleep"):
+                self.assertEqual(1, fetch_sources.main(args),
+                                 "a blocking source failure must stay visible as a failed run")
+        report = json.loads(health_path.read_text(encoding="utf-8"))
+        rows = {row["id"]: row for row in report["sources"]}
+        self.assertEqual("failed", rows["flaky_tls"]["status"])
+        self.assertTrue(rows["flaky_tls"]["blocking"])
+        self.assertEqual(1, report["sources_failed"])
+
+    def test_degraded_sources_are_parked_by_the_circuit_breaker(self):
+        """A degraded publisher keeps its cooldown so the next run skips it."""
+        parked = fetch_sources.cooldown_until({
+            "status": "degraded",
+            "last_attempt_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "consecutive_failures": 2, "last_http_status": None})
+        self.assertIsNotNone(parked)
+        self.assertGreater(parked, time.time())
+        self.assertIsNone(fetch_sources.cooldown_until({
+            "status": "ok", "last_attempt_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))
+
+    def test_manifest_and_requirements_document_the_policy(self):
+        manifest = json.loads((PIPELINE / "sources.json").read_text(encoding="utf-8"))
+        self.assertEqual("strict_always", manifest["tls_policy"]["verification"])
+        safic = {s["id"]: s for s in manifest["sources"]}["safic_strathmore_news"]
+        self.assertTrue(safic["enabled"], "the source stays enabled")
+        self.assertEqual("strict", safic["ssl_verify"])
+        self.assertEqual("degrade", safic["failure_severity"])
+        self.assertIn("ssl_ca_bundle", safic["ssl_note"])
+        requirements = (PIPELINE / "requirements.txt").read_text(encoding="utf-8")
+        self.assertIn("certifi", requirements)
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -10,12 +10,19 @@
 # existing artifacts untouched on failure, and external feed sources are
 # never stored in the database.
 #
-# Diagnostic fallback (runner-side): when server-side ingestion is unavailable,
-# run source diagnostics but never report or imply that runner output updated the
-# deployed feed. The scheduled job fails so the missing runtime delivery is visible.
+# The repository secret is REQUIRED, not optional. When it is missing the job
+# fails immediately with instructions instead of pretending a runner-side fetch
+# refreshed anything: code checked out on the runner writes to the runner's
+# filesystem, which the deployed application never reads.
 #
-# Failures are reported per source (disabled/empty ok; failed/cooldown warn)
-# and do not break the workflow unless no source can be reached at all.
+# Diagnostic fallback (runner-side): when the secret IS configured but the
+# application host refuses or fails the refresh, run source diagnostics to make
+# the outage diagnosable, then still fail — runner output is never the deployed
+# feed.
+#
+# Failures are reported per source (disabled/empty ok; degraded warn; failed or
+# cooldown error) and a source marked `failure_severity: degrade` in
+# sources.json cannot fail the run on its own.
 name: Community Feed Refresh
 
 on:
@@ -45,15 +52,37 @@ jobs:
       # default. Server-side ingestion sets its own root explicitly.
       VAYUMA_FEED_APP_ROOT: ${{ github.workspace }}/VAYUMA_8/vayuma
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
-      - name: Install image-mirror dependencies
-        run: python3 -m pip install --quiet pillow
+      # certifi is what makes publisher TLS verification portable: runners and
+      # the app image can carry different system trust stores, and an
+      # incomplete chain (Strathmore SAFIC) surfaces as
+      # "unable to get local issuer certificate" without one.
+      - name: Install pipeline dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check --quiet \
+            -r scripts/community_seed_pipeline/requirements.txt
+          python3 -c "import certifi; print('certifi CA bundle:', certifi.where())"
+
+      - name: Require the server-side ingestion secret
+        id: ingest_secret
+        env:
+          INGEST_TOKEN: ${{ secrets.VAYUMA_COMMUNITY_INGEST_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${INGEST_TOKEN:-}" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=VAYUMA_COMMUNITY_INGEST_TOKEN is not configured::Add the repository secret VAYUMA_COMMUNITY_INGEST_TOKEN under Settings → Secrets and variables → Actions (New repository secret), using the SAME value as VAYUMA_COMMUNITY_INGEST_TOKEN in the Render service environment, then re-run this workflow. Server-side ingestion on the deployed app host is the only path that can refresh the public Community feed."
+            echo "::notice title=Why this fails::Runner-side fetching writes to the runner checkout only; the deployed Community API never reads it, so a runner fetch can never satisfy a scheduled production refresh."
+            exit 1
+          fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
 
       - name: Trigger server-side ingestion (preferred)
         id: server_ingest
@@ -62,9 +91,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${INGEST_TOKEN:-}" ]; then
-            echo "performed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::VAYUMA_COMMUNITY_INGEST_TOKEN is not configured — using runner-side ingestion fallback."
-            exit 0
+            echo "::error title=VAYUMA_COMMUNITY_INGEST_TOKEN is not configured::Set it under Settings → Secrets and variables → Actions; server-side ingestion cannot run without it."
+            exit 1
           fi
           code="$(curl -sS -o "$RUNNER_TEMP/server_ingest.json" -w '%{http_code}' \
             -X POST "$APP_BASE_URL/cron/community_ingest.php" \
@@ -77,7 +105,8 @@ jobs:
             echo "::notice::Server-side ingestion completed on the application host (cache refreshed in place)."
           else
             echo "performed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Server-side ingestion unavailable (HTTP ${code:-000}) — falling back to runner-side validation."
+            echo "reason=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("error") or "unknown")' "$RUNNER_TEMP/server_ingest.json" 2>/dev/null || echo unreadable)" >> "$GITHUB_OUTPUT"
+            echo "::warning::Server-side ingestion did not publish (HTTP ${code:-000}) — running runner-side source diagnostics to identify the failing publisher."
           fi
 
       - name: Runner-side ingestion fallback
@@ -97,25 +126,34 @@ jobs:
             python3 - "$HEALTH" <<'DIAG' || true
           import json, sys, pathlib
           data = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-          print(f"::notice::overall={data.get('overall', 'unknown')} records_ingested={data.get('total_records_ingested', 0)}")
+          tls = data.get("tls_policy") or {}
+          print(f"::notice::overall={data.get('overall', 'unknown')} records_ingested={data.get('total_records_ingested', 0)} "
+                f"tls_verification={tls.get('verification', 'unknown')} tls_trust={tls.get('trust', 'unknown')}")
           shown = 0
           for row in data.get("sources", []):
               state = str(row.get("status", "unknown"))
-              if state in ("ok", "empty", "disabled"):
+              if state in ("ok", "empty", "unchanged", "disabled"):
                   continue
+              blocking = row.get("blocking", True)
+              kind = str(row.get("failure_kind") or "unknown")
               failure = str(row.get("failure") or "")[:160].replace("%", "%25").replace("\n", "%0A")
-              print(f"::error::source {row.get('id')} -> {state} (http={row.get('last_http_status')}, next_retry={row.get('next_retry_at')}): {failure}")
+              # A parked (cooldown) or explicitly non-blocking source is an
+              # outage worth seeing, but not one that should read as a hard
+              # workflow error on every 15-minute run.
+              level = "error" if (blocking and state == "failed") else "warning"
+              note = "" if blocking else " [non-blocking: failure_severity=degrade]"
+              print(f"::{level}::source {row.get('id')} -> {state} kind={kind} (http={row.get('last_http_status')}, next_retry={row.get('next_retry_at')}{note}): {failure}")
               shown += 1
               if shown >= 8:
                   break
           if not shown:
-              print("::notice::all attempted sources fetched cleanly or are disabled")
+              print("::notice::all attempted sources fetched cleanly or are parked/disabled")
           DIAG
           else
             echo "::error::no health report was produced — the fetch stage failed before any source could report"
           fi
           if [ "$rc" -ne 0 ]; then
-            echo "::error::runner-side refresh_feed.py exited $rc"
+            echo "::error::runner-side refresh_feed.py exited $rc (blocking source failure or no records at all)"
             tail -n 20 "$RUNNER_TEMP/refresh.log" | sed 's/^/::notice::/' || true
             exit "$rc"
           fi
@@ -129,9 +167,9 @@ jobs:
           posts="$(jq -r '.count // 0' VAYUMA_8/vayuma/assets/community-feed/community_feed_current.json)"
           jq -c --argjson posts "$posts" \
             '{path: "runner_diagnostic_only", sources: (.sources // []), overall: (.overall // "unknown"),
-              generated_at: .generated_at, artifact_posts: $posts}' \
+              generated_at: .generated_at, artifact_posts: $posts, tls_policy: (.tls_policy // {})}' \
             "$HEALTH" > "$RUNNER_TEMP/community-summary.json"
-          echo "::error::Runner-side fetching cannot publish to the deployed Community API. Server-side ingestion must succeed for this scheduled run to pass."
+          echo "::error title=Server-side ingestion required::Runner-side fetching cannot publish to the deployed Community API. Server-side ingestion must succeed for this scheduled run to pass. The application host reported: ${{ steps.server_ingest.outputs.reason }} (HTTP ${{ steps.server_ingest.outputs.http_code }})."
           exit 1
 
       - name: Normalise server-side summary
@@ -139,7 +177,8 @@ jobs:
         run: |
           set -euo pipefail
           jq -c '{path: "server", sources: (.sources // []), overall: (.overall // "unknown"),
-                  generated_at: .generated_at, artifact_posts: (.artifact_posts // 0)}' \
+                  generated_at: .generated_at, artifact_posts: (.artifact_posts // 0),
+                  tls_policy: (.tls_policy // {}), message: (.message // "")}' \
             "$RUNNER_TEMP/server_ingest.json" > "$RUNNER_TEMP/community-summary.json"
 
       - name: Publish per-source health to the job summary
@@ -151,26 +190,39 @@ jobs:
           summary_path = pathlib.Path(sys.argv[1])
           if not summary_path.is_file():
               print("## Community feed refresh")
-              print("No summary was produced (ingestion did not run).")
+              print("No summary was produced (ingestion did not run — usually the "
+                    "VAYUMA_COMMUNITY_INGEST_TOKEN repository secret is missing or the "
+                    "application host refused the trigger).")
               raise SystemExit(0)
           data = json.loads(summary_path.read_text(encoding="utf-8"))
           rows = data.get("sources") or []
-          good = {"ok", "empty", "disabled"}
+          good = {"ok", "empty", "unchanged", "disabled"}
+          soft = {"degraded"}
+          tls = data.get("tls_policy") or {}
           print("## Community feed refresh")
           print(f"- Ingestion path: **{data.get('path', 'unknown')}**")
           print(f"- Overall: **{data.get('overall', 'unknown')}**")
           print(f"- Cache published: {data.get('generated_at') or 'not published'} "
                 f"({data.get('artifact_posts', 0)} external updates)")
+          if tls:
+              print(f"- TLS: verification **{tls.get('verification', 'unknown')}** via "
+                    f"**{tls.get('trust', 'unknown')}** CA bundle")
+          if data.get("message"):
+              print(f"- Host message: {data['message']}")
           print("")
-          print("| Source | State | HTTP | Received | Dup rejected | Last success | Next retry | Failure |")
-          print("| --- | --- | --- | ---: | ---: | --- | --- | --- |")
+          print("| Source | State | Kind | HTTP | Received | Dup rejected | Last success | Next retry | Failure |")
+          print("| --- | --- | --- | ---: | ---: | --- | --- | --- | --- |")
           unhealthy = 0
+          non_blocking = 0
           for row in rows:
               state = str(row.get("status", "unknown"))
               if state not in good:
                   unhealthy += 1
+              if state in soft or not row.get("blocking", True):
+                  non_blocking += 1
               failure = str(row.get("failure") or "").replace("|", "/").replace("\n", " ")[:110]
-              print(f"| {row.get('id')} | {state} | {row.get('last_http_status') or '—'} "
+              print(f"| {row.get('id')} | {state} | {row.get('failure_kind') or '—'} "
+                    f"| {row.get('last_http_status') or '—'} "
                     f"| {row.get('records_received', 0)} | {row.get('duplicates_rejected', 0)} "
                     f"| {row.get('last_successful_fetch') or 'never'} "
                     f"| {row.get('next_retry_at') or '—'} | {failure or '—'} |")
@@ -183,7 +235,8 @@ jobs:
           else:
               print("No application feed publication was confirmed.")
           if unhealthy:
-              print(f"::warning::{unhealthy} source(s) in a non-healthy state — see the table above.")
+              print(f"::warning::{unhealthy} source(s) in a non-healthy state "
+                    f"({non_blocking} non-blocking) — see the table above.")
           EOF
 
       # Independent runner-side check of the exact static package (no network):
@@ -197,7 +250,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -s VAYUMA_8/vayuma/assets/community-feed/community_feed_current.json ]; then
-            echo "Runtime feed cache present in workspace deploy context."
+            echo "Runner-side cache exists in this workspace only — it is never the deployed feed."
           else
             echo "::notice::No runner-side cache (expected when server-side ingestion handled the refresh)."
           fi

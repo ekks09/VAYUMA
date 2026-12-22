@@ -129,7 +129,7 @@ function vayuma_ac_feed_probe(mysqli $conn): array
         $probe['rows'] = is_array($page) && isset($page['posts']) ? count($page['posts']) : 0;
         if ($probe['rows'] === 0) {
             $why = [];
-            if (($facts['posts total'] ?? 0) === 0) { $why[] = 'no posts yet — press "Seed starter content" (TiDB SQL seeds) in the Community control'; }
+            if (($facts['posts total'] ?? 0) === 0) { $why[] = 'no posts yet — run "2 · Seed starter content (SQL)" in Database Setup (System setup), which converges the schema and applies the TiDB seed SQL'; }
             elseif (($facts['published'] ?? 0) === 0) { $why[] = 'rows exist but none are published'; }
             if (($facts['with a live author (feed join)'] ?? -1) >= 0 && ($facts['with a live author (feed join)'] ?? 0) < ($facts['published'] ?? 0)) {
                 $why[] = 'published posts are orphaned (author profile missing)';
@@ -270,6 +270,18 @@ function vayuma_admin_source_diagnostics(): array
         }
     }
     $sources = [];
+    $badgeFor = static function (bool $enabled, string $state): array {
+        if (!$enabled) {
+            return ['disabled', 'Disabled'];
+        }
+        if (in_array($state, ['ok', 'empty', 'unchanged'], true)) {
+            return ['healthy', 'Healthy'];
+        }
+        if (in_array($state, ['failed', 'cooldown', 'degraded'], true)) {
+            return ['degraded', 'Degraded'];
+        }
+        return ['awaiting', 'Awaiting first sync'];
+    };
     foreach ((is_array($manifest) ? $manifest['sources'] : []) as $source) {
         if (!is_array($source)) {
             continue;
@@ -278,42 +290,116 @@ function vayuma_admin_source_diagnostics(): array
         $row = $healthRows[$id] ?? null;
         $enabled = (bool)($source['enabled'] ?? false);
         $state = !$enabled ? 'disabled'
-            : (is_array($row) ? (string)($row['status'] ?? 'unknown') : 'never_run');
+            : (is_array($row) ? (string)($row['status'] ?? 'never_run') : 'never_run');
+        [$badge, $badgeLabel] = $badgeFor($enabled, $state);
+        $lastSuccess = is_array($row) && isset($row['last_successful_fetch'])
+            ? (string)$row['last_successful_fetch'] : null;
         $sources[] = [
             'id' => $id,
             'name' => (string)($source['name'] ?? $id),
             'enabled' => $enabled,
             'state' => $state,
+            'badge' => $badge,
+            'badge_label' => $badgeLabel,
             'endpoint' => (string)($source['endpoint'] ?? ''),
             'endpoint_status' => (string)($source['endpoint_status'] ?? 'unverified'),
             'license_tier' => (string)($source['license_tier'] ?? ''),
             'public_feed_eligible' => (bool)($source['public_feed_eligible'] ?? false),
             'disabled_reason' => isset($source['disabled_reason']) ? (string)$source['disabled_reason'] : null,
             'records_received' => is_array($row) ? (int)($row['records_received'] ?? 0) : 0,
+            'records_ingested' => is_array($row) ? (int)($row['records_ingested'] ?? 0) : 0,
             'duplicates_rejected' => is_array($row) ? (int)($row['duplicates_rejected'] ?? 0) : 0,
-            'last_successful_fetch' => is_array($row) && isset($row['last_successful_fetch'])
-                ? (string)$row['last_successful_fetch'] : null,
+            'last_successful_fetch' => $lastSuccess,
+            'last_attempt_at' => is_array($row) && isset($row['last_attempt_at'])
+                ? (string)$row['last_attempt_at'] : null,
             'last_http_status' => is_array($row) && isset($row['last_http_status'])
                 ? (int)$row['last_http_status'] : null,
             'next_retry_at' => is_array($row) && isset($row['next_retry_at'])
                 ? (string)$row['next_retry_at'] : null,
             'failure' => is_array($row) && !empty($row['failure'])
                 ? $redact((string)$row['failure']) : null,
+            'failure_kind' => is_array($row) && !empty($row['failure_kind'])
+                ? (string)$row['failure_kind'] : null,
+            'remediation' => is_array($row) && !empty($row['remediation'])
+                ? $redact((string)$row['remediation']) : null,
+            'blocking' => !is_array($row) || (bool)($row['blocking'] ?? true),
         ];
     }
+    $healthSeen = is_array($health) && ($health['sources'] ?? []) !== [];
+    $runtimeState = !$healthSeen ? ($manifest === null ? 'unconfigured' : 'never_run') : 'synced';
+    $active = array_values(array_filter($sources, static fn(array $row): bool => $row['enabled']));
+    $disabled = array_values(array_filter($sources, static fn(array $row): bool => !$row['enabled']));
+    $count = static fn(array $rows, string $badge): int => count(array_filter(
+        $rows, static fn(array $row): bool => $row['badge'] === $badge));
+    $counts = [
+        'configured' => count($sources),
+        'active' => count($active),
+        'healthy' => $count($active, 'healthy'),
+        'degraded' => $count($active, 'degraded'),
+        'awaiting' => $count($active, 'awaiting'),
+        'disabled' => count($disabled),
+    ];
+    $lastSyncAt = (is_array($health) && !empty($health['generated_at']))
+        ? (string)$health['generated_at'] : $artifactGeneratedAt;
+    $lastSyncAge = $artifactAgeMinutes;
+    if ($lastSyncAt !== null && $runtimeState === 'synced') {
+        $stamp = strtotime($lastSyncAt . ' UTC');
+        $lastSyncAge = $stamp === false ? null : (int)floor((time() - $stamp) / 60);
+    }
+    $attention = [];
+    if ($manifest === null) {
+        $attention[] = 'The source manifest is not readable on this host, so per-source configuration cannot be shown.';
+    } elseif ($runtimeState === 'never_run') {
+        $attention[] = 'No server-side ingestion has published to this host yet. The Community feed therefore '
+            . 'serves farmer posts only; external updates appear after the first successful scheduled run.';
+        if (trim((string)(getenv('VAYUMA_COMMUNITY_INGEST_TOKEN') ?: '')) !== '') {
+            $attention[] = 'This host has its trigger secret. The missing half is usually on GitHub: add '
+                . 'VAYUMA_COMMUNITY_INGEST_TOKEN under Settings → Secrets and variables → Actions, then re-run '
+                . 'the Community Feed Refresh workflow. Fetches done on the GitHub runner are diagnostics only — '
+                . 'they can never write to this deployed cache, which is why records counted there do not appear here.';
+        } else {
+            $attention[] = 'Add VAYUMA_COMMUNITY_INGEST_TOKEN to this app environment (Render → Environment) and '
+                . 'the identical value under GitHub → Settings → Secrets and variables → Actions.';
+        }
+    } elseif ($counts['degraded'] > 0) {
+        $attention[] = $counts['degraded'] . ' active source(s) are degraded — open them in the table below for '
+            . 'the reason and the next retry time.';
+    }
+    $tlsTrust = is_array($health) && is_array($health['tls_policy'] ?? null)
+        ? (string)($health['tls_policy']['trust'] ?? '') : '';
     $overall = is_array($health) && !empty($health['overall'])
         ? (string)$health['overall']
         : ($manifest === null ? 'unconfigured' : 'never_run');
+    // The panel heading already says "External source ingestion", so these
+    // sentences continue it instead of repeating the subject.
+    $statusLine = match ($runtimeState) {
+        'synced' => $overall === 'healthy'
+            ? 'the last scheduled run published to this host'
+            : ($overall === 'degraded'
+                ? 'the last run published, but a source did not complete its fetch'
+                : 'the last run produced no usable external updates'),
+        'never_run' => 'never run on this host',
+        default => 'configuration unavailable on this host',
+    };
     return [
         'available' => $manifest !== null,
         'overall' => $overall,
+        'runtime_state' => $runtimeState,
         'generated_at' => is_array($health) && isset($health['generated_at'])
             ? (string)$health['generated_at'] : null,
+        'last_sync_at' => $lastSyncAt,
+        'last_sync_age_minutes' => $lastSyncAge,
         'artifact_posts' => $artifactPosts,
         'artifact_generated_at' => $artifactGeneratedAt,
         'artifact_age_minutes' => $artifactAgeMinutes,
         'trigger_configured' => trim((string)(getenv('VAYUMA_COMMUNITY_INGEST_TOKEN') ?: '')) !== '',
+        'tls_trust' => $tlsTrust,
+        'counts' => $counts,
         'sources' => $sources,
+        'active_sources' => $active,
+        'disabled_sources' => $disabled,
+        'status_line' => $statusLine,
+        'attention' => $attention,
         'note' => 'Read-only diagnostics. Sources are configured in scripts/community_seed_pipeline/sources.json '
             . '(repository-managed); enable/disable happens through a reviewed commit, not from this screen.',
     ];

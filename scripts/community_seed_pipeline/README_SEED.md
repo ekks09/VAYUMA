@@ -47,6 +47,96 @@ Render's container filesystem is ephemeral across deploys/restarts unless a pers
 
 The manifest records an endpoint, parser, category mapping, localization behavior, timeouts, retries, failure state, and reliability class for every connector. KALRO and KAMIS stay disabled pending endpoint/terms confirmation; FAO, CGIAR, ILRI and ReliefWeb are metadata-fetch enabled and public-feed eligible under the metadata-only attribution tier (headline, summary and publication date with attribution — no source text beyond the feed excerpt, no photos, no serialized external links). Canonical source links live only in the `community_feed_source_index.json` sidecar, never in served artifacts. A configured endpoint is not evidence of availability or permission. `community_feed_source_health.json` is the runtime evidence record and distinguishes received, ingested, curated accepted, duplicates, invalid/policy rejection, last attempt, and last successful fetch. Do not present a source as healthy when that report says otherwise.
 
+## TLS verification (publisher certificate chains)
+
+Every fetch in `fetch_sources.py` (and any image mirror in `refresh_feed.py`)
+verifies the publisher strictly: `ssl.create_default_context()` built on the
+**certifi** CA bundle from `requirements.txt`, TLS 1.2 minimum, hostname
+checking on. The bundle is chosen in this order:
+
+1. `VAYUMA_FEED_CA_BUNDLE` — an explicit operator-supplied CA file.
+2. `certifi.where()` — the portable bundle (apt `python3-certifi` in the web image,
+   `pip install -r scripts/community_seed_pipeline/requirements.txt` in CI).
+3. the system trust store — fallback, still verified.
+
+`ssl_verify` accepts only `"strict"`. Manifest values that mean "don't verify"
+(`none`, `insecure`, `off`, `false`, `skip`) make `load_manifest()` fail closed:
+an unverified HTTPS fetch would let anyone on the network impersonate a
+publisher whose metadata the public Community feed renders.
+
+When a publisher serves an **incomplete chain** (leaf without its intermediate —
+this is what GitHub Actions runners hit on `safic.strathmore.edu`:
+`CERTIFICATE_VERIFY_FAILED … unable to get local issuer certificate`), repair
+the chain instead of loosening verification:
+
+```sh
+openssl s_client -connect safic.strathmore.edu:443 -showcerts </dev/null  # copy the issuer PEM
+# save the missing intermediate as scripts/community_seed_pipeline/tls/<source>-intermediate.pem
+```
+
+then add to that source in `sources.json`:
+
+```json
+"ssl_ca_bundle": "tls/<source>-intermediate.pem"
+```
+
+Paths are resolved inside the manifest directory only (absolute paths and `..`
+escapes are refused), and the extra certificate is *added* to the trust store —
+verification stays strict. The per-source `tls` block in
+`community_feed_source_health.json` records which trust store and bundles a
+fetch actually used, and the admin Community panel shows it.
+
+`failure_severity` controls blast radius: the default `"blocking"` fails the
+run; `"degrade"` records the source as `degraded` (with its normal retry
+cooldown and a `remediation` hint) so one flaky publisher cannot turn an
+otherwise healthy scheduled refresh red. `safic_strathmore_news` uses
+`"degrade"` until its intermediate certificate is committed — it stays enabled,
+and the workflow annotates it as a warning rather than an error.
+
 ## Tests
 
-The tests use temporary JSONL sources, local parser fixtures, stubbed image I/O, subprocess failure injection, corrupt artifacts, and rename failure injection. They make no external network requests and do not access a database.
+The pipeline tests (`scripts/community_seed_pipeline/tests/test_pipeline.py`)
+make no external network requests: the TLS contracts run against a local HTTPS
+listener that presents a leaf whose CA is not in the client store, which
+reproduces the incomplete-chain failure exactly.
+
+```sh
+python3 scripts/community_seed_pipeline/tests/test_pipeline.py
+```
+
+## Admin Community panel
+
+`admin_dashboard.php` renders the Community panel as a moderation view: a
+compact KPI strip (published posts, pending review, active sources healthy /
+total, last sync), **one** `Sync External Feeds` control that posts to
+`api/admin/community/trigger_ingest.php`, the pending-post queue, and a compact
+source-health table with disabled sources folded into a collapsed section.
+
+* The control is disabled with a stated reason (admin session, unreadable
+  manifest, or no `VAYUMA_COMMUNITY_INGEST_TOKEN` on the host) rather than
+  letting an admin click into a `403 admin_required` response.
+* Every ingestion response carries a human `message` + `tone` from
+  `includes/community_ingest_messages.php`; the UI renders the sentence and
+  never a raw JSON payload.
+* Developer actions that used to sit here (`Run Dry-Run Ingest`,
+  `Run Live Ingest`, `Run feed health check`, `Seed starter content`) were
+  removed: seeding lives in System setup → Database Setup, dry runs are a CLI
+  concern (`python3 fetch_sources.py --dry-run`), and live feed state is
+  reported by `health.php?check=community` and this read-only table.
+* Sources are never enabled or disabled from the web UI — `sources.json` is
+  repository-managed and changes through a reviewed commit.
+
+### Why the panel can say "never run" while Actions ingested records
+
+Server-side ingestion writes the cache **on the application host**. A run that
+falls back to fetching on the GitHub runner writes into the runner's checkout,
+which the deployed app never reads — that is why the workflow fails in that mode
+instead of reporting success. Two separate settings must both hold:
+
+1. Render service environment: `VAYUMA_COMMUNITY_INGEST_TOKEN` (the app accepts
+   the trigger; the panel reports this as *configured*).
+2. GitHub: **Settings → Secrets and variables → Actions →
+   `VAYUMA_COMMUNITY_INGEST_TOKEN`** with the same value (Actions can then call
+   the app host). Missing half #2 is exactly the reported failure; the workflow
+   now stops with that instruction instead of silently fetching on the runner.
+

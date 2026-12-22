@@ -15,6 +15,14 @@ services:
     dockerfilePath: ./VAYUMA_8/Dockerfile
     dockerContext: .
     healthCheckPath: /health.php
+    # Consistent versioning (2026-12-22): the deploy gate is explicit. Merging to
+    # main must actually reach this service, and Render's own RENDER_GIT_COMMIT
+    # (injected automatically for Git-based services) is the first source
+    # includes/app_version.php reads — so the deployed X-Vayuma-Version header, the
+    # <meta name="app-version"> tag, api/version.php and the service worker's
+    # vayuma-static-<sha> cache bucket all name the commit that was built.
+    autoDeploy: true
+    branch: main
     envVars:
       - key: APP_ENV
         value: staging
