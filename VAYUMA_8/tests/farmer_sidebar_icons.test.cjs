@@ -177,6 +177,146 @@ test('the sprite is a single-rooted, cache-safe companion to the shared icon fil
     'the new sprite must be registered for offline use');
 });
 
+/* Design contract of the 2026-12-22 redraw.
+ *
+ * Every glyph in the set is rendered at 20x20 inside a 32px tile, which is a brutal
+ * size: thin details merge, and two similar silhouettes read as one. The first pass at
+ * this sprite collided on six of them: overview and subscription were both a rounded
+ * card, farms was a cube, barn and market were both a house, climate and weather were
+ * both a sun, community read as a volume control, soil read as three lines of text.
+ * Those rules were applied by hand, so they
+ * are pinned here: a future glyph that overflows the grid, breaks the outline family,
+ * needs more than four elements to be legible, or repeats a neighbour's silhouette
+ * fails a test instead of quietly confusing a member.
+ *
+ * Geometry is measured rather than counted, so this file cannot drift from what the
+ * browser actually draws. */
+const SYMBOLS = [...spriteSrc.matchAll(/<symbol id="va-nav-([a-z-]+)"[^>]*>([\s\S]*?)<\/symbol>/g)]
+  .map((m) => ({ id: m[1], body: m[2] }));
+
+/** Track the pen through an SVG path so relative commands are resolved to real points. */
+function pathPoints(d) {
+  const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+/g) || [];
+  const pts = [];
+  let x = 0, y = 0, i = 0;
+  const arity = { M: 2, L: 2, T: 2, H: 1, V: 1, C: 6, Q: 4, S: 4, A: 7, Z: 0 };
+  while (i < tokens.length) {
+    if (!/^[A-Za-z]$/.test(tokens[i])) break;
+    const cmd = tokens[i++];
+    const key = cmd.toUpperCase();
+    const abs = cmd === key;
+    const n = arity[key];
+    if (key !== 'Z' && n === undefined) assert.fail('unsupported path command ' + cmd + ' in the sprite');
+    while (i < tokens.length && !/^[A-Za-z]$/.test(tokens[i])) {
+      const args = [];
+      for (let j = 0; j < n && i < tokens.length && !/^[A-Za-z]$/.test(tokens[i]); j++) args.push(Number(tokens[i++]));
+      if (key !== 'Z' && args.length < n) break;
+      if (key === 'M' || key === 'L' || key === 'T') { x = abs ? args[0] : x + args[0]; y = abs ? args[1] : y + args[1]; }
+      else if (key === 'H') x = abs ? args[0] : x + args[0];
+      else if (key === 'V') y = abs ? args[0] : y + args[0];
+      else if (key === 'C' || key === 'Q' || key === 'S') { x = abs ? args[n - 2] : x + args[n - 2]; y = abs ? args[n - 1] : y + args[n - 1]; }
+      else if (key === 'A') { x = abs ? args[5] : x + args[5]; y = abs ? args[6] : y + args[6]; }
+      pts.push([x, y]);
+    }
+  }
+  return pts;
+}
+
+/** Everything a glyph occupies: element order, plus the box it draws in. */
+function footprint(sym) {
+  const pts = [];
+  for (const el of sym.body.match(/<(path|rect|circle)\b[^>]*\/?>/g) || []) {
+    const num = (name) => { const m = el.match(new RegExp(name + '="(-?[\\d.]+)"')); return m ? Number(m[1]) : null; };
+    if (el.startsWith('<rect')) {
+      const x = num('x'), y = num('y'), w = num('width'), h = num('height');
+      pts.push([x, y], [x + w, y + h]);
+    } else if (el.startsWith('<circle')) {
+      const cx = num('cx'), cy = num('cy'), r = num('r');
+      pts.push([cx - r, cy - r], [cx + r, cy + r]);
+    } else {
+      pts.push(...pathPoints((el.match(/d="([^"]+)"/) || [, ''])[1]));
+    }
+  }
+  assert.ok(pts.length, 'glyph ' + sym.id + ' draws nothing');
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const tags = (sym.body.match(/<(path|rect|circle)\b/g) || []).map((t) => t[1]).join('');
+  const els = [];
+  let cursor = 0;
+  for (const el of sym.body.match(/<(path|rect|circle)\b[^>]*\/?>/g) || []) {
+    const local = el.startsWith('<rect') || el.startsWith('<circle')
+      ? []
+      : pathPoints((el.match(/d="([^"]+)"/) || [, ''])[1]);
+    const take = el.startsWith('<rect') ? 2 : el.startsWith('<circle') ? 2 : local.length;
+    const slice = pts.slice(cursor, cursor + take);
+    cursor += take;
+    const exs = slice.map((p) => p[0]), eys = slice.map((p) => p[1]);
+    els.push([Math.min(...exs), Math.min(...eys), Math.max(...exs), Math.max(...eys)]);
+  }
+  return { tags, els, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+}
+
+const FOOT = Object.fromEntries(SYMBOLS.map((s) => [s.id, footprint(s)]));
+
+test('the redraw keeps the documented vocabulary, grid and element budget', () => {
+  assert.deepEqual(SYMBOLS.map((s) => s.id).sort(), [
+    'ai', 'barn', 'bell', 'cashbook', 'category', 'climate', 'community', 'crop-health',
+    'default', 'download', 'exit', 'farms', 'help', 'livestock', 'market', 'opportunity',
+    'overview', 'produce', 'profile', 'schemes', 'score', 'services', 'soil', 'subscription',
+    'tasks', 'verify', 'weather',
+  ].sort(), 'the sprite must offer exactly the glyph names both consumers resolve');
+  for (const s of SYMBOLS) {
+    const els = s.body.match(/<(path|rect|circle)\b/g) || [];
+    // Two elements minimum, four maximum: past that nothing is legible at 20px.
+    assert.ok(els.length >= 2 && els.length <= 4, `${s.id}: ${els.length} elements, budget is 2-4`);
+    // Children inherit colour and weight from the symbol; a per-child override means a
+    // filled shape or a second stroke weight crept in.
+    assert.doesNotMatch(s.body, /<\w+[^>]*\s(?:fill|stroke|stroke-width|stroke-linecap|stroke-linejoin)=/,
+      `${s.id}: children must inherit the symbol's paint`);
+    const [x0, y0, x1, y1] = FOOT[s.id].box;
+    assert.ok(x0 >= 3.2 && y0 >= 3.2 && x1 <= 20.8 && y1 <= 20.8,
+      `${s.id}: artwork ${[x0, y0, x1, y1].map((n) => n.toFixed(1)).join('/')} must sit inside the 3.2-20.8 optical box`);
+    assert.ok(x1 - x0 >= 7 && y1 - y0 >= 7, `${s.id}: drawn too small to fill the tile`);
+  }
+  const seen = new Map();
+  for (const s of SYMBOLS) {
+    const geo = s.body.replace(/\s+/g, ' ').trim();
+    assert.ok(!seen.has(geo), `${s.id} is a copy of ${seen.get(geo)}`);
+    seen.set(geo, s.id);
+  }
+});
+
+/* The pairs that were genuinely confusable in the first pass, listed so a later redraw
+ * cannot walk two destinations back onto one silhouette. This is a STRUCTURAL proxy, not
+ * a perceptual one: it compares element order and what each element occupies, so it cannot
+ * notice two differently-structured glyphs that happen to read alike. The measurable rules
+ * that the old sprite actually failed are the element budget (tasks/climate/soil/score/
+ * opportunity/livestock carried 5-6 elements) and the shared optical box (overview, ai,
+ * climate, score, subscription, bell, weather and verify drew outside 3.2-20.8, which is
+ * why some tiles looked bolder than others). For the judgement a machine cannot make -
+ * "do these two read as different things at 20px" - render the sheet with
+ * `node scripts/render-nav-icons.cjs` and look at it. */
+const MUST_LOOK_DIFFERENT = [
+  ['overview', 'subscription'], ['farms', 'default'], ['barn', 'market'], ['market', 'produce'],
+  ['climate', 'weather'], ['soil', 'schemes'], ['community', 'profile'], ['score', 'verify'],
+  ['cashbook', 'schemes'], ['ai', 'opportunity'], ['tasks', 'schemes'], ['services', 'subscription'],
+];
+test('no two sidebar destinations share a silhouette', () => {
+  for (const [a, b] of MUST_LOOK_DIFFERENT) {
+    const fa = FOOT[a], fb = FOOT[b];
+    assert.ok(fa && fb, `${fa ? b : a} is missing from the sprite`);
+    if (fa.tags !== fb.tags) continue;
+    // Same element order, so compare what each element occupies. The mean over elements
+    // is what "reads as the same shape" means in practice: two glyphs whose every stroke
+    // sits in the same place are the same glyph, whatever the paths say.
+    assert.equal(fa.els.length, fb.els.length, `${a} and ${b} share an element order but not a count`);
+    const spread = fa.els.reduce((acc, box, k) =>
+      acc + box.reduce((sum, v, i) => sum + Math.abs(v - fb.els[k][i]), 0) / 4, 0) / fa.els.length;
+    assert.ok(spread >= 2,
+      `${a} and ${b} draw the same element order within ${spread.toFixed(1)} units of each other `
+      + '— at 20px those read as one icon; give one of them its own silhouette');
+  }
+});
+
 test('no sidebar label is used to pick an icon any more', () => {
   const partial = read('includes/dashboard_farmer_icon.php');
   const byHref = partial.slice(partial.indexOf('$navIcons = ['), partial.indexOf('$navFeatureIcons'));

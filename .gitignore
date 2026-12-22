@@ -33,3 +33,6 @@ farmer-sidebar-icons-preview.png
 
 # Arena agent session notes (not part of the product)
 .arena/
+
+# Icon review sheets from VAYUMA_8/scripts/render-nav-icons.cjs (generated, not shipped)
+/design/
