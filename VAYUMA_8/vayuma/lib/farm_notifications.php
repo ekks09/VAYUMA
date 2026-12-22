@@ -10,7 +10,14 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
 {
     // farm_notifications ships with farms_core.sql; never break a page if it is absent.
     try {
-        $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder', 'marketplace_bulletin', 'setup_complete', 'daily_checklist', 'agenda_reminder', 'ai_alert', 'order_new', 'order_accepted', 'order_rejected', 'setup_reminder', 'rfq_new', 'community_inquiry', 'verification_approved', 'verification_rejected'];
+        // 'market_quote' and 'price_shift' are pushed by api/fd_market_quote.php and
+        // cron/process_reminders_and_digests.php and have been part of the schema
+        // ENUM since 002_core_workflows.sql, but were missing here: the guard below
+        // returned false, so a buyer never saw a quote a farmer sent them and the
+        // weekly price digest was dropped without an error. Types are declared in
+        // database/migrations/zz_notification_type_parity.sql, and
+        // tests/notification_type_parity.test.cjs fails if either side drifts.
+        $allowed = ['activity_due_soon', 'activity_due_today', 'activity_overdue', 'weather_warning', 'recommendation_new', 'schedule_change', 'trial_ending', 'trial_ended', 'ai_insight', 'marketplace_opportunity', 'operational_reminder', 'marketplace_bulletin', 'setup_complete', 'daily_checklist', 'agenda_reminder', 'ai_alert', 'order_new', 'order_accepted', 'order_rejected', 'setup_reminder', 'rfq_new', 'community_inquiry', 'verification_approved', 'verification_rejected', 'market_quote', 'price_shift'];
         if (!in_array($type, $allowed, true) || $userId < 1 || $dedupeKey === '') return false;
         /* Optional intelligence options (Phase 7): priority affects ordering and
            bypasses quiet hours only when 'urgent'; expires_at stops stale rows
@@ -63,6 +70,42 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
                 }
             } catch (Throwable $prefsError) {
                 // Preferences unavailable: deliver as before.
+            }
+        }
+        /*
+         * The farmer's own reminder hour (farmer_intelligence_profiles.daily_reminder_time,
+         * collected on setup wizard step 2) schedules the once-a-day nudges.
+         *
+         * This is how "notify me at 06:00" is honoured on a host with no cron: the
+         * smart-reminder tick runs on every farmer page load, so a nudge that is
+         * declined here as "too early" is written by the next page the member opens
+         * after their chosen time — no scheduler, no lost message. Types outside this
+         * list (orders, quotes, verification, weather, setup completion) are events,
+         * not digests, and are never delayed. 'urgent' bypasses, as elsewhere.
+         */
+        $scheduled = ['daily_checklist', 'agenda_reminder', 'setup_reminder', 'price_shift', 'marketplace_bulletin'];
+        if ($priority !== 'urgent' && in_array($type, $scheduled, true)) {
+            try {
+                static $reminderTimes = [];
+                if (!array_key_exists($userId, $reminderTimes)) {
+                    $reminderTimes[$userId] = null;
+                    $prefStmt = $conn->prepare('SELECT daily_reminder_time FROM farmer_intelligence_profiles WHERE user_id = ? LIMIT 1');
+                    if ($prefStmt) {
+                        $prefStmt->bind_param('i', $userId);
+                        if ($prefStmt->execute()) {
+                            $reminderTimes[$userId] = (string)($prefStmt->get_result()->fetch_assoc()['daily_reminder_time'] ?? '');
+                        }
+                        $prefStmt->close();
+                    }
+                }
+                $at = trim((string)$reminderTimes[$userId]);
+                if ($at !== '' && preg_match('/^(\d{1,2}):(\d{2})/', $at, $rm)) {
+                    $nowEAT = new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi'));
+                    $minutes = (int)$rm[1] * 60 + (int)$rm[2];
+                    if ((int)$nowEAT->format('H') * 60 + (int)$nowEAT->format('i') < $minutes) return false;
+                }
+            } catch (Throwable $whenError) {
+                // Column not migrated yet or clock unavailable: deliver as before.
             }
         }
         /* Optional deep link (2026_11 migration adds farm_notifications.action_url).

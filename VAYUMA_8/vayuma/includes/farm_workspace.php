@@ -189,7 +189,7 @@ function vayuma_farm_completeness(?array $farm, ?array $location, array $crops, 
         'location' => 'farm_edit.php' . ($farmId ? '?id=' . $farmId . '#gpsCardSection' : ''),
         'primary' => 'crops_enterprises.php' . ($farmId ? '?farm_id=' . $farmId : ''),
         'date' => 'crops_enterprises.php' . ($farmId ? '?farm_id=' . $farmId : ''),
-        'consent' => $farmId ? 'farm_setup.php?step=baseline&farm_id=' . $farmId : 'farm_setup.php?step=identity&start=1',
+        'consent' => 'setup_wizard.php?step=' . ($farmId ? '3' : '1'),
     ];
     $doneCount = 0;
     $out = [];

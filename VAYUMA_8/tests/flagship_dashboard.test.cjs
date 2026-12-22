@@ -56,7 +56,9 @@ test('setup banner: 4-step priority order ending in payout, single next action',
   assert.ok(lib.includes("$push('planting'"), 'step 3 planting/herd date');
   assert.ok(lib.includes("$push('payout'"), 'step 4 payout');
   const php = read('farmer_dashboard.php');
-  assert.ok(php.includes("'payout' => trim((string)($_SESSION['phone'] ?? '')) !== ''"), 'dashboard passes payout state');
+  // 2026-12-22: the strip reads the requirement model, which derives payout from
+  // users.phone; the session copy is only the fallback. Both must stay wired.
+  assert.ok(php.includes("'payout' => (bool)($fdRequirements['flags']['payout'] ?? (trim((string)($_SESSION['phone'] ?? '')) !== ''))"), 'dashboard passes payout state');
   assert.ok(lib.includes('fd-setup__segs'), 'segmented render');
   assert.doesNotMatch(lib, /fd-setup__steps/, 'no step list — single next action only');
 });

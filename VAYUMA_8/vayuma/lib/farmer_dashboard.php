@@ -204,7 +204,62 @@ function vayuma_fd_sell_crop_id(array $crops): int
 }
 
 /**
+ * Farm Setup Progress from the canonical requirement model (PURE).
+ *
+ * $reqs is the array built by includes/setup_requirements.php — the same seven
+ * checks the completion gate applies. Using it here is what makes the strip
+ * honest: the old derivation (location / any crop / planting date / M-Pesa
+ * payout) counted two things the gate ignores while never mentioning farm size,
+ * unit or agronomic consent, so a farmer could be shown "4/4 · 100%"
+ * on the very data the dashboard was refusing them for.
+ *
+ * Only REQUIRED items are counted and offered as the next step. When all seven
+ * are met the strip closes (open = false), because at that point the farmer is
+ * not "setting up" any more — optional detail (GPS pin, payout number, AI
+ * thresholds) belongs to the notification centre, not to a progress bar.
+ */
+function vayuma_fd_setup_state_from_requirements(array $reqs, array $in, ?string $lang = null): array
+{
+    $steps = [];
+    foreach (($reqs['required'] ?? []) as $item) {
+        if (!is_array($item)) continue;
+        $steps[] = ['key' => (string)($item['key'] ?? ''), 'done' => !empty($item['done']),
+            'label' => (string)($item['label'] ?? ''), 'href' => (string)($item['href'] ?? ''),
+            'cta' => (string)($item['cta'] ?? '')];
+    }
+    if (!$steps) return vayuma_fd_setup_state($in, $lang);
+
+    $done = 0;
+    $active = null;
+    foreach ($steps as $s) {
+        if ($s['done']) { $done++; continue; }
+        if ($active === null) $active = $s;
+    }
+    $primary = $active !== null ? ['href' => $active['href'], 'label' => $active['cta'] ?: $active['label']] : null;
+
+    // A farmer whose essentials are all in but who has not pinned the farm on
+    // the map gets that offered as the secondary action instead of the strip
+    // silently vanishing on them.
+    $secondary = null;
+    if ($active === null && !empty($reqs['next_recommended']) && is_array($reqs['next_recommended'])) {
+        $rec = $reqs['next_recommended'];
+        $secondary = ['href' => (string)($rec['href'] ?? ''), 'label' => (string)($rec['cta'] ?? $rec['label'] ?? '')];
+    }
+
+    $crops = array_values(array_filter((array)($in['crops'] ?? []), 'is_array'));
+    return [
+        'steps' => $steps, 'done' => $done, 'total' => count($steps), 'open' => $active !== null,
+        'active' => $active, 'primary' => $primary, 'secondary' => $secondary,
+        'missing_planting' => vayuma_fd_crops_missing_planting($crops),
+        'farm_id' => max(0, (int)($in['farm_id'] ?? 0)),
+        'requirements' => $reqs,
+    ];
+}
+
+/**
  * Farm Setup Progress (PURE). $in:
+ *   requirements (array|null — canonical model, see
+ *                 vayuma_fd_setup_state_from_requirements(); when present it wins),
  *   location (bool|null — null = unknown, step omitted),
  *   crops (array of farm_crops rows for the selected farm),
  *   farm_id (int).
@@ -217,6 +272,10 @@ function vayuma_fd_sell_crop_id(array $crops): int
  */
 function vayuma_fd_setup_state(array $in, ?string $lang = null): array
 {
+    // Canonical mode: the strip reports exactly what the gate checks.
+    if (!empty($in['requirements']) && is_array($in['requirements']) && !empty($in['requirements']['available'])) {
+        return vayuma_fd_setup_state_from_requirements($in['requirements'], $in, $lang);
+    }
     $farmId = max(0, (int)($in['farm_id'] ?? 0));
     $crops = array_values(array_filter((array)($in['crops'] ?? []), 'is_array'));
     $missing = vayuma_fd_crops_missing_planting($crops);
@@ -251,9 +310,12 @@ function vayuma_fd_setup_state(array $in, ?string $lang = null): array
         // $in['payout'] = true when the account phone (M-Pesa number) is set.
         $push('payout', $in['payout'] ?? null, vayuma_fd_tr('fd_setup_step_payout', $lang), 'profile.php', vayuma_fd_tr('fd_setup_cta_payout', $lang));
     } else {
-        // No farm yet: the strip still renders at 0/4 (master spec 5.6) and
-        // every step funnels into farm registration first.
-        $setupHref = 'farm_setup.php?step=identity&intent=new';
+        // No farm yet: the strip still renders at 0/total (master spec 5.6) and
+        // every step funnels into farm registration first — the persisted
+        // wizard, which is the one journey the completion gate is built on.
+        // No &intent=new: the wizard has no intent switch (it sets up the farmer's
+        // first/primary farm). "Add another farm" links go to farm_setup.php instead.
+        $setupHref = 'setup_wizard.php?step=1';
         $push('location', false, vayuma_fd_tr('fd_setup_step_location', $lang), $setupHref, vayuma_fd_tr('fd_setup_cta_location', $lang));
         $push('crop', false, vayuma_fd_tr('fd_setup_step_crop', $lang), $setupHref, vayuma_fd_tr('fd_setup_cta_crops', $lang));
         $push('planting', false, vayuma_fd_tr('fd_setup_step_planting', $lang), $setupHref, vayuma_fd_tr('fd_setup_cta_crops', $lang));

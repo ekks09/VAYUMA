@@ -482,13 +482,22 @@ $firstName = trim((string)(explode(' ', $greetName)[0] ?? $greetName));
 $vayumaActivation = vayuma_activation_steps($conn, $userId, (string)($_SESSION['role'] ?? 'farmer'));
 $fdSetup = ['open' => false, 'steps' => [], 'missing_planting' => [], 'active' => null, 'primary' => null, 'secondary' => null];
 $fdLocationDone = false;
+$fdRequirements = null;
 try {
     foreach ($completeness['items'] ?? [] as $fdItem) if ($fdItem['key'] === 'location') $fdLocationDone = (bool)$fdItem['done'];
+    // The canonical model (same seven checks as the completion gate). Payout is
+    // read from users.phone rather than $_SESSION['phone'], which only changes
+    // at sign-in: a farmer who added their M-Pesa number mid-session was told it
+    // was still missing until they logged out.
+    require_once __DIR__ . '/includes/setup_requirements.php';
+    $fdRequirements = vayuma_setup_requirements($conn, $userId, $farmId, $fdLang);
+    if (isset($fdRequirements['flags']['location'])) $fdLocationDone = (bool)$fdRequirements['flags']['location'];
     $fdSetup = vayuma_fd_setup_state([
+        'requirements' => $fdRequirements,
         'location' => $fdLocationDone,
         'crops' => $crops,
         'farm_id' => $farmId,
-        'payout' => trim((string)($_SESSION['phone'] ?? '')) !== '',
+        'payout' => (bool)($fdRequirements['flags']['payout'] ?? (trim((string)($_SESSION['phone'] ?? '')) !== '')),
     ], $fdLang);
 } catch (Throwable $e) {
     error_log('VAYUMA farm setup card skipped: ' . get_class($e));
@@ -497,8 +506,13 @@ $fdFarmHasArea = is_numeric($selectedFarm['farm_size'] ?? null) && (float)$selec
 $fdFarmHasDetails = $selectedFarm !== null && $fdLocationDone && $fdFarmHasArea;
 $fdFarmHasActiveCrops = !empty($crops);
 $fdFarmConfigured = $fdFarmHasDetails && $fdFarmHasActiveCrops;
-$fdShowSetupBlueprint = !$dbFailed && !$fdFarmConfigured;
-$fdSetupShown = !$dbFailed && $fdFarmConfigured && !empty($fdSetup['open']);
+// Exactly one setup prompt is ever on screen. With the canonical model available
+// it is the accurate strip; the legacy two-step blueprint only remains as the
+// fallback for hosts where the model could not be read.
+$fdShowSetupBlueprint = !$dbFailed && !$fdFarmConfigured && $fdRequirements === null;
+$fdSetupShown = !$dbFailed && ($fdRequirements !== null
+    ? !empty($fdSetup['open'])
+    : ($fdFarmConfigured && !empty($fdSetup['open'])));
 $vayumaChecklistOpen = ($vayumaActivation && !$vayumaActivation['all_done']) || $fdSetupShown || $fdShowSetupBlueprint;
 
 /* Sync trial reminders, deterministic evaluators & marketplace demand signals */
@@ -898,10 +912,10 @@ $fdCalendarDataJson = json_encode(
 if (!is_string($fdCalendarDataJson)) $fdCalendarDataJson = '{}';
 $fdSetupLocationHref = $selectedFarm
     ? 'farm_edit.php?id=' . (int)$farmId . '#gpsCard'
-    : 'farm_setup.php?step=identity&start=1';
+    : 'setup_wizard.php?step=1';
 $fdSetupCropHref = $selectedFarm
     ? 'crops_enterprises.php?farm_id=' . (int)$farmId . '&add=1'
-    : 'farm_setup.php?step=identity&start=1';
+    : 'setup_wizard.php?step=1';
 $fdSetupCompletedSteps = (int)$fdFarmHasDetails + (int)$fdFarmHasActiveCrops;
 
 /* Manual lifecycle stages remain authoritative when the migration is present. */
@@ -1228,7 +1242,7 @@ unset($_SESSION['livestock_flash']);
               <strong><?= $h($fdZoneWx === null ? vayuma_fd_tr('fd_weather_unavailable_body', $fdLang) : ($fdZoneVerdict !== '' ? $fdZoneVerdict : '—')) ?></strong>
               <?php if ($fdZoneUpdated !== ''): ?><span class="fd-zone-wx__meta"><?= $h($fdZoneUpdated) ?></span><?php endif; ?>
               <?php if ($fdZoneWx === null): ?>
-                <a class="fd-zone-wx__action" href="<?= $farmId < 1 ? 'farm_setup.php?step=identity&start=1' : ((($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'farm_setup.php?step=location' : 'farmer_dashboard.php?farm_id=' . (int)$farmId) ?>"><?= $h(vayuma_fd_tr($farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'fd_zone_wx_setup' : 'fd_zone_wx_retry', $fdLang)) ?></a>
+                <a class="fd-zone-wx__action" href="<?= $farmId < 1 ? 'setup_wizard.php?step=1' : ((($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'farm_setup.php?step=location' : 'farmer_dashboard.php?farm_id=' . (int)$farmId) ?>"><?= $h(vayuma_fd_tr($farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'fd_zone_wx_setup' : 'fd_zone_wx_retry', $fdLang)) ?></a>
               <?php endif; ?>
             </div>
             <?php if ($fdZoneOutlook): ?>

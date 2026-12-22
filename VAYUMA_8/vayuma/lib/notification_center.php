@@ -39,9 +39,26 @@ function vayuma_nc_dict(): array
     return $dict;
 }
 
+/**
+ * Language used for notification COPY.
+ *
+ * A notification is written now but read later, possibly from a device in the
+ * other language, so $GLOBALS['vayumaNcLangOverride'] lets a generator pin the
+ * member's own stored preference (farmer_intelligence_profiles.preferred_language)
+ * instead of whatever language the page they happened to load was in. A farmer
+ * who switched to English to look around should still receive Kiswahili alerts
+ * if that is the advice language they asked for.
+ */
 function vayuma_nc_lang(?string $lang = null): string
 {
-    $lang = $lang ?? (string)($GLOBALS['current_language'] ?? ($_SESSION['vayuma_language'] ?? 'en'));
+    if ($lang === null || $lang === '') {
+        // Explicit null/'' checks: casting a missing override to string yields '',
+        // and '' is not null, so ?? alone would pin every notification to English.
+        $override = (string)($GLOBALS['vayumaNcLangOverride'] ?? '');
+        $lang = $override !== ''
+            ? $override
+            : (string)($GLOBALS['current_language'] ?? ($_SESSION['vayuma_language'] ?? 'en'));
+    }
     if ($lang === 'sheng') return 'sw'; // retired option: read as Kiswahili
     return in_array($lang, VAYUMA_NC_LANGS, true) ? $lang : 'en';
 }
@@ -69,7 +86,15 @@ function vayuma_nc_category(string $type): string
         'ai_alert' => 'ai', 'ai_insight' => 'ai', 'recommendation_new' => 'ai', 'weather_warning' => 'ai',
         'marketplace_bulletin' => 'marketplace', 'marketplace_opportunity' => 'marketplace',
         'order_new' => 'marketplace', 'order_accepted' => 'marketplace', 'order_rejected' => 'marketplace',
+        // Every type lib/farm_notifications.php allows must be named here. These
+        // four were written to the table but fell through to 'general', which the
+        // inbox renders with no tone and no category chip — so a buyer's RFQ, an
+        // approved verification or a price alert looked like generic noise.
+        // tests/notification_type_parity.test.cjs enforces the full coverage.
+        'rfq_new' => 'marketplace', 'market_quote' => 'marketplace', 'price_shift' => 'marketplace',
+        'community_inquiry' => 'marketplace',
         'setup_reminder' => 'setup', 'setup_complete' => 'setup',
+        'verification_approved' => 'setup', 'verification_rejected' => 'setup',
         'activity_due_soon' => 'farm', 'activity_due_today' => 'farm', 'activity_overdue' => 'farm',
         'schedule_change' => 'farm', 'daily_checklist' => 'farm', 'agenda_reminder' => 'farm',
         'operational_reminder' => 'farm',
@@ -146,6 +171,10 @@ function vayuma_nc_destination(array $n): array
         'marketplace_bulletin' => 'nc_act_market', 'marketplace_opportunity' => 'nc_act_listing',
         'setup_reminder' => 'nc_act_setup', 'trial_ending' => 'nc_act_subscription', 'trial_ended' => 'nc_act_subscription',
         'daily_checklist' => 'nc_act_plan', 'agenda_reminder' => 'nc_act_plan',
+        'setup_complete' => 'nc_act_plan',
+        'rfq_new' => 'nc_act_rfq', 'market_quote' => 'nc_act_quote', 'price_shift' => 'nc_act_market',
+        'community_inquiry' => 'nc_act_thread',
+        'verification_approved' => 'nc_act_verification', 'verification_rejected' => 'nc_act_verification',
     ];
     $label = $labels[$type] ?? 'nc_act_default';
     $action = (string)($n['action_url'] ?? '');
@@ -156,15 +185,23 @@ function vayuma_nc_destination(array $n): array
         $key = (string)($n['dedupe_key'] ?? '');
         if (preg_match('/^nc_setup:\d+:([a-z_]+):/', $key, $m)) {
             $farmId = (int)($n['farm_id'] ?? 0);
+            // Current keys come from includes/setup_requirements.php (the same
+            // six the completion gate checks). The older profile/farm/crop keys
+            // stay routable so reminders written before this change still land on
+            // something real instead of a 404.
             $setupRoute = match ($m[1]) {
+                'name', 'size', 'unit', 'tenure', 'location' => 'setup_wizard.php?step=1',
+                'enterprise' => 'setup_wizard.php?step=2',
+                'consent' => 'setup_wizard.php?step=3',
+                'gps' => $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCardSection' : 'setup_wizard.php?step=1',
+                'payout' => 'profile.php#su-personal',
+                'ai_prefs' => 'ai_preferences.php',
                 'profile' => 'profile_setup.php',
                 'farm' => $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCardSection' : 'setup_wizard.php?step=1',
                 'crop' => $farmId > 0 ? 'crops_enterprises.php?farm_id=' . $farmId : 'my_farms.php',
-                'gps' => $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCard' : 'my_farms.php',
-                'ai_prefs' => 'ai_preferences.php',
                 'buyer' => 'buyer_profile.php',
                 'consumer' => 'consumer_profile.php',
-                default => $action !== '' && $action !== 'profile.php' ? $action : 'profile_setup.php',
+                default => $action !== '' && $action !== 'profile.php' ? $action : 'setup_wizard.php?step=1',
             };
             return [$setupRoute, $label];
         }
@@ -190,7 +227,14 @@ function vayuma_nc_destination(array $n): array
         'marketplace_bulletin' => 'market_connect.php', 'marketplace_opportunity' => 'my_produce.php',
         'trial_ending' => 'subscription.php', 'trial_ended' => 'subscription.php',
         'daily_checklist' => 'farmer_dashboard.php#fd-checklist', 'agenda_reminder' => 'farmer_dashboard.php#fd-checklist',
-        'setup_complete' => $farmId > 0 ? 'farm.php?id=' . $farmId : 'my_farms.php', 'setup_reminder' => 'profile_setup.php',
+        'setup_complete' => $farmId > 0 ? 'farm.php?id=' . $farmId : 'my_farms.php',
+        // The wizard is the single setup journey. The precise step comes from the
+        // reminder's nc_setup:<user>:<step>: dedupe key above; this is the
+        // fallback for rows written before that key existed.
+        'setup_reminder' => 'setup_wizard.php?step=1',
+        'rfq_new' => 'rfq.php', 'market_quote' => 'market_connect.php', 'price_shift' => 'market_connect.php',
+        'community_inquiry' => 'community_inbox.php',
+        'verification_approved' => 'profile_setup.php', 'verification_rejected' => 'profile_setup.php',
         'ai_alert' => 'ai_preferences.php', 'ai_insight' => 'intelligence.php', 'recommendation_new' => 'intelligence.php',
     ];
     if (isset($byType[$type])) return [$byType[$type], $label];
@@ -406,6 +450,31 @@ function vayuma_nc_dismiss($conn, int $userId, int $notificationId): bool
 
 /* ------------------------------------------------------ smart setup nudges */
 
+/**
+ * The member's stored advice language, read once per request.
+ * '' when unknown, so the caller falls back to the page language.
+ */
+function vayuma_nc_member_lang($conn, int $userId): string
+{
+    static $cache = [];
+    if (isset($cache[$userId])) return $cache[$userId];
+    $cache[$userId] = '';
+    try {
+        $stmt = $conn->prepare('SELECT preferred_language FROM farmer_intelligence_profiles WHERE user_id = ? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('i', $userId);
+            if ($stmt->execute()) {
+                $value = (string)($stmt->get_result()->fetch_assoc()['preferred_language'] ?? '');
+                $cache[$userId] = in_array($value, VAYUMA_NC_LANGS, true) ? $value : '';
+            }
+            $stmt->close();
+        }
+    } catch (Throwable $e) {
+        $cache[$userId] = '';   // not migrated yet: use the page language
+    }
+    return $cache[$userId];
+}
+
 /** COUNT(*) helper; null when the query fails (unknown state → never nag). */
 function vayuma_nc_count($conn, string $sql, int $userId): ?int
 {
@@ -434,21 +503,47 @@ function vayuma_nc_setup_steps($conn, int $userId, string $role): array
     $steps = [];
     $steps[] = ['key' => 'profile', 'done' => $done(vayuma_nc_count($conn, 'SELECT COUNT(*) AS n FROM farmer_profiles WHERE user_id = ?', $userId)), 'url' => 'profile_setup.php'];
 
-    $farm = vayuma_nc_select($conn, ["SELECT f.id, fl.county_id, fl.county_name, fl.latitude FROM farms f LEFT JOIN farm_locations fl ON fl.farm_id = f.id WHERE f.user_id = ? AND f.status = 'active' ORDER BY f.id ASC LIMIT 1"], 'i', [$userId]);
-    if ($farm === null) {
+    /*
+     * The farmer's setup steps now come from includes/setup_requirements.php —
+     * the same six conditions the completion gate applies, read for the
+     * PRIMARY farm. The hand-rolled version this replaces had four defects:
+     *   - it counted the OLDEST farm (ORDER BY f.id ASC), so a member with two
+     *     farms was reminded about the one they were not working on;
+     *   - "location done" required a county, while the gate also accepts a GPS
+     *     pin, so a farmer who mapped their boundary was nagged forever;
+     *   - it never mentioned farm size, unit or agronomic consent,
+     *     the four things that actually keep the dashboard locked;
+     *   - its GPS reminder linked to #gpsCard, an anchor farm_edit.php does not
+     *     have (the card is #gpsCardSection).
+     */
+    require_once __DIR__ . '/../includes/setup_requirements.php';
+    $requirements = vayuma_setup_requirements($conn, $userId, 0, vayuma_nc_lang());
+    if ($requirements === null || empty($requirements['available'])) {
         return $steps; // farm tables unavailable: only the profile step is knowable
     }
-    $row = $farm[0] ?? null;
-    $farmId = (int)($row['id'] ?? 0);
-    $hasLocation = $row !== null && ((int)($row['county_id'] ?? 0) > 0 || trim((string)($row['county_name'] ?? '')) !== '');
-    $steps[] = ['key' => 'farm', 'farm_id' => $farmId > 0 ? $farmId : null, 'done' => $farmId > 0 && $hasLocation,
-        'url' => $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCardSection' : 'farm_setup.php?step=identity&start=1'];
-    if ($farmId < 1) return $steps;
+    $farmId = (int)$requirements['farm_id'];
+    $byStep = [];
+    foreach ($requirements['required'] as $item) {
+        $byStep[] = ['key' => (string)$item['key'], 'farm_id' => $farmId > 0 ? $farmId : null,
+            'done' => (bool)$item['done'], 'url' => (string)$item['href']];
+    }
+    foreach ($requirements['recommended'] as $item) {
+        $byStep[] = ['key' => (string)$item['key'], 'farm_id' => $farmId > 0 ? $farmId : null,
+            'done' => (bool)$item['done'], 'url' => (string)$item['href']];
+    }
+    $steps = array_merge($steps, $byStep);
 
-    $steps[] = ['key' => 'crop', 'farm_id' => $farmId, 'done' => $done(vayuma_nc_count($conn, 'SELECT COUNT(*) AS n FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ?', $userId)),
-        'url' => 'crops_enterprises.php?farm_id=' . $farmId];
-    $steps[] = ['key' => 'gps', 'farm_id' => $farmId, 'done' => !$hasLocation || ($row['latitude'] ?? null) !== null, 'url' => 'farm_edit.php?id=' . $farmId . '#gpsCard'];
-    $steps[] = ['key' => 'ai_prefs', 'done' => $done(vayuma_nc_count($conn, 'SELECT COUNT(*) AS n FROM farmer_ai_preferences WHERE user_id = ?', $userId)), 'url' => 'ai_preferences.php'];
+    /*
+     * Aliases for reminder keys this function used to emit. Rows already in a
+     * member's inbox carry those keys; if nothing resolves them they stay unread
+     * forever next to their replacement. They are never push candidates.
+     */
+    $flag = static fn(string $key): bool => !empty($requirements['flags'][$key]);
+    $steps[] = ['key' => 'farm', 'alias' => true, 'farm_id' => $farmId > 0 ? $farmId : null,
+        'done' => $flag('name') && $flag('size') && $flag('unit') && $flag('tenure') && $flag('location'),
+        'url' => 'setup_wizard.php?step=1'];
+    $steps[] = ['key' => 'crop', 'alias' => true, 'farm_id' => $farmId > 0 ? $farmId : null,
+        'done' => $flag('enterprise'), 'url' => 'setup_wizard.php?step=2'];
     return $steps;
 }
 
@@ -499,7 +594,9 @@ function vayuma_nc_setup_sync($conn, int $userId, string $role, bool $force = fa
     foreach ($steps as $step) {
         if ($step['done']) {
             $result['resolved'] += vayuma_nc_setup_resolve($conn, $userId, (string)$step['key'], $hasDismiss);
-        } elseif ($next === null) {
+        } elseif ($next === null && empty($step['alias'])) {
+            // Aliases (retired step keys) are only ever resolved, never pushed,
+            // so a member is never asked twice for the same thing.
             $next = $step;
         }
     }
@@ -514,19 +611,35 @@ function vayuma_nc_setup_sync($conn, int $userId, string $role, bool $force = fa
         $created = strtotime((string)$row['created_at']) ?: 0;
         if ($created > time() - VAYUMA_NC_SETUP_SNOOZE_DAYS * 86400) return $result; // snoozed
     }
+    /*
+     * Write the reminder in the language the farmer asked for, not the language
+     * of the page they happen to be on — an inbox row is read later, possibly
+     * from another device. Restored immediately so nothing else on the page
+     * inherits the override.
+     */
+    $memberLang = vayuma_nc_member_lang($conn, $userId);
+    $previousOverride = $GLOBALS['vayumaNcLangOverride'] ?? null;
+    if ($memberLang !== '') $GLOBALS['vayumaNcLangOverride'] = $memberLang;
+    $stepKey = (string)$next['key'];
+    $title = (string)vayuma_nc_tr('nc_setup_' . $stepKey . '_title');
+    $body = (string)vayuma_nc_tr('nc_setup_' . $stepKey . '_body');
+    if ($previousOverride === null) unset($GLOBALS['vayumaNcLangOverride']);
+    else $GLOBALS['vayumaNcLangOverride'] = $previousOverride;
+    if ($title === 'nc_setup_' . $stepKey . '_title') return $result; // no copy for this step: stay silent
+
     $ok = vayuma_notification_push(
         $conn,
         $userId,
         'setup_reminder',
-        vayuma_nc_tr('nc_setup_' . $next['key'] . '_title'),
-        vayuma_nc_tr('nc_setup_' . $next['key'] . '_body'),
+        $title,
+        $body,
         $prefix . date('oW'),
         isset($next['farm_id']) ? (int)$next['farm_id'] : null,
         null,
         null,
         ['priority' => 'normal', 'action_url' => (string)$next['url']]
     );
-    if ($ok) $result['pushed'] = (string)$next['key'];
+    if ($ok) $result['pushed'] = $stepKey;
     return $result;
 }
 

@@ -147,6 +147,62 @@ if ($primaryCrop) {
 /** Anchor dates are validated on the Africa/Nairobi calendar (dashboard_sync.php). */
 $eatDateValid = static fn($raw): ?string => vayuma_sync_anchor_date_valid($raw);
 
+/*
+ * Progress, from the canonical model — not from which URL the farmer is on.
+ * The step rail used to mark every step before $step as finished, so reloading
+ * step 3 showed two green ticks even if Step 1's size or unit had never saved,
+ * and a farmer who jumped straight to a step saw their real state wrongly.
+ */
+$requirements = null;
+try {
+    require_once __DIR__ . '/includes/setup_requirements.php';
+    $requirements = vayuma_setup_requirements($conn, $userId, $farmId, $current_language ?? null);
+    if ($requirements === null && $farmId > 0) {
+        // Rows are already in hand: evaluate them with the shared predicate.
+        $requirements = vayuma_setup_requirements_from_rows(
+            ['id' => $farmId, 'user_id' => $userId] + (array)$farm,
+            vayuma_setup_eval_flags([
+                'farm_name' => $farm['farm_name'] ?? '', 'farm_size' => $farm['farm_size'] ?? null,
+                'farm_size_unit' => $farm['farm_size_unit'] ?? '',
+                'has_location' => !empty($location['county_name']) || !empty($location['county_id'])
+                    || ($location['latitude'] ?? null) !== null ? 1 : 0,
+                'has_gps' => ($location['latitude'] ?? null) !== null && ($location['longitude'] ?? null) !== null ? 1 : 0,
+                'has_primary' => $primaryCrop ? 1 : 0,
+                'consent_at' => $setupProgress['agronomic_consent_at'] ?? null,
+            ]),
+            $profile, $current_language ?? null
+        );
+    }
+} catch (Throwable $e) {
+    error_log('VAYUMA wizard progress skipped: ' . get_class($e));
+    $requirements = null;
+}
+/** Which wizard steps are genuinely finished (all their required items saved). */
+$stepDone = static function (int $n) use ($requirements): bool {
+    if (!$requirements) return false;
+    $covers = array_filter($requirements['required'], static fn(array $i): bool => (int)$i['step'] === $n);
+    if (!$covers) return false;
+    foreach ($covers as $i) if (empty($i['done'])) return false;
+    return true;
+};
+$setupLang = static function () use ($profile): string {
+    return (($profile['preferred_language'] ?? 'en') === 'sw') ? 'sw' : 'en';
+};
+$reminderPrefill = $val('daily_reminder_time', substr((string)($profile['daily_reminder_time'] ?? '06:30:00'), 0, 5));
+$languagePrefill = $val('preferred_language', $setupLang());
+/**
+ * Glyph URL for the progress list. Resolved when the markup renders — includes
+ * pwa.php (which loads the asset hasher) runs in <head>, after this block.
+ * One sprite for web and PWA, content-hashed so a cached client still gets the
+ * symbols it was promised (the nav-icons.svg convention from Phase C).
+ */
+$navUse = static function (string $key): string {
+    $sprite = function_exists('vayuma_asset')
+        ? vayuma_asset('frontend/images/nav-icons.svg')
+        : 'frontend/images/nav-icons.svg';
+    return $sprite . '#va-nav-' . preg_replace('/[^a-z-]/', '', $key);
+};
+
 /* ----------------------------------------------- POST: save one step --- */
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!vayuma_csrf_valid()) $fail($step, ['form' => t('su_err_session')], $_POST);
@@ -160,9 +216,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $area = trim((string)($_POST['area'] ?? ''));
         $size = vayuma_farm_size_valid($_POST['farm_size'] ?? '');
         $unit = strtolower(trim((string)($_POST['farm_size_unit'] ?? '')));
-        $tenure = trim((string)($_POST['land_tenure'] ?? ''));
         $oldInput = ['farm_name' => $name, 'county' => $county, 'area' => $area,
-            'farm_size' => (string)($_POST['farm_size'] ?? ''), 'farm_size_unit' => $unit, 'land_tenure' => $tenure];
+            'farm_size' => (string)($_POST['farm_size'] ?? ''), 'farm_size_unit' => $unit];
 
         $errs = [];
         if ($name === '' || mb_strlen($name, 'UTF-8') > 150) $errs['farm_name'] = t('su_err_name');
@@ -174,7 +229,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($area === '' || mb_strlen($area, 'UTF-8') > 120) $errs['area'] = t('su_err_area');
         if ($size === null) $errs['farm_size'] = t('su_err_size');
         if (!in_array($unit, ['acres', 'hectares'], true)) $errs['farm_size_unit'] = t('su_err_unit');
-        if (!in_array($tenure, vayuma_land_tenure_options(), true)) $errs['land_tenure'] = t('su_err_tenure');
         if ($errs) { $errs['form'] = t('su_err_required'); $fail(1, $errs, $oldInput); }
 
         try {
@@ -185,15 +239,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 header('Location: setup_wizard.php?step=2'); exit;
             }
             if ($farmId > 0) {
-                $stmt = $conn->prepare('UPDATE farms SET farm_name=?, farm_size=?, farm_size_unit=?, land_tenure=? WHERE id=? AND user_id=? AND status="active"');
+                // land_tenure is deliberately NOT written here: it is no longer asked
+                // during setup, and a farmer who recorded it in Profile must not lose it.
+                $stmt = $conn->prepare('UPDATE farms SET farm_name=?, farm_size=?, farm_size_unit=? WHERE id=? AND user_id=? AND status="active"');
                 if (!$stmt) throw new RuntimeException('save');
-                $stmt->bind_param('sdssii', $name, $size, $unit, $tenure, $farmId, $userId);
+                $stmt->bind_param('sdsii', $name, $size, $unit, $farmId, $userId);
                 if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('save'); }
                 $stmt->close();
             } else {
-                $stmt = $conn->prepare('INSERT INTO farms (user_id, farm_name, farm_size, farm_size_unit, land_tenure, status) VALUES (?,?,?,?,?,"active")');
+                $stmt = $conn->prepare('INSERT INTO farms (user_id, farm_name, farm_size, farm_size_unit, status) VALUES (?,?,?,?,"active")');
                 if (!$stmt) throw new RuntimeException('save');
-                $stmt->bind_param('isdss', $userId, $name, $size, $unit, $tenure);
+                $stmt->bind_param('isds', $userId, $name, $size, $unit);
                 if (!$stmt->execute()) { $stmt->close(); throw new RuntimeException('save'); }
                 $farmId = (int)$conn->insert_id;
                 $stmt->close();
@@ -231,7 +287,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($farmId < 1) $fail(1, ['form' => t('su_err_required')], []);
         $enterprise = trim((string)($_POST['enterprise'] ?? ''));
         $experience = (string)($_POST['experience_level'] ?? '');
-        $oldInput = ['enterprise' => $enterprise, 'experience_level' => $experience];
+        $language = (string)($_POST['preferred_language'] ?? '');
+        $reminder = trim((string)($_POST['daily_reminder_time'] ?? ''));
+        $oldInput = ['enterprise' => $enterprise, 'experience_level' => $experience,
+            'preferred_language' => $language, 'daily_reminder_time' => $reminder];
         $errs = [];
         $wizardEntry = $enterprise !== '' ? vayuma_sync_wizard_enterprise($enterprise) : null;
         $catalogueEntry = $wizardEntry === null && $enterprise !== '' ? vayuma_crop_catalogue_entry($enterprise) : null;
@@ -248,6 +307,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$known) $errs['enterprise'] = t('su_err_enterprise');
         }
         if (!in_array($experience, ['beginner', 'intermediate', 'experienced'], true)) $errs['experience_level'] = t('su_err_experience');
+        if (!in_array($language, ['en', 'sw'], true)) $errs['preferred_language'] = t('su_err_language');
+        // A clock time, not free text: it is stored in a TIME column and later
+        // drives the hour the Notification Centre is allowed to speak at.
+        if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $reminder)) $errs['daily_reminder_time'] = t('su_err_time');
         if ($errs) { $errs['form'] = t('su_err_required'); $fail(2, $errs, $oldInput); }
 
         $cropName = $wizardEntry['value'] ?? $catalogueEntry['name'] ?? $enterprise;
@@ -274,12 +337,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!vayuma_sync_adopt_enterprise($conn, $userId, $farmId, $cropRow, $keepStage, null, $nowStr)) {
                 throw new RuntimeException('save');
             }
+            // experience_level, preferred_language and daily_reminder_time are the
+            // three farmer-level signals the engine uses: which action column of
+            // agronomy_checklist_rules to read, which language column to print,
+            // and when the daily agenda may be pushed. Writing them here — in the
+            // same transaction as the enterprise — is what makes the farmer's
+            // first piece of advice already personal.
             $profStmt = $conn->prepare(
-                'INSERT INTO farmer_intelligence_profiles (user_id, primary_farm_id, experience_level, setup_current_step) VALUES (?,?,?,3) ' .
-                'ON DUPLICATE KEY UPDATE primary_farm_id=VALUES(primary_farm_id), experience_level=VALUES(experience_level), setup_current_step=GREATEST(setup_current_step, 3)'
+                'INSERT INTO farmer_intelligence_profiles
+                    (user_id, primary_farm_id, experience_level, preferred_language, daily_reminder_time, timezone, setup_current_step)
+                 VALUES (?,?,?,?,?,?,3)
+                 ON DUPLICATE KEY UPDATE primary_farm_id=VALUES(primary_farm_id),
+                    experience_level=VALUES(experience_level),
+                    preferred_language=VALUES(preferred_language),
+                    daily_reminder_time=VALUES(daily_reminder_time),
+                    timezone=VALUES(timezone),
+                    setup_current_step=GREATEST(setup_current_step, 3)'
             );
             if (!$profStmt) throw new RuntimeException('save');
-            $profStmt->bind_param('iis', $userId, $farmId, $experience);
+            $profStmt->bind_param('iissss', $userId, $farmId, $experience, $language, $reminder, 'Africa/Nairobi');
             if (!$profStmt->execute()) { $profStmt->close(); throw new RuntimeException('save'); }
             $profStmt->close();
             vayuma_setup_progress_sync($conn, $userId, $farmId, 'review', 1, 1, 1, 0);
@@ -351,8 +427,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 /* --------------------------------------------- render ------------------ */
 $fullName = (string)($_SESSION['full_name'] ?? 'Farmer');
 $counties = vayuma_kenya_counties_static();
-$tenures = vayuma_land_tenure_options();
-$tenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family land' => 'Family / Communal', 'Communal land' => 'Communal land', 'Other' => 'Other'];
 $wizardEnterprises = vayuma_sync_wizard_enterprises();
 $wizardGroups = ['cereals_staples' => 'su_group_cereals', 'horticulture' => 'su_group_horticulture', 'tree_perennial' => 'su_group_tree', 'livestock_poultry' => 'su_group_livestock'];
 $primaryKind = (($primaryCrop['crop_category'] ?? 'crop') === 'livestock') ? 'livestock' : 'crop';
@@ -373,7 +447,7 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title><?= $h(t('su_wizard_title')) ?> | VAYUMA TRIX</title>
     <link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
-    <link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1">
+    <link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=2">
 </head>
 <body class="sw-body">
 <main class="sw-page">
@@ -396,13 +470,50 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
         <p class="sw-steps__label"><?= $h(sprintf(t('su_step_of'), $step)) ?></p>
         <ol>
             <?php for ($i = 1; $i <= 3; $i++): ?>
-            <li class="<?= $i < $step ? 'is-done' : ($i === $step ? 'is-current' : '') ?>" <?= $i === $step ? 'aria-current="step"' : '' ?>>
-                <span class="sw-steps__dot"><?= $i ?></span>
+            <?php /* Done means saved, not "the farmer once visited it". */ ?>
+            <li class="<?= $stepDone($i) ? ($i === $step ? 'is-current is-done' : 'is-done') : ($i === $step ? 'is-current' : '') ?>" <?= $i === $step ? 'aria-current="step"' : '' ?>>
+                <span class="sw-steps__dot" aria-hidden="true"><?= $i ?></span>
                 <span class="sw-steps__name"><?= $h($stepTitles[$i]) ?></span>
+                <?php if ($stepDone($i)): ?><span class="sw-steps__tick" role="img" aria-label="<?= $h(t('su_step_saved')) ?>"></span><?php endif; ?>
             </li>
             <?php endfor; ?>
         </ol>
     </nav>
+
+    <?php if ($requirements && $requirements['available']): ?>
+    <?php $srPct = (int)$requirements['pct']; ?>
+    <section class="sw-progress" aria-labelledby="swProgressTitle">
+        <div class="sw-progress__head">
+            <h2 id="swProgressTitle" class="sw-progress__title"><?= $h(t('sr_checklist_title')) ?></h2>
+            <p class="sw-progress__count tnum"><?= $h(sprintf(t('sr_required_count'), (int)$requirements['done'], (int)$requirements['total'])) ?>
+                · <?= $srPct ?>%</p>
+        </div>
+        <div class="sw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= (int)$requirements['total'] ?>"
+             aria-valuenow="<?= (int)$requirements['done'] ?>" aria-labelledby="swProgressTitle">
+            <?php foreach ($requirements['required'] as $srItem): ?>
+            <span class="sw-progress__seg<?= $srItem['done'] ? ' is-done' : '' ?>" title="<?= $h($srItem['label']) ?>"></span>
+            <?php endforeach; ?>
+        </div>
+        <ul class="sw-progress__list">
+            <?php foreach ($requirements['required'] as $srItem): ?>
+            <li class="sw-progress__item<?= $srItem['done'] ? ' is-done' : '' ?>">
+                <?php if ($srItem['done']): ?>
+                    <svg class="sw-progress__mark sw-progress__mark--done" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="<?= $h($navUse('verify')) ?>"></use></svg>
+                    <span class="sw-progress__text"><?= $h($srItem['label']) ?></span>
+                    <span class="sw-progress__saved"><?= $h(t('su_step_saved')) ?></span>
+                <?php else: ?>
+                    <svg class="sw-progress__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="<?= $h($navUse($srItem['icon'])) ?>"></use></svg>
+                    <a class="sw-progress__text sw-progress__link" href="<?= $h($srItem['href']) ?>"><?= $h($srItem['label']) ?></a>
+                <?php endif; ?>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+        <p class="sw-progress__aside">
+            <?= $h(t('sr_checklist_note')) ?>
+            <a class="sw-progress__more" href="farmer_dashboard.php?skip_onboarding=1"><?= $h(t('su_exit')) ?> →</a>
+        </p>
+    </section>
+    <?php endif; ?>
 
     <section class="sw-card" aria-labelledby="swTitle">
         <h1 class="sw-title" id="swTitle"><?= $h($stepTitles[$step]) ?></h1>
@@ -459,15 +570,7 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
                 </div>
             </div>
             <div class="sw-field">
-                <label for="land_tenure"><?= $h(t('su_tenure')) ?></label>
-                <?php $selTenure = $val('land_tenure', $farm['land_tenure'] ?? ''); ?>
-                <select id="land_tenure" name="land_tenure">
-                    <option value=""><?= $h(t('su_select')) ?></option>
-                    <?php foreach ($tenures as $ten): ?>
-                    <option value="<?= $h($ten) ?>" <?= $selTenure === $ten ? 'selected' : '' ?>><?= $h($tenureLabels[$ten] ?? $ten) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?php if ($e = $err('land_tenure')): ?><p class="sw-error"><?= $h($e) ?></p><?php endif; ?>
+
             </div>
             <div class="sw-actions">
                 <span></span>
@@ -512,6 +615,29 @@ $stepLeads = [1 => t('su_s1_lead'), 2 => t('su_s2_lead'), 3 => t('su_s3_lead')];
                 <?php endforeach; ?>
                 <?php if ($e = $err('experience_level')): ?><p class="sw-error"><?= $h($e) ?></p><?php endif; ?>
             </fieldset>
+
+            <?php /* Personalisation the Intelligence Engine reads to choose its
+                     words, and the Notification Centre reads to choose its hour.
+                     Collected here (not only in profile.php) so a farmer's very
+                     first advice is already in their language and arrives when
+                     they are actually awake. */ ?>
+            <fieldset class="sw-field sw-radios">
+                <legend><?= $h(t('su_language')) ?></legend>
+                <?php foreach (['en' => 'su_lang_en', 'sw' => 'su_lang_sw'] as $lc => $lk): ?>
+                <label class="sw-radio-card<?= $languagePrefill === $lc ? ' is-checked' : '' ?>">
+                    <input type="radio" name="preferred_language" value="<?= $lc ?>" <?= $languagePrefill === $lc ? 'checked' : '' ?>>
+                    <span class="sw-radio-card__title"><?= $h(t($lk)) ?></span>
+                </label>
+                <?php endforeach; ?>
+            </fieldset>
+            <div class="sw-field">
+                <label for="daily_reminder_time"><?= $h(t('su_reminder')) ?> <span class="sw-req" aria-hidden="true">*</span></label>
+                <input id="daily_reminder_time" name="daily_reminder_time" type="time" value="<?= $h($reminderPrefill) ?>"
+                       min="04:00" max="21:59" required aria-describedby="swReminderHelp">
+                <p class="sw-help" id="swReminderHelp"><?= $h(t('su_reminder_help')) ?></p>
+                <?php if ($e = $err('daily_reminder_time')): ?><p class="sw-error"><?= $h($e) ?></p><?php endif; ?>
+            </div>
+
             <div class="sw-actions">
                 <a class="sw-btn sw-btn--ghost" href="setup_wizard.php?step=1"><span aria-hidden="true">←</span> <?= $h(t('su_back')) ?></a>
                 <button type="submit" class="sw-btn sw-btn--primary"><?= $h(t('su_save_continue')) ?> <span aria-hidden="true">→</span></button>

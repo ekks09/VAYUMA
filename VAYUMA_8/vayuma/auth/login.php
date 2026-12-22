@@ -149,14 +149,29 @@ if ($role === 'farmer') {
             $resumeRow = $resumeStmt->get_result()->fetch_assoc();
             $resumeStmt->close();
             $resumeStep = (string)($resumeRow['current_step'] ?? '');
-            if (
-                $resumeRow
-                && (int)($resumeRow['review_done'] ?? 0) !== 1
-                && in_array($resumeStep, ['identity', 'location', 'baseline'], true)
-            ) {
-                header('Location: ../farm_setup.php?step=' . $resumeStep . '&start=1');
-                exit;
+            /*
+             * Prefer the authoritative resume point (farmer_intelligence_profiles,
+             * which is what the dashboard gate uses) so signing in returns a farmer to
+             * the same journey the gate would send them into. The legacy ledger is
+             * written with four different vocabularies by three flows — 'baseline'
+             * here, 'crops'/'value' from the conversational onboarding, 'done' from the
+             * wizard — so a farmer who abandoned those flows was silently dropped on
+             * the dashboard instead of resumed.
+             */
+            $resumeHref = null;
+            if (is_file(__DIR__ . '/../includes/dashboard_sync.php')) {
+                require_once __DIR__ . '/../includes/dashboard_sync.php';
+                $setupGate = vayuma_setup_gate_state($conn, $resumeUserId);
+                if (is_array($setupGate) && empty($setupGate['setup_completed_at'])) {
+                    $resumeHref = '../setup_wizard.php?step=' . max(1, min(3, (int)$setupGate['setup_current_step']));
+                }
             }
+            if ($resumeHref === null && $resumeRow
+                && (int)($resumeRow['review_done'] ?? 0) !== 1
+                && in_array($resumeStep, ['identity', 'location', 'baseline'], true)) {
+                $resumeHref = '../farm_setup.php?step=' . $resumeStep . '&start=1';
+            }
+            if ($resumeHref !== null) { header('Location: ' . $resumeHref); exit; }
         }
     } catch (Throwable $resumeException) {
         error_log('VAYUMA onboarding resume lookup unavailable.');

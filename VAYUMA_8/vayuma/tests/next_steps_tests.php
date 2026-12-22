@@ -45,7 +45,11 @@ check('singular titles', vayuma_ns_build('farmer', ['overdue' => 1])[0]['title']
 check('urgent tone for waiting buyers and overdue tasks', $steps[0]['tone'] === 'urgent' && $steps[1]['tone'] === 'urgent' && $steps[2]['tone'] === 'action');
 check('planting-date step explains how many crops are affected', ($p = array_values(array_filter($steps, static fn($s) => $s['key'] === 'planting'))[0] ?? null) !== null
     && str_contains($p['body'], '1 crop has no planting date'));
-check('weather step deep-links the places sheet', in_array('weather', $keys($steps), true) && array_values(array_filter($steps, static fn($s) => $s['key'] === 'weather'))[0]['url'] === 'farmer_dashboard.php#td-locs');
+check('weather step deep-links the places sheet', in_array('weather', $keys($steps), true) && // 2026-12-22 (one journey): a farmer with no location is a farmer mid-setup, so the
+    // weather step hands them to wizard step 1, which owns name/size/unit/location.
+    // (With a farm already on file the GPS-only signal deep-links farm_edit.php#gpsCardSection
+    // instead — see lib/next_steps.php.)
+    array_values(array_filter($steps, static fn($s) => $s['key'] === 'weather'))[0]['url'] === 'setup_wizard.php?step=1');
 check('calendar step only when the farm has crops but no tasks', !in_array('calendar', $keys($steps), true)
     && in_array('calendar', $keys(vayuma_ns_build('farmer', ['farms' => 1, 'crops' => 1, 'tasks' => 0])), true)
     && !in_array('calendar', $keys(vayuma_ns_build('farmer', ['farms' => 1, 'crops' => 0, 'tasks' => 0])), true));
@@ -156,7 +160,12 @@ check('overdue/today use Nairobi dates', VAYUMA_NS_TZ === 'Africa/Nairobi' && st
 
 echo "\n== Part H: calm by design ==\n";
 $engine = $src('lib/next_steps.php');
-check('the engine never writes or notifies', !preg_match('/\b(INSERT|UPDATE|DELETE)\b/', $engine) && !str_contains($engine, 'farm_notifications')
+// The recommendation engine must stay read-only. The same file also carries the
+// persistence layer for Later/snooze (user_step_states) and unfinished-work signals
+// (user_behavior_signals), which legitimately write — they are excluded by name here,
+// and no part of the module may notify, mail or call out.
+$engineReadOnly = preg_replace('/function vayuma_ns_(?:db_action|behavior_record)\b[^{]*\{[\s\S]*?\n\}\n/', '', $engine);
+check('the engine never writes or notifies', !preg_match('/\b(INSERT|UPDATE|DELETE)\b/', $engineReadOnly) && !str_contains($engineReadOnly, 'farm_notifications')
     && !str_contains($engine, 'vayuma_notify') && !str_contains($engine, 'mail(') && !str_contains($engine, 'curl_'));
 check('no AI call in the engine', !str_contains($engine, 'nvidia') && !str_contains($engine, 'vayuma_ais_'));
 
@@ -292,7 +301,7 @@ check('the generic listing step gives way to the harvest step', !isset($byKey['l
 check('inputs open verified input suppliers', $byKey['inputs']['url'] === 'stakeholder_directory.php?role=input_supplier' && $byKey['inputs']['title'] === '1 crop is due for planting soon');
 check('today opens today\'s day view', $byKey['today']['url'] === 'calendar.php?view=day&date=2026-11-30&focus=today#fc-day');
 check('today is dropped when every task today is the weather clash', !in_array('today', $keys(vayuma_ns_build('farmer', ['today' => 1, 'weather_conflict' => ['count' => 1, 'reason' => 'rain', 'rain_prob' => 80.0, 'wind' => 3.0]], 'en', [], $today)), true));
-check('crop step deep-links the crop question', vayuma_ns_build('farmer', ['farms' => 1, 'crops' => 0])[0]['url'] === 'farm_setup.php?step=crop#add-crop');
+check('crop step deep-links the crop question', vayuma_ns_build('farmer', ['farms' => 1, 'crops' => 0])[0]['url'] === 'crops_enterprises.php?add=1');
 check('unknown context signals add nothing', vayuma_ns_build('farmer', ['weather_conflict' => null, 'harvest_ready' => null, 'planting_soon' => null]) === []
     && vayuma_ns_build('farmer', ['weather_conflict' => ['count' => 0]]) === [] && vayuma_ns_build('farmer', ['weather_conflict' => ['count' => 3, 'reason' => 'hail']]) === []);
 $fx = new NsFakeConn([
@@ -346,7 +355,11 @@ foreach (array_merge($fs, vayuma_ns_build('farmer', ['farms' => 1, 'crops' => 0]
 $kinds = array_unique(array_map(static fn($k) => explode('@', $k)[0], array_keys($seen)));
 check('all ' . count($kinds) . ' step kinds covered', count($kinds) === 24);
 $bad = [];
-$reads = ['calendar.php' => ['view', 'date', 'focus', 'filter', 'farm', 'crop'], 'farm_setup.php' => ['step', 'start'], 'add_produce.php' => ['crop'],
+// 2026-12-22 (one journey): setup links now point at setup_wizard.php, and the crop
+// question at crops_enterprises.php. Both pages read these parameters — the allowlist
+// below only documents that fact, the check still greps each target for $_GET['…'].
+$reads = ['calendar.php' => ['view', 'date', 'focus', 'filter', 'farm', 'crop'], 'farm_setup.php' => ['step', 'start', 'intent', 'farm_id'], 'add_produce.php' => ['crop'],
+    'setup_wizard.php' => ['step', 'start'], 'crops_enterprises.php' => ['add', 'farm_id'], 'farm_edit.php' => ['id'],
     'stakeholder_directory.php' => ['role'], 'stakeholder_offers.php' => ['view'], 'agricultural_support_requests.php' => ['view']];
 foreach ($seen as $k => $url) {
     $page = vayuma_ns_page($url);
@@ -381,16 +394,16 @@ unset($_COOKIE[VAYUMA_NS_SNOOZE_COOKIE]);
 $_SESSION = [];
 $fin = vayuma_ns_finish($fs, ['snoozed_keys' => ['requests', 'harvest', 'inputs']]);
 check('snoozing never hides urgent steps', in_array('requests', $keys($fin), true) && !in_array('harvest', $keys($fin), true) && !in_array('inputs', $keys($fin), true));
-$cap = vayuma_ns_from_signals('farmer', $full, ['lang' => 'en', 'today' => $today, 'snoozed_keys' => [], 'skip' => ['requests', 'overdue']]);
+$cap = vayuma_ns_from_signals(null, 'farmer', $full, ['lang' => 'en', 'today' => $today, 'snoozed_keys' => [], 'skip' => ['requests', 'overdue']]);
 check('the cap is applied after skipping: three useful steps remain', $cap['primary']['key'] === 'weather_task' && $keys($cap['more']) === ['harvest', 'inputs']);
-$cap2 = vayuma_ns_from_signals('farmer', $full, ['lang' => 'en', 'today' => $today, 'snoozed_keys' => ['harvest', 'inputs', 'today']]);
+$cap2 = vayuma_ns_from_signals(null, 'farmer', $full, ['lang' => 'en', 'today' => $today, 'snoozed_keys' => ['harvest', 'inputs', 'today']]);
 check('…and after snoozing', $keys(array_merge([$cap2['primary']], $cap2['more'])) === ['requests', 'weather_task', 'overdue']);
 check('getting_started_keys is the same as skip', $keys(vayuma_ns_finish($fs, ['getting_started_keys' => VAYUMA_NS_CHECKLIST_KEYS])) === $keys(vayuma_ns_finish($fs, ['skip' => VAYUMA_NS_CHECKLIST_KEYS])));
 check('current_page drops steps that open this page', array_filter(vayuma_ns_finish($fs, ['current_page' => 'calendar.php']), static fn($st) => vayuma_ns_page($st['url']) === 'calendar.php') === []
     && in_array('requests', $keys(vayuma_ns_finish($fs, ['current_page' => 'calendar.php'])), true));
 check('two steps with the same link are shown once', count(vayuma_ns_finish([['key' => 'a', 'url' => 'x.php', 'urgent' => false], ['key' => 'b', 'url' => 'x.php', 'urgent' => false]])) === 1);
-check('zero steps → render nothing', vayuma_ns_render(vayuma_ns_from_signals('farmer', $done, ['lang' => 'en', 'snoozed_keys' => []])) === ''
-    && vayuma_ns_render(vayuma_ns_from_signals('farmer', $full, ['lang' => 'en', 'snoozed_keys' => [], 'skip' => array_column($fs, 'key')]), ['compact' => true]) === '');
+check('zero steps → render nothing', vayuma_ns_render(vayuma_ns_from_signals(null, 'farmer', $done, ['lang' => 'en', 'snoozed_keys' => []])) === ''
+    && vayuma_ns_render(vayuma_ns_from_signals(null, 'farmer', $full, ['lang' => 'en', 'snoozed_keys' => [], 'skip' => array_column($fs, 'key')]), ['compact' => true]) === '');
 $_SESSION = ['vayuma_csrf_token' => 'tok123'];
 $laterHtml = vayuma_ns_render(vayuma_ns_pick(vayuma_ns_build('farmer', ['profile' => 0, 'requests' => 1, 'farms' => 0])) + ['lang' => 'en'], ['return' => 'farmer_dashboard.php?farm_id=3']);
 check('Later appears on non-urgent steps only', substr_count($laterHtml, 'data-ns-later') === 2 && str_contains($laterHtml, 'name="key" value="profile"') && str_contains($laterHtml, 'name="key" value="farm"')
@@ -429,7 +442,9 @@ $mk = $src('market_connect.php');
 check('marketplace shows the strip for signed-in members', str_contains($mk, "vayuma_ns_steps(\$conn, \$currentUserId, \$currentRole, ['current_page' => 'market_connect.php'])") && str_contains($mk, '$currentUserId > 0'));
 
 echo "\n== Part T: chaining (farm → crop → calendar) and safe deep links ==\n";
-check('saving the farm location goes straight to the crop question', str_contains($src('auth/save_farm_step.php'), "farm_setup.php?step=baseline&farm_id=' . \$farmId . '&saved=1#add-crop'"));
+// 2026-12-22: the legacy saves build their redirect through farm_setup_return(), which
+// is the only place that knows whether this session is adding a second farm (intent).
+check('saving the farm location goes straight to the crop question', str_contains($src('auth/save_farm_step.php'), "farm_setup_return('baseline', \$farmId, '&saved=1#add-crop')") && str_contains($src('auth/save_farm_step.php'), "\$href = '../farm_setup.php?step='"));
 $uc = $src('auth/update_farm_crops.php');
 check('a crop saved with a date generates its calendar and queues the calendar link', str_contains($uc, 'vayuma_schedule_generate(') && str_contains($uc, "if (\$pd !== null || \$ed !== null) {")
     && substr_count($uc, "\$_SESSION['crops_next'] = ") === 2);

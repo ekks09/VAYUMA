@@ -151,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($bWard === '' || mb_strlen($bWard, 'UTF-8') > 120) $suFail('farm_enterprise', 'su-farm', t('su_err_area'), $bOld);
             if ($bSize === null) $suFail('farm_enterprise', 'su-farm', t('su_err_size'), $bOld);
             if (!in_array($bUnit, ['acres', 'hectares'], true)) $suFail('farm_enterprise', 'su-farm', t('su_err_unit'), $bOld);
-            if (!in_array($bTenure, vayuma_land_tenure_options(), true)) $suFail('farm_enterprise', 'su-farm', t('su_err_tenure'), $bOld);
+            if ($bTenure !== '' && !in_array($bTenure, vayuma_land_tenure_options(), true)) $suFail('farm_enterprise', 'su-farm', t('su_err_tenure'), $bOld);
             $bEntry = vayuma_crop_catalogue_entry($bEnterprise);
             if ($bEntry === null) $suFail('farm_enterprise', 'su-farm', t('su_err_enterprise'), $bOld);
             $bKind = $bEntry['crop_category'] === 'livestock' ? 'livestock' : 'crop';
@@ -475,7 +475,7 @@ if ($suLocation && trim((string)($suLocation['county_name'] ?? '')) !== '') {
 $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family land' => 'Family / Communal', 'Communal land' => 'Communal land', 'Other' => 'Other'];
 ?>
 <!doctype html><html lang="<?= $h(vayuma_html_lang()) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?> | VAYUMA TRIX</title>
-<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><link rel="stylesheet" href="assets/css/community-media.css?v=3"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=5"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=1"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
+<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium"><link rel="stylesheet" href="frontend/css/components.css"><link rel="stylesheet" href="frontend/css/profile-hub.css"><link rel="stylesheet" href="assets/css/community-media.css?v=3"><?php if ($isFarmer): ?><link rel="stylesheet" href="frontend/css/mobile-app.css?v=5"><link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6"><link rel="stylesheet" href="assets/css/vayuma-emerald.css?v=2"><?php endif; ?><?php require __DIR__ . '/includes/pwa.php'; ?></head><body class="<?= $isFarmer ? 'm-has-nav' : '' ?>">
 <header class="vy-profile__header"><a href="<?= $h($returnTo) ?>"><svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><?= $returnTo === 'role.php' ? 'Back to category selection' : ($returnTo === 'subscription.php' ? 'Back to subscription' : 'Back to dashboard') ?></a><?php require __DIR__ . '/includes/header_user_menu.php'; ?></header>
 <main class="vy-profile">
 <h1><?= $h($isFarmer ? t('su_profile_title') : 'My profile') ?></h1>
@@ -503,7 +503,7 @@ $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family la
 <h2><?= $h(t('su_farm_title')) ?></h2>
 <?php if ($secErr = $suErrors['farm_enterprise'] ?? null): ?><p class="vy-profile__message" role="alert"><?= $h($secErr) ?></p><?php endif; ?>
 <?php if (!$suFarms): ?>
-<p><?= $h(t('su_err_farm')) ?> <a href="farm_setup.php?step=identity&start=1"><?= $h(t('su_add_farm')) ?></a></p>
+<p><?= $h(t('su_err_farm')) ?> <a href="setup_wizard.php?step=1"><?= $h(t('su_add_farm')) ?></a></p>
 <?php else: ?>
 <form method="get" action="profile.php#su-farm" class="su-farmswitch">
 <input type="hidden" name="return_to" value="<?= $h($returnTo) ?>">
@@ -604,6 +604,22 @@ $suTenureLabels = ['Owned' => 'Owned', 'Leased' => 'Leased / Rented', 'Family la
 <button type="submit" data-busy-label="Saving…"><?= $h(t('su_save_lang')) ?></button></form>
 </section>
 <?php endif; ?>
+<?php
+/* Staff Access — 2026-12-22 user order: "make sure Staff Access is Visible On all
+   User accounts, some complain they can't see the Staff Access portal from the User
+   Profile". The account menu carries it too, but on phones the menu trigger is a
+   bare avatar, so the profile page names it outright. Visibility is not access:
+   onboarding.php still requires the staff passphrase (5 attempts / 15 minutes per
+   account) and the VAYUMA_ONBOARDING_PHONES allowlist, and every mutation there is
+   audited. This stays OFF the shared role sidebars (2026-12-14 order) — the profile
+   page is account settings, not navigation. */
+$vayStaffId = (int)($_SESSION['user_id'] ?? 0);
+$vayStaffUnlocked = $vayStaffId > 0 && function_exists('vayuma_staff_unlocked') && vayuma_staff_unlocked($vayStaffId);
+?>
+<section class="vy-profile__card" id="su-staff"><h2><?= $h(t('su_staff_title')) ?></h2>
+<p><?= $h(t('su_staff_note')) ?></p>
+<p class="su-linkrow"><a href="onboarding.php"><?= $h(t('su_staff_link')) ?></a><?php if ($vayStaffUnlocked): ?><br><a href="staff_accounts.php"><?= $h(t('su_staff_accounts_link')) ?></a><?php endif; ?></p>
+</section>
 <section class="vy-profile__card"><h2>Subscription</h2><p><?= $h($plan['stakeholder_name'] ?? 'Plan unavailable') ?> · <?= $h($status) ?></p><?php $planState = vayuma_subscription_state($plan); if ($date && $planState['date_label']): ?><p><?= $h($planState['date_label']) ?>: <?= $h($date) ?></p><?php endif; ?><a href="subscription.php">Manage subscription <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></section>
 <section class="vy-profile__card"><a href="<?= $h((vayuma_role_route((string)($_SESSION['role'] ?? ''), 'profile') ?? 'role.php') . '?from=' . rawurlencode($returnTo)) ?>">Edit stakeholder profile <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="role.php">Change account category <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="farm_setup.php">Farms &amp; farm setup <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="pwa_welcome.php?replay=1">Replay app introduction <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><br><a href="auth/logout.php">Sign out</a></section></main><?php if ($isFarmer): $activePage = 'profile.php'; require __DIR__ . '/includes/mobile_bottom_nav.php'; endif; ?><script src="frontend/js/profile-photo.js" defer></script><script src="assets/js/avatar-uploader.js?v=1" defer></script><?php if ($isFarmer): ?><script src="frontend/js/mobile-ui.js?v=2" defer></script><?php endif; ?>
 <?php if ($isFarmer && $syncReady): ?>

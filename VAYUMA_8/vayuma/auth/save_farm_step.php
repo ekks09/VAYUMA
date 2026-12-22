@@ -33,11 +33,31 @@ $steps = ['identity', 'location', 'baseline', 'review'];
 if (!in_array($step, $steps, true)) { header('Location: ../farm_setup.php'); exit; }
 /* ---------- helpers ---------- */
 
+/**
+ * Return URL inside the legacy farm-setup flow.
+ *
+ * intent=new must survive every redirect. farm_setup.php hands the ordinary
+ * setup steps over to setup_wizard.php (one journey, 2026-12-22), and the wizard
+ * works on the farmer's PRIMARY farm. Losing the flag mid-way through "add
+ * another farm" would therefore send the farmer back to overwrite farm #1 with
+ * the second farm's name, size or crops.
+ */
+function farm_setup_return(string $step, int $farmId = 0, string $suffix = ''): string
+{
+    $href = '../farm_setup.php?step=' . rawurlencode($step);
+    if ($farmId > 0) $href .= '&farm_id=' . $farmId;
+    // farm_setup.php's form posts intent=new_farm, while its links and the routing
+    // model use intent=new. Both spellings must carry across a save: losing the flag
+    // sent "add a second farm" back into the wizard, which edits the PRIMARY farm.
+    $intent = (string)($_POST['intent'] ?? '') ?: (string)($_GET['intent'] ?? '');
+    if ($intent === 'new' || $intent === 'new_farm') $href .= '&intent=new';
+    return $href . $suffix;
+}
+
 function farm_setup_fail(string $step, array $errors, array $old, int $farmId = 0): void {
     $_SESSION['farm_setup_errors'][$step] = $errors;
     $_SESSION['farm_setup_old'][$step] = $old;
-    $extra = $farmId > 0 ? '&farm_id=' . $farmId : '';
-    header('Location: ../farm_setup.php?step=' . $step . $extra);
+    header('Location: ' . farm_setup_return($step, $farmId));
     exit;
 }
 
@@ -96,7 +116,7 @@ try {
             $conn->rollback();
             if ($step === 'review') { header('Location: ../farmer_dashboard.php?setup=done'); exit; }
             $nextByStep = ['identity' => 'location', 'location' => 'baseline', 'baseline' => 'review'];
-            header('Location: ../farm_setup.php?step=' . ($nextByStep[$step] ?? 'welcome'));
+            header('Location: ' . farm_setup_return($nextByStep[$step] ?? 'welcome'));
             exit;
         }
     } catch (Throwable $claimError) {
@@ -106,7 +126,7 @@ try {
             ? 'Hatukuweza kuhifadhi hatua hii. Majibu yako bado yapo; jaribu tena.'
             : 'We could not save this step. Your answers are still here; please try again.';
         $postedFarmId = is_string($_POST['farm_id'] ?? null) && ctype_digit($_POST['farm_id']) ? (int)$_POST['farm_id'] : 0;
-        header('Location: ../farm_setup.php?step=' . $step . ($postedFarmId > 0 ? '&farm_id=' . $postedFarmId : ''));
+        header('Location: ' . farm_setup_return($step, $postedFarmId));
         exit;
     }
 
@@ -123,7 +143,10 @@ try {
         if ($farmName === '' || mb_strlen($farmName, 'UTF-8') > 150) $errors['farm_name'] = 'Enter a farm or shamba name (up to 150 characters).';
         if ($farmSize === null) $errors['farm_size'] = 'Enter the farm size as a number greater than 0 (e.g. 2.5).';
         if (!in_array($unit, vayuma_farm_units(), true)) $errors['farm_size_unit'] = 'Choose acres or hectares.';
-        if ($tenure === '' || !in_array($tenure, vayuma_land_tenure_options(), true)) $errors['land_tenure'] = 'Choose how the land is held.';
+        // Land tenure is no longer a setup requirement (2026-12-22): most smallholders
+        // farm family or communal land and could not answer it. Blank is accepted; a
+        // wrong non-blank value is still refused, and Profile can set it any time.
+        if ($tenure !== '' && !in_array($tenure, vayuma_land_tenure_options(), true)) $errors['land_tenure'] = 'Choose how the land is held.';
         $old = ['farm_name' => $farmName, 'farm_size' => (string)($_POST['farm_size'] ?? ''), 'farm_size_unit' => $unit, 'land_tenure' => $tenure];
 
         // Resume the in-progress farm unless the farmer explicitly asked for a new one.
@@ -169,7 +192,7 @@ try {
             vayuma_ai_event_publish($conn, 'farm_registered', $userId, 'farm', $farmId, ['name' => $farmName]);
         }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
-        header('Location: ../farm_setup.php?step=location&farm_id=' . $farmId . '&saved=1');
+        header('Location: ' . farm_setup_return('location', $farmId, '&saved=1'));
         exit;
     }
 
@@ -363,7 +386,7 @@ try {
         if ($saveLocationOnly) {
             header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . '&location_saved=1');
         } else {
-            header('Location: ../farm_setup.php?step=baseline&farm_id=' . $farmId . '&saved=1#add-crop');
+            header('Location: ' . farm_setup_return('baseline', $farmId, '&saved=1#add-crop'));
         }
         exit;
     }
@@ -533,7 +556,7 @@ try {
             error_log('VAYUMA setup scheduler unavailable: ' . $schedulerError->getMessage());
         }
         unset($_SESSION['farm_setup_errors'], $_SESSION['farm_setup_old']);
-        header('Location: ../farm_setup.php?step=review&farm_id=' . $farmId . '&saved=1');
+        header('Location: ' . farm_setup_return('review', $farmId, '&saved=1'));
         exit;
     }
 
@@ -631,12 +654,12 @@ try {
     }
 
     $conn->rollback();
-    header('Location: ../farm_setup.php');
+    header('Location: ' . farm_setup_return('welcome'));
     exit;
 } catch (Throwable $e) {
     try { $conn->rollback(); } catch (Throwable $ignored) {}
     error_log('VAYUMA farm setup step failed.');
     $_SESSION['farm_setup_flash'] = 'We could not save that step. Check your connection and try again — your earlier answers are safe.';
-    header('Location: ../farm_setup.php?step=' . $step . (isset($farmId) && $farmId > 0 ? '&farm_id=' . $farmId : ''));
+    header('Location: ' . farm_setup_return($step, (int)($farmId ?? 0)));
     exit;
 }

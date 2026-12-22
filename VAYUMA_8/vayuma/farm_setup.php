@@ -74,6 +74,42 @@ if (!in_array($step, $validSteps, true)) {
 $farmId = (int)($_GET['farm_id'] ?? 0);
 if ($farmId < 1 && $step !== 'welcome') $farmId = (int)$progress['active_farm_id'];
 
+/*
+ * ONE setup journey (decided 2026-12-22).
+ *
+ * setup_wizard.php is the canonical flow: it is the only page that collects all
+ * six things the completion gate demands (farm name, size, unit, location,
+ * primary enterprise, agronomic consent), and the only one that records
+ * the three farmer signals the Intelligence Engine and the Notification Centre
+ * read — experience level, advice language, daily reminder time. This page's
+ * five-step flow asked for a subset, wrote a different progress ledger
+ * (farmer_onboarding_progress.current_step) and could therefore be finished while
+ * the dashboard still refused entry.
+ *
+ * Guardrails, in order:
+ *   - POSTs are never moved (auth/save_farm_step.php still serves queued offline
+ *     saves and the "add another farm" path below).
+ *   - ?intent=new stays here: the wizard edits the farmer's PRIMARY farm, so
+ *     sending an "add another farm" click into it would overwrite farm #1.
+ *   - If the intelligence tables are not migrated, stay here. setup_wizard.php
+ *     redirects to this page in exactly that case; obeying both would loop.
+ *   - A farmer who has already completed setup is EDITING, so they get the real
+ *     editor for that data instead of being bounced back out of the dashboard.
+ */
+require_once __DIR__ . '/includes/dashboard_sync.php';
+require_once __DIR__ . '/includes/setup_requirements.php';
+$setupRedirect = vayuma_setup_legacy_route(
+    $_GET,
+    (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+    vayuma_setup_gate_state($conn, $userId),
+    vayuma_sync_tables_ready($conn),
+    $farmId
+);
+if ($setupRedirect !== null) {
+    header('Location: ' . $setupRedirect['href'], true, 302);
+    exit;
+}
+
 /* ---------- prefill for the active step (ownership-checked) ---------- */
 $farm = null; $location = null; $crops = []; $primaryCrop = null;
 if ($farmId > 0 && $step !== 'welcome') {
@@ -353,8 +389,8 @@ $todayIso = date('Y-m-d');
             </div>
 
             <div class="fs-field">
-                <label for="land_tenure">Land tenure — how is this land held? <span class="fs-req">*</span></label>
-                <select id="land_tenure" name="land_tenure" required>
+                <label for="land_tenure">Land tenure — how is this land held? (optional) <span class="fs-req">*</span></label>
+                <select id="land_tenure" name="land_tenure">
                     <option value="">Select…</option>
                     <?php foreach ($tenures as $t): ?>
                     <option value="<?= htmlspecialchars($t, ENT_QUOTES, 'UTF-8') ?>" <?= ($val('land_tenure', $farm['land_tenure'] ?? '')) === $t ? 'selected' : '' ?>><?= htmlspecialchars($t, ENT_QUOTES, 'UTF-8') ?></option>

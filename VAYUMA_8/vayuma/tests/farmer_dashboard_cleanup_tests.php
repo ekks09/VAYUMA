@@ -109,7 +109,10 @@ check('livestock never needs a planting date', count($setup['missing_planting'])
 check('primary CTA is "Manage crops & enterprises"', $setup['primary']['label'] === 'Manage crops & enterprises' && $setup['primary']['href'] === 'crops_enterprises.php?farm_id=3');
 check('crop-family steps carry no secondary CTA', $setup['secondary'] === null);
 $setupHtml = vayuma_fd_render_setup($setup, 'en');
-check('setup strip renders once with its count', substr_count($setupHtml, 'id="fd-setup"') === 1 && str_contains($setupHtml, '2/4') && str_contains($setupHtml, '50%') && str_contains($setupHtml, 'Farm Setup Progress'));
+// 2026-12-22: the card is now "Farm Profile Checklist" because its steps are the
+// conditions the completion gate really enforces, not four arbitrary setup screens.
+check('setup strip renders once with its count', substr_count($setupHtml, 'id="fd-setup"') === 1 && str_contains($setupHtml, '2/4')
+    && str_contains($setupHtml, '50%') && str_contains($setupHtml, 'Farm Profile Checklist') && !str_contains($setupHtml, 'Farm Setup Progress'));
 check('setup card links are real routes', fd_links_real($setupHtml, $appRoot));
 check('setup card in Kiswahili', str_contains(vayuma_fd_render_setup($setup, 'sw'), vayuma_fd_h(vayuma_fd_tr('fd_setup_title', 'sw'))) && vayuma_fd_tr('fd_setup_title', 'sw') !== 'Farm Setup Progress');
 check('open setup steps are skipped by the next-step engine', vayuma_fd_setup_skip_keys($setup) === ['planting', 'payout']);

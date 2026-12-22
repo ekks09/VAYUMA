@@ -121,8 +121,11 @@ test('guided setup chain: one direction with relevance, everywhere', () => {
   for (const key of ['setup_farms', 'setup_location', 'setup_crops', 'setup_planting']) {
     assert.ok(rules.includes("'key' => '" + key + "'"), key);
   }
-  assert.ok(rules.includes('farm_setup.php?step=identity&intent=new'), 'farm step link');
-  assert.ok(rules.includes('farm_setup.php?step=location'), 'location step link');
+  assert.ok(rules.includes('farm_setup.php?step=identity&intent=new'), 'add-another-farm stays on the legacy flow (the wizard edits the primary farm)');
+  // One setup journey (2026-12-22): the essentials point at setup_wizard.php, the
+  // only flow that collects all six things the completion gate requires.
+  assert.ok(rules.includes('setup_wizard.php?step=1'), 'location step link goes to the wizard');
+  assert.ok(rules.includes('setup_wizard.php?step=2'), 'enterprise step link goes to the wizard');
   assert.ok(rules.includes('crops_enterprises.php'), 'crops step link');
   assert.ok(rules.includes('wards-accurate weather') || rules.includes('ward-accurate weather'), 'relevance copy');
   for (const p of ['farm_edit.php', 'crops_enterprises.php', 'my_farms.php']) {

@@ -97,7 +97,9 @@ $p = vayuma_nc_present(['id' => 8, 'type' => 'setup_reminder', 'title' => 'Store
 check('unknown setup step keeps stored text', $p['title'] === 'Stored');
 check('ago buckets', vayuma_nc_ago(date('Y-m-d H:i:s', 1000), 1030) === 'Just now' && vayuma_nc_ago(date('Y-m-d H:i:s', 1000), 1000 + 7200) === '2 h ago' && vayuma_nc_ago(date('Y-m-d H:i:s', 1000), 1000 + 3 * 86400) === '3 d ago');
 $client = vayuma_nc_client_item(vayuma_nc_present(['id' => 9, 'type' => 'order_new', 'dedupe_key' => 'order_new_4', 'title' => '', 'body' => '']));
-check('client item exposes only display fields', array_keys($client) === ['id', 'category', 'categoryLabel', 'tone', 'title', 'body', 'url', 'action', 'ago']);
+// 'drawer' ships with the item because the client may open a quick drawer for the
+// notification; notification-center.js whitelists it against DRAWERS before use.
+check('client item exposes only display fields', array_keys($client) === ['id', 'category', 'categoryLabel', 'tone', 'title', 'body', 'url', 'drawer', 'action', 'ago']);
 check('client key is a stable 12-char hash, distinct per member', vayuma_nc_client_key(2) === vayuma_nc_client_key(2) && vayuma_nc_client_key(2) !== vayuma_nc_client_key(3) && preg_match('/^[a-f0-9]{12}$/', vayuma_nc_client_key(2)) === 1);
 $dict = vayuma_nc_dict();
 $missingSw = array_diff(array_keys($dict['en']), array_keys($dict['sw']));
@@ -118,9 +120,16 @@ preg_match('/\$allowed = \[(.*?)\];/s', $lib, $m);
 preg_match_all("/'([a-z_]+)'/", $m[1] ?? '', $mm);
 $allowed = $mm[1];
 $mig = $src('database/migrations/2026_12_notification_center.sql');
-preg_match("/MODIFY COLUMN type ENUM\((.*?)\) NOT NULL/s", $mig, $em);
-preg_match_all("/''([a-z_]+)''/", $em[1] ?? '', $emm);
-$enum = $emm[1];
+$enum = [];
+// The live ENUM is the union of every migration that has widened it — the schema is
+// never rewritten after it has run on a host. 2026-12-22 added
+// 2026_12_22_notification_type_parity.sql, which declared the types the PHP allow-list
+// had been using all along (and had silently dropped as a result).
+foreach (glob(__DIR__ . '/../database/migrations/*.sql') ?: [] as $file) {
+    if (!preg_match_all("/MODIFY COLUMN type ENUM\((.*?)\) NOT NULL/s", file_get_contents($file), $all)) continue;
+    foreach ($all[1] as $clause) if (preg_match_all("/''([a-z_]+)''/", $clause, $mm)) $enum = array_merge($enum, $mm[1]);
+}
+$enum = array_values(array_unique($enum));
 check('allow-list has the four new types', count(array_intersect(['order_new', 'order_accepted', 'order_rejected', 'setup_reminder'], $allowed)) === 4);
 check('every allow-listed type is in the migration ENUM (no silent drops)', $allowed !== [] && array_diff($allowed, $enum) === []);
 check('ENUM keeps every earlier member', array_diff(['activity_due_soon', 'ai_alert', 'agenda_reminder', 'marketplace_bulletin', 'trial_ended'], $enum) === []);
@@ -141,7 +150,7 @@ check('every query is scoped to the member', substr_count($nc, 'user_id = ?') >=
 check('dismiss verifies ownership first', strpos($nc, "if (!vayuma_nc_owned(\$conn, \$userId, \$notificationId)) return false;") !== false);
 check('dismiss degrades to mark-as-read before the migration', strpos($nc, 'vayuma_nc_has_dismiss($conn)') !== false && strpos($nc, 'vayuma_notifications_mark_read($conn, $userId, $notificationId);') !== false);
 check('schema fallbacks (newest columns first)', substr_count($nc, 'expires_at IS NULL OR expires_at > NOW()') === 2);
-check('setup reminders: one at a time, snoozed a week, resolved when done', strpos($nc, 'elseif ($next === null)') !== false && strpos($nc, 'VAYUMA_NC_SETUP_SNOOZE_DAYS = 7') !== false && strpos($nc, "SET read_at = NOW(), dismissed_at = NOW() WHERE user_id = ? AND type = 'setup_reminder'") !== false);
+check('setup reminders: one at a time, snoozed a week, resolved when done', strpos($nc, 'elseif ($next === null && empty($step[\'alias\']))') !== false && strpos($nc, 'VAYUMA_NC_SETUP_SNOOZE_DAYS = 7') !== false && strpos($nc, "SET read_at = NOW(), dismissed_at = NOW() WHERE user_id = ? AND type = 'setup_reminder'") !== false);
 check('setup dedupe keys never collide with daily-plan keys', strpos($nc, "return 'nc_setup:' . \$userId") !== false);
 check('unknown setup state never nags', strpos($nc, '$n === null || $n > 0') !== false);
 
