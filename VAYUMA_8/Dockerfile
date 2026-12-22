@@ -5,7 +5,7 @@ FROM php:8.3-apache-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends libonig-dev libcurl4-openssl-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libsodium-dev libzip-dev ca-certificates python3 python3-pil python3-certifi \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" mysqli mbstring curl gd sodium zip exif \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers setenvif env \
     && rm -rf /var/lib/apt/lists/*
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/vayuma PORT=8080 APP_ENV=staging VAYUMA_FEED_APP_ROOT=/var/www/html/vayuma
 RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
