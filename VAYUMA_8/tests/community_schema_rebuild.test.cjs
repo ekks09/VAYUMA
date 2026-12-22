@@ -77,8 +77,11 @@ assert.ok(!page.includes('content="#05110B"'), 'no duplicate theme-color outside
 const staff = read('staff_accounts.php');
 assert.ok(staff.includes('href="admin_dashboard.php"'), 'Staff Access links to the central dashboard');
 const dashboard = read('admin_dashboard.php');
-for (const a of ['ad_seed', 'ad_post_moderate', 'ad_probe']) {
+for (const a of ['ad_post_moderate', 'ad_listing_state']) {
   assert.ok(dashboard.includes(a), 'central dashboard action ' + a + ' linked');
 }
+// 2026-12-22: the seed/probe controls are gone from the Community panel; the
+// helper library still exposes them for CLI/setup paths.
+assert.ok(!dashboard.includes('ad_seed'), 'no seed CTA on the central dashboard');
 
 console.log('community_schema_rebuild: OK');

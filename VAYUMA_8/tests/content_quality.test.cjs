@@ -67,9 +67,12 @@ assert.ok(fs.existsSync(path.join(root, 'assets/images/field/CREDITS.md')), 'CRE
 
 // ---------------- admin dashboard: real one-tap controls ----------------
 const dash = read('admin_dashboard.php');
-for (const a of ['ad_seed', 'ad_probe', 'ad_post_moderate', 'ad_listing_state']) {
+for (const a of ['ad_post_moderate', 'ad_listing_state']) {
   assert.ok(dash.includes(a), 'dashboard action ' + a);
 }
+// 2026-12-22: seed + probe CTAs left the Community panel (System setup owns
+// seeding; health.php?check=community owns the probe).
+assert.ok(!dash.includes('ad_seed') && !dash.includes('ad_probe'), 'no developer CTAs in the Community panel');
 assert.ok(dash.includes('vayuma_ac_moderate_post($conn, $adminId'), 'dashboard moderates with the acting admin');
 assert.ok(dash.includes('class="ac-button'), 'admin dashboard actions are real, styled controls');
 assert.ok(dash.includes('<a class="ac-metric'), 'metric cards are clickable links');

@@ -122,7 +122,10 @@ test('health check reports artifact freshness and per-source ingestion state', (
 test('admin console exposes read-only source diagnostics without config writes', () => {
   const admin = read('VAYUMA_8/vayuma/admin_dashboard.php');
   assert.ok(admin.includes('vayuma_admin_source_diagnostics'), 'diagnostics helper wired');
-  assert.ok(admin.includes('External source ingestion'), 'Community panel block required');
+  // Pin update 2026-12-22: the Community panel block is now a compact source
+  // health table (the old card printed one never_run line per publisher).
+  assert.ok(admin.includes('External source ingestion'), 'Community source health block required');
+  assert.ok(admin.includes('ac-source-table'), 'source health renders as a table');
   assert.ok(!admin.includes("ad_action'] === 'ad_source"),
     'no source enable/disable admin action may exist (repository-managed config)');
 

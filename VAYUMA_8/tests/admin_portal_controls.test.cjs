@@ -23,8 +23,13 @@ const dashboard = read('admin_dashboard.php');
 assert.ok(staff.includes('id="admin-portal"'), 'portal kept');
 assert.ok(staff.includes('href="admin_dashboard.php"'), 'Staff Access opens the single Admin Control Room');
 assert.ok(staff.includes('name="admin_passphrase"'), 'existing protected admin unlock retained');
-for (const action of ['ad_seed', 'ad_probe', 'ad_post_moderate', 'ad_listing_state']) {
+for (const action of ['ad_post_moderate', 'ad_listing_state']) {
   assert.ok(dashboard.includes(action), 'dashboard action ' + action);
+}
+// 2026-12-22: developer utilities were removed from the Community panel; only
+// moderation writes remain on this screen.
+for (const gone of ['ad_seed', 'ad_probe']) {
+  assert.ok(!dashboard.includes(gone), 'dashboard no longer renders ' + gone);
 }
 for (const text of ['Marketplace', 'Community', 'Onboarding staff active', 'Online users', 'Platform controls']) {
   assert.ok(dashboard.includes(text), 'dashboard includes ' + text);

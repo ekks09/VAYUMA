@@ -52,8 +52,12 @@ for (const c of seedCols) assert.ok(haveCols.has(c), `seeder column ${c} exists 
 // Pin override (2026-12-15 fresh start (user): file corpus retired): the JSON
 // progress loop is gone — one tap runs convergence over the SQL seeds.
 const adminDashboard = read('admin_dashboard.php');
-assert.ok(adminDashboard.includes("$action === 'ad_seed'"), 'community seed action is handled in the unified admin dashboard');
-assert.ok(adminDashboard.includes('name="ad_action" value="ad_seed"'), 'seed control posts to the dashboard action');
+// Pin update 2026-12-22 (user report: "dev buttons ... should never be sitting as
+// giant primary CTAs in the Community management view"): the dashboard keeps
+// moderation writes only. Seeding stays a System setup action.
+assert.ok(!adminDashboard.includes('ad_seed'), 'no community seed control on the admin dashboard');
+assert.ok(!adminDashboard.includes('ad_probe'), 'no feed health probe button on the admin dashboard');
+assert.ok(adminDashboard.includes('ad_post_moderate'), 'moderation actions stay on the dashboard');
 assert.ok(adminDashboard.includes('Return to Staff Access'), 'admin remains associated with Staff Access');
 const setupPage = read('admin_setup.php');
 assert.ok(setupPage.includes('Seed starter content (SQL)'), 'honest SQL label in system setup');

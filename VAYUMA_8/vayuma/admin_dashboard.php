@@ -37,16 +37,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } else {
         $action = is_string($_POST['ad_action'] ?? null) ? $_POST['ad_action'] : '';
         try {
-            if ($action === 'ad_seed') {
-                $r = vayuma_ac_seed_starter($conn);
-                $message = 'Community seed complete: ' . (int)($r['have'] ?? 0) . ' posts available.';
-                if (!empty($r['errors'])) $message .= ' ' . implode('; ', array_slice($r['errors'], 0, 2));
-                $tone = empty($r['errors']) ? 'success' : 'warning';
-            } elseif ($action === 'ad_probe') {
-                $_SESSION['admin_dashboard_probe'] = vayuma_ac_feed_probe($conn);
-                $message = 'Community health check complete. Review the result below.';
-                $tone = 'success';
-            } elseif ($action === 'ad_post_moderate') {
+            // 2026-12-22 (user report: developer buttons + raw JSON in the
+            // Community panel): the seeding and feed-probe actions are gone from
+            // this screen. Starter content ships from System setup → Database
+            // Setup (its SQL seed step); runtime feed state is reported read-only
+            // below and by health.php?check=community. Only moderation writes
+            // stay on this page, so no ingestion payload can be dumped here.
+            if ($action === 'ad_post_moderate') {
                 $r = vayuma_ac_moderate_post($conn, $adminId, (int)($_POST['post_id'] ?? 0), (string)($_POST['mod_action'] ?? ''));
                 $message = (string)($r['message'] ?? 'Community post action completed.');
                 $tone = !empty($r['ok']) ? 'success' : 'error';
@@ -68,9 +65,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 $flash = is_array($_SESSION['admin_dashboard_flash'] ?? null) ? $_SESSION['admin_dashboard_flash'] : null;
 unset($_SESSION['admin_dashboard_flash']);
-$probe = is_array($_SESSION['admin_dashboard_probe'] ?? null) ? $_SESSION['admin_dashboard_probe'] : null;
-unset($_SESSION['admin_dashboard_probe']);
-
 $stats = [
     'users' => $scalar('SELECT COUNT(*) FROM users'),
     'online' => $scalar("SELECT COUNT(*) FROM user_presence WHERE last_seen >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE)"),
@@ -147,6 +141,20 @@ $queueTotal = 0;
 foreach ($queueKeys as $key) $queueTotal += (int)($stats[$key] ?? 0);
 $listings = vayuma_ac_listings($conn, 6);
 $pendingPosts = vayuma_ac_pending_posts($conn, 6);
+
+// Community management data (2026-12-22): read-only ingestion diagnostics plus
+// the gating that decides whether the single Sync control is usable. The button
+// is disabled with a stated reason instead of letting an admin click into a raw
+// 403 JSON response.
+$communityDiag = vayuma_admin_source_diagnostics();
+$communityAdminSession = !empty($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true
+    && vayuma_admin_panel_access();
+$communitySyncBlock = !$communityAdminSession ? 'Admin session required'
+    : (!$communityDiag['available'] ? 'Source configuration is not readable on this host'
+    : (!$communityDiag['trigger_configured'] ? 'The ingestion trigger secret is not configured on this host' : ''));
+$canSyncCommunityFeeds = $communitySyncBlock === '';
+$clip = static fn(string $text, int $limit): string => mb_strlen($text) > $limit
+    ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text;
 $adminLinks = [
     ['group' => 'Platform', 'label' => 'Overview', 'href' => 'admin_dashboard.php', 'icon' => 'grid'],
     ['group' => 'Platform', 'label' => 'Staff onboarding', 'href' => 'onboarding.php', 'icon' => 'users'],
@@ -185,7 +193,7 @@ $icons = [
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#07140f"><meta name="robots" content="noindex,nofollow">
 <title>Admin Control Room | VAYUMA TRIX</title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/admin-control.css?v=1">
+<link rel="stylesheet" href="assets/css/admin-control.css?v=2">
 </head>
 <body class="admin-control-page">
 <div class="ac-shell">
@@ -212,7 +220,7 @@ $icons = [
       <section class="ac-section-head"><div><p class="ac-eyebrow">AT A GLANCE</p><h2>Platform pulse</h2></div><span class="ac-update-note"><i aria-hidden="true"></i> Live database · Online = active in last 5 minutes</span></section>
       <section class="ac-metrics" aria-label="Platform metrics">
         <a class="ac-metric ac-metric--online" href="staff_accounts.php"><span class="ac-metric-top"><span>Online users</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><strong><?= $stats['online'] === null ? '—' : number_format($stats['online']) ?></strong><small><?= $stats['users'] === null ? 'Presence setup required' : number_format($stats['users']) . ' registered accounts' ?></small></a>
-        <a class="ac-metric" href="staff_accounts.php"><span class="ac-metric-top"><span>Staff online now</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><strong><?= $stats['staffOnline'] === null ? '—' : number_format($stats['staffOnline']) ?></strong><small><?= number_format((int)$stats['staffTotal']) . ' total staff on record' ?></small></a>
+        <a class="ac-metric" href="staff_accounts.php"><span class="ac-metric-top"><span>Onboarding staff active</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><strong><?= $stats['staffOnline'] === null ? '—' : number_format($stats['staffOnline']) ?></strong><small><?= number_format((int)$stats['staffTotal']) . ' total staff on record' ?></small></a>
         <a class="ac-metric" href="onboarding.php#records"><span class="ac-metric-top"><span>Onboarding records</span><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['shield'] ?></svg></span><strong><?= $stats['records'] === null ? '—' : number_format($stats['records']) ?></strong><small><?= $stats['unclaimed'] === null ? 'Record status unavailable' : number_format($stats['unclaimed']) . ' unclaimed · ' . number_format((int)$stats['claimed']) . ' claimed' ?></small></a>
         <a class="ac-metric ac-metric--queue" href="#action-queue"><span class="ac-metric-top"><span>Needs attention</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg></span><strong><?= number_format($queueTotal) ?></strong><small>across reviews and approvals</small></a>
       </section>
@@ -259,39 +267,89 @@ $icons = [
           <a class="ac-panel-link" href="admin_marketplace.php">Open marketplace console <span>→</span></a>
         </article>
         <article class="ac-panel ac-panel--community">
-          <div class="ac-panel-heading"><div><p class="ac-eyebrow">MEMBER EXPERIENCE</p><h2>Community</h2><p>Moderate content and monitor feed health.</p></div><a class="ac-icon-link" href="community.php" aria-label="Open community">↗</a></div>
-          <div class="ac-panel-stats"><div><strong><?= $stats['community'] === null ? '—' : number_format($stats['community']) ?></strong><small>published posts</small></div><div><strong><?= $stats['communityPending'] === null ? '—' : number_format($stats['communityPending']) ?></strong><small>pending review</small></div></div>
-          <div class="ac-panel-actions"><form class="community-ingest-trigger" method="post" action="api/admin/community/trigger_ingest.php"><input type="hidden" name="csrf_token" value="<?= $h($_SESSION['vayuma_csrf_token'] ?? '') ?>"><input type="hidden" name="dry_run" value="true"><button class="ac-button ac-button--soft" type="submit">Run Dry-Run Ingest</button></form><form class="community-ingest-trigger" method="post" action="api/admin/community/trigger_ingest.php" onsubmit="return confirm('Run live ingestion and write eligible metadata to staging?')"><input type="hidden" name="csrf_token" value="<?= $h($_SESSION['vayuma_csrf_token'] ?? '') ?>"><input type="hidden" name="dry_run" value="false"><button class="ac-button ac-button--soft" type="submit">Run Live Ingest</button></form><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_probe"><button class="ac-button ac-button--soft" type="submit">Run feed health check</button></form><form method="post" onsubmit="return confirm('Seed community starter material? This is safe to repeat.');"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_seed"><button class="ac-button ac-button--soft" type="submit">Seed starter content</button></form><a class="ac-button ac-button--soft" href="community_inbox.php">Open community inbox</a></div>
-          <pre id="community-ingest-result" class="ac-health" role="status" aria-live="polite" hidden></pre>
-          <?php if ($probe): ?><div class="ac-health" role="status"><strong>Feed check · <?= (int)($probe['rows'] ?? 0) ?> posts returned</strong><p><?= $h($probe['error'] ?? 'Feed returned posts successfully.') ?></p><?php if (!empty($probe['facts'])): ?><small><?php foreach (array_slice($probe['facts'], 0, 4, true) as $fact => $value): ?><?= $h($fact) ?>: <?= (int)$value ?> · <?php endforeach; ?></small><?php endif; ?></div><?php endif; ?>
-          <?php $srcDiag = vayuma_admin_source_diagnostics(); ?>
-          <div class="ac-health" role="status">
-            <strong>External source ingestion · <?= $h(strtoupper($srcDiag['overall'])) ?><?= $srcDiag['artifact_posts'] > 0 ? ' · ' . (int)$srcDiag['artifact_posts'] . ' external updates cached' : ' · no cached external updates' ?></strong>
-            <p><?= $srcDiag['artifact_generated_at'] !== null
-                ? 'Cache written ' . (int)($srcDiag['artifact_age_minutes'] ?? 0) . ' min ago (original publisher dates preserved; stale items are labelled in the feed).'
-                : 'No runtime feed cache yet — the first scheduled ingestion run publishes it; farmer posts stay visible meanwhile.' ?>
-               Scheduled trigger secret: <?= $srcDiag['trigger_configured'] ? 'configured' : 'not configured on this host' ?>.</p>
-            <?php if (!$srcDiag['available']): ?>
-              <small>Source manifest unavailable to this host — configuration cannot be read.</small>
+          <div class="ac-panel-heading"><div><p class="ac-eyebrow">MEMBER EXPERIENCE</p><h2>Community</h2><p>Moderate member posts and watch the external feed sources.</p></div><a class="ac-icon-link" href="community.php" aria-label="Open community">↗</a></div>
+          <?php $communityCounts = $communityDiag['counts']; ?>
+          <?php $communitySyncAge = (int)($communityDiag['last_sync_age_minutes'] ?? 0);
+              $communityLastSync = $communityDiag['last_sync_at'] === null ? 'Never'
+                  : ($communitySyncAge < 1 ? 'Just now' : number_format($communitySyncAge) . ' min ago'); ?>
+          <!-- 1. KPI strip (compact) -->
+          <div class="ac-kpi-strip" role="group" aria-label="Community summary">
+            <div class="ac-kpi"><span>Published posts</span><strong><?= $stats['community'] === null ? '—' : number_format((int)$stats['community']) ?></strong><small>visible in the feed</small></div>
+            <div class="ac-kpi ac-kpi--warn"><span>Pending review</span><strong><?= $stats['communityPending'] === null ? '—' : number_format((int)$stats['communityPending']) ?></strong><small>awaiting moderation</small></div>
+            <div class="ac-kpi"><span>Active sources</span><strong><?= (int)$communityCounts['healthy'] ?> / <?= (int)$communityCounts['active'] ?></strong><small>healthy of active<?= (int)$communityCounts['degraded'] > 0 ? ' · ' . (int)$communityCounts['degraded'] . ' degraded' : '' ?></small></div>
+            <div class="ac-kpi"><span>Last sync</span><strong><?= $h($communityLastSync) ?></strong><small><?= $communityDiag['runtime_state'] === 'synced' ? 'server-side ingestion' . ($communityDiag['artifact_posts'] > 0 ? ' · ' . number_format((int)$communityDiag['artifact_posts']) . ' updates cached' : '') : 'no server-side run yet' ?></small></div>
+          </div>
+          <!-- 2. primary action + 3. quick navigation. One control only, and it
+               is disabled (never clickable-into-an-error) when this session or
+               this host cannot run a refresh. -->
+          <div class="ac-panel-actions">
+            <form class="community-sync-form" method="post" action="api/admin/community/trigger_ingest.php">
+              <?= vayuma_csrf_field() ?>
+              <input type="hidden" name="dry_run" value="false">
+              <button class="ac-button ac-button--primary" type="submit" data-community-sync
+                      title="<?= $h($canSyncCommunityFeeds ? 'Refresh the external feed cache on this host' : $communitySyncBlock) ?>"
+                      <?= $canSyncCommunityFeeds ? '' : 'disabled' ?>>Sync External Feeds</button>
+            </form>
+            <a class="ac-button ac-button--soft" href="community_inbox.php">Open Community Inbox</a>
+            <a class="ac-button ac-button--soft" href="community.php">Open Community</a>
+          </div>
+          <?php if (!$canSyncCommunityFeeds): ?>
+            <p class="ac-sync-note ac-sync-note--blocked" id="community-sync-note"><?= $h($communitySyncBlock) ?> — feed synchronisation is unavailable from this screen right now. <?= $communityDiag['trigger_configured'] ? '' : 'Set VAYUMA_COMMUNITY_INGEST_TOKEN in the application environment (and the same value under GitHub → Settings → Secrets and variables → Actions).' ?></p>
+          <?php else: ?>
+            <p class="ac-sync-note" id="community-sync-note">Runs the packaged ingestion pipeline on this host and republishes the runtime feed cache atomically. Sources are repository-managed, so this never changes which publishers exist.</p>
+          <?php endif; ?>
+          <p class="ac-sync-status" id="community-sync-status" role="status" aria-live="polite" hidden></p>
+          <!-- 4. moderation queue stays front and centre -->
+          <div class="ac-list"><h3>Pending posts</h3><?php if (!$pendingPosts): ?><p class="ac-empty">No posts awaiting moderation.</p><?php endif; ?><?php foreach ($pendingPosts as $post): ?><div class="ac-list-row"><span class="ac-list-avatar ac-list-avatar--blue">C</span><span class="ac-list-copy"><strong><?= $h($post['title'] ?? 'Community post') ?></strong><small><?= $h($post['circle_slug'] ?? 'Community') ?> · <?= $h($post['post_type'] ?? '') ?></small></span><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><input type="hidden" name="mod_action" value="publish"><button class="ac-mini-action" type="submit">Publish</button></form><form method="post" onsubmit="return confirm('Reject this community post?');"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><input type="hidden" name="mod_action" value="reject"><button class="ac-mini-action ac-mini-action--danger" type="submit">Reject</button></form></div><?php endforeach; ?></div>
+          <!-- 5. compact source health table -->
+          <div class="ac-sources">
+            <h3>External source ingestion <span class="ac-sources-overall">· <?= $h($communityDiag['status_line']) ?><?= $communityDiag['tls_trust'] !== '' ? ' · certificates verified via ' . $h($communityDiag['tls_trust']) : '' ?></span></h3>
+            <?php if (!$communityDiag['available']): ?>
+              <p class="ac-empty">Source configuration is not readable on this host, so per-source health cannot be shown.</p>
             <?php else: ?>
-              <small>
-              <?php foreach ($srcDiag['sources'] as $src): ?>
-                <div><?= $h($src['name']) ?> — <strong><?= $h($src['state']) ?></strong>
-                  <?= $src['enabled'] ? '· HTTP ' . ($src['last_http_status'] !== null ? (int)$src['last_http_status'] : '—') : '' ?>
-                  · received <?= (int)$src['records_received'] ?> · dup <?= (int)$src['duplicates_rejected'] ?>
-                  · last success <?= $src['last_successful_fetch'] !== null ? $h(substr($src['last_successful_fetch'], 0, 16)) : 'never' ?>
-                  <?= $src['next_retry_at'] !== null ? '· retry ' . $h(substr($src['next_retry_at'], 11, 5) . 'Z') : '' ?>
-                  <?= $src['failure'] !== null ? '· ' . $h($src['failure']) : '' ?>
-                  <?= !$src['enabled'] && $src['disabled_reason'] !== null ? '· ' . $h($src['disabled_reason']) : '' ?></div>
-              <?php endforeach; ?>
-              </small>
-              <small><?= $h($srcDiag['note']) ?></small>
+              <?php if ($communityDiag['attention']): ?>
+                <ul class="ac-attention"><?php foreach ($communityDiag['attention'] as $line): ?><li><?= $h($line) ?></li><?php endforeach; ?></ul>
+              <?php endif; ?>
+              <?php if ($communityDiag['active_sources']): ?>
+                <table class="ac-source-table">
+                  <caption class="sr-only">Active external feed sources with status, last sync and item count</caption>
+                  <thead><tr><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Last sync</th><th scope="col">Items</th></tr></thead>
+                  <tbody>
+                    <?php foreach ($communityDiag['active_sources'] as $src): ?>
+                      <tr class="ac-source-row is-<?= $h($src['badge']) ?>">
+                        <th scope="row"><span><?= $h($src['name']) ?></span><small><?= $h($src['id']) ?> · <?= $h(str_replace('_', ' ', $src['endpoint_status'])) ?><?= $src['failure_kind'] !== null ? ' · ' . $h($src['failure_kind']) : '' ?></small></th>
+                        <td><span class="ac-badge ac-badge--<?= $h($src['badge']) ?>"><?= $h($src['badge_label']) ?></span><?php if ($src['next_retry_at'] !== null): ?><small>retry <?= $h(date('H:i', (int)strtotime($src['next_retry_at'] . ' UTC'))) ?> UTC</small><?php endif; ?></td>
+                        <td><?= $src['last_successful_fetch'] !== null
+                            ? $h(date('d M Y H:i', (int)strtotime($src['last_successful_fetch'] . ' UTC'))) . ' UTC'
+                            : '<span class="ac-muted">awaiting first run</span>' ?></td>
+                        <td><?= number_format((int)$src['records_received']) ?></td>
+                      </tr>
+                      <?php if ($src['failure'] !== null): ?>
+                        <tr class="ac-source-issue"><td colspan="4"><span><?= $h($clip((string)$src['failure'], 200)) ?></span><?php if ($src['remediation'] !== null): ?><small><?= $h($src['remediation']) ?></small><?php endif; ?></td></tr>
+                      <?php endif; ?>
+                    <?php endforeach; ?>
+                  </tbody>
+                </table>
+              <?php else: ?>
+                <p class="ac-empty">No active external sources are configured.</p>
+              <?php endif; ?>
+              <?php if ($communityDiag['disabled_sources']): ?>
+                <details class="ac-disclosure">
+                  <summary>Disabled sources (<?= count($communityDiag['disabled_sources']) ?>)</summary>
+                  <ul class="ac-disabled-list">
+                    <?php foreach ($communityDiag['disabled_sources'] as $src): ?>
+                      <li><strong><?= $h($src['name']) ?></strong><span class="ac-badge ac-badge--disabled">Disabled</span>
+                        <small><?= $h($clip((string)($src['disabled_reason'] ?? 'Disabled in scripts/community_seed_pipeline/sources.json.'), 220)) ?></small>
+                        <small>Enable it through a reviewed commit to sources.json — there is deliberately no web toggle.</small></li>
+                    <?php endforeach; ?>
+                  </ul>
+                </details>
+              <?php endif; ?>
+              <small class="ac-sources-foot"><?= $h($communityDiag['note']) ?> Live per-source detail: <code>health.php?check=community</code>.</small>
             <?php endif; ?>
           </div>
-          <div class="ac-list"><h3>Pending posts</h3><?php if (!$pendingPosts): ?><p class="ac-empty">No posts awaiting moderation.</p><?php endif; ?><?php foreach ($pendingPosts as $post): ?><div class="ac-list-row"><span class="ac-list-avatar ac-list-avatar--blue">C</span><span class="ac-list-copy"><strong><?= $h($post['title'] ?? 'Community post') ?></strong><small><?= $h($post['circle_slug'] ?? 'Community') ?> · <?= $h($post['post_type'] ?? '') ?></small></span><form method="post"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><input type="hidden" name="mod_action" value="publish"><button class="ac-mini-action" type="submit">Publish</button></form><form method="post" onsubmit="return confirm('Reject this community post?');"><?= vayuma_csrf_field() ?><input type="hidden" name="ad_action" value="ad_post_moderate"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><input type="hidden" name="mod_action" value="reject"><button class="ac-mini-action ac-mini-action--danger" type="submit">Reject</button></form></div><?php endforeach; ?></div>
           <a class="ac-panel-link" href="community.php">Open Community <span>→</span></a>
-        </article>
-      </section>
+        </article>      </section>
       <!-- Recent staff accounts & registrations -->
       <section class="ac-section-head"><div><p class="ac-eyebrow">RECENT ACTIVITY</p><h2>New accounts &amp; recent staff</h2></div><span class="ac-update-note">Last 7 days · staff accounts with onboarding data</span></section>
       <section class="ac-ops-grid">
@@ -337,7 +395,63 @@ $icons = [
 </div>
 <nav class="ac-mobile-nav" aria-label="Quick admin navigation"><a href="admin_dashboard.php" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1V10Z"/></svg><small>Home</small></a><a href="admin_marketplace.php"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['market'] ?></svg><small>Market</small></a><a href="community.php"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['chat'] ?></svg><small>Community</small></a><a href="staff_accounts.php"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['users'] ?></svg><small>Accounts</small></a></nav>
 <script>
-document.querySelectorAll('.community-ingest-trigger').forEach(function(form){form.addEventListener('submit',async function(event){event.preventDefault();var box=document.getElementById('community-ingest-result'),button=form.querySelector('button'),controller=new AbortController(),timer=setTimeout(function(){controller.abort()},900000);form.classList.add('is-running');button.disabled=true;button.setAttribute('aria-busy','true');box.hidden=false;box.textContent='Ingestion running… Diagnostics will appear here when the server responds.';try{var response=await fetch(form.action,{method:'POST',body:new FormData(form),credentials:'same-origin',headers:{'Accept':'application/json'},signal:controller.signal});var data=await response.json();var report={http_response:response.status,ok:data.ok,error:data.error,fetched_count:data.fetched_count,filtered_host_count:data.filtered_host_count,upserted_count:data.upserted_count,skipped_existing_count:data.skipped_existing_count,http_status:data.http_status,db_error:data.db_error,manifest_mismatches:data.manifest_mismatches};box.textContent=JSON.stringify(report,null,2);box.style.borderColor=response.ok?'rgba(16,185,129,.3)':'rgba(245,113,113,.45)'}catch(error){box.textContent=(error.name==='AbortError'?'Ingestion timed out. Retry when ready.':'Ingestion request failed: '+String(error));box.style.borderColor='rgba(245,113,113,.45)'}finally{clearTimeout(timer);form.classList.remove('is-running');button.disabled=false;button.removeAttribute('aria-busy')}})});
+// Community feed sync (2026-12-22): one guarded control, one human sentence.
+// The retired handler serialised the endpoint payload into a <pre> element, so an
+// expired session or an unset ingestion secret showed an administrator raw status
+// codes and error keys instead of an instruction.
+// Responses now carry a ready-made `message` + `tone`, and nothing from the
+// payload is echoed as data.
+(function () {
+  var form = document.querySelector('.community-sync-form');
+  var status = document.getElementById('community-sync-status');
+  if (!form || !status) return;
+  var button = form.querySelector('[data-community-sync]');
+  var setStatus = function (tone, text) {
+    status.hidden = false;
+    status.className = 'ac-sync-status is-' + (tone || 'info');
+    status.textContent = text;
+  };
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (!button || button.disabled) {
+      setStatus('warning', (button && button.title) || 'Feed synchronisation is unavailable from this screen.');
+      return;
+    }
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 900000);
+    form.classList.add('is-running');
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    setStatus('pending', 'Refreshing external feeds on the application host… publisher responses can take a minute.');
+    try {
+      var response = await fetch(form.action, { method: 'POST', body: new FormData(form),
+        credentials: 'same-origin', headers: { 'Accept': 'application/json' }, signal: controller.signal });
+      var data = null;
+      try { data = await response.json(); } catch (parseError) { data = null; }
+      var message = data && typeof data.message === 'string' ? data.message
+        : (response.ok ? 'Feed refresh finished.' : 'The feed refresh could not be completed. No feed content was changed.');
+      var tone = data && typeof data.tone === 'string' ? data.tone : (response.ok ? 'success' : 'error');
+      setStatus(tone, message);
+      if (response.ok && data && data.ok) {
+        var reload = document.createElement('button');
+        reload.type = 'button';
+        reload.className = 'ac-mini-action';
+        reload.textContent = 'Reload the view';
+        reload.addEventListener('click', function () { window.location.reload(); });
+        status.appendChild(document.createTextNode(' '));
+        status.appendChild(reload);
+      }
+    } catch (error) {
+      setStatus('error', error && error.name === 'AbortError'
+        ? 'Stopped waiting after 15 minutes. The refresh may still be running server-side; reload to check the source table.'
+        : 'The refresh request did not reach the server. Check the connection and try again.');
+    } finally {
+      clearTimeout(timer);
+      form.classList.remove('is-running');
+      if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
+    }
+  });
+})();
 </script>
 <script src="frontend/js/vayuma-ui.js?v=2" defer></script>
 <script src="assets/js/admin-control.js?v=1" defer></script>
