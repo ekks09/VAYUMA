@@ -60,6 +60,11 @@ function vayuma_community_ingest_notice(?string $error, array $payload = []): ar
         case 'admin_required':
             return ['tone' => 'error', 'message' => 'Admin session required — sign in again from Staff Access '
                 . 'with an account that has admin tools unlocked.'];
+        case 'admin_gate_unavailable':
+            // Never tell an administrator to sign in again because of a code fault.
+            return ['tone' => 'error', 'message' => 'The admin access check could not load on this host '
+                . '(missing includes/account_admin.php). This is a server-side fault, not your account — '
+                . 'check the deployment, not your session.'];
         case 'csrf_invalid':
             return ['tone' => 'error', 'message' => 'Your security token expired. Reload this page and try again.'];
         case 'method_not_allowed':

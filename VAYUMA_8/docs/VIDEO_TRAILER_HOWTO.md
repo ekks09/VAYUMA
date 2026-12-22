@@ -7,40 +7,73 @@ refresh, done — no code change, no deploy flag.
 
 ---
 
-## 1. Where to save the video
+## 1. Where to save the video (Render Free + GitHub + TiDB)
+
+**Save it in the repository, at this exact path, then push. Render bakes it into the image.**
 
 ```
-VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4      ← required
-VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer-poster.jpg  ← optional thumbnail
+VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4         ← the film
+VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer-poster.jpg    ← thumbnail shown before play
 ```
 
-Exactly those names (the code probes `vayuma-welcome-trailer.mp4`, then `.webm`).
-The poster must be `<videoname>-poster.jpg`.
+Exactly those names (the code probes `vayuma-welcome-trailer.mp4`, then `-2.mp4`, `-3.mp4`,
+`.webm`, then any `vayuma-*.mp4` newest-first). The poster is `<videoname>-poster.jpg`.
+No Dockerfile change and no code change: `VAYUMA_8/Dockerfile` already copies
+`VAYUMA_8/vayuma/`, `includes/app_version.php` gives the file a content-hash URL so a replaced
+video reaches every browser immediately, and `api/config/app.php` already allows `assets/video/`.
+
+Why the repo and not the server — the constraint that decides it:
+
+| Candidate | Verdict |
+| --- | --- |
+| **Repo → GitHub → Render build copies it into the image** | ✅ **Do this.** Same-origin, Range-seeking, survives every redeploy, no new secret, no new bill. |
+| Put it on the running Render service (Shell, `scp`, an admin upload) | ❌ Free web services have an **ephemeral filesystem**: files written at runtime are lost on redeploy, on restart, and on the automatic spin-down after 15 idle minutes. Free instances **cannot** attach a persistent disk (and get no shell). It would vanish by tomorrow. |
+| Store the bytes in TiDB (BLOB / base64) | ❌ TiDB is the relational store. Blobs slow every backup, migration and deploy, and turn a static file request into a database read. |
+| `raw.githubusercontent.com` or a GitHub **release asset** URL in `VAYUMA_TRAILER_URL` | ❌ GitHub serves release assets with `Content-Disposition: attachment`, so the browser downloads instead of streaming; neither host is a video CDN. |
+| YouTube (unlisted) / Vimeo page URL in `VAYUMA_TRAILER_URL` | ✅ Fine, and the escape hatch for a heavy file. Paste the normal watch URL — the code converts it to `youtube-nocookie` / `player.vimeo.com` itself. |
+| Cloudflare R2 / Backblaze B2 public object in `VAYUMA_TRAILER_URL` | ✅ Best option outside Git: direct mp4, zero repo weight. Needs the bucket public (or a CDN URL) and CORS allowing your Render origin. |
+
+Size rule: **keep the committed file ≤ ~15 MB.** GitHub only warns at 50 MiB and blocks at
+100 MiB per file, but Render's free build re-bakes the whole image on every deploy, so a heavy
+asset slows every future deploy for the life of the project. Skip Git LFS — it would have to be
+fetched on each build, spending LFS bandwidth per deploy for no benefit.
+
+### Do it, in order
 
 ```bash
-# from the repo root, after you have the finished file
-cp ~/Downloads/vayuma-trailer.mp4 VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4
-git add VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4
-git commit -m "feat(ux): welcome trailer for first-run members"
-git push
+# 1. Normalise (faststart is not optional — without it the phone cannot seek)
+mkdir -p VAYUMA_8/vayuma/assets/video
+ffmpeg -i ~/Downloads/vayuma-trailer-raw.mp4 \
+  -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30" \
+  -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -movflags +faststart \
+  -c:a aac -b:a 128k -ac 2 \
+  VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4
+ffmpeg -ss 6 -i VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4 -frames:v 1 -q:v 3 \
+  VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer-poster.jpg
+
+# 2. Confirm it is small enough to live in Git
+ls -lh VAYUMA_8/vayuma/assets/video/
+
+# 3. Commit and push to the branch Render deploys (see render.yaml — normally main)
+git add VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer.mp4 \
+        VAYUMA_8/vayuma/assets/video/vayuma-welcome-trailer-poster.jpg
+git commit -m "feat(help): ship the AI welcome trailer"
+git push origin main
 ```
 
 Or on GitHub: repository → `VAYUMA_8/vayuma/assets/video/` → **Add file → Upload files**
-→ commit. No Dockerfile change is needed — the image already copies
-`VAYUMA_8/vayuma/`, and `includes/app_version.php` gives the file a content-hash URL,
-so a replaced video reaches every browser immediately.
+(browser uploads stop at 25 MiB, so push from the command line for anything bigger).
 
-**Keep it ≤ ~25 MB in Git.** Beyond that, host it and point the app at it:
-
-```
-VAYUMA_TRAILER_URL = https://<your-bucket>.r2.cloudflarestorage.com/vayuma/trailer.mp4
-                   | https://www.youtube.com/watch?v=<id>     (unlisted works)
-                   | https://vimeo.com/<id>                   (player link auto-derived)
+```bash
+# 4. After the deploy finishes, prove the server streams it
+curl -sI https://<your-render-service>.onrender.com/assets/video/vayuma-welcome-trailer.mp4 | head -6
+# expect: HTTP/2 200 · content-type: video/mp4 · accept-ranges: bytes
 ```
 
-Set it in Render → your service → **Environment** (and it overrides the local file).
-YouTube and Vimeo links are converted to privacy-first embeds automatically;
-everything else must be HTTPS.
+Then open any page, tap the floating **?**, press play. Nothing else to configure.
+If it came out over 15 MB: upload to R2/B2 (or YouTube unlisted), add `VAYUMA_TRAILER_URL`
+in Render → your service → **Environment**, redeploy — that env value overrides the local file.
+`.mp4` is excluded from the service-worker cache, so replacing the video needs no cache-busting.
 
 ---
 

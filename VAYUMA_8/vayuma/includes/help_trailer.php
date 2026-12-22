@@ -96,11 +96,23 @@ function vayuma_help_launcher(string $base = ''): string
     $e = static fn(string $v): string => vayuma_help_esc($v);
     $t = static fn(string $en, string $swText): string => $sw ? $swText : $en;
 
+    $glyph = static function (string $path): string {
+        return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $path . '</svg>';
+    };
+    // Single-line stroke glyphs, same visual family as the app icon set.
+    $icons = [
+        'circles' => '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16.2 6.2a3 3 0 0 1 .3 5.7"/><path d="M18 14.4a5.4 5.4 0 0 1 3 4.6"/>',
+        'gauge' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="4.5" rx="1.6"/><rect x="13.5" y="11" width="7" height="9.5" rx="1.6"/><rect x="3.5" y="13" width="7" height="7.5" rx="1.6"/>',
+        'bag' => '<path d="M5.5 8h13l-1.1 11.2a1.6 1.6 0 0 1-1.6 1.4H8.2a1.6 1.6 0 0 1-1.6-1.4Z"/><path d="M9 8V6.4a3 3 0 0 1 6 0V8"/>',
+        'weather' => '<circle cx="8.6" cy="8.6" r="3.1"/><path d="M8.6 2.6v1.4M8.6 13.2v1.4M2.6 8.6h1.4M13.2 8.6h1.4M4.4 4.4l1 1M11.8 11.8l1 1M12.8 4.4l-1 1M5.4 11.8l-1 1"/><path d="M12 19.5a3.4 3.4 0 0 1 3.4-3.4 4.4 4.4 0 0 1 8.1 1.6"/>',
+        'film' => '<rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M8 4.5v15M16 4.5v15M3 12h18M3 8.2h5M16 8.2h5M3 15.8h5M16 15.8h5"/>',
+    ];
+
     $links = [
-        ['community.php', $t('Explore Community circles', 'Fungua duaradi za Jamii'), $t('Ask growers and agronomists, follow your crops', 'Uliza wanzizi na wataalamu, fuata ime zako')],
-        ['farmer_dashboard.php', $t('Open my dashboard', 'Fungua dashibodi yangu'), $t('Weather, tasks, prices and your Farming Score', 'Hali ya anga, kazi, bei na Alama yako ya kilimo')],
-        ['market.php', $t('Sell in the Marketplace', 'Uza kwenye Soko'), $t('List produce and answer buy requests', 'Weka mazao na jibu maombi ya kununua')],
-        ['weather.php', $t('Weather & farm calendar', 'Hali ya anga na kalenda'), $t('Rain outlook and day-by-day field tasks', 'Mvua inayotarajiwa na kazi za shamba')],
+        [$icons['circles'], 'community.php', $t('Explore Community circles', 'Fungua duaradi za Jamii'), $t('Ask growers and agronomists about your crop', 'Uliza wanzizi na wataalamu kila mahali')],
+        [$icons['gauge'], 'farmer_dashboard.php', $t('Open your dashboard', 'Fungua dashibodi yangu'), $t('Weather, tasks, prices and Farming Score', 'Hali ya anga, kazi, bei na alama yako')],
+        [$icons['bag'], 'market.php', $t('Sell in the Marketplace', 'Uza kwenye Soko'), $t('List produce, answer buy requests', 'Weka mazao, jibu maombi ya kununua')],
+        [$icons['weather'], 'weather.php', $t('Weather & farm calendar', 'Hali ya anga na kalenda'), $t('Rain outlook and day-by-day field tasks', 'Mvua inayotarajiwa na kazi za shamba')],
     ];
 
     $videoBlock = '';
@@ -113,57 +125,69 @@ function vayuma_help_launcher(string $base = ''): string
                     '<source src="' . $e($trailer['src']) . '" type="' . (str_ends_with($trailer['src'], '.webm') ? 'video/webm' : 'video/mp4') . '">' .
                 '</video>' .
             '</div>' .
-            '<p class="vy-help__hint">' . $e($t('About a minute. It shows sign-up, farm setup, circles and the marketplace.', 'Takriban dakika moja. Inaonyesha usajili, kuweka shamba, duaradi na soko.')) . '</p>';
+            '<p class="vy-help__caption">' .
+                '<span class="vy-help__chip">' . $e($glyph($icons['film'])) . ' ' . $e($t('About 1 minute', 'Takriban dakika 1')) . '</span>' .
+                '<span>' . $e($t('Sign-up, farm setup, circles and selling — in order.', 'Usajili, kuweka shamba, duaradi na mauzo — kwa mpigo.')) . '</span>' .
+            '</p>';
     } elseif ($trailer['kind'] === 'embed') {
         $videoBlock =
             '<div class="vy-help__media">' .
                 '<iframe class="vy-help__video" src="' . $e($trailer['src']) . '" title="' . $e($trailer['title'] ?: $t('VAYUMA welcome film', 'Filamu ya karibu ya VAYUMA')) . '"' .
                     ' loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen"' .
                     ' referrerpolicy="strict-origin-when-cross-origin"></iframe>' .
-            '</div>';
+            '</div>' .
+            '<p class="vy-help__caption"><span class="vy-help__chip">' . $e($t('Welcome film', 'Filamu ya karibu')) . '</span>' .
+                '<span>' . $e($t('Played from your video host.', 'Inachezwa kutoka seva yako ya video.')) . '</span></p>';
+    } else {
+        $videoBlock = '<div class="vy-help__empty">' . $glyph($icons['film']) .
+            '<p><strong>' . $e($t('The welcome film is on its way', 'Filamu ya karibu inakuja')) . '</strong>' .
+            $e($t('It is not installed on this host yet. Meanwhile these four screens cover almost everything a new member needs.',
+                  'Bado haijawekwa kwenye seva hii. Kwa sasa, kurasa hizi nne zinakufunzia karibu kila kitu unachohitaji.')) .
+            '</p></div>';
     }
 
-    $firstRun = '0';
-    if (isset($_SESSION['vayuma_first_run']) && $_SESSION['vayuma_first_run'] === true) {
-        $firstRun = '1';
-    }
+    // Set by the auth/onboarding layer for accounts that have not been through
+    // setup yet; the JS side still requires a per-device flag before auto-opening.
+    $firstRun = (isset($_SESSION['vayuma_first_run']) && $_SESSION['vayuma_first_run'] === true) ? '1' : '0';
 
     $out = '<div class="vy-help" data-vy-help data-first-run="' . $firstRun . '" data-video="' . ($trailer['kind'] !== 'none' ? '1' : '0') . '">' .
         '<button type="button" class="vy-help-fab" data-vy-help-open aria-haspopup="dialog"' .
             ' aria-label="' . $e($t('Help — watch the VAYUMA welcome film', 'Msaada — tazama filamu ya karibu ya VAYUMA')) . '">' .
             '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' .
                 '<circle cx="12" cy="12" r="9.25"/>' .
-                '<path d="M9.6 9.4a2.45 2.45 0 1 1 3.2 2.3c-.65.24-1.05.83-1.05 1.55v.5"/>' .
-                '<path d="M11.75 17.2h.01"/>' .
+                '<path d="M9.55 9.35a2.5 2.5 0 1 1 3.25 2.35c-.7.26-1.05.85-1.05 1.6v.45"/>' .
+                '<path d="M11.75 17.1h.01"/>' .
             '</svg>' .
             '<span class="vy-help-fab__dot" aria-hidden="true"></span>' .
-            '<span class="vy-fab-tip vy-help-fab__tip">' . $e($t('Help & welcome film', 'Msaada & filamu ya karibu')) . '</span>' .
+            '<span class="vy-help-fab__tip">' . $e($t('Help & welcome film', 'Msaada & filamu ya karibu')) . '</span>' .
         '</button>' .
         '<div class="vy-help-backdrop" data-vy-help-close hidden></div>' .
         '<div class="vy-help-panel" role="dialog" aria-modal="true" hidden id="vy-help-panel"' .
             ' aria-labelledby="vy-help-title">' .
             '<header class="vy-help__head">' .
                 '<div><p class="vy-help__eyebrow">' . $e($t('NEW TO VAYUMA', 'MPYA KWA VAYUMA')) . '</p>' .
-                '<h2 id="vy-help-title">' . $e($t('How VAYUMA works', 'Jinsi VAYUMA inavyofanya kazi')) . '</h2></div>' .
+                '<h2 id="vy-help-title">' . $e($t('How VAYUMA works', 'Jinsi VAYUMA inavyofanya kazi')) . '</h2>' .
+                '<p class="vy-help__sub">' . $e($t('Watch the short film, or jump straight to the part you need.',
+                    'Tazama filamu fupi, au nenda moja kwa moja sehemu unayohitaji.')) . '</p></div>' .
                 '<button type="button" class="vy-help__close" data-vy-help-close' .
                     ' aria-label="' . $e($t('Close help', 'Funga msaada')) . '">&times;</button>' .
             '</header>' .
             $videoBlock .
-            '<p class="vy-help__missing"' . ($trailer['kind'] !== 'none' ? ' hidden' : '') . '>' .
-                $e($t('The welcome film is not on this host yet. Until it lands, start here:', 'Filamu ya karibu bado haijowekwa hapa. Kwa sasa, anza hapa:')) .
-            '</p>' .
+            '<p class="vy-help__section-label">' . $e($t('Start here', 'Anza hapa')) . '</p>' .
             '<ul class="vy-help__links">' .
-                array_reduce($links, static function (string $carry, array $link) use ($e, $base): string {
-                    return $carry . '<li><a href="' . $e($base . $link[0]) . '"><strong>' . $e($link[1]) . '</strong><small>' . $e($link[2]) . '</small><span aria-hidden="true">→</span></a></li>';
+                array_reduce($links, static function (string $carry, array $link) use ($e, $base, $glyph): string {
+                    return $carry . '<li><a href="' . $e($base . $link[1]) . '">' .
+                        '<span class="vy-help__ico">' . $glyph($link[0]) . '</span>' .
+                        '<span class="vy-help__copy"><strong>' . $e($link[2]) . '</strong><small>' . $e($link[3]) . '</small></span>' .
+                        '<span class="vy-help__go" aria-hidden="true">→</span></a></li>';
                 }, '') .
             '</ul>' .
             '<footer class="vy-help__foot">' .
-                '<span>' . $e($t('You can reopen this from the ? button on any screen.', 'Unaweza kufungua tena kwa kitufe cha ? kwenye kila ukurasa.')) . '</span>' .
+                '<span>' . $e($t('The ? button is on every screen, any time you need it.', 'Kitufe cha ? kiko kila ukurasa, wakati wowote.')) . '</span>' .
                 '<button type="button" class="vy-help__ghost" data-vy-help-video-off>' . $e($t('Hide help button', 'Ficha kitufe cha msaada')) . '</button>' .
             '</footer>' .
         '</div>' .
     '</div>';
-
     return $out;
 }
 
