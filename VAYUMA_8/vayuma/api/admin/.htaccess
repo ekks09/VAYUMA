@@ -1,0 +1,17 @@
+# The parent /api/.htaccess denies every file under /api/ before PHP runs, so each
+# directory has to re-grant exactly what the browser is allowed to call. (2026-12-22:
+# the Community admin endpoints shipped without this list and Apache answered 403 HTML,
+# which the Control Room reported as "the engine could not run". tests/community_ingestion
+# .test.cjs now derives this list from the files on disk, so it cannot drift again.)
+#
+# Every endpoint below enforces, in PHP: an admin session, CSRF on every POST, and its own
+# action whitelist. Granting here makes them reachable, never public.
+<FilesMatch "^(people|subscriptions|marketplace|staffops)\.php$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>
