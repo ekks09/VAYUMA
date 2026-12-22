@@ -94,11 +94,27 @@ test('account menu exposes Staff Access and preserves separate Staff Accounts', 
   assert.equal((menu.match(/href="staff_accounts\.php">Staff Accounts/g) || []).length, 1, 'exactly one Staff Accounts entry');
 });
 
-test('onboarding workspace menu links admins onward to the admin console', () => {
+test('Staff Access menu offers ONE admin destination, chosen by permission', () => {
+  // 2026-12-22 user: "inside Staff Access I see two Admin links, one is Manage Accounts
+  // the other is Admin Control Room — reduce these redundancies." The dropdown now emits
+  // a single row; each destination stays reachable because the page it opens carries the
+  // other for the people allowed to use it.
   const onb = read('onboarding.php');
   assert.ok(onb.includes('vayuma_account_is_site_admin'), 'menu checks site-admin');
-  assert.ok(onb.includes('href="admin_dashboard.php"'), 'admin dashboard linked');
-  assert.ok(onb.includes('href="staff_accounts.php"'), 'staff accounts link preserved');
+  assert.ok(onb.includes('$vayMenuCanAdmin'), 'and the staff-admin unlock');
+  const menuStart = onb.indexOf('onboard-account-menu');
+  // onboarding.php renders a second, pre-unlock document earlier in the file, so bound
+  // the slice forward from the menu rather than by the first logout.php match anywhere.
+  const menuBlock = onb.slice(menuStart, onb.indexOf('auth/logout.php', menuStart));
+  assert.ok(menuStart !== -1 && menuBlock.length > 100, 'the Account menu block was located');
+  assert.equal((menuBlock.match(/class="onboard-accounts-link"/g) || []).length, 1,
+    'exactly one admin-style row in the Account menu, not two');
+  assert.ok(menuBlock.includes("$vayMenuCanAdmin ? 'admin_dashboard.php' : 'staff_accounts.php'"),
+    'admins land in the Control Room, staff-only members in the roster');
+  assert.ok(read('admin_dashboard.php').includes("'href' => 'staff_accounts.php'"),
+    'Control Room sidebar carries "Accounts & access" so the roster is one click inside it');
+  assert.ok(read('staff_accounts.php').includes('admin_dashboard.php'),
+    'the roster carries the Control Room card for whoever is admin-active');
 });
 
 test('standalone admin pages are whole documents with section nav', () => {

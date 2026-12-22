@@ -30,3 +30,6 @@ __pycache__/
 
 # Local design specimen for the 2026-12-22 sidebar icon redesign (generated, not shipped).
 farmer-sidebar-icons-preview.png
+
+# Arena agent session notes (not part of the product)
+.arena/

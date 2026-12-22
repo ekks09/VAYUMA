@@ -46,12 +46,12 @@ if (!function_exists('vayuma_staff_admin_state')) {
         if ($state['staff']) {
             $groups['Staff Access'] = [
                 'Staff workspace' => ['onboarding.php', 'farm'],
-                'Staff accounts' => ['staff_accounts.php', 'profile'],
+                'Manage accounts' => ['staff_accounts.php', 'profile']
             ];
         }
         if ($state['admin']) {
             $groups['Admin'] = [
-                'Admin dashboard' => ['admin_dashboard.php', 'dashboard'],
+                'Admin Control Room' => ['admin_dashboard.php', 'dashboard'],
                 'Verification centre' => ['admin.php', 'bank'],
                 'Verification queue' => ['admin_verification.php', 'checkmark'],
                 'Subscriptions & pricing' => ['admin_subscriptions.php', 'money'],

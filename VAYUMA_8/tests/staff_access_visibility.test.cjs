@@ -101,3 +101,21 @@ test('every page with an account header gets the menu through one shared path', 
   assert.deepEqual(hidden.sort(), ['market_connect.php', 'produce_details.php'],
     'the two storefront pages keep their own chrome — no account menu by design');
 });
+
+test('one name per destination — the redundancy the user reported cannot come back', () => {
+  // staff_accounts.php was reachable under "Manage accounts" AND "Staff Accounts" AND
+  // "Staff accounts" AND "Accounts & access", and admin_dashboard.php as "Admin dashboard"
+  // next to "Admin Control Room". Two menu rows with three vocabularies is what made the
+  // Account dropdown read as duplicate Admin links. The canonical helper now names each
+  // destination once, and no single surface offers both at the same time.
+  const nav = read('includes/staff_admin_nav.php');
+  assert.ok(nav.includes("'Manage accounts' => ['staff_accounts.php'"), 'roster has one label');
+  assert.ok(nav.includes("'Admin Control Room' => ['admin_dashboard.php'"), 'control room has one label');
+  assert.doesNotMatch(nav, /'Admin dashboard'/, 'the old "Admin dashboard" wording is gone');
+  assert.doesNotMatch(nav, /'Staff accounts'/, 'the old "Staff accounts" wording is gone');
+
+  const menu = read('includes/header_user_menu.php');
+  assert.equal((menu.match(/href="(admin_dashboard|admin)\.php"/g) || []).length, 0,
+    'the shared account menu never carries an admin destination');
+  assert.equal((menu.match(/href="staff_accounts\.php"/g) || []).length, 1, 'roster appears once');
+});

@@ -6,14 +6,22 @@ const path = require('node:path');
 const app = path.join(__dirname, '../vayuma');
 const read = (file) => fs.readFileSync(path.join(app, file), 'utf8');
 
-test('farmer header carries no Staff Access entry and portal authorization is unchanged', () => {
+test('the account menu offers Staff Access to everyone and keeps the roster gated', () => {
   const dashboard = read('farmer_dashboard.php');
   const menu = read('includes/header_user_menu.php');
   const staffGate = read('includes/staff_admin_nav.php');
   assert.ok(!dashboard.includes('hideNonStaffTopbarEntry'), 'dead topbar staff flag removed with the entry');
-  assert.ok(!menu.includes('vy-staff-entry') && !menu.includes('href="onboarding.php">Staff Access'),
-    'Staff Access removed from top bar and profile dropdown');
-  assert.ok((menu.match(/href="staff_accounts\.php"/g) || []).length === 1, 'exactly one Staff Accounts entry');
+  /* 2026-12-22 (user: "make Sure Staff Access is Visible On all User accounts, some
+     complain they Cant see Staff Access portal from the User Profile") reversed the
+     earlier "remove Staff Access from the dropdown" order: the ENTRY is unconditional,
+     access is still decided by onboarding.php's passphrase. Asserting the old rule here
+     would have let a future edit delete the entry again. */
+  assert.ok(menu.includes('href="onboarding.php">Staff Access</a>'), 'portal entry offered to every signed-in account');
+  assert.ok(!menu.includes('vy-staff-entry'), 'no separate staff pill in the top bar');
+  assert.ok(!menu.includes('href="admin_dashboard.php"') && !menu.includes('href="admin.php"'),
+    'admin destinations stay inside the portal (2026-12-14 order)');
+  assert.ok((menu.match(/href="staff_accounts\.php"/g) || []).length === 1, 'exactly one roster entry');
+  assert.match(menu, /!empty\(\$vyIsStaffUnlocked\)[\s\S]{0,80}staff_accounts\.php/, 'roster stays unlock-gated');
   assert.match(staffGate, /vayuma_staff_unlocked|staff.*passphrase|staff.*session/i);
 });
 

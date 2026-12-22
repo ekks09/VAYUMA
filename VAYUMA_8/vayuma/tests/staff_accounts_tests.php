@@ -124,7 +124,16 @@ check('login: deactivation disclosed only with the right password', str_contains
 check('login page shows the deactivated message', str_contains($src('login.php'), '$error === "deactivated"') && substr_count($src('includes/language.php'), "'account_deactivated'=>") === 2);
 check('reset link cannot reactivate a locked account', str_contains($src('reset_password.php'), "u.password NOT LIKE \\'" . VAYUMA_ACCOUNT_DISABLED_PREFIX . "%\\'"));
 $ob = $src('onboarding.php');
-check('workspace links to Accounts outside the 3 segment tabs', str_contains($ob, 'class="onboard-accounts-link" href="staff_accounts.php"') && preg_match('/<nav class="onboard-segments".*?<\/nav>/s', $ob, $seg) && substr_count($seg[0], '<a href=') === 3);
+// 2026-12-22 (user: "inside Staff Access I see two Admin links, one is Manage Accounts
+// the other is Admin Control Room — reduce these redundancies"): the Account dropdown now
+// carries ONE admin destination row, selected by permission, and the workspace nav has had
+// four segments since the records tab split. What must stay true is the placement: portal
+// and admin destinations belong to the Account menu, never to the section tabs.
+check('workspace links to Accounts outside the segment tabs', str_contains($ob, 'class="onboard-accounts-link"')
+    && substr_count($ob, 'class="onboard-accounts-link"') === 1
+    && preg_match('/<nav class="onboard-segments".*?<\/nav>/s', $ob, $seg)
+    && substr_count($seg[0], '<a href=') === 4
+    && !str_contains($seg[0], 'staff_accounts.php') && !str_contains($seg[0], 'admin_dashboard.php'));
 check('locking staff access also locks admin tools', str_contains($ob, "unset(\$_SESSION['staff_admin_user_id'], \$_SESSION['staff_admin_fingerprint'], \$_SESSION['staff_admin_seen_at']);"));
 $mig = (string)preg_replace('/^--.*$/m', '', $src('database/migrations/2026_12_staff_account_admin.sql'));
 check('admin migration is idempotent and non-destructive', substr_count($mig, 'CREATE TABLE IF NOT EXISTS') === 3 && !preg_match('/\b(DROP|TRUNCATE)\b|DELETE FROM/i', $mig));
