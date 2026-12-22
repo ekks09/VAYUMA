@@ -77,7 +77,15 @@ $stats = [
     'staffTotal' => $scalar('SELECT COUNT(DISTINCT onboarded_by_user_id) FROM onboarding_records WHERE onboarded_by_user_id IS NOT NULL'),
     'listings' => $scalar("SELECT COUNT(*) FROM produce_listings WHERE status='available'"),
     'orders' => $scalar('SELECT COUNT(*) FROM marketplace_orders'),
-    'community' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='published'"),
+    // Truthful community count (2026-12-22): what a member's feed can actually render.
+    // Example field notes ('vf-*'), non-canonical county copies ('kn:*') and expired
+    // alerts are published rows that the feed rules never serve, so counting them made
+    // this KPI a number no member could ever reconcile with the app.
+    'community' => $scalar("SELECT COUNT(*) FROM community_posts p WHERE p.status='published'
+        AND (p.valid_until IS NULL OR p.valid_until >= CURDATE())
+        AND (p.seed_key IS NULL OR p.seed_key NOT LIKE 'vf-%')
+        AND (p.seed_key IS NULL OR p.seed_key NOT LIKE 'kn:%' OR RIGHT(p.seed_key,4) = ':1:1')"),
+    'communityAll' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='published'"),
     'communityPending' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='pending_review'"),
     'verificationPending' => $scalar("SELECT COUNT(*) FROM stakeholder_profiles WHERE verification_status='pending'"),
     'knowledgePending' => $scalar("SELECT COUNT(*) FROM agro_knowledge_records WHERE verification_status='pending_review' AND is_active=1"),
@@ -284,7 +292,7 @@ $icons = [
                   : ($communitySyncAge < 1 ? 'Just now' : number_format($communitySyncAge) . ' min ago'); ?>
           <!-- 1. KPI strip (compact) -->
           <div class="ac-kpi-strip" role="group" aria-label="Community summary">
-            <div class="ac-kpi"><span>Published posts</span><strong><?= $stats['community'] === null ? '—' : number_format((int)$stats['community']) ?></strong><small>visible in the feed</small></div>
+            <div class="ac-kpi"><span>Feed-visible posts</span><strong><?= $stats['community'] === null ? '—' : number_format((int)$stats['community']) ?></strong><small>what members can actually load<?= ($stats['communityAll'] ?? null) !== null && (int)$stats['communityAll'] > (int)$stats['community'] ? ' · ' . number_format((int)$stats['communityAll'] - (int)$stats['community']) . ' published rows hidden by feed rules' : '' ?></small></div>
             <div class="ac-kpi ac-kpi--warn"><span>Pending review</span><strong><?= $stats['communityPending'] === null ? '—' : number_format((int)$stats['communityPending']) ?></strong><small>awaiting moderation</small></div>
             <div class="ac-kpi"><span>Active sources</span><strong><?= (int)$communityCounts['healthy'] ?> / <?= (int)$communityCounts['active'] ?></strong><small>healthy of active<?= (int)$communityCounts['degraded'] > 0 ? ' · ' . (int)$communityCounts['degraded'] . ' degraded' : '' ?></small></div>
             <div class="ac-kpi"><span>Last sync</span><strong><?= $h($communityLastSync) ?></strong><small><?= $communityDiag['runtime_state'] === 'synced' ? 'server-side ingestion' . ($communityDiag['artifact_posts'] > 0 ? ' · ' . number_format((int)$communityDiag['artifact_posts']) . ' updates cached' : '') : 'no server-side run yet' ?></small></div>
@@ -307,7 +315,7 @@ $icons = [
             <?php endif; ?>
             <form class="community-heartbeat-form" method="post" action="api/admin/community/heartbeat.php">
               <?= vayuma_csrf_field() ?>
-              <input type="hidden" name="cap" value="6">
+              <input type="hidden" name="cap" value="">
               <button class="ac-button ac-button--soft" type="submit" data-community-heartbeat
                       <?= $communityAdminSession ? '' : 'disabled' ?>>Publish due prompts now</button>
             </form>
@@ -510,7 +518,9 @@ $icons = [
         : (payload && payload.reason === 'daily_cap'
           ? "Today's cap is already reached (6 prompts). The engine will publish again tomorrow, or reload the feed to let the next tick run."
           : (data && data.ok ? 'Nothing was due: every circle already has recent content.'
-            : ((data && data.error && data.error.message) || 'The heartbeat could not run. No posts were changed.')));
+            : ((data && data.error && data.error.message)
+              ? data.error.message + (data.error.detail ? ' — ' + data.error.detail : '') + (data.error.where ? ' (' + data.error.where + ')' : '')
+              : (data && data.data && data.data.reason ? 'Stopped before publishing: ' + data.data.reason : 'The heartbeat could not run. No posts were changed.')));
       status.className = 'ac-sync-status ' + (data && data.ok ? 'is-success' : 'is-error');
       status.textContent = message;
     } catch (error) {

@@ -31,7 +31,7 @@
  *  - No chemical dosages. Risk tier A only; pest/weed prompts route the reader to
  *    a certified agro-vet dealer or extension officer, matching lib/agronomy_knowledge.
  *  - Never spam the member: one post per quiet circle, a hard daily cap, and a
- *    circle is only filled when it has run dry (see vayuma_cm_heartbeat_due_circle()).
+ *    circle is only filled when it has run dry or run thin (see vayuma_cm_heartbeat_plan()).
  */
 
 require_once __DIR__ . '/core.php';
@@ -41,6 +41,8 @@ const VAYUMA_HEARTBEAT_INTERVAL = 900;      /* seconds between ticks  */
 const VAYUMA_HEARTBEAT_DAILY_CAP = 6;       /* posts per day, globally */
 const VAYUMA_HEARTBEAT_QUIET_HOURS = 36;   /* a circle this quiet gets a prompt */
 const VAYUMA_HEARTBEAT_CIRCLE_MIN_POSTS = 3;
+/* Desk profile blurb. Kept under community_profiles.bio's 160-char limit on purpose. */
+const VAYUMA_HEARTBEAT_DESK_BIO = 'Practical Kenyan farming guides and discussion prompts from the VAYUMA desk. Confirm rates with your county extension officer or agro-vet.';
 
 /**
  * The editorial bank. circle => list of prompts.
@@ -236,6 +238,19 @@ function vayuma_cm_heartbeat_plan(array $catalogue, array $circleLatest, array $
     return $plan;
 }
 
+/**
+ * Daily publish allowance for a corpus of this size. The configured cap is the floor;
+ * a near-empty community gets up to 12 prompts a day so it can be worth joining within
+ * a week, and a corpus that has grown past 60 posts never gets the extra volume.
+ */
+function vayuma_cm_heartbeat_cap(int $corpusTotal, int $configured = VAYUMA_HEARTBEAT_DAILY_CAP): int
+{
+    $configured = max(1, (int)$configured);
+    if ($corpusTotal < 24) return max($configured, 12);
+    if ($corpusTotal < 60) return max($configured, 9);
+    return $configured;
+}
+
 /** Ensures the state table exists and returns the lease row. */
 function vayuma_cm_heartbeat_state($conn, bool $create = true): array
 {
@@ -267,8 +282,8 @@ function vayuma_cm_heartbeat_claim($conn, int $now = 0, int $interval = VAYUMA_H
     $now = $now ?: time();
     $stamp = gmdate('Y-m-d H:i:s', $now);
     $key = VAYUMA_HEARTBEAT_LEASE_KEY;
-    $conn->query("INSERT INTO community_heartbeat_state (lease_key, last_run_at, day_key, published_today)
-        VALUES ('$key', '$stamp', '', 0) ON DUPLICATE KEY UPDATE lease_key = lease_key");
+    $conn->query("INSERT IGNORE INTO community_heartbeat_state (lease_key, last_run_at, day_key, published_today)
+        VALUES ('$key', '$stamp', '', 0)");
     $min = max(60, (int)$interval);
     // Conditional UPDATE: affected rows 1 means we took the lease.
     $conn->query("UPDATE community_heartbeat_state SET last_run_at = '$stamp'
@@ -281,10 +296,19 @@ function vayuma_cm_heartbeat_desk_profile($conn): int
 {
     $id = vayuma_cm_vc_profile_id($conn);
     if ($id > 0) return $id;
+    // community_profiles.bio is VARCHAR(160) and the column is strict on TiDB: an
+    // over-length bio threw 'Data Too Long' and the whole heartbeat died with it.
+    $GLOBALS['VAYUMA_CM_DESK_BIO'] = (string)($GLOBALS['VAYUMA_CM_DESK_BIO'] ?? VAYUMA_HEARTBEAT_DESK_BIO);
+    $bio = $GLOBALS['VAYUMA_CM_DESK_BIO'];
+    if (function_exists('mb_strlen') ? mb_strlen($bio) > 160 : strlen($bio) > 160) {
+        $bio = function_exists('mb_substr') ? mb_substr($bio, 0, 157) : substr($bio, 0, 157);
+        $bio .= '...';
+        $GLOBALS['VAYUMA_CM_DESK_BIO'] = $bio;
+    }
     $conn->query("INSERT INTO community_profiles
         (user_id, handle, handle_lc, display_name, bio, county, is_official, is_banned, is_trusted, lang, onboarded_at)
         VALUES (NULL, 'Vayuma_VC', 'vayuma_vc', 'Vayuma Agronomist',
-        'Practical Kenyan farming guides and discussion prompts from the VAYUMA desk. Always confirm local rates with your county extension officer or a certified agro-vet dealer.',
+        '{$bio}',
         'All Kenya', 1, 0, 1, 'en', UTC_TIMESTAMP())");
     return (int)$conn->insert_id;
 }
@@ -331,7 +355,7 @@ function vayuma_cm_heartbeat_existing_keys($conn): array
 function vayuma_cm_heartbeat_run($conn, array $opts = []): array
 {
     $now = (int)($opts['now'] ?? time());
-    $cap = max(1, (int)($opts['daily_cap'] ?? VAYUMA_HEARTBEAT_DAILY_CAP));
+    $capOverride = isset($opts['daily_cap']) ? (int)$opts['daily_cap'] : 0;
     $force = !empty($opts['force']);
     $report = ['ran' => false, 'reason' => '', 'published' => [], 'skipped' => [], 'circles' => 0];
 
@@ -343,10 +367,25 @@ function vayuma_cm_heartbeat_run($conn, array $opts = []): array
     if ($force) {
         // An explicit operator action ignores the lease, but still needs the row to exist
         // so published_today is counted against the same daily cap as the tick.
-        $conn->query("INSERT INTO community_heartbeat_state (lease_key, last_run_at, day_key, published_today)
-            VALUES ('" . VAYUMA_HEARTBEAT_LEASE_KEY . "', '" . gmdate('Y-m-d H:i:s', $now) . "', '', 0)
-            ON DUPLICATE KEY UPDATE lease_key = lease_key");
-        $state = vayuma_cm_heartbeat_state($conn, false);
+        //
+        // 2026-12-22 live defect: this used 'ON DUPLICATE KEY UPDATE lease_key = lease_key',
+        // i.e. an assignment to the primary key. TiDB rejected it, the exception escaped
+        // run(), and the Admin button answered "the heartbeat could not run" while ordinary
+        // feed traffic (which never takes this branch) kept publishing. INSERT IGNORE is
+        // accepted everywhere, and the whole block is non-fatal: losing the state row must
+        // degrade the daily-cap counter, never stop the community from getting content.
+        try {
+            $conn->query("INSERT IGNORE INTO community_heartbeat_state
+                (lease_key, last_run_at, day_key, published_today)
+                VALUES ('" . VAYUMA_HEARTBEAT_LEASE_KEY . "', '" . gmdate('Y-m-d H:i:s', $now) . "', '', 0)");
+            // Stamp the lease too, so the next page of traffic does not immediately re-tick.
+            $conn->query("UPDATE community_heartbeat_state SET last_run_at = '" . gmdate('Y-m-d H:i:s', $now)
+                . "' WHERE lease_key = '" . VAYUMA_HEARTBEAT_LEASE_KEY . "'");
+            $state = vayuma_cm_heartbeat_state($conn, false);
+        } catch (Throwable $stateError) {
+            error_log('VAYUMA heartbeat state row unavailable (continuing): ' . $stateError->getMessage());
+            $report['state_error'] = $stateError->getMessage();
+        }
     }
     if (!$force && !vayuma_cm_heartbeat_due((int)$state['last_run_ts'], $now)) {
         $report['reason'] = 'not_due';
@@ -356,6 +395,21 @@ function vayuma_cm_heartbeat_run($conn, array $opts = []): array
         $report['reason'] = 'leased';
         return $report;
     }
+
+    // An empty community needs filling faster than a stocked one: 6 prompts a day on a
+    // corpus of ten posts is two weeks of work, which is not a living feed. The scale-up
+    // only applies below the empty thresholds and never runs on a healthy corpus.
+    $latest = vayuma_cm_heartbeat_circle_latest($conn);
+    $corpusTotal = 0;
+    foreach ($latest as $row) {
+        $corpusTotal += (int)$row['total'];
+    }
+    // An explicit cap from the operator (admin form, cron flag) is honoured exactly;
+    // the corpus-aware scale-up only applies when nobody asked for a specific number.
+    $cap = $capOverride > 0 ? max(1, min(24, $capOverride)) : vayuma_cm_heartbeat_cap($corpusTotal, VAYUMA_HEARTBEAT_DAILY_CAP);
+    $report['cap'] = $cap;
+    $report['cap_source'] = $capOverride > 0 ? 'operator' : 'automatic';
+    $report['corpus'] = $corpusTotal;
 
     $dayKey = gmdate('Y-m-d', $now);
     $alreadyToday = ((string)$state['day_key'] === $dayKey) ? (int)$state['published_today'] : 0;
@@ -371,17 +425,13 @@ function vayuma_cm_heartbeat_run($conn, array $opts = []): array
         return $report;
     }
 
-    $latest = vayuma_cm_heartbeat_circle_latest($conn);
     $report['circles'] = count($latest);
     $quietLatest = [];
     $circleTotals = [];
-    $corpusTotal = 0;
     foreach ($latest as $slug => $row) {
         $quietLatest[$slug] = (int)$row['last'];
         $circleTotals[$slug] = (int)$row['total'];
-        $corpusTotal += (int)$row['total'];
     }
-    $report['corpus'] = $corpusTotal;
 
     $cycle = gmdate('Y-m', $now);
     $known = vayuma_cm_heartbeat_existing_keys($conn);
@@ -419,18 +469,30 @@ function vayuma_cm_heartbeat_run($conn, array $opts = []): array
         $risk = (string)$item['risk'];
         $stmt->bind_param('issssssssis', $deskId, $circleSlug, $flair, $title, $body,
             $search, $hash, $seedKey, $risk, $bucket, $publishedAt);
-        if ($stmt->execute() && $stmt->affected_rows === 1) {
-            $report['published'][] = $item['seed_key'];
-        } else {
+        try {
+            if ($stmt->execute() && $stmt->affected_rows === 1) {
+                $report['published'][] = $item['seed_key'];
+            } else {
+                $report['skipped'][] = $item['seed_key'];
+            }
+        } catch (Throwable $rowError) {
+            // One rejected row (a column limit, an enum change) must not strand the rest
+            // of the page, and must not surface as "the heartbeat could not run".
             $report['skipped'][] = $item['seed_key'];
+            $report['errors'][$item['seed_key']] = $rowError->getMessage();
+            error_log('VAYUMA heartbeat row skipped: ' . $item['seed_key'] . ' — ' . $rowError->getMessage());
         }
     }
     $stmt->close();
 
-    $conn->query("UPDATE community_heartbeat_state SET day_key = '$dayKey',
-        published_today = published_today + " . (int)count($report['published']) . " WHERE lease_key = '" . VAYUMA_HEARTBEAT_LEASE_KEY . "'");
     $report['ran'] = true;
     if ($report['reason'] === '') $report['reason'] = 'ok';
+    try {
+        $conn->query("UPDATE community_heartbeat_state SET day_key = '$dayKey',
+            published_today = published_today + " . (int)count($report['published']) . " WHERE lease_key = '" . VAYUMA_HEARTBEAT_LEASE_KEY . "'");
+    } catch (Throwable $counterError) {
+        $report['state_error'] = $counterError->getMessage();
+    }
     $conn->query("UPDATE community_heartbeat_state SET last_report = '"
         . $conn->real_escape_string(json_encode(['at' => $publishedAt, 'reason' => $report['reason'], 'published' => count($report['published'])]))
         . "' WHERE lease_key = '" . VAYUMA_HEARTBEAT_LEASE_KEY . "'");
@@ -453,7 +515,8 @@ function vayuma_cm_heartbeat_tick($conn): void
 /** Numbers the Admin Control Room shows instead of external-source plumbing. */
 function vayuma_cm_heartbeat_health($conn): array
 {
-    $out = ['available' => false, 'published' => 0, 'pending' => 0, 'members' => 0, 'quiet_circles' => [],
+    $out = ['available' => false, 'published' => 0, 'visible' => 0, 'example_rows' => 0, 'expired' => 0,
+        'pending' => 0, 'members' => 0, 'quiet_circles' => [],
         'starved_circles' => [], 'last_run' => null, 'published_today' => 0, 'corpus' => 0, 'unseen_risk' => null];
     try {
         if (!vayuma_cm_table_exists($conn, 'community_posts')) return $out;
@@ -464,6 +527,22 @@ function vayuma_cm_heartbeat_health($conn): array
             return $row === null ? null : (int)reset($row);
         };
         $out['published'] = (int)$one("SELECT COUNT(*) FROM community_posts WHERE status='published'");
+        /*
+         * Truthful numbers (2026-12-22, operator report: "the 41 visible posts is a total
+         * lie"). community_posts also holds repository example field notes ('vf-*') and
+         * generated county copies ('kn:*' editions other than the canonical one), plus
+         * expired alerts. Those rows are published in SQL but deliberately unreadable by
+         * the feed, so counting them as content made the Control Room claim a community
+         * that no member can see. 'visible' is what a member's feed can actually render.
+         */
+        $out['visible'] = (int)$one("SELECT COUNT(*) FROM community_posts p WHERE p.status = 'published'
+            AND (p.valid_until IS NULL OR p.valid_until >= CURDATE())
+            AND (p.seed_key IS NULL OR p.seed_key NOT LIKE 'vf-%')
+            AND (p.seed_key IS NULL OR p.seed_key NOT LIKE 'kn:%' OR RIGHT(p.seed_key, 4) = ':1:1')");
+        $out['example_rows'] = (int)$one("SELECT COUNT(*) FROM community_posts WHERE status = 'published'
+            AND (seed_key LIKE 'vf-%' OR (seed_key LIKE 'kn:%' AND RIGHT(seed_key, 4) <> ':1:1'))");
+        $out['expired'] = (int)$one("SELECT COUNT(*) FROM community_posts
+            WHERE status = 'published' AND valid_until IS NOT NULL AND valid_until < CURDATE()");
         $out['pending'] = (int)$one("SELECT COUNT(*) FROM community_posts WHERE status='pending_review'");
         $out['members'] = $one("SELECT COUNT(*) FROM community_profiles WHERE is_banned = 0");
         $latest = vayuma_cm_heartbeat_circle_latest($conn);
@@ -477,7 +556,7 @@ function vayuma_cm_heartbeat_health($conn): array
          * cool-down lapses, so the corpus size relative to one page of results (15) is what
          * decides whether Community looks fresh or looks stuck. Numbers a human can act on.
          */
-        $out['corpus'] = (int)$out['published'];
+        $out['corpus'] = (int)$out['visible'];
         $out['unseen_risk'] = $out['corpus'] < 15 ? 'critical'
             : ($out['corpus'] < 60 ? 'high' : ($out['corpus'] < 150 ? 'moderate' : 'low'));
         if (vayuma_cm_table_exists($conn, 'community_heartbeat_state')) {

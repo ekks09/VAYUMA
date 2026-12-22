@@ -70,7 +70,7 @@ test('one guarded Sync External Feeds action with quick navigation, no clickable
 
 test('panel leads with a compact KPI strip and a moderation queue', () => {
   assert.ok(dashboard.includes('ac-kpi-strip'), 'KPI strip rendered');
-  for (const kpi of ['Published posts', 'Pending review', 'Active sources', 'Last sync']) {
+  for (const kpi of ['Feed-visible posts', 'Pending review', 'Active sources', 'Last sync']) {
     assert.ok(dashboard.includes(kpi), `KPI missing: ${kpi}`);
   }
   assert.ok(dashboard.includes('<?= (int)$communityCounts[\'healthy\'] ?> / <?= (int)$communityCounts[\'active\'] ?>'),

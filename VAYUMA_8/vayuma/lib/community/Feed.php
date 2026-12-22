@@ -306,6 +306,100 @@ function vayuma_cf_weighted_pick(array $rows, int $take): array
  * publisher imports); kn:* are generated county/edition copies, of which only
  * the canonical edition is eligible. Rows stay in TiDB for audit and existing
  * references/interactions; this predicate only excludes them from feed reads. */
+/**
+ * SMALL-CORPUS MODE (2026-12-22, live incident).
+ *
+ * Everything above this block is a 50,000-post discovery machine: 64 stratified
+ * shuffle buckets, per-screen deck partitioning, quota'd branches (A alerts,
+ * F fresh farmer posts inside 72h, D discovery above quality 0.85, P the bucket
+ * walk) and zero-repeat memory that excludes anything already served. On a big
+ * corpus that is exactly right. On a young community it is fatal: 47 posts spread
+ * over 64 buckets and 16 circles means the bucket walk returns almost nothing, the
+ * 72-hour and quality gates return nothing, and the viewer sees 7 cards while the
+ * database holds hundreds. The field evidence (2026-12-22): limit=30 answered 7 rows
+ * with has_more=true and a cursor pinned to bucket {"b":35} for every circle.
+ *
+ * So below the threshold the shuffle is switched off entirely and the feed behaves
+ * like a normal social app: newest visible content first, already-read content
+ * demoted to the end of the ordering instead of deleted from it, nothing hidden
+ * behind buckets, quality floors or freshness windows. Safety filters stay:
+ * status, muted circles, hidden posts, blocks and the example-content predicate.
+ */
+const VAYUMA_CF_SMALL_CORPUS = 200;
+
+/** Rows a member can actually be shown: published, unexpired, not example material. */
+function vayuma_cf_visible_corpus($conn, int $pid): int
+{
+    $res = $conn->query("SELECT COUNT(*) AS n FROM community_posts p
+        WHERE p.status = 'published'
+          AND (p.valid_until IS NULL OR p.valid_until >= CURDATE())" . vayuma_cf_seed_unique_filter('p'));
+    $row = $res ? $res->fetch_assoc() : null;
+    return (int)($row['n'] ?? 0);
+}
+
+/**
+ * One page of the whole visible corpus, newest first, already-read last.
+ * Returns the same shape as the other lanes: posts (objects), next_cursor, tab.
+ * The cursor reuses the foryou envelope's page counter ('n') so the app's existing
+ * pagination keeps working, and no SQL OFFSET is used (bounded scan instead), in
+ * keeping with the archive rules above.
+ */
+function vayuma_cf_small_page($conn, int $pid, int $limit, int $page, array $muted, string $screen = 'foryou'): array
+{
+    $p = max(0, (int)$pid);
+    $limit = max(1, min(50, (int)$limit));
+    $page = max(0, (int)$page);
+    $fetch = min(VAYUMA_CF_SMALL_CORPUS, ($page + 2) * $limit);   // scan bound, then slice
+    $viewsTable = $p > 0 && vayuma_cm_table_exists($conn, 'community_post_views');
+
+    $seenCol = $viewsTable
+        ? "(SELECT COUNT(*) FROM community_post_views sv WHERE sv.profile_id = {$p} AND sv.post_id = p.id) AS seen_n, "
+        : '';
+    $order = $viewsTable ? 'seen_n ASC, p.created_at DESC, p.id DESC' : 'p.created_at DESC, p.id DESC';
+
+    $where = "WHERE p.status = 'published'
+        AND (p.valid_until IS NULL OR p.valid_until >= CURDATE())" . vayuma_cf_seed_unique_filter('p');
+    $slugs = array_slice(array_values(array_filter(array_map('strval', $muted))), 0, 40);
+    if ($slugs) {
+        $list = implode(',', array_map(static fn($x) => "'" . str_replace("'", "''", $x) . "'", $slugs));
+        $where .= ' AND p.circle_slug NOT IN (' . $list . ')';
+    }
+    if ($p > 0 && vayuma_cm_table_exists($conn, 'community_hidden_posts')) {
+        $where .= " AND (p.author_id = {$p} OR NOT EXISTS (SELECT 1 FROM community_hidden_posts h
+            WHERE h.profile_id = {$p} AND h.post_id = p.id))";
+    }
+    if ($p > 0 && vayuma_cm_table_exists($conn, 'community_blocks')) {
+        $where .= " AND p.author_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id = {$p})";
+    }
+
+    $res = $conn->query("SELECT 'S' AS src, {$seenCol}" . vayuma_cf_hydrate_cols($conn, $p) . " {$where}
+        ORDER BY {$order} LIMIT {$fetch}");
+    if (!$res) {
+        throw new RuntimeException('Community small-corpus feed query failed: ' . $conn->error);
+    }
+    $rows = [];
+    while ($row = $res->fetch_assoc()) {
+        $rows[] = $row;
+    }
+    $offset = $page * $limit;
+    $slice = array_slice($rows, $offset, $limit);
+    $hasMore = count($rows) > $offset + count($slice) || count($rows) >= $fetch;
+
+    [$names, $accents] = vayuma_cm_circle_maps($conn);
+    $posts = [];
+    foreach ($slice as $row) {
+        // Anything the viewer has already read is labelled, never passed off as new.
+        if ($viewsTable && (int)($row['seen_n'] ?? 0) > 0) {
+            $row['is_recap'] = 1;
+        }
+        $posts[] = vayuma_cm_post_object($row, $names, $accents);
+    }
+    $next = $hasMore && $posts
+        ? vayuma_cf_cursor_encode(['v' => 1, 'c' => [], 'fa' => 0, 'n' => $page + 1, 's' => $screen])
+        : '';
+    return ['posts' => $posts, 'next_cursor' => $next, 'tab' => 'foryou', 'small_corpus' => true];
+}
+
 function vayuma_cf_seed_unique_filter(string $alias = 'p'): string
 {
     $alias = preg_match('/^[a-zA-Z][a-zA-Z0-9_]*$/D', $alias) ? $alias : 'p';
@@ -675,6 +769,23 @@ function vayuma_cf_foryou(mysqli $conn, array $profile, ?string $cursorRaw, int 
     $snap = vayuma_cf_snapshot($conn, $profile);
     $unseen = vayuma_cf_unseen_filter($conn, $pid, count($snap['blocked']));
     [$names, $accents] = vayuma_cm_circle_maps($conn);
+
+    // ---- small-corpus fast path (see VAYUMA_CF_SMALL_CORPUS above) ----------
+    // A young community must not be fed through a shuffle engine built for 50k posts.
+    try {
+        if (vayuma_cf_visible_corpus($conn, $pid) < VAYUMA_CF_SMALL_CORPUS) {
+            $page = (int)($cursor['n'] ?? 0);
+            $small = vayuma_cf_small_page($conn, $pid, $limit, $page, array_keys($snap['muted']), $screen);
+            if ($small['posts']) {
+                return $small;
+            }
+            // Empty even without the shuffle: nothing is published at all. Fall through
+            // to the normal lanes so the failure envelope stays the established one.
+        }
+    } catch (Throwable $smallError) {
+        // Never let the fast path break the feed: the lane machine below still answers.
+        error_log('VAYUMA small-corpus feed skipped: ' . $smallError->getMessage());
+    }
 
     // ---- slot plan -------------------------------------------------------
     $aQuota = ($cursor['n'] === 0) ? 1 : 0;              // A: active alert/market, page 1
