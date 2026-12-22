@@ -18,6 +18,12 @@ ob_start(); require __DIR__ . '/../vayuma/includes/header_user_menu.php'; $html=
 check(strpos($html,'<script>alert') === false, 'escape name');
 check(strpos($html,'profile.php?return_to=consumer_dashboard.php') !== false, 'profile return');
 check(strpos($html,'auth/logout.php') !== false, 'logout');
+// 2026-12-22: user id 1 is NOT a site admin and this session has never entered the
+// staff passphrase, yet the Staff Access entry must still be offered — access is the
+// passphrase's job, not the menu's. The roster entry stays unlock-gated.
+check(strpos($html,'href="onboarding.php">Staff Access</a>') !== false, 'staff entry offered to a plain member account');
+check(strpos($html,'href="staff_accounts.php"') === false, 'staff roster still hidden until unlocked');
+check(strpos($html,'vy-staff-entry') === false, 'no staff entry in the top bar markup');
 $_SERVER['SCRIPT_NAME'] = '/subscription.php';
 ob_start(); require __DIR__ . '/../vayuma/includes/header_user_menu.php'; $subscriptionHtml=ob_get_clean();
 check(strpos($subscriptionHtml,'profile.php?return_to=subscription.php') !== false, 'subscription origin');

@@ -24,22 +24,28 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
         $vyAvatarSrc = vayuma_media_avatar_src($vyUser['avatar_url'] ?? null, (int)$_SESSION['user_id'], (int)$_SESSION['user_id']);
     }
     require_once __DIR__ . '/account_admin.php';
-    require_once __DIR__ . '/onboarding_policy.php';
-    require_once __DIR__ . '/onboarding_config.php';
     $vyUserIdInt = (int)$_SESSION['user_id'];
-    $vyStaffPhones = vayuma_onboarding_staff_phones();
-    $vyIsStaff = vayuma_account_is_site_admin($vyUserIdInt)
-        || vayuma_staff_unlocked($vyUserIdInt)
-        || vayuma_staff_admin_active($vyUserIdInt)
-        || ($vyStaffPhones !== '' && ($conn ?? null) instanceof mysqli && vayuma_onboarding_authorized($conn, $vyUserIdInt, $vyStaffPhones));
-    // 2026-12-13 user correction: the topbar stays exactly as it was — the
-    // Admin entry lives INSIDE Staff Access (staff_accounts.php Admin Portal),
-    // never pinned on the top header (it crowded the language selector).
+    // 2026-12-22 user instruction: "i just need Staff Access visible on all User
+    // accounts since its already passphrase protected not Staff can not login if it
+    // does not match". So the ENTRY is unconditional for any signed-in account, and
+    // access stays entirely a server-side decision made by onboarding.php: the
+    // VAYUMA_STAFF_ONBOARD_KEY passphrase (5 attempts per account per 15 minutes,
+    // counted in the onboarding_unlock_limits table), then the account's own phone
+    // when VAYUMA_ONBOARDING_PHONES is set. Showing the door is not opening it.
+    //
+    // The eligibility expression that used to sit here cost one or two SQL queries on
+    // EVERY page render for a cosmetic decision, and because two of its four terms
+    // were session state, the entry silently vanished from a colleague's phone after
+    // any redeploy or free-tier spin-down — which read as a broken deployment.
+    //
+    // 2026-12-13 user correction (unchanged): the topbar stays exactly as it was — the
+    // Admin entry lives INSIDE Staff Access (staff_accounts.php Admin Portal), never
+    // pinned on the top header (it crowded the language selector).
     $vyIsAdmin = function_exists('vayuma_account_is_site_admin') && vayuma_account_is_site_admin($vyUserIdInt);
     $vyIsStaffUnlocked = function_exists('vayuma_staff_unlocked') && vayuma_staff_unlocked($vyUserIdInt);
-    // Staff Access belongs in the account menu (never shared navigation).
-    // The same server-side staff eligibility used by the portal gates its
-    // visibility; onboarding.php independently enforces authentication and role.
+    // Staff Access belongs in the account menu (never shared navigation) and is shown
+    // to every signed-in account; Staff Accounts (the roster) appears only once the
+    // staff passphrase has unlocked this session.
     $vyProfilePill = !empty($showTopbarProfilePill);
     $vyShortName = trim((string)(explode(' ', $vyName)[0] ?? $vyName));
     $vyH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
@@ -74,7 +80,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
     <a class="vy-user-menu__link" href="<?= $vyH($vyProfile) ?>">Profile &amp; Settings</a>
     <a class="vy-user-menu__link" href="feature_access.php?feature=ai">VAYUMA TRIX AI</a>
     <a class="vy-user-menu__link" href="role.php">Change account category</a>
-    <?php if (!empty($vyIsStaff)): ?><a class="vy-user-menu__link" href="onboarding.php">Staff Access</a><?php endif; ?>
+    <a class="vy-user-menu__link" href="onboarding.php">Staff Access</a>
     <?php if (!empty($vyIsStaffUnlocked)): ?><a class="vy-user-menu__link" href="staff_accounts.php">Staff Accounts</a><?php endif; ?>
     <?php /* Admin dashboard link removed (2026-12-14): portal-only. */ ?>
     <a class="vy-user-menu__link" href="auth/logout.php">Sign out</a>

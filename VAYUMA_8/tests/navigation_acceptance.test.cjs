@@ -1,8 +1,9 @@
 'use strict';
 // 2026-12-19 Phase 3 (VAYUMA TRIX master stabilisation): navigation
 // acceptance. Screenshot-authoritative rules — Staff Access is gone from the
-// top bar AND the profile dropdown; exactly one unlock-gated Staff Accounts
-// entry remains; the destination keeps its server-side gate; the language
+// top bar and shared navigation and appears once in the account menu for every
+// signed-in account (2026-12-22 user order; the staff passphrase is the gate);
+// exactly one unlock-gated Staff Accounts entry remains; the destination keeps its server-side gate; the language
 // selector is present, usable and guarded against narrow-screen squish; the
 // shared dictionary covers the new surfaces (EN/SW).
 const fs = require('fs');
@@ -12,12 +13,18 @@ const assert = require('node:assert');
 const root = path.resolve(__dirname, '..', 'vayuma');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('Staff Access is removed from the top bar and the profile dropdown', () => {
+test('Staff Access is out of the top bar and shared nav, present once in the account menu', () => {
   const menu = read('includes/header_user_menu.php');
   assert.ok(!menu.includes('vy-staff-entry'), 'no staff entry markup in the top bar');
-  assert.ok(!menu.includes('href="onboarding.php">Staff Access'), 'no Staff Access link in the dropdown');
-  assert.ok(!menu.includes('onboarding.php'), 'dropdown has no onboarding portal link at all');
   assert.ok(!menu.includes('$vyShowStaffTopbar'), 'dead visibility flag removed');
+  // 2026-12-22 user order supersedes the 2026-12-19 "gone from the dropdown" rule:
+  // every signed-in account gets the entry, because the passphrase is the protection.
+  assert.equal((menu.match(/href="onboarding\.php">Staff Access<\/a>/g) || []).length, 1,
+    'exactly one Staff Access entry, in the account menu');
+  for (const f of ['includes/dashboard_topbar.php', 'includes/dashboard_sidebar.php',
+    'includes/dashboard_generic_sidebar.php']) {
+    assert.ok(!read(f).includes('onboarding.php'), f + ' carries no portal link');
+  }
   const css = read('frontend/css/user-menu.css');
   assert.ok(!css.includes('.vy-staff-entry'), 'no orphaned staff-entry CSS left behind');
 });
@@ -69,6 +76,12 @@ test('no duplicate Staff Access definitions remain in shared header sources', ()
   for (const f of shared) {
     const s = read(f);
     assert.ok(!s.includes('vy-staff-entry'), f + ' has no staff entry');
+    // The account menu owns the one legitimate label; the other shared header sources
+    // (topbar, ui_simple, language) must never define a second one.
+    if (f === 'includes/header_user_menu.php') {
+      assert.equal((s.match(/>Staff Access</g) || []).length, 1, f + ' defines the label once');
+      continue;
+    }
     assert.ok(!/>Staff Access</.test(s), f + ' has no Staff Access label');
   }
   // The single shared dropdown source: no second menu implementation exists.
