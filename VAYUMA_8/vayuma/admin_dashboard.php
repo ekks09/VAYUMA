@@ -149,6 +149,14 @@ $pendingPosts = vayuma_ac_pending_posts($conn, 6);
 // is disabled with a stated reason instead of letting an admin click into a raw
 // 403 JSON response.
 $communityDiag = vayuma_admin_source_diagnostics();
+// 2026-12-22: the community no longer depends on external ingestion to be alive.
+// This is the read that matters day to day — what the local heartbeat has published
+// and which circles have gone quiet.
+require_once __DIR__ . '/lib/community/heartbeat.php';
+$communityHeart = vayuma_cm_heartbeat_health($conn);
+$communityHeartLast = $communityHeart['last_run'] === null ? 'Never'
+    : (function ($v) { $age = (time() - (int)strtotime((string)$v . ' UTC')) / 60;
+        return $age < 1 ? 'Just now' : ($age < 60 ? number_format($age) . ' min ago' : number_format($age / 60) . ' h ago'); })($communityHeart['last_run']);
 $communityAdminSession = !empty($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true
     && vayuma_admin_panel_access();
 $communitySyncBlock = !$communityAdminSession ? 'Admin session required'
@@ -195,7 +203,7 @@ $icons = [
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#07140f"><meta name="robots" content="noindex,nofollow">
 <title>Admin Control Room | VAYUMA TRIX</title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="<?= vayuma_asset('assets/css/admin-control.css?v=2') ?>">
+<link rel="stylesheet" href="<?= vayuma_asset('assets/css/admin-control.css?v=4') ?>">
 </head>
 <body class="admin-control-page">
 <div class="ac-shell">
@@ -281,6 +289,30 @@ $icons = [
             <div class="ac-kpi"><span>Active sources</span><strong><?= (int)$communityCounts['healthy'] ?> / <?= (int)$communityCounts['active'] ?></strong><small>healthy of active<?= (int)$communityCounts['degraded'] > 0 ? ' · ' . (int)$communityCounts['degraded'] . ' degraded' : '' ?></small></div>
             <div class="ac-kpi"><span>Last sync</span><strong><?= $h($communityLastSync) ?></strong><small><?= $communityDiag['runtime_state'] === 'synced' ? 'server-side ingestion' . ($communityDiag['artifact_posts'] > 0 ? ' · ' . number_format((int)$communityDiag['artifact_posts']) . ' updates cached' : '') : 'no server-side run yet' ?></small></div>
           </div>
+          <!-- 2. the local feed engine: what actually keeps Community alive here -->
+          <div class="ac-engine">
+            <div class="ac-engine-heading"><h3>Feed engine</h3>
+              <span class="ac-engine-note">Runs on ordinary feed traffic — no cron, no CI secret, no external source required.</span>
+            </div>
+            <dl class="ac-engine-stats">
+              <div><dt>Circles with no posts</dt><dd><?= count($communityHeart['starved_circles']) === 0 ? 'None' : number_format(count($communityHeart['starved_circles'])) ?></dd></div>
+              <div><dt>Quiet over 36h</dt><dd><?= number_format(count($communityHeart['quiet_circles'])) ?></dd></div>
+              <div><dt>Desk prompts today</dt><dd><?= number_format((int)$communityHeart['published_today']) ?> / 6</dd></div>
+              <div><dt>Last heartbeat</dt><dd><?= $h($communityHeartLast) ?></dd></div>
+              <div><dt>Repeat risk</dt><dd><?= $h(ucfirst((string)($communityHeart['unseen_risk'] ?? 'Unknown'))) ?>
+                <span class="ac-engine-hint"><?= number_format((int)($communityHeart['corpus'] ?? 0)) ?> published posts</span></dd></div>
+            </dl>
+            <?php if (!empty($communityHeart['starved_circles'])): ?>
+              <p class="ac-engine-warn">Empty circles: <?= $h(implode(', ', array_slice($communityHeart['starved_circles'], 0, 8))) ?><?= count($communityHeart['starved_circles']) > 8 ? ' …' : '' ?></p>
+            <?php endif; ?>
+            <form class="community-heartbeat-form" method="post" action="api/admin/community/heartbeat.php">
+              <?= vayuma_csrf_field() ?>
+              <input type="hidden" name="cap" value="6">
+              <button class="ac-button ac-button--soft" type="submit" data-community-heartbeat
+                      <?= $communityAdminSession ? '' : 'disabled' ?>>Publish due prompts now</button>
+            </form>
+          </div>
+
           <!-- 2. primary action + 3. quick navigation. One control only, and it
                is disabled (never clickable-into-an-error) when this session or
                this host cannot run a refresh. -->
@@ -298,7 +330,7 @@ $icons = [
           <?php if (!$canSyncCommunityFeeds): ?>
             <p class="ac-sync-note ac-sync-note--blocked" id="community-sync-note"><?= $h($communitySyncBlock) ?> — feed synchronisation is unavailable from this screen right now. <?= $communityDiag['trigger_configured'] ? '' : 'Set VAYUMA_COMMUNITY_INGEST_TOKEN in the application environment (and the same value under GitHub → Settings → Secrets and variables → Actions).' ?></p>
           <?php else: ?>
-            <p class="ac-sync-note" id="community-sync-note">Runs the packaged ingestion pipeline on this host and republishes the runtime feed cache atomically. Sources are repository-managed, so this never changes which publishers exist.</p>
+            <p class="ac-sync-note" id="community-sync-note">Optional enrichment only. Community stays live from the feed engine above; this additionally pulls the repository-managed external publishers and republishes the runtime feed cache.</p>
           <?php endif; ?>
           <p class="ac-sync-status" id="community-sync-status" role="status" aria-live="polite" hidden></p>
           <!-- 4. moderation queue stays front and centre -->
@@ -451,6 +483,41 @@ $icons = [
       clearTimeout(timer);
       form.classList.remove('is-running');
       if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
+    }
+  });
+})();
+// Community feed engine — publish the due VAYUMA desk prompts immediately.
+(function () {
+  var form = document.querySelector('.community-heartbeat-form');
+  var status = document.getElementById('community-sync-status');
+  if (!form || !status) return;
+  var button = form.querySelector('[data-community-heartbeat]');
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (!button || button.disabled) return;
+    button.disabled = true; button.setAttribute('aria-busy', 'true');
+    status.hidden = false; status.className = 'ac-sync-status is-pending';
+    status.textContent = 'Publishing the due community prompts…';
+    try {
+      var response = await fetch(form.action, { method: 'POST', body: new FormData(form),
+        credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+      var data = null;
+      try { data = await response.json(); } catch (parseError) { data = null; }
+      var payload = data && data.data ? data.data : null;
+      var count = payload && Array.isArray(payload.published) ? payload.published.length : 0;
+      var message = payload && count > 0
+        ? 'Published ' + count + ' VAYUMA desk prompt' + (count === 1 ? '' : 's') + ' into the quiet circles. Reload to see them in the feed.'
+        : (payload && payload.reason === 'daily_cap'
+          ? "Today's cap is already reached (6 prompts). The engine will publish again tomorrow, or reload the feed to let the next tick run."
+          : (data && data.ok ? 'Nothing was due: every circle already has recent content.'
+            : ((data && data.error && data.error.message) || 'The heartbeat could not run. No posts were changed.')));
+      status.className = 'ac-sync-status ' + (data && data.ok ? 'is-success' : 'is-error');
+      status.textContent = message;
+    } catch (error) {
+      status.className = 'ac-sync-status is-error';
+      status.textContent = 'The request did not reach the server. Check the connection and try again.';
+    } finally {
+      button.disabled = false; button.removeAttribute('aria-busy');
     }
   });
 })();

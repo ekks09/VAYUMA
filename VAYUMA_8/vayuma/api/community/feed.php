@@ -31,6 +31,27 @@
 require_once __DIR__ . '/../../lib/community/feed_artifact.php';
 
 /*
+ * 2026-12-22 — the source-less community engine. Reading the feed is what keeps it
+ * alive: at most one tick per interval wins the lease and publishes due VAYUMA desk
+ * prompts into quiet circles. No cron, no CI, no ingestion secret, no artifact —
+ * none of which can run on the free tier. Failures are logged and swallowed: a
+ * broken heartbeat must never take the feed down (2026-12-14 outage rule).
+ */
+function vayuma_cm_feed_heartbeat_tick($conn): void
+{
+    if (!empty($GLOBALS['VAYUMA_CM_SKIP_HEARTBEAT'])) return;   // tests + poll requests opt out
+    try {
+        // Loaded here, not at the top of the file: lib/community/heartbeat.php pulls
+        // core.php → config/db.php, and feed.php's CLI artifact test hook runs before any
+        // database exists. Requiring it eagerly made that hook emit connection warnings.
+        require_once __DIR__ . '/../../lib/community/heartbeat.php';
+        vayuma_cm_heartbeat_tick($conn);
+    } catch (Throwable $tickError) {
+        error_log('VAYUMA community heartbeat tick skipped: ' . $tickError->getMessage());
+    }
+}
+
+/*
  * File-level integration hook for the offline fixture workflow. It is CLI-only
  * and must never bypass authentication or DB-backed ranking on an HTTP request.
  */
@@ -243,6 +264,17 @@ $session  = substr((string)($_GET['session_nonce'] ?? ''), 0, 64);
 $deviceId = substr((string)($_GET['device_id'] ?? ''), 0, 64);
 $sinceTs  = (string)($_GET['since_ts'] ?? '');
 $sinceSeq = (string)($_GET['since_seq'] ?? '');
+
+/*
+ * 2026-12-22 — keep the community alive without any external pipeline. Only a genuine
+ * first-page feed read ticks the engine: polls, "new since" checks, search and
+ * pagination are high-frequency and stay read-only. The wrapper swallows every error,
+ * so a broken heartbeat can never 500 or empty the feed (2026-12-14 outage rule).
+ */
+if ($cursor === '' && $queryFilter === '' && $sinceTs === ''
+    && (string)($_GET['poll'] ?? '') !== '1' && (string)($_GET['include_posts'] ?? '') !== '1') {
+    vayuma_cm_feed_heartbeat_tick($conn);
+}
 $excludeRaw = (string)($_GET['exclude_keys'] ?? '');
 $includeNewPosts = (string)($_GET['include_posts'] ?? '') === '1' && $sinceTs !== '';
 $isPollRequest = (string)($_GET['poll'] ?? '') === '1' && $sinceTs !== '';
