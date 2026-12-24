@@ -41,10 +41,16 @@ $navLinks = [
 require_once __DIR__ . '/includes/role_dashboard.php';
 require_once __DIR__ . '/includes/components/ui_kit.php';
 // KPI counts: each is independent and reads null ("—") when its table is unavailable.
+// Order counts come from lib/market_orders.php, which resolves whether this host's order
+// rows live in mp_orders (where api/market/checkout writes) or the bootstrapped `orders`
+// table. A host that can answer nothing yields null, and the strip renders "—" instead of
+// telling a member they have no orders.
+require_once __DIR__ . '/lib/market_orders.php';
+$consumerOrders = vayuma_mo_buyer_counts($conn, (int)$user_id);
 $consumerKpi = [
-    'pending' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND status = 'pending'", 'i', $user_id),
-    'accepted' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND status = 'accepted'", 'i', $user_id),
-    'orders' => vayuma_rd_count($conn, 'SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ?', 'i', $user_id),
+    'pending' => $consumerOrders['pending'],
+    'accepted' => $consumerOrders['accepted'],
+    'orders' => $consumerOrders['orders'],
     'saved' => vayuma_rd_count($conn, 'SELECT COUNT(*) AS n FROM saved_items WHERE user_id = ?', 'i', $user_id),
 ];
 $consumerUnread = vayuma_rd_unread($conn, $user_id);

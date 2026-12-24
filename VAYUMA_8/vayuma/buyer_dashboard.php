@@ -67,31 +67,18 @@ $stmt->close();
 $savedCount = $savedAvailable ? count($savedItems) : null;
 
 // ── Recent orders with timeline ──
-$recentOrders = [];
-$ordersAvailable = true;
-try {
-$stmt = $conn->prepare(
-    'SELECT o.id, o.produce_listing_id, o.quantity, o.unit, o.price_per_unit, o.total_amount,
-            o.status, o.created_at, pl.produce_name, pl.image,
-            u.full_name AS seller_name
-     FROM orders o
-     LEFT JOIN produce_listings pl ON pl.id = o.produce_listing_id
-     LEFT JOIN users u ON o.seller_id = u.id
-     WHERE o.buyer_id = ?
-     ORDER BY o.created_at DESC
-     LIMIT 5'
-);
-if (!$stmt) throw new RuntimeException('Orders prepare failed');
-$stmt->bind_param('i', $user_id);
-if (!$stmt->execute()) throw new RuntimeException('Orders query failed');
-$ordersResult = $stmt->get_result();
-if (!$ordersResult) throw new RuntimeException('Orders results unavailable');
-while ($row = $ordersResult->fetch_assoc()) {
-    $recentOrders[] = $row;
+// Read through lib/market_orders.php rather than a table name: the checkout writes
+// mp_orders while the bootstrapped schema only ever had `orders`, and a buyer must see
+// the orders they actually placed. An empty list and an unreadable host are different
+// states — the first gets the market CTA, the second says so.
+require_once __DIR__ . '/lib/market_orders.php';
+$ordersSource = vayuma_mo_orders_table($conn);
+$ordersAvailable = $ordersSource !== null;
+$recentOrders = $ordersAvailable ? vayuma_mo_buyer_recent_orders($conn, (int)$user_id, 5) : [];
+if (!$ordersAvailable) {
+    error_log('VAYUMA buyer dashboard: no orders table is readable on this host.');
 }
-$stmt->close();
-
-} catch (Throwable $e) { error_log('Buyer orders unavailable: '.$e->getMessage()); $recentOrders=[]; $ordersAvailable=false; }
+$ordersHref = $ordersSource === 'mp_orders' ? 'marketplace_orders.php' : 'my_orders.php';
 
 require_once __DIR__ . '/includes/workspace_components.php';
 $buyerSummary = vayuma_buyer_summary($conn, $user_id);
@@ -141,14 +128,16 @@ require_once __DIR__ . '/includes/ui_simple.php';
       ], 'Buyer summary');
 
       // Recent orders with status (buyer timeline). One card: a failure here never blanks the page.
-      $recentOrdersHtml = vayuma_rd_card('rd-recent-orders', vayuma_rd_t('sec_orders_t'), static function () use ($ordersAvailable, $recentOrders): string {
+      $recentOrdersHtml = vayuma_rd_card('rd-recent-orders', vayuma_rd_t('sec_orders_t'), static function () use ($ordersAvailable, $recentOrders, $ordersHref): string {
           if (!$ordersAvailable) {
               $body = '<p class="fw-errorbox" role="status">' . vayuma_rd_h(vayuma_rd_t('orders_unavailable')) . '</p>';
           } elseif (empty($recentOrders)) {
               $body = vayuma_rd_empty(vayuma_rd_t('sec_orders_et'), vayuma_rd_t('sec_orders_eb'), vayuma_rd_t('cta_market'), 'market_connect.php');
           } else {
               $body = vayuma_rd_list(array_map(static function (array $order): array {
-                  $status = (string)($order['status'] ?? '');
+                  // The bucket, not the raw enum: mp_orders and the legacy table disagree on
+                // 'rejected' vs 'declined', and only mp_orders keeps money state apart.
+                $status = (string)($order['status_bucket'] ?? $order['status'] ?? '');
                   return [
                       'title' => vayuma_rd_t('order_n', (int)($order['id'] ?? 0)) . ((string)($order['produce_name'] ?? '') !== '' ? ' · ' . $order['produce_name'] : ''),
                       'meta' => [
@@ -157,13 +146,19 @@ require_once __DIR__ . '/includes/ui_simple.php';
                           !empty($order['seller_name']) ? vayuma_rd_t('seller', $order['seller_name']) : '',
                           $status === 'accepted' ? vayuma_rd_t('review_payment') : '',
                       ],
-                      'href' => $status === 'accepted' ? 'payment.php?order_id=' . (int)($order['id'] ?? 0) : 'my_orders.php',
+                      // payment.php serves the legacy flow; mp_orders hosts pay through the
+                      // marketplace order screen, which is where those rows are readable at all.
+                      'href' => $status === 'accepted'
+                          ? ($ordersHref === 'marketplace_orders.php'
+                              ? 'marketplace_orders.php'
+                              : 'payment.php?order_id=' . (int)($order['id'] ?? 0))
+                          : $ordersHref,
                       'status' => $status,
                       'date' => $order['created_at'] ?? null,
                   ];
               }, $recentOrders), vayuma_rd_t('sec_orders_t'));
           }
-          return vayuma_rd_section('rd-recent-orders', vayuma_rd_t('sec_orders_t'), vayuma_rd_t('sec_orders_s'), $body, !empty($recentOrders) ? 'my_orders.php' : '');
+          return vayuma_rd_section('rd-recent-orders', vayuma_rd_t('sec_orders_t'), vayuma_rd_t('sec_orders_s'), $body, !empty($recentOrders) ? $ordersHref : '');
       });
       echo vayuma_rd_group('rd-orders', vayuma_rd_t('grp_orders'), vayuma_rd_card_open_requests($conn, (int)$user_id)
           . '<div class="vy-rd-slot" id="buyer-recent-orders">' . $recentOrdersHtml . '</div>');
