@@ -36,6 +36,10 @@ function vayuma_setup_files(): array
         // stakeholder verification audit trail (phase7) that the Verification
         // Center writes on every approve/reject decision.
         'database/migrations/020_community_social_decoupled.sql',
+        // Restores the one table from that era the community rebuild drops and never
+        // recreates. Runs immediately after 020 so a fresh host ends up with
+        // community_post_votes present — api/community/vote.php writes it on every vote.
+        'database/migrations/community/003_restore_decoupled_votes.sql',
         'database/migrations/021_community_notification_post_key.sql',
         'database/migrations/022_community_feed_algorithm.sql',
         'database/migrations/023_community_artifact_post_keys.sql',

@@ -41,7 +41,13 @@ DROP TABLE IF EXISTS community_circles;
 DROP TABLE IF EXISTS community_profiles;
 -- legacy-era leftovers seen on older databases:
 DROP TABLE IF EXISTS community_post_reactions;
-DROP TABLE IF EXISTS community_post_votes;
+-- community_post_votes is NOT dropped here. It belongs to the decoupled post_key era
+-- (020_community_social_decoupled.sql), this script never recreates it, and
+-- api/community/vote.php writes it on every vote — so dropping it here left hosts with a
+-- broken vote path and no migration that restored it. Its legacy (post_id) shape is
+-- cleaned up by 000_drop_legacy.sql, which sorts before the restore. Hosts that already
+-- ran the earlier version of this file get the table back from
+-- community/003_restore_decoupled_votes.sql.
 DROP TABLE IF EXISTS community_presence;
 
 -- ----------------------------------------------------------------------------
