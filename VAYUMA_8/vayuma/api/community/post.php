@@ -89,15 +89,37 @@ $decoupledVoteJoin = ($viewerUid > 0 && vayuma_cm_table_exists($conn, 'community
     ? " LEFT JOIN community_post_votes pv ON pv.post_key = LPAD(HEX(p.id), 16, '0') AND pv.user_id = {$viewerUid}" : '';
 $decoupledBmJoin = ($viewerUid > 0 && vayuma_cm_table_exists($conn, 'community_post_bookmarks'))
     ? " LEFT JOIN community_post_bookmarks pb ON pb.post_key = LPAD(HEX(p.id), 16, '0') AND pb.user_id = {$viewerUid}" : '';
+// Legacy profile-keyed joins are optional, exactly as in Feed.php's
+// hydration: on a database where 020 (or the 12-14 rebuild) has not created
+// community_votes / community_bookmarks / community_follows, an unguarded
+// JOIN made the whole query fail and every post read as a false 404.
+$legacyVoteJoin = vayuma_cm_table_exists($conn, 'community_votes')
+    ? " LEFT JOIN community_votes v ON v.profile_id = {$pid} AND v.target_type = 'post' AND v.target_id = p.id" : '';
+$legacyBmJoin = vayuma_cm_table_exists($conn, 'community_bookmarks')
+    ? " LEFT JOIN community_bookmarks bm ON bm.profile_id = {$pid} AND bm.post_id = p.id" : '';
+$followJoin = vayuma_cm_table_exists($conn, 'community_follows')
+    ? " LEFT JOIN community_follows f ON f.follower_id = {$pid} AND f.following_id = p.author_id" : '';
+$voteExprs = [];
+if ($decoupledVoteJoin !== '') { $voteExprs[] = 'pv.vote'; }
+if ($legacyVoteJoin !== '') { $voteExprs[] = 'v.vote'; }
+$voteExprs[] = '0';
+if ($decoupledBmJoin !== '' && $legacyBmJoin !== '') {
+    $savedExpr = 'CASE WHEN COALESCE(pb.post_key, bm.post_id) IS NULL THEN 0 ELSE 1 END';
+} elseif ($decoupledBmJoin !== '') {
+    $savedExpr = 'CASE WHEN pb.post_key IS NULL THEN 0 ELSE 1 END';
+} elseif ($legacyBmJoin !== '') {
+    $savedExpr = 'CASE WHEN bm.post_id IS NULL THEN 0 ELSE 1 END';
+} else {
+    $savedExpr = '0';
+}
+$followExpr = $followJoin !== '' ? 'CASE WHEN f.following_id IS NULL THEN 0 ELSE 1 END' : '0';
 $res = $conn->query('SELECT p.*, a.handle AS author_handle, a.display_name AS author_display, a.is_official,
-    COALESCE(' . ($decoupledVoteJoin !== '' ? 'pv.vote, ' : '') . 'v.vote,0) AS my_vote,
-    CASE WHEN COALESCE(' . ($decoupledBmJoin !== '' ? 'pb.post_key, ' : '') . 'bm.post_id) IS NULL THEN 0 ELSE 1 END AS i_saved,
-    CASE WHEN f.following_id IS NULL THEN 0 ELSE 1 END AS i_follow
+    COALESCE(' . implode(', ', $voteExprs) . ') AS my_vote,
+    ' . $savedExpr . ' AS i_saved,
+    ' . $followExpr . ' AS i_follow
   FROM community_posts p
-  JOIN community_profiles a ON a.id = p.author_id
-  LEFT JOIN community_votes v ON v.profile_id = ' . $pid . " AND v.target_type='post' AND v.target_id = p.id
-  LEFT JOIN community_bookmarks bm ON bm.profile_id = " . $pid . ' AND bm.post_id = p.id
-  LEFT JOIN community_follows f ON f.follower_id = ' . $pid . ' AND f.following_id = p.author_id'
+  JOIN community_profiles a ON a.id = p.author_id'
+  . $legacyVoteJoin . $legacyBmJoin . $followJoin
   . $decoupledVoteJoin . $decoupledBmJoin . '
   WHERE p.id = ' . $id . " LIMIT 1");
 $row = $res ? $res->fetch_assoc() : null;

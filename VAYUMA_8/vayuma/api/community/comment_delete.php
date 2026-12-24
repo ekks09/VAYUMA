@@ -24,4 +24,15 @@ $stmt->bind_param('i', $id);
 $stmt->execute();
 $stmt->close();
 $conn->query('UPDATE community_posts SET comment_count = GREATEST(0, comment_count - 1) WHERE id = ' . (int)$row['post_id']);
+// Keep the authoritative metrics counter in step (see comment_create.php);
+// Feed reads COALESCE(metrics.comment_count, posts.comment_count).
+if (vayuma_cm_table_exists($conn, 'community_post_metrics')) {
+    $mk = $conn->prepare("UPDATE community_post_metrics SET comment_count = GREATEST(0, comment_count - 1), updated_at = UTC_TIMESTAMP() WHERE post_key = ?");
+    if ($mk) {
+        $mkKey = sprintf('%016x', (int)$row['post_id']);
+        $mk->bind_param('s', $mkKey);
+        $mk->execute();
+        $mk->close();
+    }
+}
 vayuma_cm_json(true, ['ok' => true]);

@@ -41,10 +41,13 @@ $navLinks = [
 require_once __DIR__ . '/includes/role_dashboard.php';
 require_once __DIR__ . '/includes/components/ui_kit.php';
 // KPI counts: each is independent and reads null ("—") when its table is unavailable.
+// Order KPIs span BOTH order tables (checkout writes mp_orders; the legacy
+// `orders` table alone hid every store order from this dashboard).
+require_once __DIR__ . '/lib/market_orders.php';
 $consumerKpi = [
-    'pending' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND status = 'pending'", 'i', $user_id),
-    'accepted' => vayuma_rd_count($conn, "SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND status = 'accepted'", 'i', $user_id),
-    'orders' => vayuma_rd_count($conn, 'SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ?', 'i', $user_id),
+    'pending' => vayuma_mo_buyer_order_count($conn, $user_id, 'pending'),
+    'accepted' => vayuma_mo_buyer_order_count($conn, $user_id, 'accepted'),
+    'orders' => vayuma_mo_buyer_order_count($conn, $user_id, null),
     'saved' => vayuma_rd_count($conn, 'SELECT COUNT(*) AS n FROM saved_items WHERE user_id = ?', 'i', $user_id),
 ];
 $consumerUnread = vayuma_rd_unread($conn, $user_id);

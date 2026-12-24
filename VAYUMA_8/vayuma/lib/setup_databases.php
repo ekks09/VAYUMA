@@ -40,6 +40,12 @@ function vayuma_setup_files(): array
         'database/migrations/022_community_feed_algorithm.sql',
         'database/migrations/023_community_artifact_post_keys.sql',
         'database/migrations/024_stakeholder_verification_queue_index.sql',
+        // Restores community_post_votes after the 12-14 rebuild drops it
+        // without recreating it; widens uq_vote_mutation to post scope and
+        // renames aside any TIDB_SYNC-era wrong-shape vote table. Fully
+        // guarded/idempotent, so re-running it from Database Setup is a no-op
+        // on a healthy schema.
+        'database/migrations/025_community_post_votes_repair.sql',
         'database/migrations/2026_12_community_social.sql',
         'database/migrations/2026_12_farmer_stage_community_marketplace.sql',
         'database/migrations/2026_12_value_chain_community.sql',

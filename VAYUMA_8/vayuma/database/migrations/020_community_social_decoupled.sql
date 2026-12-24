@@ -10,7 +10,12 @@ SET NAMES utf8mb4;
 -- ---------------------------------------------------------------------------
 -- 1. community_post_votes — decoupled by post_key, no FK to community_posts
 -- user_id matches users.id (INT). Idempotent upsert key on (post_key, user_id)
--- plus idempotency key on (user_id, client_mutation_id) for offline dedup.
+-- plus idempotency key on (user_id, client_mutation_id, post_key) for offline
+-- dedup. The mutation key MUST include post_key (2026-12-24 repair, see
+-- 025_community_post_votes_repair.sql): keyed without it, a reused mutation
+-- id on a second post collided with the first post's vote row. Existing
+-- databases created with the 2-column key are widened by 025, because
+-- CREATE TABLE IF NOT EXISTS never alters a table that already exists.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS community_post_votes (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -22,7 +27,7 @@ CREATE TABLE IF NOT EXISTS community_post_votes (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_post_user (post_key, user_id),
-  UNIQUE KEY uq_vote_mutation (user_id, client_mutation_id),
+  UNIQUE KEY uq_vote_mutation (user_id, client_mutation_id, post_key),
   KEY idx_post_vote (post_key, vote),
   KEY idx_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
