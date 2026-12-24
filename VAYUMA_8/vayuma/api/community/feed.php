@@ -703,6 +703,92 @@ if ($excludedKeys !== []) {
     $ordered = array_values(array_filter($ordered, static fn($item) => !in_array($item['post_key'], $excludedKeys, true)));
 }
 
+/**
+ * Batch-read metrics, the viewer's votes and the viewer's bookmarks for a page of posts.
+ *
+ * These three tables come from 020_community_social_decoupled.sql and are addressed by
+ * post_key. community/2026_12_14_full_rebuild.sql DROPS community_post_votes, so a host
+ * may legitimately be missing any one of them, and an unguarded prepare() returning false
+ * makes the next bind_param() a fatal Error: an HTML 500, no feed for a signed-in member,
+ * and assets/js/community.js could only report a bare "server" code with nothing to act on.
+ * Each lookup is therefore skipped when the table is absent, null-checked, and
+ * exception-safe; a degraded lookup yields empty so the feed still renders with zeroes.
+ *
+ * @return array{0: array<string,array<string,int>>, 1: array<string,int>, 2: array<string,bool>}
+ */
+function vayuma_cm_feed_social_rows(mysqli $conn, array $postKeys, int $uid): array
+{
+    $metrics = [];
+    $userVotes = [];
+    $userBookmarks = [];
+    if ($postKeys === []) {
+        return [$metrics, $userVotes, $userBookmarks];
+    }
+    $keyList = implode(',', array_fill(0, count($postKeys), '?'));
+    $rows = static function (string $table, string $sql, string $types, array $args) use ($conn): array {
+        if (!vayuma_cm_table_exists($conn, $table)) {
+            return [];
+        }
+        try {
+            $stmt = $conn->prepare($sql);
+            if (!$stmt) {
+                error_log('VAYUMA community feed: could not prepare a lookup on ' . $table . '.');
+                return [];
+            }
+            if ($types !== '') {
+                $stmt->bind_param($types, ...$args);
+            }
+            $stmt->execute();
+            $res = $stmt->get_result();
+            $out = [];
+            while ($res && ($r = $res->fetch_assoc())) {
+                $out[] = $r;
+            }
+            $stmt->close();
+            return $out;
+        } catch (Throwable $e) {
+            error_log('VAYUMA community feed: lookup failed on ' . $table . '.');
+            return [];
+        }
+    };
+
+    foreach ($rows(
+        'community_post_metrics',
+        "SELECT post_key, upvotes, downvotes, score, comment_count FROM community_post_metrics WHERE post_key IN ($keyList)",
+        str_repeat('s', count($postKeys)),
+        $postKeys
+    ) as $r) {
+        $metrics[(string)$r['post_key']] = [
+            'upvotes' => (int)$r['upvotes'],
+            'downvotes' => (int)$r['downvotes'],
+            'score' => (int)$r['score'],
+            'comment_count' => (int)$r['comment_count'],
+        ];
+    }
+
+    if ($uid > 0) {
+        $viewerTypes = 'i' . str_repeat('s', count($postKeys));
+        $viewerArgs = array_merge([$uid], $postKeys);
+        foreach ($rows(
+            'community_post_votes',
+            "SELECT post_key, vote FROM community_post_votes WHERE user_id = ? AND post_key IN ($keyList)",
+            $viewerTypes,
+            $viewerArgs
+        ) as $r) {
+            $userVotes[(string)$r['post_key']] = (int)$r['vote'];
+        }
+        foreach ($rows(
+            'community_post_bookmarks',
+            "SELECT post_key FROM community_post_bookmarks WHERE user_id = ? AND post_key IN ($keyList)",
+            $viewerTypes,
+            $viewerArgs
+        ) as $r) {
+            $userBookmarks[(string)$r['post_key']] = true;
+        }
+    }
+    return [$metrics, $userVotes, $userBookmarks];
+}
+
 // --- Batch metrics lookup ----------------------------------------------------
 $pagePosts = array_slice($ordered, 0, $limit);
 $postKeys = array_values(array_unique(array_map(fn($p) => (string)($p['post_key'] ?? ''), $pagePosts)));
@@ -711,40 +797,7 @@ $userVotes = [];
 $userBookmarks = [];
 
 if ($postKeys !== []) {
-    $keyList = implode(',', array_fill(0, count($postKeys), '?'));
-    $stmt = $conn->prepare("SELECT post_key, upvotes, downvotes, score, comment_count FROM community_post_metrics WHERE post_key IN ($keyList)");
-    $stmt->bind_param(str_repeat('s', count($postKeys)), ...$postKeys);
-    $stmt->execute();
-    $res = $stmt->get_result();
-    while ($res && ($r = $res->fetch_assoc())) {
-        $metrics[(string)$r['post_key']] = [
-            'upvotes' => (int)$r['upvotes'],
-            'downvotes' => (int)$r['downvotes'],
-            'score' => (int)$r['score'],
-            'comment_count' => (int)$r['comment_count'],
-        ];
-    }
-    $stmt->close();
-
-    if ($uid > 0) {
-        $stmt = $conn->prepare("SELECT post_key, vote FROM community_post_votes WHERE user_id = ? AND post_key IN ($keyList)");
-        $stmt->bind_param('i' . str_repeat('s', count($postKeys)), $uid, ...$postKeys);
-        $stmt->execute();
-        $res = $stmt->get_result();
-        while ($res && ($r = $res->fetch_assoc())) {
-            $userVotes[(string)$r['post_key']] = (int)$r['vote'];
-        }
-        $stmt->close();
-
-        $stmt = $conn->prepare("SELECT post_key FROM community_post_bookmarks WHERE user_id = ? AND post_key IN ($keyList)");
-        $stmt->bind_param('i' . str_repeat('s', count($postKeys)), $uid, ...$postKeys);
-        $stmt->execute();
-        $res = $stmt->get_result();
-        while ($res && ($r = $res->fetch_assoc())) {
-            $userBookmarks[(string)$r['post_key']] = true;
-        }
-        $stmt->close();
-    }
+    [$metrics, $userVotes, $userBookmarks] = vayuma_cm_feed_social_rows($conn, $postKeys, $uid);
 }
 
 // --- Record exposure for shown posts ----------------------------------------

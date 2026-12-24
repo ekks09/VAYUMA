@@ -42,12 +42,34 @@ if (!in_array($direction, ['up', 'down', 'clear'], true)) {
 
 $vote = $direction === 'clear' ? 0 : ($direction === 'up' ? 1 : -1);
 
+/*
+ * Both the idempotency read below and the write inside the transaction address the
+ * decoupled post_key tables from 020_community_social_decoupled.sql, and
+ * community/2026_12_14_full_rebuild.sql drops community_post_votes — so a host may not
+ * have it. Answer with a coded JSON envelope instead of a fatal Error from bind_param()
+ * on false: assets/js/community.js reads res.json() with a fallback, so an HTML 500
+ * would surface as an unexplained "server" toast while this says what is wrong.
+ *
+ * The client deliberately must NOT queue this response: outboxFlush() stops at the first
+ * failure and keeps everything, so a permanently unavailable table would wedge every
+ * pending mutation behind one doomed vote. 'server' is reported, not 'offline'.
+ */
+$missingStore = vayuma_cm_vote_store_available($conn);
+if ($missingStore !== null) {
+    error_log('VAYUMA community vote: table ' . $missingStore . ' is not present.');
+    vayuma_cm_fail('server', 'Voting is temporarily unavailable.', 503);
+}
+
 // 16-hex keys are the deterministic keys of farmer-created posts
 // (sprintf('%016x', community_posts.id)); they must resolve to a live,
 // visible post so votes can never be recorded against deleted or forged
 // ids. 64-hex keys are artifact-backed external posts with no database row.
 if (strlen($postKey) === 16) {
     $stmt = $conn->prepare("SELECT id FROM community_posts WHERE id = CAST(CONV(?, 16, 10) AS UNSIGNED) AND status = 'published' LIMIT 1");
+    if (!$stmt) {
+        error_log('VAYUMA community vote: post lookup unavailable.');
+        vayuma_cm_fail('server', 'Voting is temporarily unavailable.', 503);
+    }
     $stmt->bind_param('s', $postKey);
     $stmt->execute();
     $existsRow = $stmt->get_result()->fetch_assoc();
@@ -60,6 +82,12 @@ if (strlen($postKey) === 16) {
 // Idempotency: same client_mutation_id already processed -> return current state
 if ($clientMutationId !== '') {
     $stmt = $conn->prepare('SELECT vote FROM community_post_votes WHERE user_id = ? AND client_mutation_id = ? AND post_key = ? LIMIT 1');
+    if (!$stmt) {
+        // Coded JSON, never a fatal Error from the bind_param() below. The client retries
+        // this mutation on its own after the table is restored — 503 says "later".
+        error_log('VAYUMA community vote: idempotency lookup unavailable.');
+        vayuma_cm_fail('server', 'Voting is temporarily unavailable.', 503);
+    }
     $stmt->bind_param('iss', $userId, $clientMutationId, $postKey);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -155,6 +183,10 @@ function fetch_metrics(mysqli $conn, array $postKeys): array
     $unique = array_values(array_unique($postKeys));
     $keyList = implode(',', array_fill(0, count($unique), '?'));
     $stmt = $conn->prepare("SELECT post_key, upvotes, downvotes, score, comment_count FROM community_post_metrics WHERE post_key IN ($keyList)");
+    if (!$stmt) {
+        error_log('VAYUMA community vote: metrics read unavailable.');
+        return [];
+    }
     $stmt->bind_param(str_repeat('s', count($unique)), ...$unique);
     $stmt->execute();
     $res = $stmt->get_result();
@@ -169,4 +201,25 @@ function fetch_metrics(mysqli $conn, array $postKeys): array
     }
     $stmt->close();
     return $out;
+}
+
+/**
+ * Name of the first decoupled vote table this host does not have, or null when both exist.
+ *
+ * 020_community_social_decoupled.sql created them; community/2026_12_14_full_rebuild.sql
+ * drops community_post_votes and never recreates it. "Absent" is therefore a real host
+ * state, and the endpoint has to answer it as a coded JSON envelope rather than as a fatal
+ * Error from bind_param() on false — assets/js/community.js parses res.json() with a
+ * fallback that reports an unexplained "server" toast, and outboxFlush() keeps every
+ * mutation after the first failure, so a permanently broken table must not be queued as if
+ * it were a network blip.
+ */
+function vayuma_cm_vote_store_available(mysqli $conn): ?string
+{
+    foreach (['community_post_votes', 'community_post_metrics'] as $requiredTable) {
+        if (!vayuma_cm_table_exists($conn, $requiredTable)) {
+            return $requiredTable;
+        }
+    }
+    return null;
 }
