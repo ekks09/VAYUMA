@@ -16,13 +16,17 @@ test('§1.2 community cards: flat Reddit-style feed cards (2026-12-10 user overr
   // Circle cards, squircle emblems and host pills were dropped with the old
   // community UI; the page now renders the specified feed cards.
   const page = read('farmer_community.php');
-  const lib = read('lib/community_reddit.php');
-  const css = read('assets/css/community-feed.css');
-  assert.ok(lib.includes('vc-post__topic'), 'topic badge');
-  assert.ok(lib.includes('vc-post__author'), '@author in metadata');
-  assert.ok(lib.includes('vc-post__meta'), 'metadata row');
-  assert.ok(css.includes('.vc-post {'), 'flat feed card');
-  assert.ok(css.includes('gap: 8px'), '8px feed gaps');
+  // community_reddit.php was dropped 2026-12-24; the feed cards are rendered by
+  // assets/js/community.js and styled by assets/css/community.css (.cm-* vocabulary).
+  const lib = read('assets/js/community.js');
+  const css = read('assets/css/community.css');
+  assert.ok(lib.includes("el('div', 'cm-who__top')"), 'author row');
+  assert.ok(lib.includes("el('span', 'cm-name'"), '@author in metadata');
+  assert.ok(lib.includes("el('a', 'cm-handle-link'"), 'handle link in metadata');
+  assert.ok(lib.includes("el('a', 'cm-circle-link'"), 'topic/circle badge');
+  assert.ok(lib.includes("el('div', 'cm-meta')"), 'metadata row');
+  assert.ok(css.includes('.cm-card{'), 'flat feed card');
+  assert.ok(css.includes('gap:8px'), '8px feed gaps');
   assert.doesNotMatch(page, /comm-circle__emblem|fd_vc_host|fd_vc_joined/, 'circle cards removed');
 });
 

@@ -182,9 +182,15 @@ $canSyncCommunityFeeds = $communitySyncBlock === '';
  * JavaScript is off; each form posts to api/admin/*.php and comes back here with a flash.
  */
 require_once __DIR__ . '/lib/admin/console.php';
+// Defines only — no output, no exit. Supplies vayuma_payment_readiness_panel(), which the
+// Subscriptions tab renders. Loaded here rather than in the panel include so a host without
+// the file shows an absent block instead of a fatal on the page.
+if (is_file(__DIR__ . '/includes/payment_gate.php')) {
+    require_once __DIR__ . '/includes/payment_gate.php';
+}
 $console = ['ready' => false, 'notice' => '', 'query' => '', 'people' => [], 'person' => null, 'queue' => [],
     'counts' => [], 'paymentsAttention' => 0, 'market' => ['categories' => [], 'recent' => []],
-    'staff' => [], 'presence' => ['online' => 0, 'people' => []], 'actions' => []];
+    'staff' => [], 'presence' => ['online' => 0, 'people' => []], 'actions' => [], 'payments' => null];
 $consoleQuery = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 80);
 $console['query'] = $consoleQuery;
 $consolePersonId = (int)($_GET['account'] ?? 0);
@@ -208,6 +214,12 @@ try {
         $console['staff'] = vayuma_ac_staff_ops($conn, 40);
         $console['presence'] = vayuma_ac_presence($conn, 5, 24);
         $console['actions'] = vayuma_ac_recent_actions($conn, 12);
+        // Payments readiness is environment state, not table state, so it is reported even
+        // when the console tables are unvalidated. vayuma_payment_readiness_panel() answers a
+        // structured failure itself, so it can never be the reason this page does not load.
+        if (function_exists('vayuma_payment_readiness_panel')) {
+            $console['payments'] = vayuma_payment_readiness_panel();
+        }
     }
 } catch (Throwable $consoleError) {
     // A console read must never blank the Control Room: report it, keep the rest rendering.
@@ -261,7 +273,7 @@ $icons = [
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#07140f"><meta name="robots" content="noindex,nofollow">
 <title>Admin Control Room | VAYUMA TRIX</title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="<?= vayuma_asset('assets/css/admin-control.css?v=4') ?>">
+<link rel="stylesheet" href="<?= vayuma_asset('assets/css/admin-control.css?v=5') ?>">
 </head>
 <body class="admin-control-page">
 <div class="ac-shell">

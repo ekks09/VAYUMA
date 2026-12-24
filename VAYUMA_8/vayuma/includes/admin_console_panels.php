@@ -229,6 +229,59 @@ $ago = static function ($value): string {
       <div class="ac-kpi ac-kpi--warn"><span>Payments needing attention</span><strong><?= number_format((int)$console['paymentsAttention']) ?></strong><small>failed or pending, 7 days</small></div>
     </div>
   </div>
+  <?php
+  /*
+   * Payments readiness (2026-12-24). 22 call sites gate checkout on the Paystack
+   * configuration, so one unset variable silently removes every pay button and the
+   * member-facing screens say only "temporarily unavailable". The Control Room states
+   * which named checks failed and whether the PAYMENTS_ENABLED kill switch is on.
+   *
+   * Identifiers and descriptions only: no key, key prefix, URL or fee amount is ever
+   * rendered, logged or put in the page — this markup is cached by the browser and
+   * screenshotted into support threads.
+   */
+  $pay = is_array($console['payments'] ?? null) ? $console['payments'] : null;
+  ?>
+  <section class="ac-pay-readiness" aria-label="Payments readiness">
+    <?php if ($pay === null || empty($pay['available'])): ?>
+      <h3 class="ac-subhead">Payments readiness</h3>
+      <p class="ac-empty">Readiness could not be evaluated on this host<?php
+        echo !empty($pay['error']) ? ' — ' . $h((string)$pay['error']) : '';
+      ?>. Check includes/payment_gate.php and the server error log.</p>
+    <?php else: ?>
+      <h3 class="ac-subhead">Payments readiness</h3>
+      <p class="ac-pay-state">
+        <?php if ($pay['processing']): ?>
+          <span class="ac-chip ac-chip--green">Payment processing enabled</span>
+        <?php elseif ($pay['ready']): ?>
+          <span class="ac-chip ac-chip--gold">Configuration complete, processing switched off</span>
+        <?php else: ?>
+          <span class="ac-chip ac-chip--red">Payment processing blocked</span>
+        <?php endif; ?>
+        <span class="ac-chip<?= $pay['enabled'] ? ' ac-chip--green' : '' ?>" data-pay-gate="PAYMENTS_ENABLED">
+          PAYMENTS_ENABLED: <?= $pay['enabled'] ? '1' : 'not 1' ?>
+        </span>
+        <span class="ac-pay-count"><?= count($pay['failing']) ?> of <?= count($pay['checks']) ?> checks failing</span>
+      </p>
+      <?php if ($pay['failing'] === []): ?>
+        <p class="ac-empty">Every configuration check passes. If a member still cannot pay, the
+          failure is outside configuration — inspect the Paystack account state.</p>
+      <?php else: ?>
+        <ul class="ac-pay-checks">
+          <?php foreach ($pay['checks'] as $check): if ($check['passed']) continue; ?>
+            <li data-pay-check="<?= $h((string)$check['key']) ?>">
+              <strong><?= $h((string)$check['key']) ?></strong>
+              <span><?= $h((string)$check['label']) ?></span>
+              <code><?= $h((string)$check['env']) ?></code>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+        <p class="ac-form-note">Names of failing checks only — this screen never prints a key, a
+          callback URL or a fee value. Set the variable in Render and reload; the gate opens on the
+          next request, no redeploy needed. Machine-readable report: <code>health.php?check=payments</code>.</p>
+      <?php endif; ?>
+    <?php endif; ?>
+  </section>
   <p class="ac-form-note">Plan prices, intervals and approvals live in <a href="admin_subscriptions.php">Plans &amp; payments</a>. This tab is for acting on a member.</p>
   <?php if (!$console['queue']): ?>
     <p class="ac-empty">Nothing is waiting: every subscription is active or free.</p>

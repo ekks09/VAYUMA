@@ -140,8 +140,8 @@ test('farm edit explains location verification and weather links to setup', () =
 test('community: new feed-first service wiring (2026-12-12 rebuild)', () => {
   // 2026-12-12 user order: the old screen and its farmer_circles world are
   // DROPPED; community.php is the new feed-first service and the sidebar links
-  // it. Legacy pins (community_reddit.php markup, INSERT INTO farmer_circles)
-  // retired together with the dropped design.
+  // it. Legacy pins (lib/community_reddit.php markup — the file itself was deleted on
+  // 2026-12-24 — and INSERT INTO farmer_circles) retired together with the dropped design.
   const page = read('community.php');
   assert.match(page, /lib\/community\/Feed\.php/);
   assert.match(page, /class="cm-header"/);

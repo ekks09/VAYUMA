@@ -199,11 +199,15 @@ test('Docker image ships certifi so runtime ingestion verifies with the same roo
 test('stylesheet ships the new panel classes and cache-busts the admin bundle', () => {
   for (const cls of ['ac-kpi-strip', 'ac-kpi--warn', 'ac-sync-note', 'ac-sync-status.is-success',
     'ac-sync-status.is-error', 'ac-source-table', 'ac-badge--healthy', 'ac-badge--degraded',
-    'ac-badge--disabled', 'ac-badge--awaiting', 'ac-disclosure', 'ac-button--primary']) {
+    'ac-badge--disabled', 'ac-badge--awaiting', 'ac-disclosure', 'ac-button--primary',
+    // Payments readiness block (2026-12-24): the Control Room names failing checks.
+    'ac-pay-readiness', 'ac-pay-checks', 'ac-pay-state']) {
     assert.ok(styles.includes(cls), `missing style: ${cls}`);
   }
   assert.ok(styles.includes('.ac-button[disabled]'), 'disabled controls are visibly inert');
-  assert.ok(dashboard.includes('admin-control.css?v=4'), 'stylesheet cache-busted for the new layout');
-  assert.ok(dashboard.includes("vayuma_asset('assets/css/admin-control.css?v=4')"),
-    'and emitted through the content-hash fingerprinter, not a hand-kept token');
+  // Bumped to v=5 with the payments readiness rules (2026-12-24). The token is handed to
+  // vayuma_asset(), which appends the file content hash, so it only has to move when the
+  // stylesheet does — and it must move, or browsers keep the old rules for a year.
+  assert.ok(dashboard.includes("vayuma_asset('assets/css/admin-control.css?v=5')"),
+    'stylesheet cache-busted through the content-hash fingerprinter');
 });

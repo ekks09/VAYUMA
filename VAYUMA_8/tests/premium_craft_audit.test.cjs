@@ -127,7 +127,9 @@ test('follow buttons render initial aria-pressed; JS flips it with the label', (
   // 2026-12-10 user override: the Reddit-style feed cards carry vote/comment/
   // share actions only — post-header follow left with the old circle UI.
   // Profile and lib follow toggles remain.
-  assert.ok(read('lib/community_reddit.php').includes('data-vc-vote-form'), 'community vote pill');
+  // community_reddit.php was dropped 2026-12-24 (zero includes, zero script tags;
+  // COMMUNITY_BUILD_LOG decision row 4). The vote pill is built in assets/js/community.js.
+  assert.ok(read('assets/js/community.js').includes("el('div', 'cm-vote')"), 'community vote pill');
   assert.ok(read('profile.php').includes('data-vc-follow-toggle aria-pressed="'), 'profile follow');
   assert.ok(read('lib/value_chain_community.php').includes('data-vc-follow-toggle aria-pressed="'), 'lib follow');
   const js = read('assets/js/field-actions.js');

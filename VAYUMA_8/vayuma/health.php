@@ -5,6 +5,13 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 $check = (string)($_GET['check'] ?? '');
 
+// A JSON endpoint has to return JSON even on a host that ships display_errors=On. The
+// "Warning: mysqli::real_connect(): Error while reading greeting packet" that
+// config/db.php emits while the database is unreachable otherwise lands in the body ahead
+// of the object, and every consumer's JSON.parse fails — during an outage, which is the
+// only moment anyone reads this endpoint. Diagnostics still reach the server error log.
+ini_set('display_errors', '0');
+
 // Payments readiness: value-free configuration + schema + extension report.
 // Never echoes configuration values, key prefixes or URLs — only booleans.
 if ($check === 'payments') {

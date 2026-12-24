@@ -137,6 +137,63 @@ Links expire after 45 minutes and work once. Requesting a new link voids older o
 
 Email-verification codes for registration and password recovery also use Brevo. For inline OTP mail, `BREVO_SENDER_EMAIL` (or legacy `BREVO_FROM_EMAIL`) must be an address verified in Brevo; a generated `no-reply@your-domain` address is not automatically verified. Alternatively, configure `BREVO_OTP_TEMPLATE_ID` with a verified sender on that Brevo template and set `VAYUMA_PUBLIC_URL`. Use **Admin → Database Setup → Email delivery** to send reset and OTP diagnostics; inspect the displayed Brevo response if either fails.
 
+## Paystack payments configuration (required for checkout)
+
+Payments are gated by `includes/payment_gate.php`. **Setting the two keys is not enough**: twelve
+`PAYSTACK_*`/`PAYMENTS_ENABLED` variables plus `APP_ENV` decide whether a member can pay, and one
+missing value silently removes every pay button from the storefront while the member-facing screens
+say only "temporarily unavailable". Twenty-two call sites go through the gate, so all of checkout
+disappears at once rather than half working. `PAYSTACK_SETUP.md` and
+`PAYSTACK_PRODUCTION_READINESS.md` cover the account-side steps; this section is the environment
+contract.
+
+```
+APP_ENV=production                       # production | staging | development | local | test
+PAYSTACK_ENV=live                        # must be live iff APP_ENV=production, otherwise test
+PAYSTACK_SECRET_KEY=sk_live_...          # server-side; hosted checkout needs no public key
+PAYSTACK_PUBLIC_KEY=pk_live_...          # optional; if set it must match PAYSTACK_ENV
+PAYSTACK_WEBHOOK_SECRET=...              # optional; enables signed webhook verification
+PAYSTACK_CURRENCY=KES                    # anything else fails the gate closed
+PAYSTACK_CAPABILITIES_CONFIRMED=1        # set once, after Paystack confirms the account
+PAYSTACK_CHECKOUT_CHANNELS=card,mobile_money,bank
+PAYSTACK_SUBSCRIPTION_CALLBACK_URL=https://<domain>/paystack_subscription_return.php
+PAYSTACK_MARKETPLACE_CALLBACK_URL=https://<domain>/api/market/paystack_return.php
+PAYSTACK_WEBHOOK_URL=https://<domain>/paystack_webhook.php
+PAYSTACK_MARKETPLACE_FEE_BPS=299         # integer 0-3000; 299 = 2.99% in production, 200 on staging
+PAYMENTS_ENABLED=1                       # kill switch for NEW checkouts, separate from the checks above
+```
+
+Constraints that actually bite, in the order the report checks them:
+
+1. `APP_ENV` must be one of the five recognised values. Unset it and `config/paystack.php` throws at
+   load, which takes the Paystack client with it.
+2. `PAYSTACK_ENV` must equal `live` in production and `test` everywhere else. A `sk_test_` key on a
+   production host fails `secret_key_mode_prefix`; so does a `sk_live_` key on staging.
+3. `PAYSTACK_CHECKOUT_CHANNELS` must be non-empty and every name must be one of
+   `card, bank, ussd, mobile_money, qr, bank_account, paylater`.
+4. All three callback/webhook URLs must parse as `https:` URLs with a host. An `http://` value fails
+   all three of `subscription_callback_https`, `marketplace_callback_https` and `webhook_url_https`.
+5. `PAYSTACK_MARKETPLACE_FEE_BPS` must be a plain integer within 0-3000. Blank, `2.5%`, negative or
+   out-of-range all return null and fail `marketplace_fee_bps_valid`.
+6. `PAYMENTS_ENABLED=1` is a separate gate. With the other twelve correct, `ready` is true and
+   `processing` is false: existing webhooks and returns keep reconciling payments already made, but no
+   new checkout can be started. That is intentional — pause sales without losing reconciliation.
+7. `PAYSTACK_WEBHOOK_SECRET` and `PAYSTACK_PUBLIC_KEY` are the only optional entries.
+   `lib/paystack_webhook_security.php` refuses a modern signed header when no webhook secret is
+   configured, and falls back to verifying with the API secret.
+
+### Verifying payments configuration
+
+- **Staff Access → Control Room → Subscriptions tab** shows the readiness block: the state
+  (enabled / switched off / blocked), the `PAYMENTS_ENABLED` gate, and the **names** of the failing
+  checks with a one-line description each. It never renders a key, a key prefix, a callback URL or a
+  fee amount — the page is browser-cached and ends up in support screenshots.
+- `GET /health.php?check=payments` returns the same verdict as JSON for monitoring, value-free.
+- Changes take effect on the next request; no redeploy is needed once the variables exist in Render.
+
+If every check passes and a member still cannot pay, the fault is not configuration: check the
+Paystack account state (live-mode activation, currency enablement, processor holds) instead.
+
 ## Subscription lifecycle scheduling (required)
 Expiry must not depend on users visiting the dashboard. Schedule the lifecycle processor with cron (or an equivalent scheduler):
 
