@@ -901,6 +901,31 @@ function vayuma_mo_seller_pending_on(mysqli $conn, string $source, int $sellerId
 */
 
 /**
+ * SQL identifiers the classic checkout, receipt and delivery screens need on this host.
+ *
+ * Those screens join one order table to the payments ledger and to produce_listings, and the
+ * listing key is named differently per era (listing_id on mp_orders, produce_listing_id on the
+ * legacy table). Returning null means there is no order table at all, which each caller turns into
+ * its own "we cannot find that order" state rather than a prepare() that fails mid-page.
+ *
+ * @return array{table:string,listing_column:string,has_payments:bool}|null
+ */
+function vayuma_mo_checkout_schema(mysqli $conn): ?array
+{
+    $table = vayuma_mo_order_table_for_id($conn);
+    if ($table === null) {
+        return null;
+    }
+    return [
+        'table' => $table,
+        'listing_column' => $table === 'mp_orders' ? 'listing_id' : 'produce_listing_id',
+        // payments is the classic ledger; a fresh marketplace install may not have it at all, and a
+        // receipt screen that joined against a missing table used to fatal instead of degrading.
+        'has_payments' => vayuma_mo_table_exists($conn, 'payments'),
+    ];
+}
+
+/**
  * How many rows a just-executed statement changed, or null when the driver cannot say.
  *
  * On a real mysqli connection this is simply $stmt->affected_rows. Some embedders leave that

@@ -284,3 +284,39 @@ test('every settlement and cancellation site now goes through the layer', () => 
   assert.ok(read('my_orders.php').includes('vayuma_mo_orders_table'),
     'the buyer ledger page still assumes one order table');
 });
+
+test('the checkout screens resolve the schema before naming a table', () => {
+  const shapes = [
+    [['mp_orders', 'payments'], { table: 'mp_orders', listing_column: 'listing_id', has_payments: true }],
+    [['orders', 'payments'], { table: 'orders', listing_column: 'produce_listing_id', has_payments: true }],
+    [['mp_orders', 'orders', 'payments'], { table: 'orders', listing_column: 'produce_listing_id', has_payments: true }],
+    [['mp_orders'], { table: 'mp_orders', listing_column: 'listing_id', has_payments: false }],
+  ];
+  for (const [tables, expected] of shapes) {
+    const r = run({ tables, call: 'vayuma_mo_checkout_schema($conn)' });
+    assert.deepEqual(r.out, expected, `host with ${tables.join('+')}`);
+  }
+  const none = run({ tables: [], call: 'vayuma_mo_checkout_schema($conn)' });
+  assert.equal(none.out, null, 'no order table means no checkout lookup is attempted at all');
+});
+
+test('receipt, delivery and produce pages name no order table themselves', () => {
+  const read = (rel) => fs.readFileSync(path.join(app, rel), 'utf8');
+  for (const rel of ['payment_success.php', 'mpesa_pending.php', 'mpesa_receipt.php', 'deliveries.php', 'request_delivery.php', 'my_produce.php']) {
+    const src = read(rel);
+    assert.doesNotMatch(src, /\bFROM orders\b/, `${rel} still hard-codes the legacy order table`);
+    assert.ok(src.includes('market_orders.php'), `${rel} never loads the compat layer`);
+  }
+  // The three receipt pages share the same skip: no order table, or no payments ledger.
+  for (const rel of ['payment_success.php', 'mpesa_pending.php', 'mpesa_receipt.php']) {
+    const src = read(rel);
+    assert.match(src, /vayuma_mo_checkout_schema\(\$conn\)/, `${rel} does not resolve the schema`);
+    assert.match(src, /has_payments/, `${rel} ignores whether the payments ledger exists`);
+    assert.match(src, /\{\$checkoutSchema\['listing_column'\]\}|\$checkoutSchema\['listing_column'\]/,
+      `${rel} still assumes the listing key is called produce_listing_id`);
+  }
+  // my_produce counts requests on every table the host has, so a migrated farmer is not under-counted.
+  const produce = read('my_produce.php');
+  assert.match(produce, /vayuma_mo_order_sources\(\$conn\)/, 'pending request counts no longer span one table only');
+  assert.match(produce, /implode\(' \+ ', \$pendingParts\)/, 'the per-table counts are added');
+});

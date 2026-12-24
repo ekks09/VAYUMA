@@ -2,7 +2,11 @@
 session_start();
 require_once __DIR__ . '/includes/role_routes.php';
 require_once __DIR__ . '/includes/language.php';require_once __DIR__.'/config/db.php';if(!isset($_SESSION['user_id'])||($_SESSION['logged_in']??false)!==true){header('Location: login.php');exit;}$userId=(int)$_SESSION['user_id'];$role=strtolower(trim($_SESSION['role']??''));$orders=null;
-try { $stmt=$conn->prepare("SELECT o.*,pl.produce_name,pl.location,u.full_name AS seller_name FROM orders o LEFT JOIN produce_listings pl ON o.produce_listing_id=pl.id LEFT JOIN users u ON o.seller_id=u.id WHERE o.buyer_id=? AND o.status='accepted' ORDER BY o.created_at DESC");
+try { require_once __DIR__ . '/lib/market_orders.php';
+// "Orders awaiting delivery" exists on both schemas; the listing key does not share a name, and the
+// table itself may be absent, which the page already turns into its 503 unavailable state.
+$orderTable=vayuma_mo_order_table_for_id($conn);$listingColumn=$orderTable==='mp_orders'?'listing_id':'produce_listing_id';
+$stmt=$orderTable===null?false:$conn->prepare("SELECT o.*,pl.produce_name,pl.location,u.full_name AS seller_name FROM $orderTable o LEFT JOIN produce_listings pl ON o.$listingColumn=pl.id LEFT JOIN users u ON o.seller_id=u.id WHERE o.buyer_id=? AND o.status='accepted' ORDER BY o.created_at DESC");
  if(!$stmt) throw new RuntimeException('Order prepare failed');$stmt->bind_param('i',$userId);if(!$stmt->execute() || !($orders=$stmt->get_result())) throw new RuntimeException('Order query failed');
 } catch(Throwable $e) { error_log('Accepted buyer orders unavailable: '.$e->getMessage());$orders=null;http_response_code(503); }
 ?>
