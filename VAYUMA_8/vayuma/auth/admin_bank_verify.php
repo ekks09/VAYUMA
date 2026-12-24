@@ -40,13 +40,18 @@ try {
 
     $adminId = (int)$_SESSION['user_id'];
     if ($status === 'paid') {
-        $stmt = $conn->prepare("UPDATE orders SET status='paid' WHERE id=? AND status='accepted'");
-        $stmt->bind_param('i', $payment['order_id']);
-        $stmt->execute();
-        $orderUpdated = $stmt->affected_rows === 1;
-        $stmt->close();
-        if (!$orderUpdated) {
-            throw new RuntimeException('The order is no longer awaiting payment.');
+        // The bank ledger keys on the classic orders table; a marketplace-only host settles in
+        // mp_orders.payment_status instead, because that table has no 'paid' status to write.
+        require_once __DIR__ . '/../lib/market_orders.php';
+        $settled = vayuma_mo_mark_paid($conn, (int)$payment['order_id']);
+        if (!$settled['ok']) {
+            // Never dress a server-side fault up as a state change the admin could retry: say which
+            // of the two it was.
+            throw new RuntimeException(match ($settled['reason'] ?? '') {
+                'no-order-table' => 'This installation has no order table to settle the payment against, so the payment was not verified. Reconcile the store schema first.',
+                'unconfirmed' => 'The order could not be confirmed as updated, so the payment was not verified. Try again.',
+                default => 'The order is no longer awaiting payment.',
+            });
         }
 
         $stmt = $conn->prepare("UPDATE payments SET status='paid',verified_by=?,verified_at=NOW(),paid_at=NOW() WHERE id=? AND status='pending'");

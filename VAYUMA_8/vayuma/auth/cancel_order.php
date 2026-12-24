@@ -40,12 +40,20 @@ if ($orderId === false || $orderId === null) {
     vayuma_cancel_fail('Choose a valid request to cancel.');
 }
 
+require_once __DIR__ . '/../lib/market_orders.php';
+
 try {
-    $stmt = $conn->prepare("UPDATE orders SET status = 'cancelled' WHERE id = ? AND buyer_id = ? AND status = 'pending'");
-    $stmt->bind_param('ii', $orderId, $buyerId);
-    $stmt->execute();
-    $cancelled = $stmt->affected_rows === 1;
-    $stmt->close();
+    // Two order schemas are in service. The classic table is what this screen has always written;
+    // on a marketplace-only host the id can only mean mp_orders, where a cancel must also give the
+    // listing its stock back and refund a paid Paystack order - so that host goes through
+    // vayuma_mo_transition() rather than a renamed UPDATE. See lib/market_orders.php.
+    $result = vayuma_mo_cancel_by_buyer($conn, $orderId, $buyerId);
+    $cancelled = (bool)$result['ok'];
+    if (!$cancelled && ($result['reason'] ?? '') === 'no-order-table') {
+        // A server-side fault is never dressed up as "someone got there first".
+        error_log('VAYUMA cancel: no order table on this host; order ' . $orderId . ' could not be cancelled.');
+        vayuma_cancel_fail('Orders cannot be cancelled on this installation right now. Please try again later.');
+    }
     if ($cancelled) {
         require_once __DIR__ . '/../lib/ai/events.php';
         vayuma_ai_event_publish($conn, 'order_cancelled', $buyerId, 'orders', $orderId, []);

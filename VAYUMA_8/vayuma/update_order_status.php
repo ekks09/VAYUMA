@@ -25,6 +25,85 @@ if ($orderId === false || $orderId === null || !is_string($status) || !in_array(
 }
 
 $sellerId = (int)$_SESSION['user_id'];
+
+/*
+ * Marketplace orders are answered by the store's own transition engine.
+ * api/market/checkout.php writes them to mp_orders, whose status enum is
+ * pending/accepted/declined/completed/cancelled: it has no 'rejected' and no 'paid' status, money
+ * lives in payment_status, and stock carries a stock_reserved marker. Reusing the statement below
+ * against mp_orders would either fail the enum or decrement the listing a second time, so
+ * vayuma_mo_transition() owns that path - it enforces the role matrix, moves stock atomically and
+ * raises a Paystack refund when money has already moved.
+ */
+require_once __DIR__ . '/lib/market_orders.php';
+if (vayuma_mo_order_table_for_id($conn) === 'mp_orders') {
+    $mpOrder = null;
+    try {
+        $mpSt = $conn->prepare('SELECT buyer_id, listing_id FROM mp_orders WHERE id = ? AND seller_id = ? LIMIT 1');
+        if ($mpSt) {
+            $mpSt->bind_param('ii', $orderId, $sellerId);
+            $mpSt->execute();
+            $mpOrder = $mpSt->get_result()->fetch_assoc();
+            $mpSt->close();
+        }
+    } catch (Throwable $mpLookup) {
+        error_log('VAYUMA seller update: marketplace order lookup failed: ' . $mpLookup->getMessage());
+    }
+    $respond = vayuma_mo_seller_respond($conn, $orderId, $sellerId, $status);
+    if ($respond['ok']) {
+        $_SESSION['seller_order_notice'] = $status === 'accepted'
+            ? 'The order was accepted and inventory was updated.'
+            : 'The order request was declined.';
+        $_SESSION['seller_order_notice_type'] = 'success';
+        try {
+            require_once __DIR__ . '/lib/ai/events.php';
+            $mpBuyer = (int)($mpOrder['buyer_id'] ?? 0);
+            vayuma_ai_event_publish(
+                $conn,
+                $status === 'accepted' ? 'order_accepted' : 'order_rejected',
+                $sellerId,
+                'mp_orders',
+                $orderId,
+                ['buyer_id' => $mpBuyer, 'listing_id' => (int)($mpOrder['listing_id'] ?? 0)]
+            );
+            if ($mpBuyer > 0) {
+                require_once __DIR__ . '/lib/farm_notifications.php';
+                if ($status === 'accepted') {
+                    vayuma_notification_push(
+                        $conn, $mpBuyer, 'order_accepted',
+                        'Produce request #' . $orderId . ' accepted',
+                        'The farmer accepted your request. Accepted orders and delivery details are in My Orders.',
+                        'order_status_' . $orderId . '_accepted', null, null, null,
+                        ['priority' => 'high', 'action_url' => 'my_orders.php']
+                    );
+                } else {
+                    vayuma_notification_push(
+                        $conn, $mpBuyer, 'order_rejected',
+                        'Produce request #' . $orderId . ' declined',
+                        'The farmer could not accept this request. You can request other produce on the marketplace.',
+                        'order_status_' . $orderId . '_rejected', null, null, null,
+                        ['action_url' => 'market_connect.php']
+                    );
+                }
+            }
+        } catch (Throwable $mpNotify) {
+            error_log('Buyer order notification unavailable: ' . $mpNotify->getMessage());
+        }
+    } else {
+        // Same honesty rule as everywhere else: a missing table or an unreadable driver is a server
+        // fault, never a claim that the order had already been answered.
+        $_SESSION['seller_order_notice'] = match ($respond['reason'] ?? '') {
+            'not-allowed' => (string)($respond['message'] ?? 'That change is not allowed.'),
+            'no-order-table' => 'This installation has no order table to update.',
+            'unconfirmed' => 'The order could not be confirmed as updated. Try again.',
+            default => 'The order could not be updated right now. Please try again.',
+        };
+        $_SESSION['seller_order_notice_type'] = 'error';
+    }
+    header('Location: seller_orders.php');
+    exit;
+}
+
 $transactionStarted = false;
 try {
     $conn->begin_transaction();
