@@ -5,7 +5,13 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
 if(!isset($_SESSION['user_id'])||($_SESSION['logged_in']??false)!==true){header('Location: login.php');exit;}
 $uid=(int)$_SESSION['user_id'];$orderId=(int)($_GET['order_id']??0);if($orderId<1){$_SESSION['delivery_error']='Choose a valid order for delivery.';header('Location: my_orders.php');exit;}
-$stmt=$conn->prepare("SELECT o.*,pl.produce_name,pl.location FROM orders o LEFT JOIN produce_listings pl ON pl.id=o.produce_listing_id WHERE o.id=? AND o.buyer_id=? AND o.status IN ('accepted','paid') LIMIT 1");$stmt->bind_param('ii',$orderId,$uid);$stmt->execute();$order=$stmt->get_result()->fetch_assoc();$stmt->close();if(!$order){$_SESSION['delivery_error']='This order was not found or is not ready for delivery.';header('Location: my_orders.php');exit;}
+require_once __DIR__ . '/lib/market_orders.php';
+// Was an unguarded prepare(): with no `orders` table $stmt came back false and the next line fataled
+// on bind_param(), so the delivery page never rendered for a marketplace buyer. 'paid' stays in the
+// status test because the legacy table stores money in status; mp_orders has no such status and its
+// accepted orders match on the first value.
+$orderTable=vayuma_mo_order_table_for_id($conn);$listingColumn=$orderTable==='mp_orders'?'listing_id':'produce_listing_id';
+$stmt=$orderTable===null?false:$conn->prepare("SELECT o.*,pl.produce_name,pl.location FROM $orderTable o LEFT JOIN produce_listings pl ON pl.id=o.$listingColumn WHERE o.id=? AND o.buyer_id=? AND o.status IN ('accepted','paid') LIMIT 1");if(!$stmt){$_SESSION['delivery_error']='That order is not on this installation. Marketplace orders are managed in Your marketplace orders.';header('Location: marketplace_orders.php');exit;}$stmt->bind_param('ii',$orderId,$uid);$stmt->execute();$order=$stmt->get_result()->fetch_assoc();$stmt->close();if(!$order){$_SESSION['delivery_error']='This order was not found or is not ready for delivery.';header('Location: my_orders.php');exit;}
 $stmt=$conn->prepare('SELECT * FROM delivery_requests WHERE order_id=? LIMIT 1');$stmt->bind_param('i',$orderId);$stmt->execute();$delivery=$stmt->get_result()->fetch_assoc();$stmt->close();
 $deliveryNotice=(string)($_SESSION['delivery_notice']??'');$deliveryError=(string)($_SESSION['delivery_error']??'');unset($_SESSION['delivery_notice'],$_SESSION['delivery_error']);
 function h($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}

@@ -116,7 +116,12 @@ test('community feed keeps one strip toolbar and card polish (2026-12-12 rebuild
   const page = read('community.php');
   assert.equal(count(page, 'class="cm-strip"'), 1, 'exactly one circle strip toolbar');
   assert.ok(read('assets/js/community.js').includes('cmSortBtn'), 'sort tabs kept');
-  assert.ok(read('lib/community_reddit.php').includes('comm_action\" value=\"vote\"'), 'legacy voting lib kept');
+  // The reddit-era voting form is gone with lib/community_reddit.php (dropped 2026-12-24).
+  // What has to stay pinned is the live contract: one vote control per card that sends the
+  // post_key plus an idempotency id, which is what api/community/vote.php deduplicates on.
+  const feed = read('assets/js/community.js');
+  assert.ok(feed.includes("endpoint: 'vote.php'"), 'the live card votes through vote.php');
+  assert.ok(/client_mutation_id/.test(feed), 'each vote carries an idempotency id');
   const css = read('assets/css/community-feed.css');
   assert.ok(css.includes('.vc-forums__tab'), 'topic tab styles');
   assert.ok(css.includes('.vc-post {'), 'post card polish');

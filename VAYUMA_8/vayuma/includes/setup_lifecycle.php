@@ -8,6 +8,7 @@
  * It never starts/commits a transaction and never trusts a posted farm id.
  */
 require_once __DIR__ . '/dashboard_sync.php';
+require_once __DIR__ . '/setup_requirements.php';
 
 /** Claim one setup POST inside its data transaction so retries are harmless. */
 function vayuma_setup_claim_submission($conn, int $userId, string $uuid, string $endpoint): string
@@ -75,7 +76,7 @@ function vayuma_complete_farmer_setup($conn, int $userId, int $farmId): array
     // setup paths must have the same persisted prerequisites before they can
     // stamp the dashboard's authoritative setup_completed_at field.
     $ready = $conn->prepare(
-        'SELECT f.farm_name, f.farm_size, f.farm_size_unit, f.land_tenure, '
+        'SELECT f.farm_name, f.farm_size, f.farm_size_unit, '
         . 'EXISTS(SELECT 1 FROM farm_locations fl WHERE fl.farm_id=f.id AND '
         . '(NULLIF(TRIM(fl.county_name), \'\') IS NOT NULL OR fl.county_id IS NOT NULL OR (fl.latitude IS NOT NULL AND fl.longitude IS NOT NULL))) AS has_location, '
         . 'EXISTS(SELECT 1 FROM farm_crops fc WHERE fc.farm_id=f.id AND fc.is_primary=1 AND NULLIF(TRIM(fc.crop_name), \'\') IS NOT NULL) AS has_primary, '
@@ -87,14 +88,11 @@ function vayuma_complete_farmer_setup($conn, int $userId, int $farmId): array
     if (!$ready->execute()) { $ready->close(); throw new RuntimeException('Setup completion validation unavailable'); }
     $record = $ready->get_result()->fetch_assoc() ?: null;
     $ready->close();
-    $validFarm = $record
-        && trim((string)($record['farm_name'] ?? '')) !== ''
-        && is_numeric($record['farm_size'] ?? null) && (float)$record['farm_size'] > 0
-        && in_array(strtolower(trim((string)($record['farm_size_unit'] ?? ''))), ['acres', 'hectares'], true)
-        && trim((string)($record['land_tenure'] ?? '')) !== ''
-        && (int)($record['has_location'] ?? 0) === 1
-        && (int)($record['has_primary'] ?? 0) === 1
-        && !empty($record['consent_at']);
+    // Same evaluator the dashboard strip, the wizard rail and the notification
+    // reminders use (includes/setup_requirements.php). Previously this gate
+    // spelled its conditions out by hand, which is how the strip came to show
+    // "4/4 · 100%" for a farmer this function was about to refuse.
+    $validFarm = $record && vayuma_setup_gate_satisfied(vayuma_setup_eval_flags($record));
     if (!$validFarm) return ['status' => 'requirements_missing'];
 
     $ins = $conn->prepare('INSERT IGNORE INTO farmer_intelligence_profiles (user_id) VALUES (?)');
@@ -114,5 +112,60 @@ function vayuma_complete_farmer_setup($conn, int $userId, int $farmId): array
 
     $sync = syncFarmerDashboardState($conn, $userId, $farmId, true);
     if (($sync['status'] ?? '') !== 'synced') throw new RuntimeException('Setup completion sync unavailable');
+    // Tell the farmer, in the Notification Centre, that the engine now has
+    // their details — and name the one optional thing still missing, so the
+    // message is about their farm rather than a generic congratulations.
+    // Deduped per farm, so re-running completion never spams the inbox.
+    try {
+        require_once __DIR__ . '/../lib/farm_notifications.php';
+        $lang = (($_SESSION['vayuma_language'] ?? 'en') === 'sw') ? 'sw' : 'en';
+        $copy = vayuma_setup_completion_copy($conn, $userId, $farmId, $lang);
+        vayuma_notification_push($conn, $userId, 'setup_complete', $copy['title'], $copy['body'],
+            'nc_setup_complete:' . $userId . ':' . $farmId, $farmId, null, null, ['priority' => 'low']);
+    } catch (Throwable $notifyFailed) {
+        // A notification that cannot be written must never undo a valid setup.
+        error_log('VAYUMA setup-complete notice skipped: ' . $notifyFailed->getMessage());
+    }
     return $sync;
+}
+
+/**
+ * Completion message in the farmer's language, naming their farm and the next
+ * optional step. Copy lives here (not in includes/lang_setup.php) because this
+ * runs inside POST handlers that never load the page dictionary — same rule as
+ * the sync-generated checklist text in dashboard_sync.php.
+ *
+ * @return array{title:string,body:string}
+ */
+function vayuma_setup_completion_copy($conn, int $userId, int $farmId, string $lang): array
+{
+    $farmName = '';
+    try {
+        $stmt = $conn->prepare('SELECT farm_name FROM farms WHERE id = ? AND user_id = ? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('ii', $farmId, $userId);
+            if ($stmt->execute()) $farmName = trim((string)($stmt->get_result()->fetch_assoc()['farm_name'] ?? ''));
+            $stmt->close();
+        }
+    } catch (Throwable $e) { $farmName = ''; }
+    $name = $farmName !== '' ? mb_substr($farmName, 0, 60) : ($lang === 'sw' ? 'shamba lako' : 'your farm');
+
+    $nextLabel = '';
+    try {
+        $state = vayuma_setup_requirements($conn, $userId, $farmId, $lang);
+        $nextLabel = (string)($state['next_recommended']['label'] ?? '');
+    } catch (Throwable $e) { $nextLabel = ''; }
+
+    if ($lang === 'sw') {
+        $title = 'Usajili wa shamba umekamilika';
+        $body = $nextLabel !== ''
+           ? 'VAYUMA sasa ina taarifa zinazohitajika za ' . $name . '. Ili kupata ushauri bora zaidi: ' . mb_strtolower($nextLabel) . '.'
+            : 'Taarifa zote za ' . $name . ' zimekamilika. Vikumbusho vya upanzi, soko na ushauri wa AI vimefunguliwa.';
+    } else {
+        $title = 'Farm setup complete';
+        $body = $nextLabel !== ''
+            ? 'VAYUMA now has what it needs for ' . $name . '. To sharpen your advice: ' . mb_strtolower($nextLabel) . '.'
+            : 'Everything needed for ' . $name . ' is on file. Planting reminders, market matching and AI advice are now active.';
+    }
+    return ['title' => $title, 'body' => $body];
 }

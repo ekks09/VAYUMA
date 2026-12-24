@@ -54,19 +54,34 @@ if (!vayuma_csrf_valid()) {
 
 $body = json_decode((string)file_get_contents('php://input'), true);
 $in = is_array($body) ? $body : $_POST;
-$cap = max(1, min(24, (int)($in['cap'] ?? 6)));
+// cap is optional: omitting it lets the engine pick by corpus size (an empty
+// community publishes faster than a stocked one). A number here is respected exactly.
+$cap = (int)($in['cap'] ?? 0);
+$cap = $cap > 0 ? max(1, min(24, $cap)) : 0;
 try {
-    $report = vayuma_cm_heartbeat_run($conn, ['force' => true, 'daily_cap' => $cap]);
+    $opts = ['force' => true];
+    if ($cap > 0) $opts['daily_cap'] = $cap;
+    $report = vayuma_cm_heartbeat_run($conn, $opts);
 } catch (Throwable $error) {
+    // 2026-12-22 live defect: this swallowed the real cause and told the operator nothing.
+    // An admin is allowed to see the actual database error — it is their own server.
     error_log('VAYUMA admin heartbeat failed: ' . $error->getMessage());
     http_response_code(503);
     echo json_encode(['ok' => false, 'error' => ['code' => 'heartbeat_failed',
-        'message' => 'The community heartbeat could not run on this host. No posts were changed.']]);
+        'message' => 'The community heartbeat could not run. No posts were changed.',
+        'reason' => strtolower(substr(preg_replace('/[^a-z0-9]+/i', '_', $error->getMessage()), 0, 90)),
+        'detail' => $error->getMessage(),
+        'where' => basename($error->getFile()) . ':' . $error->getLine()]]);
     exit;
 }
+if (empty($report['ran'])) {
+    // Not an exception, but not a publish either: say which guard stopped it.
+    error_log('VAYUMA admin heartbeat idle: ' . (string)($report['reason'] ?? 'unknown'));
+}
 $notice = vayuma_community_ingest_notice(null, ['artifact_posts' => count($report['published'])]);
+$report['cap_label'] = (int)($report['cap'] ?? 0) . ' per day (' . (string)($report['cap_source'] ?? 'automatic') . ')';
 echo json_encode(['ok' => true, 'data' => $report + ['actor' => $uid,
     'message' => empty($report['published'])
-        ? 'Nothing was due: every circle already has recent content, or today\'s cap is reached.'
+        ? 'Nothing was due (' . (string)($report['reason'] ?? 'unknown') . '): every circle already has recent content, or today\'s cap is reached.'
         : 'Published ' . count($report['published']) . ' VAYUMA desk prompt(s) into the quiet circles.'],
     'notice' => $notice]);

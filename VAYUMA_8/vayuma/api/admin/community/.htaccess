@@ -1,7 +1,14 @@
 # The parent /api/.htaccess denies every file by default. Expose only the
-# browser-facing Community admin endpoints; both independently enforce
+# browser-facing Community admin endpoints; each one independently enforces
 # logged-in admin authorization and CSRF before performing any action.
-<FilesMatch "^(trigger_ingest|review_source)\.php$">
+#
+# 2026-12-22 live defect: heartbeat.php and health.php were added to this folder but not
+# listed here, so Apache answered 403 "client denied by server configuration" (an HTML
+# body) BEFORE PHP ran. The Control Room's fetch could not parse it and reported "the
+# heartbeat could not run, no posts were changed" — while the same engine worked when
+# driven by feed traffic, because that path never goes through HTTP. Any new endpoint in
+# this directory MUST be added below, or it is unreachable from the browser.
+<FilesMatch "^(trigger_ingest|review_source|heartbeat|health)\.php$">
   <IfModule mod_authz_core.c>
     Require all granted
   </IfModule>

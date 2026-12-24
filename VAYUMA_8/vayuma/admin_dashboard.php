@@ -77,7 +77,15 @@ $stats = [
     'staffTotal' => $scalar('SELECT COUNT(DISTINCT onboarded_by_user_id) FROM onboarding_records WHERE onboarded_by_user_id IS NOT NULL'),
     'listings' => $scalar("SELECT COUNT(*) FROM produce_listings WHERE status='available'"),
     'orders' => $scalar('SELECT COUNT(*) FROM marketplace_orders'),
-    'community' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='published'"),
+    // Truthful community count (2026-12-22): what a member's feed can actually render.
+    // Example field notes ('vf-*'), non-canonical county copies ('kn:*') and expired
+    // alerts are published rows that the feed rules never serve, so counting them made
+    // this KPI a number no member could ever reconcile with the app.
+    'community' => $scalar("SELECT COUNT(*) FROM community_posts p WHERE p.status='published'
+        AND (p.valid_until IS NULL OR p.valid_until >= CURDATE())
+        AND (p.seed_key IS NULL OR p.seed_key NOT LIKE 'vf-%')
+        AND (p.seed_key IS NULL OR p.seed_key NOT LIKE 'kn:%' OR RIGHT(p.seed_key,4) = ':1:1')"),
+    'communityAll' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='published'"),
     'communityPending' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='pending_review'"),
     'verificationPending' => $scalar("SELECT COUNT(*) FROM stakeholder_profiles WHERE verification_status='pending'"),
     'knowledgePending' => $scalar("SELECT COUNT(*) FROM agro_knowledge_records WHERE verification_status='pending_review' AND is_active=1"),
@@ -163,6 +171,68 @@ $communitySyncBlock = !$communityAdminSession ? 'Admin session required'
     : (!$communityDiag['available'] ? 'Source configuration is not readable on this host'
     : (!$communityDiag['trigger_configured'] ? 'The ingestion trigger secret is not configured on this host' : ''));
 $canSyncCommunityFeeds = $communitySyncBlock === '';
+/*
+ * CONTROL ROOM CONSOLE (2026-12-22). The operator's report: "that entire Admin Dashboard
+ * needs a massive revamp … those new functions don't do any meaning". So the dashboard is
+ * now a tabbed console whose every tab can act, not only measure: People (edit any
+ * account, change category, grant/revoke Staff, deactivate, merge, delete), Subscriptions
+ * (activate a member whose payment failed), Marketplace (add produce with its photo, stored
+ * in TiDB), Community (who is online, who posted, what the engine published) and Staff Ops
+ * (per-account onboarding progress). Reads are server-side so the page is useful even when
+ * JavaScript is off; each form posts to api/admin/*.php and comes back here with a flash.
+ */
+require_once __DIR__ . '/lib/admin/console.php';
+// Defines only — no output, no exit. Supplies vayuma_payment_readiness_panel(), which the
+// Subscriptions tab renders. Loaded here rather than in the panel include so a host without
+// the file shows an absent block instead of a fatal on the page.
+if (is_file(__DIR__ . '/includes/payment_gate.php')) {
+    require_once __DIR__ . '/includes/payment_gate.php';
+}
+$console = ['ready' => false, 'notice' => '', 'query' => '', 'people' => [], 'person' => null, 'queue' => [],
+    'counts' => [], 'paymentsAttention' => 0, 'market' => ['categories' => [], 'recent' => []],
+    'staff' => [], 'presence' => ['online' => 0, 'people' => []], 'actions' => [], 'payments' => null];
+$consoleQuery = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 80);
+$console['query'] = $consoleQuery;
+$consolePersonId = (int)($_GET['account'] ?? 0);
+$adminTab = (string)preg_replace('/[^a-z]/', '', (string)($_GET['tab'] ?? ''));
+try {
+    $console['ready'] = vayuma_ac_table($conn, 'user_account_flags')
+        && $conn->query('SELECT is_staff, staff_note FROM user_account_flags LIMIT 1') !== false
+        && vayuma_ac_table($conn, 'admin_console_audit');
+    if (!$console['ready']) {
+        $console['notice'] = 'Console tables are not migrated on this host yet. Run database/migrations/2026_12_22_admin_console.sql in TiDB, then reload — the rest of the Control Room keeps working without it.';
+    } else {
+        $console['people'] = vayuma_ac_people($conn, $consoleQuery, 15, 0);
+        if ($consolePersonId > 0) $console['person'] = vayuma_ac_person($conn, $consolePersonId);
+        $console['queue'] = vayuma_ac_subscription_queue($conn, 15);
+        $res = $conn->query('SELECT status, COUNT(*) AS n FROM user_subscriptions GROUP BY status');
+        while ($res && ($r = $res->fetch_assoc())) $console['counts'][(string)$r['status']] = (int)$r['n'];
+        $res = $conn->query("SELECT COUNT(*) AS n FROM subscription_payments WHERE status IN ('failed','pending')
+            AND created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY)");
+        $console['paymentsAttention'] = (int)(($res && ($r = $res->fetch_assoc())) ? $r['n'] : 0);
+        $console['market'] = vayuma_ac_marketplace_state($conn, 12);
+        $console['staff'] = vayuma_ac_staff_ops($conn, 40);
+        $console['presence'] = vayuma_ac_presence($conn, 5, 24);
+        $console['actions'] = vayuma_ac_recent_actions($conn, 12);
+        // Payments readiness is environment state, not table state, so it is reported even
+        // when the console tables are unvalidated. vayuma_payment_readiness_panel() answers a
+        // structured failure itself, so it can never be the reason this page does not load.
+        if (function_exists('vayuma_payment_readiness_panel')) {
+            $console['payments'] = vayuma_payment_readiness_panel();
+        }
+    }
+} catch (Throwable $consoleError) {
+    // A console read must never blank the Control Room: report it, keep the rest rendering.
+    $console['notice'] = 'Console data could not be read: ' . $consoleError->getMessage();
+    error_log('VAYUMA admin console read failed: ' . $consoleError->getMessage());
+}
+$produceCategories = array_values(array_unique(array_merge(
+    array_column($console['market']['categories'], 'category'),
+    ['Maize', 'Beans', 'Vegetables', 'Fruits', 'Dairy', 'Poultry', 'Irish potatoes', 'Fish', 'Honey', 'Seeds', 'Firewood', 'Other']
+)));
+$roleOptions = function_exists('vayuma_account_roles') ? vayuma_account_roles() : [];
+$nextTab = static fn(string $tab): string => 'admin_dashboard.php?tab=' . $tab;
+
 $clip = static fn(string $text, int $limit): string => mb_strlen($text) > $limit
     ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text;
 $adminLinks = [
@@ -203,7 +273,7 @@ $icons = [
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#07140f"><meta name="robots" content="noindex,nofollow">
 <title>Admin Control Room | VAYUMA TRIX</title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="<?= vayuma_asset('assets/css/admin-control.css?v=4') ?>">
+<link rel="stylesheet" href="<?= vayuma_asset('assets/css/admin-control.css?v=5') ?>">
 </head>
 <body class="admin-control-page">
 <div class="ac-shell">
@@ -227,6 +297,23 @@ $icons = [
         <div class="ac-hero-glow" aria-hidden="true"></div>
       </section>
       <?php if ($flash): ?><div class="ac-flash ac-flash--<?= $h($flash['tone'] ?? 'success') ?>" role="status" aria-live="polite"><?= $h($flash['message'] ?? '') ?></div><?php endif; ?>
+      <?php
+      $acTabs = ['overview' => 'Overview', 'people' => 'People', 'subs' => 'Subscriptions',
+          'market' => 'Marketplace', 'community' => 'Community', 'staff' => 'Staff ops'];
+      $activeTab = in_array($adminTab, array_keys($acTabs), true) ? $adminTab : 'overview';
+      ?>
+      <nav class="ac-tabs" role="tablist" aria-label="Control Room sections">
+        <?php foreach ($acTabs as $tabKey => $tabLabel): ?>
+          <button class="ac-tab<?= $tabKey === $activeTab ? ' is-active' : '' ?>" type="button" role="tab"
+                  aria-selected="<?= $tabKey === $activeTab ? 'true' : 'false' ?>" data-ac-tab="<?= $h($tabKey) ?>">
+            <?= $h($tabLabel) ?><?php if ($tabKey === 'subs' && $console['paymentsAttention'] > 0): ?><b><?= (int)$console['paymentsAttention'] ?></b><?php endif; ?><?php if ($tabKey === 'people' && $console['presence']['online'] > 0): ?><b><?= (int)$console['presence']['online'] ?></b><?php endif; ?>
+          </button>
+        <?php endforeach; ?>
+      </nav>
+      <?php if ($console['notice'] !== ''): ?>
+        <p class="ac-console-notice" role="status"><?= $h($console['notice']) ?></p>
+      <?php endif; ?>
+      <section class="ac-tab-panel<?= $activeTab === 'overview' ? ' is-active' : '' ?>" data-ac-panel="overview" role="tabpanel" aria-label="Overview">
       <section class="ac-section-head"><div><p class="ac-eyebrow">AT A GLANCE</p><h2>Platform pulse</h2></div><span class="ac-update-note"><i aria-hidden="true"></i> Live database · Online = active in last 5 minutes</span></section>
       <section class="ac-metrics" aria-label="Platform metrics">
         <a class="ac-metric ac-metric--online" href="staff_accounts.php"><span class="ac-metric-top"><span>Online users</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><strong><?= $stats['online'] === null ? '—' : number_format($stats['online']) ?></strong><small><?= $stats['users'] === null ? 'Presence setup required' : number_format($stats['users']) . ' registered accounts' ?></small></a>
@@ -284,7 +371,7 @@ $icons = [
                   : ($communitySyncAge < 1 ? 'Just now' : number_format($communitySyncAge) . ' min ago'); ?>
           <!-- 1. KPI strip (compact) -->
           <div class="ac-kpi-strip" role="group" aria-label="Community summary">
-            <div class="ac-kpi"><span>Published posts</span><strong><?= $stats['community'] === null ? '—' : number_format((int)$stats['community']) ?></strong><small>visible in the feed</small></div>
+            <div class="ac-kpi"><span>Feed-visible posts</span><strong><?= $stats['community'] === null ? '—' : number_format((int)$stats['community']) ?></strong><small>what members can actually load<?= ($stats['communityAll'] ?? null) !== null && (int)$stats['communityAll'] > (int)$stats['community'] ? ' · ' . number_format((int)$stats['communityAll'] - (int)$stats['community']) . ' published rows hidden by feed rules' : '' ?></small></div>
             <div class="ac-kpi ac-kpi--warn"><span>Pending review</span><strong><?= $stats['communityPending'] === null ? '—' : number_format((int)$stats['communityPending']) ?></strong><small>awaiting moderation</small></div>
             <div class="ac-kpi"><span>Active sources</span><strong><?= (int)$communityCounts['healthy'] ?> / <?= (int)$communityCounts['active'] ?></strong><small>healthy of active<?= (int)$communityCounts['degraded'] > 0 ? ' · ' . (int)$communityCounts['degraded'] . ' degraded' : '' ?></small></div>
             <div class="ac-kpi"><span>Last sync</span><strong><?= $h($communityLastSync) ?></strong><small><?= $communityDiag['runtime_state'] === 'synced' ? 'server-side ingestion' . ($communityDiag['artifact_posts'] > 0 ? ' · ' . number_format((int)$communityDiag['artifact_posts']) . ' updates cached' : '') : 'no server-side run yet' ?></small></div>
@@ -307,7 +394,7 @@ $icons = [
             <?php endif; ?>
             <form class="community-heartbeat-form" method="post" action="api/admin/community/heartbeat.php">
               <?= vayuma_csrf_field() ?>
-              <input type="hidden" name="cap" value="6">
+              <input type="hidden" name="cap" value="">
               <button class="ac-button ac-button--soft" type="submit" data-community-heartbeat
                       <?= $communityAdminSession ? '' : 'disabled' ?>>Publish due prompts now</button>
             </form>
@@ -423,6 +510,8 @@ $icons = [
 
       <section class="ac-section-head"><div><p class="ac-eyebrow">ADMIN TOOLKIT</p><h2>Platform controls</h2></div><span class="ac-update-note">All destinations are protected by the same Admin access</span></section>
       <section class="ac-tool-grid"><?php foreach ($adminLinks as $link): if ($link['href'] === 'admin_dashboard.php') continue; ?><a class="ac-tool-card" href="<?= $h($link['href']) ?>"><span class="ac-tool-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$link['icon']] ?? '' ?></svg></span><span><small><?= $h($link['group']) ?></small><strong><?= $h($link['label']) ?></strong></span><span class="ac-arrow">↗</span></a><?php endforeach; ?></section>
+<?php require __DIR__ . '/includes/admin_console_panels.php'; ?>
+
       <footer class="ac-footer"><span>VAYUMA TRIX · ADMIN CONTROL ROOM</span><a href="onboarding.php">Staff Access</a><a href="auth/logout.php">Sign out</a></footer>
     </div>
   </main>
@@ -510,7 +599,9 @@ $icons = [
         : (payload && payload.reason === 'daily_cap'
           ? "Today's cap is already reached (6 prompts). The engine will publish again tomorrow, or reload the feed to let the next tick run."
           : (data && data.ok ? 'Nothing was due: every circle already has recent content.'
-            : ((data && data.error && data.error.message) || 'The heartbeat could not run. No posts were changed.')));
+            : ((data && data.error && data.error.message)
+              ? data.error.message + (data.error.detail ? ' — ' + data.error.detail : '') + (data.error.where ? ' (' + data.error.where + ')' : '')
+              : (data && data.data && data.data.reason ? 'Stopped before publishing: ' + data.data.reason : 'The heartbeat could not run. No posts were changed.')));
       status.className = 'ac-sync-status ' + (data && data.ok ? 'is-success' : 'is-error');
       status.textContent = message;
     } catch (error) {
@@ -519,6 +610,78 @@ $icons = [
     } finally {
       button.disabled = false; button.removeAttribute('aria-busy');
     }
+  });
+})();
+// CONTROL ROOM TABS (2026-12-22). Panels are rendered server-side from ?tab=, so every tab
+// is reachable with JavaScript off; this only switches them in place. The URL is kept in
+// sync because each tab's forms post back to admin_dashboard.php?tab=…&account=… .
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ac-tab'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('.ac-tab-panel'));
+  if (!tabs.length || !panels.length) return;
+  function show(key) {
+    tabs.forEach(function (tab) {
+      var on = tab.getAttribute('data-ac-tab') === key;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    panels.forEach(function (panel) {
+      panel.classList.toggle('is-active', panel.getAttribute('data-ac-panel') === key);
+    });
+  }
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var key = tab.getAttribute('data-ac-tab');
+      show(key);
+      try { history.replaceState(null, '', 'admin_dashboard.php?tab=' + encodeURIComponent(key)); } catch (e) {}
+    });
+  });
+  var active = document.querySelector('.ac-tab.is-active');
+  show(active ? active.getAttribute('data-ac-tab') : 'overview');
+})();
+// Console confirmations: a destructive or irreversible action asks once, in plain words.
+(function () {
+  document.addEventListener('submit', function (event) {
+    var trigger = event.submitter;
+    var text = trigger && trigger.getAttribute('data-ac-confirm');
+    if (!text && trigger) text = '';
+    if (!text) {
+      var form = event.target;
+      var btn = form.querySelector('[data-ac-confirm]');
+      text = btn ? btn.getAttribute('data-ac-confirm') : '';
+    }
+    if (text && !window.confirm(text)) event.preventDefault();
+  }, true);
+})();
+// Heartbeat button inside the Community tab: same contract as the Overview control, but
+// reporting into its own line so the two can never overwrite each other.
+(function () {
+  document.querySelectorAll('.ac-heartbeat-form').forEach(function (form) {
+    var out = form.querySelector('.ac-heartbeat-status');
+    var button = form.querySelector('[data-ac-heartbeat]');
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (!out) return;
+      out.hidden = false; out.textContent = 'Publishing the due prompts…';
+      if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+      try {
+        var response = await fetch(form.action, { method: 'POST', body: new FormData(form),
+          credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+        var data = null;
+        try { data = await response.json(); } catch (parseError) { data = null; }
+        var payload = data && data.data ? data.data : null;
+        var count = payload && Array.isArray(payload.published) ? payload.published.length : 0;
+        out.textContent = count > 0
+          ? 'Published ' + count + ' prompt' + (count === 1 ? '' : 's') + '. Reload to see them in the feed.'
+          : (data && data.ok ? 'Nothing was due — every circle already has recent content.'
+            : ((data && data.error && data.error.message) ? data.error.message
+              : 'The heartbeat could not run. Reload and try once more.'));
+      } catch (error) {
+        out.textContent = 'The request did not reach the server. Check the connection and try again.';
+      } finally {
+        if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
+      }
+    });
   });
 })();
 </script>

@@ -76,8 +76,11 @@ test('feed actions: AJAX votes, nested comment thread, share; CSRF everywhere', 
   assert.ok(vote.includes("'target_type'") && vote.includes("'target_id'") && vote.includes("'vote'"), 'vote contract (spec §8.2)');
   assert.ok(comments.includes('parent_id'), 'nested replies');
   assert.ok(comments.includes('vayuma_cm_require_csrf()'), 'comment writes require CSRF');
-  assert.ok(read('lib/community_reddit.php').includes('data-vc-comments'), 'legacy comment drawer trigger kept');
-  assert.ok(read('lib/community_reddit.php').includes('data-vc-share'), 'share action');
+  // lib/community_reddit.php was dropped 2026-12-24; comments and share moved into
+  // assets/js/community.js with the feed-first rebuild. Same intent, live source.
+  const feed = read('assets/js/community.js');
+  assert.ok(feed.includes("el('div', 'cm-commenttree')"), 'comment drawer renders a reply tree');
+  assert.ok(feed.includes('sharePost(post)'), 'share action');
   assert.ok(routes.includes('vote') && routes.includes('moderate'), 'endpoints are explicitly allowlisted');
   assert.ok(sw.includes("['assets/js/social-community.js', 'javascript']"), 'social JS can be cached as a public asset');
   assert.ok(sw.includes("['assets/css/community-social.css', 'text/css']"), 'social CSS can be cached as a public asset');

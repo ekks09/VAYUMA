@@ -5,6 +5,13 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 $check = (string)($_GET['check'] ?? '');
 
+// A JSON endpoint has to return JSON even on a host that ships display_errors=On. The
+// "Warning: mysqli::real_connect(): Error while reading greeting packet" that
+// config/db.php emits while the database is unreachable otherwise lands in the body ahead
+// of the object, and every consumer's JSON.parse fails — during an outage, which is the
+// only moment anyone reads this endpoint. Diagnostics still reach the server error log.
+ini_set('display_errors', '0');
+
 // Payments readiness: value-free configuration + schema + extension report.
 // Never echoes configuration values, key prefixes or URLs — only booleans.
 if ($check === 'payments') {
@@ -121,6 +128,12 @@ if (!in_array($check, ['db', 'onboarding'], true)) {
             $schema['control_table_community_profiles'] = is_array(vayuma_schema_inspect($conn, 'community_profiles'));
             foreach ([
                 'community_posts', 'community_circles', 'community_votes', 'community_bookmarks',
+                // community_post_votes is expected again as of 2026-12-24: it was created by
+                // 020_community_social_decoupled.sql, dropped by
+                // community/000_drop_legacy.sql and community/2026_12_14_full_rebuild.sql, and
+                // is restored by community/003_restore_decoupled_votes.sql. It reports false
+                // until that file has been run — which is the point, because
+                // api/community/vote.php cannot write votes without it.
                 'community_post_votes', 'community_post_comments', 'community_post_metrics',
                 'community_post_bookmarks', 'community_feed_preferences', 'community_feed_exposure',
                 'community_feed_sessions', 'community_notifications', 'community_reports',
@@ -132,6 +145,9 @@ if (!in_array($check, ['db', 'onboarding'], true)) {
                 'community_notifications' => ['post_key'],
                 'community_hidden_posts' => ['post_key'],
                 'community_reports' => ['post_key'],
+                // Shape, not just presence: a table restored with the pre-003 unique key would
+                // exist yet still be able to move a vote to the wrong post.
+                'community_post_votes' => ['post_key', 'client_mutation_id', 'updated_at'],
             ] as $table => $columns) {
                 foreach ($columns as $column) {
                     $schema['column_' . $table . '.' . $column] = vayuma_schema_has_column($conn, $table, $column);

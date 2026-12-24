@@ -150,17 +150,12 @@ if (!function_exists('vayuma_farmer_marketplace_summary')) {
         } catch (Throwable $e) {
             error_log('Farmer marketplace summary (listings) unavailable: ' . $e->getMessage());
         }
-        try {
-            $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM orders WHERE seller_id = ? AND status = 'pending'");
-            if ($stmt) {
-                $stmt->bind_param('i', $userId);
-                if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) {
-                    $out['requests'] = (int)$row['n'];
-                }
-                $stmt->close();
-            }
-        } catch (Throwable $e) {
-            error_log('Farmer marketplace summary (requests) unavailable: ' . $e->getMessage());
+        // The seller's order half of the tile: resolved through the compat layer, because on a
+        // marketplace host these requests arrive in mp_orders and `orders` may not exist at all.
+        require_once __DIR__ . '/../lib/market_orders.php';
+        $pendingRequests = vayuma_mo_seller_pending_count($conn, $userId);
+        if ($pendingRequests !== null) {
+            $out['requests'] = $pendingRequests;
         }
         return $out;
     }
@@ -309,31 +304,14 @@ if (!function_exists('vayuma_buyer_summary')) {
      */
     function vayuma_buyer_summary($conn, int $userId): array
     {
-        $out = ['pending' => null, 'deliveries' => null];
-        try {
-            $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND status = 'pending'");
-            if ($stmt) {
-                $stmt->bind_param('i', $userId);
-                if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) {
-                    $out['pending'] = (int)$row['n'];
-                }
-                $stmt->close();
-            }
-        } catch (Throwable $e) {
-            error_log('Buyer summary (pending) unavailable: ' . $e->getMessage());
-        }
-        try {
-            $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND status = 'accepted'");
-            if ($stmt) {
-                $stmt->bind_param('i', $userId);
-                if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) {
-                    $out['deliveries'] = (int)$row['n'];
-                }
-                $stmt->close();
-            }
-        } catch (Throwable $e) {
-            error_log('Buyer summary (deliveries) unavailable: ' . $e->getMessage());
-        }
-        return $out;
+        // 2026-12-24: was two hand-written COUNT(*) queries against `orders`, a table no
+        // migration creates — the marketplace checkout writes mp_orders, so a buyer's own
+        // summary read zero on a current host. Same contract, one source of truth.
+        require_once __DIR__ . '/../lib/market_orders.php';
+        $counts = vayuma_mo_buyer_counts($conn, $userId);
+        return [
+            'pending' => $counts['pending'],
+            'deliveries' => $counts['accepted'],
+        ];
     }
 }

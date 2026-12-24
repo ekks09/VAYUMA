@@ -27,3 +27,18 @@ WHERE NOT EXISTS (SELECT 1 FROM community_heartbeat_state WHERE lease_key = 'com
 --    WHERE seed_key LIKE 'hb:%' ORDER BY created_at DESC;
 -- Remove the engine's output again (audit only after review):
 --   DELETE FROM community_posts WHERE seed_key LIKE 'hb:%';
+
+-- 2026-12-22 (follow-up): the live deployment runs a 16th circle, 'general', that the
+-- original rebuild seed omitted. The heartbeat's editorial bank writes prompts into it,
+-- and a post whose circle_slug has no row here is invisible to the circle tabs.
+-- Safe to re-run; existing rows are untouched.
+INSERT IGNORE INTO community_circles (slug, name, description, accent, sort_order)
+VALUES ('general', 'General', 'Anything else from the shamba — daily updates, photos and quick questions.',
+        '#34D399', 1);
+
+-- What the engine published, and what a member can actually load:
+--   SELECT seed_key, circle_slug, title FROM community_posts WHERE seed_key LIKE 'hb:%' ORDER BY id DESC;
+--   SELECT COUNT(*) AS feed_visible FROM community_posts p WHERE p.status='published'
+--     AND (p.valid_until IS NULL OR p.valid_until >= CURDATE())
+--     AND (p.seed_key IS NULL OR p.seed_key NOT LIKE 'vf-%')
+--     AND (p.seed_key IS NULL OR p.seed_key NOT LIKE 'kn:%' OR RIGHT(p.seed_key,4)=':1:1');

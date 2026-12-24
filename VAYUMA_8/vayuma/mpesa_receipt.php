@@ -22,6 +22,24 @@ $userId = (int)$_SESSION['user_id'];
 $receipt = null;
 $loadError = false;
 
+/*
+ * Which order table and which payments ledger this host actually has.
+ *
+ * A marketplace install records settlements in mp_orders.payment_status and mp_paystack_payments and
+ * may have no `payments` table at all; an install from the classic bootstrap has neither. Those are
+ * different from "this order does not exist", and until now they were not distinguishable here: the
+ * query named the legacy tables outright, so prepare() failed and the page either showed a load
+ * error or, before that, fataled. Nulling $orderId routes the page to its own not-found state and
+ * the reason goes to the log.
+ */
+require_once __DIR__ . '/lib/market_orders.php';
+$checkoutSchema = vayuma_mo_checkout_schema($conn);
+if ($checkoutSchema === null || !$checkoutSchema['has_payments']) {
+    error_log('VAYUMA checkout: payment lookup skipped, host has '
+        . ($checkoutSchema === null ? 'no order table' : 'no payments ledger') . '.');
+    $orderId = null;
+}
+
 if ($orderId !== false && $orderId !== null) {
     try {
         $stmt = $conn->prepare(
@@ -45,9 +63,9 @@ if ($orderId !== false && $orderId !== null) {
                 p.callback_received_at,
                 p.paid_at,
                 p.created_at
-            FROM orders o
+            FROM {$checkoutSchema['table']} o
             LEFT JOIN payments p ON p.order_id = o.id
-            LEFT JOIN produce_listings pl ON pl.id = o.produce_listing_id
+            LEFT JOIN produce_listings pl ON pl.id = o.{$checkoutSchema['listing_column']}
             WHERE o.id = ? AND o.buyer_id = ?
             ORDER BY p.id DESC
             LIMIT 1"

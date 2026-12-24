@@ -184,3 +184,61 @@ function vayuma_require_payment_processing(): void
         exit;
     }
 }
+
+/* ------------------------------------------------------------------ panel §P3
+ * Operator-facing payments readiness.
+ *
+ * 22 call sites gate on vayuma_require_payment_processing(), so a single unset
+ * variable silently removes every pay button from the storefront and the only
+ * place that said why was /health.php?check=payments — JSON nobody opens. Staff
+ * Access now reports the same verdict with the NAMES of the checks that failed.
+ *
+ * Contract: this returns check identifiers, plain-language descriptions and the
+ * environment variable each check reads. It never returns, echoes or logs a
+ * configuration VALUE — no key, prefix, URL or fee amount — because the panel it
+ * feeds renders inside an admin page whose contents are cached and screenshared.
+ *
+ * @return array{available: bool, error: string, ready: bool, processing: bool,
+ *               enabled: bool, checks: list<array{key: string, label: string,
+ *               env: string, passed: bool}>, failing: list<string>}
+ */
+function vayuma_payment_readiness_panel(): array
+{
+    $panel = ['available' => false, 'error' => '', 'ready' => false, 'processing' => false,
+        'enabled' => false, 'checks' => [], 'failing' => []];
+    try {
+        $report = vayuma_payment_readiness_report();
+    } catch (Throwable $e) {
+        // A readiness read must not take the admin page down; say what could not be read.
+        $panel['error'] = 'Readiness could not be evaluated on this host.';
+        error_log('VAYUMA payments readiness failed: ' . $e->getMessage());
+        return $panel;
+    }
+    $descriptions = [
+        'app_env_valid' => ['APP_ENV is one of production, staging, development, local, test.', 'APP_ENV'],
+        'paystack_env_matches_app' => ['PAYSTACK_ENV is live in production and test everywhere else.', 'PAYSTACK_ENV'],
+        'secret_key_present' => ['A Paystack secret key is configured.', 'PAYSTACK_SECRET_KEY'],
+        'secret_key_mode_prefix' => ['The secret key belongs to the environment the app runs in.', 'PAYSTACK_SECRET_KEY'],
+        'public_key_mode_prefix' => ['If a public key is set, it matches the environment too.', 'PAYSTACK_PUBLIC_KEY'],
+        'currency_kes' => ['Checkout currency is KES.', 'PAYSTACK_CURRENCY'],
+        'capabilities_confirmed' => ['Account capabilities have been confirmed once by an operator.', 'PAYSTACK_CAPABILITIES_CONFIRMED'],
+        'checkout_channels_valid' => ['At least one checkout channel is enabled and every name is a channel Paystack knows.', 'PAYSTACK_CHECKOUT_CHANNELS'],
+        'subscription_callback_https' => ['The subscription return URL is a valid https address.', 'PAYSTACK_SUBSCRIPTION_CALLBACK_URL'],
+        'marketplace_callback_https' => ['The marketplace return URL is a valid https address.', 'PAYSTACK_MARKETPLACE_CALLBACK_URL'],
+        'webhook_url_https' => ['The webhook URL registered at Paystack is a valid https address.', 'PAYSTACK_WEBHOOK_URL'],
+        'marketplace_fee_bps_valid' => ['The marketplace fee is an integer between 0 and 3000 basis points.', 'PAYSTACK_MARKETPLACE_FEE_BPS'],
+        'config_loader' => ['lib/paystack_client.php loads and builds a usable client configuration.', 'config/paystack.php'],
+    ];
+    foreach ($descriptions as $key => [$label, $env]) {
+        $passed = !empty($report[$key]);
+        $panel['checks'][] = ['key' => $key, 'label' => $label, 'env' => $env, 'passed' => $passed];
+        if (!$passed) {
+            $panel['failing'][] = $key;
+        }
+    }
+    $panel['available'] = true;
+    $panel['ready'] = !empty($report['ready']);
+    $panel['enabled'] = !empty($report['payments_enabled']);
+    $panel['processing'] = !empty($report['processing']);
+    return $panel;
+}

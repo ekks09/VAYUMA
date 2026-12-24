@@ -275,10 +275,20 @@ function mpesa_refresh_order_payment($conn, int $paymentId): string
             $stmt->execute();
             $stmt->close();
             $orderId = (int)$locked['order_id'];
-            $stmt = $conn->prepare("UPDATE orders SET status='paid' WHERE id=? AND status='accepted'");
-            $stmt->bind_param('i', $orderId);
-            $stmt->execute();
-            $stmt->close();
+            // Which order table this id belongs to is a host question, and the two tables settle
+            // money differently: the legacy table has status='paid', mp_orders has no such status
+            // (its enum is pending/accepted/declined/completed/cancelled) and records payment in
+            // payment_status. Writing status='paid' to mp_orders would be an invalid enum value,
+            // leaving a buyer who paid looking unpaid. See lib/market_orders.php.
+            require_once __DIR__ . '/lib/market_orders.php';
+            $settled = vayuma_mo_mark_paid($conn, $orderId);
+            if (!$settled['ok']) {
+                // The money really arrived, so the payment row stays paid and the transaction
+                // commits; the order side is flagged for reconciliation rather than faked.
+                error_log('VAYUMA mpesa: payment ' . $paymentId . ' settled but order ' . $orderId
+                    . ' was not marked paid (' . (string)($settled['reason'] ?? 'unknown') . ', table '
+                    . (string)($settled['source'] ?? 'none') . ') - needs reconciliation.');
+            }
             $conn->commit();
             return 'paid';
         }

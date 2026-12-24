@@ -640,7 +640,11 @@ nav.fd-tools .vy-card-header { margin-bottom: 2px; }
 }
 @media (max-width: 720px) {
   .vy-user-menu__meta { display: none; }
+  .vy-user-menu__label { display: inline; }
 }
+/* Account-menu label: only ever shown on small screens (rule above). Hidden
+   elsewhere, where the avatar + name/role pill already explain the control. */
+.vy-user-menu__label { display: none; font-size: 12px; font-weight: 600; color: #065F46; letter-spacing: .01em; }
 @media (max-width: 420px) {
   .vy-bento-grid { gap: 18px; }
   .vy-bento-row { gap: 18px; }

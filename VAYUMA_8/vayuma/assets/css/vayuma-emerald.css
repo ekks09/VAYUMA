@@ -537,3 +537,129 @@
   }
   .sw-btn--primary:active { transform: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   Setup progress panel (setup_wizard.php)
+   Rendered from includes/setup_requirements.php, so a tick means the same
+   thing here as it does in the completion gate: the data is saved.
+   --------------------------------------------------------------------------- */
+.sw-progress {
+  margin: 0.9rem 0 0;
+  padding: 0.85rem 0.95rem 0.95rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card, 14px);
+  background: var(--bg-surface-sunken);
+}
+.sw-progress__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.sw-progress__title {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+}
+.sw-progress__count {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-emerald);
+}
+.sw-progress__bar {
+  display: flex;
+  gap: 3px;
+  margin: 0.55rem 0 0.7rem;
+}
+.sw-progress__seg {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--edge);
+}
+.sw-progress__seg.is-done { background: var(--accent-emerald); }
+.sw-progress__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.sw-progress__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+.sw-progress__mark {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sw-progress__mark--done { stroke: var(--accent-emerald); }
+.sw-progress__item.is-done .sw-progress__text { color: var(--text-muted); text-decoration: line-through; }
+.sw-progress__link {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 2px;
+}
+.sw-progress__link:hover { text-decoration-color: var(--accent-emerald); }
+.sw-progress__saved {
+  margin-left: auto;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-emerald);
+}
+.sw-progress__aside {
+  margin: 0.7rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--edge);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.sw-progress__more {
+  display: inline-block;
+  margin-left: 0.35rem;
+  font-weight: 700;
+  color: var(--accent-emerald);
+  text-decoration: none;
+}
+.sw-help {
+  margin: 0.3rem 0 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.sw-steps__tick {
+  margin-left: auto;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent-emerald);
+  flex: none;
+}
+/* A step that is both current and saved keeps the current highlight. */
+.sw-steps li.is-current.is-done .sw-steps__dot {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald-ink, #03140D);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-progress__seg { transition: none; }
+}
+@media (prefers-contrast: more) {
+  .sw-progress__seg { border: 1px solid var(--text-muted); }
+  .sw-progress__item.is-done .sw-progress__text { text-decoration: none; }
+}

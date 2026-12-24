@@ -59,7 +59,7 @@ function vayuma_activation_steps($conn, int $userId, string $role): ?array
             $cropDone = ((int)($stmt->get_result()->fetch_assoc()['n'] ?? 0)) > 0;
             $stmt->close();
         }
-        $cropUrl = $cropFarmId > 0 ? 'crops_enterprises.php?farm_id=' . $cropFarmId . '&add=1' : 'farm_setup.php?step=identity&start=1';
+        $cropUrl = $cropFarmId > 0 ? 'crops_enterprises.php?farm_id=' . $cropFarmId . '&add=1' : 'setup_wizard.php?step=1';
         $steps[] = ['done' => $cropDone, 'label' => t('checklist_step_crop'), 'url' => $cropUrl, 'highlight' => false];
 
         // 4. First marketplace listing created?

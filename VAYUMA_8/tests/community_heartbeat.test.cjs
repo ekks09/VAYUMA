@@ -31,6 +31,7 @@ const imageSrc = read('community_image.php');
 const dashboardSrc = read('admin_dashboard.php');
 const feedApiSrc = read('api/community/feed.php');
 const healthSrc = extractFn(heartbeatSrc, 'vayuma_cm_heartbeat_health');
+const adminHeartbeatSrc = read('api/admin/community/heartbeat.php');
 const phpAvailable = fs.existsSync(phpBin);
 
 /** Extract `function NAME(...) { ... }` verbatim, string/comment aware. */
@@ -314,6 +315,27 @@ test('the lease and the daily cap stop the tick from writing twice', { skip: php
   assert.equal(r.r3, 'daily_cap', 'a forced run cannot exceed the cap already spent today');
 });
 
+test('the daily cap fills an empty community faster, and an explicit cap still wins', { skip: phpAvailable ? false : 'no PHP runtime' }, () => {
+  const body = heartbeatProgram([tableStubs]) + `
+    echo json_encode([
+      'empty'    => vayuma_cm_heartbeat_cap(10, VAYUMA_HEARTBEAT_DAILY_CAP),
+      'growing'  => vayuma_cm_heartbeat_cap(40, VAYUMA_HEARTBEAT_DAILY_CAP),
+      'stocked'  => vayuma_cm_heartbeat_cap(300, VAYUMA_HEARTBEAT_DAILY_CAP),
+      'operator' => vayuma_cm_heartbeat_cap(10, 24),
+      'never_lower' => vayuma_cm_heartbeat_cap(300, 8)
+    ]);
+  `;
+  const r = JSON.parse(runPhp(body));
+  assert.equal(r.empty, 12, 'a corpus under 24 posts publishes up to 12 prompts a day');
+  assert.equal(r.growing, 9, 'a corpus under 60 gets 9');
+  assert.equal(r.stocked, 6, 'a stocked corpus keeps the configured cap — the engine stays quiet');
+  assert.equal(r.operator, 24, 'the helper never reduces a number the caller asked for');
+  assert.equal(r.never_lower, 8, 'a larger configured cap is respected');
+  assert.match(heartbeatSrc, /\$cap = \$capOverride > 0 \? max\(1, min\(24, \$capOverride\)\) : vayuma_cm_heartbeat_cap\(\$corpusTotal, VAYUMA_HEARTBEAT_DAILY_CAP\)/,
+    'run() only auto-scales when the caller did not set a cap');
+  assert.match(heartbeatSrc, /\$report\['cap_source'\]/, 'the report says which cap applied');
+});
+
 test('re-running with the engine rows visible publishes nothing twice', { skip: phpAvailable ? false : 'no PHP runtime' }, () => {
   const out = runPhp(heartbeatProgram([tableStubs, fakeConn]) + `
     $GLOBALS['INSERTED'] = [];
@@ -429,12 +451,53 @@ test('the Admin Control Room shows liveness, not just source plumbing', () => {
   assert.match(dashboardSrc, /status\.textContent = 'Publishing the due community prompts…'/);
 });
 
+test('the operator path survives a TiDB-rejected statement and a long bio', () => {
+  const deskSrc = extractFn(heartbeatSrc, 'vayuma_cm_heartbeat_desk_profile');
+  assert.match(heartbeatSrc, /const VAYUMA_HEARTBEAT_DESK_BIO = '(?:(?!')[^])*';/,
+    'the desk bio is a constant');
+  const bioLen = (heartbeatSrc.match(/const VAYUMA_HEARTBEAT_DESK_BIO = '([^']*)'/) || ['', ''])[1].length;
+  assert.ok(bioLen > 40 && bioLen <= 160, 'community_profiles.bio is VARCHAR(160): got ' + bioLen);
+  assert.match(deskSrc, /mb_substr\(\$bio, 0, 157\)/, 'a longer bio is truncated rather than throwing Data Too Long');
+  const runBody = extractFn(heartbeatSrc, 'vayuma_cm_heartbeat_run');
+  assert.match(runBody, /INSERT IGNORE INTO community_heartbeat_state/,
+    'the force path uses INSERT IGNORE — TiDB rejected the old ON DUPLICATE KEY UPDATE on the primary key');
+  assert.ok(!runBody.includes('ON DUPLICATE KEY UPDATE lease_key = lease_key"'),
+    'the statement that broke the admin button is gone (only the comment about it remains)');
+  assert.ok(!heartbeatSrc.includes('ON DUPLICATE KEY UPDATE lease_key = lease_key"'),
+    'no lease-row insert in the engine still writes to its own primary key');
+  assert.match(runBody, /} catch \(Throwable \$stateError\) \{/, 'a state-row failure is recorded, not fatal');
+  assert.match(runBody, /\$report\['errors'\]\[\$item\['seed_key'\]\] = \$rowError->getMessage\(\)/,
+    'one rejected row cannot strand the rest of the page');
+  const endpoint = adminHeartbeatSrc;
+  assert.match(endpoint, /'detail' => \$error->getMessage\(\)/, 'the real database error reaches the operator');
+  assert.match(endpoint, /'where' => basename\(\$error->getFile\(\)\)/, 'with the file and line');
+});
+
 test('health() reports a corpus number the operator can act on', () => {
-  assert.match(healthSrc, /\$out\['corpus'\] = \(int\)\$out\['published'\]/,
-    'the engine exposes the published-corpus size');
+  assert.match(healthSrc, /\$out\['corpus'\] = \(int\)\$out\['visible'\]/,
+    'the corpus figure is what a member can actually be shown, not the raw row count');
+  assert.match(healthSrc, /p\.seed_key NOT LIKE 'vf-%'/,
+    'example field notes are excluded from the visible count');
+  assert.match(healthSrc, /\$out\['example_rows'\]/,
+    'hidden example rows are reported separately instead of inflating the KPI');
   assert.match(healthSrc, /\$out\['unseen_risk'\] = \$out\['corpus'\] < 15 \? 'critical'/,
     'repeat risk is derived from corpus vs one page of results, not left null');
   assert.match(dashboardSrc, /<dt>Repeat risk<\/dt>/, 'the Control Room actually shows it');
+});
+
+test('every Community admin endpoint is actually reachable from the browser', () => {
+  // The defect that produced "the heartbeat could not run": api/.htaccess denies the whole
+  // api/ tree, and api/admin/community/.htaccess re-grants only the names it lists. A new
+  // endpoint missing from that list answers 403 HTML before PHP runs, so the JSON never
+  // arrives and the operator is told the engine failed. This test keeps them in step.
+  const dir = path.join(repo, 'vayuma', 'api/admin/community');
+  const ht = fs.readFileSync(path.join(dir, '.htaccess'), 'utf8');
+  const grant = (ht.match(/<FilesMatch "\^\(([^)]+)\)/) || [null, ''])[1].split('|');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.php')).map((f) => f.replace(/\.php$/, ''));
+  for (const name of files) {
+    assert.ok(grant.includes(name), `api/admin/community/${name}.php is not in the .htaccess FilesMatch allowlist`);
+  }
+  assert.deepEqual(files.sort(), ['health', 'heartbeat', 'review_source', 'trigger_ingest']);
 });
 
 test('both new admin endpoints gate correctly and never blame the session for a server fault', () => {
@@ -457,4 +520,83 @@ test('the state table ships as a migration as well as being self-created', () =>
   assert.match(sql, /INSERT INTO community_heartbeat_state/);
   assert.match(sql, /hb:<prompt-key>:<YYYY-MM>/, 'the key format is documented where an operator reads it');
   assert.match(sql, /DELETE FROM community_posts WHERE seed_key LIKE 'hb:%'/, 'a documented way to remove engine output');
+});
+
+// ── small-corpus feed mode (Feed.php) ─────────────────────────────────────────
+const feedWiringSrc = extractFn(feedSrc, 'vayuma_cf_foryou');
+
+test('a young community is not run through the 50k-post shuffle engine', () => {
+  assert.match(feedSrc, /const VAYUMA_CF_SMALL_CORPUS = 200;/, 'the threshold is a named constant');
+  assert.match(feedWiringSrc, /if \(vayuma_cf_visible_corpus\(\$conn, \$pid\) < VAYUMA_CF_SMALL_CORPUS\) \{/,
+    'For You checks the feed-visible corpus before any bucket/quota work');
+  assert.match(feedWiringSrc, /\$small = vayuma_cf_small_page\(\$conn, \$pid, \$limit, \$page, array_keys\(\$snap\['muted'\]\), \$screen\);/,
+    'the fast path still respects muted circles and the screen key');
+  assert.match(feedWiringSrc, /catch \(Throwable \$smallError\) \{/,
+    'the fast path can never take the feed down — it falls back to the lanes');
+  const smallSrc = extractFn(feedSrc, 'vayuma_cf_small_page');
+  // "OFFSET" may appear in prose comments; what matters is that no query uses it.
+  assert.ok(!/LIMIT[^\n]*\bOFFSET\b/i.test(smallSrc) && !/\bOFFSET\s+\$/i.test(smallSrc),
+    'no SQL OFFSET: pages are sliced in PHP from a bounded scan, per the archive rules');
+  assert.match(smallSrc, /vayuma_cf_seed_unique_filter\('p'\)/, 'example field notes stay hidden');
+  assert.match(smallSrc, /p\.valid_until IS NULL OR p\.valid_until >= CURDATE\(\)/, 'expired alerts are not resurrected');
+  assert.match(smallSrc, /community_hidden_posts/, 'a post the viewer hid stays hidden');
+  assert.match(smallSrc, /community_blocks WHERE blocker_id = \{\$p\}/, 'a blocked author stays blocked');
+});
+
+test('small-corpus paging returns the whole visible corpus, seen content demoted', { skip: phpAvailable ? false : 'no PHP runtime' }, () => {
+  const body = `<?php
+error_reporting(E_ALL);
+const VAYUMA_CF_SMALL_CORPUS = 200; // mirrors Feed.php
+${extractFn(feedSrc, 'vayuma_cf_small_page')}
+$GLOBALS['SQL'] = [];
+function vayuma_cm_table_exists($conn, string $name): bool { return $name === 'community_post_views'; }
+function vayuma_cf_seed_unique_filter(string $alias = 'p'): string { return " AND $alias.demo_filter = 1"; }
+function vayuma_cf_hydrate_cols($conn, int $pid): string { return 'p.id, p.created_at'; }
+function vayuma_cm_circle_maps($conn): array { return [['maize' => 'Maize'], ['maize' => '#fff']]; }
+function vayuma_cm_post_object(array $row, array $n, array $a): array {
+  return ['id' => $row['id'], 'recap' => !empty($row['is_recap'])];
+}
+function vayuma_cf_cursor_encode(array $c): string { return 'cur:' . $c['n']; }
+class FakeRes { private array $rows; private int $i = 0;
+  function __construct(array $r) { $this->rows = $r; }
+  function fetch_assoc() { return $this->rows[$this->i++] ?? null; } }
+class FakeConn {
+  public array $rows = [];
+  function query($sql) { $GLOBALS['SQL'][] = $sql; return new FakeRes($this->rows); } }
+function page_of(int $limit, int $page): array {
+  $conn = new FakeConn();
+  // Scripted in the order a database answering
+  // "ORDER BY seen_n ASC, p.created_at DESC, p.id DESC" would return: ids 1..10
+  // unseen and newest, ids 11..20 already read, so the demotion is visible in the page.
+  for ($i = 1; $i <= 20; $i++) {
+    $conn->rows[] = ['id' => $i,
+      'created_at' => '2026-12-' . str_pad((string)(28 - $i), 2, '0', STR_PAD_LEFT) . ' 00:00:00',
+      'seen_n' => $i > 10 ? 1 : 0];
+  }
+  return vayuma_cf_small_page($conn, 7, $limit, $page, ['pests'], 'foryou');
+}
+$p0 = page_of(12, 0); $p1 = page_of(12, 1); $p9 = page_of(12, 9);
+echo json_encode([
+  'n0' => count($p0['posts']), 'ids0' => array_column($p0['posts'], 'id'),
+  'recap0' => array_column($p0['posts'], 'recap'),
+  'next0' => $p0['next_cursor'], 'n1' => count($p1['posts']), 'first1' => $p1['posts'][0]['id'] ?? null,
+  'n9' => count($p9['posts']), 'next9' => $p9['next_cursor'],
+  'muted' => strpos($GLOBALS['SQL'][0], "p.circle_slug NOT IN ('pests')") !== false,
+  'seenJoin' => strpos($GLOBALS['SQL'][0], 'community_post_views sv') !== false,
+  'order' => strpos($GLOBALS['SQL'][0], 'ORDER BY seen_n ASC, p.created_at DESC, p.id DESC') !== false,
+]);
+`;
+  const r = JSON.parse(runPhp(body));
+  assert.equal(r.n0, 12, 'a full page is returned, not a bucket remainder');
+  assert.deepEqual(r.ids0, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'the page is filled from the corpus, not from one shuffle bucket');
+  assert.deepEqual(r.ids0.slice(0, 10), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'unseen content leads the page');
+  assert.deepEqual(r.recap0.slice(0, 2), [false, false], 'unseen rows are not labelled');
+  assert.equal(r.recap0[r.n0 - 1], true, 'a demoted already-read row is labelled honestly');
+  assert.equal(r.next0, 'cur:1', 'the cursor advances the page counter');
+  assert.equal(r.n1, 8, 'the tail of the corpus is reachable on page two');
+  assert.equal(r.n9, 0, 'past the end the page is empty');
+  assert.equal(r.next9, '', 'and no cursor is offered');
+  assert.equal(r.muted, true, 'muted circles are excluded in SQL');
+  assert.equal(r.seenJoin, true, 'view history demotes rather than deletes');
+  assert.equal(r.order, true, 'ordering is unseen-first, then newest');
 });

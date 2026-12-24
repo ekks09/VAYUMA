@@ -699,14 +699,14 @@ function vayuma_ns_build(string $role, array $s, string $lang = 'en', array $ski
         if (($c = $n('today')) > 0 && $c > $weatherCount) $add('today', 28, 'action', 'calendar.php?view=day&date=' . $today . '&focus=today#fc-day', $c);
         if ($n('profile') === 0) $add('profile', 30, 'setup', 'profile_setup.php');
         if (($s['access'] ?? null) === false) $add('access', 32, 'setup', 'subscription.php');
-        if ($farms === 0) $add('farm', 34, 'setup', 'farm_setup.php?step=identity&start=1');
+        if ($farms === 0) $add('farm', 34, 'setup', 'setup_wizard.php?step=1');
         if ($farms > 0 && $crops === 0) $add('crop', 36, 'setup', $farmId > 0 ? 'crops_enterprises.php?farm_id=' . $farmId . '&add=1' : 'crops_enterprises.php?add=1');
         if ($crops > 0 && ($c = $n('undated')) > 0) {
             $add('planting', 45, 'action', 'crops_enterprises.php');
             $steps[count($steps) - 1]['body'] = $steps[count($steps) - 1]['detail'] = vayuma_ns_tr('planting_b_' . ($c === 1 ? '1' : 'n'), $lang, $c);
         }
         if ($crops > 0 && $n('tasks') === 0) $add('calendar', 50, 'action', 'calendar.php?focus=plan#fc-enterprises-h');
-        if ($farms > 0 && $n('places') === 0) $add('weather', 55, 'action', $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCardSection' : 'farm_setup.php?step=identity&start=1');
+        if ($farms > 0 && $n('places') === 0) $add('weather', 55, 'action', $farmId > 0 ? 'farm_edit.php?id=' . $farmId . '#gpsCardSection' : 'setup_wizard.php?step=1');
         if ($crops > 0 && $n('listings') === 0 && !$harvest) $add('listing', 60, 'action', 'add_produce.php');
     } elseif ($role === 'buyer' || $role === 'consumer') {
         if (($c = $n('accepted')) > 0) $add('accepted', 10, 'urgent', 'my_orders.php', $c);

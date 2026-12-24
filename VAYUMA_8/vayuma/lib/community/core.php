@@ -297,6 +297,25 @@ function vayuma_cm_handle_validate(string $h): ?string
 /* ------------------------------------------------------- canonical object */
 
 /** Spec §8.1 Post object. $row = community_posts.* + hydration columns. */
+/**
+ * Media URL for a card (2026-12-22 live incident).
+ *
+ * Posts written before TiDB media storage saved a bare filesystem path
+ * ('uploads/u/2026/12/<sha>.webp'). Render's free tier has an ephemeral disk, so those
+ * files are gone and the card rendered a broken image forever — the "my post fails to
+ * fetch the image" report. Routing the path through community_image.php means the server
+ * decides: real file if it still exists, deterministic placeholder if it does not.
+ * Blob-backed URLs ('community_image.php?id=N') and absolute URLs pass through untouched.
+ */
+function vayuma_cm_media_url(string $raw): string
+{
+    $path = ltrim(str_replace('\\', '/', trim($raw)), '/');
+    if (preg_match('#^uploads(?:/u)?/\d{4}/\d{2}/[a-f0-9]{40}\.(webp|jpe?g|png)$#i', $path)) {
+        return 'community_image.php?f=' . rawurlencode($path);
+    }
+    return $raw;
+}
+
 function vayuma_cm_post_object(array $row, array $circleNames, array $accents): array
 {
     $handle = (string)($row['author_handle'] ?? '');
@@ -326,7 +345,7 @@ function vayuma_cm_post_object(array $row, array $circleNames, array $accents): 
         'title' => (string)$row['title'],
         'body' => (string)$row['body'],
         'image' => (($row['image_url'] ?? null) === null || ($row['image_url'] ?? '') === '') ? null : [
-            'url' => (string)$row['image_url'],
+            'url' => vayuma_cm_media_url((string)$row['image_url']),
             'w' => $row['image_w'] !== null ? (int)$row['image_w'] : null,
             'h' => $row['image_h'] !== null ? (int)$row['image_h'] : null,
             'color' => $row['image_color'] ?? null,

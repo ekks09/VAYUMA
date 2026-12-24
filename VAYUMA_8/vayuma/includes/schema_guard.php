@@ -150,7 +150,21 @@ if (!function_exists('vayuma_schema_columns')) {
             'farm_objectives.sql' => ['tables' => ['farm_objectives']],
             'marketplace_bulletins.sql' => ['tables' => ['marketplace_bulletins']],
             '020_community_social_decoupled.sql' => [
-                'tables' => ['community_post_votes', 'community_post_comments', 'community_post_metrics', 'community_post_bookmarks'],
+                // community_post_votes is deliberately absent from this list: the same file
+                // created it, and community/000_drop_legacy.sql plus
+                // community/2026_12_14_full_rebuild.sql dropped it again. A requirement map
+                // that still demanded it here would report 020 as unapplied on a host that
+                // applied it and then legitimately lost the table.
+                'tables' => ['community_post_comments', 'community_post_metrics', 'community_post_bookmarks'],
+            ],
+            // Restored 2026-12-24: post_key is the source of truth for per-member vote state,
+            // so the vote table is expected again — but from its own migration, which is the
+            // file an operator has to run to fix a host that is missing it.
+            '003_restore_decoupled_votes.sql' => [
+                'tables' => ['community_post_votes'],
+                'columns' => [
+                    'community_post_votes' => ['post_key', 'user_id', 'vote', 'client_mutation_id', 'updated_at'],
+                ],
             ],
             '022_community_feed_algorithm.sql' => [
                 'tables' => ['community_feed_preferences', 'community_feed_exposure', 'community_feed_sessions'],

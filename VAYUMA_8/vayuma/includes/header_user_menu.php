@@ -61,7 +61,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
    are added to shared navigation. */ ?>
 <?php require __DIR__ . '/notification_bell.php'; ?>
 <details class="vy-user-menu<?= $vyProfilePill ? ' vy-user-menu--pill' : '' ?>">
-  <summary class="vy-user-menu__trigger" aria-label="Open account menu" aria-expanded="false">
+  <summary class="vy-user-menu__trigger" aria-label="Open account menu" title="Account menu — Profile, Staff Access, notifications, sign out" aria-expanded="false">
     <span class="vy-user-menu__avatar-wrap">
       <?php if ($vyHasAvatar): ?><img class="vy-user-menu__avatar" src="avatar.php" alt="" data-avatar-for="<?= (int)$_SESSION['user_id'] ?>"><?php elseif (!empty($vyAvatarSrc)): ?><img class="vy-user-menu__avatar" src="<?= $vyH($vyAvatarSrc) ?>" alt="" data-avatar-for="<?= (int)$_SESSION['user_id'] ?>"><?php else: ?><span class="vy-user-menu__avatar vy-user-menu__initials" data-avatar-for="<?= (int)$_SESSION['user_id'] ?>"><?= $vyH(vayuma_user_initials($vyName)) ?></span><?php endif; ?>
       <span class="vy-user-menu__dot vy-user-menu__dot--<?= $vyH($vyStatusClass) ?>" aria-hidden="true"></span>
@@ -72,6 +72,10 @@ if (isset($_SESSION['user_id']) && ($_SESSION['logged_in'] ?? false) === true):
         <span class="vy-user-menu__pill-role"><?= $vyH($vyRole) ?></span>
       </span>
     <?php endif; ?>
+    <?php /* Below the pill breakpoint the name and role are hidden, which left the
+       trigger an anonymous avatar — and "where is Staff Access?" was the result. The
+       word Menu appears only when nothing else labels the control. */ ?>
+    <span class="vy-user-menu__label" aria-hidden="true">Menu</span>
   </summary>
   <div class="vy-user-menu__popover">
     <div class="vy-user-menu__summary"><strong><?= $vyH($vyName) ?></strong><span class="vy-user-menu__role"><?= $vyH($vyRole) ?></span><?php if ($vyContact !== ''): ?><span class="vy-user-menu__contact"><?= $vyH($vyContact) ?></span><?php endif; ?></div>

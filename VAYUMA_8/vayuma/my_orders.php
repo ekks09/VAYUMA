@@ -39,37 +39,23 @@ if (!vayuma_role_can_order($role)) {
 |--------------------------------------------------------------------------
 */
 
-$stmt = $conn->prepare("
-    SELECT
-        o.*,
-        pl.produce_name,
-        pl.location,
-        pl.image,
-        u.full_name AS seller_name
-    FROM orders o
+/*
+| Which order table this host has is not a constant.
+|--------------------------------------------------------------------------
+| api/market/checkout.php writes every new order into mp_orders, while installs
+| bootstrapped from the older schema script keep their history in `orders`. This page is
+| linked unconditionally from includes/ui-sidebar.php for every role that can order, so on a
+| marketplace host the query below used to fail to prepare and the page hard-exited 500 text
+| with "Your orders could not be loaded" — from the buyer's own sidebar.
+|
+| lib/market_orders.php resolves the table, aliases the legacy columns onto the marketplace
+| names (produce_listing_id -> listing_id, price_per_unit -> unit_price) and maps the two status
+| vocabularies onto one bucket, so the markup below reads one row shape either way.
+*/
+require_once __DIR__ . '/lib/market_orders.php';
 
-    LEFT JOIN produce_listings pl
-        ON o.produce_listing_id = pl.id
-
-    LEFT JOIN users u
-        ON o.seller_id = u.id
-
-    WHERE o.buyer_id = ?
-
-    ORDER BY o.created_at DESC
-");
-
-if (!$stmt) {
-    error_log('Unable to prepare the buyer orders query: ' . $conn->error);
-    http_response_code(500);
-    exit('Your orders could not be loaded right now. Please try again later.');
-}
-
-$stmt->bind_param('i', $userId);
-
-$stmt->execute();
-
-$orders = $stmt->get_result();
+$ordersSource = vayuma_mo_orders_table($conn);
+$orders = $ordersSource === null ? [] : vayuma_mo_buyer_recent_orders($conn, $userId, 200);
 
 ?>
 
@@ -197,7 +183,7 @@ $orders = $stmt->get_result();
 <div class="table-wrap">
 
 
-<?php if ($orders->num_rows): ?>
+<?php if ($orders): ?>
 
 
 <table class="orders">
@@ -247,14 +233,21 @@ $orders = $stmt->get_result();
 <tbody>
 
 
-<?php while ($o = $orders->fetch_assoc()): ?>
+<?php foreach ($orders as $o): ?>
 
 
 <?php
 
+// status_bucket is the one vocabulary: the legacy table spells a decline 'rejected' and stores
+// money in status ('paid'), which mp_orders keeps in payment_status instead.
 $status = strtolower(
-    trim($o['status'] ?? 'pending')
+    trim($o['status_bucket'] ?? $o['status'] ?? 'pending')
 );
+$legacyHost = $ordersSource !== 'mp_orders';
+// payment.php and auth/cancel_order.php both read and write `orders` by id. On a marketplace
+// host those ids belong to a table that is not in play, so the actions are offered by
+// marketplace_orders.php instead (it owns the same timeline plus its own cancel action).
+$payHref = $legacyHost ? 'payment.php?order_id=' . (int)$o['id'] : 'marketplace_orders.php';
 
 ?>
 
@@ -385,7 +378,7 @@ KES
 
 
 <a
-    href="payment.php?order_id=<?= (int)$o['id'] ?>"
+    href="<?= $payHref ?>"
     class="btn payment"
 >
     <svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-checkmark"/></svg> Pay Now
@@ -415,14 +408,18 @@ KES
     Waiting for seller
 </span>
 
+<?php if ($legacyHost): ?>
 <form action="auth/cancel_order.php" method="POST" onsubmit="return confirm('Cancel this produce request? The farmer will no longer see it as pending.');">
     <?= vayuma_csrf_field() ?>
     <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
     <button type="submit" class="remove-button" data-busy-label="Cancelling…">Cancel request</button>
 </form>
+<?php else: ?>
+    <a class="va-profile-back" href="marketplace_orders.php">Manage this order with your marketplace orders</a>
+<?php endif; ?>
 
 
-<?php elseif ($status === 'rejected'): ?>
+<?php elseif ($status === 'rejected' || $status === 'declined'): ?>
 
 
 <span style="color:#a32121;font-size:13px;">
@@ -447,7 +444,7 @@ KES
 </tr>
 
 
-<?php endwhile; ?>
+<?php endforeach; ?>
 
 
 </tbody>

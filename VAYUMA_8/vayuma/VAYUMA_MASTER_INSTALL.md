@@ -58,6 +58,7 @@ Run the numbered migrations in order in the TiDB Cloud SQL Editor (or phpMyAdmin
 38. `database/migrations/2026_12_trial_61_days.sql` (the free plan becomes 61 free days for every new paid-category account, and raises already-claimed free plans to 61 days from their claim date for accounts that can still sign in; idempotent and forward-only. Strongly recommended — the billing engine also reconciles lazily if it has not run)
 39. `database/migrations/2026_12_staff_locations_weather.sql` (staff onboarding captures the full Kenyan location — county → sub-county → ward — plus optional GPS, and every record edit is logged in `onboarding_record_events`; adds centroid coordinates to `administrative_units` for ward-level Open-Meteo weather. Idempotent. Strongly recommended — without it the Staff Access intake still works but keeps county-only locations and county-level weather)
 40. `database/migrations/2026_12_kalro_soil_practices.sql` (KALRO-aligned soil intelligence and day-to-day practice knowledge for ALL Kenyan cultivations — soil testing/pH, organic matter, conservation agriculture, water conservation, scouting/weed/spray/irrigation/postharvest/records practice, dairy and poultry routine, kitchen-garden and climate-smart sets — with full provenance metadata in `agro_knowledge_records`. Idempotent. Feeds the weather page soil-intelligence panel, the Intelligence screen and VAYUMA TRIX AI retrieval; rollback: `2026_12_kalro_soil_practices_rollback.sql`)
+41. `database/migrations/zz_notification_type_parity.sql` (Notification type parity — `farm_notifications.type` widened to all 28 types the app can write, so no `INSERT IGNORE` silently drops a notification. Applied LAST on purpose: the guide above runs in `sort()` order and several older files `MODIFY COLUMN type ENUM(...)` with fixed lists, which replaces rather than extends the column. Guarded by `information_schema`, idempotent, no DROP.)
 
 All migrations are idempotent (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), so re-running them is safe. **Step 9 and step 12 are REQUIRED for the subscription and trial flow** — without `subscription_commercial_core.sql`, the subscription page cannot load plans and trials cannot be claimed.
 
@@ -135,6 +136,63 @@ BREVO_SENDER_EMAIL=<verified sender>      # used by inline OTP; also used by not
 Links expire after 45 minutes and work once. Requesting a new link voids older ones. The page always shows the same neutral message, so it never reveals whether an email is registered. Deactivated accounts receive no link, cannot use one, and are never reactivated by a reset. In Brevo, turn **click tracking off** for this template so the link is not rewritten. The token is kept in the URL fragment (`#token=`), which browsers do not send to servers.
 
 Email-verification codes for registration and password recovery also use Brevo. For inline OTP mail, `BREVO_SENDER_EMAIL` (or legacy `BREVO_FROM_EMAIL`) must be an address verified in Brevo; a generated `no-reply@your-domain` address is not automatically verified. Alternatively, configure `BREVO_OTP_TEMPLATE_ID` with a verified sender on that Brevo template and set `VAYUMA_PUBLIC_URL`. Use **Admin → Database Setup → Email delivery** to send reset and OTP diagnostics; inspect the displayed Brevo response if either fails.
+
+## Paystack payments configuration (required for checkout)
+
+Payments are gated by `includes/payment_gate.php`. **Setting the two keys is not enough**: twelve
+`PAYSTACK_*`/`PAYMENTS_ENABLED` variables plus `APP_ENV` decide whether a member can pay, and one
+missing value silently removes every pay button from the storefront while the member-facing screens
+say only "temporarily unavailable". Twenty-two call sites go through the gate, so all of checkout
+disappears at once rather than half working. `PAYSTACK_SETUP.md` and
+`PAYSTACK_PRODUCTION_READINESS.md` cover the account-side steps; this section is the environment
+contract.
+
+```
+APP_ENV=production                       # production | staging | development | local | test
+PAYSTACK_ENV=live                        # must be live iff APP_ENV=production, otherwise test
+PAYSTACK_SECRET_KEY=sk_live_...          # server-side; hosted checkout needs no public key
+PAYSTACK_PUBLIC_KEY=pk_live_...          # optional; if set it must match PAYSTACK_ENV
+PAYSTACK_WEBHOOK_SECRET=...              # optional; enables signed webhook verification
+PAYSTACK_CURRENCY=KES                    # anything else fails the gate closed
+PAYSTACK_CAPABILITIES_CONFIRMED=1        # set once, after Paystack confirms the account
+PAYSTACK_CHECKOUT_CHANNELS=card,mobile_money,bank
+PAYSTACK_SUBSCRIPTION_CALLBACK_URL=https://<domain>/paystack_subscription_return.php
+PAYSTACK_MARKETPLACE_CALLBACK_URL=https://<domain>/api/market/paystack_return.php
+PAYSTACK_WEBHOOK_URL=https://<domain>/paystack_webhook.php
+PAYSTACK_MARKETPLACE_FEE_BPS=299         # integer 0-3000; 299 = 2.99% in production, 200 on staging
+PAYMENTS_ENABLED=1                       # kill switch for NEW checkouts, separate from the checks above
+```
+
+Constraints that actually bite, in the order the report checks them:
+
+1. `APP_ENV` must be one of the five recognised values. Unset it and `config/paystack.php` throws at
+   load, which takes the Paystack client with it.
+2. `PAYSTACK_ENV` must equal `live` in production and `test` everywhere else. A `sk_test_` key on a
+   production host fails `secret_key_mode_prefix`; so does a `sk_live_` key on staging.
+3. `PAYSTACK_CHECKOUT_CHANNELS` must be non-empty and every name must be one of
+   `card, bank, ussd, mobile_money, qr, bank_account, paylater`.
+4. All three callback/webhook URLs must parse as `https:` URLs with a host. An `http://` value fails
+   all three of `subscription_callback_https`, `marketplace_callback_https` and `webhook_url_https`.
+5. `PAYSTACK_MARKETPLACE_FEE_BPS` must be a plain integer within 0-3000. Blank, `2.5%`, negative or
+   out-of-range all return null and fail `marketplace_fee_bps_valid`.
+6. `PAYMENTS_ENABLED=1` is a separate gate. With the other twelve correct, `ready` is true and
+   `processing` is false: existing webhooks and returns keep reconciling payments already made, but no
+   new checkout can be started. That is intentional — pause sales without losing reconciliation.
+7. `PAYSTACK_WEBHOOK_SECRET` and `PAYSTACK_PUBLIC_KEY` are the only optional entries.
+   `lib/paystack_webhook_security.php` refuses a modern signed header when no webhook secret is
+   configured, and falls back to verifying with the API secret.
+
+### Verifying payments configuration
+
+- **Staff Access → Control Room → Subscriptions tab** shows the readiness block: the state
+  (enabled / switched off / blocked), the `PAYMENTS_ENABLED` gate, and the **names** of the failing
+  checks with a one-line description each. It never renders a key, a key prefix, a callback URL or a
+  fee amount — the page is browser-cached and ends up in support screenshots.
+- `GET /health.php?check=payments` returns the same verdict as JSON for monitoring, value-free.
+- Changes take effect on the next request; no redeploy is needed once the variables exist in Render.
+
+If every check passes and a member still cannot pay, the fault is not configuration: check the
+Paystack account state (live-mode activation, currency enablement, processor holds) instead.
 
 ## Subscription lifecycle scheduling (required)
 Expiry must not depend on users visiting the dashboard. Schedule the lifecycle processor with cron (or an equivalent scheduler):

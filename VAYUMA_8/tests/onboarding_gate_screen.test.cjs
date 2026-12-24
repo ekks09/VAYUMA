@@ -41,11 +41,18 @@ test('every inline escaper used by the refusal is defined on that path', () => {
   assert.ok(!b.includes('$tr(') && !b.includes('$tr('), 'does not use $tr, which is defined further down the page');
 });
 
-test('the portal menu offers Admin to site admins, not only to admin-unlocked sessions', () => {
-  const line = onb.split('\n').find((l) => l.includes('onboard-account-menu') && l.includes('admin_dashboard.php'));
-  assert.ok(line, 'account menu carries the Admin Control Room link');
-  assert.ok(line.includes('vayuma_account_is_site_admin('), 'site admins are linked onward (they pass admin_dashboard gate)');
-  assert.ok(line.includes('vayuma_staff_admin_active('), 'session admin unlocks are linked too');
+test('the single portal row still offers Admin to site admins, not only admin-unlocked sessions', () => {
+  // 2026-12-22: the Account menu now emits ONE admin destination (user: "reduce these
+  // redundancies"), so this asserts the permission rule behind it rather than a markup
+  // line. The historical bug stays fixed: a VAYUMA_ADMIN_USER_IDS admin with no staff-admin
+  // passphrase must still be routed onward, because admin_dashboard.php accepts either.
+  assert.match(onb, /\$vayMenuCanAdmin = \$vayMenuStaffId > 0 && \(vayuma_account_is_site_admin\(\$vayMenuStaffId\)/,
+    'site admins are linked onward (they pass the admin_dashboard gate)');
+  assert.match(onb, /vayuma_staff_admin_active\(\$vayMenuStaffId\)\)\);/, 'session admin unlocks are linked too');
+  assert.ok(onb.includes("$vayMenuCanAdmin ? 'admin_dashboard.php' : 'staff_accounts.php'"),
+    'one row, selected by permission');
+  const rows = (onb.match(/class="onboard-accounts-link"/g) || []).length;
+  assert.equal(rows, 1, 'the dropdown offers exactly one admin-style row (was two)');
 });
 
 test('the unlock card tells a member this workspace is not for them', () => {

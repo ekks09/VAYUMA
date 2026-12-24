@@ -664,19 +664,30 @@ function vayuma_rd_quick(string $role): array
     }
 }
 
-/** "Requests awaiting sellers" (buyer/consumer pending orders). */
+/**
+ * "Requests awaiting sellers" (buyer/consumer pending orders).
+ *
+ * 2026-12-24: read through lib/market_orders.php instead of naming a table. The
+ * marketplace checkout inserts into mp_orders, while the bootstrapped schema
+ * (staging/sql/01_attached_schema_REFERENCE.sql) only ever had `orders`, and no migration
+ * creates `orders` — so a buyer's newest orders were invisible here. The compat layer picks
+ * whichever table this host has and maps the status enums onto one vocabulary.
+ */
 function vayuma_rd_card_open_requests($conn, int $uid): string
 {
     return vayuma_rd_card('rd-open-requests', vayuma_rd_t('sec_open_t'), static function () use ($conn, $uid): string {
-        $rows = vayuma_rd_rows($conn, "SELECT o.id, o.quantity, o.unit, o.created_at, pl.produce_name, u.full_name AS seller_name FROM orders o LEFT JOIN produce_listings pl ON pl.id = o.produce_listing_id LEFT JOIN users u ON u.id = o.seller_id WHERE o.buyer_id = ? AND o.status = 'pending' ORDER BY o.created_at DESC LIMIT 5", 'i', [$uid]);
-        if ($rows === null) throw new RuntimeException('open requests unavailable');
+        require_once __DIR__ . '/../lib/market_orders.php';
+        $source = vayuma_mo_orders_table($conn);
+        if ($source === null) throw new RuntimeException('open requests unavailable');
+        $rows = vayuma_mo_buyer_recent_orders($conn, $uid, 6, ['pending']);
+        $href = $source === 'mp_orders' ? 'marketplace_orders.php' : 'my_orders.php';
         $body = $rows ? vayuma_rd_list(array_map(static fn($r) => [
             'title' => (string)($r['produce_name'] ?? '') !== '' ? (string)$r['produce_name'] : vayuma_rd_t('order_n', (int)($r['id'] ?? 0)),
             'meta' => [trim(($r['quantity'] ?? '') . ' ' . ($r['unit'] ?? '')), !empty($r['seller_name']) ? vayuma_rd_t('seller', $r['seller_name']) : ''],
-            'href' => 'my_orders.php', 'status' => 'pending', 'date' => $r['created_at'] ?? null,
+            'href' => $href, 'status' => 'pending', 'date' => $r['created_at'] ?? null,
         ], $rows), vayuma_rd_t('sec_open_t'))
             : vayuma_rd_empty(vayuma_rd_t('sec_open_et'), vayuma_rd_t('sec_open_eb'), vayuma_rd_t('cta_market'), 'market_connect.php');
-        return vayuma_rd_section('rd-open-requests', vayuma_rd_t('sec_open_t'), vayuma_rd_t('sec_open_s'), $body, $rows ? 'my_orders.php' : '');
+        return vayuma_rd_section('rd-open-requests', vayuma_rd_t('sec_open_t'), vayuma_rd_t('sec_open_s'), $body, $rows ? $href : '');
     });
 }
 
@@ -684,15 +695,18 @@ function vayuma_rd_card_open_requests($conn, int $uid): string
 function vayuma_rd_card_recent_orders($conn, int $uid): string
 {
     return vayuma_rd_card('rd-recent-orders', vayuma_rd_t('sec_orders_t'), static function () use ($conn, $uid): string {
-        $rows = vayuma_rd_rows($conn, "SELECT o.id, o.quantity, o.unit, o.total_amount, o.status, o.created_at, pl.produce_name FROM orders o LEFT JOIN produce_listings pl ON pl.id = o.produce_listing_id WHERE o.buyer_id = ? ORDER BY o.created_at DESC LIMIT 5", 'i', [$uid]);
-        if ($rows === null) throw new RuntimeException('orders unavailable');
+        require_once __DIR__ . '/../lib/market_orders.php';
+        $source = vayuma_mo_orders_table($conn);
+        if ($source === null) throw new RuntimeException('orders unavailable');
+        $rows = vayuma_mo_buyer_recent_orders($conn, $uid, 6);
+        $href = $source === 'mp_orders' ? 'marketplace_orders.php' : 'my_orders.php';
         $body = $rows ? vayuma_rd_list(array_map(static fn($r) => [
             'title' => vayuma_rd_t('order_n', (int)($r['id'] ?? 0)) . ((string)($r['produce_name'] ?? '') !== '' ? ' · ' . $r['produce_name'] : ''),
             'meta' => [trim(($r['quantity'] ?? '') . ' ' . ($r['unit'] ?? '')), isset($r['total_amount']) && $r['total_amount'] !== null ? 'KSh ' . number_format((float)$r['total_amount'], 2) : ''],
-            'href' => 'my_orders.php', 'status' => (string)($r['status'] ?? ''), 'date' => $r['created_at'] ?? null,
+            'href' => $href, 'status' => (string)($r['status_bucket'] ?? $r['status'] ?? ''), 'date' => $r['created_at'] ?? null,
         ], $rows), vayuma_rd_t('sec_orders_t'))
             : vayuma_rd_empty(vayuma_rd_t('sec_orders_et'), vayuma_rd_t('sec_orders_eb'), vayuma_rd_t('cta_market'), 'market_connect.php');
-        return vayuma_rd_section('rd-recent-orders', vayuma_rd_t('sec_orders_t'), vayuma_rd_t('sec_orders_s'), $body, $rows ? 'my_orders.php' : '');
+        return vayuma_rd_section('rd-recent-orders', vayuma_rd_t('sec_orders_t'), vayuma_rd_t('sec_orders_s'), $body, $rows ? $href : '');
     });
 }
 
@@ -853,7 +867,8 @@ function vayuma_rd_card_sent($conn, int $uid): string
 function vayuma_rd_card_insights($conn): string
 {
     return vayuma_rd_card('rd-insights', vayuma_rd_t('sec_ins_t'), static function () use ($conn): string {
-        $rows = vayuma_rd_rows($conn, "SELECT pl.produce_name, COUNT(DISTINCT o.id) AS n, (SELECT COUNT(*) FROM produce_listings al WHERE al.produce_name = pl.produce_name AND al.status = 'available') AS listings FROM orders o INNER JOIN produce_listings pl ON pl.id = o.produce_listing_id WHERE o.status IN ('pending','accepted','completed') AND o.created_at > (NOW() - INTERVAL 30 DAY) GROUP BY pl.produce_name ORDER BY n DESC, listings ASC LIMIT 5");
+        require_once __DIR__ . '/../lib/market_orders.php';
+        $rows = vayuma_mo_demand_rows($conn, 5);
         if ($rows === null) throw new RuntimeException('insights unavailable');
         $body = $rows ? vayuma_rd_list(array_map(static fn($r) => [
             'title' => (string)($r['produce_name'] ?? ''),

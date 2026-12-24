@@ -145,7 +145,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <li>Harvest readiness and yield tracking against your target</li>
             <li>Better buyer matching when you list produce from a tracked crop or livestock</li>
           </ul>
-          <a class="va-btn va-btn--primary" href="farm_setup.php?step=identity&start=1">Register your first farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="va-btn va-btn--primary" href="setup_wizard.php?step=1">Register your first farm <svg class="vy-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
       <?php else: ?>
         <div class="fw-headerrow va-mb-4">

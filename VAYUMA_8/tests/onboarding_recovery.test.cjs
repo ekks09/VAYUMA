@@ -66,6 +66,15 @@ class S extends mysqli_stmt {
     function get_result(): mysqli_result|false {
         if(strpos($this->q,'FROM farmer_onboarding_progress WHERE user_id=')!==false) return new R([json_decode(getenv('TEST_PROGRESS'),true)]);
         if(strpos($this->q,'FROM farms WHERE id=')!==false) return new R(getenv('TEST_OWNED')==='1'?[['id'=>42,'farm_name'=>'Sample Farm']]:[]);
+        /* 2026-12-22: the completion gate no longer keeps its own half-requirements
+           query. It reads the single setup projection (vayuma_setup_flags_sql in
+           includes/setup_requirements.php) that every progress strip and reminder
+           uses, so a completed conversational farmer looks like this. */
+        if(strpos($this->q,'FROM farms f WHERE f.id=')!==false) return new R(getenv('TEST_OWNED')==='1'?[[
+            'farm_id'=>42,'farm_name'=>'Sample Farm','farm_size'=>'2.5','farm_size_unit'=>'acres','has_location'=>1,
+            'has_gps'=>0,'has_primary'=>1,'consent_at'=>'2026-12-07 10:00:00','ai_prefs'=>0,'user_phone'=>'0712345678',
+            'setup_current_step'=>3,'setup_completed_at'=>null,'experience_level'=>'beginner','preferred_language'=>'en',
+            'daily_reminder_time'=>'06:30:00','timezone'=>'Africa/Nairobi' ]]:[]);
         return new R([]);
     }
     function close(): true {return true;}

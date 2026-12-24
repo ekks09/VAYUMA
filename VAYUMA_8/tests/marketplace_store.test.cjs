@@ -83,7 +83,13 @@ test('seller orders merges store orders above the legacy queue untouched', () =>
   const so = read('vayuma/seller_orders.php');
   assert.ok(so.includes('Produce Requests'), 'legacy title preserved');
   assert.ok(so.includes('update_order_status.php'), 'legacy form action preserved');
-  assert.ok(so.includes('FROM orders o LEFT JOIN produce_listings'), 'legacy orders query preserved');
+  // 2026-12-24: this asserted the literal `FROM orders o LEFT JOIN produce_listings` statement,
+  // which is exactly what made the screen fatal on a host whose migrations never created an `orders`
+  // table (prepare() returned false and the next line called bind_param() on it). The legacy queue
+  // must still be read - now through the compat layer, pinned to the legacy table so it cannot
+  // duplicate the store orders above it.
+  assert.ok(so.includes("vayuma_mo_seller_orders($conn,$userId,100,[],'orders')"), 'legacy orders read preserved via the compat layer');
+  assert.ok(!/\$stmt=\$conn->prepare\("SELECT o\.[^"]*FROM orders/.test(so), 'no unguarded legacy orders prepare remains');
   assert.ok(so.includes('STORE ORDERS'), 'store orders section');
   assert.ok(so.includes('data-order-action') && so.includes('data-order-verb="accept"'), 'accept actions');
   assert.ok(so.includes('data-order-verb="complete"'), 'complete action');

@@ -273,7 +273,14 @@ try {
         error_log('VAYUMA farm weather refresh queued for next dashboard visit.');
     }
     unset($_SESSION['farm_edit_errors'], $_SESSION['farm_edit_old']);
-    $_SESSION['fd_save_flash'] = ['ok', 'Farm details and location saved — weather and advisories now target this farm.'];
+    /* The confirmation says what the save actually bought the farmer, and it differs:
+       an official ward resolves county/sub-county/ward names (the $names chain above),
+       while a GPS-only fix is matched to the nearest station. Ward-level targeting is
+       the stronger claim, so it is only made when a ward was really stored. */
+    $savedWard = trim((string)($names['ward'] ?? ''));
+    $_SESSION['fd_save_flash'] = ['ok', $savedWard !== ''
+        ? 'Farm details and location saved — weather and advisories now target your ward.'
+        : 'Farm details and location saved — weather and advisories now target this farm.'];
     header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . '&location_saved=1');
     exit;
 } catch (Throwable $e) {

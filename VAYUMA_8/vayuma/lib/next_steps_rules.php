@@ -193,7 +193,7 @@ function ns_rule_farmer(array $s, int $weatherViews, int $calendarViews, string 
                     ? 'GPS au wadi hufungua hali ya hewa sahihi, dira ya dawa na tahadhari za wadudu.'
                     : 'GPS or ward unlocks ward-accurate weather, spray windows and pest alerts.',
                 'cta' => $lang === 'sw' ? 'Weka eneo' : 'Set location',
-                'url' => 'farm_setup.php?step=location',
+                'url' => 'setup_wizard.php?step=1',
             ];
         }
         if ($nCrops !== null && $nCrops === 0) {
@@ -214,7 +214,7 @@ function ns_rule_farmer(array $s, int $weatherViews, int $calendarViews, string 
                     ? 'Tarehe za kupanda hupanga ushauri wote: muda wa kupalilia, mbolea na mavuno.'
                     : 'Planting dates time every advisory: weeding windows, fertilizer and harvest outlook.',
                 'cta' => $lang === 'sw' ? 'Kamilisha' : 'Complete',
-                'url' => 'farm_setup.php?step=baseline',
+                'url' => 'setup_wizard.php?step=2',
             ];
         }
     }

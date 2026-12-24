@@ -49,10 +49,26 @@ unset($_SESSION['produce_listing_success'], $_SESSION['produce_listing_notice'])
    GET FARMER LISTINGS
 ============================== */
 
+/*
+| Requests against each listing, counted across whichever order tables this host has.
+|--------------------------------------------------------------------------
+| A store that migrated mid-life keeps its older requests in `orders` (keyed by
+| produce_listing_id) and its new ones in mp_orders (keyed by listing_id). Counting only one of the
+| two under-reports the farmer's pending requests, so each table is counted and the totals added.
+| With no order table at all the expression is a literal 0, which is true, rather than a query that
+| cannot run.
+*/
+require_once __DIR__ . '/lib/market_orders.php';
+$pendingParts = [];
+foreach (vayuma_mo_order_sources($conn) as $orderTable) {
+    $listingColumn = $orderTable === 'mp_orders' ? 'listing_id' : 'produce_listing_id';
+    $pendingParts[] = "(SELECT COUNT(*) FROM $orderTable o WHERE o.$listingColumn = pl.id AND o.status = 'pending')";
+}
+$pendingExpr = $pendingParts === [] ? '0' : implode(' + ', $pendingParts);
+
 $sql = "
     SELECT pl.*,
-           (SELECT COUNT(*) FROM orders o
-             WHERE o.produce_listing_id = pl.id AND o.status = 'pending') AS pending_requests
+           " . $pendingExpr . " AS pending_requests
     FROM produce_listings pl
     WHERE pl.farmer_id = ?
     ORDER BY pl.created_at DESC
