@@ -94,11 +94,7 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
 
 <title>Add Produce | VAYUMA TRIX</title>
 
-<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
-<link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
-<link rel="stylesheet" href="frontend/css/layout.css">
-<link rel="stylesheet" href="frontend/css/pages.css">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-market-redesign">
 <style>
 .va-profile-page { max-width: 950px; margin: 0 auto; padding: var(--va-space-6); }
 .va-profile-brand { text-align: center; margin-bottom: var(--va-space-6); }
@@ -161,11 +157,93 @@ body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
 }
 .produce-photo-strip__thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .produce-photo-strip__thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; }
+
+/* 2026-12-26: add-produce form under storefront dark theme — match
+   marketplace aesthetic (dark inputs, emerald buttons, thumb-safe chips). */
+.add-produce-page .header { display: none; }
+.add-produce-page .page-title { margin: 12px 0 0; }
+.add-produce-page .page-title h2 {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 18px; font-weight: 800; color: #E8F3EE; margin: 0 0 4px;
+}
+.add-produce-page .page-title p { color: #BFD6CB; font-size: 13px; margin: 0; }
+.add-produce-page .va-profile-card {
+  background: #101B16; border: 1px solid #1C2A24; color: #E8F3EE;
+  box-shadow: 0 10px 26px -18px rgba(15, 42, 28, .35);
+}
+.add-produce-page .va-profile-form-group { margin: 0 0 12px; }
+.add-produce-page label {
+  display: block; font-size: 12px; font-weight: 700; color: #BFD6CB;
+  margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em;
+}
+.add-produce-page .va-profile-input,
+.add-produce-page input,
+.add-produce-page select,
+.add-produce-page textarea {
+  width: 100%; min-width: 0;
+  height: 40px; border-radius: 10px; border: 1px solid #24352C;
+  background: #0B1210; color: #E8F3EE; padding: 0 10px; font-size: 13px;
+  box-sizing: border-box;
+}
+.add-produce-page input:focus,
+.add-produce-page select:focus,
+.add-produce-page textarea:focus {
+  outline: none; border-color: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, .15);
+}
+.add-produce-page select { appearance: none; background-image: none; }
+.add-produce-page textarea { height: 96px; resize: vertical; padding: 10px; }
+.add-produce-page .two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.add-produce-page .produce-chips { margin: 6px 0 0; }
+.add-produce-page .produce-chip {
+  min-height: 40px; padding: 6px 12px; border-radius: 12px;
+  border: 1px solid #24352C; background: #0B1210; color: #BFD6CB;
+  font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.add-produce-page .produce-chip:active { transform: scale(.97); background: #101B16; }
+.add-produce-page button.submit-button {
+  width: 100%; min-height: 48px; border: none;
+  background: #10B981; color: #04120C; font-weight: 800; font-size: 15px;
+  border-radius: 12px; cursor: pointer; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 6px; margin-top: 4px;
+}
+.add-produce-page button.submit-button:disabled {
+  opacity: .55; cursor: not-allowed; background: #1F2A24;
+}
+.add-produce-page button.submit-button:not(:disabled):active { transform: scale(.97); }
+.add-produce-page .produce-more {
+  margin: 12px 0; border: 1px solid #243524; border-radius: 14px;
+  padding: 10px 14px; background: #0B1210;
+}
+.add-produce-page .produce-more summary {
+  color: #6EE7B7; font-size: 14px; font-weight: 700;
+  min-height: 44px; display: flex; align-items: center; cursor: pointer;
+}
+.add-produce-page .note {
+  margin-top: 16px; padding: 12px 14px; border-radius: 14px;
+  background: #06281E; border: 1px solid #1C2A24; color: #D1FAE5;
+  font-size: 13px;
+}
+.add-produce-page .note strong { color: #FFFFFF; }
+.add-produce-page .back-button {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 14px; padding: 8px 14px; border-radius: 999px;
+  color: #34D399 !important; border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.10); text-decoration: none; font-weight: 700;
+  font-size: 13px;
+}
+.add-produce-page .back-button svg { width: 16px; height: 16px; }
+@media (max-width: 700px) {
+  .add-produce-page .two-columns { grid-template-columns: 1fr; }
+  .add-produce-page .va-profile-page { padding: var(--va-space-4); }
+  .add-produce-page .va-profile-card { padding: var(--va-space-4); }
+}
 </style>
 
 </head>
 
-<body class="add-produce-page" data-no-ai-fab>
+<body class="add-produce-page vayuma-store" data-no-ai-fab>
 <?php vayuma_language_selector(); ?>
 
 <header class="header">
@@ -177,7 +255,7 @@ body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
 </header>
 
 
-<main class="container"><?php require __DIR__ . '/includes/workspace_back.php'; ?>
+<main class="container vayuma-store"><?php require __DIR__ . '/includes/workspace_back.php'; ?>
 
     <div class="page-title">
 
@@ -435,7 +513,7 @@ body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
                 <?= ($categoryLoadError || !$categories) ? 'disabled' : '' ?>
             >
 
-                📤 Publish Produce Listing
+                Publish Produce Listing
 
             </button>
 
@@ -516,7 +594,7 @@ body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
             class="back-button"
         >
 
-            <svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Market Connect
+            <?= vayuma_svg_glyph('arrow-left') ?>Back to Market Connect
 
         </a>
 

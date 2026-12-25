@@ -834,6 +834,25 @@ body:has(.vayuma-store) .vayuma-ai-fab { display: none; }
 .vayuma-store .mkt-load-more:active, .vayuma-store .mkt-store-head__sell:active { transform: scale(.97); }
 .vayuma-store .va-empty { border-radius: 18px; }
 
+/* 2026-12-26: premium glassmorphism header + refined search/focus states. */
+.vayuma-store .mkt-store-head {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(11, 18, 16, 0.92);
+  box-shadow: 0 4px 20px -6px rgba(15, 42, 28, .35);
+}
+.vayuma-store .mkt-store-head__search:focus {
+  border-color: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, .15);
+  outline: none;
+}
+.vayuma-store .mkt-store-head__go {
+  box-shadow: 0 4px 12px -4px rgba(16, 185, 129, .45);
+}
+.vayuma-store .mkt-store-head__go:active { transform: scale(.94); }
+.vayuma-store .mkt-bar .mkt-chip:hover { border-color: #10B981; }
+.vayuma-store .mkt-bar .mkt-chip:active { transform: scale(.95); }
+
 /* One-tap farmer contact bar (produce page). 2026-12-13 PWA inspection: the
    produce page stacks THREE fixed bottom layers — the floating dock (.m-nav,
    66px + 14px gap), the listing action bar (.mkt-actionbar) and this contact

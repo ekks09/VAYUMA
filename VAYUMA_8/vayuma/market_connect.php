@@ -349,9 +349,7 @@ require_once __DIR__ . '/lib/market_store.php';
       ?>
       <!-- 2026-12-13 Kilimall-style sticky search header (user-ordered redesign) -->
       <header class="mkt-store-head">
-        <button type="button" class="mkt-store-head__back" id="mktStoreBack" aria-label="Back">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-        </button>
+        <button type="button" class="mkt-store-head__back" id="mktStoreBack" aria-label="Back"><?= vayuma_svg_glyph('arrow-left') ?></button>
         <form method="GET" action="market_connect.php" class="mkt-store-head__form" aria-label="Search produce">
           <input type="hidden" name="category_id" value="<?= (int)$categoryId > 0 ? (int)$categoryId : '' ?>">
           <input type="text" name="search" id="mktSearchInput" class="mkt-store-head__search" placeholder="<?= vayuma_market_h(t('mkt_search_crops')) ?>" value="<?= vayuma_market_h($search) ?>" autocomplete="off">
@@ -359,6 +357,65 @@ require_once __DIR__ . '/lib/market_store.php';
           <div class="mkt-suggest" id="mktSuggest" hidden></div>
         </form>
         <a class="mkt-store-head__cart" href="cart.php" aria-label="My cart"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1.6"/><circle cx="18" cy="21" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/></svg><span class="mkt-cart-badge" hidden>0</span></a>
+      </header>
+
+      <!-- 2026-12-26: smart search suggestions — debounced fetch to
+           api/market/suggest.php, categories first then products. -->
+      <script>
+(function () {
+  var input = document.getElementById('mktSearchInput');
+  var suggest = document.getElementById('mktSuggest');
+  if (!input || !suggest) return;
+  var timer = null;
+  var seq = 0;
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c];
+    });
+  }
+  function render(categories, products) {
+    var parts = [];
+    if (categories && categories.length) {
+      parts.push('<div class="mkt-suggest__label">Categories</div>');
+      categories.forEach(function (c) {
+        parts.push('<a class="mkt-suggest__item" href="market_connect.php?category_id=' + (c.id || 0) + '" data-kind="category"><span class="mkt-suggest__kind">Category</span>' + escapeHtml(c.name || '') + '</a>');
+      });
+    }
+    if (products && products.length) {
+      parts.push('<div class="mkt-suggest__label">Products</div>');
+      products.forEach(function (p) {
+        parts.push('<a class="mkt-suggest__item" href="produce_details.php?id=' + (p.id || 0) + '" data-kind="product"><span class="mkt-suggest__kind">Product</span>' + escapeHtml(p.produce_name || '') + '<span style="float:right;font-size:11px;color:var(--va-muted,#5A6B60);">KES ' + Number(p.price_per_unit || 0).toFixed(0) + '</span></a>');
+      });
+    }
+    if (parts.length) {
+      suggest.innerHTML = parts.join('');
+      suggest.hidden = false;
+    } else {
+      suggest.hidden = true;
+    }
+  }
+  input.addEventListener('input', function () {
+    var q = input.value.trim();
+    clearTimeout(timer);
+    var mySeq = ++seq;
+    if (q === '') { suggest.hidden = true; return; }
+    timer = setTimeout(function () {
+      if (mySeq !== seq) return;
+      fetch('api/market/suggest.php?q=' + encodeURIComponent(q), {credentials: 'same-origin'})
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (mySeq !== seq) return;
+          if (!data || !data.ok) { suggest.hidden = true; return; }
+          render(data.categories || [], data.products || []);
+        })
+        .catch(function () { suggest.hidden = true; });
+    }, 300);
+  });
+  document.addEventListener('click', function (e) {
+    if (!suggest.contains(e.target) && e.target !== input) suggest.hidden = true;
+  });
+})();
+</script>
         <a class="mkt-store-head__sell" href="add_produce.php"><?= vayuma_market_h(t('mkt_sell')) ?></a>
         <div class="mkt-store-head__lang"><?php vayuma_language_selector(true); ?></div>
       </header>
@@ -423,7 +480,7 @@ require_once __DIR__ . '/lib/market_store.php';
           <strong><?= vayuma_market_h(t('mkt_promo_title')) ?></strong>
           <span><?= vayuma_market_h(t('mkt_promo_sub')) ?></span>
         </div>
-        <a class="mkt-promo__cta" href="add_produce.php"><?= vayuma_market_h(t('mkt_list_produce')) ?> <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="mkt-promo__cta" href="add_produce.php"><?= vayuma_market_h(t('mkt_list_produce')) ?> <?= vayuma_svg_glyph('arrow-right') ?></a>
       </section>
 
       <!-- exactly 8 quick categories: 4 cols x 2 rows (no 0 counters — user order) -->
