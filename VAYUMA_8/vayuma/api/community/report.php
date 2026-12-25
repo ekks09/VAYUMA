@@ -42,8 +42,17 @@ if ($targetId < 1 && $artifactPostKey === '') {
 }
 // Resolve the target and its author server-side before recording a report; a
 // caller-supplied ID alone must never create a notification or moderation row.
-$targetTable = $targetType === 'post' ? 'community_posts' : ($targetType === 'comment' ? 'community_comments' : 'community_profiles');
-$targetFields = $targetType === 'profile' ? 'id, id AS author_id' : 'id, author_id' . ($targetType === 'comment' ? ', post_id' : '');
+$allowedTables = ['post' => 'community_posts', 'comment' => 'community_comments', 'profile' => 'community_profiles'];
+$allowedFields = [
+    'post' => 'id, author_id',
+    'comment' => 'id, author_id, post_id',
+    'profile' => 'id, id AS author_id'
+];
+$targetTable = $allowedTables[$targetType] ?? null;
+$targetFields = $allowedFields[$targetType] ?? null;
+if (!$targetTable || !$targetFields) {
+    vayuma_cm_fail('validation', 'Bad report payload.', 422);
+}
 if ($artifactPostKey !== '') {
     $target = null;
     $targetId = 0;
@@ -54,8 +63,11 @@ if ($artifactPostKey !== '') {
     $stmt->close();
     vayuma_cm_json(true, ['ok' => true, 'recorded' => $isNew]);
 }
-$targetRes = $conn->query('SELECT ' . $targetFields . ' FROM ' . $targetTable . ' WHERE id = ' . $targetId . ' LIMIT 1');
-$target = $targetRes ? $targetRes->fetch_assoc() : null;
+$targetRes = $conn->prepare('SELECT ' . $targetFields . ' FROM ' . $targetTable . ' WHERE id = ? LIMIT 1');
+$targetRes->bind_param('i', $targetId);
+$targetRes->execute();
+$target = $targetRes->get_result()->fetch_assoc();
+$targetRes->close();
 if (!$target) { vayuma_cm_fail('not_found', 'Report target not found.', 404); }
 if ((int)$target['author_id'] === $pid) { vayuma_cm_fail('validation', 'You cannot report your own content.', 422); }
 $stmt = $conn->prepare('INSERT IGNORE INTO community_reports (reporter_id, target_type, target_id, reason, note) VALUES (?,?,?,?,?)');

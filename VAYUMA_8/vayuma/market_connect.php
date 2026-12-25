@@ -22,8 +22,8 @@ require_once __DIR__ . '/config/db.php';
 // self-heal the schema from the repo migrations before any market query, and
 // never let a half-built database take the page down (the fatal guard card is
 // NOT a loading error — it is this page dying mid-render).
+// Schema is provisioned once via Admin → Database Setup, not per-request.
 require_once __DIR__ . '/lib/setup_databases.php';
-try { vayuma_setup_autoload($conn, 300); } catch (Throwable $mktBootError) { error_log('VAYUMA market autoload unavailable.'); }
 
 function vayuma_market_h($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');

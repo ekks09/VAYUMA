@@ -19,11 +19,18 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/password_recovery.php';
 require_once __DIR__ . '/includes/otp.php';
+require_once __DIR__ . '/includes/schema_guard.php';
 $config = vayuma_recovery_config();
 $otpConfig = vayuma_otp_config();
 $sw = vayuma_lang_is_sw();
 $tr = static fn($en, $kiswahili) => $sw ? $kiswahili : $en;
 $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$schemaMissing = [];
+foreach (['otp_codes', 'users', 'password_reset_tokens'] as $t) {
+    if (!vayuma_schema_has_table($conn, $t)) {
+        $schemaMissing[] = $t;
+    }
+}
 
 $purpose = (string)($_SESSION['otp_purpose'] ?? 'password_reset');
 // Discard stale registration-OTP sessions from older app versions; never let
@@ -149,7 +156,7 @@ $backHref = 'forgot_password.php';
 <link rel="stylesheet" href="assets/css/signin.css?v=1">
 <link rel="stylesheet" href="assets/css/auth-premium.css?v=2">
 <link rel="stylesheet" href="assets/css/premium-craft.css?v=2">
-<link rel="stylesheet" href="assets/css/flow.css?v=1"></head><body class="login-body"><main class="login-page"><div class="login-card"><section class="login-brand"><a href="welcome.php" class="auth-brand-link"><img src="assets/images/brand/shield-source.png" alt="VAYUMA TRIX" class="login-brand-logo"></a><p class="login-brand-kicker">VAYUMA TRIX AGRITECH INNOVATIONS KENYA</p><h2>Verify your code</h2></section><section class="login-content"><?php require_once __DIR__ . '/includes/flow_steps.php'; ?><div class="login-header"><div class="login-badge"><?= $h('ACCOUNT HELP') ?></div><h1><?= $h($tr($headline, 'Weka nambari yako ya uthibitisho')) ?></h1><p><?= $h($tr('We sent a 6-digit code to ', 'Tumetuma nambari ya tarakimu 6 kwa ') . $email . $tr('. Enter it below to choose a new password.', '. Weka chini ili kuchagua nenosiri jipya.')) ?></p></div>
+<link rel="stylesheet" href="assets/css/flow.css?v=1"></head><body class="login-body"><?php if ($schemaMissing): ?><div class="login-error va-toast--warn" role="status" aria-live="polite"><strong>Database schema incomplete.</strong> Run <a href="admin_setup.php">Admin &rarr; Database Setup</a>: <?= h(implode(', ', $schemaMissing)) ?>.</div><?php endif; ?><main class="login-page"><div class="login-card"><section class="login-brand"><a href="welcome.php" class="auth-brand-link"><img src="assets/images/brand/shield-source.png" alt="VAYUMA TRIX" class="login-brand-logo"></a><p class="login-brand-kicker">VAYUMA TRIX AGRITECH INNOVATIONS KENYA</p><h2>Verify your code</h2></section><section class="login-content"><?php require_once __DIR__ . '/includes/flow_steps.php'; ?><div class="login-header"><div class="login-badge"><?= $h('ACCOUNT HELP') ?></div><h1><?= $h($tr($headline, 'Weka nambari yako ya uthibitisho')) ?></h1><p><?= $h($tr('We sent a 6-digit code to ', 'Tumetuma nambari ya tarakimu 6 kwa ') . $email . $tr('. Enter it below to choose a new password.', '. Weka chini ili kuchagua nenosiri jipya.')) ?></p></div>
 <?php if ($otpUnavailable): ?><div class="login-error" role="status"><?= $h($tr('Code verification is not available yet.', 'Uthibitisho wa nambari haupatikani bado.')) ?> <a href="<?= $h($backHref) ?>"><?= $h($backLabel) ?></a></div>
 <?php else: ?>
 <?php if ($error !== ''): ?><div class="login-error" role="alert"><?= $h($error) ?></div><?php endif; ?>

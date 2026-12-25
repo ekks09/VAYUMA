@@ -56,9 +56,8 @@ if ($profile) {
         }
     }
 }
-// 2026-12-13 self-heal: create missing community tables + bulk-load the
-// Seeded content is distinct per fact; legacy county/season copies are filtered in Feed.php.
-vayuma_setup_autoload($conn, 700);
+// Community schema is provisioned once via Admin → Database Setup (the
+// curated migration runner), not on every page load. The page reads only.
 $res = null;
 try {
     $res = $conn->query('SELECT slug, name, description, accent, member_count FROM community_circles ORDER BY sort_order');
@@ -162,7 +161,7 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
 <div class="cm-toast" id="cmToast" role="status" hidden></div>
 
 <!-- Handle sheet (§4.8) -->
-<div class="cm-sheet" id="cmHandleSheet" role="dialog" aria-modal="true" hidden>
+<div class="cm-sheet" id="cmHandleSheet" role="dialog" aria-modal="true"<?= (!$profile && isset($_SESSION['user_id'])) ? '' : ' hidden'?>>
   <div class="cm-scrim" data-close></div>
   <div class="cm-sheet__panel">
     <div class="cm-drag"></div>
@@ -235,6 +234,14 @@ if (vayuma_cm_contains_prohibited_reference($boot)) {
       <label class="cm-sr-only" for="cmComposerBody">Post description</label>
       <textarea class="cm-input cm-textarea cm-composer__tweet" id="cmComposerBody" maxlength="500" rows="3" placeholder="Describe what's happening on your farm..."></textarea>
       <div class="cm-counter" id="cmComposerBodyCount"></div>
+      <!-- Optional circle picker: server auto-tags from keywords when omitted. -->
+      <label class="cm-sr-only" for="cmComposerCircle">Community circle</label>
+      <select class="cm-input cm-select" id="cmComposerCircle" aria-label="Community circle">
+        <option value=""><?= $h($boot['lang'] === 'sw' ? 'Chagua kikundi (chaguo-msingi)' : 'Choose a circle (optional)') ?></option>
+        <?php foreach ($circles as $circle): ?>
+          <option value="<?= $h((string)$circle['slug']) ?>"><?= $h((string)$circle['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
     </div>
     <p class="cm-safety" id="cmComposerSafety" hidden>Always read the label. Use only products registered by PCPB. Wear protective gear.</p>
     <p class="cm-safety cm-safety--market" id="cmComposerMarket" hidden>Never send money before you see the produce.</p>

@@ -16,6 +16,14 @@
  *  - Community ingest token: must match the GitHub Actions secret.
  */
 return [
+    // --- Database (MySQL/TiDB) ---
+    'DB_HOST' => '',                  // e.g. your-tidb-host.tidbcloud.com
+    'DB_PORT' => '4000',              // TiDB MySQL-compatible port
+    'DB_NAME' => '',                  // e.g. vayuma_db
+    'DB_USER' => '',                  // database user
+    'DB_PASSWORD' => '',              // database password
+    'DB_SSL_CA' => '',                // optional custom CA bundle path
+
     // --- Email (Brevo) ---
     'BREVO_API_KEY' => '',
     'BREVO_SENDER_EMAIL' => '',       // verified sender for inline OTP and notices
@@ -25,10 +33,22 @@ return [
     'VAYUMA_PUBLIC_URL' => '',        // e.g. https://your-domain.example (https, no path)
     'VAYUMA_PASSWORD_RESET_ENABLED' => '', // '1' to enable reset links
     'VAYUMA_OTP_ENABLED' => '',       // '1' to enable email OTP codes
+    'VAYUMA_AUTH_DIAGNOSTICS' => '',   // '1' to enable staging auth diagnostics (never in prod)
 
     // --- Paystack ---
+    'PAYMENTS_ENABLED' => '',         // '1' to enable new checkout (opt-in)
+    'PAYSTACK_ENV' => '',             // 'test' or 'live' (must match APP_ENV)
     'PAYSTACK_SECRET_KEY' => '',      // sk_test_… or sk_live_… (mode must match PAYSTACK_ENV)
     'PAYSTACK_PUBLIC_KEY' => '',      // optional; mode-checked when set
+    'PAYSTACK_WEBHOOK_SECRET' => '',  // webhook signing secret
+    'PAYSTACK_WEBHOOK_SECRETS' => '', // comma-separated additional webhook secrets
+    'PAYSTACK_SUBSCRIPTION_CALLBACK_URL' => '', // HTTPS callback URL
+    'PAYSTACK_MARKETPLACE_CALLBACK_URL' => '', // HTTPS callback URL
+    'PAYSTACK_WEBHOOK_URL' => '',     // HTTPS webhook URL
+    'PAYSTACK_CURRENCY' => '',        // e.g. KES
+    'PAYSTACK_CHECKOUT_CHANNELS' => '', // e.g. mobile_money,card,bank
+    'PAYSTACK_CAPABILITIES_CONFIRMED' => '', // '1' when merchant capabilities confirmed
+    'PAYSTACK_MARKETPLACE_FEE_BPS' => '',     // platform fee in basis points (e.g. 200 = 2%)
 
     // --- Staff access & account claiming ---
     'VAYUMA_STAFF_ONBOARD_KEY' => '', // long passphrase (staff workspace unlock)

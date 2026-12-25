@@ -247,6 +247,13 @@
           }
           if (!j || !j.ok || !j.data || !Array.isArray(j.data.orders) || !j.data.orders.length) {
             if (quoteStatusEl) quoteStatusEl.textContent = (SW ? '' : (j && j.error && j.error.message)) || copy('We could not place this order. Check My Orders before trying again.', 'Hatukuweza kuweka agizo. Kagua Maagizo Yangu kabla ya kujaribu tena.');
+            if (quoteStatusEl) {
+              var link = document.createElement('a');
+              link.href = 'marketplace_orders.php';
+              link.textContent = copy(' Check My Orders', ' Kagua Maagizo Yangu');
+              link.style.cssText = 'color:inherit;text-decoration:underline;margin-left:6px;cursor:pointer;';
+              quoteStatusEl.appendChild(link);
+            }
             return;
           }
           writeCart([]); // the server has deduplicated and created these orders for this quote
@@ -283,6 +290,13 @@
           });
         }).catch(function () {
           if (quoteStatusEl) quoteStatusEl.textContent = copy('Connection interrupted. Check My Orders before retrying so you do not create a duplicate order.', 'Muunganisho umekatika. Kagua Maagizo Yangu kabla ya kujaribu tena ili kuepuka agizo linalojirudia.');
+          if (quoteStatusEl) {
+            var link = document.createElement('a');
+            link.href = 'marketplace_orders.php';
+            link.textContent = copy(' Check My Orders', ' Kagua Maagizo Yangu');
+            link.style.cssText = 'color:inherit;text-decoration:underline;margin-left:6px;cursor:pointer;';
+            quoteStatusEl.appendChild(link);
+          }
         }).then(function () {
           placeBtn.disabled = false;
           if (quoteToken && quoteEl && !quoteEl.hidden) placeBtn.textContent = copy('Confirm total', 'Thibitisha jumla') + ' · ' + (document.getElementById('mktCartQuoteTotal').textContent || '');

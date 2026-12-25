@@ -13,7 +13,7 @@
 //   2. Staff Access passphrase: set VAYUMA_STAFF_ADMIN_KEY in Render →
 //      Environment (must differ from VAYUMA_STAFF_ONBOARD_KEY), then unlock
 //      admin tools inside Staff Access (onboarding.php).
-$ADMIN_USER_IDS = [120001];
+$ADMIN_USER_IDS = [];
 $localAdminFile = __DIR__ . '/admin.local.php';
 if (is_file($localAdminFile)) {
     $localIds = require $localAdminFile;

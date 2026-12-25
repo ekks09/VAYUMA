@@ -13,6 +13,7 @@ require_once __DIR__ . '/subscription_guard.php';
 require_once __DIR__ . '/includes/subscription_banner.php';
 require_once __DIR__ . '/includes/activation_checklist.php';
 require_once __DIR__ . '/lib/trial_reminders.php';
+require_once __DIR__ . '/includes/schema_guard.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -27,6 +28,12 @@ $user_id = (int)($_SESSION['user_id'] ?? 0);
 $full_name = $_SESSION['full_name'] ?? 'Buyer';
 $userRole = (string)$_SESSION['role'];
 $activePage = basename($_SERVER['PHP_SELF']);
+$schemaMissing = [];
+foreach (['saved_items', 'produce_listings', 'orders'] as $t) {
+    if (!vayuma_schema_has_table($conn, $t)) {
+        $schemaMissing[] = $t;
+    }
+}
 
 $navLinks = [
     'Dashboard' => 'buyer_dashboard.php',
@@ -102,7 +109,7 @@ $buyerUnread = vayuma_rd_unread($conn, $user_id);
 $mobileNav = true;
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
-
+<?php if ($schemaMissing): ?><div class="va-toast va-toast--warn" role="status" aria-live="polite"><strong>Database schema incomplete.</strong> Run <a href="admin_setup.php">Admin &rarr; Database Setup</a>: <?= h(implode(', ', $schemaMissing)) ?>.</div><?php endif; ?>
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid">
     <?php if ($user_id > 0): ?>

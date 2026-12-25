@@ -40,6 +40,7 @@ function vayuma_setup_files(): array
         'database/migrations/022_community_feed_algorithm.sql',
         'database/migrations/023_community_artifact_post_keys.sql',
         'database/migrations/024_stakeholder_verification_queue_index.sql',
+        'database/migrations/025_produce_listings_status_created_index.sql',
         'database/migrations/2026_12_community_social.sql',
         'database/migrations/2026_12_farmer_stage_community_marketplace.sql',
         'database/migrations/2026_12_value_chain_community.sql',

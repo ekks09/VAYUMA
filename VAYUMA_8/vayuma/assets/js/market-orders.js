@@ -71,12 +71,13 @@
     if (report) {
       e.preventDefault();
       const id = parseInt(report.getAttribute('data-report-listing'), 10) || 0;
-      const reason = prompt('Reason (scam / wrong_price / prohibited / duplicate / inappropriate / other):', 'scam');
-      if (!reason) return;
-      post('api/market/report.php', { listing_id: id, reason: reason.trim().slice(0, 60) }).then((j) => {
-        if (j && j._httpOk && j.ok) showStatus(report, document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Asante, ripoti yako imepokelewa.' : 'Thank you. Your report was received.', false);
-        else showStatus(report, failureText(j), true);
-      }).catch(() => showStatus(report, failureText({ error: { code: 'offline' }, _httpStatus: 0 }), true));
+      showReportSheet(id, function(reason) {
+        post('api/market/report.php', { listing_id: id, reason: reason.trim().slice(0, 60) }).then((j) => {
+          if (j && j._httpOk && j.ok) showStatus(report, document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Asante, ripoti yako imepokelewa.' : 'Thank you. Your report was received.', false);
+          else showStatus(report, failureText(j), true);
+        }).catch(() => showStatus(report, failureText({ error: { code: 'offline' }, _httpStatus: 0 }), true));
+      });
+      return;
     }
   });
 
@@ -91,7 +92,7 @@
     const addressWrap = modal.querySelector('[data-address-wrap]');
     const recalc = () => {
       const q = Math.max(0, parseFloat(qty.value || '0') || 0);
-      if (totalEl) totalEl.textContent = 'KES ' + (unitPrice * q).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (unit ? '  (' + q + ' ' + unit + ')' : '');
+      if (totalEl) totalEl.textContent = 'KES ' + (unitPrice * q).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' (estimate)' + (unit ? '  (' + q + ' ' + unit + ')' : '');
       if (addressWrap && fulfilSel) addressWrap.hidden = fulfilSel.value !== 'delivery';
     };
     modal.addEventListener('input', recalc);
@@ -200,4 +201,38 @@
       });
     }
   }
+
+  /* In-page report reason sheet (replaces native prompt). */
+  var reportSheet = null;
+  var reportCallback = null;
+  function showReportSheet(listingId, onReason) {
+    reportCallback = onReason;
+    if (!reportSheet) {
+      reportSheet = document.createElement('div');
+      reportSheet.className = 'va-report-sheet';
+      reportSheet.style.cssText = 'position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;';
+      reportSheet.innerHTML =
+        '<div style="position:absolute;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);" onclick="vaReportSheetHide()"></div>' +
+        '<div style="background:#fff;border-radius:12px;padding:20px;min-width:280px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,0.3);position:relative;">' +
+        '<h3 style="margin:0 0 12px;font-size:16px;">Report listing</h3>' +
+        '<button style="display:block;width:100%;text-align:left;padding:10px 14px;border:1px solid #ddd;background:#fff;border-radius:8px;cursor:pointer;margin-bottom:6px;font-size:14px;" onclick="vaReportSheetPick(\'scam\')">Scam / fake listing</button>' +
+        '<button style="display:block;width:100%;text-align:left;padding:10px 14px;border:1px solid #ddd;background:#fff;border-radius:8px;cursor:pointer;margin-bottom:6px;font-size:14px;" onclick="vaReportSheetPick(\'wrong_price\')">Wrong price</button>' +
+        '<button style="display:block;width:100%;text-align:left;padding:10px 14px;border:1px solid #ddd;background:#fff;border-radius:8px;cursor:pointer;margin-bottom:6px;font-size:14px;" onclick="vaReportSheetPick(\'prohibited\')">Prohibited item</button>' +
+        '<button style="display:block;width:100%;text-align:left;padding:10px 14px;border:1px solid #ddd;background:#fff;border-radius:8px;cursor:pointer;margin-bottom:6px;font-size:14px;" onclick="vaReportSheetPick(\'duplicate\')">Duplicate listing</button>' +
+        '<button style="display:block;width:100%;text-align:left;padding:10px 14px;border:1px solid #ddd;background:#fff;border-radius:8px;cursor:pointer;margin-bottom:6px;font-size:14px;" onclick="vaReportSheetPick(\'inappropriate\')">Inappropriate content</button>' +
+        '<button style="display:block;width:100%;text-align:left;padding:10px 14px;border:1px solid #ddd;background:#fff;border-radius:8px;cursor:pointer;margin-bottom:12px;font-size:14px;" onclick="vaReportSheetPick(\'other\')">Other</button>' +
+        '<button style="width:100%;padding:10px;border:1px solid #ddd;background:#f5f5f5;border-radius:8px;cursor:pointer;font-size:14px;" onclick="vaReportSheetHide()">Cancel</button>' +
+        '</div>';
+      document.body.appendChild(reportSheet);
+    }
+    reportSheet.hidden = false;
+  }
+  window.vaReportSheetPick = function(reason) {
+    if (reportCallback) reportCallback(reason);
+    vaReportSheetHide();
+  };
+  window.vaReportSheetHide = function() {
+    if (reportSheet) reportSheet.hidden = true;
+    reportCallback = null;
+  };
 })();

@@ -174,11 +174,21 @@ elseif ($role === "buyer") {
     $products_interested = post_value("products_interested");
     $expected_volume = post_value("expected_volume");
     $delivery_preference = post_value("delivery_preference");
+    // Required NOT NULL columns (aligned with auth/save_buyer.php): the
+    // legacy insert omitted them, so strict-mode TiDB rejected every save.
+    $full_name = post_value("full_name");
+    $buyer_type = post_value("buyer_type");
+    $preferred_product = post_value("preferred_product");
+    if ($preferred_product === "") {
+        $preferred_product = $products_interested;
+    }
+    $payment_method = post_value("payment_method");
 
 
-    if ($business_name === "" || $county === "") {
+    if ($business_name === "" || $county === "" || $full_name === "" || $buyer_type === ""
+        || $preferred_product === "" || $payment_method === "") {
 
-        die("Please provide the business name and county.");
+        die("Please provide the business name, county, contact full name, buyer type, preferred product and payment method.");
 
     }
 
@@ -193,14 +203,18 @@ elseif ($role === "buyer") {
             location,
             products_interested,
             expected_volume,
-            delivery_preference
+            delivery_preference,
+            full_name,
+            buyer_type,
+            preferred_product,
+            payment_method
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
 
 
     $stmt->bind_param(
-        "isssssss",
+        "isssssssssss",
         $user_id,
         $business_name,
         $business_type,
@@ -208,7 +222,11 @@ elseif ($role === "buyer") {
         $location,
         $products_interested,
         $expected_volume,
-        $delivery_preference
+        $delivery_preference,
+        $full_name,
+        $buyer_type,
+        $preferred_product,
+        $payment_method
     );
 
 
@@ -232,11 +250,18 @@ elseif ($role === "consumer") {
     $favorite_products = post_value("favorite_products");
     $shopping_frequency = post_value("shopping_frequency");
     $preferred_delivery = post_value("preferred_delivery");
+    // Required NOT NULL columns (aligned with auth/save_consumer.php).
+    $full_name = post_value("full_name");
+    $preferred_product = post_value("preferred_product");
+    if ($preferred_product === "") {
+        $preferred_product = $favorite_products;
+    }
+    $shopping_preference = post_value("shopping_preference");
 
 
-    if ($county === "") {
+    if ($county === "" || $full_name === "" || $preferred_product === "" || $shopping_preference === "") {
 
-        die("Please provide your county.");
+        die("Please provide your county, full name, preferred product and shopping preference.");
 
     }
 
@@ -249,20 +274,26 @@ elseif ($role === "consumer") {
             location,
             favorite_products,
             shopping_frequency,
-            preferred_delivery
+            preferred_delivery,
+            full_name,
+            preferred_product,
+            shopping_preference
         )
-        VALUES (?, ?, ?, ?, ?, ?)"
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
 
 
     $stmt->bind_param(
-        "isssss",
+        "issssssss",
         $user_id,
         $county,
         $location,
         $favorite_products,
         $shopping_frequency,
-        $preferred_delivery
+        $preferred_delivery,
+        $full_name,
+        $preferred_product,
+        $shopping_preference
     );
 
 
@@ -288,11 +319,16 @@ elseif ($role === "transport") {
     $registration_number = post_value("registration_number");
     $operating_area = post_value("operating_area");
     $service_type = post_value("service_type");
+    // transport_profiles.phone is NOT NULL (aligned with auth/save_transport.php).
+    $phone = post_value("phone");
+    if ($phone === "") {
+        $phone = (string)($_SESSION["phone"] ?? "");
+    }
 
 
-    if ($county === "" || $vehicle_type === "") {
+    if ($county === "" || $vehicle_type === "" || $phone === "") {
 
-        die("Please provide county and vehicle type.");
+        die("Please provide county, vehicle type and a contact phone.");
 
     }
 
@@ -307,14 +343,15 @@ elseif ($role === "transport") {
             vehicle_capacity,
             registration_number,
             operating_area,
-            service_type
+            service_type,
+            phone
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
 
 
     $stmt->bind_param(
-        "isssssss",
+        "issssssss",
         $user_id,
         $business_name,
         $county,
@@ -322,7 +359,8 @@ elseif ($role === "transport") {
         $vehicle_capacity,
         $registration_number,
         $operating_area,
-        $service_type
+        $service_type,
+        $phone
     );
 
 
@@ -356,29 +394,37 @@ elseif ($role === "researcher") {
     }
 
 
+    // researcher_profiles has no specialization/county columns; its location
+    // column is NOT NULL (aligned with auth/save_researcher.php).
+    $location = post_value("location");
+    if ($location === "") {
+        $location = $county;
+    }
+    if ($research_area === "") {
+        $research_area = $specialization;
+    }
+
     $stmt = $conn->prepare(
         "INSERT INTO researcher_profiles
         (
             user_id,
             institution,
-            specialization,
-            county,
             research_area,
             qualification,
+            location,
             bio
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)"
+        VALUES (?, ?, ?, ?, ?, ?)"
     );
 
 
     $stmt->bind_param(
-        "issssss",
+        "isssss",
         $user_id,
         $institution,
-        $specialization,
-        $county,
         $research_area,
         $qualification,
+        $location,
         $bio
     );
 
@@ -462,14 +508,30 @@ elseif ($role === "cooperative") {
     $registration_number = post_value("registration_number");
     $county = post_value("county");
     $location = post_value("location");
-    $member_count = post_value("member_count");
+    $member_count = (int)post_value("member_count");
     $agricultural_focus = post_value("agricultural_focus");
     $main_products = post_value("main_products");
+    // cooperative_profiles has no county/agricultural_focus/main_products
+    // columns, and cooperative_type + contact_person are NOT NULL
+    // (aligned with auth/save_cooperative.php). Legacy focus/products text
+    // is preserved in description.
+    $cooperative_type = post_value("cooperative_type");
+    $contact_person = post_value("contact_person");
+    if ($contact_person === "") {
+        $contact_person = (string)($_SESSION["full_name"] ?? "");
+    }
+    $description = post_value("description");
+    if ($description === "") {
+        $description = trim($agricultural_focus . " " . $main_products);
+    }
+    if ($location === "") {
+        $location = $county;
+    }
 
 
-    if ($cooperative_name === "" || $county === "") {
+    if ($cooperative_name === "" || $cooperative_type === "" || $location === "" || $contact_person === "") {
 
-        die("Please provide cooperative name and county.");
+        die("Please provide cooperative name, cooperative type, location and a contact person.");
 
     }
 
@@ -480,26 +542,26 @@ elseif ($role === "cooperative") {
             user_id,
             cooperative_name,
             registration_number,
-            county,
+            cooperative_type,
             location,
             member_count,
-            agricultural_focus,
-            main_products
+            contact_person,
+            description
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     );
 
 
     $stmt->bind_param(
-        "isssisss",
+        "issssiss",
         $user_id,
         $cooperative_name,
         $registration_number,
-        $county,
+        $cooperative_type,
         $location,
         $member_count,
-        $agricultural_focus,
-        $main_products
+        $contact_person,
+        $description
     );
 
 
@@ -524,11 +586,31 @@ elseif ($role === "financial_institution") {
     $branch_location = post_value("branch_location");
     $agricultural_services = post_value("agricultural_services");
     $financing_types = post_value("financing_types");
+    // financial_profiles has no county/branch_location/agricultural_services/
+    // financing_types columns, and location + contact_person are NOT NULL
+    // (aligned with auth/save_finance.php).
+    $registration_number = post_value("registration_number");
+    $location = post_value("location");
+    if ($location === "") {
+        $location = $branch_location !== "" ? $branch_location : $county;
+    }
+    $services = post_value("services");
+    if ($services === "") {
+        $services = $agricultural_services;
+    }
+    $description = post_value("description");
+    if ($description === "") {
+        $description = $financing_types;
+    }
+    $contact_person = post_value("contact_person");
+    if ($contact_person === "") {
+        $contact_person = (string)($_SESSION["full_name"] ?? "");
+    }
 
 
-    if ($institution_name === "") {
+    if ($institution_name === "" || $institution_type === "" || $location === "" || $contact_person === "") {
 
-        die("Please provide the institution name.");
+        die("Please provide the institution name, institution type, location and a contact person.");
 
     }
 
@@ -539,24 +621,26 @@ elseif ($role === "financial_institution") {
             user_id,
             institution_name,
             institution_type,
-            county,
-            branch_location,
-            agricultural_services,
-            financing_types
+            registration_number,
+            location,
+            services,
+            contact_person,
+            description
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)"
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     );
 
 
     $stmt->bind_param(
-        "issssss",
+        "isssssss",
         $user_id,
         $institution_name,
         $institution_type,
-        $county,
-        $branch_location,
-        $agricultural_services,
-        $financing_types
+        $registration_number,
+        $location,
+        $services,
+        $contact_person,
+        $description
     );
 
 

@@ -16,12 +16,19 @@ require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/lib/farm_notifications.php';
 require_once __DIR__ . '/config/admin.php';
 require_once __DIR__ . '/includes/account_admin.php';
+require_once __DIR__ . '/includes/schema_guard.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true || !vayuma_admin_panel_access()) {
     header('Location: login.php');
     exit;
 }
 $userId = (int)$_SESSION['user_id'];
+$schemaMissing = [];
+foreach (['mp_seller_profiles', 'mp_seller_paystack_audit', 'produce_listings', 'community_posts'] as $t) {
+    if (!vayuma_schema_has_table($conn, $t)) {
+        $schemaMissing[] = $t;
+    }
+}
 
 $flash = (string)($_SESSION['market_flash'] ?? '');
 $flashError = (string)($_SESSION['market_flash_error'] ?? '');
@@ -248,6 +255,7 @@ $showNav = false;
 $hideWorkspaceBack = false;
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
+<?php if ($schemaMissing): ?><div class="va-toast va-toast--warn" role="status" aria-live="polite"><strong>Database schema incomplete.</strong> Run <a href="admin_setup.php">Admin &rarr; Database Setup</a>: <?= h(implode(', ', $schemaMissing)) ?>.</div><?php endif; ?>
 <main class="va-page-main">
   <div class="va-container">
     <nav class="fw-subnav" aria-label="Admin sections">

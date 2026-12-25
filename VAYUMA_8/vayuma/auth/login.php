@@ -23,12 +23,16 @@ if ($isEmail) {
     $emailIdentity = strtolower(trim($identifier));
     $lookupSql = "SELECT id, full_name, phone, email, password, role FROM users WHERE email_identity = ? OR LOWER(TRIM(email)) = ? LIMIT 2";
 } else {
-    [$phone1, $phone2, $phone3] = vayuma_login_phone_variants($identifier);
-    if ($phone1 === null) {
+    $phone = vayuma_login_phone_normalise($identifier);
+    if ($phone === null) {
         header("Location: ../login.php?error=invalid");
         exit;
     }
-    $lookupSql = "SELECT id, full_name, phone, email, password, role FROM users WHERE phone_identity = ? OR REPLACE(phone_identity, '.', '') IN (?, ?, ?) LIMIT 2";
+    // Single canonical phone_identity lookup: both 0712345678 and
+    // +254712345678 normalise to 0712345678, so we match one value instead of
+    // probing three variants that could each match a different user and trigger
+    // a false "ambiguous identity" lockout.
+    $lookupSql = "SELECT id, full_name, phone, email, password, role FROM users WHERE phone_identity = ? LIMIT 2";
 }
 try {
     $stmt = $conn->prepare($lookupSql);
@@ -36,7 +40,7 @@ try {
     if ($isEmail) {
         $stmt->bind_param('ss', $emailIdentity, $emailIdentity);
     } else {
-        $stmt->bind_param("ssss", $phone1, $phone1, $phone2, $phone3);
+        $stmt->bind_param("s", $phone);
     }
     if (!$stmt->execute()) throw new RuntimeException('Login query unavailable');
     $result = $stmt->get_result();

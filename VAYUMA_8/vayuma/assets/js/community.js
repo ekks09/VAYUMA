@@ -1869,6 +1869,7 @@ function openComposer() {
     fd.append('csrf', csrf());
     fd.append('title', derivedTitle());
     fd.append('body', body.value.trim());
+    fd.append('circle', $('#cmComposerCircle').value);
     fd.append('county', (boot.profile && boot.profile.county) || '');
     fd.append('request_id', Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6));
     if (compressedBlob) fd.append('image', compressedBlob, 'photo.webp');

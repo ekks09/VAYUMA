@@ -28,6 +28,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
         $email = strtolower(trim(is_string($_POST['email'] ?? null) ? $_POST['email'] : ''));
         try {
             $vayumaDbReadinessProbe = true; require __DIR__ . '/config/db.php';
+            require_once __DIR__ . '/../includes/schema_guard.php';
             if (!isset($conn) || !$conn) throw new RuntimeException('Database unavailable');
             $ip = vayuma_recovery_client_ip();
             if (strlen($email) <= 190 && filter_var($email, FILTER_VALIDATE_EMAIL)
@@ -45,36 +46,42 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
                     && strtolower(trim((string)($user['email'] ?? ''))) === $email
                     && !vayuma_recovery_account_deactivated($conn, (int)$user['id'], $user['password'] ?? null);
                 if ($eligible) {
-                    $token = bin2hex(random_bytes(32));
-                    $hash = hash('sha256', $token);
-                    $id = (int)$user['id'];
-                    $conn->begin_transaction();
-                    try {
-                        $stmt = $conn->prepare('UPDATE password_reset_tokens SET used_at=UTC_TIMESTAMP() WHERE user_id=? AND used_at IS NULL');
-                        if (!$stmt) throw new RuntimeException('Token storage unavailable');
-                        $stmt->bind_param('i', $id);
-                        if (!$stmt->execute()) throw new RuntimeException('Token storage unavailable');
-                        $stmt->close();
-                        $stmt = $conn->prepare('INSERT INTO password_reset_tokens (user_id,email_snapshot,token_hash,expires_at,request_ip) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL ' . vayuma_reset_ttl_minutes() . ' MINUTE),?)');
-                        if (!$stmt) throw new RuntimeException('Token storage unavailable');
-                        $ipValue = substr($ip, 0, 45);
-                        $stmt->bind_param('isss', $id, $email, $hash, $ipValue);
-                        if (!$stmt->execute()) throw new RuntimeException('Token storage unavailable');
-                        $stmt->close();
-                        if (!$conn->commit()) throw new RuntimeException('Token storage unavailable');
-                    } catch (Throwable $e) { try { $conn->rollback(); } catch (Throwable $ignored) {} throw $e; }
-                    if (!vayuma_recovery_send($config, $email, $token)) {
-                        error_log('VAYUMA recovery email unavailable.');
-                        $stmt = $conn->prepare('UPDATE password_reset_tokens SET used_at=UTC_TIMESTAMP() WHERE user_id=? AND token_hash=? AND used_at IS NULL');
-                        if ($stmt) { $stmt->bind_param('is', $id, $hash); $stmt->execute(); $stmt->close(); }
+                    if (!vayuma_schema_has_table($conn, 'password_reset_tokens')) {
+                        $formError = 'Password recovery is not available yet. The password reset table has not been created — an administrator needs to run Admin → Database Setup.';
+                    } else {
+                        $token = bin2hex(random_bytes(32));
+                        $hash = hash('sha256', $token);
+                        $id = (int)$user['id'];
+                        $conn->begin_transaction();
+                        try {
+                            $stmt = $conn->prepare('UPDATE password_reset_tokens SET used_at=UTC_TIMESTAMP() WHERE user_id=? AND used_at IS NULL');
+                            if (!$stmt) throw new RuntimeException('Token storage unavailable');
+                            $stmt->bind_param('i', $id);
+                            if (!$stmt->execute()) throw new RuntimeException('Token storage unavailable');
+                            $stmt->close();
+                            $stmt = $conn->prepare('INSERT INTO password_reset_tokens (user_id,email_snapshot,token_hash,expires_at,request_ip) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL ' . vayuma_reset_ttl_minutes() . ' MINUTE),?)');
+                            if (!$stmt) throw new RuntimeException('Token storage unavailable');
+                            $ipValue = substr($ip, 0, 45);
+                            $stmt->bind_param('isss', $id, $email, $hash, $ipValue);
+                            if (!$stmt->execute()) throw new RuntimeException('Token storage unavailable');
+                            $stmt->close();
+                            if (!$conn->commit()) throw new RuntimeException('Token storage unavailable');
+                        } catch (Throwable $e) { try { $conn->rollback(); } catch (Throwable $ignored) {} throw $e; }
+                        if (!vayuma_recovery_send($config, $email, $token)) {
+                            error_log('VAYUMA recovery email unavailable.');
+                            $stmt = $conn->prepare('UPDATE password_reset_tokens SET used_at=UTC_TIMESTAMP() WHERE user_id=? AND token_hash=? AND used_at IS NULL');
+                            if ($stmt) { $stmt->bind_param('is', $id, $hash); $stmt->execute(); $stmt->close(); }
+                        }
+                        unset($token, $hash);
                     }
-                    unset($token, $hash);
                 }
             }
         } catch (Throwable $recoveryError) { error_log('VAYUMA password recovery request unavailable.'); }
         $remaining = 4.0 - (microtime(true) - $started); if ($remaining > 0) usleep((int)($remaining * 1000000));
-        $_SESSION['recovery_request_sent'] = true;
-        header('Location: forgot_password.php'); exit;
+        if (empty($formError)) {
+            $_SESSION['recovery_request_sent'] = true;
+            header('Location: forgot_password.php'); exit;
+        }
     }
 }
 
@@ -134,11 +141,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
                     <p><?= $h($sw ? 'Angalia Spam na Promotions, thibitisha tahajia ya barua pepe iliyotumika kusajili akaunti, kisha jaribu tena. Nambari ya simu pekee haiwezi kupokea kiungo hiki; tumia barua pepe iliyounganishwa na akaunti.' : 'Check Spam and Promotions, confirm the exact email used when creating the account, then try again. A phone number alone cannot receive this link; use the email attached to the account.') ?></p>
                     <a class="auth-claim-link" href="forgot_password.php"><?= $h($sw ? 'Jaribu anwani nyingine' : 'Try another email address') ?></a>
                 </div>
-            <?php else: ?>
+            <?php endif; ?>
+
+            <?php if (!$sent): ?>
                 <?php if (!empty($formError)): ?><div class="login-error" role="alert"><?= $h($formError) ?></div><?php endif; ?>
                 <form id="recoveryForm" method="post" action="forgot_password.php" class="login-form"><?= vayuma_csrf_field() ?>
                     <div class="login-field"><label for="recoveryEmail"><?= $h($sw ? 'Barua pepe' : 'Email address') ?></label><input id="recoveryEmail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="190" required placeholder="<?= $h($sw ? 'Andika barua pepe iliyosajiliwa' : 'Enter your registered email address') ?>"><small class="recovery-field-help"><?= $h($sw ? 'Tumia barua pepe iliyounganishwa na akaunti. Akaunti za simu pekee haziwezi kurejeshwa kupitia kiungo cha barua pepe.' : 'Use the email attached to your account. Phone-only accounts cannot receive an email reset link.') ?></small></div>
-                    <button id="recoverySubmit" type="submit" class="login-button recovery-submit"><span><?= $h($sw ? 'Tuma kiungo cha kurejesha' : 'Send Reset Link') ?></span><i class="recovery-spinner" aria-hidden="true"></i></button>
+                    <button id="recoverySubmit" type="submit"<?= $config === null ? ' disabled' : '' ?> class="login-button recovery-submit"><span><?= $h($sw ? 'Tuma kiungo cha kurejesha' : 'Send Reset Link') ?></span><i class="recovery-spinner" aria-hidden="true"></i></button>
                     <p class="recovery-wait" id="recoveryWait" role="status" aria-live="polite" hidden><?= $h($sw ? 'Tunakagua ombi lako kwa usalama…' : 'Securely checking your request…') ?></p>
                 </form>
             <?php endif; ?>

@@ -76,7 +76,7 @@ $stats = [
     'claimed' => $scalar('SELECT COUNT(*) FROM onboarding_records WHERE claimed_by_user_id IS NOT NULL'),
     'staffTotal' => $scalar('SELECT COUNT(DISTINCT onboarded_by_user_id) FROM onboarding_records WHERE onboarded_by_user_id IS NOT NULL'),
     'listings' => $scalar("SELECT COUNT(*) FROM produce_listings WHERE status='available'"),
-    'orders' => $scalar('SELECT COUNT(*) FROM marketplace_orders'),
+    'orders' => $scalar('SELECT COUNT(*) FROM mp_orders'), // new store table; marketplace_orders never existed (count always read 0)
     'community' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='published'"),
     'communityPending' => $scalar("SELECT COUNT(*) FROM community_posts WHERE status='pending_review'"),
     'verificationPending' => $scalar("SELECT COUNT(*) FROM stakeholder_profiles WHERE verification_status='pending'"),
@@ -84,6 +84,16 @@ $stats = [
     'negotiatedPending' => $scalar("SELECT COUNT(*) FROM user_subscriptions s WHERE s.negotiated_approved=0 AND s.status='negotiated_plan'"),
     'bankPending' => $scalar("SELECT COUNT(*) FROM payments WHERE payment_method='bank' AND status='pending'"),
 ];
+
+// Schema availability: tell the operator if core tables are missing, so "—"
+// counts are understood as "table not yet created" not "no data".
+require_once __DIR__ . '/includes/schema_guard.php';
+$schemaMissing = [];
+foreach (['users', 'produce_listings', 'community_posts', 'stakeholder_profiles', 'user_subscriptions'] as $t) {
+    if (!vayuma_schema_has_table($conn, $t)) {
+        $schemaMissing[] = $t;
+    }
+}
 
 // ---- Account type breakdown (roles) ----
 $roleBreakdown = [];
@@ -227,6 +237,7 @@ $icons = [
         <div class="ac-hero-glow" aria-hidden="true"></div>
       </section>
       <?php if ($flash): ?><div class="ac-flash ac-flash--<?= $h($flash['tone'] ?? 'success') ?>" role="status" aria-live="polite"><?= $h($flash['message'] ?? '') ?></div><?php endif; ?>
+      <?php if ($schemaMissing): ?><div class="ac-flash ac-flash--warn" role="status" aria-live="polite"><strong>Database schema incomplete.</strong> The following core tables are missing — run <a href="admin_setup.php">Admin &rarr; Database Setup</a>: <?= $h(implode(', ', $schemaMissing)) ?>.</div><?php endif; ?>
       <section class="ac-section-head"><div><p class="ac-eyebrow">AT A GLANCE</p><h2>Platform pulse</h2></div><span class="ac-update-note"><i aria-hidden="true"></i> Live database · Online = active in last 5 minutes</span></section>
       <section class="ac-metrics" aria-label="Platform metrics">
         <a class="ac-metric ac-metric--online" href="staff_accounts.php"><span class="ac-metric-top"><span>Online users</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><strong><?= $stats['online'] === null ? '—' : number_format($stats['online']) ?></strong><small><?= $stats['users'] === null ? 'Presence setup required' : number_format($stats['users']) . ' registered accounts' ?></small></a>

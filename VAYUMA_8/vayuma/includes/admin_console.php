@@ -42,7 +42,7 @@ function vayuma_ac_overview(mysqli $conn): array
         } catch (Throwable $ignored) { $out[$key] = 0; }
     }
     try {
-        $res = $conn->query('SELECT COUNT(*) AS n FROM marketplace_orders');
+        $res = $conn->query('SELECT COUNT(*) AS n FROM mp_orders'); // new store table (marketplace_orders never existed)
         if ($res) { $row = $res->fetch_assoc(); $out['orders'] = (int)($row['n'] ?? 0); $res->free(); }
     } catch (Throwable $ignored) { $out['orders'] = 0; }
     return $out;

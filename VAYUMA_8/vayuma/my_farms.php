@@ -51,15 +51,30 @@ try {
         $progRow = $progStmt->get_result()->fetch_assoc() ?: null; $progStmt->close();
     }
 } catch (Throwable $e) { $progRow = null; }
+// All farm locations in one query (was one prepared SELECT per farm).
+$locByFarm = [];
+$farmIds = array_map(static fn($f) => (int)$f['id'], $farms);
+$farmIds = array_values(array_filter($farmIds, static fn($id) => $id > 0));
+if ($farmIds !== []) {
+    try {
+        $placeholders = implode(',', array_fill(0, count($farmIds), '?'));
+        $locStmt = $conn->prepare('SELECT farm_id, county_id, county_name, sub_county_name, ward_name, village, location_source FROM farm_locations WHERE farm_id IN (' . $placeholders . ')');
+        if ($locStmt) {
+            $locStmt->bind_param(str_repeat('i', count($farmIds)), ...$farmIds);
+            $locStmt->execute();
+            $locRes = $locStmt->get_result();
+            while ($locRes && ($locRow = $locRes->fetch_assoc())) {
+                $locByFarm[(int)$locRow['farm_id']] = $locRow;
+            }
+            $locStmt->close();
+        }
+    } catch (Throwable $e) {
+        $locByFarm = [];
+    }
+}
 foreach ($farms as $f) {
     try {
-        $locStmt = $conn->prepare('SELECT county_id, county_name, sub_county_name, ward_name, village, location_source FROM farm_locations WHERE farm_id=? LIMIT 1');
-        $loc = null;
-        if ($locStmt) {
-            $fid = (int)$f['id'];
-            $locStmt->bind_param('i', $fid); $locStmt->execute();
-            $loc = $locStmt->get_result()->fetch_assoc() ?: null; $locStmt->close();
-        }
+        $loc = $locByFarm[(int)$f['id']] ?? null;
         // The grouped farms query already carries the primary enterprise and its
         // dates — build the minimal primary-crop view (no per-farm N+1).
         $primaryView = [];

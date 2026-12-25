@@ -268,6 +268,14 @@ if (isset($_GET['result']) && $_GET['result'] === '1' && isset($_SESSION['ch_res
 $error = (string)($_SESSION['ch_error'] ?? '');
 unset($_SESSION['ch_error']);
 
+require_once __DIR__ . '/includes/schema_guard.php';
+$schemaMissing = [];
+foreach (['farm_plots', 'farm_crops', 'soil_test_records'] as $t) {
+    if (!vayuma_schema_has_table($conn, $t)) {
+        $schemaMissing[] = $t;
+    }
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="<?= $h(vayuma_html_lang() ?? $currentLanguage) ?>">
@@ -328,6 +336,7 @@ unset($_SESSION['ch_error']);
 </head>
 <body class="va-page">
     <div class="ch-page">
+        <?php if ($schemaMissing): ?><div class="va-toast va-toast--warn" role="status" aria-live="polite"><strong>Database schema incomplete.</strong> Run <a href="admin_setup.php">Admin &rarr; Database Setup</a>: <?= h(implode(', ', $schemaMissing)) ?>.</div><?php endif; ?>
         <header class="ch-header">
             <a class="ch-brand" href="farmer_dashboard.php">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>

@@ -9,6 +9,10 @@
  * fertilizer windows, harvest readiness) over the farmer's real logs.
  */
 
+if (is_file(__DIR__ . '/schema_guard.php')) {
+    require_once __DIR__ . '/schema_guard.php';
+}
+
 if (!function_exists('vayuma_agro_tip_for')) {
     /** One contextual tip for a (crop, activity) pair. */
     function vayuma_agro_tip_for($conn, string $cropType, string $activityType, string $lang = 'en'): ?string
@@ -36,7 +40,15 @@ if (!function_exists('vayuma_agro_tip_for')) {
         $key = strtolower(trim($cropType)) . '|' . strtolower(trim($activityType));
         $star = '*|' . strtolower(trim($activityType));
         try {
-            $st = $conn->prepare('SELECT tip_en, tip_sw FROM vayuma_agronomy_advice WHERE crop_type = ? AND activity_type = ? LIMIT 1');
+            // vayuma_agronomy_advice is created by no migration in the repo,
+            // so on a normal deployment this prepare threw (1146) on every
+            // call before falling back. Probe once per request (cached in
+            // schema_guard) and only query when the table actually exists.
+            $adviceTableReady = !function_exists('vayuma_schema_has_table')
+                || vayuma_schema_has_table($conn, 'vayuma_agronomy_advice');
+            $st = $adviceTableReady
+                ? $conn->prepare('SELECT tip_en, tip_sw FROM vayuma_agronomy_advice WHERE crop_type = ? AND activity_type = ? LIMIT 1')
+                : false;
             if ($st) {
                 $c = strtolower(trim($cropType)); $a = strtolower(trim($activityType));
                 $st->bind_param('ss', $c, $a);

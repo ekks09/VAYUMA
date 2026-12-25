@@ -26,6 +26,15 @@ if ($targetId < 1 || !in_array($targetType, ['post','comment','profile'], true))
     vayuma_cm_fail('validation', 'Bad payload.', 422);
 }
 
+// Allowlist tables and statuses — never interpolate user input into SQL identifiers.
+$allowedTables = ['post' => 'community_posts', 'comment' => 'community_comments'];
+$allowedStatuses = ['approve' => 'published', 'hide' => 'hidden', 'remove' => 'removed'];
+$table = $allowedTables[$targetType] ?? null;
+$status = $allowedStatuses[$action] ?? null;
+if (!$table || !$status) {
+    vayuma_cm_fail('validation', 'Bad payload.', 422);
+}
+
 switch ($action) {
     case 'approve':
     case 'hide':
@@ -33,9 +42,11 @@ switch ($action) {
         if ($targetType === 'profile') {
             vayuma_cm_fail('validation', 'Use ban for profiles.', 422);
         }
-        $table = $targetType === 'post' ? 'community_posts' : 'community_comments';
-        $status = $action === 'approve' ? 'published' : ($action === 'hide' ? 'hidden' : 'removed');
-        $changed = $conn->query("UPDATE {$table} SET status = '{$status}' WHERE id = {$targetId}") && $conn->affected_rows > 0;
+        $stmt = $conn->prepare("UPDATE $table SET status = ? WHERE id = ?");
+        if (!$stmt) vayuma_cm_fail('server', 'Community moderation is temporarily unavailable.', 503);
+        $stmt->bind_param('si', $status, $targetId);
+        $changed = $stmt->execute() && $stmt->affected_rows > 0;
+        $stmt->close();
         break;
     case 'ban':
         $changed = $conn->query('UPDATE community_profiles SET is_banned = 1 WHERE id = ' . $targetId) && $conn->affected_rows > 0;
