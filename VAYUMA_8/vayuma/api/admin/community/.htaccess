@@ -1,7 +1,7 @@
 # The parent /api/.htaccess denies every file by default. Expose only the
 # browser-facing Community admin endpoints; both independently enforce
 # logged-in admin authorization and CSRF before performing any action.
-<FilesMatch "^(trigger_ingest|review_source)\.php$">
+<FilesMatch "^(trigger_ingest|review_source|health|heartbeat)\.php$">
   <IfModule mod_authz_core.c>
     Require all granted
   </IfModule>

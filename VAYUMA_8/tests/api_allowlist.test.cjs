@@ -58,6 +58,36 @@ test('every allowlisted endpoint exists and guards itself', () => {
   }
 });
 
+test('every api subdirectory endpoint file is in its own .htaccess allowlist', () => {
+  // The root test above only sees api/<name>.php references, so subdirectory
+  // endpoints (api/market/quote.php, api/admin/community/heartbeat.php, ...)
+  // slipped through: their files existed and their callers existed, but the
+  // per-directory .htaccess never granted them, so Apache answered 403 in
+  // production and marketplace checkout had no way to obtain a quote token.
+  const apiDir = path.join(app, 'api');
+  const blocked = [];
+  const dirs = [];
+  (function collect(d) {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.isDirectory()) collect(path.join(d, e.name));
+    }
+    if (fs.existsSync(path.join(d, '.htaccess')) && d !== apiDir) dirs.push(d);
+  })(apiDir);
+  for (const dir of dirs) {
+    const entry = { name: path.relative(apiDir, dir) };
+    const htPath = path.join(dir, '.htaccess');
+    const rules = fs.readFileSync(htPath, 'utf8');
+    const m = rules.match(/<FilesMatch "\^\(([^)]+)\)\\\.php\$">/);
+    assert.ok(m, entry.name + '/.htaccess has no FilesMatch allowlist to parse');
+    const subAllowed = new Set(m[1].split('|'));
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.endsWith('.php') || f.startsWith('_')) continue; // _* are includes, never endpoints
+      if (!subAllowed.has(f.replace(/\.php$/, ''))) blocked.push(entry.name + '/' + f);
+    }
+  }
+  assert.deepEqual(blocked, [], 'subdirectory endpoints blocked by their .htaccess: ' + blocked.join(', '));
+});
+
 test('pages that die half-way show a Reload card and a searchable log ref', () => {
   assert.match(read('includes/pwa.php'), /require_once __DIR__ \. '\/page_fatal_guard\.php'/);
   const guard = read('includes/page_fatal_guard.php');

@@ -81,3 +81,33 @@ services:
         value: "1"
       - key: VAYUMA_CLAIM_ENABLED
         value: "1"
+      ## Email (Brevo): required for OTP codes and password-reset links.
+      ## Sender must be a Brevo-verified address; templates are numeric IDs.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_OTP_TEMPLATE_ID
+        sync: false
+      - key: BREVO_RESET_TEMPLATE_ID
+        sync: false
+      - key: VAYUMA_PUBLIC_URL
+        sync: false
+      - key: VAYUMA_PASSWORD_RESET_ENABLED
+        value: "1"
+      - key: VAYUMA_OTP_ENABLED
+        value: "1"
+      ## AI advice (NVIDIA). Leave unset to degrade to rule-based fallbacks.
+      - key: NVIDIA_API_KEY
+        sync: false
+      ## Optional Paystack public key; when set it must match the secret key's mode.
+      - key: PAYSTACK_PUBLIC_KEY
+        sync: false
+      ## Community server-side ingestion trigger. MUST equal the GitHub
+      ## Actions secret of the same name, or the scheduled feed refresh
+      ## fails closed (503 trigger_not_configured / unauthorized).
+      - key: VAYUMA_COMMUNITY_INGEST_TOKEN
+        sync: false
+      ## Auth diagnostics are a staging debug aid only; never enable in prod.
+      - key: VAYUMA_AUTH_DIAGNOSTICS
+        value: "0"

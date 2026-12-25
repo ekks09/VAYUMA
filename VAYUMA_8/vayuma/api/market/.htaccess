@@ -1,6 +1,6 @@
 # Only explicitly allowlisted store endpoints are exposed in api/market/.
 # Every listed PHP route enforces its own session, ownership and CSRF checks.
-<FilesMatch "^(feed|suggest|items|checkout|order_create|order_update|favourite|report|notifications|seller_save|paystack_start|paystack_return|paystack_continue|paystack_resume)\.php$">
+<FilesMatch "^(feed|suggest|items|checkout|order_create|order_update|favourite|report|notifications|seller_save|paystack_start|paystack_return|paystack_continue|paystack_resume|quote)\.php$">
   <IfModule mod_authz_core.c>
     Require all granted
   </IfModule>

@@ -6,7 +6,7 @@ VAYUMA is a PHP and MySQL agribusiness platform that connects farmers, buyers, c
 
 - Role-based registration, stakeholder profiles, and dashboards
 - Produce marketplace, orders, and delivery workflows
-- Historical M-Pesa, Paystack, and bank-transfer integrations (payment processing is currently locked)
+- Paystack checkout and subscriptions (opt-in, mode-matched; direct M-Pesa and bank-transfer routes retired)
 - Subscription management and administration
 - Climate, crop, disease, and farming-advice tools
 - SMS and USSD integrations
@@ -30,7 +30,7 @@ The application source is in the [`vayuma/`](./vayuma/) directory.
 6. Apply any additional database migrations required by the features you want to test. See [`VAYUMA_MASTER_INSTALL.md`](./vayuma/VAYUMA_MASTER_INSTALL.md) and the integration guides below.
 7. Open `http://localhost/vayuma/` in your browser.
 
-The integration guides below document the current setup and remaining rollout checks. Payment processing is currently hard locked; do not use live callbacks or credentials. Messaging integrations require separate configuration and security review:
+The integration guides below document the current setup and remaining rollout checks. Payment processing is opt-in: it starts only when `PAYMENTS_ENABLED=1` and the complete mode-matched Paystack configuration is present (live keys only with `APP_ENV=production` + `PAYSTACK_ENV=live`; test keys elsewhere), and `PAYMENTS_ENABLED=0` is the emergency stop. Messaging integrations require separate configuration and security review:
 
 - [M-Pesa setup](./vayuma/MPESA_SETUP.md)
 - [Paystack setup](./vayuma/PAYSTACK_SETUP.md)
@@ -249,7 +249,7 @@ The Render Blueprint is for staging only. Use an isolated TiDB database and priv
 
 For temporary debugging only, set `DB_DIAGNOSTICS=1` with `APP_ENV=staging` and trigger the database readiness check. On failure, private server logs report whether DB variables are set, whether the selected CA is readable, and the mysqli error code, SQLSTATE and message when the driver provides them. Configured connection values are redacted, but driver messages may still contain sensitive information: restrict log access and inspect before sharing. No details are returned to the browser. Remove `DB_DIAGNOSTICS` after debugging; this option is ignored outside staging. `DB_SSL_CA` is optional and defaults to the container's system CA bundle; a custom value must be a readable runtime file.
 
-Payment initiation and settlement are hard locked and cannot be enabled with environment variables. Do not point live callbacks here or use real credentials. Safe activation requires authenticated provider reconciliation, idempotent settlement, handling ambiguous transactions, sandbox tests and independent security review. Historical payment setup documents do not describe the current lock.
+Payment initiation is gated in code (`includes/payment_gate.php`): new checkout requires `PAYMENTS_ENABLED=1` plus complete, mode-matched configuration (live secret/public keys only under `APP_ENV=production` + `PAYSTACK_ENV=live`, test keys in every other environment, KES, confirmed capabilities, valid channels, HTTPS callback/webhook URLs, valid marketplace fee). Anything missing or mismatched fails closed with 503; setting `PAYMENTS_ENABLED=0` stops new initialization while leaving verification/webhook reconciliation available. Keep real credentials only in the deployment environment — never in this repository or the staging Blueprint's test-mode service. See `PAYSTACK_SETUP.md` and `PAYSTACK_PRODUCTION_READINESS.md` for the activation checklist.
 
 Avatar uploads remain disabled unless durable storage is explicitly configured and verified. An opt-in TiDB backend for compressed profile thumbnails is prepared: review and manually apply `staging/sql/09_avatar_storage_REVIEW.sql`, then set `VAYUMA_AVATAR_STORAGE=tidb`. Uploads are limited to 1 MB before processing and stored as cropped JPEGs of at most 80 KiB; access is restricted to the signed-in owner. This backend does not migrate existing filesystem photos. Check TiDB capacity, quotas, backups, and restore before use. It has not been tested against hosted TiDB. Local Render files and default sessions are ephemeral; durable sessions and durable storage for produce images are not implemented. Before enabling profile edits or uploads, audit existing identities, review the manual schema migrations and verify storage, permissions and restart recovery. The MariaDB identity reference in `staging/sql/05_identity_unique_MANUAL.sql` is not TiDB-compatible and must not be applied to TiDB; a TiDB-specific migration and integration test are still required. Test real TiDB login and all roles, Android/iOS installation and narrow-screen layouts before deployment.
 

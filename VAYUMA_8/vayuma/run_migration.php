@@ -5,6 +5,11 @@
  * Usage: php run_migration.php <migration_file.sql>
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("CLI only.\n");
+}
+
 require_once __DIR__ . '/config/db.php';
 
 $migrationFile = $argv[1] ?? null;
@@ -62,8 +67,22 @@ foreach ($statements as $i => $stmt) {
     $stmt = trim($stmt);
     if ($stmt === '') continue;
     
-    // Skip comments and SET statements that don't need execution
-    if (strpos($stmt, '--') === 0 || strpos($stmt, '/*') === 0) continue;
+    // Strip leading comment lines instead of skipping the whole chunk: a
+    // file opening with a -- header used to lose its first statement.
+    while ($stmt !== '') {
+        if (str_starts_with($stmt, '--')) {
+            $nl = strpos($stmt, "\n");
+            $stmt = $nl === false ? '' : trim(substr($stmt, $nl + 1));
+            continue;
+        }
+        if (str_starts_with($stmt, '/*')) {
+            $end = strpos($stmt, '*/');
+            $stmt = $end === false ? '' : trim(substr($stmt, $end + 2));
+            continue;
+        }
+        break;
+    }
+    if ($stmt === '') continue;
     if (strtoupper(substr($stmt, 0, 6)) === 'DECLARE') continue;
     
     try {

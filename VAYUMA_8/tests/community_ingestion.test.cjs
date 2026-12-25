@@ -70,7 +70,7 @@ test('Apache allowlists the Community admin endpoints under the API deny-all rul
   const apiRules = read('VAYUMA_8/vayuma/api/.htaccess');
   const adminRules = read('VAYUMA_8/vayuma/api/admin/community/.htaccess');
   assert.ok(apiRules.includes('Require all denied'), 'API root remains deny-by-default');
-  assert.ok(adminRules.includes('^(trigger_ingest|review_source)\\.php$'), 'only the two intended admin endpoints are exposed');
+  assert.ok(adminRules.includes('^(trigger_ingest|review_source|health|heartbeat)\\.php$'), 'only the intended admin endpoints are exposed (health/heartbeat power the admin dashboard panels)');
   assert.ok(adminRules.includes('Require all granted'), 'Apache can hand allowlisted endpoints to PHP');
   assert.ok(!adminRules.includes('Files *'), 'the admin subdirectory must not broadly expose PHP files');
   assert.ok(exists('VAYUMA_8/vayuma/api/admin/community/trigger_ingest.php'));
