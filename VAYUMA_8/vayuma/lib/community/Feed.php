@@ -1295,3 +1295,100 @@ function vayuma_cf_refill(mysqli $conn, int $pid, array $haveIds, int $need): ar
     }
     return $rows;
 }
+
+/**
+ * Approved mirrored/external posts from social sources (research lane).
+ * Staged by the ingestion pipeline, approved by admins, and served when the
+ * artifact lane is unavailable. Returns rows in vayuma_cm_post_object shape
+ * with synthetic negative ids (id <= 0 skips dedupe in union_fetch).
+ */
+function vayuma_cm_fetch_approved_research_posts(mysqli $conn, ?string $circle = null): array
+{
+    if (!vayuma_cm_table_exists($conn, 'community_research_sources')) {
+        return [];
+    }
+    $where = "WHERE editorial_status='approved'
+        AND source_terms_status='reviewed_allowed'
+        AND image_rights_status IN ('verified_reusable','not_provided')
+        AND public_feed_eligible=1";
+    $params = [];
+    $types = '';
+    if ($circle !== null && $circle !== '') {
+        $categoryMap = [
+            'maize' => 'crops', 'livestock' => 'livestock',
+            'market' => 'markets', 'weather' => 'weather',
+        ];
+        $category = $categoryMap[$circle] ?? null;
+        if ($category !== null) {
+            $where .= ' AND category = ?';
+            $params[] = $category;
+            $types .= 's';
+        }
+    }
+    $sql = "SELECT external_id, source_name, source_url, title, excerpt,
+                   published_at, category, harvested_at
+            FROM community_research_sources {$where}
+            ORDER BY COALESCE(published_at, harvested_at) DESC, external_id DESC
+            LIMIT 200";
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) {
+        return [];
+    }
+    if ($params) {
+        $stmt->bind_param($types, ...$params);
+    }
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $posts = [];
+    $counter = -1;
+    $categoryToCircle = [
+        'crops' => 'maize', 'livestock' => 'livestock',
+        'markets' => 'market', 'weather' => 'weather',
+    ];
+    while ($res && ($item = $res->fetch_assoc())) {
+        $category = strtolower((string)($item['category'] ?? ''));
+        $researchCircle = $categoryToCircle[$category] ?? 'general';
+        $pubAt = (string)($item['published_at'] ?: $item['harvested_at']);
+        $researchType = $category === 'markets' ? 'vc_market' : 'vc_guide';
+        $posts[] = [
+            'id' => $counter--,
+            'post_key' => (string)$item['external_id'],
+            'type' => $researchType,
+            'post_type' => $researchType,
+            'flair' => ($category === 'markets' ? 'market' : 'guide'),
+            'circle' => [
+                'slug' => $researchCircle,
+                'name' => ucfirst($researchCircle),
+                'accent' => '#34D399',
+            ],
+            'author' => [
+                'id' => 0,
+                'handle' => '',
+                'display_name' => (string)($item['source_name'] ?? ''),
+                'is_official' => false,
+                'is_following' => false,
+            ],
+            'county' => null,
+            'title' => (string)($item['title'] ?? ''),
+            'body' => (string)($item['excerpt'] ?? ''),
+            'image' => null,
+            'source' => [
+                'name' => (string)($item['source_name'] ?? ''),
+                'title' => (string)($item['title'] ?? null),
+                'url' => (string)($item['source_url'] ?? null),
+                'license' => null,
+                'year' => null,
+            ],
+            'score' => 0,
+            'my_vote' => 0,
+            'comment_count' => 0,
+            'saved' => false,
+            'display_time' => vayuma_cm_display_time($researchType, $pubAt),
+            'created_at' => $pubAt,
+            'risk_tier' => 'A',
+            'badges' => [],
+        ];
+    }
+    $stmt->close();
+    return $posts;
+}

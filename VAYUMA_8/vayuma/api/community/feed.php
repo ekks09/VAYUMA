@@ -190,6 +190,30 @@ function vayuma_cm_feed_database_response(mysqli $conn, ?array $profile): never
             throw new RuntimeException('Community database feed returned an invalid result');
         }
         $posts = $feed['posts'];
+        // Merge approved mirrored/external posts (research lane) into the
+        // database fallback feed. The artifact lane normally serves these;
+        // when no artifact exists they must still appear so the community
+        // is not empty of externally sourced content. Excluded from 'me'
+        // (own posts) and 'following' (followed farmers only) views.
+        $includeResearch = $tab !== 'me' && !$followingOnly;
+        if ($includeResearch) {
+            $researchPosts = vayuma_cm_fetch_approved_research_posts(
+                $conn,
+                $circle !== '' ? $circle : null
+            );
+            $existingPostKeys = array_fill_keys(
+                array_map(static fn($p) => (string)($p['post_key'] ?? ''), $posts),
+                true
+            );
+            foreach ($researchPosts as $rp) {
+                $pk = (string)($rp['post_key'] ?? '');
+                if ($pk === '' || isset($existingPostKeys[$pk])) {
+                    continue;
+                }
+                $existingPostKeys[$pk] = true;
+                $posts[] = $rp;
+            }
+        }
         $exclude = array_values(array_filter(array_map('trim', explode(',', (string)($_GET['exclude_keys'] ?? ''))), static fn($key) => preg_match('/^[1-9][0-9]{0,18}$/D', $key)));
         if ($exclude) {
             $excludeSet = array_fill_keys(array_slice($exclude, 0, 60), true);
@@ -197,7 +221,7 @@ function vayuma_cm_feed_database_response(mysqli $conn, ?array $profile): never
         }
         $latestTs = '';
         $latestId = 0;
-        foreach ($feed['posts'] as $post) {
+        foreach ($posts as $post) {
             $postId = (int)($post['id'] ?? 0);
             if ($postId > $latestId) {
                 $latestId = $postId;
