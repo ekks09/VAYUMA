@@ -86,7 +86,37 @@ $vayumaIntelStrings = [
   'intel_err_invalid' => 'Invalid request.',
   'intel_err_unavailable' => 'Intelligence tables are updating. Try again shortly.',
   'intel_saved' => 'Saved.',
- ],
+  // Smart groups
+  'intel_sg_weather_t' => 'Weather & spray this week',
+  'intel_sg_weather_b' => 'Spray windows and spray tasks grouped — act once, cover all your crops.',
+  'intel_sg_harvest_t' => 'Harvest & market this week',
+  'intel_sg_harvest_b' => 'Harvest-ready crops paired with market actions — list before prices dip.',
+  'intel_sg_calendar_t' => 'Calendar & planting this week',
+  'intel_sg_calendar_b' => 'Planting tasks and calendar generation grouped — dates become dated tasks automatically.',
+  // Cross-enterprise
+  'intel_ce_harvest_t' => 'Multiple harvests at once',
+  'intel_ce_harvest_b' => '%s all reach harvest together — plan your market listing early to avoid price dips.',
+  'intel_ce_planting_t' => 'Several crops need planting',
+  'intel_ce_planting_b' => '%s need planting dates — generate your season calendar now.',
+  'intel_ce_topdress_t' => 'Multiple crops need top-dressing',
+  'intel_ce_topdress_b' => '%d crops reach top-dress stage together — budget inputs ahead.',
+  // Seasonal
+  'intel_season_long_rains_t' => 'Long rains planting window',
+  'intel_season_long_rains_b' => 'March–May is the main planting season. Set planting dates so tasks follow automatically.',
+  'intel_season_short_rains_t' => 'Short rains planting window',
+  'intel_season_short_rains_b' => 'October–December is the second planting window. Prepare inputs and calendar early.',
+  'intel_season_dry_t' => 'Dry season input procurement',
+  'intel_season_dry_b' => 'January–February is ideal for sourcing seeds, fertiliser and tools before the season.',
+  'intel_season_harvest_t' => 'Peak harvest season',
+  'intel_season_harvest_b' => 'June–August is peak harvest. List produce early for the best buyers.',
+  // Yield prediction
+  'intel_yield_t' => 'Estimated yield',
+  'intel_yield_b' => '%s on %.1f ac: expected %.1f %s by harvest.',
+  // Spray windows (multi-day)
+  'intel_sw_spray_window_t' => 'Spray window: %s',
+  'intel_sw_spray_window_b' => 'Wind %d km/h, rain %d%% — good day to spray.',
+  'intel_sw_spray_hold_t' => 'Hold sprays: %s',
+  'intel_sw_spray_hold_b' => 'Wind %d km/h or rain %d%% — wait for a clearer day.',
  'sw' => [
   // Check-out strip
   'intel_strip_title' => 'Angalia · Taarifa mpya',
@@ -162,7 +192,37 @@ $vayumaIntelStrings = [
   'intel_err_invalid' => 'Ombi si sahihi.',
   'intel_err_unavailable' => 'Jedwali za ufahamu zinasasishwa. Jaribu tena baadaye.',
   'intel_saved' => 'Imehifadhiwa.',
- ],
+  // Smart groups
+  'intel_sg_weather_t' => 'Hali ya hewa na kunyunyiza wiki hii',
+  'intel_sg_weather_b' => 'Wakati wa kunyunyiza na kazi za kunyunyiza zimepangwa — ingiza moja, oletee mazao yote.',
+  'intel_sg_harvest_t' => 'Mavuno na soko wiki hii',
+  'intel_sg_harvest_b' => 'Mazao yenye mavuno zimeangaziwa pamoja na mada za soko — tangaza kabla ya bei kuingia.',
+  'intel_sg_calendar_t' => 'Kalenda na kupanda wiki hii',
+  'intel_sg_calendar_b' => 'Kazi za kupanda na kuunda kalenda zimepangwa — tarehe hufanywa kazi za tarehe.',
+  // Cross-enterprise
+  'intel_ce_harvest_t' => 'Mavuno mengi pamoja',
+  'intel_ce_harvest_b' => '%s yote hufika wakati wa mavuno pamoja — angeuka tangazo la soko mapema ili kuweka bei.',
+  'intel_ce_planting_t' => 'Mazao mengi husisitaji kupanda',
+  'intel_ce_planting_b' => '%s husisitaji tarehe za kupanda — uweke kalenda ya msimu sasa.',
+  'intel_ce_topdress_t' => 'Mazao mengi husisitaji mbolea ya juu',
+  'intel_ce_topdress_b' => 'Mazao %d hufika hatua ya mbolea ya juu pamoja — weka budget za inputs mapema.',
+  // Seasonal
+  'intel_season_long_rains_t' => 'Msimu wa mvua nyingi',
+  'intel_season_long_rains_b' => 'Aprili–Mei ni msimu kuu wa kupanda. Weka tarehe za kupanda ili kazi zifuate.',
+  'intel_season_short_rains_t' => 'Msimu wa mvua puo',
+  'intel_season_short_rains_b' => 'Octob–Desemba ni msimu wa pili wa kupanda. Geuza inputs na kalenda mapema.',
+  'intel_season_dry_t' => 'Uzembe wa inputs kiishi',
+  'intel_season_dry_b' => 'Januari–Febriari ni wakati nzuri wa kupata mbegu, mbolea na zana kabla ya msimu.',
+  'intel_season_harvest_t' => 'Msimu kuu wa mavuno',
+  'intel_season_harvest_b' => 'Juni–Agosti ni msimu kuu wa mavuno. Tangaza mapema kupata wanunuzi bora.',
+  // Yield prediction
+  'intel_yield_t' => 'Mpangilio wa mazao',
+  'intel_yield_b' => '%s kwenye ac %.1f: mpangilio %.1f %s kwa wakati wa mavuno.',
+  // Spray windows (multi-day)
+  'intel_sw_spray_window_t' => 'Wakati wa kunyunyiza: %s',
+  'intel_sw_spray_window_b' => 'Upepo %d km/h, mvua %d%% — siku nzuri ya kunyunyiza.',
+  'intel_sw_spray_hold_t' => 'Usubiri kunyunyiza: %s',
+  'intel_sw_spray_hold_b' => 'Upepo %d km/h au mvua %d%% — subiri siku inayotegemeza zaidi.',
 ];
 
 foreach ($vayumaIntelStrings as $vayumaIntelLang => $vayumaIntelDict) {

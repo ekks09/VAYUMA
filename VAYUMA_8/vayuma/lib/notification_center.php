@@ -581,3 +581,304 @@ function vayuma_nc_client_key(int $userId): string
 {
     return substr(hash('sha256', 'vayuma-nc|' . $userId), 0, 12);
 }
+
+/* =====================================================================
+   Enhanced Setup Notifications: Progressive journey, milestone
+   celebrations, contextual reminders, first-week onboarding.
+   ===================================================================== */
+
+/**
+ * Setup milestone definitions for the progressive journey.
+ * Each milestone: key, title, body, unlock condition key, route, reward.
+ */
+function vayuma_nc_setup_milestones(): array
+{
+    return [
+        'profile' => [
+            'key' => 'profile',
+            'title_key' => 'nc_ms_profile_t',
+            'body_key' => 'nc_ms_profile_b',
+            'route' => 'profile_setup.php',
+            'reward' => 'nc_ms_profile_reward',
+        ],
+        'farm' => [
+            'key' => 'farm',
+            'title_key' => 'nc_ms_farm_t',
+            'body_key' => 'nc_ms_farm_b',
+            'route' => 'my_farms.php',
+            'reward' => 'nc_ms_farm_reward',
+        ],
+        'crop' => [
+            'key' => 'crop',
+            'title_key' => 'nc_ms_crop_t',
+            'body_key' => 'nc_ms_crop_b',
+            'route' => 'crops_enterprises.php',
+            'reward' => 'nc_ms_crop_reward',
+        ],
+        'gps' => [
+            'key' => 'gps',
+            'title_key' => 'nc_ms_gps_t',
+            'body_key' => 'nc_ms_gps_b',
+            'route' => 'farm_edit.php',
+            'reward' => 'nc_ms_gps_reward',
+        ],
+        'ai_prefs' => [
+            'key' => 'ai_prefs',
+            'title_key' => 'nc_ms_ai_t',
+            'body_key' => 'nc_ms_ai_b',
+            'route' => 'ai_preferences.php',
+            'reward' => 'nc_ms_ai_reward',
+        ],
+        'calendar' => [
+            'key' => 'calendar',
+            'title_key' => 'nc_ms_calendar_t',
+            'body_key' => 'nc_ms_calendar_b',
+            'route' => 'calendar.php',
+            'reward' => 'nc_ms_calendar_reward',
+        ],
+        'first_listing' => [
+            'key' => 'first_listing',
+            'title_key' => 'nc_ms_listing_t',
+            'body_key' => 'nc_ms_listing_b',
+            'route' => 'add_produce.php',
+            'reward' => 'nc_ms_listing_reward',
+        ],
+    ];
+}
+
+/**
+ * Compute which setup milestones are complete for this member.
+ * Returns ['completed' => [keys], 'current' => step-key-or-null, 'percent' => int].
+ * Degrades gracefully when tables are missing.
+ */
+function vayuma_nc_setup_milestone_state($conn, int $userId, string $role): array
+{
+    $steps = vayuma_nc_setup_steps($conn, $userId, $role);
+    $milestones = vayuma_nc_setup_milestones();
+    $completed = [];
+    $current = null;
+    $total = count($milestones);
+    $doneCount = 0;
+
+    // Map step keys to milestone keys
+    $stepKeyToMilestone = [
+        'profile' => 'profile', 'farm' => 'farm', 'crop' => 'crop',
+        'gps' => 'gps', 'ai_prefs' => 'ai_prefs',
+    ];
+
+    foreach ($steps as $step) {
+        $key = $step['key'];
+        if ($step['done']) {
+            $completed[] = $key;
+            $doneCount++;
+        } elseif ($current === null) {
+            $current = $key;
+        }
+    }
+
+    // If no steps exist (e.g., buyer/consumer), mark the single step as done
+    if ($total === 0 && !empty($steps) && $steps[0]['done'] ?? false) {
+        $completed[] = $steps[0]['key'];
+        $doneCount = 1;
+        $total = 1;
+    }
+
+    $percent = $total > 0 ? (int)round(($doneCount / $total) * 100) : 100;
+    if ($percent > 100) $percent = 100;
+
+    return ['completed' => $completed, 'current' => $current, 'percent' => $percent];
+}
+
+/**
+ * Contextual setup reminders based on actual farm state.
+ * Returns reminders that fire when specific conditions are met:
+ *   - Farm created but no GPS → location reminder
+ *   - Crops added but no planting dates → planting date reminder
+ *   - Profile complete but no calendar → calendar reminder
+ *   - Everything complete but no produce listed → first listing reminder
+ *
+ * Each reminder is dedupe-keyed so it fires once per condition per ISO week.
+ */
+function vayuma_nc_contextual_setup_reminders($conn, int $userId, array $farm, array $crops, ?array $progress): array
+{
+    $reminders = [];
+    if ($userId < 1) return $reminders;
+    $today = vayuma_intel_today();
+    $isoWeek = date('oW', strtotime($today));
+
+    // Farm exists but GPS not set
+    $farmId = (int)($farm['id'] ?? 0);
+    $hasGps = $farmId > 0
+        && isset($farm['latitude']) && is_numeric($farm['latitude'])
+        && isset($farm['longitude']) && is_numeric($farm['longitude']);
+    if ($farmId > 0 && !$hasGps) {
+        $key = 'nc_ctx:gps:' . $userId . ':' . $isoWeek;
+        $reminders[] = [
+            'type' => 'setup_reminder',
+            'title' => vayuma_nc_tr('nc_ctx_gps_title'),
+            'body' => vayuma_nc_tr('nc_ctx_gps_body'),
+            'dedupe_key' => $key,
+            'farm_id' => $farmId,
+            'action_url' => 'farm_edit.php?id=' . $farmId . '#gpsCard',
+            'priority' => 'normal',
+        ];
+    }
+
+    // Crops exist but none have planting dates
+    $cropsWithoutDate = 0;
+    foreach ($crops as $crop) {
+        if (empty($crop['planting_date']) && empty($crop['establishment_date'])) {
+            $cropsWithoutDate++;
+        }
+    }
+    if ($cropsWithoutDate > 0 && $farmId > 0) {
+        $key = 'nc_ctx:planting:' . $userId . ':' . $isoWeek;
+        $reminders[] = [
+            'type' => 'setup_reminder',
+            'title' => vayuma_nc_tr('nc_ctx_planting_title', $cropsWithoutDate),
+            'body' => vayuma_nc_tr('nc_ctx_planting_body'),
+            'dedupe_key' => $key,
+            'farm_id' => $farmId,
+            'action_url' => 'crops_enterprises.php?farm_id=' . $farmId,
+            'priority' => 'normal',
+        ];
+    }
+
+    // Profile and farm complete but no calendar activities
+    $farmComplete = $farmId > 0 && $hasGps;
+    if ($farmComplete && $cropsWithoutDate === 0 && count($crops) > 0) {
+        $hasCalendar = false;
+        try {
+            $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_calendar_activities WHERE farm_id = ? LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('i', $farmId);
+                $stmt->execute();
+                $hasCalendar = (int)($stmt->get_result()->fetch_assoc()['n'] ?? 0) > 0;
+                $stmt->close();
+            }
+        } catch (Throwable $e) {
+            // table may not exist
+        }
+        if (!$hasCalendar) {
+            $key = 'nc_ctx:calendar:' . $userId . ':' . $isoWeek;
+            $reminders[] = [
+                'type' => 'setup_reminder',
+                'title' => vayuma_nc_tr('nc_ctx_calendar_title'),
+                'body' => vayuma_nc_tr('nc_ctx_calendar_body'),
+                'dedupe_key' => $key,
+                'farm_id' => $farmId,
+                'action_url' => 'calendar.php',
+                'priority' => 'normal',
+            ];
+        }
+    }
+
+    // Everything complete but no produce listed
+    $hasListing = false;
+    try {
+        $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM produce_listings WHERE farmer_id = ? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('i', $userId);
+            $stmt->execute();
+            $hasListing = (int)($stmt->get_result()->fetch_assoc()['n'] ?? 0) > 0;
+            $stmt->close();
+        }
+    } catch (Throwable $e) {
+        // table may not exist
+    }
+    if ($farmComplete && $cropsWithoutDate === 0 && count($crops) > 0 && !$hasListing) {
+        $key = 'nc_ctx:listing:' . $userId . ':' . $isoWeek;
+        $reminders[] = [
+            'type' => 'setup_reminder',
+            'title' => vayuma_nc_tr('nc_ctx_listing_title'),
+            'body' => vayuma_nc_tr('nc_ctx_listing_body'),
+            'dedupe_key' => $key,
+            'action_url' => 'add_produce.php',
+            'priority' => 'normal',
+        ];
+    }
+
+    return $reminders;
+}
+
+/**
+ * First-week onboarding sequence.
+ * Returns gentle reminders for members who completed setup within the last 7 days:
+ *   - Day 1: "Welcome to VAYUMA" with next actions
+ *   - Day 3: "Have you checked the marketplace?"
+ *   - Day 7: "How's your first week going?"
+ * Dedupe-keyed per member per day so each fires once.
+ */
+function vayuma_nc_first_week_onboarding($conn, int $userId, string $setupCompletedAt): array
+{
+    $reminders = [];
+    if ($userId < 1 || $setupCompletedAt === '') return $reminders;
+    $setupTs = strtotime($setupCompletedAt);
+    if ($setupTs === false) return $reminders;
+    $nowTs = time();
+    $daysSince = (int)floor(($nowTs - $setupTs) / 86400);
+    if ($daysSince < 0 || $daysSince > 7) return $reminders;
+    $todayStr = date('Y-m-d', $nowTs);
+
+    if ($daysSince <= 1) {
+        $key = 'nc_onboard:day1:' . $userId . ':' . $todayStr;
+        $reminders[] = [
+            'type' => 'setup_complete',
+            'title' => vayuma_nc_tr('nc_onboard_day1_title'),
+            'body' => vayuma_nc_tr('nc_onboard_day1_body'),
+            'dedupe_key' => $key,
+            'action_url' => 'farmer_dashboard.php',
+            'priority' => 'normal',
+        ];
+    }
+    if ($daysSince >= 3 && $daysSince <= 4) {
+        $key = 'nc_onboard:day3:' . $userId . ':' . $todayStr;
+        $reminders[] = [
+            'type' => 'setup_complete',
+            'title' => vayuma_nc_tr('nc_onboard_day3_title'),
+            'body' => vayuma_nc_tr('nc_onboard_day3_body'),
+            'dedupe_key' => $key,
+            'action_url' => 'market_connect.php',
+            'priority' => 'normal',
+        ];
+    }
+    if ($daysSince >= 6 && $daysSince <= 7) {
+        $key = 'nc_onboard:day7:' . $userId . ':' . $todayStr;
+        $reminders[] = [
+            'type' => 'setup_complete',
+            'title' => vayuma_nc_tr('nc_onboard_day7_title'),
+            'body' => vayuma_nc_tr('nc_onboard_day7_body'),
+            'dedupe_key' => $key,
+            'action_url' => 'intelligence.php',
+            'priority' => 'normal',
+        ];
+    }
+
+    return $reminders;
+}
+
+/**
+ * Push contextual setup reminders (idempotent via dedupe keys).
+ * Safe to call on any page load — duplicates are ignored.
+ */
+function vayuma_nc_push_contextual_reminders($conn, int $userId, array $reminders): int
+{
+    if ($userId < 1 || empty($reminders)) return 0;
+    $pushed = 0;
+    foreach ($reminders as $reminder) {
+        $ok = vayuma_notification_push(
+            $conn,
+            $userId,
+            $reminder['type'],
+            $reminder['title'],
+            $reminder['body'],
+            $reminder['dedupe_key'],
+            isset($reminder['farm_id']) ? (int)$reminder['farm_id'] : null,
+            null,
+            null,
+            ['priority' => $reminder['priority'] ?? 'normal', 'action_url' => $reminder['action_url'] ?? '']
+        );
+        if ($ok) $pushed++;
+    }
+    return $pushed;
+}

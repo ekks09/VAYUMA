@@ -63,6 +63,74 @@
   --va-z-sticky: 200;
   --va-z-modal: 300;
   --va-z-toast: 400;
+
+  /* ── Premium gradients ── */
+  --va-gradient-emerald: linear-gradient(135deg, #063B24 0%, #087D42 52%, #10B981 100%);
+  --va-gradient-gold: linear-gradient(135deg, #F59E0B 0%, #D97706 60%, #B45309 100%);
+  --va-gradient-surface: linear-gradient(180deg, #FFFFFF 0%, #F8FBF9 100%);
+  --va-gradient-card: linear-gradient(145deg, #FFFFFF 0%, #F3F7F5 100%);
+
+  /* ── Premium shadows ── */
+  --va-shadow-premium: 0 20px 60px -10px rgba(6, 59, 36, 0.16);
+  --va-shadow-card-hover: 0 24px 48px -12px rgba(6, 59, 36, 0.20);
+  --va-shadow-glow: 0 0 40px rgba(16, 185, 129, 0.15);
+  --va-shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+
+  /* ── Glassmorphism ── */
+  --va-glass-bg: rgba(255, 255, 255, 0.72);
+  --va-glass-border: rgba(255, 255, 255, 0.55);
+  --va-glass-blur: blur(20px) saturate(180%);
+
+  /* ── Premium typography scale ── */
+  --va-font-size-display: 3rem;
+  --va-font-size-heading: 2.25rem;
+  --va-font-size-heading-sm: 1.875rem;
+  --va-font-weight-display: 800;
+
+  /* ── Animation tokens ── */
+  --va-ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --va-ease-out-back: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --va-fade-in-up: fadeInUp 0.5s var(--va-ease-out);
+  --va-fade-in: fadeIn 0.3s var(--va-ease-out);
+  --va-slide-up: slideUp 0.4s var(--va-ease-out);
+  --va-scale-in: scaleIn 0.2s var(--va-ease-out);
+  --va-pulse: pulse 2s infinite;
+  --va-bounce-in: bounceIn 0.4s var(--va-ease-out-back);
+
+  /* ── Premium spacing ── */
+  --va-space-12: 3rem;
+  --va-space-16: 4rem;
+}
+
+/* ── Animations ── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes bounceIn {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @media (prefers-color-scheme: dark) {

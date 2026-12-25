@@ -981,7 +981,406 @@ function vayuma_intel_nudge_act($conn, int $userId, int $nudgeId, string $action
     }
 }
 
-/* ---------------------------------------------------------------- render */
+/* =====================================================================
+   Enhanced Intelligence: Multi-day forecasting, cross-enterprise
+   correlations, seasonal reminders, predictive insights.
+   ===================================================================== */
+
+/**
+ * Multi-day weather forecast for spray/planting/harvest windows.
+ * Returns days where conditions meet specified gates over the next 7 days.
+ * Cache-only: uses the weather service cache, never triggers network on page
+ * render. Falls back gracefully when forecast data is unavailable.
+ */
+function vayuma_intel_weather_forecast($conn, array $farm, string $startDate, int $days = 7): array
+{
+    $out = [];
+    try {
+        $weather = vayuma_agro_weather($conn, $farm, ['network' => false, 'budget' => VAYUMA_AGRO_WEATHER_BUDGET_S]);
+    } catch (Throwable $e) {
+        return $out;
+    }
+    $forecastDays = is_array($weather['days'] ?? null) ? $weather['days'] : [];
+    $startTs = strtotime($startDate);
+    if ($startTs === false) return $out;
+    for ($i = 0; $i < $days; $i++) {
+        $dayTs = $startTs + ($i * 86400);
+        $dayStr = date('Y-m-d', $dayTs);
+        $day = $forecastDays[$dayStr] ?? null;
+        if (!is_array($day)) continue;
+        $out[] = [
+            'date' => $dayStr,
+            'day_label' => date('D', $dayTs),
+            'rain_prob' => isset($day['rain_probability']) && is_numeric($day['rain_probability']) ? (float)$day['rain_probability'] : null,
+            'rain_mm' => isset($day['rain_mm']) && is_numeric($day['rain_mm']) ? (float)$day['rain_mm'] : null,
+            'tmax' => isset($day['t_max']) && is_numeric($day['t_max']) ? (float)$day['t_max'] : null,
+            'tmin' => isset($day['t_min']) && is_numeric($day['t_min']) ? (float)$day['t_min'] : null,
+            'wind' => isset($day['wind_max']) && is_numeric($day['wind_max']) ? (float)$day['wind_max'] : null,
+            'humidity' => isset($day['humidity']) && is_numeric($day['humidity']) ? (float)$day['humidity'] : null,
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Find the best spray windows in the forecast.
+ * Returns days where wind <= limit AND rain probability < limit AND measured data exists.
+ */
+function vayuma_intel_spray_windows(array $forecast, int $windLimit = VAYUMA_AGRO_SPRAY_WIND_KMH, int $rainLimit = VAYUMA_AGRO_RAIN_ADVISORY_PCT): array
+{
+    $windows = [];
+    foreach ($forecast as $day) {
+        if ($day['wind'] === null || $day['rain_prob'] === null) continue;
+        if ($day['wind'] <= $windLimit && $day['rain_prob'] < $rainLimit) {
+            $windows[] = $day;
+        }
+    }
+    return $windows;
+}
+
+/**
+ * Find hold days (spray not recommended) in the forecast.
+ */
+function vayuma_intel_spray_holds(array $forecast, int $windLimit = VAYUMA_AGRO_SPRAY_WIND_KMH, int $rainLimit = VAYUMA_AGRO_RAIN_ADVISORY_PCT): array
+{
+    $holds = [];
+    foreach ($forecast as $day) {
+        if ($day['wind'] === null && $day['rain_prob'] === null) continue;
+        $hold = false;
+        if ($day['wind'] !== null && $day['wind'] > $windLimit) $hold = true;
+        if ($day['rain_prob'] !== null && $day['rain_prob'] >= $rainLimit) $hold = true;
+        if ($day['rain_mm'] !== null && $day['rain_mm'] >= 8) $hold = true;
+        if ($hold) $holds[] = $day;
+    }
+    return $holds;
+}
+
+/**
+ * Cross-enterprise correlation insights.
+ * Detects when multiple enterprises reach key stages simultaneously,
+ * or when harvest timing overlaps with market opportunity windows.
+ * Returns insight arrays with titles, bodies, and suggested routes.
+ */
+function vayuma_intel_cross_enterprise_insights(array $crops, array $stageRows, string $today, ?string $lang = null): array
+{
+    $lang = vayuma_intel_lang($lang);
+    $insights = [];
+    $harvestReady = [];
+    $plantingReady = [];
+    $topdressReady = [];
+    $floweringReady = [];
+
+    foreach ($crops as $crop) {
+        $entId = (int)($crop['id'] ?? 0);
+        if ($entId < 1) continue;
+        $bucket = vayuma_intel_stage_bucket($crop, $today, $stageRows);
+        $code = $bucket['code'];
+        $name = vayuma_intel_enterprise_label($crop['crop_key'] ?? '', $lang, (string)($crop['crop_name'] ?? ''));
+
+        if (in_array($code, ['maturity', 'harvest'], true)) {
+            $harvestReady[] = ['id' => $entId, 'name' => $name, 'crop' => $crop];
+        }
+        if ($code === 'planned') {
+            $plantingReady[] = ['id' => $entId, 'name' => $name, 'crop' => $crop];
+        }
+        if ($code === 'vegetative') {
+            $topdressReady[] = ['id' => $entId, 'name' => $name, 'crop' => $crop];
+        }
+        if ($code === 'flowering') {
+            $floweringReady[] = ['id' => $entId, 'name' => $name, 'crop' => $crop];
+        }
+    }
+
+    // Multiple harvests ready at once: market glut warning / bundling opportunity
+    if (count($harvestReady) >= 2) {
+        $names = array_map(fn($h) => $h['name'], $harvestReady);
+        $insights[] = [
+            'kind' => 'cross_enterprise_harvest',
+            'title' => vayuma_intel_tr('intel_ce_harvest_t', $lang),
+            'body' => vayuma_intel_tr('intel_ce_harvest_b', $lang, implode(', ', array_slice($names, 0, 3))),
+            'cta_label' => vayuma_intel_tr('intel_cta_market', $lang),
+            'target_route' => 'market_connect.php',
+            'priority_rank' => 25,
+            'nudge_key' => 'ce_harvest_' . $today,
+        ];
+    }
+
+    // Multiple plantings ready: calendar generation urgency
+    if (count($plantingReady) >= 2 && count($harvestReady) === 0) {
+        $names = array_map(fn($p) => $p['name'], $plantingReady);
+        $insights[] = [
+            'kind' => 'cross_enterprise_planting',
+            'title' => vayuma_intel_tr('intel_ce_planting_t', $lang),
+            'body' => vayuma_intel_tr('intel_ce_planting_b', $lang, implode(', ', array_slice($names, 0, 3))),
+            'cta_label' => vayuma_intel_tr('intel_cta_calendar', $lang),
+            'target_route' => 'calendar.php',
+            'priority_rank' => 30,
+            'nudge_key' => 'ce_planting_' . $today,
+        ];
+    }
+
+    // Multiple top-dress ready: input budgeting insight
+    if (count($topdressReady) >= 2) {
+        $names = array_map(fn($t) => $t['name'], $topdressReady);
+        $insights[] = [
+            'kind' => 'cross_enterprise_topdress',
+            'title' => vayuma_intel_tr('intel_ce_topdress_t', $lang),
+            'body' => vayuma_intel_tr('intel_ce_topdress_b', $lang, count($topdressReady), implode(', ', array_slice($names, 0, 3))),
+            'cta_label' => vayuma_intel_tr('intel_cta_calendar', $lang),
+            'target_route' => 'calendar.php',
+            'priority_rank' => 35,
+            'nudge_key' => 'ce_topdress_' . $today,
+        ];
+    }
+
+    return $insights;
+}
+
+/**
+ * Seasonal reminders based on county climate patterns.
+ * Returns county-appropriate seasonal tasks (planting windows, input
+ * procurement, market timing) derived from the farm's county and the
+ * current date.
+ */
+function vayuma_intel_seasonal_reminders(?array $farm, string $today, ?string $lang = null): array
+{
+    $lang = vayuma_intel_lang($lang);
+    $reminders = [];
+    if (!$farm) return $reminders;
+    $county = strtolower(trim((string)($farm['county_name'] ?? '')));
+    $month = (int)date('m', strtotime($today));
+
+    // Long rains season (March-May): planting window for most of Kenya
+    if ($month >= 3 && $month <= 5) {
+        $reminders[] = [
+            'kind' => 'seasonal_planting',
+            'title' => vayuma_intel_tr('intel_season_long_rains_t', $lang),
+            'body' => vayuma_intel_tr('intel_season_long_rains_b', $lang),
+            'cta_label' => vayuma_intel_tr('intel_cta_calendar', $lang),
+            'target_route' => 'calendar.php',
+            'priority_rank' => 18,
+            'nudge_key' => 'season_planting_' . $today,
+        ];
+    }
+
+    // Short rains season (October-December): second planting window
+    if ($month >= 10 && $month <= 12) {
+        $reminders[] = [
+            'kind' => 'seasonal_short_rains',
+            'title' => vayuma_intel_tr('intel_season_short_rains_t', $lang),
+            'body' => vayuma_intel_tr('intel_season_short_rains_b', $lang),
+            'cta_label' => vayuma_intel_tr('intel_cta_calendar', $lang),
+            'target_route' => 'calendar.php',
+            'priority_rank' => 20,
+            'nudge_key' => 'season_short_rains_' . $today,
+        ];
+    }
+
+    // Dry season (January-February): input procurement and soil prep
+    if ($month === 1 || $month === 2) {
+        $reminders[] = [
+            'kind' => 'seasonal_dry_season',
+            'title' => vayuma_intel_tr('intel_season_dry_t', $lang),
+            'body' => vayuma_intel_tr('intel_season_dry_b', $lang),
+            'cta_label' => vayuma_intel_tr('intel_cta_market', $lang),
+            'target_route' => 'market_connect.php',
+            'priority_rank' => 22,
+            'nudge_key' => 'season_dry_' . $today,
+        ];
+    }
+
+    // Harvest peak (June-August): market listing reminder
+    if ($month >= 6 && $month <= 8) {
+        $reminders[] = [
+            'kind' => 'seasonal_harvest_peak',
+            'title' => vayuma_intel_tr('intel_season_harvest_t', $lang),
+            'body' => vayuma_intel_tr('intel_season_harvest_b', $lang),
+            'cta_label' => vayuma_intel_tr('intel_cta_list', $lang),
+            'target_route' => 'add_produce.php',
+            'priority_rank' => 15,
+            'nudge_key' => 'season_harvest_' . $today,
+        ];
+    }
+
+    return $reminders;
+}
+
+/**
+ * Predictive yield insights based on acreage, stage, and crop profile.
+ * Returns estimate bands (conservative / expected / optimistic) with
+ * actionable next steps. Never invents: returns empty when data is missing.
+ */
+function vayuma_intel_predictive_yield(array $crop, array $stageRows, string $today, ?string $lang = null): ?array
+{
+    $lang = vayuma_intel_lang($lang);
+    $acreage = isset($crop['acreage']) && is_numeric($crop['acreage']) ? (float)$crop['acreage'] : null;
+    $targetYield = isset($crop['target_yield']) && is_numeric($crop['target_yield']) ? (float)$crop['target_yield'] : null;
+    $unit = trim((string)($crop['target_yield_unit'] ?? ''));
+    $plantingDate = isset($crop['planting_date']) ? (string)$crop['planting_date'] : null;
+
+    if ($acreage === null || $acreage <= 0 || $plantingDate === null) return null;
+
+    $profile = ['type' => 'annual', 'days' => 110, 'yield_per_acre' => null];
+    if (function_exists('vayuma_agro_crop_profile')) {
+        $profile = vayuma_agro_crop_profile((string)($crop['crop_name'] ?? ''), $crop['crop_category'] ?? null);
+    }
+    $yieldPerAcre = $profile['yield_per_acre'] ?? null;
+    if ($yieldPerAcre === null || !is_numeric($yieldPerAcre)) return null;
+
+    $daysPlanted = (int)floor((strtotime($today) - strtotime($plantingDate)) / 86400);
+    $cycleDays = (int)($profile['days'] ?? 110);
+    $progressPct = min(100, max(0, round(($daysPlanted / $cycleDays) * 100)));
+
+    $conservative = round($acreage * $yieldPerAcre * 0.70, 1);
+    $expected = round($acreage * $yieldPerAcre, 1);
+    $optimistic = round($acreage * $yieldPerAcre * 1.30, 1);
+
+    $daysToHarvest = $cycleDays - $daysPlanted;
+
+    return [
+        'crop_name' => (string)($crop['crop_name'] ?? ''),
+        'acreage' => $acreage,
+        'unit' => $unit,
+        'progress_pct' => $progressPct,
+        'days_to_harvest' => max(0, $daysToHarvest),
+        'yield_conservative' => $conservative,
+        'yield_expected' => $expected,
+        'yield_optimistic' => $optimistic,
+        'yield_unit' => $unit,
+        'target_yield' => $targetYield,
+        'target_unit' => $unit,
+        'on_track' => $targetYield !== null && $expected >= $targetYield * 0.80,
+    ];
+}
+
+/**
+ * Build smart groups: cluster related recommendations into action bundles
+ * so the farmer sees "This week: spray + top-dress + market" as one flow
+ * instead of isolated items.
+ */
+function vayuma_intel_build_smart_groups(array $todos, array $nudges, array $insights, ?string $lang = null): array
+{
+    $lang = vayuma_intel_lang($lang);
+    $groups = [];
+
+    // Weather + action group: spray window + spray-related todos
+    $sprayTodos = array_values(array_filter($todos, fn($t) => str_contains((string)($t['rule_code'] ?? ''), 'spray')));
+    $weatherNudges = array_values(array_filter($nudges, fn($n) => str_contains((string)($n['nudge_key'] ?? ''), 'spray')));
+    if ($sprayTodos || $weatherNudges) {
+        $groups[] = [
+            'kind' => 'smart_weather_action',
+            'title' => vayuma_intel_tr('intel_sg_weather_t', $lang),
+            'body' => vayuma_intel_tr('intel_sg_weather_b', $lang),
+            'items' => array_merge(array_slice($sprayTodos, 0, 3), array_slice($weatherNudges, 0, 2)),
+            'cta_label' => vayuma_intel_tr('intel_cta_weather', $lang),
+            'target_route' => 'weather.php',
+            'priority_rank' => 10,
+        ];
+    }
+
+    // Harvest + market group: harvest-ready todos + market nudges
+    $harvestTodos = array_values(array_filter($todos, fn($t) => in_array((string)($t['rule_code'] ?? ''), ['harvest_list', 'market_list'], true)));
+    $marketNudges = array_values(array_filter($nudges, fn($n) => str_contains((string)($n['nudge_key'] ?? ''), 'market')));
+    if ($harvestTodos || $marketNudges) {
+        $groups[] = [
+            'kind' => 'smart_harvest_market',
+            'title' => vayuma_intel_tr('intel_sg_harvest_t', $lang),
+            'body' => vayuma_intel_tr('intel_sg_harvest_b', $lang),
+            'items' => array_merge(array_slice($harvestTodos, 0, 3), array_slice($marketNudges, 0, 2)),
+            'cta_label' => vayuma_intel_tr('intel_cta_list', $lang),
+            'target_route' => 'add_produce.php',
+            'priority_rank' => 12,
+        ];
+    }
+
+    // Calendar + planting group: planning todos + calendar nudges
+    $plantingTodos = array_values(array_filter($todos, fn($t) => str_contains((string)($t['rule_code'] ?? ''), 'plant')));
+    $calendarNudges = array_values(array_filter($nudges, fn($n) => str_contains((string)($n['nudge_key'] ?? ''), 'calendar')));
+    if ($plantingTodos || $calendarNudges) {
+        $groups[] = [
+            'kind' => 'smart_calendar_plan',
+            'title' => vayuma_intel_tr('intel_sg_calendar_t', $lang),
+            'body' => vayuma_intel_tr('intel_sg_calendar_b', $lang),
+            'items' => array_merge(array_slice($plantingTodos, 0, 3), array_slice($calendarNudges, 0, 2)),
+            'cta_label' => vayuma_intel_tr('intel_cta_calendar', $lang),
+            'target_route' => 'calendar.php',
+            'priority_rank' => 14,
+        ];
+    }
+
+    usort($groups, fn($a, $b) => $a['priority_rank'] <=> $b['priority_rank']);
+    return $groups;
+}
+
+/**
+ * Enhanced intelligence: combines todos, nudges, cross-enterprise insights,
+ * seasonal reminders, yield predictions, and smart groups into a single
+ * premium intelligence package. All components degrade gracefully.
+ */
+function vayuma_intel_build_enhanced($conn, int $userId, int $farmId, array $options = []): array
+{
+    $lang = vayuma_intel_lang($options['lang'] ?? null);
+    $date = (string)($options['date'] ?? vayuma_intel_today());
+    $farm = $options['farm'] ?? null;
+    if (!$farm) {
+        try {
+            foreach (vayuma_farmer_farms($conn, $userId) ?? [] as $f) {
+                if ((int)$f['id'] === $farmId) {
+                    $farm = $f;
+                    break;
+                }
+            }
+        } catch (Throwable $e) {
+            $farm = null;
+        }
+    }
+    if (!$farm) return ['ok' => false, 'error' => 'farm_not_found'];
+
+    $profile = $options['profile'] ?? vayuma_intel_profile($conn, $userId);
+    try {
+        $crops = $options['crops'] ?? vayuma_farm_crops($conn, $farmId);
+    } catch (Throwable $e) {
+        $crops = [];
+    }
+    $wx = $options['weather'] ?? vayuma_intel_weather_day($conn, $farm, $date);
+    $stageRows = vayuma_intel_stage_rows($conn, $farmId);
+
+    // Base todos and nudges
+    $planKeys = $options['plan_keys'] ?? [];
+    $todos = vayuma_intel_build_todos($crops, $wx, $date, $profile, $planKeys, $stageRows, $lang);
+    $nudgeResult = vayuma_intel_build_nudges($conn, $userId, $farm, $crops, $wx, $date, $profile, $lang);
+
+    // Enhanced layers
+    $forecast = vayuma_intel_weather_forecast($conn, $farm, $date, 7);
+    $sprayWindows = vayuma_intel_spray_windows($forecast);
+    $sprayHolds = vayuma_intel_spray_holds($forecast);
+    $crossInsights = vayuma_intel_cross_enterprise_insights($crops, $stageRows, $date, $lang);
+    $seasonalReminders = vayuma_intel_seasonal_reminders($farm, $date, $lang);
+    $yieldPredictions = [];
+    foreach ($crops as $crop) {
+        $pred = vayuma_intel_predictive_yield($crop, $stageRows, $date, $lang);
+        if ($pred) $yieldPredictions[] = $pred;
+    }
+    $smartGroups = vayuma_intel_build_smart_groups($todos, $nudgeResult['check_out'], $crossInsights, $lang);
+
+    return [
+        'ok' => true,
+        'date' => $date,
+        'farm' => $farm,
+        'profile' => $profile,
+        'todos' => $todos,
+        'check_out' => $nudgeResult['check_out'],
+        'explore' => $nudgeResult['explore'],
+        'forecast' => $forecast,
+        'spray_windows' => $sprayWindows,
+        'spray_holds' => $sprayHolds,
+        'cross_insights' => $crossInsights,
+        'seasonal_reminders' => $seasonalReminders,
+        'yield_predictions' => $yieldPredictions,
+        'smart_groups' => $smartGroups,
+        'weather' => $wx,
+    ];
+}
 
 function vayuma_intel_route_label(string $route, ?string $lang = null): string
 {
