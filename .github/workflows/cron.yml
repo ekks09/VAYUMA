@@ -9,40 +9,40 @@ on:
 jobs:
   cron:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Run AI triggers tick
         run: |
-          curl -fsS --max-time 300 \
+          curl -fsS --max-time 120 \
             -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
             "${{ secrets.VAYUMA_APP_URL }}/api/cron/ai_triggers.php"
       - name: Run reminders + digests
         run: |
-          curl -fsS --max-time 300 \
+          curl -fsS --max-time 120 \
             -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
             "${{ secrets.VAYUMA_APP_URL }}/api/cron/reminders_digests.php"
       - name: Run farm calendar tick
         run: |
-          curl -fsS --max-time 300 \
+          curl -fsS --max-time 120 \
             -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
             "${{ secrets.VAYUMA_APP_URL }}/api/cron/farm_calendar.php"
       - name: Run daily plan tick
         run: |
-          curl -fsS --max-time 300 \
+          curl -fsS --max-time 120 \
             -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
             "${{ secrets.VAYUMA_APP_URL }}/api/cron/daily_plan.php"
       - name: Run subscription tick
         run: |
-          curl -fsS --max-time 300 \
+          curl -fsS --max-time 120 \
             -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
             "${{ secrets.VAYUMA_APP_URL }}/api/cron/subscription_tick.php"
       - name: Run Paystack reconciliation
         run: |
-          curl -fsS --max-time 300 \
+          curl -fsS --max-time 120 \
             -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
             "${{ secrets.VAYUMA_APP_URL }}/api/cron/paystack_reconcile.php"
       - name: Run community feed refresh
         run: |
-          curl -fsS --max-time 300 \
+          curl -fsS --max-time 120 \
             -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
             "${{ secrets.VAYUMA_APP_URL }}/api/cron/community_feed.php"
