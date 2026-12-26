@@ -118,6 +118,8 @@ $result =
 .listing-status { display: inline-block; margin: var(--va-space-2) 0; padding: var(--va-space-1) var(--va-space-3); border-radius: var(--va-radius-full); background: var(--va-primary-light); color: var(--va-primary); }
 /* Step 5C: listing management row */
 .listing-manage { display: grid; gap: var(--va-space-3); margin-top: var(--va-space-3); border-top: 1px solid var(--va-border); padding-top: var(--va-space-3); }
+.listing-edit-full { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 14px; border-radius: var(--va-radius); background: var(--va-primary); color: #fff; font-weight: var(--va-font-weight-bold); text-decoration: none; text-align: center; }
+.listing-edit-full:hover { background: var(--va-primary-hover); }
 .listing-edit-form { display: grid; gap: var(--va-space-2); }
 .listing-edit-label { font-size: var(--va-font-size-xs); color: var(--va-text-secondary); display: grid; gap: 4px; }
 .listing-edit-input { width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--va-border); border-radius: var(--va-radius); font-family: inherit; font-size: var(--va-font-size-sm); background: var(--va-surface); color: var(--va-text-primary); }
@@ -402,6 +404,7 @@ $spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
             <?php $mpStatus = (string)($row['status'] ?? ''); ?>
             <?php if (in_array($mpStatus, ['available', 'paused'], true)): ?>
             <div class="listing-manage">
+                <a class="listing-edit-full" href="add_produce.php?edit=<?= (int)$row['id'] ?>" data-busy-label="Opening editor…">✏️ Edit listing — photos, price, stock, details</a>
                 <?php /* Step 5C: owner management — quantity/price updates, pause, reactivate. Each action is a
                          separate guarded POST (auth/update_listing.php validates ownership, CSRF and values). */ ?>
                 <form action="auth/update_listing.php" method="POST" class="listing-edit-form">

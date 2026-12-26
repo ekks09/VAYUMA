@@ -85,9 +85,23 @@ if (!function_exists('vayuma_ms_fetch_feed')) {
         $extraSelect = $msHasGallery
             ? ",\n                       (SELECT COUNT(*) FROM mp_listing_images li WHERE li.listing_id = pl.id) AS extra_photos"
             : '';
+        /* Availability is feature-detected like the gallery count: the column
+           exists only after 2026_12_listing_availability.sql runs. Verified
+           status comes straight from the farmer's verification record so the
+           "✓ Verified" badge tells the truth instead of firing on every
+           available listing. */
+        $msHasAvail = false;
+        try {
+            $msAt = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
+            $msHasAvail = $msAt && $msAt->num_rows > 0;
+            if ($msAt) { $msAt->close(); }
+        } catch (Throwable $e) { $msHasAvail = false; }
+        $availSelect = $msHasAvail ? ",\n                       pl.availability" : '';
+        $verifySelect = ",
+                       (SELECT sp.verification_status FROM stakeholder_profiles sp WHERE sp.user_id = pl.farmer_id ORDER BY sp.id DESC LIMIT 1) AS farmer_verification";
         $sql = "SELECT pl.id, pl.farmer_id, pl.produce_name, pl.category, pl.quantity, pl.unit,
                        pl.price_per_unit, pl.location, pl.image, pl.status,
-                       pl.created_at{$extraSelect},
+                       pl.created_at{$availSelect}{$verifySelect}{$extraSelect},
                        u.full_name AS farmer_name, u.role AS farmer_role
                 FROM produce_listings pl
                 LEFT JOIN users u ON pl.farmer_id = u.id
@@ -169,8 +183,9 @@ if (!function_exists('vayuma_ms_render_card')) {
         $location = trim((string)($product['location'] ?? ''));
         $seller = trim((string)($product['farmer_name'] ?? ''));
         $negotiable = true;
-        $verified = ((string)($product['farmer_verification'] ?? '')) === 'verified'
-            || ((string)($product['status'] ?? '')) === 'available';
+        // Truth-in-advertising: the Verified badge fires only on an actual
+        // verified verification record, never just because the listing is live.
+        $verified = ((string)($product['farmer_verification'] ?? '')) === 'verified';
 
         $detailsLabel = $lang === 'sw' ? 'Maelezo' : 'Details';
         $orderLabel = $lang === 'sw' ? 'Agiza' : 'Order';
@@ -197,6 +212,12 @@ if (!function_exists('vayuma_ms_render_card')) {
         }
         if ($isSold) {
             $html .= '<span class="mkt-soldout">' . $h($lang === 'sw' ? 'IMEUZWA' : 'SOLD OUT') . '</span>';
+        }
+        // Pre-harvest listings take bookings now, payment on harvest — say so
+        // on the card so buyers understand the availability label.
+        $availabilityState = (string)($product['availability'] ?? 'ready');
+        if ($availabilityState === 'preharvest' && !$isSold) {
+            $html .= '<span class="mkt-avail-badge">' . $h($lang === 'sw' ? 'KABLA YA MAVUNO' : 'PRE-HARVEST') . '</span>';
         }
         if ($image !== '') {
             $html .= '<img class="mkt-product-card__image" src="' . $h($image) . '" alt="" loading="lazy" decoding="async">';
@@ -229,6 +250,9 @@ if (!function_exists('vayuma_ms_render_card')) {
         }
         if ($qty > 0) {
             $mktStockLine .= '<span>' . (int)$qty . ' ' . ($unit !== '' ? $h($unit) : ($lang === 'sw' ? 'vipimo' : 'units')) . ' left</span>';
+        }
+        if ($availabilityState === 'preharvest') {
+            $mktStockLine .= '<span>' . $h($lang === 'sw' ? 'Inakubali bookings' : 'Accepting bookings before harvest') . '</span>';
         }
         $extraN = (int)($product['extra_photos'] ?? 0);
         if ($extraN > 0) {

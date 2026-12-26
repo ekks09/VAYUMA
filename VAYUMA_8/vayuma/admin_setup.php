@@ -108,7 +108,7 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= $h($pageTitle) ?></title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store1">
 </head>
 <body>
 <main class="va-page-main vayuma-store" id="va-main-content">

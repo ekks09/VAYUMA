@@ -110,7 +110,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 ?>
 
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store1">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container">
 
@@ -262,6 +262,12 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
             <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Harvest Date</div>
             <div class="va-font-semibold va-text-sm"><?= h($produce['harvest_date']) ?></div>
           </div>
+          <?php if (($produce['availability'] ?? 'ready') === 'preharvest'): ?>
+          <div>
+            <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Availability</div>
+            <div class="va-font-semibold va-text-sm" style="color:#B45309;">Pre-harvest — book now, pay at harvest</div>
+          </div>
+          <?php endif; ?>
         </div>
 
         <!-- 2026-12-13 online-store build: quantity + Add to Cart / Buy Now (Kilimall-style) -->
@@ -332,7 +338,13 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
         <?php if ($currentUserId > 0 && $canPlaceOrder && (int)$produce['farmer_id'] !== $currentUserId && $produce['status'] === 'available'): ?>
         <div class="va-card va-card--p va-mb-6" id="request-produce" style="background:#f8fafc;border-color:#e2e8f0;">
           <h3 class="va-font-semibold va-text-primary va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-marketplace"/></svg> Paystack Produce Checkout</h3>
-          <p class="va-text-muted va-text-sm va-mb-3">All new produce orders must use Paystack checkout with mobile money (M-Pesa where enabled); other merchant-enabled Paystack methods may appear. Cash and unpaid order requests are not available.</p>
+          <p class="va-text-muted va-text-sm va-mb-3">All new produce orders must use Paystack checkout. Cash and unpaid order requests are not available.</p>
+          <?php $pdCheckoutMethods = vayuma_checkout_methods(); ?>
+          <?php if ($pdCheckoutMethods): ?>
+          <div class="mkt-cart-methods" role="list" aria-label="Payment methods at checkout">
+            <?php foreach ($pdCheckoutMethods as $pdMethod): ?><span class="mkt-cart-methods__chip" role="listitem"><?= h($pdMethod) ?></span><?php endforeach; ?>
+          </div>
+          <?php endif; ?>
           <button type="button" data-open-order-modal class="va-btn va-btn--primary va-btn--lg va-w-full" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= $paystackMarketplaceEnabled ? 'Continue to Paystack checkout' : 'Paystack checkout temporarily unavailable' ?></button>
         </div>
         <?php elseif ($currentUserId > 0 && (int)$produce['farmer_id'] === $currentUserId): ?>

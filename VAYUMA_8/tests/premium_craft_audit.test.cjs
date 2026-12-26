@@ -146,7 +146,7 @@ test('produce-form chips: aria-pressed management wired', () => {
   const js = read('assets/js/produce-form.js');
   assert.ok(js.includes('markPressed'), 'group pressed helper');
   assert.ok(js.includes("setAttribute('aria-pressed', 'false')"), 'chips initialise unpressed');
-  assert.ok(read('add_produce.php').includes('produce-form.js?v=2'), 'script cache-busted');
+  assert.ok(read('add_produce.php').includes('produce-form.js?v=3'), 'script cache-busted (2026-12-26 photo-strip build)');
 });
 
 test('behavioural: chip click presses, manual edit clears (jsdom)', { skip: !JSDOM && 'jsdom not installed' }, () => {

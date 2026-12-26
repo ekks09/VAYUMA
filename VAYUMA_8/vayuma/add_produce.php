@@ -1,4 +1,14 @@
 <?php
+/**
+ * VAYUMA — List / Edit Produce (storefront design).
+ * One form for creating AND editing produce listings:
+ *   add_produce.php            → create
+ *   add_produce.php?edit=<id>  → owner-only edit of an existing listing
+ * Registered farmers list what they have in stock in four required fields
+ * (name, category, quantity + unit, price). Location is pre-filled from the
+ * farmer's own farm/profile and can be edited in one tap. Photos: one main
+ * shot plus up to four gallery photos, validated client-side before upload.
+ */
 session_start();
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
@@ -39,11 +49,51 @@ try {
     $categoryLoadError = true;
 }
 
+/* ── Edit mode ────────────────────────────────────────────────────────────────
+   ?edit=<id> loads one of THIS farmer's own listings. Non-owners (or unknown
+   ids) are bounced back to My Produce — the id alone never grants access. */
+$editListing = null;
+$editPhotos = [];
+$editListingId = isset($_GET['edit']) && is_string($_GET['edit']) && ctype_digit($_GET['edit']) ? (int)$_GET['edit'] : 0;
+if ($editListingId > 0) {
+    try {
+        $editUserId = (int)$_SESSION['user_id'];
+        $editStmt = $conn->prepare('SELECT id, produce_name, category_id, quantity, unit, price_per_unit, location, availability, harvest_date, description, image, status FROM produce_listings WHERE id = ? AND farmer_id = ? LIMIT 1');
+        if ($editStmt) {
+            $editStmt->bind_param('ii', $editListingId, $editUserId);
+            $editStmt->execute();
+            $editListing = $editStmt->get_result()->fetch_assoc() ?: null;
+            $editStmt->close();
+        }
+        if ($editListing) {
+            $phStmt = $conn->prepare('SELECT id, image_url FROM mp_listing_images WHERE listing_id = ? ORDER BY sort_order ASC, id ASC');
+            if ($phStmt) {
+                $phStmt->bind_param('i', $editListingId);
+                $phStmt->execute();
+                $phRes = $phStmt->get_result();
+                while ($phRow = $phRes->fetch_assoc()) {
+                    $editPhotos[] = $phRow;
+                }
+                $phStmt->close();
+            }
+        } else {
+            $_SESSION['produce_listing_error'] = 'That listing was not found on your account.';
+            header('Location: my_produce.php');
+            exit;
+        }
+    } catch (Throwable $e) {
+        error_log('Listing edit load failed: ' . $e->getMessage());
+        $_SESSION['produce_listing_error'] = 'The listing could not be loaded right now. Please try again.';
+        header('Location: my_produce.php');
+        exit;
+    }
+}
+
 /* ?crop=<id> (next step "List harvest"): prefill the produce name from one of
    this farmer's own crop records. Only a positive integer is accepted and the
    name comes from the database, never from the URL. */
-$prefillProduceName = '';
-$prefillCropId = isset($_GET['crop']) && is_string($_GET['crop']) && ctype_digit($_GET['crop']) ? (int)$_GET['crop'] : 0;
+$prefillProduceName = $editListing['produce_name'] ?? '';
+$prefillCropId = !$editListing && isset($_GET['crop']) && is_string($_GET['crop']) && ctype_digit($_GET['crop']) ? (int)$_GET['crop'] : 0;
 if ($prefillCropId > 0) {
     try {
         $prefillStmt = $conn->prepare('SELECT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE fc.id = ? AND f.user_id = ? LIMIT 1');
@@ -62,7 +112,7 @@ if ($prefillCropId > 0) {
 /* ?crop=<name> (dashboard crop tile "Sell"): match the name against this
    farmer's own crop records. The name is a lookup key only — the value shown
    in the form still comes from the database, never straight from the URL. */
-if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'])) {
+if ($prefillProduceName === '' && !$editListing && isset($_GET['crop']) && is_string($_GET['crop'])) {
     $prefillCropName = trim($_GET['crop']);
     if ($prefillCropName !== '' && mb_strlen($prefillCropName) <= 100) {
         try {
@@ -80,8 +130,53 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
         }
     }
 }
-?>
 
+/* ── Location pre-fill ────────────────────────────────────────────────────────
+   One less question to answer: the county comes from the farmer's own farm
+   location or stakeholder profile. The field stays editable — the server
+   falls back to this same chain when the farmer clears it. */
+$prefillLocation = trim((string)($editListing['location'] ?? ''));
+if ($prefillLocation === '') {
+    try {
+        $locUserId = (int)$_SESSION['user_id'];
+        $locStmt = $conn->prepare("SELECT fl.county_name FROM farms f INNER JOIN farm_locations fl ON fl.farm_id = f.id WHERE f.user_id = ? AND f.status = 'active' AND fl.county_name <> '' ORDER BY f.id ASC LIMIT 1");
+        if ($locStmt) {
+            $locStmt->bind_param('i', $locUserId);
+            if ($locStmt->execute()) {
+                $prefillLocation = trim((string)($locStmt->get_result()->fetch_assoc()['county_name'] ?? ''));
+            }
+            $locStmt->close();
+        }
+        if ($prefillLocation === '') {
+            $profStmt = $conn->prepare("SELECT location FROM stakeholder_profiles WHERE user_id = ? AND location IS NOT NULL AND location <> '' LIMIT 1");
+            if ($profStmt) {
+                $profStmt->bind_param('i', $locUserId);
+                if ($profStmt->execute()) {
+                    $prefillLocation = mb_substr(trim((string)($profStmt->get_result()->fetch_assoc()['location'] ?? '')), 0, 100);
+                }
+                $profStmt->close();
+            }
+        }
+    } catch (Throwable $e) {
+        $prefillLocation = '';
+    }
+}
+
+/* Availability (migration 2026_12_listing_availability.sql):
+   the select only renders once the column exists. */
+$apHasAvail = false;
+try {
+    $apRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
+    if ($apRes) { $apHasAvail = $apRes->num_rows > 0; $apRes->close(); }
+} catch (Throwable $e) { $apHasAvail = false; }
+
+$isEdit = $editListing !== null;
+$editAvailability = (string)($editListing['availability'] ?? 'ready');
+$editHarvestDate = trim((string)($editListing['harvest_date'] ?? ''));
+$editDescription = (string)($editListing['description'] ?? '');
+$editImage = trim((string)($editListing['image'] ?? ''));
+$editStatus = (string)($editListing['status'] ?? 'available');
+?>
 <!DOCTYPE html>
 <html lang="<?= vayuma_html_lang() ?>">
 
@@ -92,441 +187,361 @@ if ($prefillProduceName === '' && isset($_GET['crop']) && is_string($_GET['crop'
 <meta name="viewport"
       content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 
-<title>Add Produce | VAYUMA TRIX</title>
+<title><?= $isEdit ? 'Edit Listing' : 'List Produce' ?> | VAYUMA Agri Store</title>
 
-<link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
-<link rel="stylesheet" href="frontend/css/components.css">
-<link rel="stylesheet" href="frontend/css/components_addition.css?v=20261130-balance">
-<link rel="stylesheet" href="frontend/css/layout.css">
-<link rel="stylesheet" href="frontend/css/pages.css">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store1">
 <style>
-.va-profile-page { max-width: 950px; margin: 0 auto; padding: var(--va-space-6); }
-.va-profile-brand { text-align: center; margin-bottom: var(--va-space-6); }
-.va-profile-brand h1 { color: var(--va-primary); font-size: var(--va-font-size-3xl); letter-spacing: 0.05em; margin: 0; }
-.va-profile-brand p { color: var(--va-text-muted); font-size: var(--va-font-size-xs); letter-spacing: 0.05em; margin-top: var(--va-space-1); }
-.va-profile-card { background: var(--va-surface); border-radius: var(--va-radius-lg); padding: var(--va-space-6); box-shadow: var(--va-shadow-sm); border: 1px solid var(--va-border); }
-.va-profile-heading { margin-bottom: var(--va-space-5); }
-.va-profile-label { color: var(--va-primary); font-size: var(--va-font-size-xs); font-weight: var(--va-font-weight-bold); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: var(--va-space-2); }
-.va-profile-heading h2 { font-size: var(--va-font-size-2xl); margin-bottom: var(--va-space-2); color: var(--va-text-primary); }
-.va-profile-heading p { color: var(--va-text-secondary); line-height: var(--va-line-height-relaxed); }
-.va-profile-welcome { background: var(--va-primary-light); border-radius: var(--va-radius-md); padding: var(--va-space-4); margin: var(--va-space-6) 0; color: #17663a; line-height: var(--va-line-height-relaxed); }
-.va-profile-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--va-space-4); }
-.va-profile-form-group { display: flex; flex-direction: column; }
-.va-profile-full { grid-column: 1 / -1; }
-.va-profile-label-field { font-size: var(--va-font-size-sm); font-weight: var(--va-font-weight-bold); margin-bottom: var(--va-space-2); color: var(--va-text-secondary); }
-.va-profile-input { width: 100%; padding: 0.75rem 1rem; font-size: var(--va-font-size-base); font-family: inherit; border: 1px solid var(--va-border); border-radius: var(--va-radius); background: var(--va-surface); color: var(--va-text-primary); }
-.va-profile-input:focus { outline: none; border-color: var(--va-border-focus); box-shadow: 0 0 0 3px rgba(10, 138, 73, 0.1); }
-.va-profile-hint { font-size: var(--va-font-size-xs); color: var(--va-text-muted); margin-top: var(--va-space-1); }
-.va-profile-button-area { margin-top: var(--va-space-6); }
-.va-profile-btn { width: 100%; border: none; padding: var(--va-space-4); background: var(--va-primary); color: #fff; border-radius: var(--va-radius); font-size: var(--va-font-size-base); font-weight: var(--va-font-weight-bold); cursor: pointer; }
-.va-profile-btn:hover { background: var(--va-primary-hover); }
-.va-profile-back { display: inline-block; margin-top: var(--va-space-4); color: var(--va-primary); text-decoration: none; font-weight: var(--va-font-weight-bold); }
-.va-profile-error { background: #fde7e7; color: #a32121; padding: var(--va-space-3); border-radius: var(--va-radius-md); margin-bottom: var(--va-space-4); }
-.produce-photo-card { border: 2px dashed var(--va-border); border-radius: var(--va-radius-lg); padding: var(--va-space-5); text-align: center; background: var(--va-surface); }
-.produce-photo-card__tap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; min-height: 120px; color: var(--va-primary); font-weight: var(--va-font-weight-bold); font-size: var(--va-font-size-base); }
-.produce-photo-card__icon { color: var(--va-primary); }
-.produce-photo-card__hint { color: var(--va-text-muted); font-weight: 400; font-size: var(--va-font-size-sm); line-height: var(--va-line-height-relaxed); }
-.produce-photo-card__preview { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: var(--va-radius-md); }
-.produce-photo-card__remove { margin-top: 10px; min-height: 44px; padding: 8px 16px; border-radius: var(--va-radius); border: 1px solid var(--va-border); background: var(--va-surface); color: #b3261e; font-weight: 700; cursor: pointer; font-family: inherit; }
-.produce-photo-card__error { margin-top: 10px; color: #a32121; font-weight: 700; }
-.produce-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.produce-chip { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--va-border); background: var(--va-primary-light); color: var(--va-primary); font-weight: 700; cursor: pointer; font-family: inherit; font-size: var(--va-font-size-sm); }
-.produce-chip:active { transform: scale(.97); }
-@media (max-width: 700px) {
-  .va-profile-page { padding: var(--va-space-4); }
-  .va-profile-card { padding: var(--va-space-4); }
-  .va-profile-form-grid { grid-template-columns: 1fr; }
-  .va-profile-full { grid-column: auto; }
+/* Listing form on the storefront design system (same family as the browse
+   page). Scoped under .mkt-form so nothing leaks into other pages. */
+.mkt-form-page { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.mkt-form-wrap { max-width: 760px; margin: 0 auto; }
+.mkt-form-card {
+  background: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02));
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 20px; padding: 20px 18px; margin-top: 14px;
 }
-
-/* 2026-12-15 user fixes (List Produce form):
-   - Back pill: emerald on any page background so it never hides in the header
-     (spec: color #34D399 + 1px solid rgba(52,211,153,0.35) border).
-   - Floating Vayuma AI shield hidden while on this form.
-   - ONE compact photo strip: camera + gallery side by side + small thumbs. */
-.add-produce-page .vy-workspace-back a {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 14px; border-radius: 999px;
-  color: #34D399 !important; border: 1px solid rgba(52, 211, 153, 0.35);
-  background: rgba(52, 211, 153, 0.10); text-decoration: none; font-weight: 700;
+@media (min-width: 720px) { .mkt-form-card { padding: 26px 26px; } }
+.mkt-form-card__lede { color: rgba(234,247,239,0.72); font-size: 14px; line-height: 1.55; margin: 4px 0 0; }
+.mkt-form-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 16px; }
+@media (min-width: 640px) { .mkt-form-grid { grid-template-columns: 1fr 1fr; } .mkt-form__full { grid-column: 1 / -1; } }
+.mkt-field { display: flex; flex-direction: column; gap: 6px; }
+.mkt-field > label { font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; color: rgba(234,247,239,0.85); }
+.mkt-field > label .mkt-field__opt { color: rgba(234,247,239,0.45); font-weight: 600; }
+.mkt-input {
+  width: 100%; min-height: 48px; padding: 12px 14px; font: inherit; color: #EAf7ef;
+  background: rgba(4, 22, 14, 0.55); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
 }
-.add-produce-page .vayuma-ai-fab,
-.add-produce-page .vy-ai-fab,
-body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
-.produce-photo-card--strip { min-height: 0; padding: 12px; }
-.produce-photo-strip { display: flex; gap: 8px; }
-.produce-photo-strip .produce-photo-card__tap {
-  min-height: 64px; flex: 1 1 0; display: inline-flex; align-items: center;
-  justify-content: center; gap: 8px; padding: 8px 10px; cursor: pointer;
+.mkt-input::placeholder { color: rgba(234,247,239,0.35); }
+.mkt-input:focus { outline: none; border-color: #34D399; box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.16); }
+select.mkt-input { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, rgba(234,247,239,0.6) 50%), linear-gradient(135deg, rgba(234,247,239,0.6) 50%, transparent 50%); background-position: calc(100% - 20px) 55%, calc(100% - 14px) 55%; background-size: 6px 6px, 6px 6px; background-repeat: no-repeat; }
+.mkt-field__hint { font-size: 12px; color: rgba(234,247,239,0.45); line-height: 1.45; }
+.mkt-price-wrap { position: relative; }
+.mkt-price-wrap .mkt-input { padding-left: 52px; }
+.mkt-price-wrap::before { content: 'KES'; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 800; color: #34D399; letter-spacing: 0.04em; pointer-events: none; }
+.mkt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mkt-chip {
+  min-height: 38px; padding: 7px 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700;
+  color: #34D399; background: rgba(52, 211, 153, 0.10); border: 1px solid rgba(52, 211, 153, 0.30); cursor: pointer;
 }
-.produce-photo-strip__thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.produce-photo-strip__thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; }
+.mkt-chip:active { transform: scale(0.97); }
+.mkt-chip[aria-pressed="true"] { background: #34D399; color: #052e1c; }
+/* Photo screens: one honest strip — main shot + gallery, live previews. */
+.mkt-photos { border: 1.5px dashed rgba(52, 211, 153, 0.35); border-radius: 16px; padding: 14px; background: rgba(52, 211, 153, 0.05); }
+.mkt-photos__row { display: flex; gap: 10px; flex-wrap: wrap; }
+.mkt-photos__tap {
+  flex: 1 1 150px; min-height: 92px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(4, 22, 14, 0.45);
+  color: #34D399; font-weight: 700; font-size: 13px; cursor: pointer; text-align: center; padding: 10px;
+}
+.mkt-photos__tap svg { width: 22px; height: 22px; }
+.mkt-photos__tap small { color: rgba(234,247,239,0.45); font-weight: 500; }
+.mkt-photos__thumbs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.mkt-photo-thumb { position: relative; width: 72px; height: 72px; border-radius: 12px; overflow: visible; }
+.mkt-photo-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); display: block; }
+.mkt-photo-thumb__remove {
+  position: absolute; top: -7px; right: -7px; width: 24px; height: 24px; border-radius: 50%;
+  border: none; background: #E11D48; color: #fff; font-size: 14px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 800;
+}
+.mkt-photo-thumb__tag { position: absolute; left: 4px; bottom: 4px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.05em; padding: 2px 6px; border-radius: 999px; background: rgba(4,22,14,0.85); color: #34D399; }
+.mkt-photos__error { margin-top: 10px; color: #FDA4AF; font-size: 12.5px; font-weight: 600; }
+.mkt-photos__count { margin-top: 8px; font-size: 12px; color: rgba(234,247,239,0.5); }
+/* Existing photos in edit mode, each removable server-side. */
+.mkt-photo-thumb form { position: absolute; inset: 0; }
+.mkt-submit {
+  width: 100%; min-height: 52px; margin-top: 20px; border: none; border-radius: 14px; cursor: pointer;
+  background: linear-gradient(135deg, #10B981, #059669); color: #052e1c; font: inherit; font-size: 16px; font-weight: 800; letter-spacing: 0.01em;
+  box-shadow: 0 12px 28px -12px rgba(16, 185, 129, 0.55);
+}
+.mkt-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+.mkt-form-note { margin-top: 14px; font-size: 12.5px; color: rgba(234,247,239,0.55); line-height: 1.6; }
+.mkt-form-note strong { color: #34D399; }
+.mkt-form-error { background: rgba(225, 29, 72, 0.14); border: 1px solid rgba(225, 29, 72, 0.4); color: #FDA4AF; padding: 12px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600; margin-top: 12px; }
+.mkt-more { margin-top: 16px; border: 1px solid rgba(255,255,255,0.10); border-radius: 14px; background: rgba(255,255,255,0.03); }
+.mkt-more > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; padding: 0 14px; font-size: 13.5px; font-weight: 700; color: #34D399; }
+.mkt-more__body { padding: 4px 14px 14px; display: grid; gap: 14px; }
+.mkt-form-head { display: flex; align-items: center; gap: 10px; }
+.mkt-form-head svg { width: 22px; height: 22px; color: #34D399; }
+.mkt-status-pill { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 11.5px; font-weight: 800; letter-spacing: 0.05em; padding: 5px 10px; border-radius: 999px; }
+.mkt-status-pill--live { background: rgba(52, 211, 153, 0.14); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.35); }
+.mkt-status-pill--paused { background: rgba(245, 158, 11, 0.14); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.35); }
+.add-produce-page .vayuma-ai-fab, .add-produce-page .vy-ai-fab, body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
 </style>
 
 </head>
 
-<body class="add-produce-page" data-no-ai-fab>
+<body class="add-produce-page mkt-store" data-no-ai-fab>
 <?php vayuma_language_selector(); ?>
 
-<header class="header">
+<main class="va-page-main mkt-form-page" id="va-main-content">
+  <div class="va-container mkt-form-wrap">
 
-    <h1><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> VAYUMA TRIX</h1>
-
-    <p>Smart Farming Ecosystem</p>
-
-</header>
-
-
-<main class="container"><?php require __DIR__ . '/includes/workspace_back.php'; ?>
-
-    <div class="page-title">
-
-        <h2><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg> List Your Produce</h2>
-
-        <p>
-            Hello
-            <?php echo htmlspecialchars($full_name); ?>.
-
-            Add produce that you currently have available
-            for potential buyers.
-        </p>
-
-    </div>
+    <header class="mkt-store-head">
+      <a class="mkt-store-head__back" href="<?= $isEdit ? 'my_produce.php' : 'market_connect.php' ?>" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </a>
+      <h1 class="mkt-cart-title"><?= $isEdit ? 'Edit Listing' : 'List Your Produce' ?></h1>
+      <a class="mkt-store-head__sell" href="cart.php" aria-label="My cart">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1.6"/><circle cx="18" cy="21" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/></svg>
+      </a>
+      <div class="mkt-store-head__lang"><?php vayuma_language_selector(true); ?></div>
+    </header>
 
     <?php if ($listingError !== ''): ?>
-      <div class="va-profile-error" role="alert" aria-live="assertive"><?= htmlspecialchars($listingError, ENT_QUOTES, 'UTF-8') ?></div>
+      <div class="mkt-form-error" role="alert" aria-live="assertive"><?= htmlspecialchars($listingError, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
     <?php if ($categoryLoadError): ?>
-      <div class="va-profile-error" role="alert">Produce categories are temporarily unavailable. Please refresh the page before creating a listing.</div>
+      <div class="mkt-form-error" role="alert">Produce categories are temporarily unavailable. Please refresh the page before creating a listing.</div>
     <?php elseif (!$categories): ?>
-      <div class="va-profile-error" role="status">No produce categories are available right now. Please try again later.</div>
+      <div class="mkt-form-error" role="status">No produce categories are available right now. Please try again later.</div>
     <?php endif; ?>
 
-    <?php /* 2026-12-15 user order: the pre-listing advisory card is gone —
-           the form opens straight on Produce Name + quick chips. The pinned
-           rule from 2026-12-13 stands: verification must NEVER block listing —
-           the form below always renders. */ ?>
-    <div class="va-profile-card">
-        <?php vayuma_offline_banner('add_produce', 'auth/save_produce_listing.php'); ?>
+    <div class="mkt-form-card">
+      <div class="mkt-form-head">
+        <svg aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-crops"/></svg>
+        <h2 style="margin:0;font-size:18px;"><?= $isEdit ? 'Update your listing' : 'New listing' ?></h2>
+        <?php if ($isEdit): ?>
+          <span class="mkt-status-pill <?= $editStatus === 'paused' ? 'mkt-status-pill--paused' : 'mkt-status-pill--live' ?>"><?= htmlspecialchars(strtoupper($editStatus), ENT_QUOTES, 'UTF-8') ?></span>
+        <?php endif; ?>
+      </div>
+      <p class="mkt-form-card__lede"><?= $isEdit
+        ? 'Change the details buyers see on the marketplace. Photos stay unless you replace or remove them.'
+        : 'Four details are all we need — buyers across Kenya see your listing immediately. You can edit everything later.' ?></p>
 
-        <form
-            action="auth/save_produce_listing.php"
-            method="POST" enctype="multipart/form-data"
-            data-vy-offline="1"
-            data-vy-offline-title="Produce listing">
-            <?= vayuma_csrf_field() ?>
+      <?php vayuma_offline_banner('add_produce', 'auth/save_produce_listing.php'); ?>
 
-            <div class="va-profile-form-group">
+      <form
+        action="auth/save_produce_listing.php"
+        method="POST" enctype="multipart/form-data"
+        <?= $isEdit ? '' : 'data-vy-offline="1" data-vy-offline-title="Produce listing"' ?>
+        id="produceForm">
+        <?= vayuma_csrf_field() ?>
+        <?php if ($isEdit): ?><input type="hidden" name="listing_id" value="<?= (int)$editListing['id'] ?>"><?php endif; ?>
 
-                <label for="produce_name">
-                    Produce Name
-                </label>
+        <div class="mkt-form-grid">
 
-                <input
-                    type="text"
-                    id="produce_name"
-                    name="produce_name"
-                    value="<?= htmlspecialchars($prefillProduceName, ENT_QUOTES, 'UTF-8') ?>"
-                    placeholder="e.g. Maize"
-                    required
-                    list="enterprise-options"
-                    aria-describedby="enterprise-options-hint"
-                >
-                <div class="produce-chips" data-chip-group="crop" role="group" aria-label="<?= htmlspecialchars(t('produce_chips_crops'), ENT_QUOTES, 'UTF-8') ?>">
-                    <?php foreach (['maize', 'beans', 'potatoes', 'tomatoes', 'kale', 'cabbage', 'avocado', 'milk', 'eggs'] as $chipKey): ?>
-                    <button type="button" class="produce-chip" data-chip-value="<?= htmlspecialchars(t('produce_chip_' . $chipKey), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(t('produce_chip_' . $chipKey), ENT_QUOTES, 'UTF-8') ?></button>
-                    <?php endforeach; ?>
-                </div>
-                <?php /* Step 5C: suggestions come from THIS farmer's real crop records only —
-                         a listing stays a commercial record; no crop state is changed by it. */
-                $enterpriseOptions = [];
-                try {
-                    $enterpriseStmt = $conn->prepare('SELECT DISTINCT fc.crop_name FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE f.user_id = ? ORDER BY fc.crop_name LIMIT 50');
-                } catch (Throwable $e) {
-                    // Suggestions are optional; the form works without the farm records.
-                    $enterpriseStmt = false;
-                }
-                if ($enterpriseStmt) {
-                    $enterpriseUserId = (int)($_SESSION['user_id'] ?? 0);
-                    $enterpriseStmt->bind_param('i', $enterpriseUserId);
-                    if ($enterpriseStmt->execute()) {
-                        $enterpriseResult = $enterpriseStmt->get_result();
-                        while ($enterpriseRow = $enterpriseResult->fetch_assoc()) {
-                            $enterpriseOptions[] = (string)$enterpriseRow['crop_name'];
-                        }
-                    }
-                    $enterpriseStmt->close();
-                }
-                if ($enterpriseOptions): ?>
-                <datalist id="enterprise-options">
-                    <?php foreach ($enterpriseOptions as $enterpriseName): ?>
-                    <option value="<?= htmlspecialchars($enterpriseName, ENT_QUOTES, 'UTF-8') ?>"></option>
-                    <?php endforeach; ?>
-                </datalist>
-                <small id="enterprise-options-hint" style="display:block;margin-top:4px;color:#69786E;font-size:12px;">Suggestions from your registered crops — you can list any produce.</small>
-                <?php endif; ?>
-
+          <div class="mkt-field mkt-form__full">
+            <label for="produce_name">What are you selling?</label>
+            <input
+                type="text"
+                id="produce_name"
+                class="mkt-input"
+                name="produce_name"
+                value="<?= htmlspecialchars($prefillProduceName, ENT_QUOTES, 'UTF-8') ?>"
+                placeholder="e.g. Maize"
+                required
+                maxlength="100"
+                list="enterprise-options"
+                aria-describedby="enterprise-options-hint"
+            >
+            <div class="mkt-chips" data-chip-group="crop" role="group" aria-label="<?= htmlspecialchars(t('produce_chips_crops'), ENT_QUOTES, 'UTF-8') ?>">
+                <?php foreach (['maize', 'beans', 'potatoes', 'tomatoes', 'kale', 'cabbage', 'avocado', 'milk', 'eggs'] as $chipKey): ?>
+                <button type="button" class="mkt-chip" data-chip-value="<?= htmlspecialchars(t('produce_chip_' . $chipKey), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(t('produce_chip_' . $chipKey), ENT_QUOTES, 'UTF-8') ?></button>
+                <?php endforeach; ?>
             </div>
+            <?php /* Step 5C: suggestions come from THIS farmer's real crop records only —
+                   never a global list, and never from URL parameters. */ ?>
+            <datalist id="enterprise-options"></datalist>
+            <span id="enterprise-options-hint" class="mkt-field__hint" hidden>Suggestions come from your farm's crop records.</span>
+          </div>
 
-            <div class="va-profile-form-group">
-                <span class="va-profile-label-field" id="producePhotoLabel"><?= htmlspecialchars(t('produce_photo_title'), ENT_QUOTES, 'UTF-8') ?></span>
-                <!-- 2026-12-15 user order: ONE compact photo strip — camera +
-                     gallery triggers + thumbnails (up to 4) in a single card. -->
-                <div class="produce-photo-card produce-photo-card--strip" data-photo-card data-invalid-message="<?= htmlspecialchars(t('produce_photo_invalid'), ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" hidden>
-                    <input type="file" id="extraPhotos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple hidden>
-                    <div class="produce-photo-strip">
-                        <label for="image" class="produce-photo-card__tap produce-photo-strip__main" data-photo-trigger>
-                            <svg class="produce-photo-card__icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                            <span><?= htmlspecialchars(t('produce_photo_title'), ENT_QUOTES, 'UTF-8') ?></span>
-                        </label>
-                        <label for="extraPhotos" class="produce-photo-card__tap produce-photo-strip__more">
-                            <svg class="produce-photo-card__icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
-                            <span>Add more photos (up to 4)</span>
-                        </label>
-                    </div>
-                    <small class="produce-photo-card__hint" style="margin-top:6px"><?= htmlspecialchars(t('produce_photo_hint'), ENT_QUOTES, 'UTF-8') ?></small>
-                    <img class="produce-photo-card__preview" data-photo-preview alt="" hidden>
-                    <button type="button" class="produce-photo-card__remove" data-photo-remove hidden><?= htmlspecialchars(t('produce_photo_remove'), ENT_QUOTES, 'UTF-8') ?></button>
-                    <div id="extraPhotosPreview" class="produce-photo-strip__thumbs"></div>
-                    <p class="produce-photo-card__error" data-photo-error role="alert" hidden></p>
-                </div>
+          <div class="mkt-field">
+            <label for="category">Category</label>
+            <select
+                id="category"
+                class="mkt-input"
+                name="category_id"
+                required
+            >
+                <option value="">Select category</option>
+                <?php $apCatIndex = 0; foreach ($categories as $catRow): $apCatIndex++; ?>
+                <option value="<?= (int)$catRow['id'] ?>"<?= $isEdit
+                    ? (((int)$catRow['id'] === (int)($editListing['category_id'] ?? 0)) ? ' selected' : '')
+                    : ($apCatIndex === 1 ? ' selected' : '') ?>><?= htmlspecialchars($catRow['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+          </div>
+
+          <div class="mkt-field">
+            <label for="quantity">Quantity available</label>
+            <input
+                type="number"
+                id="quantity"
+                class="mkt-input"
+                name="quantity"
+                min="0.01"
+                step="0.01"
+                placeholder="e.g. 500"
+                value="<?= $isEdit ? htmlspecialchars((string)$editListing['quantity'], ENT_QUOTES, 'UTF-8') : '' ?>"
+                required
+            >
+          </div>
+
+          <div class="mkt-field">
+            <label for="unit">Unit</label>
+            <select
+                id="unit"
+                class="mkt-input"
+                name="unit"
+                required
+            >
+                <?php
+                $apUnits = ['kg' => 'Kilograms (kg)', 'bags' => 'Bags', 'crates' => 'Crates', 'pieces' => 'Pieces', 'litres' => 'Litres', 'animals' => 'Animals', 'trays' => 'Trays', 'bunch' => 'Bunches'];
+                foreach ($apUnits as $apUk => $apUl): ?>
+                <option value="<?= $apUk ?>"<?= $isEdit && (string)$editListing['unit'] === $apUk ? ' selected' : '' ?>><?= $apUl ?></option>
+                <?php endforeach; ?>
+            </select>
+            <div class="mkt-chips" data-chip-group="unit" role="group" aria-label="<?= htmlspecialchars(t('produce_chips_units'), ENT_QUOTES, 'UTF-8') ?>">
+                <button type="button" class="mkt-chip" data-chip-unit="bags" data-chip-qty="90"><?= htmlspecialchars(t('produce_unit_bag90'), ENT_QUOTES, 'UTF-8') ?></button>
+                <button type="button" class="mkt-chip" data-chip-unit="bags" data-chip-qty="50"><?= htmlspecialchars(t('produce_unit_bag50'), ENT_QUOTES, 'UTF-8') ?></button>
+                <button type="button" class="mkt-chip" data-chip-unit="crates"><?= htmlspecialchars(t('produce_unit_crate'), ENT_QUOTES, 'UTF-8') ?></button>
+                <button type="button" class="mkt-chip" data-chip-unit="kg"><?= htmlspecialchars(t('produce_unit_kg'), ENT_QUOTES, 'UTF-8') ?></button>
+                <button type="button" class="mkt-chip" data-chip-unit="litres"><?= htmlspecialchars(t('produce_unit_litres'), ENT_QUOTES, 'UTF-8') ?></button>
+                <button type="button" class="mkt-chip" data-chip-unit="trays"><?= htmlspecialchars(t('produce_unit_trays'), ENT_QUOTES, 'UTF-8') ?></button>
+                <button type="button" class="mkt-chip" data-chip-unit="bunch"><?= htmlspecialchars(t('produce_unit_bunch'), ENT_QUOTES, 'UTF-8') ?></button>
             </div>
+          </div>
 
-
-            <div class="va-profile-form-group">
-
-                <label for="category">
-                    Category
-                </label>
-
-                <select
-                    id="category"
-                    name="category_id"
-                    required
-                >
-                    <option value="">Select category</option>
-                    <?php foreach ($categories as $ci => $catRow): ?>
-                    <option value="<?= (int)$catRow['id'] ?>"<?= $ci === 0 ? ' selected' : '' ?>><?= htmlspecialchars($catRow['name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-
-            </div>
-
-
-            <div class="two-columns">
-
-                <div class="va-profile-form-group">
-
-                    <label for="quantity">
-                        Quantity Available
-                    </label>
-
-                    <input
-                        type="number"
-                        id="quantity"
-                        name="quantity"
-                        min="0.01"
-                        step="0.01"
-                        placeholder="e.g. 500"
-                        required
-                    >
-
-                </div>
-
-
-                <div class="va-profile-form-group">
-
-                    <label for="unit">
-                        Unit
-                    </label>
-
-                    <select
-                        id="unit"
-                        name="unit"
-                        required
-                    >
-
-                        <option value="kg">
-                            Kilograms (kg)
-                        </option>
-
-                        <option value="bags">
-                            Bags
-                        </option>
-
-                        <option value="crates">
-                            Crates
-                        </option>
-
-                        <option value="pieces">
-                            Pieces
-                        </option>
-
-                        <option value="litres">
-                            Litres
-                        </option>
-
-                        <option value="animals">
-                            Animals
-                        </option>
-
-                        <option value="trays">
-                            Trays
-                        </option>
-
-                    </select>
-
-                <div class="produce-chips" data-chip-group="unit" role="group" aria-label="<?= htmlspecialchars(t('produce_chips_units'), ENT_QUOTES, 'UTF-8') ?>">
-                    <button type="button" class="produce-chip" data-chip-unit="bags" data-chip-qty="90"><?= htmlspecialchars(t('produce_unit_bag90'), ENT_QUOTES, 'UTF-8') ?></button>
-                    <button type="button" class="produce-chip" data-chip-unit="bags" data-chip-qty="50"><?= htmlspecialchars(t('produce_unit_bag50'), ENT_QUOTES, 'UTF-8') ?></button>
-                    <button type="button" class="produce-chip" data-chip-unit="crates"><?= htmlspecialchars(t('produce_unit_crate'), ENT_QUOTES, 'UTF-8') ?></button>
-                    <button type="button" class="produce-chip" data-chip-unit="kg"><?= htmlspecialchars(t('produce_unit_kg'), ENT_QUOTES, 'UTF-8') ?></button>
-                    <button type="button" class="produce-chip" data-chip-unit="litres"><?= htmlspecialchars(t('produce_unit_litres'), ENT_QUOTES, 'UTF-8') ?></button>
-                    <button type="button" class="produce-chip" data-chip-unit="trays"><?= htmlspecialchars(t('produce_unit_trays'), ENT_QUOTES, 'UTF-8') ?></button>
-                    <button type="button" class="produce-chip" data-chip-unit="bunch"><?= htmlspecialchars(t('produce_unit_bunch'), ENT_QUOTES, 'UTF-8') ?></button>
-                </div>
-
-                </div>
-
-            </div>
-
-
-            <div class="va-profile-form-group">
-
-                <label for="price_per_unit">
-                    Expected Price per Unit (KES)
-                </label>
-
+          <div class="mkt-field">
+            <label for="price_per_unit">Price per unit</label>
+            <div class="mkt-price-wrap">
                 <input
                     type="number"
                     id="price_per_unit"
+                    class="mkt-input"
                     name="price_per_unit"
                     min="0"
                     step="0.01"
                     placeholder="e.g. 80"
+                    value="<?= $isEdit ? htmlspecialchars((string)$editListing['price_per_unit'], ENT_QUOTES, 'UTF-8') : '' ?>"
                     required
+                    inputmode="decimal"
                 >
-
             </div>
+            <span class="mkt-field__hint">The amount a buyer pays for one <?= $isEdit ? htmlspecialchars((string)$editListing['unit'], ENT_QUOTES, 'UTF-8') : 'unit' ?>. You keep your price minus the marketplace fee when a sale completes.</span>
+          </div>
 
+          <div class="mkt-field">
+            <label for="location">Location <span class="mkt-field__opt">auto-filled</span></label>
+            <input
+                type="text"
+                id="location"
+                class="mkt-input"
+                name="location"
+                placeholder="e.g. Nakuru"
+                value="<?= htmlspecialchars($prefillLocation, ENT_QUOTES, 'UTF-8') ?>"
+                maxlength="100"
+            >
+            <span class="mkt-field__hint">From your farm profile — edit if this harvest is stored elsewhere.</span>
+          </div>
 
-            <div class="va-profile-form-group">
-
-                <label for="location">
-                    Location
+          <div class="mkt-field mkt-form__full">
+            <label>Photos</label>
+            <div class="mkt-photos" data-photo-strip>
+              <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" hidden>
+              <input type="file" id="extraPhotos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple hidden>
+              <div class="mkt-photos__row">
+                <label for="image" class="mkt-photos__tap" data-photo-trigger>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  <?= htmlspecialchars(t('produce_photo_title'), ENT_QUOTES, 'UTF-8') ?>
+                  <small><?= htmlspecialchars(t('produce_photo_hint'), ENT_QUOTES, 'UTF-8') ?></small>
                 </label>
-
-                <input
-                    type="text"
-                    id="location"
-                    name="location"
-                    placeholder="e.g. Nakuru"
-                    required
-                >
-
+                <?php $apIsSw = function_exists('vayuma_lang_is_sw') && vayuma_lang_is_sw(); ?>
+                <label for="extraPhotos" class="mkt-photos__tap" data-photo-more>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                  <?= htmlspecialchars($apIsSw ? 'Picha zaidi' : 'More photos', ENT_QUOTES, 'UTF-8') ?>
+                  <small><?= htmlspecialchars($apIsSw ? 'Hadi 4 za ziada' : 'Up to 4 extra', ENT_QUOTES, 'UTF-8') ?></small>
+                </label>
+              </div>
+              <?php if ($isEdit && ($editImage !== '' || $editPhotos)): ?>
+              <div class="mkt-photos__thumbs" data-existing-thumbs>
+                <?php if ($editImage !== ''): ?>
+                <figure class="mkt-photo-thumb" data-existing-main>
+                  <img src="<?= htmlspecialchars($editImage, ENT_QUOTES, 'UTF-8') ?>" alt="Current main photo">
+                  <span class="mkt-photo-thumb__tag">MAIN</span>
+                </figure>
+                <?php endif; ?>
+                <?php foreach ($editPhotos as $phRow): ?>
+                <figure class="mkt-photo-thumb">
+                  <img src="<?= htmlspecialchars((string)$phRow['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="Listing photo">
+                  <form action="auth/remove_listing_photo.php" method="POST">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="photo_id" value="<?= (int)$phRow['id'] ?>">
+                    <button type="submit" class="mkt-photo-thumb__remove" aria-label="Remove this photo">&times;</button>
+                  </form>
+                </figure>
+                <?php endforeach; ?>
+              </div>
+              <p class="mkt-photos__count"><?= ($editImage !== '' ? 1 : 0) + count($editPhotos) ?> photo(s) on this listing — removing a gallery photo is instant; upload a new main photo above to replace the current one.</p>
+              <?php endif; ?>
+              <div class="mkt-photos__thumbs" data-new-thumbs></div>
+              <p class="mkt-photos__error" data-photo-error hidden></p>
+              <p class="mkt-photos__count" data-photo-count><?= $isEdit ? 'Add a photo to replace the main shot, or extra gallery photos.' : 'JPG, PNG or WEBP · up to 5 MB each' ?></p>
             </div>
+          </div>
 
-
+          <div class="mkt-form__full">
             <button
                 type="submit"
-                class="submit-button"
-                data-busy-label="Creating listing…"
+                class="mkt-submit"
+                data-busy-label="<?= $isEdit ? 'Saving changes…' : 'Publishing listing…' ?>"
                 <?= ($categoryLoadError || !$categories) ? 'disabled' : '' ?>
             >
-
-                📤 Publish Produce Listing
-
+                <?= $isEdit ? '💾 Save changes' : '📤 Publish to the Store' ?>
             </button>
+          </div>
 
-            <!-- 2026-12-13 user order: listing must be quick — only the
-                 essentials stay on screen; everything optional collapses. -->
-            <details class="produce-more" style="margin:14px 0;border:1px solid #DCE8DD;border-radius:14px;padding:10px 14px;background:#F8FBF9">
-              <summary style="cursor:pointer;font-weight:700;font-size:14px;color:#176b3a;min-height:44px;display:flex;align-items:center">More details (optional)</summary>
-              <div style="padding-top:6px">
-                <?php
-              /* Availability (migration 2026_12_listing_availability.sql):
-                 the select only renders once the column exists. */
-              $apHasAvail = false;
-              try {
-                  $apRes = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'availability'");
-                  if ($apRes) { $apHasAvail = $apRes->num_rows > 0; $apRes->close(); }
-              } catch (Throwable $e) { $apHasAvail = false; }
-              if ($apHasAvail):
-              ?>
-              <div class="va-profile-form-group">
-
-                  <label for="availability">
-                      <?= htmlspecialchars(t('produce_availability'), ENT_QUOTES, 'UTF-8') ?>
-                  </label>
-
-                  <select id="availability" name="availability" class="va-input">
-                      <option value="ready"><?= htmlspecialchars(t('mkt_avail_ready'), ENT_QUOTES, 'UTF-8') ?></option>
-                      <option value="preharvest"><?= htmlspecialchars(t('mkt_avail_preharvest'), ENT_QUOTES, 'UTF-8') ?></option>
-                      <option value="bulk"><?= htmlspecialchars(t('mkt_avail_bulk'), ENT_QUOTES, 'UTF-8') ?></option>
+          <!-- Everything optional lives here; the essentials above never move. -->
+          <details class="mkt-more mkt-form__full">
+            <summary>More details (optional) — harvest dates, availability, description</summary>
+            <div class="mkt-more__body">
+              <?php if ($apHasAvail): ?>
+              <div class="mkt-field">
+                  <label for="availability">Availability</label>
+                  <select id="availability" name="availability" class="mkt-input">
+                      <option value="ready"<?= $isEdit && $editAvailability === 'ready' ? ' selected' : '' ?>><?= htmlspecialchars(t('mkt_avail_ready'), ENT_QUOTES, 'UTF-8') ?> — buyers can order now</option>
+                      <option value="preharvest"<?= $isEdit && $editAvailability === 'preharvest' ? ' selected' : '' ?>><?= htmlspecialchars(t('mkt_avail_preharvest'), ENT_QUOTES, 'UTF-8') ?> — accept bookings before harvest</option>
+                      <option value="bulk"<?= $isEdit && $editAvailability === 'bulk' ? ' selected' : '' ?>><?= htmlspecialchars(t('mkt_avail_bulk'), ENT_QUOTES, 'UTF-8') ?></option>
                   </select>
-
+                  <span class="mkt-field__hint">"Pre-harvest" lets buyers book this crop now and pay when you harvest.</span>
               </div>
               <?php endif; ?>
-            <div class="va-profile-form-group">
-
-                  <label for="harvest_date">
-                      Harvest Date
-                  </label>
-
+              <div class="mkt-field">
+                  <label for="harvest_date">Harvest date <span class="mkt-field__opt">optional</span></label>
                   <input
                       type="date"
                       id="harvest_date"
+                      class="mkt-input"
                       name="harvest_date"
+                      value="<?= $editHarvestDate !== '' ? htmlspecialchars($editHarvestDate, ENT_QUOTES, 'UTF-8') : '' ?>"
                   >
-
               </div>
-
-
-              <div class="va-profile-form-group">
-
-                  <label for="description">
-                      Description
-                  </label>
-
+              <div class="mkt-field">
+                  <label for="description">Description <span class="mkt-field__opt">optional</span></label>
                   <textarea
                       id="description"
+                      class="mkt-input"
                       name="description"
-                      placeholder="Describe the quality, variety, packaging, availability, etc."
-                  ></textarea>
-
+                      rows="3"
+                      placeholder="Variety, grade, packaging, transport options…"
+                  ><?= htmlspecialchars($editDescription, ENT_QUOTES, 'UTF-8') ?></textarea>
               </div>
-              </div>
-            </details>
-
-        </form>
-
-
-        <div class="note">
-
-            💡 <strong>VAYUMA Tip:</strong>
-
-            Provide accurate quantities and prices.             Listings marked available are published to the VAYUMA marketplace and can be found by buyers.
+            </div>
+          </details>
 
         </div>
+      </form>
 
-
-        <a
-            href="market_connect.php"
-            class="back-button"
-        >
-
-            <svg class="vy-arrow vy-arrow--back" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Market Connect
-
-        </a>
+      <p class="mkt-form-note">💡 <strong>Tip:</strong> accurate quantity and price build buyer trust. Listings go live on the marketplace immediately — manage price, stock and pause any listing from <strong>My Produce</strong>.</p>
 
     </div>
 
+  </div>
 </main>
 
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <script src="assets/js/vayuma-language.js?v=language-5" defer></script>
-<script src="assets/js/produce-form.js?v=2" defer></script>
+<script src="assets/js/produce-form.js?v=3" defer></script>
 <?php vayuma_offline_script('add_produce'); ?>
 </body>
 

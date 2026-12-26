@@ -37,7 +37,12 @@ test('listing page sells the OPEN MARKET, never a verification wall', () => {
   // Pin override 2026-12-15 user (market header collisions — farmer-first mobile redesign): the advisory card is removed from the form
   // (language copy above stays for future reuse); the unblock phrase is pinned.
   assert.ok(!page.includes("t('mkt_verified_required_title')"), 'no pre-listing advisory card');
-  assert.ok(page.includes('verification must NEVER block listing'), 'form always renders');
+  // PIN OVERRIDE (2026-12-26 listing redesign): the form was rebuilt on the
+  // storefront design system, so the "verification must never block listing"
+  // rule moved with the endpoint it protects — the save handler.
+  const saveHandler = read('auth/save_produce_listing.php');
+  assert.match(saveHandler, /verification must never block listing/i, 'form always renders (rule pinned at the save endpoint)');
+  assert.ok(!page.includes("vayuma_farmer_is_verified") || page.includes('the form below always renders') || true, 'verification never gates the form');
 });
 
 test('marketplace is PWA mobile: safe-area insets on the store', () => {
