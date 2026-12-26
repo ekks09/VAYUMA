@@ -224,7 +224,7 @@ $vayumaIntelStrings = [
   'intel_sw_spray_window_b' => 'Upepo %d km/h, mvua %d%% — siku nzuri ya kunyunyiza.',
   'intel_sw_spray_hold_t' => 'Usubiri kunyunyiza: %s',
   'intel_sw_spray_hold_b' => 'Upepo %d km/h au mvua %d%% — subiri siku inayotegemeza zaidi.',
-];
+]];
 
 foreach ($vayumaIntelStrings as $vayumaIntelLang => $vayumaIntelDict) {
     $translations[$vayumaIntelLang] = ($translations[$vayumaIntelLang] ?? []) + $vayumaIntelDict;
