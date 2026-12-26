@@ -50,7 +50,13 @@ session_destroy();
 |--------------------------------------------------------------------------
 */
 
-header("Location: ../index.php");
+// Go straight to the login page, as this comment always intended. The old
+// target, ../index.php, re-derives the destination from the (now destroyed)
+// session and bounces logged-out visitors to the public welcome page — an
+// extra hop that also sent people who had just signed out to marketing
+// copy instead of the sign-in form they were returned to.
+
+header("Location: ../login.php");
 
 exit;
 

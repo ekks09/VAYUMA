@@ -371,3 +371,180 @@ function vayuma_mo_mark_notifications_read(mysqli $conn, int $userId): void
         $stmt->close();
     } catch (Throwable $e) { /* notification table optional until setup runs */ }
 }
+
+/*
+ * ---------------------------------------------------------------------------
+ * Buyer order reads across BOTH order tables (2026-12-24 bug fix).
+ *
+ * Checkout (vayuma_mo_create above) writes ONLY mp_orders, but the buyer /
+ * consumer dashboards, their summaries and the role-dashboard order cards
+ * read ONLY the legacy `orders` table — so every store order was invisible
+ * on the dashboards ("I ordered, my dashboard shows nothing"). These helpers
+ * read both tables, normalise the differing column names
+ * (mp_orders.listing_id/unit_price vs orders.produce_listing_id/
+ * price_per_unit) and merge newest-first. Each table is queried in its own
+ * try/catch: a missing/unavailable table degrades to the other table's rows
+ * instead of failing the whole card, and null is returned only when no
+ * table could be read at all (the dashboards then show their existing
+ * "temporarily unavailable" state). $conn is deliberately untyped, matching
+ * vayuma_rd_count()/vayuma_rd_rows(), so the isolated dashboard failure
+ * mocks can drive these helpers with a fake connection.
+ *
+ * Row shape: id, order_code ('' for legacy), source ('mp'|'legacy'),
+ * listing_id, produce_listing_id (= listing_id), quantity, unit,
+ * price_per_unit, total_amount, status, created_at, produce_name, image,
+ * location, seller_name. Callers MUST use `source` when building action
+ * links: ids overlap between the tables, and a legacy payment URL handed
+ * an mp_orders id (or vice versa) targets the wrong order.
+ * ---------------------------------------------------------------------------
+ */
+
+/** Log a once-per-request unavailable order table without SQL detail. */
+function vayuma_mo_log_unavailable(string $table): void
+{
+    static $logged = [];
+    if (isset($logged[$table])) {
+        return;
+    }
+    $logged[$table] = true;
+    error_log('VAYUMA buyer order table unavailable: ' . $table);
+}
+
+/** Count one buyer's orders in one table; null when that table cannot be read. */
+function vayuma_mo_order_count_table($conn, string $table, int $userId, ?string $status): ?int
+{
+    $sql = 'SELECT COUNT(*) AS n FROM ' . $table . ' WHERE buyer_id = ?';
+    if ($status !== null && $status !== '') {
+        $sql .= ' AND status = ?';
+    }
+    try {
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) {
+            vayuma_mo_log_unavailable($table);
+            return null;
+        }
+        if ($status !== null && $status !== '') {
+            $stmt->bind_param('is', $userId, $status);
+        } else {
+            $stmt->bind_param('i', $userId);
+        }
+        if (!$stmt->execute()) {
+            $stmt->close();
+            vayuma_mo_log_unavailable($table);
+            return null;
+        }
+        $row = $stmt->get_result() ? $stmt->get_result()->fetch_assoc() : null;
+        $stmt->close();
+        return is_array($row) && isset($row['n']) ? (int)$row['n'] : null;
+    } catch (Throwable $e) {
+        vayuma_mo_log_unavailable($table);
+        return null;
+    }
+}
+
+/**
+ * Total of a buyer's orders across orders + mp_orders, optionally for one
+ * status. Null only when neither table could be read.
+ */
+function vayuma_mo_buyer_order_count($conn, int $userId, ?string $status = null): ?int
+{
+    $total = 0;
+    $any = false;
+    foreach (['orders', 'mp_orders'] as $table) {
+        $n = vayuma_mo_order_count_table($conn, $table, $userId, $status);
+        if ($n !== null) {
+            $any = true;
+            $total += $n;
+        }
+    }
+    return $any ? $total : null;
+}
+
+/** Recent orders from ONE table, normalised; null when unreadable. */
+function vayuma_mo_recent_orders_table($conn, string $table, int $userId, ?string $status, int $limit): ?array
+{
+    $limit = max(1, min(50, $limit));
+    if ($table === 'mp_orders') {
+        $sql = "SELECT o.id, o.order_code, 'mp' AS source, o.listing_id, o.listing_id AS produce_listing_id,
+                       o.quantity, o.unit, o.unit_price AS price_per_unit, o.total_amount, o.status, o.created_at,
+                       pl.produce_name, pl.image, pl.location, u.full_name AS seller_name
+                  FROM mp_orders o
+                  LEFT JOIN produce_listings pl ON pl.id = o.listing_id
+                  LEFT JOIN users u ON u.id = o.seller_id
+                 WHERE o.buyer_id = ?";
+    } else {
+        $sql = "SELECT o.id, '' AS order_code, 'legacy' AS source, o.produce_listing_id AS listing_id, o.produce_listing_id,
+                       o.quantity, o.unit, o.price_per_unit, o.total_amount, o.status, o.created_at,
+                       pl.produce_name, pl.image, pl.location, u.full_name AS seller_name
+                  FROM orders o
+                  LEFT JOIN produce_listings pl ON pl.id = o.produce_listing_id
+                  LEFT JOIN users u ON u.id = o.seller_id
+                 WHERE o.buyer_id = ?";
+    }
+    if ($status !== null && $status !== '') {
+        $sql .= ' AND o.status = ?';
+    }
+    $sql .= ' ORDER BY o.created_at DESC LIMIT ' . (int)$limit;
+    try {
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) {
+            vayuma_mo_log_unavailable($table);
+            return null;
+        }
+        if ($status !== null && $status !== '') {
+            $stmt->bind_param('is', $userId, $status);
+        } else {
+            $stmt->bind_param('i', $userId);
+        }
+        if (!$stmt->execute()) {
+            $stmt->close();
+            vayuma_mo_log_unavailable($table);
+            return null;
+        }
+        $result = $stmt->get_result();
+        if (!$result) {
+            $stmt->close();
+            vayuma_mo_log_unavailable($table);
+            return null;
+        }
+        $rows = [];
+        while ($row = $result->fetch_assoc()) {
+            $rows[] = $row;
+        }
+        $stmt->close();
+        return $rows;
+    } catch (Throwable $e) {
+        vayuma_mo_log_unavailable($table);
+        return null;
+    }
+}
+
+/**
+ * A buyer's most recent orders merged across orders + mp_orders,
+ * newest first. Null only when neither table could be read.
+ */
+function vayuma_mo_buyer_recent_orders($conn, int $userId, ?string $status = null, int $limit = 5): ?array
+{
+    $limit = max(1, min(50, $limit));
+    $rows = [];
+    $any = false;
+    foreach (['orders', 'mp_orders'] as $table) {
+        $tableRows = vayuma_mo_recent_orders_table($conn, $table, $userId, $status, $limit);
+        if ($tableRows !== null) {
+            $any = true;
+            $rows = array_merge($rows, $tableRows);
+        }
+    }
+    if (!$any) {
+        return null;
+    }
+    usort($rows, static function (array $a, array $b): int {
+        $ta = strtotime((string)($a['created_at'] ?? '')) ?: 0;
+        $tb = strtotime((string)($b['created_at'] ?? '')) ?: 0;
+        if ($ta !== $tb) {
+            return $tb <=> $ta;
+        }
+        return (int)($b['id'] ?? 0) <=> (int)($a['id'] ?? 0);
+    });
+    return array_slice($rows, 0, $limit);
+}

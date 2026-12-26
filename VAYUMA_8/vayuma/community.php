@@ -1,502 +1,283 @@
 <?php
 /**
- * VAYUMA — Community Feed (clean design).
- * Produce marketplace community feed with simple post creation.
+ * VAYUMA Community — the new Community (Social) Feed-first service.
+ *
+ * Replaces the old screen (farmer_community.php redirects here). One page,
+ * History-API views (feed / circle / post / profile / search / inbox /
+ * circles), feed-managing algorithms in api/community/feed.php (For You,
+ * Following, Circle best/new/top, Top ranges, recap recycle). Spec:
+ * docs/COMMUNITY_SPEC.md. Geometry/classes are the §13.1 .cm-* contract.
  */
 session_start();
 require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/lib/community/core.php';
+require_once __DIR__ . '/lib/community/Feed.php';
+require_once __DIR__ . '/lib/setup_databases.php';
+require_once __DIR__ . '/includes/svg_glyphs.php';
 
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
 }
 
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'");
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+
 $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $conn->set_charset('utf8mb4');
 
-$userId = (int)$_SESSION['user_id'];
-$full_name = htmlspecialchars($_SESSION['full_name'] ?? 'Farmer', ENT_QUOTES, 'UTF-8');
-$avatar = htmlspecialchars($_SESSION['avatar_url'] ?? '', ENT_QUOTES, 'UTF-8');
-
-// Load circles for post creation
+/* -------------------------------------------------- boot payload (§11.1) */
+$profile = vayuma_cm_profile($conn);
+$bootProfile = null;
+$joined = [];
+$muted = [];
+if ($profile) {
+    $bootProfile = [
+        'id' => (int)$profile['id'],
+        'handle' => $profile['handle'],
+        'display_name' => $profile['display_name'],
+        'county' => $profile['county'],
+        'lang' => $profile['lang'],
+        'data_saver' => (int)$profile['data_saver'] === 1,
+        'is_official' => (int)$profile['is_official'] === 1,
+        'handle_dismissals' => (int)$profile['handle_dismissals'],
+    ];
+    $pid = (int)$profile['id'];
+    $res = $conn->query('SELECT circle_slug, muted FROM community_circle_members WHERE profile_id = ' . $pid);
+    while ($res && ($r = $res->fetch_assoc())) {
+        if ((int)$r['muted'] === 1) {
+            $muted[] = (string)$r['circle_slug'];
+        } else {
+            $joined[] = (string)$r['circle_slug'];
+        }
+    }
+}
+// 2026-12-13 self-heal: create missing community tables + bulk-load the
+// Seeded content is distinct per fact; legacy county/season copies are filtered in Feed.php.
+vayuma_setup_autoload($conn, 700);
+$res = null;
+try {
+    $res = $conn->query('SELECT slug, name, description, accent, member_count FROM community_circles ORDER BY sort_order');
+} catch (Throwable $circlesError) {
+    $res = null;
+}
 $circles = [];
+while ($res && ($r = $res->fetch_assoc())) {
+    $circles[] = $r;
+}
+$feedProfile = $profile ?: ['id' => 0, 'county' => null];
+// 2026-12-15 user fix ("the same photos every time I log in"): the boot page
+// ran the shuffle with the default screen key, so every login replayed the
+// identical deck and order. Each page render now draws its own screen nonce,
+// feeds it into the shuffle AND hands it to the client as the scroll session
+// nonce (boot.screenNonce) so page 2+ stays on the same deck.
+$bootScreen = bin2hex(random_bytes(4));
 try {
-    $stmt = $conn->query('SELECT id, name, slug FROM community_circles ORDER BY name ASC');
-    if ($stmt) {
-        while ($row = $stmt->fetch_assoc()) {
-            $circles[] = $row;
-        }
-        $stmt->close();
-    }
-} catch (Throwable $e) {
-    error_log('Community circles load failed: ' . $e->getMessage());
+    $firstPage = vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT, null, '', '', 'new', 'all', false, true);
+} catch (Throwable $bootFeedError) {
+    // 2026-12-13 (user: community "shows no posts"): the page must always
+    // render — the client fetches the feed live and offers retry states.
+    error_log('VAYUMA community boot feed unavailable.');
+    $firstPage = ['posts' => [], 'next_cursor' => null];
 }
 
-// Load listings for post creation
-$listings = [];
-try {
-    $stmt = $conn->prepare('SELECT id, produce_name, price_per_unit, unit, image FROM produce_listings WHERE status = ? ORDER BY created_at DESC LIMIT 8');
-    if ($stmt) {
-        $stmt->bind_param('s', 'available');
-        $stmt->execute();
-        $res = $stmt->get_result();
-        while ($row = $res->fetch_assoc()) {
-            $listings[] = $row;
-        }
-        $stmt->close();
-    }
-} catch (Throwable $e) {
-    error_log('Marketplace listings load failed: ' . $e->getMessage());
-}
-
-// Load posts from farmer_circle_posts
-$posts = [];
-try {
-    $stmt = $conn->prepare("
-        SELECT fcp.id, fcp.user_id, fcp.produce_name as title, fcp.body as body,
-               fcp.image as image_url, fcp.location, fcp.quantity, fcp.unit,
-               fcp.price_per_unit, fcp.created_at,
-               u.full_name as author_name, u.role as farmer_role
-        FROM farmer_circle_posts fcp
-        LEFT JOIN users u ON u.id = fcp.user_id
-        ORDER BY fcp.created_at DESC
-        LIMIT 50
-    ");
-    if ($stmt) {
-        $stmt->execute();
-        $res = $stmt->get_result();
-        while ($row = $res->fetch_assoc()) {
-            $posts[] = $row;
-        }
-        $stmt->close();
-    }
-} catch (Throwable $e) {
-    error_log('Community feed load failed: ' . $e->getMessage());
+$boot = [
+    'profile' => $bootProfile,
+    'circles' => $circles,
+    'joined' => $joined,
+    'muted' => $muted,
+    'csrf' => vayuma_cm_csrf_token(),
+    'lang' => (($current_language ?? 'en') === 'sw') ? 'sw' : 'en',
+    'screenNonce' => $bootScreen,
+    'feed' => $firstPage,
+    'feedLoadedAt' => date(DATE_ATOM),
+    'view' => (string)($_GET['view'] ?? 'feed'),
+];
+$boot = vayuma_cm_sanitize_response_data($boot);
+if (vayuma_cm_contains_prohibited_reference($boot)) {
+    error_log('VAYUMA community boot response zero-link violation detected');
+    http_response_code(500);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Community response failed safety check.');
 }
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= $h($boot['lang']) ?>">
 <head>
+<?php // 2026-12-14: community now boots through the shared PWA head (manifest,
+      // favicon, install prompt, splash + fatal guard) like every other page —
+      // it used to hand-roll a bare head with no manifest, so the installed app
+      // and brand shell never matched the rest of VAYUMA. ?>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Community · VAYUMA</title>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261227-premium">
-<style>
-.cm-page {
-  background: #F7FAF6;
-  color: #13271C;
-  min-height: 100vh;
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
-  padding-bottom: 100px;
-}
-.cm-header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: #FFFFFF;
-  border-bottom: 1px solid #E2E8E6;
-  height: 56px;
-  box-sizing: border-box;
-}
-.cm-header__back {
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 81, 42, 0.08);
-  color: #0F5132;
-  border: 1px solid rgba(15, 81, 42, 0.18);
-  border-radius: 12px;
-  text-decoration: none;
-}
-.cm-header__title {
-  flex: 1;
-  font-size: 17px;
-  font-weight: 800;
-  color: #13271C;
-  margin: 0;
-}
-.cm-header__cart {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 81, 42, 0.08);
-  color: #0F5132;
-  border: 1px solid rgba(15, 81, 42, 0.18);
-  border-radius: 12px;
-  text-decoration: none;
-}
-.cm-header__sell {
-  flex-shrink: 0;
-  background: #0F5132;
-  color: #FFFFFF;
-  font-weight: 700;
-  font-size: 13px;
-  padding: 9px 16px;
-  border-radius: 12px;
-  text-decoration: none;
-}
-.cm-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-}
-.cm-card {
-  background: #FFFFFF;
-  border: 1px solid #E6EDE9;
-  border-radius: 14px;
-  overflow: hidden;
-  margin-bottom: 12px;
-}
-.cm-card__media {
-  position: relative;
-  display: block;
-  aspect-ratio: 1 / 1;
-  background: #F2F7F3;
-}
-.cm-card__image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.cm-card__placeholder {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: repeating-linear-gradient(135deg, #E4EFE7 0 10px, #EDF4EE 10px 20px);
-}
-.cm-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px;
-}
-.cm-card__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-.cm-card__verified {
-  font-size: 10px;
-  font-weight: 700;
-  color: #0F5132;
-  margin-bottom: 2px;
-}
-.cm-card__price {
-  font-size: 16px;
-  font-weight: 700;
-  color: #065F46;
-  margin-top: 4px;
-  font-variant-numeric: tabular-nums;
-}
-.cm-card__title {
-  font-size: 13px;
-  font-weight: 600;
-  color: #13271C;
-  text-decoration: none;
-  display: block;
-  margin-top: 6px;
-  line-height: 1.35;
-}
-.cm-card__meta {
-  display: flex;
-  gap: 6px;
-  font-size: 10px;
-  color: #6B7F76;
-}
-.cm-card__actions {
-  display: flex;
-  gap: 4px;
-  margin-top: 8px;
-}
-.mkt-card-order {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 34px;
-  background: #0F5132;
-  color: #FFFFFF;
-  font-weight: 700;
-  font-size: 13px;
-  border-radius: 8px;
-  text-decoration: none;
-}
-.cm-empty {
-  text-align: center;
-  padding: 60px 24px;
-  margin-top: 40px;
-}
-.cm-empty--icon {
-  font-size: 48px;
-  margin-bottom: 16px;
-  display: inline-block;
-}
-.cm-empty--title {
-  font-size: 18px;
-  font-weight: 800;
-  color: #13271C;
-  margin: 0 0 8px;
-}
-.cm-empty--desc {
-  color: #6B7F76;
-  font-size: 13px;
-  margin: 0 0 20px;
-}
-.cm-create-form {
-  background: #FFFFFF;
-  border: 1px solid #E6EDE9;
-  border-radius: 14px;
-  padding: 16px;
-  margin-bottom: 12px;
-}
-.cm-create-form h3 {
-  font-size: 16px;
-  font-weight: 800;
-  color: #13271C;
-  margin: 0 0 12px;
-}
-.cm-create-form .va-input {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid #D6DEDA;
-  border-radius: 12px;
-  background: #FFFFFF;
-  color: #13271C;
-  font-size: 14px;
-  font-family: inherit;
-  box-sizing: border-box;
-}
-.cm-create-form .cm-input:focus {
-  outline: none;
-  border-color: #0F5132;
-  box-shadow: 0 0 0 3px rgba(15, 81, 42, 0.1);
-}
-.cm-create-form textarea {
-  min-height: 100px;
-  resize: vertical;
-}
-.cm-create-form .cm-checkbox-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-.cm-create-form .cm-checkbox {
-  width: 18px;
-  height: 18px;
-  border: 1px solid #D6DEDA;
-  border-radius: 4px;
-  background: #FFFFFF;
-  cursor: pointer;
-  appearance: none;
-}
-.cm-create-form .cm-checkbox:checked {
-  background: #0F5132;
-  border-color: #0F5132;
-}
-.cm-create-btn {
-  width: 100%;
-  padding: 12px;
-  border: none;
-  border-radius: 12px;
-  background: #0F5132;
-  color: #FFFFFF;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-  margin-top: 16px;
-}
-.cm-create-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.cm-create-close {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-.cm-create-close button {
-  background: none;
-  border: none;
-  color: #7C948A;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.cm-toast {
-  position: fixed;
-  bottom: 100px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(15, 43, 29, 0.9);
-  color: #FFFFFF;
-  padding: 10px 16px;
-  border-radius: 12px;
-  font-size: 13px;
-  z-index: 1000;
-  display: none;
-}
-</style>
+<title><?= $h($boot['lang'] === 'sw' ? 'Jamii' : 'Community') ?> · VAYUMA</title>
+<link rel="stylesheet" href="assets/css/vayuma-tokens.css?v=6">
+<link rel="stylesheet" href="frontend/css/brand-system.css?v=17">
+<link rel="stylesheet" href="assets/css/community.css?v=community-20">
 </head>
-<body>
-<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
+<body class="community-route vy-community">
+<a class="cm-skip" href="#cm-feed">Skip to feed</a>
 
-<div class="cm-topstack" style="position:fixed;top:0;left:0;right:0;z-index:40;">
-  <header class="cm-header">
-    <div class="cm-header__left">
-      <svg class="cm-header__back" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" onclick="location.href='dashboard.php'" style="cursor:pointer"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-      <h1 class="cm-header__title">Community</h1>
-    </div>
-    <a class="mkt-store-head__cart" href="cart.php" aria-label="My cart"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1.6"/><circle cx="18" cy="21" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/></svg><span class="cm-cart-badge" hidden>0</span></a>
-    <a class="mkt-store-head__sell" href="#" onclick="document.getElementById('createPostForm').scrollIntoView({behavior:'smooth'}); document.getElementById('createPostInput').focus(); return false;">Create Post</a>
-  </header>
+<div class="cm-topstack" id="cmTopStack">
+<header class="cm-header" id="cmHeader">
+  <button class="cm-iconbtn cm-back" id="cmBack" aria-label="Back"></button>
+  <h1 class="cm-title" id="cmTitle">Community</h1>
+  <button class="cm-iconbtn cm-searchbtn" id="cmSearchBtn" aria-label="Search"></button>
+  <button class="cm-iconbtn cm-bellbtn" id="cmBellBtn" aria-label="Notifications"><span class="cm-bell-dot" id="cmBellDot" hidden></span></button>
+  <button class="cm-postbtn" id="cmPostBtn"><span class="cm-postbtn-plus"></span><span class="cm-postbtn-label">Post</span></button>
+</header>
+
+<nav class="cm-strip" id="cmStrip" aria-label="Feeds and circles"></nav>
+
+<div class="cm-offline" id="cmOffline" hidden></div>
+
+<section class="cm-toolbar" id="cmToolbar" aria-label="Feed controls">
+  <button class="cm-sortbtn" id="cmMeBtn" aria-label="Me"><?= $h($boot['lang'] === 'sw' ? 'Mimi' : 'Me') ?></button>
+  <button class="cm-sortbtn" id="cmSortBtn"><span id="cmSortLabel">New</span> <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg?v=2#i-chevron-down"></use></svg></button>
+  <button class="cm-sortbtn cm-refreshbtn" id="cmRefreshBtn" type="button" aria-label="Refresh feed" title="Refresh feed"><svg width="16" height="16" aria-hidden="true"><use href="assets/icons.svg?v=2#i-refresh-cw"></use></svg></button>
+  <button class="cm-sortbtn cm-filter-toggle" id="cmFilterToggle" type="button" aria-label="Search and filters" aria-expanded="false" aria-controls="cmFeedControls"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M6 10h8m-5 5h2"/></svg></button>
+</section>
+</div><!-- /.cm-topstack (header + tabs + toolbar) -->
+<p class="cm-pullhint" id="cmPullHint" role="status" aria-live="polite"><span id="cmPullHintText">Pull down to refresh</span><span class="cm-pullhint__alt">· use Refresh feed above</span></p>
+<div class="cm-feed-controls" id="cmFeedControls" aria-label="Search and filter posts">
+  <label class="cm-feed-search"><span class="cm-sr-only">Search posts in this feed</span><input id="cmFeedSearch" type="search" maxlength="80" placeholder="Search posts…" autocomplete="off"></label>
+  <label class="cm-feed-type"><span class="cm-sr-only">Post type</span><select id="cmFeedType"><option value="">All posts</option><option value="farmer_live">Farmers</option><option value="vc_guide">Guides</option><option value="vc_alert">Alerts</option><option value="vc_market">Market</option></select></label>
 </div>
-
-<nav class="mkt-tabs">
-  <a class="mkt-tab is-active" href="#">For You</a>
-  <a class="mkt-tab" href="#">Following</a>
-  <a class="mkt-tab" href="#">Crops</a>
-  <a class="mkt-tab" href="#">Market</a>
-</nav>
-
-<main class="cm-feed" id="cmFeed">
-  <?php if ($msFeedRows): ?>
-    <?php foreach ($msFeedRows as $msRow): ?>
-    <article class="cm-card" id="mkt-product-card-<?= (int)$msRow['id'] ?>">
-      <div class="cm-card__media">
-        <?php if ((string)($msRow['image'] ?? '') !== ''): ?>
-          <img class="cm-card__image" src="<?= vayuma_market_h($msRow['image']) ?>" alt="<?= vayuma_market_h($msRow['produce_name']) ?>" loading="lazy">
-        <?php else: ?>
-          <span class="cm-card__placeholder" aria-hidden="true"></span>
-        <?php endif; ?>
-        <?php if ((string)($msRow['location'] ?? '') !== ''): ?>
-          <span class="cm-card__county"><?= vayuma_market_h($msRow['location']) ?></span>
-        <?php endif; ?>
-      </div>
-      <div class="cm-card__body">
-        <div class="cm-card__header">
-          <span class="cm-card__verified"><?= ((string)$msRow['farmer_verification'] ?? '') === 'verified' ? 'Verified farmer' : '' ?></span>
-          <span class="cm-card__price">KES <?= number_format((float)$msRow['price_per_unit'], 0) ?></span>
-        </div>
-        <a class="cm-card__title" href="produce_details.php?id=<?= (int)$msRow['id'] ?>"><?= vayuma_market_h($msRow['produce_name']) ?></a>
-        <p class="cm-card__unit"><?= vayuma_market_h((string)$msRow['unit']) ?></p>
-        <p class="cm-card__meta"><?= vayuma_market_h((string)$msRow['farmer_name']) ?> &middot; <?= vayuma_market_h((string)$msRow['location'] ?? '') ?></p>
-      </div>
-      <div class="cm-card__actions">
-        <a class="mkt-card-order" href="#request-produce-<?= (int)$msRow['id']">Order / WhatsApp</a>
-      </div>
-    </article>
-    <?php endforeach; ?>
-  <?php else: ?>
-    <div class="cm-empty">
-      <div class="cm-empty--icon">🌱</div>
-      <div class="cm-empty--title">No posts yet</div>
-      <div class="cm-empty--desc">No community posts are currently available. Be the first to share what's happening on your farm.</div>
-      <a href="#" class="cm-btn cm-btn--primary va-btn--sm" onclick="document.getElementById('createPostForm').scrollIntoView({behavior:'smooth'}); document.getElementById('createPostInput').focus(); return false;">Create your first post</a>
-    </div>
-  <?php endif; ?>
+<div class="cm-feed-sync" id="cmFeedStatus" role="status" aria-live="polite" hidden></div>
+<main class="cm-feedwrap" id="cm-feed" aria-live="polite">
+  <div id="cmFeed"></div>
+  <div id="cmSentinel" aria-hidden="true"></div>
+  <button class="cm-loadmore" id="cmLoadMore" type="button" hidden>Load older posts</button>
+  <div id="cmEndNote" class="cm-endnote" hidden></div>
 </main>
 
-<div class="cm-create-form" id="createPostForm">
-  <div class="cm-create-close">
-    <button type="button" onclick="document.getElementById('createPostForm').style.display='none'" aria-label="Close">×</button>
-  </div>
-  <h3>Create Post</h3>
-  <form id="createPostFormElem">
-    <textarea id="createPostInput" class="cm-composer__input" placeholder="What's happening on your farm today?" rows="4" required></textarea>
-    <div class="cm-create-form__chars" id="createPostChars">500 remaining</div>
-    <div class="cm-create-form__checkbox-group">
-      <input type="checkbox" id="createPostAgree" class="cm-checkbox" required>
-      <label for="createPostAgree" style="font-size:12px;color:#6B7F76;">I confirm this post complies with VAYUMA community guidelines</label>
+<button class="cm-postfab cm-fab-hidden" id="cmPostFab" type="button" aria-label="Post" aria-hidden="true" tabindex="-1">
+  <span class="cm-postfab__icon" aria-hidden="true"></span><span class="cm-postfab__label">Post</span>
+</button>
+<div class="cm-toast" id="cmToast" role="status" hidden></div>
+
+<!-- Handle sheet (§4.8) -->
+<div class="cm-sheet" id="cmHandleSheet" role="dialog" aria-modal="true" hidden>
+  <div class="cm-scrim" data-close></div>
+  <div class="cm-sheet__panel">
+    <div class="cm-drag"></div>
+    <h2 class="cm-sheet__title">Choose your community name</h2>
+    <p class="cm-sheet__sub">Other farmers will see this. You can change it once.</p>
+    <div class="cm-handerow"><span class="cm-at">@</span>
+      <input id="cmHandleInput" class="cm-input" maxlength="20" autocomplete="off" aria-label="Handle">
     </div>
-    <button type="submit" class="cm-create-btn">Create Post</button>
-  </form>
+    <p class="cm-hint" id="cmHandleHint" aria-live="polite"></p>
+    <select id="cmCounty" class="cm-input cm-select" aria-label="County"></select>
+    <p class="cm-sheet__label">What do you farm?</p>
+    <div class="cm-pillwrap" id="cmFarmPills"></div>
+    <button class="cm-primary" id="cmHandleSave">Join the community</button>
+    <button class="cm-linkbtn" id="cmHandleNotNow">Not now</button>
+  </div>
 </div>
 
-<div class="cm-toast" id="cmToast"></div>
+<!-- Me sheet (§4.4) -->
+<div class="cm-sheet" id="cmMeSheet" role="dialog" aria-modal="true" hidden>
+  <div class="cm-scrim" data-close></div>
+  <div class="cm-sheet__panel">
+    <div class="cm-drag"></div>
+    <div class="cm-me-head"><span class="cm-avatar cm-avatar--56" id="cmMeAvatar"></span>
+      <div><div class="cm-me-name" id="cmMeName"></div><div class="cm-me-handle" id="cmMeHandle"></div></div>
+    </div>
+    <div id="cmMeRows"></div>
+  </div>
+</div>
 
-<script>
-(function() {
-  'use strict';
+<!-- Post menu (§4.7) -->
+<div class="cm-sheet" id="cmPostMenu" role="dialog" aria-modal="true" hidden>
+  <div class="cm-scrim" data-close></div>
+  <div class="cm-sheet__panel"><div class="cm-drag"></div><button type="button" class="cm-iconbtn cm-sheet-close" data-close aria-label="Close menu">×</button><div id="cmPostMenuRows"></div></div>
+</div>
 
-  const feedEl = document.getElementById('cmFeed');
-  const createPostForm = document.getElementById('createPostFormElem');
-  const createPostInput = document.getElementById('createPostInput');
-  const createPostChars = document.getElementById('createPostChars');
-  const createPostBtn = createPostForm.querySelector('button[type="submit"]');
-  const toastEl = document.getElementById('cmToast');
+<!-- Sort sheet (§4.3) -->
+<div class="cm-sheet" id="cmSortSheet" role="dialog" aria-modal="true" hidden>
+  <div class="cm-scrim" data-close></div>
+  <div class="cm-sheet__panel"><div class="cm-drag"></div><div id="cmSortRows"></div></div>
+</div>
 
-  // Character counter
-  createPostInput.addEventListener('input', function() {
-    const remaining = 500 - createPostInput.value.length;
-    createPostChars.textContent = remaining + ' remaining';
-    createPostBtn.disabled = createPostInput.value.length === 0 || createPostInput.value.length > 500;
-  });
+<!-- Composer (§4.9, full-screen) — photo + caption strip-down (2026-12-13):
+     X-style direct posting. No circle picker, no category pills, no flair,
+     no title field and no county input — the server auto-tags the feed.
+     Two clear photo tap buttons first, then the caption (user order). -->
+<div class="cm-full" id="cmComposer" role="dialog" aria-modal="true" hidden>
+  <header class="cm-header cm-header--full">
+    <button class="cm-iconbtn" id="cmComposerClose" aria-label="Close"></button>
+    <h2 class="cm-title">New post</h2>
+    <button class="cm-primary cm-primary--inline" id="cmComposerPost" disabled>Post</button>
+  </header>
+  <div class="cm-full__body cm-composer">
+    <!-- Photo: two side-by-side tap targets; preview replaces them once set -->
+    <div class="cm-composer-media" id="cmComposerDrop">
+      <div class="cm-composer__photo-row" id="cmComposerPhotoRow">
+        <button type="button" class="cm-photo-btn" id="cmComposerCamera"><span class="cm-photo-btn-ic"></span>Take Photo</button>
+        <button type="button" class="cm-photo-btn" id="cmComposerGallery"><span class="cm-photo-btn-ic"></span>Gallery</button>
+      </div>
+      <div class="cm-preview" id="cmComposerPreview" hidden>
+        <img id="cmComposerPreviewImg" alt="Preview">
+        <button class="cm-preview-x" id="cmComposerPreviewX" aria-label="Remove photo"></button>
+        <span class="cm-preview-size" id="cmComposerPreviewSize"></span>
+      </div>
+    </div>
+    <div class="cm-preview__bar" id="cmComposerProgress" hidden><i></i></div>
+    <!-- Keep title and description as distinct fields all the way to storage. -->
+    <div class="cm-composer__hero">
+      <label class="cm-sr-only" for="cmComposerTitle">Post title</label>
+      <input class="cm-input" id="cmComposerTitle" maxlength="120" placeholder="Add a clear title (optional)">
+      <label class="cm-sr-only" for="cmComposerBody">Post description</label>
+      <textarea class="cm-input cm-textarea cm-composer__tweet" id="cmComposerBody" maxlength="500" rows="3" placeholder="Describe what's happening on your farm..."></textarea>
+      <div class="cm-counter" id="cmComposerBodyCount"></div>
+    </div>
+    <p class="cm-safety" id="cmComposerSafety" hidden>Always read the label. Use only products registered by PCPB. Wear protective gear.</p>
+    <p class="cm-safety cm-safety--market" id="cmComposerMarket" hidden>Never send money before you see the produce.</p>
+    <p class="cm-hint" id="cmComposerError" hidden></p>
+  </div>
+  <input type="file" id="cmFileCamera" accept="image/*" capture="environment" hidden>
+  <input type="file" id="cmFileGallery" accept="image/*" hidden>
+</div>
 
-  // Create post
-  createPostForm.addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const text = createPostInput.value.trim();
-    if (!text) return;
+<!-- Post detail (§4.11, full-screen) -->
+<div class="cm-full" id="cmDetail" role="dialog" aria-modal="true" hidden>
+  <header class="cm-header cm-header--full">
+    <button class="cm-iconbtn" id="cmDetailBack" aria-label="Back"></button>
+    <h2 class="cm-title" id="cmDetailTitle">Post</h2>
+    <button class="cm-iconbtn" id="cmDetailMenu" aria-label="Post menu"></button>
+  </header>
+  <div class="cm-full__body" id="cmDetailBody"></div>
+  <div class="cm-commentbar">
+    <textarea class="cm-input cm-commentinput" id="cmCommentInput" rows="1" maxlength="1000" placeholder="Add a comment…"></textarea>
+    <button class="cm-send" id="cmCommentSend" aria-label="Send"></button>
+  </div>
+</div>
 
-    createPostBtn.disabled = true;
-    createPostBtn.textContent = 'Posting...';
+<!-- Search (§4.17, full-screen) -->
+<div class="cm-full" id="cmSearch" role="dialog" aria-modal="true" hidden>
+  <header class="cm-header cm-header--full">
+    <button class="cm-iconbtn" id="cmSearchBack" aria-label="Back"></button>
+    <input class="cm-input cm-searchinput" id="cmSearchInput" placeholder="Search" aria-label="Search">
+  </header>
+  <div class="cm-full__body" id="cmSearchBody"></div>
+</div>
 
-    try {
-      const response = await fetch('api/community/create_post.php', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': getCsrfToken()
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify({ title: '', body: text })
-      });
+<!-- Lightbox (§4.10) -->
+<div class="cm-lightbox" id="cmLightbox" role="dialog" aria-modal="true" hidden>
+  <button class="cm-iconbtn cm-lightbox-x" id="cmLightboxX" aria-label="Close"></button>
+  <img id="cmLightboxImg" alt="">
+  <div class="cm-lightbox-cap" id="cmLightboxCap"></div>
+</div>
 
-      const result = await response.json();
-      if (result.ok) {
-        showToast('Post created!');
-        createPostInput.value = '';
-        createPostChars.textContent = '500 remaining';
-        createPostBtn.disabled = true;
-        location.reload();
-      } else {
-        showToast(result.error || 'Failed to create post');
-      }
-    } catch (err) {
-      showToast('Connection error. Please try again.');
-    } finally {
-      createPostBtn.disabled = false;
-      createPostBtn.textContent = 'Create Post';
-    }
-  });
+<div class="cm-view" id="cmView"></div>
 
-  function getCsrfToken() {
-    var m = document.querySelector('meta[name="csrf-token"]');
-    return m ? m.getAttribute('content') || '' : '';
-  }
-
-  function showToast(msg) {
-    toastEl.textContent = msg;
-    toastEl.style.display = 'block';
-    setTimeout(() => toastEl.style.display = 'none', 3000);
-  }
-})();
-</script>
+<script type="application/json" id="boot"><?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<script type="module" src="assets/js/community.js?v=community-19"></script>
+<?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>
 </html>

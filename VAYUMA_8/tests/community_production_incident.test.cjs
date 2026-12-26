@@ -146,6 +146,9 @@ test('database fallback preserves For You routing, cursor contract, deduplicatio
       capture_route('newer',$profile,'',$limit,[$since,$circle,$type,$query,$following,$before]);
       return ['posts'=>[['id'=>103,'created_at'=>'2026-12-18 11:00:00']], 'new_count'=>1,'head_id'=>103];
     }
+    // The fallback merges approved research-lane posts (2026-12-26). The
+    // harness pins the routing/cursor contract, not the lane; stand in for it.
+    function vayuma_cm_fetch_approved_research_posts($conn, $circle = null) { return []; }
     ${fallback}
     $_GET = json_decode(getenv('TEST_QUERY') ?: '{}', true) ?: [];
     vayuma_cm_feed_database_response(new TestFeedConnection(), ['id'=>42,'county'=>'Nairobi']);

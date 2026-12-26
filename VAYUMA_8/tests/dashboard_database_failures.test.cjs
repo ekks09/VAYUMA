@@ -21,7 +21,8 @@ class FakeConn {function prepare($q){if(targeted($q)){if(getenv('FAIL_MODE')==='
   for(const mode of ['prepare_exception','prepare_false','execute_exception','execute_false']){
    assert.match(run('farmer_dashboard.php','FROM produce_categories',mode),/Listing counts temporarily unavailable/);
    assert.match(run('buyer_dashboard.php','FROM saved_items',mode),/Saved items are temporarily unavailable/);
-   assert.match(run('buyer_dashboard.php','FROM orders o',mode),/Recent orders are temporarily unavailable/);
+   // Recent orders now merge legacy orders + mp_orders (2026-12-24): fail BOTH tables ('orders' substring hits FROM orders o and FROM mp_orders o) to reach the unavailable state.
+   assert.match(run('buyer_dashboard.php','orders',mode),/Recent orders are temporarily unavailable/);
    assert.match(run('input_supplier_dashboard.php','FROM stakeholder_offers',mode),/Unavailable/);
    assert.match(run('cooperative_dashboard.php','listing_count',mode),/Listing data is unavailable/);
    assert.match(run('stakeholder_dashboard.php','SELECT organization_name',mode),/dashboard is temporarily unavailable/);

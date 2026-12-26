@@ -73,7 +73,10 @@ test('feed actions: AJAX votes, nested comment thread, share; CSRF everywhere', 
   const socialCss = read('assets/css/community-social.css');
   const sw = read('sw.js');
   assert.ok(vote.includes('vayuma_cm_require_csrf()'), 'votes require CSRF');
-  assert.ok(vote.includes("'target_type'") && vote.includes("'target_id'") && vote.includes("'vote'"), 'vote contract (spec §8.2)');
+  // PIN OVERRIDE (2026-12-24 vote repair): the contract moved from the legacy
+  // spec §8.2 (target_type/target_id/vote) to post_key + direction +
+  // client_mutation_id for offline-safe deduplication.
+  assert.ok(vote.includes("'post_key'") && vote.includes("'direction'") && vote.includes("'client_mutation_id'"), 'vote contract (2026-12-24 post-key repair)');
   assert.ok(comments.includes('parent_id'), 'nested replies');
   assert.ok(comments.includes('vayuma_cm_require_csrf()'), 'comment writes require CSRF');
   assert.ok(read('lib/community_reddit.php').includes('data-vc-comments'), 'legacy comment drawer trigger kept');
@@ -119,7 +122,8 @@ test('community page: all roles may read; writes CSRF-gated on the feed (2026-12
   // ship as v=community-4 then v=community-5.
     // PIN OVERRIDE (2026-12-13 composer/inline-comments styles shipped):
   // 2026-12-13: avatar-first feed CSS changed, pin moves to community-7.
-  assert.ok(page.includes('assets/css/community.css?v=community-8'), 'css versioned');
+  // 2026-12-24: page CSS pin advanced with the feed builds (community-20).
+  assert.ok(page.includes('assets/css/community.css?v=community-20'), 'css versioned');
   assert.doesNotMatch(page, /vayuma_vc_setup_complete|name="visibility"|name="mrole"/, 'legacy gates and filters removed');
 });
 

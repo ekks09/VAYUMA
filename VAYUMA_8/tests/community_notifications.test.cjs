@@ -21,8 +21,11 @@ test('notification writes are recipient-scoped, validated and deduplicated', () 
     'reply notification carries a stable post-key destination');
 
   const report = read('api/community/report.php');
-  assert.match(report, /\$targetFields = \$targetType === 'profile' \? 'id, id AS author_id' : 'id, author_id'/);
-  assert.match(report, /\$targetRes = \$conn->query\('SELECT ' \. \$targetFields/,
+  // 2026-12-25 security fix: identifiers go through allowlist maps instead of
+  // ternary interpolation; the target lookup is a prepared statement.
+  assert.match(report, /\$allowedTables = \['post' => 'community_posts', 'comment' => 'community_comments', 'profile' => 'community_profiles'\]/);
+  assert.match(report, /\$targetTable = \$allowedTables\[\$targetType\] \?\? null/, 'report target table is allowlisted, never interpolated from input');
+  assert.match(report, /\$targetRes = \$conn->prepare\('SELECT ' \. \$targetFields \. ' FROM ' \. \$targetTable \. ' WHERE id = \? LIMIT 1'\)/,
     'report target existence and recipient are resolved server-side');
   assert.match(report, /You cannot report your own content/);
   assert.match(report, /\(\$row\['n'\] \?\? 0\) === 3/,

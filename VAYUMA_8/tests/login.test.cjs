@@ -51,7 +51,10 @@ test('registration is phone/password without email verification; sign-in accepts
   assert.match(process, /INSERT INTO users \(full_name, phone, email, password, role\) VALUES \(\?, \?, NULL, \?, ''\)/);
   assert.doesNotMatch(process, /vayuma_otp_(?:create|send)\([^)]*registration/);
   assert.doesNotMatch(register, /name=\"email\"|type=\"email\"/);
-  assert.match(login, /WHERE phone_identity = \? OR REPLACE\(phone_identity/);
+  // 2026-12-25 sign-in fix: one canonical phone_identity lookup (0712… and
+  // +254712… normalise to the same value) instead of probing three variants.
+  assert.match(login, /WHERE phone_identity = \? LIMIT 2/);
+  assert.match(login, /vayuma_login_phone_normalise\(/);
   assert.match(login, /WHERE email_identity = \? OR LOWER\(TRIM\(email\)\) = \?/);
   const page = fs.readFileSync(path.join(root, 'login.php'), 'utf8');
   assert.match(page, /t\('email_phone'\)/);

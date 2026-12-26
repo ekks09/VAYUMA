@@ -15,18 +15,6 @@
   "display": "standalone",
   "background_color": "#090D0B",
   "theme_color": "#090D0B",
-  "shortcuts": [
-    {
-      "name": "Soko - Marketplace",
-      "short_name": "Soko",
-      "url": "./market_connect.php"
-    },
-    {
-      "name": "My Orders",
-      "short_name": "Orders",
-      "url": "./marketplace_orders.php"
-    }
-  ],
   "icons": [
     {
       "src": "assets/images/brand/app-icon-192.png?v=brand-2",
@@ -54,6 +42,16 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Soko - Marketplace",
+      "short_name": "Soko",
+      "url": "./market_connect.php"
+    },
+    {
+      "name": "My Orders",
+      "short_name": "Orders",
+      "url": "./marketplace_orders.php"
+    },
     {
       "name": "Farm setup",
       "short_name": "Farm setup",

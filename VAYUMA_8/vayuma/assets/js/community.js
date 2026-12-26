@@ -564,7 +564,12 @@ function buildVote(post, rerender) {
     const previousScore = post.score;
     const next = previousVote === v ? 0 : v;
     const direction = next === 1 ? 'up' : next === -1 ? 'down' : 'clear';
-    const mutationId = 'cm-' + post.post_key + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    // Mutation ids must stay unique per tap AND fit the 64-char server
+    // limit. Prefixing with post_key (up to 64 hex chars) made the server
+    // truncate the timestamp/random suffix away, so every tap on a
+    // 64-hex-key postkey carried the SAME mutation id and vote.php
+    // deduplicated real subsequent votes as retries.
+    const mutationId = 'cm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     const body = { post_key: post.post_key, direction, client_mutation_id: mutationId };
     const paintVote = () => {
       up.classList.toggle('is-up', post.my_vote === 1);
@@ -1869,7 +1874,6 @@ function openComposer() {
     fd.append('csrf', csrf());
     fd.append('title', derivedTitle());
     fd.append('body', body.value.trim());
-    fd.append('circle', $('#cmComposerCircle').value);
     fd.append('county', (boot.profile && boot.profile.county) || '');
     fd.append('request_id', Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6));
     if (compressedBlob) fd.append('image', compressedBlob, 'photo.webp');
@@ -2012,7 +2016,10 @@ function toggleInlineComments(post, card, pill) {
     api('comments.php', {
       post_key: post.post_key,
       body: text,
-      client_mutation_id: 'cmc-' + post.post_key + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      // Short unique id (see the cm- note at doVote): embedding post_key
+      // overflowed the 64-char column limit and its truncation made
+      // distinct comments dedupe as retries of each other.
+      client_mutation_id: 'cmc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
     }, 'POST').then((j) => {
       send.disabled = false;
       if (j.ok) {
@@ -2079,7 +2086,7 @@ $('#cmCommentSend').onclick = () => {
     post_key: state.currentPost.post_key,
     parent_id: input.dataset.parent ? Number(input.dataset.parent) : null,
     body: bodyText,
-    client_mutation_id: 'cmc-' + state.currentPost.post_key + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+    client_mutation_id: 'cmc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
   }, 'POST').then((j) => {
     if (j.ok) {
       input.value = '';

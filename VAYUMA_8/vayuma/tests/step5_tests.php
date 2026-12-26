@@ -196,7 +196,10 @@ check('every role quick action resolves to a real page and icon', $qaTargetsOk);
 // Ownership-scoped, prepared, partial-failure-safe summaries.
 check('farmer marketplace summary is farmer-scoped (farmer_id = ?)', strpos($compSrc, 'farmer_id = ?') !== false);
 check('marketplace request count is seller-scoped (seller_id = ?)', strpos($compSrc, 'seller_id = ?') !== false);
-check('buyer summary is buyer-scoped (buyer_id = ?)', strpos($compSrc, 'buyer_id = ?') !== false);
+// 2026-12-24: the buyer summary now counts through vayuma_mo_buyer_order_count
+// (lib/market_orders.php), which keeps the buyer_id = ? scope per table.
+check('buyer summary is buyer-scoped (buyer_id = ?)', strpos($compSrc, 'vayuma_mo_buyer_order_count') !== false
+    && strpos(file_get_contents($appRoot . '/lib/market_orders.php'), 'buyer_id = ?') !== false);
 check('transport summary scopes open jobs to the provider', strpos($compSrc, 'transport_provider_id = ?') !== false);
 check('summaries are partial-failure-safe (try/catch per query)', substr_count($compSrc, 'catch (Throwable') >= 6);
 // Workspace wiring across dashboards.

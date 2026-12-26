@@ -100,26 +100,37 @@ try {
     $stmt->close();
     $old = (int)($row['vote'] ?? 0);
 
-    if ($vote === 0 || $old === $vote) {
+    // Effective vote after toggle semantics are applied: re-sending the
+    // current direction (or an explicit clear) deletes the row, so the
+    // member's vote becomes 0 — NOT the requested direction. Metrics and
+    // the response must be based on this effective value; using $vote here
+    // left toggle-off votes counted forever and reported user_vote = 1
+    // for a vote that no longer exists.
+    $effectiveVote = ($vote === 0 || $old === $vote) ? 0 : $vote;
+
+    if ($effectiveVote === 0 && $old !== 0) {
         // Clear or re-same -> delete
         $stmt = $conn->prepare('DELETE FROM community_post_votes WHERE post_key = ? AND user_id = ?');
         $stmt->bind_param('si', $postKey, $userId);
         $stmt->execute();
         $stmt->close();
-    } else {
-        // Insert or flip
+    } elseif ($effectiveVote !== 0) {
+        // Insert or flip. An empty mutation id must persist as NULL, not '':
+        // '' is a real value in the (user_id, client_mutation_id, post_key)
+        // unique key and would make unrelated unkeyed votes collide/dedupe.
+        $mutationForBind = $clientMutationId !== '' ? $clientMutationId : null;
         $stmt = $conn->prepare('INSERT INTO community_post_votes (post_key, user_id, vote, client_mutation_id, created_at)
             VALUES (?,?,?,?,UTC_TIMESTAMP())
             ON DUPLICATE KEY UPDATE vote = VALUES(vote), client_mutation_id = VALUES(client_mutation_id), updated_at = UTC_TIMESTAMP()');
-        $stmt->bind_param('siss', $postKey, $userId, $vote, $clientMutationId);
+        $stmt->bind_param('siss', $postKey, $userId, $effectiveVote, $mutationForBind);
         $stmt->execute();
         $stmt->close();
     }
 
-    // Reconcile metrics
-    $upDelta = ($vote === 1 ? 1 : 0) - ($old === 1 ? 1 : 0);
-    $downDelta = ($vote === -1 ? 1 : 0) - ($old === -1 ? 1 : 0);
-    $netDelta = $vote - $old;
+    // Reconcile metrics against the EFFECTIVE vote (see above).
+    $upDelta = ($effectiveVote === 1 ? 1 : 0) - ($old === 1 ? 1 : 0);
+    $downDelta = ($effectiveVote === -1 ? 1 : 0) - ($old === -1 ? 1 : 0);
+    $netDelta = $effectiveVote - $old;
     $metrics = $conn->prepare('UPDATE community_post_metrics
         SET upvotes=GREATEST(0, upvotes + ?),
             downvotes=GREATEST(0, downvotes + ?),
@@ -141,7 +152,9 @@ vayuma_cm_json(true, [
     'upvotes' => $m['upvotes'],
     'downvotes' => $m['downvotes'],
     'score' => $m['score'],
-    'user_vote' => $vote === 0 ? 0 : $vote,
+    // Toggle-off (re-sending the same direction) deletes the vote, so the
+    // honest answer is 0 — the old code echoed the requested direction.
+    'user_vote' => (int)($effectiveVote ?? 0),
 ]);
 
 /**

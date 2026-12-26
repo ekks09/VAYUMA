@@ -310,29 +310,23 @@ if (!function_exists('vayuma_buyer_summary')) {
     function vayuma_buyer_summary($conn, int $userId): array
     {
         $out = ['pending' => null, 'deliveries' => null];
-        try {
-            $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND status = 'pending'");
-            if ($stmt) {
-                $stmt->bind_param('i', $userId);
-                if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) {
-                    $out['pending'] = (int)$row['n'];
-                }
-                $stmt->close();
-            }
-        } catch (Throwable $e) {
-            error_log('Buyer summary (pending) unavailable: ' . $e->getMessage());
+        // Count across BOTH order tables: checkout writes mp_orders while
+        // this summary used to read only the legacy orders table, so fresh
+        // store orders never moved these tiles. The shared helper keeps its
+        // own per-table failure isolation, so a missing table degrades to
+        // the other table instead of nulling the tile.
+        if (!function_exists('vayuma_mo_buyer_order_count')) {
+            require_once __DIR__ . '/../lib/market_orders.php';
         }
         try {
-            $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND status = 'accepted'");
-            if ($stmt) {
-                $stmt->bind_param('i', $userId);
-                if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) {
-                    $out['deliveries'] = (int)$row['n'];
-                }
-                $stmt->close();
-            }
+            $out['pending'] = vayuma_mo_buyer_order_count($conn, $userId, 'pending');
         } catch (Throwable $e) {
-            error_log('Buyer summary (deliveries) unavailable: ' . $e->getMessage());
+            error_log('Buyer summary (pending) unavailable: ' . get_class($e));
+        }
+        try {
+            $out['deliveries'] = vayuma_mo_buyer_order_count($conn, $userId, 'accepted');
+        } catch (Throwable $e) {
+            error_log('Buyer summary (deliveries) unavailable: ' . get_class($e));
         }
         return $out;
     }

@@ -116,7 +116,11 @@ test('community feed keeps one strip toolbar and card polish (2026-12-12 rebuild
   const page = read('community.php');
   assert.equal(count(page, 'class="cm-strip"'), 1, 'exactly one circle strip toolbar');
   assert.ok(read('assets/js/community.js').includes('cmSortBtn'), 'sort tabs kept');
-  assert.ok(read('lib/community_reddit.php').includes('comm_action\" value=\"vote\"'), 'legacy voting lib kept');
+  // Pin rewrite 2026-12-24: the legacy vote pill now posts vote.php's real
+  // contract (post_key + direction to api/community/vote.php) instead of
+  // comm_action/post_id to the retired farmer_community.php redirect.
+  assert.ok(read('lib/community_reddit.php').includes('name=\"post_key\"'), 'legacy voting lib posts post_key');
+  assert.ok(read('lib/community_reddit.php').includes('action=\"api/community/vote.php\"'), 'legacy vote pill targets vote.php');
   const css = read('assets/css/community-feed.css');
   assert.ok(css.includes('.vc-forums__tab'), 'topic tab styles');
   assert.ok(css.includes('.vc-post {'), 'post card polish');

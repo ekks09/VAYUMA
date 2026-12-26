@@ -28,7 +28,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $config !== null) {
         $email = strtolower(trim(is_string($_POST['email'] ?? null) ? $_POST['email'] : ''));
         try {
             $vayumaDbReadinessProbe = true; require __DIR__ . '/config/db.php';
-            require_once __DIR__ . '/../includes/schema_guard.php';
+            require_once __DIR__ . '/includes/schema_guard.php';
             if (!isset($conn) || !$conn) throw new RuntimeException('Database unavailable');
             $ip = vayuma_recovery_client_ip();
             if (strlen($email) <= 190 && filter_var($email, FILTER_VALIDATE_EMAIL)
