@@ -32,7 +32,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store1">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store2">
 </head>
 <body>
 <main class="va-page-main vayuma-store" id="va-main-content">
@@ -113,6 +113,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
     </div>
   </div>
 </main>
-<script src="assets/js/store-cart.js?v=3" defer></script>
+<script src="assets/js/store-cart.js?v=4" defer></script>
+<script src="assets/js/market-premium.js?v=1" defer></script>
 </body>
 </html>

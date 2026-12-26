@@ -17,7 +17,7 @@ const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
 test('add_produce is the storefront listing screen for create AND edit', () => {
   const page = read('add_produce.php');
-  assert.ok(page.includes('assets/css/storefront.css?v=20261226-store1'), 'unified storefront stylesheet');
+  assert.ok(page.includes('assets/css/storefront.css?v=20261226-store2'), 'unified storefront stylesheet');
   assert.ok(!page.includes('frontend/css/tokens.css'), 'the old light-theme CSS system is retired from this page');
   assert.ok(page.includes("$editListingId = isset($_GET['edit'])"), 'edit mode via ?edit=<id>');
   assert.match(page, /WHERE id = \? AND farmer_id = \? LIMIT 1/, 'edit load is owner-scoped');

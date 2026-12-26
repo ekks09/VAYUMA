@@ -283,7 +283,7 @@ $navLinks = [
 $mktCounties = ['Baringo','Bomet','Bungoma','Busia','Elgeyo-Marakwet','Embu','Garissa','Homa Bay','Isiolo','Kajiado','Kakamega','Kericho','Kiambu','Kilifi','Kirinyaga','Kisii','Kisumu','Kitui','Kwale','Laikipia','Lamu','Machakos','Makueni','Mandera','Marsabit','Meru','Migori','Mombasa','Murang\'a','Nairobi','Nakuru','Nandi','Narok','Nyamira','Nyandarua','Nyeri','Samburu','Siaya','Taita-Taveta','Tana River','Tharaka-Nithi','Trans Nzoia','Turkana','Uasin Gishu','Vihiga','Wajir','West Pokot'];
 require_once __DIR__ . '/lib/market_store.php';
 ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store1">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store2">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container<?= $dashboardShell ? ' va-simple-dashboard-grid' : '' ?>">
     <?php if ($dashboardShell): ?>
@@ -301,6 +301,27 @@ require_once __DIR__ . '/lib/market_store.php';
       $msFeedRows = [];
       while ($result && ($msRow = $result->fetch_assoc())) {
           $msFeedRows[] = $msRow;
+      }
+      // Premium UX (2026-12-26): pre-light the favourite hearts the viewer
+      // already saved. The saved_items table is feature-detected so the store
+      // still renders while migrations are pending.
+      $msSavedIds = [];
+      if ($currentUserId > 0) {
+          try {
+              $msSavedStmt = $conn->prepare('SELECT produce_listing_id FROM saved_items WHERE user_id = ?');
+              if ($msSavedStmt) {
+                  $msSavedStmt->bind_param('i', $currentUserId);
+                  $msSavedStmt->execute();
+                  $msSavedRes = $msSavedStmt->get_result();
+                  while ($msSavedRes && ($msSavedRow = $msSavedRes->fetch_row())) {
+                      $msSavedIds[(int)$msSavedRow[0]] = true;
+                  }
+                  $msSavedStmt->close();
+              }
+          } catch (Throwable $e) { /* saved_items optional until setup runs */ }
+      }
+      foreach ($msFeedRows as $msIndex => $msRow) {
+          $msFeedRows[$msIndex]['viewer_fav'] = isset($msSavedIds[(int)($msRow['id'] ?? 0)]);
       }
       $msCats = vayuma_ms_fetch_categories($conn);
       // 2026-12-13 Kilimall redesign (user order): the 26-tile grid is gone —
@@ -564,8 +585,9 @@ require_once __DIR__ . '/lib/market_store.php';
     </div>
   </div>
 </main>
-<script src="assets/js/store-cart.js?v=3" defer></script>
+<script src="assets/js/store-cart.js?v=4" defer></script>
 <script src="assets/js/market-store.js?v=2" defer></script>
-<script src="assets/js/market-orders.js?v=3" defer></script>
+<script src="assets/js/market-orders.js?v=4" defer></script>
+<script src="assets/js/market-premium.js?v=1" defer></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

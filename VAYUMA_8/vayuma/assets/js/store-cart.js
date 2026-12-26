@@ -303,8 +303,13 @@
           addToCart(btn.getAttribute('data-cart-add'), qty > 0 ? qty : 1);
           if (btn.getAttribute('data-cart-buy') === '1') { window.location.href = 'cart.php'; return; }
           var old = btn.textContent;
-          btn.textContent = 'Added to Cart';
-          setTimeout(function () { btn.textContent = old; }, 1400);
+          btn.textContent = copy('Added to Cart', 'Imewekwa Kendeni');
+          btn.classList.add('is-added');
+          setTimeout(function () { btn.textContent = old; btn.classList.remove('is-added'); }, 1400);
+          // 2026-12-26 premium UX: one-line toast confirms the cart count moved.
+          if (window.vayumaToast) {
+            window.vayumaToast(copy('Added to cart', 'Imewekwa kendeni') + ' · ' + readCart().length + copy(' item(s)', ' kipengele'), {});
+          }
         });
       })(btns[i]);
     }

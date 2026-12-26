@@ -30,6 +30,7 @@ $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'gen
 <?php require __DIR__ . '/pwa.php'; ?>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle) ?> | VAYUMA TRIX</title>
 <link rel="stylesheet" href="frontend/css/tokens.css?v=20261130-premium">
 <link rel="stylesheet" href="frontend/css/components.css">

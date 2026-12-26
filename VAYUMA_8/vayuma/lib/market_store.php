@@ -226,7 +226,8 @@ if (!function_exists('vayuma_ms_render_card')) {
         }
         $html .= '</a>';
         if (!$isSold) {
-            $html .= '<button type="button" class="mkt-fav mkt-fav--card" data-fav="' . $id . '" aria-label="' . $h($lang === 'sw' ? 'Hifadhi' : 'Save') . '"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.3C.6 8.6 2.2 5 5.6 5c2 0 3.3 1.1 4.4 2.5h.1C11.2 6.1 12.5 5 14.4 5c3.4 0 5 3.6 3.6 6.7C19.5 16.4 12 21 12 21z"/></svg></button>';
+            $mktFavOn = !empty($product['viewer_fav']);
+            $html .= '<button type="button" class="mkt-fav mkt-fav--card' . ($mktFavOn ? ' is-active' : '') . '" data-fav="' . $id . '" data-fav-on="' . ($mktFavOn ? '1' : '0') . '" aria-pressed="' . ($mktFavOn ? 'true' : 'false') . '" aria-label="' . $h($lang === 'sw' ? 'Hifadhi' : 'Save') . '"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.3C.6 8.6 2.2 5 5.6 5c2 0 3.3 1.1 4.4 2.5h.1C11.2 6.1 12.5 5 14.4 5c3.4 0 5 3.6 3.6 6.7C19.5 16.4 12 21 12 21z"/></svg></button>';
         }
         $html .= '<div class="mkt-product-card__body">';
         // 2026-12-13 Kilimall card (user order): 2-line title, bold 16px KES
