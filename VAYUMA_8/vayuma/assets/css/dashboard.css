@@ -332,3 +332,245 @@ html body .fd-overview-page .va-icon {
 }
 html body .fd-ledger__go .va-icon { width: 14px; height: 14px; }
 html body .dck-ai__mark .va-icon { width: 100%; height: 100%; }
+
+/* ============================================================
+   VAYUMA — Premium Sidebar Design
+   Dark emerald canvas, grouped sections, consistent icons,
+   English-only labels, polished hover states.
+   ============================================================ */
+.va-sidebar {
+  position: relative;
+  width: 260px;
+  flex: 0 0 260px;
+  min-width: 260px;
+  background: #071710;
+  border-right: 1px solid #1A2E20;
+  color: #E5E7EB;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: 50;
+}
+
+.va-sidebar--logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px;
+  border-bottom: 1px solid #1A2E20;
+  background: #0A1F14;
+}
+
+.va-sidebar--logo img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex: 0 0 auto;
+}
+
+.va-sidebar--logo > div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.va-sidebar--logo strong {
+  font-size: 17px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.01em;
+}
+
+.va-sidebar--logo small {
+  font-size: 11px;
+  color: #9CA3AF;
+  letter-spacing: 0.02em;
+}
+
+.va-sidebar--nav {
+  padding: 16px 0;
+  overflow-y: auto;
+}
+
+.va-sidebar--group {
+  margin-bottom: 16px;
+}
+
+.va-sidebar--group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #9CA3AF;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.va-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #CBD5E1;
+  text-decoration: none;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.va-nav-item:hover {
+  background: rgba(15, 81, 42, 0.15);
+  color: #FFFFFF;
+}
+
+.va-nav-item--active {
+  background: rgba(15, 81, 42, 0.25);
+  border-right: 3px solid #34D399;
+  color: #FFFFFF;
+  margin-right: -1px;
+}
+
+.va-nav-icon {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: #9CA3AF;
+}
+
+.va-nav-item--active .va-nav-icon {
+  color: #34D399;
+}
+
+.va-nav-item:hover .va-nav-icon {
+  color: #34D399;
+}
+
+.va-nav-label {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.va-sidebar--bottom {
+  margin-top: 24px;
+  padding: 16px;
+  border-top: 1px solid #1A2E20;
+}
+
+.va-install-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid #D6DEDA;
+  background: #FFFFFF;
+  color: #13271C;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  margin-bottom: 8px;
+}
+
+.va-install-entry:hover {
+  background: #F3F4F6;
+}
+
+.va-install-entry__icon {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+}
+
+.va-logout-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid #E2E8E6;
+  background: #FFFFFF;
+  color: #B91C1C;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.va-logout-item:hover {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+}
+
+.va-logout-item svg {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: #B91C1C;
+}
+
+/* Mobile sidebar */
+.va-sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 12, 8, 0.6);
+  z-index: 45;
+  display: none;
+}
+
+.va-sidebar-overlay--active {
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .va-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    height: 100dvh;
+    width: min(280px, 86vw);
+    max-width: 86vw;
+    overflow-y: auto;
+    z-index: calc(var(--va-z-modal) + 1);
+    transform: translateX(-110%);
+    transition: transform 0.2s ease;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+
+  .va-sidebar--open {
+    transform: translateX(0);
+  }
+
+  .va-sidebar-overlay--active {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: calc(var(--va-z-modal));
+  }
+
+  .va-sidebar-open {
+    overflow: hidden;
+  }
+}
+
+@media (min-width: 768px) {
+  .va-mobile-menu-btn,
+  .va-dash-topbar .va-mobile-menu-btn,
+  .va-sidebar-close {
+    display: none !important;
+  }
+}
