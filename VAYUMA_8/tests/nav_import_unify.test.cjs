@@ -94,7 +94,9 @@ const scss = read('assets/css/storefront.css');
 // joined the flex line (user: "The search button in market place overlaps with
 // the cart button") — 120px keeps every control in its own lane.
 assert.ok(scss.includes('flex: 1; min-width: 120px; height: 40px'), 'search input flexes');
-assert.ok(scss.includes('position: static; flex-shrink: 0; width: 36px'), 'search button in-flow');
+// PIN OVERRIDE (2026-12-26 header polish): the GO button grew to a 40px
+// circle matching the 40px input — still in-flow, still its own lane.
+assert.ok(scss.includes('position: static; flex-shrink: 0; width: 40px'), 'search button in-flow');
 assert.ok(scss.includes('grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%'), 'category grid fits the viewport');
 // Pin override 2026-12-15 user: heading sliced behind the dock — clearance 120px.
 assert.ok(scss.includes('.vayuma-store { padding-bottom: 120px; }'), 'store clears the dock at 120px');

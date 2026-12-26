@@ -508,8 +508,11 @@
 }
 .vayuma-store .mkt-store-head__back {
   width: 36px; height: 36px; flex: 0 0 36px; display: inline-flex; align-items: center; justify-content: center;
-  background: #16211C; color: #E8F3EE; border: 1px solid #24352C; border-radius: 12px; cursor: pointer;
+  background: #16211C; color: #E8F3EE; border: 1px solid #24352C; border-radius: 9999px; cursor: pointer;
+  transition: background 0.2s ease, transform 0.15s ease;
 }
+.vayuma-store .mkt-store-head__back:hover { background: #1E2C26; }
+.vayuma-store .mkt-store-head__back:active { transform: scale(0.92); }
 /* 2026-12-14 audit: the search button overlapped the input and sliced
    "Search produce..." — input and button are now flex siblings. */
 .vayuma-store .mkt-store-head__form { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
@@ -523,10 +526,13 @@
 }
 .vayuma-store .mkt-store-head__search::placeholder { color: #7C948A; }
 .vayuma-store .mkt-store-head__go {
-  position: static; flex-shrink: 0; width: 36px; height: 36px; display: inline-flex;
+  position: static; flex-shrink: 0; width: 40px; height: 40px; display: inline-flex;
   align-items: center; justify-content: center; background: #10B981; color: #04120C;
-  border: 0; border-radius: 12px; cursor: pointer;
+  border: 0; border-radius: 9999px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
+.vayuma-store .mkt-store-head__go .va-icon { width: 18px; height: 18px; }
+.vayuma-store .mkt-store-head__go:hover { background: #34D399; box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35); }
+.vayuma-store .mkt-store-head__go:active { transform: scale(0.92); }
 .vayuma-store .mkt-store-head__sell {
   flex: 0 0 auto; background: #10B981; color: #04120C; font-weight: 700; font-size: 13px;
   padding: 9px 14px; border-radius: 9999px; text-decoration: none; white-space: nowrap;
@@ -653,8 +659,11 @@
 .vayuma-store .mkt-store-head__cart {
   position: relative; flex: 0 0 40px; width: 40px; height: 40px; display: inline-flex;
   align-items: center; justify-content: center; background: rgba(16, 185, 129, 0.15); color: #6EE7B7;
-  border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 12px; text-decoration: none;
+  border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 9999px; text-decoration: none;
+  transition: background 0.2s ease, transform 0.15s ease;
 }
+.vayuma-store .mkt-store-head__cart:hover { background: rgba(16, 185, 129, 0.26); }
+.vayuma-store .mkt-store-head__cart:active { transform: scale(0.92); }
 .vayuma-store .mkt-cart-badge {
   position: absolute; top: 1px; right: 1px; min-width: 15px; height: 15px; padding: 0 4px;
   background: #10B981; color: #04120C; font: 700 10px/17px var(--font-sans);
@@ -734,30 +743,37 @@
 @media (max-width: 420px) {
   .vayuma-store .mkt-store-head {
     display: grid; grid-template-columns: 36px minmax(0, 1fr) 40px;
-    gap: 6px; padding: 8px 10px;
+    gap: 6px; padding: 8px 10px; height: auto; min-height: 52px;
   }
   .vayuma-store .mkt-store-head__back { grid-column: 1; grid-row: 1; }
   .vayuma-store .mkt-store-head__form { grid-column: 2; grid-row: 1; width: 100%; }
   .vayuma-store .mkt-store-head__search { padding-inline: 10px; font-size: 12px; }
-  .vayuma-store .mkt-store-head__go { width: 34px; height: 34px; flex-basis: 34px; }
+  .vayuma-store .mkt-store-head__go { width: 36px; height: 36px; flex-basis: 36px; }
   .vayuma-store .mkt-store-head__cart { grid-column: 3; grid-row: 1; width: 40px; }
+  /* 2026-12-26 fix: sell spans cols 1-2 of row 2 — the language pill keeps
+     col 3 (see the <=420px rule near the top of this file). The old
+     "1 / -1" span pushed both onto the same cell and they overlapped. */
   .vayuma-store .mkt-store-head__sell {
-    grid-column: 1 / -1; grid-row: 2; justify-self: stretch; min-height: 36px;
+    grid-column: 1 / 3; grid-row: 2; justify-self: stretch; min-height: 36px;
     text-align: center; padding: 8px 12px;
   }
-  .vayuma-store .mkt-bar { top: 106px; }
+  .vayuma-store .mkt-bar { top: 102px; }
 }
 @media (max-width: 340px) {
   .vayuma-store .mkt-store-head { grid-template-columns: 32px minmax(0, 1fr) 36px; gap: 5px; padding-inline: 8px; }
   .vayuma-store .mkt-store-head__back { width: 32px; height: 36px; }
   .vayuma-store .mkt-store-head__cart { width: 36px; flex-basis: 36px; height: 36px; }
-  .vayuma-store .mkt-store-head__go { width: 32px; flex-basis: 32px; }
-  .vayuma-store .mkt-bar { top: 106px; }
+  .vayuma-store .mkt-store-head__go { width: 32px; height: 36px; flex-basis: 32px; }
+  .vayuma-store .mkt-bar { top: 102px; }
 }
 
 /* 2026-12-15 user polish: 40px cart button — 6px vertical padding keeps the
-   pinned 52px header height intact. */
-.vayuma-store .mkt-store-head { height: 52px; padding: 6px 12px; box-sizing: border-box; }
+   pinned 52px header height intact. 2026-12-26 fix: the fixed height applied
+   to the <=420px two-row grid too, clipping the Sell/Language row — it is now
+   desktop-width only; mobile derives its height from the grid. */
+@media (min-width: 421px) {
+  .vayuma-store .mkt-store-head { height: 52px; padding: 6px 12px; box-sizing: border-box; }
+}
 .vayuma-store .mkt-store-head__form { position: relative; }
 .vayuma-store .mkt-store-head__search { padding-right: 42px; }
 .vayuma-store .mkt-store-head__go { right: 3px; top: 2px; }

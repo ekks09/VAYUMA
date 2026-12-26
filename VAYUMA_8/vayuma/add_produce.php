@@ -189,7 +189,7 @@ $editStatus = (string)($editListing['status'] ?? 'available');
 
 <title><?= $isEdit ? 'Edit Listing' : 'List Produce' ?> | VAYUMA Agri Store</title>
 
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store2">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store3">
 <style>
 /* Listing form on the storefront design system (same family as the browse
    page). Scoped under .mkt-form so nothing leaks into other pages. */

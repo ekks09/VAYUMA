@@ -110,7 +110,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 ?>
 
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store2">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store3">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container">
 

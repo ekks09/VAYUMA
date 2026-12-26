@@ -1,0 +1,31 @@
+/* VAYUMA — shared dashboard sidebar polish (2026-12-26).
+   Loaded from includes/pwa.php so EVERY page that renders
+   includes/dashboard_sidebar.php (marketplace, buyer, consumer, admin,
+   calendar, farms, notifications, ...) gets the same treatment as the
+   farmer dashboard: polished group headings, aligned and consistently
+   sized icons, and comfortable row rhythm. Scoped to sidebar markup. */
+html body .va-sidebar--group { display: grid; gap: 2px; padding: 10px 12px 4px; }
+html body .va-sidebar--group-title {
+  margin: 4px 4px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-muted, #64786D);
+}
+html body .va-sidebar :is(.va-nav-item, .va-logout-item) .va-nav-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  min-width: 22px;
+  flex: 0 0 22px;
+}
+html body .va-sidebar :is(.va-nav-item, .va-logout-item) .va-nav-icon .va-icon {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+html body .va-sidebar--nav a.va-nav-item { min-height: 40px; align-items: center; }
+html body .va-sidebar--nav a.va-nav-item > span { flex: 1 1 auto; min-width: 0; }
+html body .va-sidebar--bottom .va-install-entry .va-icon,
+html body .va-sidebar--bottom svg.va-icon { width: 20px; height: 20px; }
