@@ -1,5 +1,4 @@
 <?php
-<?php
 /** Match Kenyan phone numbers entered in local or international form. */
 function vayuma_login_phone_variants(string $identifier): array
 {
