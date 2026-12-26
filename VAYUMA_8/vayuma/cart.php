@@ -32,7 +32,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store2">
 </head>
 <body>
 <main class="va-page-main vayuma-store" id="va-main-content">
@@ -86,6 +86,12 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
         </label>
         <?php if ($paystackMarketplaceEnabled): ?>
           <label class="mkt-cart-field" for="mktCartPaymentEmail"><span>Email for Paystack receipts</span><input type="email" id="mktCartPaymentEmail" maxlength="254" autocomplete="email" required></label>
+          <?php $checkoutMethods = vayuma_checkout_methods(); ?>
+          <?php if ($checkoutMethods): ?>
+          <div class="mkt-cart-methods" role="list" aria-label="Payment methods at checkout">
+            <?php foreach ($checkoutMethods as $methodLabel): ?><span class="mkt-cart-methods__chip" role="listitem"><?= h($methodLabel) ?></span><?php endforeach; ?>
+          </div>
+          <?php endif; ?>
           <p class="mkt-cart-pay"><?= h($sw ? 'Lipa kupitia Paystack kwa njia zilizowezeshwa kwa akaunti hii ya VAYUMA. Makubaliano ya uwasilishaji yanafanywa na muuzaji na hayajajumuishwa kwenye jumla hii. ' : 'Pay through Paystack’s secure hosted checkout using methods enabled for this VAYUMA account. Delivery is arranged with the seller and is not included in this total. ') ?><?= h($sellerSettlementNotice) ?> <?= h($sw ? 'Maagizo yaliyolipiwa yakikataliwa au kughairiwa huingia kwenye mchakato wa kurejesha fedha wa Paystack.' : 'Declined or cancelled paid orders enter Paystack refund processing.') ?></p>
         <?php else: ?>
           <p class="mkt-cart-pay">All marketplace orders use Paystack checkout with payment methods confirmed for this merchant account. Checkout is temporarily unavailable until the account configuration is verified.</p>
@@ -107,6 +113,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
     </div>
   </div>
 </main>
-<script src="assets/js/store-cart.js?v=3" defer></script>
+<script src="assets/js/store-cart.js?v=4" defer></script>
+<script src="assets/js/market-premium.js?v=1" defer></script>
 </body>
 </html>

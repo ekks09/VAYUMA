@@ -33,6 +33,51 @@ function vayuma_marketplace_fee_label(): string
 }
 
 /**
+ * The checkout payment methods this environment actually enables, read from
+ * PAYSTACK_CHECKOUT_CHANNELS (the same allowlist the configuration gate
+ * validates). Human-readable channel names only — never keys, URLs or secrets.
+ * Returns [] when nothing (or nothing valid) is configured; callers fall back
+ * to generic copy instead of inventing methods.
+ */
+function vayuma_checkout_methods(): array
+{
+    static $cached = null;
+    if ($cached !== null) return $cached;
+    $labels = [
+        'card' => 'Card (Visa, Mastercard, Verve)',
+        'bank' => 'Bank transfer',
+        'bank_account' => 'Bank account',
+        'ussd' => 'USSD',
+        'mobile_money' => 'Mobile money (M-Pesa)',
+        'qr' => 'QR code',
+        'paylater' => 'Pay later',
+    ];
+    $valid = array_keys($labels);
+    $raw = trim((string)(getenv('PAYSTACK_CHECKOUT_CHANNELS') ?: ''));
+    $out = [];
+    if ($raw !== '') {
+        foreach (array_map('trim', explode(',', $raw)) as $channel) {
+            if (isset($labels[$channel]) && !in_array($labels[$channel], $out, true)) {
+                $out[] = $labels[$channel];
+            }
+        }
+    }
+    // $valid is referenced to keep the allowlist explicit and greppable.
+    unset($valid);
+    return $cached = $out;
+}
+
+/**
+ * One-line sentence fragment listing the enabled checkout methods
+ * ("Card (Visa, Mastercard, Verve) · Mobile money (M-Pesa) · Bank transfer"),
+ * or '' when no methods are configured.
+ */
+function vayuma_checkout_methods_label(): string
+{
+    return implode(' · ', vayuma_checkout_methods());
+}
+
+/**
  * Named, value-free readiness report for health diagnostics.
  *
  * Every entry is a boolean derived from the environment (the production

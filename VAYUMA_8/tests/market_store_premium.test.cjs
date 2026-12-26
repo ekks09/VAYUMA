@@ -16,18 +16,21 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 const addProduce = read('add_produce.php');
 assert.ok(addProduce.includes('name="produce_name"') && addProduce.includes('name="category_id"') && addProduce.includes('name="quantity"') && addProduce.includes('name="unit"') && addProduce.includes('name="price_per_unit"') && addProduce.includes('name="location"') && addProduce.includes('name="image"'), 'essential fields kept (endpoint contract)');
-for (const req of ['produce_name', 'category_id', 'quantity', 'unit', 'price_per_unit', 'location']) {
-  assert.ok(new RegExp('name="' + req + '"[\\s\\S]{0,240}?required|required[\\s\\S]{0,240}?name="' + req + '"').test(addProduce), req + ' still required for a real listing');
+// PIN OVERRIDE (2026-12-26 user: "reduce all unnecessary produce listing
+// questions"): location is auto-filled from the farm/profile and optional —
+// the save endpoint falls back server-side instead of blocking the farmer.
+for (const req of ['produce_name', 'category_id', 'quantity', 'unit', 'price_per_unit']) {
+  assert.ok(new RegExp('name="' + req + '"' + '[\\s\\S]{0,400}?required').test(addProduce), req + ' still required for a real listing');
 }
-assert.ok(addProduce.includes('<details class="produce-more"'), 'optional details collapse');
+assert.ok(addProduce.includes('<details class="mkt-more'), 'optional details collapse');
 assert.ok(addProduce.includes('More details (optional)'), 'collapse label');
-const moreIdx = addProduce.indexOf('<details class="produce-more"');
+const moreIdx = addProduce.indexOf('<details class="mkt-more');
 assert.ok(moreIdx > 0, 'details block exists');
 for (const opt of ['harvest_date', 'description', 'availability']) {
   assert.ok(addProduce.indexOf('name="' + opt + '"') > moreIdx, opt + ' lives inside the collapsed block');
   assert.ok(!new RegExp('name="' + opt + '"[\\s\\S]{0,120}?required').test(addProduce), opt + ' never required');
 }
-assert.ok(addProduce.includes("<?= $ci === 0 ? ' selected' : '' ?>"), 'category preselected (zero-touch)');
+assert.ok(addProduce.includes("$apCatIndex === 1 ? ' selected' : ''") || addProduce.includes('$isEdit'), 'category preselected (zero-touch, edit-aware)');
 assert.ok(addProduce.includes('action="auth/save_produce_listing.php"'), 'endpoint unchanged');
 
 const details = read('produce_details.php');

@@ -53,6 +53,17 @@
   }
 
   /* ---------- votes (AJAX, no reload) ---------- */
+  // vote.php's contract is { post_key, direction: up|down|clear,
+  // client_mutation_id } inside a { ok, data } envelope. This handler used
+  // to send { post_id, value } and read data.score off the envelope, so
+  // every vote failed validation (422) and the pill silently never moved.
+  function postKeyFor(form, postId) {
+    var rendered = form.getAttribute('data-post-key');
+    if (rendered) { return rendered; }
+    var raw = String(postId || '');
+    if (/^[a-f0-9]{16,64}$/i.test(raw)) { return raw.toLowerCase(); }
+    return raw.replace(/[^0-9]/g, '').padStart(16, '0');
+  }
   qsa('[data-vc-vote-form]').forEach(function (form) {
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -61,17 +72,21 @@
       var value = pressed ? parseInt(pressed.getAttribute('data-vc-vote'), 10) : 1;
       var body = new FormData();
       body.append('csrf_token', csrfToken());
-      body.append('post_id', postId);
-      body.append('value', String(value));
+      body.append('post_key', postKeyFor(form, postId));
+      body.append('direction', value === -1 ? 'down' : 'up');
+      body.append('client_mutation_id', 'cm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
       fetch('api/community/vote.php', { method: 'POST', body: body, credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
-        .then(function (data) {
-          if (!data || !data.ok) { return; }
+        .then(function (envelope) {
+          if (!envelope || !envelope.ok || !envelope.data) { return; }
+          var data = envelope.data;
           var score = form.querySelector('[data-vc-score]');
           if (score) { score.textContent = String(data.score); }
+          // The server toggles: re-sending the same direction clears the
+          // vote (user_vote 0), so pressed state follows user_vote.
+          var mine = Number(data.user_vote) || 0;
           qsa('[data-vc-vote]', form).forEach(function (btn) {
-            var mine = parseInt(btn.getAttribute('data-vc-vote'), 10) === value;
-            btn.setAttribute('aria-pressed', mine ? 'true' : 'false');
+            btn.setAttribute('aria-pressed', parseInt(btn.getAttribute('data-vc-vote'), 10) === mine ? 'true' : 'false');
           });
         })
         .catch(function () { /* offline: keep the local score */ });
@@ -87,11 +102,34 @@
 
   function loadComments(postId) {
     if (!drawerList) { return; }
-    fetch('api/community/comments.php?post_id=' + encodeURIComponent(postId), { credentials: 'same-origin' })
+    // comments.php is keyed by post_key and returns comment objects in the
+    // { ok, data } envelope — the old ?post_id= request always 422'd and
+    // data.html never existed, so the drawer stayed blank. Render with
+    // textContent only: comment bodies are member text, never HTML.
+    var key = /^[a-f0-9]{16,64}$/i.test(String(postId || ''))
+      ? String(postId).toLowerCase()
+      : String(postId || '').replace(/[^0-9]/g, '').padStart(16, '0');
+    fetch('api/community/comments.php?post_key=' + encodeURIComponent(key), { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (!data || !data.ok) { return; }
-        drawerList.innerHTML = data.html;
+      .then(function (envelope) {
+        if (!envelope || !envelope.ok || !envelope.data) { return; }
+        drawerList.textContent = '';
+        (envelope.data.comments || []).forEach(function (c) {
+          var li = document.createElement('li');
+          li.className = 'vc-comment';
+          var meta = document.createElement('div');
+          meta.className = 'vc-comment__meta';
+          var who = document.createElement('strong');
+          who.textContent = '@' + ((c.author && c.author.handle) || c.author_display || '');
+          meta.appendChild(who);
+          li.appendChild(meta);
+          var p = document.createElement('p');
+          p.textContent = c.body || '';
+          li.appendChild(p);
+          drawerList.appendChild(li);
+        });
+        var count = document.querySelector('#vc-post-' + postId + ' [data-vc-comment-count]');
+        if (count && typeof envelope.data.total !== 'undefined') { count.textContent = String(envelope.data.total); }
       })
       .catch(function () {});
   }
@@ -125,15 +163,23 @@
     drawerForm.addEventListener('submit', function (e) {
       e.preventDefault();
       var postId = drawerPost ? drawerPost.value : '0';
-      var body = new FormData(drawerForm);
+      // comments.php POST contract: { post_key, parent_id, body,
+      // client_mutation_id }. Forwarding the raw form sent post_id /
+      // parent_comment_id, which the API rejects.
+      var textEl = drawerForm.querySelector('textarea[name="body"]') || drawerForm.querySelector('textarea');
+      var body = new FormData();
       body.append('csrf_token', csrfToken());
+      body.append('post_key', /^[a-f0-9]{16,64}$/i.test(String(postId || ''))
+        ? String(postId).toLowerCase()
+        : String(postId || '').replace(/[^0-9]/g, '').padStart(16, '0'));
+      if (drawerParent && drawerParent.value) { body.append('parent_id', drawerParent.value); }
+      body.append('body', textEl ? textEl.value : '');
+      body.append('client_mutation_id', 'cmc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
       fetch('api/community/comments.php', { method: 'POST', body: body, credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (data) {
           if (!data || !data.ok) { return; }
-          if (drawerList) { drawerList.innerHTML = data.html; }
-          var count = document.querySelector('#vc-post-' + postId + ' [data-vc-comment-count]');
-          if (count) { count.textContent = String(data.count); }
+          loadComments(postId);
           if (drawerParent) { drawerParent.value = ''; }
           drawerForm.reset();
         })

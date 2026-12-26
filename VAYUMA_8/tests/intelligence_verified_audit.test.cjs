@@ -101,7 +101,9 @@ test('add-produce never blocks listing on verification (2026-12-13 user order)',
   // (it pushed the name field below the fold); the language copy stays and
   // verification still never gates listing.
   assert.ok(!page.includes("t('mkt_verified_required_title')"), 'advisory card removed from the form page');
-  assert.ok(page.includes('verification must NEVER block listing'), 'unblock documented in code');
+  // PIN OVERRIDE (2026-12-26 listing redesign): the rebuilt form keeps the rule at the endpoint it protects.
+  const saveRule = read('auth/save_produce_listing.php');
+  assert.match(saveRule, /verification must never block listing/i, 'unblock documented at the save endpoint');
   const save = read('auth/save_produce_listing.php');
   assert.ok(!save.includes('vayuma_farmer_is_verified($conn'), 'save endpoint does not gate on verification');
   assert.ok(save.includes('vayuma_csrf_valid()'), 'CSRF still enforced');

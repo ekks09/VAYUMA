@@ -29,7 +29,7 @@ $full_name = $_SESSION['full_name'] ?? 'Buyer';
 $userRole = (string)$_SESSION['role'];
 $activePage = basename($_SERVER['PHP_SELF']);
 $schemaMissing = [];
-foreach (['saved_items', 'produce_listings', 'orders'] as $t) {
+foreach (['saved_items', 'produce_listings', 'mp_orders'] as $t) {
     if (!vayuma_schema_has_table($conn, $t)) {
         $schemaMissing[] = $t;
     }
@@ -74,31 +74,19 @@ $stmt->close();
 $savedCount = $savedAvailable ? count($savedItems) : null;
 
 // ── Recent orders with timeline ──
+// Read BOTH order tables: store checkout writes mp_orders (marketplace_orders.php
+// is its listing page) while this dashboard used to read only the legacy
+// `orders` table, so every order placed through the store was invisible here.
+// The shared helper normalizes column names, tags each row's `source`, and
+// degrades per-table; it returns null only when no table could be read.
 $recentOrders = [];
 $ordersAvailable = true;
 try {
-$stmt = $conn->prepare(
-    'SELECT o.id, o.produce_listing_id, o.quantity, o.unit, o.price_per_unit, o.total_amount,
-            o.status, o.created_at, pl.produce_name, pl.image,
-            u.full_name AS seller_name
-     FROM orders o
-     LEFT JOIN produce_listings pl ON pl.id = o.produce_listing_id
-     LEFT JOIN users u ON o.seller_id = u.id
-     WHERE o.buyer_id = ?
-     ORDER BY o.created_at DESC
-     LIMIT 5'
-);
-if (!$stmt) throw new RuntimeException('Orders prepare failed');
-$stmt->bind_param('i', $user_id);
-if (!$stmt->execute()) throw new RuntimeException('Orders query failed');
-$ordersResult = $stmt->get_result();
-if (!$ordersResult) throw new RuntimeException('Orders results unavailable');
-while ($row = $ordersResult->fetch_assoc()) {
-    $recentOrders[] = $row;
-}
-$stmt->close();
-
-} catch (Throwable $e) { error_log('Buyer orders unavailable: '.$e->getMessage()); $recentOrders=[]; $ordersAvailable=false; }
+    require_once __DIR__ . '/lib/market_orders.php';
+    $helperRows = vayuma_mo_buyer_recent_orders($conn, $user_id, null, 5);
+    if ($helperRows === null) throw new RuntimeException('Orders results unavailable');
+    $recentOrders = $helperRows;
+} catch (Throwable $e) { error_log('Buyer orders unavailable: '.get_class($e)); $recentOrders=[]; $ordersAvailable=false; }
 
 require_once __DIR__ . '/includes/workspace_components.php';
 $buyerSummary = vayuma_buyer_summary($conn, $user_id);
@@ -110,6 +98,7 @@ $mobileNav = true;
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 <?php if ($schemaMissing): ?><div class="va-toast va-toast--warn" role="status" aria-live="polite"><strong>Database schema incomplete.</strong> Run <a href="admin_setup.php">Admin &rarr; Database Setup</a>: <?= h(implode(', ', $schemaMissing)) ?>.</div><?php endif; ?>
+
 <main class="va-page-main" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid">
     <?php if ($user_id > 0): ?>
@@ -156,15 +145,19 @@ require_once __DIR__ . '/includes/ui_simple.php';
           } else {
               $body = vayuma_rd_list(array_map(static function (array $order): array {
                   $status = (string)($order['status'] ?? '');
+                  $isStoreOrder = (($order['source'] ?? '') === 'mp');
                   return [
-                      'title' => vayuma_rd_t('order_n', (int)($order['id'] ?? 0)) . ((string)($order['produce_name'] ?? '') !== '' ? ' · ' . $order['produce_name'] : ''),
+                      'title' => ((($order['order_code'] ?? '') !== '') ? (string)$order['order_code'] : vayuma_rd_t('order_n', (int)($order['id'] ?? 0))) . ((string)($order['produce_name'] ?? '') !== '' ? ' · ' . $order['produce_name'] : ''),
                       'meta' => [
                           trim(($order['quantity'] ?? '') . ' ' . ($order['unit'] ?? '')),
                           'KES ' . number_format((float)($order['total_amount'] ?? 0), 2),
                           !empty($order['seller_name']) ? vayuma_rd_t('seller', $order['seller_name']) : '',
-                          $status === 'accepted' ? vayuma_rd_t('review_payment') : '',
+                          (!$isStoreOrder && $status === 'accepted') ? vayuma_rd_t('review_payment') : '',
                       ],
-                      'href' => $status === 'accepted' ? 'payment.php?order_id=' . (int)($order['id'] ?? 0) : 'my_orders.php',
+                      // Ids overlap between orders and mp_orders, so the
+                      // legacy payment URL must never receive a store
+                      // order id (and vice versa): route by source.
+                      'href' => $isStoreOrder ? 'marketplace_orders.php' : ($status === 'accepted' ? 'payment.php?order_id=' . (int)($order['id'] ?? 0) : 'my_orders.php'),
                       'status' => $status,
                       'date' => $order['created_at'] ?? null,
                   ];

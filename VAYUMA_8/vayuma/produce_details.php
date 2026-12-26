@@ -110,7 +110,7 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
 ?>
 
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261219-p4">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store2">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container">
 
@@ -262,6 +262,12 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
             <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Harvest Date</div>
             <div class="va-font-semibold va-text-sm"><?= h($produce['harvest_date']) ?></div>
           </div>
+          <?php if (($produce['availability'] ?? 'ready') === 'preharvest'): ?>
+          <div>
+            <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Availability</div>
+            <div class="va-font-semibold va-text-sm" style="color:#B45309;">Pre-harvest — book now, pay at harvest</div>
+          </div>
+          <?php endif; ?>
         </div>
 
         <!-- 2026-12-13 online-store build: quantity + Add to Cart / Buy Now (Kilimall-style) -->
@@ -270,7 +276,11 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
           <div class="mkt-buyrow">
             <label class="mkt-buyrow__qty" for="pdQty">
               <span>Quantity (<?= h($produce['unit']) ?>)</span>
-              <input id="pdQty" class="mkt-buyrow__qtyin tnum" type="number" min="0.01" max="<?= h($produce['quantity']) ?>" step="0.01" value="1" inputmode="decimal">
+              <span class="mkt-stepper">
+                <button type="button" class="mkt-stepper__btn" data-qty-step="-1" aria-label="Reduce quantity">−</button>
+                <input id="pdQty" class="mkt-buyrow__qtyin tnum" type="number" min="0.01" max="<?= h($produce['quantity']) ?>" step="0.01" value="1" inputmode="decimal">
+                <button type="button" class="mkt-stepper__btn" data-qty-step="1" data-qty-bigstep="1" aria-label="Increase quantity">+</button>
+              </span>
             </label>
             <div class="mkt-buyrow__actions">
               <button type="button" class="mkt-card-order mkt-buyrow__cart" data-cart-add="<?= (int)$produce_id ?>" data-cart-qty="pdQty">Add to Cart</button>
@@ -332,7 +342,13 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
         <?php if ($currentUserId > 0 && $canPlaceOrder && (int)$produce['farmer_id'] !== $currentUserId && $produce['status'] === 'available'): ?>
         <div class="va-card va-card--p va-mb-6" id="request-produce" style="background:#f8fafc;border-color:#e2e8f0;">
           <h3 class="va-font-semibold va-text-primary va-mb-2"><svg class="va-icon" width="20" height="20"><use href="frontend/images/icons.svg?v=20261218#va-icon-marketplace"/></svg> Paystack Produce Checkout</h3>
-          <p class="va-text-muted va-text-sm va-mb-3">All new produce orders must use Paystack checkout with mobile money (M-Pesa where enabled); other merchant-enabled Paystack methods may appear. Cash and unpaid order requests are not available.</p>
+          <p class="va-text-muted va-text-sm va-mb-3">All new produce orders must use Paystack checkout. Cash and unpaid order requests are not available.</p>
+          <?php $pdCheckoutMethods = vayuma_checkout_methods(); ?>
+          <?php if ($pdCheckoutMethods): ?>
+          <div class="mkt-cart-methods" role="list" aria-label="Payment methods at checkout">
+            <?php foreach ($pdCheckoutMethods as $pdMethod): ?><span class="mkt-cart-methods__chip" role="listitem"><?= h($pdMethod) ?></span><?php endforeach; ?>
+          </div>
+          <?php endif; ?>
           <button type="button" data-open-order-modal class="va-btn va-btn--primary va-btn--lg va-w-full" <?= $paystackMarketplaceEnabled ? '' : 'disabled' ?>><?= $paystackMarketplaceEnabled ? 'Continue to Paystack checkout' : 'Paystack checkout temporarily unavailable' ?></button>
         </div>
         <?php elseif ($currentUserId > 0 && (int)$produce['farmer_id'] === $currentUserId): ?>
@@ -404,10 +420,18 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
     <?php endif; ?>
   </nav>
 
-  <!-- Sticky action bar (spec §7.4/§7.5): contact + Request to Buy, one thumb away. -->
+  <!-- Sticky action bar (spec §7.4/§7.5): contact + Request to Buy, one thumb away.
+       2026-12-26 premium UX: the live total now rides in the bar, and a share
+       button spreads the listing (Web Share with clipboard fallback). -->
   <div class="mkt-actionbar" role="region" aria-label="<?= h(vayuma_lang_is_sw() ? 'Vitendo vya tangazo' : 'Listing actions') ?>">
-    <button class="mkt-fav<?= $mpIsFav ? ' is-active' : '' ?>" data-fav="<?= (int)$produce['id'] ?>" aria-label="<?= h(vayuma_lang_is_sw() ? 'Hifadhi' : 'Save') ?>">
+    <?php if (($produce['status'] ?? '') === 'available'): ?>
+      <span class="mkt-actionbar__price tnum" aria-label="<?= h(vayuma_lang_is_sw() ? 'Bei' : 'Price') ?>"><?= h(vayuma_pd_kes((float)$produce['price_per_unit'])) ?><small>/<?= h($produce['unit']) ?></small></span>
+    <?php endif; ?>
+    <button class="mkt-fav<?= $mpIsFav ? ' is-active' : '' ?>" data-fav="<?= (int)$produce['id'] ?>" data-fav-on="<?= $mpIsFav ? '1' : '0' ?>" aria-pressed="<?= $mpIsFav ? 'true' : 'false' ?>" aria-label="<?= h(vayuma_lang_is_sw() ? 'Hifadhi' : 'Save') ?>">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.3C.6 8.6 2.2 5 5.6 5c2 0 3.3 1.1 4.4 2.5h.1C11.2 6.1 12.5 5 14.4 5c3.4 0 5 3.6 3.6 6.7C19.5 16.4 12 21 12 21z"/></svg>
+    </button>
+    <button class="mkt-share" type="button" data-share data-share-title="<?= h($produce['produce_name']) ?>" aria-label="<?= h(vayuma_lang_is_sw() ? 'Shiriki' : 'Share') ?>">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-3.9M8.6 13.5l6.8 3.9"/></svg>
     </button>
     <?php /* 2026-12-13 PWA inspection: Call/WhatsApp moved to the one-tap
              contact bar below — one home for contact, no duplicate buttons
@@ -482,8 +506,9 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
     </div>
   </div>
 </div>
-<script src="assets/js/store-cart.js?v=3" defer></script>
-<script src="assets/js/market-orders.js?v=3" defer></script>
+<script src="assets/js/store-cart.js?v=4" defer></script>
+<script src="assets/js/market-orders.js?v=4" defer></script>
+<script src="assets/js/market-premium.js?v=1" defer></script>
 
 <!-- Related Produce -->
 <?php

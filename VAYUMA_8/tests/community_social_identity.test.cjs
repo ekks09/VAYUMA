@@ -18,7 +18,8 @@ test('artifact-backed social writes and feed reads use users.id for user_id colu
   assert.match(comments, /\$userId = \(int\)\(\$profile\['user_id'\]/);
   assert.match(comments, /\$stmt->bind_param\('siisssis', \$postKey, \$parentId, \$userId/);
   assert.match(vote, /\$userId = \(int\)\(\$profile\['user_id'\]/);
-  assert.match(vote, /\$stmt->bind_param\('siss', \$postKey, \$userId, \$vote/);
+  // 2026-12-24: the third bound value is now $effectiveVote (toggle-off writes 0/deletes instead of echoing the requested direction); the users.id binding this pin protects is unchanged.
+  assert.match(vote, /\$stmt->bind_param\('siss', \$postKey, \$userId, \$effectiveVote/);
   assert.match(vote, /INSERT IGNORE INTO community_post_metrics/);
   assert.match(vote, /SELECT post_key FROM community_post_metrics WHERE post_key=\? FOR UPDATE/);
   assert.match(vote, /AND post_key = \?/,

@@ -1,5 +1,12 @@
-# VAYUMA cron endpoints — deny directory listing, allow PHP execution.
-Options -Indexes
-<Files *.php>
+# Only explicitly allowlisted cron endpoints are exposed in api/cron/.
+# Each endpoint validates the X-CRON-SECRET header (hash_equals against the
+# VAYUMA_CRON_SECRET environment value) before running any work.
+<FilesMatch "^(ai_triggers|community_feed|daily_plan|farm_calendar|paystack_reconcile|reminders_digests|subscription_tick)\.php$">
+  <IfModule mod_authz_core.c>
     Require all granted
-</Files>
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>

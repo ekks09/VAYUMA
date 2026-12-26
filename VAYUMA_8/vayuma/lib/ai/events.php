@@ -26,6 +26,7 @@ const VAYUMA_AI_EVENT_TYPES = [
     'farm_activity_recorded',
     // Marketplace
     'listing_created',
+    'listing_updated',
     'listing_paused',
     'listing_reactivated',
     'listing_removed',

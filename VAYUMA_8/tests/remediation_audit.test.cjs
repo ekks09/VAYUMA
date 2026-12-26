@@ -94,17 +94,20 @@ test('enterprise cards: stage pill, one-tap advance, ••• menu, onboarding'
 
 test('add produce: tappable photo card with preview/validation + quick chips', () => {
   const page = read('add_produce.php');
-  assert.ok(page.includes('data-photo-card'), 'photo card');
+  // PIN OVERRIDE (2026-12-26 redesign): the single photo card became the storefront photo strip —
+  // same guarantees (preview, validation, remove, translated copy), new surface.
+  assert.ok(page.includes('data-photo-strip'), 'photo strip');
   assert.ok(page.includes('data-photo-trigger'), 'tap trigger label');
-  assert.ok(page.includes('data-photo-preview'), 'instant preview img');
-  assert.ok(page.includes('data-photo-remove'), 'remove control');
+  assert.ok(page.includes('data-new-thumbs'), 'instant preview thumbs');
+  assert.ok(page.includes('mkt-photo-thumb__remove'), 'remove control on every thumb');
   assert.ok(page.includes('data-photo-error'), 'validation feedback');
   assert.ok(page.includes('produce_photo_title'), 'translated photo copy');
   assert.ok(page.includes('data-chip-value'), 'crop chips');
   assert.ok(page.includes('data-chip-unit'), 'unit chips');
   assert.ok(page.includes('data-chip-qty="90"'), '90kg bag chip');
-  assert.ok(page.includes('<option value="trays">'), 'trays unit option');
-  assert.ok(page.includes('produce-form.js?v=2'), 'form script loaded');
+  // PIN OVERRIDE (2026-12-26 redesign): unit options render from the $apUnits loop — trays included.
+  assert.ok(page.includes("'trays' => 'Trays'"), 'trays unit option');
+  assert.ok(page.includes('produce-form.js?v=3'), 'form script loaded (photo-strip build)');
   assert.ok(page.includes("require __DIR__ . '/includes/mobile_bottom_nav.php'"), 'dock present');
   const js = read('assets/js/produce-form.js');
   assert.ok(js.includes('5 * 1024 * 1024'), '5MB limit');

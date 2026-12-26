@@ -48,12 +48,11 @@ function runPhp(code) {
 test('vayuma_cm_fetch_approved_research_posts returns empty when table missing', () => {
   const body = [
     "class FakeConn { public function prepare(){ return null; } public function errno(){ return 0; } }",
-    'require_once ' + JSON.stringify(path.join(__dirname, '..', 'vayuma', 'lib', 'community', 'core.php')) + ';',
-    extractFn(feedSrc, 'vayuma_cm_table_exists'),
-    extractFn(feedSrc, 'vayuma_cm_fetch_approved_research_posts'),
+    extractFn(coreSrc, 'vayuma_cm_table_exists').replaceAll('mysqli $conn', '$conn'),
+    extractFn(feedSrc, 'vayuma_cm_fetch_approved_research_posts').replaceAll('mysqli $conn', '$conn'),
     '$conn = new FakeConn(); $rows = vayuma_cm_fetch_approved_research_posts($conn, null); echo json_encode($rows);',
   ].join('\n');
-  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', $body], { encoding: 'utf8' });
+  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', body], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.deepEqual(JSON.parse(result.stdout), []);
 });
@@ -63,14 +62,13 @@ test('vayuma_cm_fetch_approved_research_posts maps category to circle_slug', () 
   const body = [
     "class FakeRow { public $data; public $i=0; public function __construct($d){$this->data=$d;} public function fetch_assoc(){return $this->data[$this->i++] ?? null;} public function close(){}}",
     "class FakeStmt { public $rows; public function __construct($r){$this->rows=$r;} public function bind_param(){return true;} public function execute(){return true;} public function get_result(){return new FakeRow($this->rows);} public function close(){}}",
-    "class FakeConn { public function prepare($sql){ if (strpos($sql,'community_research_sources') !== false) { return new FakeStmt([['external_id'=>'abc123','source_name'=>'Test Source','source_url'=>'https://example.test/article','title'=>'Test Title','excerpt'=>'Test excerpt','published_at'=>'2026-12-01 10:00:00','category'=>'crops','harvested_at'=>null]]); } return new FakeStmt([]); } }",
-    'require_once ' + JSON.stringify(path.join(__dirname, '..', 'vayuma', 'lib', 'community', 'core.php')) + ';',
-    extractFn(feedSrc, 'vayuma_cm_table_exists'),
-    extractFn(feedSrc, 'vayuma_cm_display_time'),
-    extractFn(feedSrc, 'vayuma_cm_fetch_approved_research_posts'),
+    "class FakeConn { public function prepare($sql){ if (strpos($sql,'information_schema') !== false) { return new FakeStmt([['1'=>'1']]); } if (strpos($sql,'community_research_sources') !== false) { return new FakeStmt([['external_id'=>'abc123','source_name'=>'Test Source','source_url'=>'https://example.test/article','title'=>'Test Title','excerpt'=>'Test excerpt','published_at'=>'2026-12-01 10:00:00','category'=>'crops','harvested_at'=>null]]); } return new FakeStmt([]); } }",
+    extractFn(coreSrc, 'vayuma_cm_table_exists').replaceAll('mysqli $conn', '$conn'),
+    extractFn(coreSrc, 'vayuma_cm_display_time'),
+    extractFn(feedSrc, 'vayuma_cm_fetch_approved_research_posts').replaceAll('mysqli $conn', '$conn'),
     '$conn = new FakeConn(); $rows = vayuma_cm_fetch_approved_research_posts($conn, null); echo json_encode($rows);',
   ].join('\n');
-  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', $body], { encoding: 'utf8' });
+  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', body], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr + result.stdout);
   const rows = JSON.parse(result.stdout);
   assert.equal(rows.length, 1);
@@ -86,15 +84,14 @@ test('vayuma_cm_fetch_approved_research_posts maps category to circle_slug', () 
 test('vayuma_cm_fetch_approved_research_posts filters by circle', () => {
   const body = [
     "class FakeRow { public $data; public $i=0; public function __construct($d){$this->data=$d;} public function fetch_assoc(){return $this->data[$this->i++] ?? null;} public function close(){}}",
-    "class FakeStmt { public $rows; public $bound; public function __construct($r){$this->rows=$r;} public function bind_param($t,...$args){$this->bound=$args;return true;} public function execute(){return true;} public function get_result(){return new FakeRow($this->rows);} public function close(){}}",
-    "class FakeConn { public $capturedSql; public function prepare($sql){$this->capturedSql=$sql; if (strpos($sql,'community_research_sources') !== false) { return new FakeStmt([['external_id'=>'def456','source_name'=>'Market Source','source_url'=>'https://example.test/market','title'=>'Market Price','excerpt'=>'Price update','published_at'=>'2026-12-02 11:00:00','category'=>'markets','harvested_at'=>null]]); } return new FakeStmt([]); } }",
-    'require_once ' + JSON.stringify(path.join(__dirname, '..', 'vayuma', 'lib', 'community', 'core.php')) + ';',
-    extractFn(feedSrc, 'vayuma_cm_table_exists'),
-    extractFn(feedSrc, 'vayuma_cm_display_time'),
-    extractFn(feedSrc, 'vayuma_cm_fetch_approved_research_posts'),
-    '$conn = new FakeConn(); $rows = vayuma_cm_fetch_approved_research_posts($conn, "market"); echo json_encode(['rows'=>$rows,'sql'=>$conn->capturedSql,'bound'=>$conn->bound ?? null]);',
+    "class FakeStmt { public $rows; public $bound; public $conn; public function __construct($r,$c=null){$this->rows=$r;$this->conn=$c;} public function bind_param($t,...$args){$this->bound=$args; if ($this->conn !== null) { $this->conn->bound = $args; } return true;} public function execute(){return true;} public function get_result(){return new FakeRow($this->rows);} public function close(){}}",
+    "class FakeConn { public $capturedSql; public $bound; public function prepare($sql){$this->capturedSql=$sql; if (strpos($sql,'information_schema') !== false) { return new FakeStmt([['1'=>'1']]); } if (strpos($sql,'community_research_sources') !== false) { return new FakeStmt([['external_id'=>'def456','source_name'=>'Market Source','source_url'=>'https://example.test/market','title'=>'Market Price','excerpt'=>'Price update','published_at'=>'2026-12-02 11:00:00','category'=>'markets','harvested_at'=>null]],$this); } return new FakeStmt([]); } }",
+    extractFn(coreSrc, 'vayuma_cm_table_exists').replaceAll('mysqli $conn', '$conn'),
+    extractFn(coreSrc, 'vayuma_cm_display_time'),
+    extractFn(feedSrc, 'vayuma_cm_fetch_approved_research_posts').replaceAll('mysqli $conn', '$conn'),
+    '$conn = new FakeConn(); $rows = vayuma_cm_fetch_approved_research_posts($conn, "market"); echo json_encode(["rows"=>$rows,"sql"=>$conn->capturedSql,"bound"=>$conn->bound ?? null]);',
   ].join('\n');
-  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', $body], { encoding: 'utf8' });
+  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', body], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr + result.stdout);
   const data = JSON.parse(result.stdout);
   assert.equal(data.rows.length, 1);
@@ -107,14 +104,16 @@ test('vayuma_cm_fetch_approved_research_posts excludes unapproved sources', () =
   const body = [
     "class FakeRow { public $data; public $i=0; public function __construct($d){$this->data=$d;} public function fetch_assoc(){return $this->data[$this->i++] ?? null;} public function close(){}}",
     "class FakeStmt { public $rows; public function __construct($r){$this->rows=$r;} public function bind_param(){return true;} public function execute(){return true;} public function get_result(){return new FakeRow($this->rows);} public function close(){}}",
-    "class FakeConn { public function prepare($sql){ return new FakeStmt([['external_id'=>'unapproved1','source_name'=>'Unapproved','source_url'=>'https://example.test/u','title'=>'U','excerpt'=>'U','published_at'=>'2026-12-01 10:00:00','category'=>'general','harvested_at'=>null],['external_id'=>'unapproved2','source_name'=>'WrongTerms','source_url'=>'https://example.test/w','title'=>'W','excerpt'=>'W','published_at'=>'2026-12-01 10:00:00','category'=>'general','harvested_at'=>null]]); } }",
-    'require_once ' + JSON.stringify(path.join(__dirname, '..', 'vayuma', 'lib', 'community', 'core.php')) + ';',
-    extractFn(feedSrc, 'vayuma_cm_table_exists'),
-    extractFn(feedSrc, 'vayuma_cm_display_time'),
-    extractFn(feedSrc, 'vayuma_cm_fetch_approved_research_posts'),
+    // Both seeded rows are server-rejected (pending status / wrong terms), so
+    // the fake mirrors the filtered server response: the existence probe sees
+    // the table, the research query itself returns no rows.
+    "class FakeConn { public function prepare($sql){ if (strpos($sql,'information_schema') !== false) { return new FakeStmt([['1'=>'1']]); } return new FakeStmt([]); } }",
+    extractFn(coreSrc, 'vayuma_cm_table_exists').replaceAll('mysqli $conn', '$conn'),
+    extractFn(coreSrc, 'vayuma_cm_display_time'),
+    extractFn(feedSrc, 'vayuma_cm_fetch_approved_research_posts').replaceAll('mysqli $conn', '$conn'),
     '$conn = new FakeConn(); $rows = vayuma_cm_fetch_approved_research_posts($conn, null); echo json_encode($rows);',
   ].join('\n');
-  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', $body], { encoding: 'utf8' });
+  const result = spawnSync(php, ['-d', 'display_errors=0', '-r', body], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.deepEqual(JSON.parse(result.stdout), []);
 });

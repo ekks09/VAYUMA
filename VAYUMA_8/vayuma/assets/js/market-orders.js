@@ -36,7 +36,20 @@
         fav.disabled = false;
         if (j && j._httpOk && j.ok) {
           fav.classList.toggle('is-active', !!j.data.favourite);
-          showStatus(fav, document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Imehifadhiwa.' : 'Saved.', false);
+          if (typeof fav.setAttribute === 'function') {
+            fav.setAttribute('aria-pressed', j.data.favourite ? 'true' : 'false');
+            if (fav.hasAttribute('data-fav-on')) fav.setAttribute('data-fav-on', j.data.favourite ? '1' : '0');
+          }
+          // 2026-12-26 premium UX: pop the heart and confirm with a toast
+          // (the inline status text stays as the no-toast fallback).
+          fav.classList.add('is-pop');
+          setTimeout(() => fav.classList.remove('is-pop'), 500);
+          if (window.vayumaToast) {
+            const sw = document.documentElement.lang.toLowerCase().indexOf('sw') === 0;
+            window.vayumaToast(j.data.favourite ? (sw ? 'Imehifadhiwa kwenye vipendwa.' : 'Saved to your favourites.') : (sw ? 'Imeondolewa kwenye vipendwa.' : 'Removed from your favourites.'), { heart: true });
+          } else {
+            showStatus(fav, document.documentElement.lang.toLowerCase().indexOf('sw') === 0 ? 'Imehifadhiwa.' : 'Saved.', false);
+          }
         } else if (j && j.error && j.error.code === 'auth_required') location.href = 'login.php';
         else showStatus(fav, failureText(j), true);
       }).catch(() => { fav.disabled = false; showStatus(fav, failureText({ error: { code: 'offline' }, _httpStatus: 0 }), true); });

@@ -54,18 +54,23 @@ echo json_encode(vayuma_nc_setup_milestones());
 });
 
 test('vayuma_nc_setup_milestone_state returns completed/current/percent', () => {
-  const body = extractFn(ncSrc, 'vayuma_nc_setup_steps') + extractFn(ncSrc, 'vayuma_nc_setup_milestones') + extractFn(ncSrc, 'vayuma_nc_setup_milestone_state') + `
+  const body = extractFn(ncSrc, 'vayuma_nc_count') + extractFn(ncSrc, 'vayuma_nc_select') + extractFn(ncSrc, 'vayuma_nc_tr') + extractFn(ncSrc, 'vayuma_nc_setup_steps') + extractFn(ncSrc, 'vayuma_nc_setup_milestones') + extractFn(ncSrc, 'vayuma_nc_setup_milestone_state') + `
 class FakeConn { public function query(){return null;} public function prepare(){return null;} public function errno(){return 0;} }
 $conn = new FakeConn();
 echo json_encode(vayuma_nc_setup_milestone_state($conn, 1, 'farmer'));
 `;
   const result = runPhp(body);
-  assert.equal(result.completed.length, 0);
-  assert.equal(result.percent, 0);
+  // Fail-open degradation contract: when the profile table cannot be read the
+  // profile step counts as done ($done(null) === true) so reminders never nag
+  // a member because of a database hiccup. With 7 milestones that is 14%.
+  assert.deepEqual(result.completed, ['profile']);
+  assert.equal(result.current, null);
+  assert.equal(result.percent, 14);
 });
 
 test('vayuma_nc_contextual_setup_reminders returns empty for no farm', () => {
-  const body = extractFn(ncSrc, 'vayuma_nc_contextual_setup_reminders') + `
+  const body = extractFn(ncSrc, 'vayuma_nc_count') + extractFn(ncSrc, 'vayuma_nc_select') + extractFn(ncSrc, 'vayuma_nc_tr') + extractFn(ncSrc, 'vayuma_nc_contextual_setup_reminders') + `
+if (!function_exists('vayuma_intel_today')) { function vayuma_intel_today(): string { return '2026-12-26'; } }
 class FakeConn { public function query(){return null;} public function prepare(){return null;} public function errno(){return 0;} }
 $conn = new FakeConn();
 echo json_encode(vayuma_nc_contextual_setup_reminders($conn, 1, [], [], null));

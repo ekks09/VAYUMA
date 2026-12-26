@@ -75,7 +75,7 @@ test('§4.1 storefront: KES pricing, filters, seller badge, three actions, owner
   assert.ok(storeLib.includes('#message-seller'), 'message deep-links to the seller inquiry form');
   assert.ok(market.includes('my_produce.php'), 'owner state links to listing management');
   // 2026-12-19 Phase 4: filter-strip restructure + page-shell styles — cache bump.
-  assert.ok(market.includes('assets/css/storefront.css?v=20261219-p4'), 'dedicated storefront stylesheet loaded (Phase 4 cache bump)');
+  assert.ok(market.includes('assets/css/storefront.css?v=20261226-store2'), 'dedicated storefront stylesheet loaded (2026-12-26 redesign cache bump)');
   assert.ok(market.includes("SHOW COLUMNS FROM produce_listings LIKE 'availability'"), 'availability feature-detected (no dead filter)');
 });
 
@@ -98,7 +98,9 @@ test('§4.2 add-to-store: bunch chip, gated availability select, photo card inta
   assert.ok(add.includes('data-chip-unit="bunch"'), 'bunch unit chip');
   assert.ok(add.includes('name="availability"'), 'availability select posts');
   assert.ok(add.includes('$apHasAvail'), 'select only renders when the column exists');
-  assert.ok(add.includes('data-photo-card') || add.includes('produce_photo_title'), 'photo card intact');
+  // PIN OVERRIDE (2026-12-26 redesign): the photo card became the storefront
+  // photo strip (main + gallery with live previews and per-thumb remove).
+  assert.ok(add.includes('data-photo-card') || add.includes('data-photo-strip'), 'photo card intact');
   const save = read('auth/save_produce_listing.php');
   assert.ok(save.includes('$spHasAvail'), 'save handler feature-detects the column');
   assert.ok(save.includes("'ready', 'preharvest', 'bulk'"), 'availability whitelisted server-side');

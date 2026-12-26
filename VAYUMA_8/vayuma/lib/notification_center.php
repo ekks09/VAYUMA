@@ -593,7 +593,9 @@ function vayuma_nc_client_key(int $userId): string
  */
 function vayuma_nc_setup_milestones(): array
 {
-    return [
+    // Ordered list of setup milestones (the setup wizard walks them in order;
+    // consumers only need the sequence and count, not key lookup).
+    return array_values([
         'profile' => [
             'key' => 'profile',
             'title_key' => 'nc_ms_profile_t',
@@ -643,7 +645,7 @@ function vayuma_nc_setup_milestones(): array
             'route' => 'add_produce.php',
             'reward' => 'nc_ms_listing_reward',
         ],
-    ];
+    ]);
 }
 
 /**

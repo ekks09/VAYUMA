@@ -47,6 +47,19 @@ $newId = (int)$conn->insert_id;
 $stmt->close();
 if ($newId > 0) {
     $conn->query('UPDATE community_posts SET comment_count = comment_count + 1 WHERE id = ' . $postId);
+    // Feed hydration prefers community_post_metrics.comment_count over the
+    // denormalized column, so a metrics row (materialized by the first
+    // vote) would otherwise hide new comments forever. Keep both in step;
+    // failures here never fail the comment itself.
+    if (vayuma_cm_table_exists($conn, 'community_post_metrics')) {
+        $mk = $conn->prepare("INSERT INTO community_post_metrics (post_key, upvotes, downvotes, score, comment_count) VALUES (?,0,0,0,1) ON DUPLICATE KEY UPDATE comment_count = comment_count + 1, updated_at = UTC_TIMESTAMP()");
+        if ($mk) {
+            $mkKey = sprintf('%016x', $postId);
+            $mk->bind_param('s', $mkKey);
+            $mk->execute();
+            $mk->close();
+        }
+    }
     if ($parentId) {
         $conn->query('UPDATE community_comments SET reply_count = reply_count + 1 WHERE id = ' . (int)$parentId);
     }

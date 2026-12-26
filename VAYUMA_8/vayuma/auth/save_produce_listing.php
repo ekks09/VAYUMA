@@ -58,8 +58,44 @@ try {
     if ($spRes) { $spHasAvail = $spRes->num_rows > 0; $spRes->close(); }
 } catch (Throwable $e) { $spHasAvail = false; }
 
+/* ── Edit mode: a positive listing_id switches this POST to an owner-only
+   update of an existing listing instead of a fresh insert. ── */
+$editListingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$isListingUpdate = $editListingId !== false && $editListingId !== null;
+$listingWasUpdated = false;
+
+/* Location stays a one-tap answer: when the farmer clears the pre-filled
+   field, fall back to the county on their active farm, then their profile
+   location. Only stop the farmer when the account has no location at all. */
+if ($location === '') {
+    try {
+        $locStmt = $conn->prepare("SELECT fl.county_name FROM farms f INNER JOIN farm_locations fl ON fl.farm_id = f.id WHERE f.user_id = ? AND f.status = 'active' AND fl.county_name <> '' ORDER BY f.id ASC LIMIT 1");
+        if ($locStmt) {
+            $locStmt->bind_param('i', $farmerId);
+            if ($locStmt->execute()) {
+                $location = mb_substr(trim((string)($locStmt->get_result()->fetch_assoc()['county_name'] ?? '')), 0, 100);
+            }
+            $locStmt->close();
+        }
+        if ($location === '') {
+            $profStmt = $conn->prepare("SELECT location FROM stakeholder_profiles WHERE user_id = ? AND location IS NOT NULL AND location <> '' LIMIT 1");
+            if ($profStmt) {
+                $profStmt->bind_param('i', $farmerId);
+                if ($profStmt->execute()) {
+                    $location = mb_substr(trim((string)($profStmt->get_result()->fetch_assoc()['location'] ?? '')), 0, 100);
+                }
+                $profStmt->close();
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('Listing location fallback failed: ' . $e->getMessage());
+    }
+}
+
 if ($produceName === '' || $categoryId === false || $categoryId === null || $quantityInput === '' || $unit === '' || $priceInput === '' || $location === '') {
-    vayuma_fail_produce_listing('Complete all required fields before publishing your listing.');
+    vayuma_fail_produce_listing($location === ''
+        ? 'Add a location so buyers know where the produce is — your farm county can be saved in Farm Setup.'
+        : 'Complete all required fields before publishing your listing.');
 }
 
 if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $quantityInput) || (float)$quantityInput <= 0) {
@@ -181,7 +217,107 @@ if (isset($_FILES['photos']) && is_array($_FILES['photos']) && is_array($_FILES[
     }
 }
 
+$listingTxActive = false;
 try {
+    if ($isListingUpdate) {
+        /* Owner-only listing update under a row lock. Photos stay as they are
+           unless a new main image is uploaded (COALESCE keeps the old one
+           otherwise); gallery photos are appended after the transaction with
+           the 4-photo cap measured against what already exists. */
+        $conn->begin_transaction();
+        $listingTxActive = true;
+        $lockStmt = $conn->prepare('SELECT id, image FROM produce_listings WHERE id = ? AND farmer_id = ? LIMIT 1 FOR UPDATE');
+        if (!$lockStmt) {
+            throw new mysqli_sql_exception('Unable to lock the listing for update.');
+        }
+        $lockStmt->bind_param('ii', $editListingId, $farmerId);
+        $lockStmt->execute();
+        $existingListing = $lockStmt->get_result()->fetch_assoc();
+        $lockStmt->close();
+        if (!$existingListing) {
+            if ($listingTxActive) { $conn->rollback(); $listingTxActive = false; }
+            vayuma_fail_produce_listing('That listing was not found on your account.');
+        }
+        if ($extraPhotos) {
+            $cntStmt = $conn->prepare('SELECT COUNT(*) AS n FROM mp_listing_images WHERE listing_id = ?');
+            $existingExtra = 0;
+            if ($cntStmt) {
+                $cntStmt->bind_param('i', $editListingId);
+                $cntStmt->execute();
+                $existingExtra = (int)($cntStmt->get_result()->fetch_assoc()['n'] ?? 0);
+                $cntStmt->close();
+            }
+            if ($existingExtra + count($extraPhotos) > 4) {
+                if ($listingTxActive) { $conn->rollback(); $listingTxActive = false; }
+                foreach ($extraPhotos as $extraRel) {
+                    $extraAbs = dirname(__DIR__) . '/' . $extraRel;
+                    if (is_file($extraAbs)) { unlink($extraAbs); }
+                }
+                vayuma_fail_produce_listing('A listing can hold at most 4 gallery photos — remove one first or upload fewer.');
+            }
+        }
+        $quantity = (float)$quantityInput;
+        $pricePerUnit = (float)$priceInput;
+        $updSql = "UPDATE produce_listings
+                SET produce_name = ?, category = ?, category_id = ?, quantity = ?, unit = ?, price_per_unit = ?,
+                    location = ?, harvest_date = ?, description = ?, image = COALESCE(?, image), status = 'available'"
+                . ($spHasAvail ? ', availability = ?' : '') . "
+                WHERE id = ? AND farmer_id = ?";
+        $updStmt = $conn->prepare($updSql);
+        if (!$updStmt) {
+            throw new mysqli_sql_exception('Unable to prepare produce listing update.');
+        }
+        $oldImageRel = trim((string)($existingListing['image'] ?? ''));
+        $newImageForBind = $imagePath; // null keeps the existing photo via COALESCE
+        if ($spHasAvail) {
+            $updStmt->bind_param(
+                'ssidsdsss' . 's' . 'sii',
+                $produceName,
+                $categoryName,
+                $categoryId,
+                $quantity,
+                $unit,
+                $pricePerUnit,
+                $location,
+                $harvestDate,
+                $description,
+                $newImageForBind,
+                $availability,
+                $editListingId,
+                $farmerId
+            );
+        } else {
+            $updStmt->bind_param(
+                'ssidsdsss' . 'ii',
+                $produceName,
+                $categoryName,
+                $categoryId,
+                $quantity,
+                $unit,
+                $pricePerUnit,
+                $location,
+                $harvestDate,
+                $description,
+                $newImageForBind,
+                $editListingId,
+                $farmerId
+            );
+        }
+        if (!$updStmt->execute()) {
+            $updStmt->close();
+            throw new mysqli_sql_exception('Produce listing update failed.');
+        }
+        $updStmt->close();
+        $conn->commit();
+        $listingTxActive = false;
+        // Old cover file is removed only after a successful commit.
+        if ($imagePath !== null && $oldImageRel !== '' && $oldImageRel !== $imagePath) {
+            $oldAbs = dirname(__DIR__) . '/' . $oldImageRel;
+            if (is_file($oldAbs)) { @unlink($oldAbs); }
+        }
+        $newListingId = $editListingId;
+        $listingWasUpdated = true;
+    } else {
     $stmt = $conn->prepare(
         "INSERT INTO produce_listings
             (farmer_id, produce_name, category, category_id, quantity, unit, price_per_unit,
@@ -229,8 +365,13 @@ try {
     $stmt->execute();
     $newListingId = (int)$stmt->insert_id;
     $stmt->close();
+    }
 } catch (mysqli_sql_exception $exception) {
-    error_log('Produce listing insert failed: ' . $exception->getMessage());
+    if ($listingTxActive) {
+        try { $conn->rollback(); } catch (Throwable $ignored) { /* already rolled back */ }
+        $listingTxActive = false;
+    }
+    error_log('Produce listing save failed: ' . $exception->getMessage());
     if ($uploadedFile !== null && is_file($uploadedFile)) {
         unlink($uploadedFile);
     }
@@ -256,13 +397,17 @@ if ($extraPhotos) {
 }
 
 require_once __DIR__ . '/../lib/ai/events.php';
-vayuma_ai_event_publish($conn, 'listing_created', (int)$_SESSION['user_id'], 'produce_listing', $newListingId, []);
+vayuma_ai_event_publish($conn, $listingWasUpdated ? 'listing_updated' : 'listing_created', (int)$_SESSION['user_id'], 'produce_listing', $newListingId, []);
 $listOkBack = (string)($_POST['return_to'] ?? '');
-if (preg_match('/^[a-zA-Z0-9._-]+\.php$/', $listOkBack)) {
+if (!$listingWasUpdated && preg_match('/^[a-zA-Z0-9._-]+\.php$/', $listOkBack)) {
     $_SESSION['drawer_flash'] = 'Listing published.';
     header('Location: ../' . $listOkBack);
     exit;
 }
-$_SESSION['produce_listing_success'] = true;
+if ($listingWasUpdated) {
+    $_SESSION['produce_listing_notice'] = 'Listing updated. Buyers see the new details immediately.';
+} else {
+    $_SESSION['produce_listing_success'] = true;
+}
 header('Location: ../my_produce.php');
 exit;
