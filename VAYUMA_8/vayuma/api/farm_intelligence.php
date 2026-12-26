@@ -41,7 +41,7 @@ if (!vayuma_csrf_valid()) vayuma_intel_json(403, ['ok' => false, 'error' => vayu
 
 $userId = (int)$_SESSION['user_id'];
 $action = (string)($_POST['action'] ?? '');
-if (!in_array($action, ['todo_status', 'nudge_dismiss', 'nudge_click', 'set_experience', 'render'], true)) {
+if (!in_array($action, ['todo_status', 'nudge_dismiss', 'nudge_click', 'set_experience', 'render', 'notify'], true)) {
     vayuma_intel_json(400, ['ok' => false, 'error' => vayuma_intel_tr('intel_err_invalid')]);
 }
 
@@ -152,6 +152,37 @@ try {
             vayuma_intel_json(400, ['ok' => false, 'error' => vayuma_intel_tr('intel_err_invalid')]);
         }
         vayuma_intel_json(200, ['ok' => true, 'message' => vayuma_intel_tr('intel_saved')] + vayuma_intel_fragments($conn, $userId, $farmId));
+    }
+    if ($action === 'notify') {
+        $farm = null;
+        foreach (vayuma_farmer_farms($conn, $userId) ?? [] as $f) {
+            if ((int)$f['id'] === $farmId) {
+                $farm = $f;
+                break;
+            }
+        }
+        if (!$farm) vayuma_intel_json(404, ['ok' => false, 'error' => vayuma_intel_tr('intel_err_not_found')]);
+
+        $date = vayuma_intel_today();
+        try {
+            $crops = vayuma_farm_crops($conn, $farmId);
+        } catch (Throwable $e) {
+            $crops = [];
+        }
+        $wx = vayuma_intel_weather_day($conn, $farm, $date);
+        $profile = vayuma_intel_profile($conn, $userId);
+        $stageRows = vayuma_intel_stage_rows($conn, $farmId);
+        $built = vayuma_intel_build_nudges($conn, $userId, $farm, $crops, $wx, $date, $profile, vayuma_intel_lang());
+
+        $pushed = vayuma_intel_push_nudge_notifications(
+            $conn,
+            $userId,
+            $farmId,
+            array_merge($built['check_out'], $built['explore']),
+            $date
+        );
+
+        vayuma_intel_json(200, ['ok' => true, 'pushed' => $pushed]);
     }
     vayuma_intel_json(200, ['ok' => true] + vayuma_intel_fragments($conn, $userId, $farmId));
 } catch (Throwable $e) {

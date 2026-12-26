@@ -60,6 +60,10 @@ return [
     // --- Community ingestion ---
     'VAYUMA_COMMUNITY_INGEST_TOKEN' => '', // must match the GitHub Actions secret
 
+    // --- Cron (external scheduler, e.g. GitHub Actions) ---
+    'VAYUMA_CRON_SECRET' => '',   // long random string; must match GitHub Actions secret
+    'VAYUMA_APP_URL' => '',       // e.g. https://your-app.onrender.com (https, no trailing slash)
+
     // --- AI (optional; features degrade without it) ---
     'NVIDIA_API_KEY' => '',
 ];

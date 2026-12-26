@@ -862,6 +862,67 @@ function vayuma_intel_build_nudges($conn, int $userId, array $farm, array $crops
 }
 
 /**
+ * Push high-priority intelligence nudges as in-app notifications so they
+ * appear in the bell and notification centre even when the farmer isn't on
+ * the dashboard. Idempotent: dedupe keys prevent duplicates on retry.
+ *
+ * Only nudges with priority_rank <= 30 are promoted (urgent/high). Lower
+ * priority nudges remain visible only on the dashboard intelligence strip.
+ */
+function vayuma_intel_push_nudge_notifications(
+    $conn,
+    int $userId,
+    int $farmId,
+    array $nudges,
+    string $today
+): int
+{
+    if ($userId < 1 || empty($nudges)) {
+        return 0;
+    }
+    require_once __DIR__ . '/farm_notifications.php';
+
+    $pushed = 0;
+    foreach ($nudges as $nudge) {
+        $rank = (int)($nudge['priority_rank'] ?? 50);
+        if ($rank > 30) {
+            continue; // low/medium nudges stay dashboard-only
+        }
+        $title = (string)($nudge['title'] ?? '');
+        $body = (string)($nudge['body'] ?? '');
+        if ($title === '' || $body === '') {
+            continue;
+        }
+        $dedupe = 'intel_nudge:' . $userId . ':' . (string)($nudge['nudge_key'] ?? '');
+        $route = (string)($nudge['target_route'] ?? 'intelligence.php');
+        // Only allow same-site relative routes (defense in depth).
+        if (!preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $route)) {
+            $route = 'intelligence.php';
+        }
+        $ok = vayuma_notification_push(
+            $conn,
+            $userId,
+            'ai_insight', // type → category 'ai' → red bell tone
+            $title,
+            $body,
+            $dedupe,
+            $farmId,
+            null,
+            null,
+            [
+                'priority' => $rank <= 20 ? 'urgent' : 'high',
+                'action_url' => $route,
+                'expires_at' => $today . ' 23:59:59',
+            ]
+        );
+        if ($ok) {
+            $pushed++;
+        }
+    }
+    return $pushed;
+}
+
+/**
  * Ensure today's nudges exist and are current. Returns
  * ['ok'=>bool,'check_out'=>array,'explore'=>array,'persisted'=>bool].
  */
@@ -915,6 +976,24 @@ function vayuma_intel_ensure_nudges($conn, int $userId, int $farmId, array $opti
             }
             $upsert->close();
         }
+
+        // Push high-priority nudges as in-app notifications (bell + centre).
+        // Best-effort: failures are logged but never break the nudge build.
+        try {
+            $pushed = vayuma_intel_push_nudge_notifications(
+                $conn,
+                $userId,
+                $farmId,
+                array_merge($built['check_out'], $built['explore']),
+                $date
+            );
+            if ($pushed > 0) {
+                error_log('VAYUMA intelligence nudges pushed: ' . $pushed);
+            }
+        } catch (Throwable $pushError) {
+            error_log('VAYUMA intelligence nudge push skipped: ' . $pushError->getMessage());
+        }
+
         // Prune stale, unseen rows; dismissed / clicked history stays.
         if ($keys) {
             $placeholders = implode(',', array_fill(0, count($keys), '?'));

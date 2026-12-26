@@ -1,0 +1,5 @@
+# VAYUMA cron endpoints — deny directory listing, allow PHP execution.
+Options -Indexes
+<Files *.php>
+    Require all granted
+</Files>
