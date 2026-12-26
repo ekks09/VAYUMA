@@ -117,6 +117,7 @@ $vayumaIntelStrings = [
   'intel_sw_spray_window_b' => 'Wind %d km/h, rain %d%% — good day to spray.',
   'intel_sw_spray_hold_t' => 'Hold sprays: %s',
   'intel_sw_spray_hold_b' => 'Wind %d km/h or rain %d%% — wait for a clearer day.',
+ ],
  'sw' => [
   // Check-out strip
   'intel_strip_title' => 'Angalia · Taarifa mpya',
