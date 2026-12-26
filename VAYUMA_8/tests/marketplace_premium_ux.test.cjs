@@ -70,7 +70,7 @@ test('storefront pages load the premium layer with fresh cache versions', () => 
     const src = read(page);
     assert.ok(src.includes('assets/js/market-premium.js?v=1'), page + ' loads the premium layer');
     assert.ok(src.includes('assets/js/store-cart.js?v=4'), page + ' cart script is current');
-    assert.ok(src.includes('assets/css/storefront.css?v=20261226-store2'), page + ' stylesheet cache bumped');
+    assert.ok(src.includes('assets/css/storefront.css?v=20261226-store3'), page + ' stylesheet cache bumped');
   }
   assert.ok(read('market_connect.php').includes('assets/js/market-orders.js?v=4'), 'browse page fav script is current');
   assert.ok(read('produce_details.php').includes('assets/js/market-orders.js?v=4'), 'detail fav script is current');
