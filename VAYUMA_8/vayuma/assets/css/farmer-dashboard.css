@@ -411,7 +411,7 @@ html body .va-sidebar--farmer .va-sidebar--nav .va-action-symbol > svg,
 html body .va-sidebar--farmer .va-sidebar--nav .va-action-symbol > .va-icon { display:block; width:24px; height:24px; margin:0; padding:0; vertical-align:middle; }
 @media (max-width:1023px) {
   html body .va-simple-dashboard-grid > .va-sidebar--farmer { top:0; bottom:0; height:100dvh; z-index:1201; isolation:isolate; overflow-x:hidden; background:#0b1310; box-shadow:18px 0 44px rgba(0,0,0,.38); }
-  html body .va-simple-dashboard-grid > .va-sidebar--farmer .va-sidebar--logo { position:sticky; top:0; z-index:3; }
+  html body .va-simple-dashboard-grid > .va-sidebar--farmer .va-sidebar--logo { position:relative; top:auto; z-index:auto; }
   html body .va-simple-dashboard-grid > .va-sidebar--farmer .va-sidebar-close { display:inline-flex; align-items:center; justify-content:center; }
   html body .va-sidebar-overlay--active { z-index:1200; }
 }

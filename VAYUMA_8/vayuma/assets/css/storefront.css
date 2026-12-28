@@ -2119,3 +2119,14 @@ body main.vayuma-store {
 @media (max-width: 390px) {
   .vayuma-store .mkt-store-head__brand { font-size: 16px; }
 }
+
+/* Mobile marketplace and cart use the full available viewport width. The
+   store components own their inner gutters, so nested shell padding must not
+   shrink the card/search grid a second time on phones. */
+.vayuma-store .mkt-store-head__back { box-sizing:border-box; text-decoration:none; }
+@media (max-width:760px) {
+  html body main.vayuma-store { width:100%; max-width:100%; min-width:0; }
+  html body main.vayuma-store > .va-container { width:100%; max-width:100%; min-width:0; padding-inline:0; }
+  html body main.vayuma-store .va-main--content { width:100%; max-width:100%; min-width:0; padding-inline:0; }
+  html body main.vayuma-store .mkt-feed { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
