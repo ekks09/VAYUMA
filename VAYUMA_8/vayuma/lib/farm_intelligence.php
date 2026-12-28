@@ -170,6 +170,27 @@ function vayuma_intel_stage_rows($conn, int $farmId): array
 }
 
 /**
+ * Maps the farmer-facing lifecycle key (farm_crops.current_stage, the 8-stage
+ * list in vayuma_fh_stages) onto the knowledge-base stage codes the engine uses.
+ * Returns null for unknown/empty values so the date-derived stage applies.
+ */
+function vayuma_intel_manual_stage_code(?string $manual): ?string
+{
+    $map = [
+        'land_prep' => 'planned',
+        'planting' => 'establishment',
+        'emergence' => 'establishment',
+        'vegetative' => 'vegetative',
+        'flowering' => 'flowering',
+        'grain_fill' => 'fruiting',
+        'harvest' => 'maturity',
+        'post_harvest' => 'harvest',
+    ];
+    $key = strtolower(trim((string)$manual));
+    return $map[$key] ?? null;
+}
+
+/**
  * Stage bucket for one farm_crops row: ['code','reference_date','is_livestock'].
  * Crops derive from the real planting / establishment date; livestock keeps a
  * recorded cycle from enterprise_stage_states or falls back to 'routine'.
@@ -183,6 +204,12 @@ function vayuma_intel_stage_bucket(array $crop, string $today, array $stageRows 
         $stored = $stageRows[(int)($crop['id'] ?? 0)]['stage_code'] ?? null;
         $code = is_string($stored) && in_array($stored, ['routine', 'brooding', 'lactation', 'gestation', 'dry'], true) ? $stored : 'routine';
         return ['code' => $code, 'reference_date' => $ref, 'is_livestock' => true];
+    }
+    /* A farmer-confirmed stage (Crops → stage picker) is the source of truth.
+       Map it into the engine's knowledge-base stage codes before any date fallback. */
+    $manual = vayuma_intel_manual_stage_code((string)($crop['current_stage'] ?? ''));
+    if ($manual !== null) {
+        return ['code' => $manual, 'reference_date' => $ref, 'is_livestock' => false];
     }
     if ($ref === null) return ['code' => 'planned', 'reference_date' => null, 'is_livestock' => false];
     $stage = vayuma_agro_crop_stage($crop, $today);
@@ -882,41 +909,59 @@ function vayuma_intel_push_nudge_notifications(
     }
     require_once __DIR__ . '/farm_notifications.php';
 
+    /* Cadence: aim for 2–3 nudges a day, never more than the platform cap
+       (vayuma_notification_daily_cap). Top-ranked nudges go first; if fewer than
+       the minimum qualify, lower-ranked nudges fill up to the minimum. Priority is
+       'high' (never 'urgent'), so quiet hours and the daily cap still apply. */
+    $minDaily = 2;
     $pushed = 0;
-    foreach ($nudges as $nudge) {
-        $rank = (int)($nudge['priority_rank'] ?? 50);
-        if ($rank > 30) {
-            continue; // low/medium nudges stay dashboard-only
-        }
-        $title = (string)($nudge['title'] ?? '');
-        $body = (string)($nudge['body'] ?? '');
-        if ($title === '' || $body === '') {
-            continue;
-        }
-        $dedupe = 'intel_nudge:' . $userId . ':' . (string)($nudge['nudge_key'] ?? '');
-        $route = (string)($nudge['target_route'] ?? 'intelligence.php');
-        // Only allow same-site relative routes (defense in depth).
-        if (!preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $route)) {
-            $route = 'intelligence.php';
-        }
-        $ok = vayuma_notification_push(
-            $conn,
-            $userId,
-            'ai_insight', // type → category 'ai' → red bell tone
-            $title,
-            $body,
-            $dedupe,
-            $farmId,
-            null,
-            null,
-            [
-                'priority' => $rank <= 20 ? 'urgent' : 'high',
-                'action_url' => $route,
-                'expires_at' => $today . ' 23:59:59',
-            ]
-        );
-        if ($ok) {
-            $pushed++;
+    $attempted = [];
+    $nudges = array_values(array_filter($nudges, static fn($n) => is_array($n)));
+    usort($nudges, static fn($a, $b) => (int)($a['priority_rank'] ?? 50) <=> (int)($b['priority_rank'] ?? 50));
+    foreach ([30, 50] as $rankCeiling) {
+        foreach ($nudges as $nudge) {
+            if ($pushed >= ($rankCeiling === 30 ? PHP_INT_MAX : $minDaily)) break;
+            $rank = (int)($nudge['priority_rank'] ?? 50);
+            if ($rank > $rankCeiling) continue;
+            $nudgeKey = (string)($nudge['nudge_key'] ?? '');
+            if (isset($attempted[$nudgeKey])) continue;
+            $title = (string)($nudge['title'] ?? '');
+            $body = (string)($nudge['body'] ?? '');
+            if ($nudgeKey === '' || $title === '' || $body === '') {
+                continue;
+            }
+            $attempted[$nudgeKey] = true;
+            /* Dedupe per day so a standing nudge can reappear on a later day,
+               while never repeating the same nudge twice in one day. */
+            $dedupe = 'intel_nudge:' . $userId . ':' . $today . ':' . $nudgeKey;
+            $route = (string)($nudge['target_route'] ?? 'intelligence.php');
+            // Only allow same-site relative routes (defense in depth).
+            if (!preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $route)) {
+                $route = 'intelligence.php';
+            }
+            // Deep link lands on the recommendation page's to-do section.
+            if (strpos($route, '#') === false && $route === 'intelligence.php') {
+                $route .= '#vy-intel';
+            }
+            $ok = vayuma_notification_push(
+                $conn,
+                $userId,
+                'ai_insight', // type → category 'ai' → red bell tone
+                $title,
+                $body,
+                $dedupe,
+                $farmId,
+                null,
+                null,
+                [
+                    'priority' => 'high',
+                    'action_url' => $route,
+                    'expires_at' => $today . ' 23:59:59',
+                ]
+            );
+            if ($ok) {
+                $pushed++;
+            }
         }
     }
     return $pushed;

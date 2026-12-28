@@ -226,6 +226,34 @@ function vayuma_fh_day_diff(string $from, string $to): int
  * wins over the date-derived stage; countdowns always derive from the
  * real planting date + crop profile cycle, so they stay honest.
  */
+/**
+ * Date-based lifecycle index (0–7) from the Intelligence Engine's stage
+ * (vayuma_agro_crop_stage) so every surface reads one source of truth.
+ * - Not dated yet → 0 (land prep).
+ * - Annual crops map their engine stage onto the 8 stages.
+ * - Perennials and enterprises have no date-based stage in the engine, so
+ *   they return null until the farmer picks one. Previously they were pinned
+ *   to index 3, which is why different crops appeared stuck on one stage.
+ */
+function vayuma_fh_engine_date_index(array $crop, string $today): ?int
+{
+    if (!function_exists('vayuma_agro_crop_stage')) return null;
+    $stage = vayuma_agro_crop_stage($crop, $today);
+    if (empty($stage['has_date'])) return 0;
+    $key = $stage['key'] ?? null;
+    if ($key === 'not_planted') return 0;
+    $pct = isset($stage['pct']) && is_numeric($stage['pct']) ? (int)$stage['pct'] : null;
+    switch ($key) {
+        case 'establishment': return ($pct !== null && $pct >= 6) ? 2 : 1; // planting → emergence
+        case 'vegetative': return 3;
+        case 'flowering': return 4;
+        case 'fruiting': return 5;   // grain fill
+        case 'maturity': return 6;   // harvest window
+        case 'harvest': return 7;    // post-harvest
+        default: return null;        // enterprise / perennial: farmer selects
+    }
+}
+
 function vayuma_fh_lifecycle(array $crop, string $today): array
 {
     $today = vayuma_fh_valid_date($today) ?? date('Y-m-d');
@@ -239,24 +267,10 @@ function vayuma_fh_lifecycle(array $crop, string $today): array
     $cycle = isset($profile['days']) && is_numeric($profile['days']) ? (int)$profile['days'] : null;
     $type = (string)($profile['type'] ?? 'annual');
 
-    $dayNum = null;
-    $dateIndex = null;
-    if ($plant !== null) {
-        $dayNum = vayuma_fh_day_diff($plant, $today) + 1;
-        if ($type === 'annual' && $cycle) {
-            if ($dayNum < 1) $dateIndex = 0;
-            else {
-                $f = $dayNum / $cycle;
-                $dateIndex = $f < 0.06 ? 1 : ($f < 0.15 ? 2 : ($f < 0.45 ? 3 : ($f < 0.62 ? 4 : ($f < 0.85 ? 5 : ($f <= 1.0 ? 6 : 7)))));
-            }
-        } elseif ($type === 'perennial') {
-            $dateIndex = 3;
-        } else {
-            $dateIndex = 3; // enterprise with a date: established/growing
-        }
-    } else {
-        $dateIndex = 0; // recorded but not planted yet: land prep
-    }
+    $dayNum = $plant !== null ? vayuma_fh_day_diff($plant, $today) + 1 : null;
+    /* Date-based stage comes from the Intelligence Engine's own stage function,
+       so the Crops page, the dashboard and the engine always agree. */
+    $dateIndex = vayuma_fh_engine_date_index($crop, $today);
 
     $manualIndex = vayuma_fh_stage_index(isset($crop['current_stage']) && is_string($crop['current_stage']) ? $crop['current_stage'] : null);
     $manual = $manualIndex !== null && !$isLivestock;
@@ -323,7 +337,7 @@ function vayuma_fh_countdown_text(array $lc, ?string $lang = null): string
  * The advance button posts back to farmer_dashboard.php, which verifies
  * ownership + CSRF server-side and persists the next stage.
  */
-function vayuma_fh_render_lifecycle(array $lc, int $cropId, int $farmId, string $csrf, ?string $lang = null): string
+function vayuma_fh_render_lifecycle(array $lc, int $cropId, int $farmId, string $csrf, ?string $lang = null, array $opts = []): string
 {
     if (!empty($lc['is_livestock']) || ($lc['index'] ?? null) === null) return '';
     $h = 'vayuma_fh_h';
@@ -365,7 +379,9 @@ function vayuma_fh_render_lifecycle(array $lc, int $cropId, int $farmId, string 
             . ($preBits ? '<span>' . $h(implode(' · ', $preBits)) . '</span> ' : '')
             . '<a class="vy-text-cta" href="add_produce.php?crop=' . $cropId . '">' . $h(vayuma_fh_tr('fd_lc_prelist_cta', $lang)) . ' →</a></p>';
     }
-    if ($cropId > 0 && ($lc['next_key'] ?? null) !== null) {
+    /* 'advance' => false hides the inline advance button where the card already offers one (Crops). */
+    $showAdvance = !array_key_exists('advance', $opts) || (bool)$opts['advance'];
+    if ($showAdvance && $cropId > 0 && ($lc['next_key'] ?? null) !== null) {
         $html .= '<form method="post" action="farmer_dashboard.php" class="fd-lc__advance" data-field-action="advance_stage">'
             . '<input type="hidden" name="fd_action" value="advance_stage">'
             . '<input type="hidden" name="crop_id" value="' . $cropId . '">'

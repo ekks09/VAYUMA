@@ -107,3 +107,30 @@ body:has(.fw-crops-page) .va-recs-empty,body:has(.fw-crops-page) .va-recs-drawer
 @media(min-width:768px){.fw-crops-page .fw-entlist{grid-template-columns:repeat(2,minmax(0,1fr))}.fw-crops-page .fw-sheet{border-bottom:1px solid #223B30;border-radius:20px}.fw-crops-page .fw-sheet::backdrop{background:rgba(0,0,0,.75)}}
 @media(max-width:390px){.fw-crops-page .fw-headerrow{gap:6px}.fw-crops-page .fw-farmselect{padding-inline:8px}.fw-crops-page .fw-farmselect label{font-size:10px}.fw-crops-page .fw-farmselect select{font-size:12px}.fw-crops-page .fw-ent{padding:11px}.fw-crops-page .fw-ent__actions{grid-template-columns:40px minmax(0,1fr) auto;gap:5px}.fw-crops-page .fw-stage-back{width:40px}.fw-crops-page .fw-harvest-open{padding-inline:8px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.fw-crops-page *,body:has(.fw-crops-page) .va-recs-fab{scroll-behavior:auto;transition:none!important}}
+
+/* 8-stage track: labels wrap instead of truncating; 4 per row on phones. */
+.fw-crops-page .fw-growth__labels span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:clamp(8.5px,2.2vw,10px);line-height:1.2}
+@media (max-width:480px){
+  .fw-crops-page .fw-growth__track,.fw-crops-page .fw-growth__labels{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+/* Stage panel in the options sheet: all 8 stages, save & lock, unlock. Fluid grid, no fixed widths. */
+.fw-crops-page .fw-stage{display:grid;gap:9px;width:100%;min-width:0;margin:0;padding:12px;border:1px solid #1C3027;border-radius:12px;background:#13241D}
+.fw-crops-page .fw-stage__status{margin:0;color:#9AAF9F;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.fw-crops-page .fw-stage__status strong{color:#F3F7F5}
+.fw-crops-page .fw-stage__form{display:grid;gap:9px;min-width:0;margin:0}
+.fw-crops-page .fw-stage__opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;margin:0;padding:0;border:0}
+.fw-crops-page .fw-stage__legend{padding:0;margin:0 0 4px;color:#B9CBBF;font-size:12px;font-weight:600}
+.fw-crops-page .fw-stage__opt{position:relative;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:44px;margin:0;padding:6px 8px;border:1px solid #294137;border-radius:10px;background:#0D1914;color:#B9CBBF;font-size:11px;font-weight:600;line-height:1.25;text-align:center;overflow-wrap:anywhere;cursor:pointer}
+.fw-crops-page .fw-stage__opt input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0;padding:0;border:0;pointer-events:none}
+.fw-crops-page .fw-stage__opt span{display:block;min-width:0}
+.fw-crops-page .fw-stage__opt.is-current{border-style:dashed;border-color:#34D399}
+.fw-crops-page .fw-stage__opt:has(input:checked){border-color:#10B981;background:rgba(16,185,129,.16);color:#6EE7B7;box-shadow:inset 0 0 0 1px #10B981}
+.fw-crops-page .fw-stage__opt:has(input:focus-visible){outline:2px solid #34D399;outline-offset:2px}
+.fw-crops-page .fw-stage__actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.fw-crops-page .fw-stage__actions .va-btn{max-width:100%;min-height:46px;white-space:normal;text-align:center;border:0;background:#10B981;color:#05140D;font-weight:750}
+.fw-crops-page .fw-stage__unlock{margin:0;min-width:0}
+.fw-crops-page .fw-stage__unlock .va-btn{max-width:100%;min-height:44px;white-space:normal;text-align:center;border:1px solid #294137;background:#13241D;color:#B9CBBF}
+.fw-crops-page .fw-stage__note{margin:0;color:#7F9488;font-size:10.5px;line-height:1.45;overflow-wrap:anywhere}
+@media (min-width:480px){.fw-crops-page .fw-stage__opts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:900px){.fw-crops-page .fw-stage__opts{grid-template-columns:repeat(8,minmax(0,1fr))}}

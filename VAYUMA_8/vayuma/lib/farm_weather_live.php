@@ -645,3 +645,50 @@ function vayuma_livewx_render_card(?array $wx, array $coords, ?string $lang = nu
         . $icon('refresh', 15) . '</button></div>';
     return $html . '</div>';
 }
+
+/**
+ * Live weather + coordinates for one registered farm, for pages other than the
+ * dashboard (the recommendations screen). Same resolution order as the
+ * dashboard: service bundle first, then the one-time location lookup.
+ * Returns ['wx' => ?array, 'coords' => array]. Never throws.
+ */
+function vayuma_livewx_farm_payload($conn, int $userId, int $farmId, array $farm): array
+{
+    $coords = ['lat' => null, 'lon' => null, 'label' => '', 'mode' => 'none', 'approximate' => false];
+    $wx = null;
+    try {
+        require_once __DIR__ . '/../app/Services/WeatherService.php';
+        $bundle = $farmId > 0
+            ? (new \Vayuma\Services\WeatherService($conn))->getWeatherForFarm($farmId, $userId)
+            : ['ok' => false, 'code' => 'missing_coordinates'];
+        $wf = is_array($bundle['farm'] ?? null) ? $bundle['farm'] : [];
+        $coords = [
+            'lat' => $wf['latitude'] ?? null,
+            'lon' => $wf['longitude'] ?? null,
+            'label' => (string)($wf['label'] ?? $wf['county'] ?? ''),
+            'mode' => (string)($wf['mode'] ?? 'none'),
+            'approximate' => !empty($wf['approximate']),
+        ];
+        $wx = vayuma_livewx_from_service_bundle($bundle);
+        if (($bundle['code'] ?? '') === 'missing_coordinates') {
+            $loc = null;
+            if (function_exists('vayuma_schema_select')) {
+                $verificationColumn = vayuma_schema_select($conn, 'farm_locations', '', 'verification_status', "''", 'verification_status');
+                $locStmt = $conn->prepare('SELECT farm_id, county_id, sub_county_id, ward_id, county_name, sub_county_name, ward_name, village, latitude, longitude, location_source, ' . $verificationColumn . ' FROM farm_locations WHERE farm_id=? LIMIT 1');
+                if ($locStmt) {
+                    $locStmt->bind_param('i', $farmId);
+                    $locStmt->execute();
+                    $loc = $locStmt->get_result()->fetch_assoc() ?: null;
+                    $locStmt->close();
+                }
+            }
+            $coords = vayuma_livewx_ensure_farm_coords($conn, $farmId, $farm, $loc);
+            if ($coords['lat'] !== null && $coords['lon'] !== null) {
+                $wx = vayuma_livewx_fetch((float)$coords['lat'], (float)$coords['lon']);
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA live weather payload unavailable: ' . get_class($e));
+    }
+    return ['wx' => $wx, 'coords' => $coords];
+}

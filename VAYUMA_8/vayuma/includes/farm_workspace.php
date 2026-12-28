@@ -91,7 +91,18 @@ function vayuma_owned_farm($conn, int $farmId, int $userId): ?array {
 function vayuma_farm_crops($conn, int $farmId): array {
     if ($farmId < 1) return [];
     try {
-        $stmt = $conn->prepare('SELECT id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date, variety, acreage, harvest_start, harvest_end, target_yield, target_yield_unit, created_at FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC');
+        /* current_stage is the farmer-confirmed lifecycle stage; it feeds the
+           Intelligence Engine. Fall back to the legacy column list when the
+           column has not been migrated yet, so crops still load. */
+        $base = 'SELECT id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date, variety, acreage, harvest_start, harvest_end, target_yield, target_yield_unit, ';
+        $tail = ' FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC';
+        /* mysqli throws on an unknown column under strict reporting, so the
+           fallback is caught here rather than by the outer handler. */
+        try {
+            $stmt = $conn->prepare($base . 'current_stage, stage_updated_at, created_at' . $tail);
+        } catch (Throwable $missingStage) {
+            $stmt = $conn->prepare($base . 'created_at' . $tail);
+        }
         if (!$stmt) return [];
         $stmt->bind_param('i', $farmId);
         $stmt->execute();

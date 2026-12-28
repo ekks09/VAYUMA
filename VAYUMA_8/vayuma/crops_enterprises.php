@@ -190,36 +190,27 @@ require_once __DIR__ . '/includes/ui_simple.php';
               $entLife = vayuma_fh_lifecycle($c, date('Y-m-d'));
               $entCropName = (string)($c['crop_name'] ?? '');
               $entIsLivestock = (string)($c['crop_category'] ?? '') === 'livestock';
-              $entStageNames = ['Planted', 'Sprouting', 'Growing', 'Flowering', 'Ready to harvest'];
               $entLivestockStages = ['Young', 'Growing', 'Producing', 'Sold / completed'];
-              $entStageIndexFor = static function (?string $key): ?int {
-                  if ($key === null || $key === '') return null;
-                  return match ($key) {
-                      'land_prep', 'planting' => 0,
-                      'emergence' => 1,
-                      'vegetative' => 2,
-                      'flowering' => 3,
-                      'grain_fill', 'harvest', 'post_harvest' => 4,
-                      default => null,
-                  };
-              };
+              /* Crops: all 8 lifecycle stages, the same stage the Intelligence Engine uses. */
+              $entCropStages = vayuma_fh_stages();
+              $entStageNames = array_map(static fn(array $st): string => vayuma_fh_tr((string)$st['label_key']), $entCropStages);
               $entRawStage = (string)($c['current_stage'] ?? '');
               $entStageIndex = $entIsLivestock
                   ? (match ($entRawStage) { 'young' => 0, 'growing' => 1, 'producing' => 2, 'sold_closed' => 3, default => 0 })
-                  : ($entStageIndexFor($entLife['key'] ?? null) ?? 0);
-              $entNextIndex = $entIsLivestock ? min(3, $entStageIndex + 1) : min(4, $entStageIndex + 1);
+                  : ($entLife['index'] ?? null);
               $entShownStages = $entIsLivestock ? $entLivestockStages : $entStageNames;
-              $entStageKeys = $entIsLivestock ? ['young', 'growing', 'producing', 'sold_closed'] : ['planting', 'emergence', 'vegetative', 'flowering', 'harvest'];
+              $entStageKeys = $entIsLivestock ? ['young', 'growing', 'producing', 'sold_closed'] : array_column($entCropStages, 'key');
+              $entIdx = $entStageIndex ?? -1;
               $entIcon = vayuma_enterprise_icon($entCropName, (string)($c['crop_category'] ?? 'crop'));
               if (strtolower(trim($entCropName)) === 'maize') $entIcon = 'crops';
             ?>
             <?php
               $entId = (int)$c['id'];
               $entTitle = htmlspecialchars($entCropName, ENT_QUOTES, 'UTF-8');
-              $entCurrentLabel = $entShownStages[$entStageIndex];
-              $entNextLabel = $entStageIndex >= count($entShownStages) - 1 ? '' : $entShownStages[$entStageIndex + 1];
-              $entPrevKey = $entStageIndex > 0 ? $entStageKeys[$entStageIndex - 1] : '';
-              $entTargetKey = $entStageIndex < count($entStageKeys) - 1 ? $entStageKeys[$entStageIndex + 1] : '';
+              $entCurrentLabel = $entIdx >= 0 ? $entShownStages[$entIdx] : '';
+              $entNextLabel = $entIdx >= count($entShownStages) - 1 ? '' : $entShownStages[$entIdx + 1];
+              $entPrevKey = $entIdx > 0 ? $entStageKeys[$entIdx - 1] : '';
+              $entTargetKey = $entIdx < count($entStageKeys) - 1 ? $entStageKeys[$entIdx + 1] : '';
               $seasonBits = [];
               if (!empty($c['harvest_start'])) $seasonBits[] = 'Harvest ' . (string)$c['harvest_start'] . (!empty($c['harvest_end']) ? ' to ' . (string)$c['harvest_end'] : '');
               if (!empty($c['target_yield'])) $seasonBits[] = 'Target ' . rtrim(rtrim((string)(float)$c['target_yield'], '0'), '.') . ' ' . (string)($c['target_yield_unit'] ?? '');
@@ -274,6 +265,56 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php if (!$entIsLivestock): ?><form method="post" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" class="fw-sheet__inline-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="anchor"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><label><?= $c['production_type'] === 'perennial' ? 'Establishment date' : 'Planting date' ?><input type="date" name="anchor_date" value="<?= htmlspecialchars((string)($c['production_type'] === 'perennial' ? ($c['establishment_date'] ?? '') : ($c['planting_date'] ?? '')), ENT_QUOTES, 'UTF-8') ?>" required></label><button type="submit">Save date</button></form>
                 <form method="post" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" class="fw-sheet__inline-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="update_season"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><label>Variety (optional)<input type="text" name="variety" maxlength="120" value="<?= htmlspecialchars((string)($c['variety'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. H614"></label><label>Farm area in acres (optional)<input type="number" name="acreage" min="0" step="0.01" value="<?= htmlspecialchars((string)($c['acreage'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"></label><div class="fw-sheet__row"><label>Harvest from<input type="date" name="harvest_start" value="<?= htmlspecialchars((string)($c['harvest_start'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"></label><label>Harvest until<input type="date" name="harvest_end" value="<?= htmlspecialchars((string)($c['harvest_end'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"></label></div><div class="fw-sheet__row"><label>Target yield<input type="number" name="target_yield" min="0" step="0.01" value="<?= htmlspecialchars((string)($c['target_yield'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"></label><label>Yield unit<select name="target_yield_unit"><option value="">Choose</option><?php foreach (vayuma_season_units() as $u): ?><option value="<?= htmlspecialchars($u, ENT_QUOTES, 'UTF-8') ?>" <?= ($c['target_yield_unit'] ?? '') === $u ? 'selected' : '' ?>><?= htmlspecialchars($u, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></label></div><button type="submit">Save season details</button></form><?php endif; ?>
                 <?php if ((int)$c['is_primary'] !== 1): ?><form method="post" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_primary"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><button type="submit">☆ Set as main crop</button></form><?php endif; ?>
+                <?php if (!$entIsLivestock):
+                  /* 8-stage selection: save & lock. A saved stage is the lock the Intelligence Engine follows. */
+                  $stageLocked = !empty($entLife['manual']);
+                  $stageSince = '';
+                  if ($stageLocked && !empty($c['stage_updated_at'])) {
+                      $stageTs = strtotime((string)$c['stage_updated_at']);
+                      if ($stageTs) $stageSince = date('j M Y', $stageTs);
+                  }
+                  $stageNowKey = $entIdx >= 0 && isset($entStageKeys[$entIdx]) ? $entStageKeys[$entIdx] : '';
+                ?>
+                <div class="fw-stage" data-stage-panel>
+                  <p class="fw-stage__status">
+                    <?php if ($stageLocked): ?>
+                      Locked at <strong><?= htmlspecialchars($entCurrentLabel, ENT_QUOTES, 'UTF-8') ?></strong><?= $stageSince !== '' ? ' · saved ' . htmlspecialchars($stageSince, ENT_QUOTES, 'UTF-8') : '' ?>
+                    <?php elseif ($stageNowKey !== ''): ?>
+                      Following planting dates: <strong><?= htmlspecialchars($entCurrentLabel, ENT_QUOTES, 'UTF-8') ?></strong>
+                    <?php else: ?>
+                      No stage yet. Choose one to start tracking.
+                    <?php endif; ?>
+                  </p>
+                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" class="fw-stage__form">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="action" value="set_stage">
+                    <input type="hidden" name="farm_id" value="<?= $farmId ?>">
+                    <input type="hidden" name="crop_id" value="<?= $entId ?>">
+                    <fieldset class="fw-stage__opts">
+                      <legend class="fw-stage__legend">Crop stage</legend>
+                      <?php foreach ($entCropStages as $stageOpt): ?>
+                        <label class="fw-stage__opt<?= $stageOpt['key'] === $stageNowKey ? ' is-current' : '' ?>">
+                          <input type="radio" name="stage" value="<?= htmlspecialchars($stageOpt['key'], ENT_QUOTES, 'UTF-8') ?>"<?= $stageOpt['key'] === $stageNowKey ? ' checked' : '' ?>>
+                          <span><?= htmlspecialchars(vayuma_fh_tr($stageOpt['label_key']), ENT_QUOTES, 'UTF-8') ?></span>
+                        </label>
+                      <?php endforeach; ?>
+                    </fieldset>
+                    <div class="fw-stage__actions">
+                      <button type="submit" class="va-btn va-btn--primary va-btn--sm">Save &amp; lock stage</button>
+                    </div>
+                  </form>
+                  <?php if ($stageLocked): ?>
+                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" class="fw-stage__unlock">
+                    <?= vayuma_csrf_field() ?>
+                    <input type="hidden" name="action" value="clear_stage">
+                    <input type="hidden" name="farm_id" value="<?= $farmId ?>">
+                    <input type="hidden" name="crop_id" value="<?= $entId ?>">
+                    <button type="submit" class="va-btn va-btn--outline va-btn--sm">Use planting dates instead</button>
+                  </form>
+                  <?php endif; ?>
+                  <p class="fw-stage__note">The Intelligence Engine uses this stage for recommendations and growth actions.</p>
+                </div>
+                <?php endif; ?>
                 <section class="fw-harvest-history"><strong>Recent harvests</strong><?php if (!$entHarvestRows): ?><p>No harvests recorded yet.</p><?php else: ?><?php foreach ($entHarvestRows as $entHarvest): ?><p><span><?= htmlspecialchars(date('j M Y', strtotime((string)$entHarvest['harvest_date'])), ENT_QUOTES, 'UTF-8') ?></span><strong><?= htmlspecialchars(rtrim(rtrim((string)$entHarvest['quantity'], '0'), '.') . ' ' . (string)$entHarvest['quantity_unit'], ENT_QUOTES, 'UTF-8') ?></strong></p><?php endforeach; ?><?php endif; ?></section>
                 <form method="post" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" data-remove-crop><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="remove"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><button type="button" class="fw-sheet__remove" data-remove-open>Remove crop from farm</button><div class="fw-remove-confirm" hidden><p>Remove <?= $entTitle ?> from this farm?</p><button type="button" data-remove-cancel>Cancel</button><button type="submit">Yes, remove</button></div></form>
               </div>
