@@ -57,11 +57,20 @@
       sidebar.classList.add('va-sidebar--visual');
       sidebar.querySelectorAll('.va-nav-item, .va-dash-sidebar--nav-item, .va-logout-item, .va-sidebar--bottom > a[href="subscription.php"], .va-install-entry').forEach(el=>{
         if(el.querySelector(':scope > .va-action-symbol')) return;
-        const type=kind(el), symbol=document.createElement('span');symbol.className='va-action-symbol va-action-symbol--'+type;symbol.setAttribute('aria-hidden','true');
-        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
-        const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',paths[type]);svg.appendChild(path);symbol.appendChild(svg);
-        const old=el.querySelector(':scope > svg, :scope > .va-nav-icon, :scope > .va-dash-sidebar--icon, :scope > .va-install-entry__icon, :scope > span[aria-hidden="true"]');if(old)old.classList.add('va-action-original-icon');
-        el.insertBefore(symbol,el.firstChild);
+        const type=kind(el), symbol=document.createElement('span');
+        symbol.className='va-action-symbol va-action-symbol--'+type;
+        symbol.setAttribute('aria-hidden','true');
+        const old=el.querySelector(':scope > .va-nav-icon, :scope > svg, :scope > .va-dash-sidebar--icon, :scope > .va-install-entry__icon, :scope > span[aria-hidden="true"]');
+        if(old && old.classList.contains('va-nav-icon')) {
+          old.classList.add('va-action-symbol','va-action-symbol--'+type);
+        } else {
+          if(old) old.remove();
+          const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+          svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');
+          svg.setAttribute('stroke-width','1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+          (paths[type]||paths.settings).split(' | ').forEach(d=>{const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);svg.appendChild(path)});
+          symbol.appendChild(svg);el.insertBefore(symbol,el.firstChild);
+        }
       });
     });
   }

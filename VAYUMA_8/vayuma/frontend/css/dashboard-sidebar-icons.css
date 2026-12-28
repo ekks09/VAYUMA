@@ -1,13 +1,48 @@
-/* Decorative, colored icons supplement text; disabled actions remain disabled. */
-.va-sidebar--visual .va-action-original-icon{display:none!important}
-.va-sidebar--visual .va-action-symbol{display:inline-grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:10px;background:#eaf7ef;color:#087443}
-.va-sidebar--visual .va-action-symbol svg{display:block;width:20px;height:20px}
-.va-sidebar--visual :is(.va-nav-item,.va-dash-sidebar--nav-item,.va-logout-item,.va-install-entry,.va-sidebar--bottom>a[href="subscription.php"]){gap:10px;min-height:44px}
-.va-sidebar--visual .va-action-symbol--home,.va-sidebar--visual .va-action-symbol--category,.va-sidebar--visual .va-action-symbol--profile{background:#e4f4e9;color:#087443}
-.va-sidebar--visual .va-action-symbol--weather,.va-sidebar--visual .va-action-symbol--calendar{background:#fff4d9;color:#996000}
-.va-sidebar--visual .va-action-symbol--soil,.va-sidebar--visual .va-action-symbol--crop{background:#f0f6db;color:#50720d}
-.va-sidebar--visual .va-action-symbol--market,.va-sidebar--visual .va-action-symbol--orders,.va-sidebar--visual .va-action-symbol--truck{background:#e7f2ff;color:#245c9c}
-.va-sidebar--visual .va-action-symbol--health,.va-sidebar--visual .va-action-symbol--exit{background:#fff0ed;color:#ad3f36}
-.va-sidebar--visual .va-action-symbol--money,.va-sidebar--visual .va-action-symbol--card{background:#fff0dc;color:#98571b}
-.va-sidebar--visual .va-action-symbol--ai,.va-sidebar--visual .va-action-symbol--book,.va-sidebar--visual .va-action-symbol--people{background:#f0eafe;color:#6946a1}
-.va-sidebar--visual :is(.va-nav-item,.va-dash-sidebar--nav-item,.va-logout-item,.va-install-entry)[aria-disabled="true"] .va-action-symbol{filter:grayscale(.65);opacity:.75}
+/* Shared navigation icon rhythm. Farmer links retain their named VAYUMA SVGs. */
+html body .va-sidebar--visual :is(.va-nav-item,.va-dash-sidebar--nav-item,.va-logout-item,.va-install-entry,.va-sidebar--bottom>a[href="subscription.php"]) {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:46px;
+}
+html body .va-sidebar--visual .va-action-symbol {
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 34px;
+  width:34px;
+  height:34px;
+  border:1px solid currentColor;
+  border-color:color-mix(in srgb,currentColor 18%,transparent);
+  border-radius:11px;
+  background:rgba(255,255,255,.045);
+  color:#c8d7ce;
+  line-height:0;
+}
+html body .va-sidebar--visual .va-action-symbol svg,
+html body .va-sidebar--visual .va-action-symbol .va-icon {
+  display:block;
+  flex:none;
+  width:19px;
+  height:19px;
+}
+html body .va-sidebar--visual .va-action-symbol--home { color:#69d9aa; background:rgba(24,185,125,.12); }
+html body .va-sidebar--visual .va-action-symbol--category { color:#92b9ff; background:rgba(89,139,239,.12); }
+html body .va-sidebar--visual .va-action-symbol--profile { color:#d4a8ff; background:rgba(160,103,232,.12); }
+html body .va-sidebar--visual :is(.va-action-symbol--weather,.va-action-symbol--calendar) { color:#ffd073; background:rgba(237,173,51,.12); }
+html body .va-sidebar--visual :is(.va-action-symbol--soil,.va-action-symbol--crop) { color:#a9db75; background:rgba(128,189,63,.12); }
+html body .va-sidebar--visual :is(.va-action-symbol--market,.va-action-symbol--orders,.va-action-symbol--truck) { color:#84c5ff; background:rgba(63,151,226,.13); }
+html body .va-sidebar--visual :is(.va-action-symbol--health,.va-action-symbol--exit) { color:#ffa092; background:rgba(228,93,74,.12); }
+html body .va-sidebar--visual :is(.va-action-symbol--money,.va-action-symbol--card) { color:#ffc17a; background:rgba(232,148,61,.12); }
+html body .va-sidebar--visual :is(.va-action-symbol--ai,.va-action-symbol--book,.va-action-symbol--people) { color:#c4a8ff; background:rgba(141,101,224,.14); }
+html body .va-sidebar--visual :is(.va-nav-item--active,[aria-current="page"]) .va-action-symbol {
+  border-color:rgba(79,224,166,.35);
+  background:rgba(24,185,125,.18);
+  color:#7ce7ba;
+}
+html body .va-sidebar--visual .va-sidebar--group { gap:3px; }
+html body .va-sidebar--visual .va-sidebar--group-title { margin-top:12px; margin-bottom:6px; }
+html body .va-sidebar--visual :is(.va-nav-item,.va-dash-sidebar--nav-item) > span:not(.va-action-symbol) { min-width:0; line-height:1.25; }
+html body .va-sidebar--visual :is(.va-nav-item,.va-dash-sidebar--nav-item,.va-logout-item,.va-install-entry)[aria-disabled="true"] .va-action-symbol { filter:grayscale(.65); opacity:.72; }
+@media (prefers-reduced-motion:reduce) {
+  html body .va-sidebar--visual .va-action-symbol { transition:none; }
+}

@@ -2,7 +2,7 @@
 // Pages without a role icon partial (e.g. staff/admin tools) pass null and get
 // the generic dashboard glyph instead of requiring the directory itself. ?>
 <div class="va-sidebar-overlay" id="vaSidebarOverlay"></div>
-<aside class="va-sidebar" id="vaSidebar" aria-label="Dashboard navigation">
+<aside class="va-sidebar<?= basename((string)($dashboardIconPartial ?? '')) === 'dashboard_farmer_icon.php' ? ' va-sidebar--farmer' : '' ?>" id="vaSidebar" aria-label="Dashboard navigation">
   <div class="va-sidebar--logo">
     <a href="<?= htmlspecialchars($platformHomeUrl, ENT_QUOTES, 'UTF-8') ?>" aria-label="VAYUMA TRIX home">
       <img src="assets/images/brand/app-icon-192.png" alt="">

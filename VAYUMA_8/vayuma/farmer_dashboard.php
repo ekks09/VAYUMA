@@ -63,8 +63,8 @@ $full_name = $_SESSION["full_name"] ?? "Farmer";
 $userRole = (string)$_SESSION["role"];
 $activePage = basename($_SERVER['PHP_SELF']);
 
-/* Flagship grouped sidebar IA (EN/SW): Overview | Farm | Market & Finance |
-   Community & Advisory | Account & Tools. Labels never truncate (CSS).
+/* Farmer sidebar IA (EN/SW): Overview | Farm care | Sell & manage |
+   Insights & services. Labels never truncate (CSS).
    Profile & Settings stays absent here: the sidebar renders it once via the
    shared category link, and skips any profile.php entry declared here. */
 $fdNavSw = ($current_language ?? 'en') === 'sw';
@@ -73,27 +73,26 @@ $navGroups = [
         $fdNavSw ? 'Muhtasari' : 'Overview' => 'farmer_dashboard.php',
         $fdNavSw ? 'Mashamba Yangu' : 'My Farms' => 'my_farms.php',
     ],
-    $fdNavSw ? 'Shamba' : 'Farm' => [
+    $fdNavSw ? 'Utunzaji wa Shamba' : 'Farm care' => [
         $fdNavSw ? 'Mazao na Mifugo' : 'Crops & Livestock' => 'crops_enterprises.php',
         $fdNavSw ? 'Kazi na Dawa' : 'Tasks & Spray' => 'calendar.php',
         $fdNavSw ? 'Afya ya Mazao' : 'Crop Health' => 'crop_health.php',
+        $fdNavSw ? 'Mwongozo wa Hali ya Hewa' : 'Climate Guidance' => 'climate.php',
+        $fdNavSw ? 'Uchambuzi wa Udongo' : 'Soil Analysis' => 'soil_analysis.php',
     ],
-    $fdNavSw ? 'Soko na Fedha' : 'Market & Finance' => [
+    $fdNavSw ? 'Uuzaji na Fedha' : 'Sell & manage' => [
         $fdNavSw ? 'Soko' : 'Marketplace' => 'market_connect.php',
-        $fdNavSw ? 'Leja ya Fedha' : 'Cashbook' => 'expenses.php',
         $fdNavSw ? 'Tangaza Mazao Sokoni' : 'List Produce' => 'add_produce.php',
+        $fdNavSw ? 'Leja ya Fedha' : 'Cashbook' => 'expenses.php',
     ],
-    $fdNavSw ? 'Jamii na Ushauri' : 'Community & Advisory' => [
+    $fdNavSw ? 'Maarifa na Huduma' : 'Insights & services' => [
+        'VAYUMA TRIX AI' => 'feature_access.php?feature=ai',
+        $fdNavSw ? 'Alama ya Kilimo' : 'Farming Score' => 'farming_score.php',
+        $fdNavSw ? 'Fursa za Mazao' : 'Crop Opportunities' => 'crop_opportunities.php',
         $fdNavSw ? 'Taarifa za Karibu' : 'Local Pulse' => 'community.php',
         $fdNavSw ? 'Miradi ya Serikali' : 'Gov Schemes' => 'schemes.php',
     ],
-    $fdNavSw ? 'Akaunti na Zana' : 'Account & Tools' => [
-        'VAYUMA TRIX AI' => 'feature_access.php?feature=ai',
-        $fdNavSw ? 'Mwongozo wa Hali ya Hewa' : 'Climate Guidance' => 'climate.php',
-        $fdNavSw ? 'Uchambuzi wa Udongo' : 'Soil Analysis' => 'soil_analysis.php',
-        $fdNavSw ? 'Alama ya Kilimo' : 'Farming Score' => 'farming_score.php',
-        $fdNavSw ? 'Fursa za Mazao' : 'Crop Opportunities' => 'crop_opportunities.php',
-        $fdNavSw ? 'Usajili' : 'Subscription' => 'subscription.php',
+    $fdNavSw ? 'Akaunti na Usaidizi' : 'Account & support' => [
         $fdNavSw ? 'Msaada' : 'Help & Support' => 'help_support.php',
     ],
 ];
