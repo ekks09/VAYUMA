@@ -105,12 +105,12 @@ $recsReturn = basename($_SERVER['PHP_SELF']) . (!empty($_SERVER['QUERY_STRING'])
           <textarea id="va-recs-question" name="question" rows="<?= $isCropAdvisorPage ? '3' : '2' ?>" maxlength="800" required placeholder="<?= $isCropAdvisorPage ? 'Ask a question (e.g. When should I top-dress my maize?)' : 'e.g. What should I check on my crop this week?' ?>"></textarea>
           <?php if ($isCropAdvisorPage): ?>
           <div class="va-recs-prompts" aria-label="Quick questions">
-            <button type="button" data-recs-prompt="What pest or disease signs should I check on this crop?">Check pests</button>
-            <button type="button" data-recs-prompt="When is the right time to apply fertilizer to this crop?">Fertilizer timing</button>
-            <button type="button" data-recs-prompt="How can I tell whether this crop is ready to harvest?">Harvest readiness</button>
+            <button type="button" data-recs-prompt="What pest and disease signs should I check on this crop?">Check pests &amp; diseases</button>
+            <button type="button" data-recs-prompt="When should I apply fertilizer to this crop?">When to apply fertilizer</button>
+            <button type="button" data-recs-prompt="What signs show that this crop is ready to harvest?">Signs ready for harvest</button>
           </div>
           <?php endif; ?>
-          <button type="submit" class="va-btn va-btn--primary va-btn--sm" data-recs-ask-btn>Ask the advisor</button>
+          <button type="submit" class="va-btn va-btn--primary va-btn--sm" data-recs-ask-btn><?= $isCropAdvisorPage ? 'Get Advice' : 'Ask the advisor' ?></button>
           <p class="va-recs-inline-error" data-recs-error role="alert" hidden></p>
         </form>
       </section>

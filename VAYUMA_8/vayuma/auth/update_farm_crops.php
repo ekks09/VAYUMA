@@ -332,6 +332,38 @@ try {
         $back($farmId);
     }
 
+    if ($action === 'set_stage') {
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        $stage = trim((string)($_POST['stage'] ?? ''));
+        if ($cropId < 1) $back($farmId);
+        $get = $conn->prepare('SELECT * FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
+        if (!$get) throw new RuntimeException('Save unavailable');
+        $get->bind_param('ii', $cropId, $farmId);
+        $get->execute();
+        $crop = $get->get_result()->fetch_assoc();
+        $get->close();
+        if (!$crop) {
+            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        $livestock = (string)($crop['crop_category'] ?? '') === 'livestock';
+        $allowedStages = $livestock ? ['young', 'growing', 'producing', 'sold_closed'] : ['planting', 'emergence', 'vegetative', 'flowering', 'harvest'];
+        if (!in_array($stage, $allowedStages, true)) $back($farmId);
+        $current = (string)($crop['current_stage'] ?? '');
+        $cropStepMap = ['land_prep' => 0, 'planting' => 0, 'emergence' => 1, 'vegetative' => 2, 'flowering' => 3, 'grain_fill' => 4, 'harvest' => 4, 'post_harvest' => 4];
+        $currentIndex = $livestock ? (int)(array_search($current, $allowedStages, true) ?: 0) : (int)($cropStepMap[$current] ?? 0);
+        $targetIndex = array_search($stage, $allowedStages, true);
+        if ($targetIndex === false || abs((int)$targetIndex - (int)$currentIndex) > 1) $back($farmId);
+        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
+        if (!$upd) throw new RuntimeException('Stage tracking is not available yet.');
+        $upd->bind_param('si', $stage, $cropId);
+        if (!$upd->execute()) throw new RuntimeException('Save failed');
+        $upd->close();
+        vayuma_farm_activity_log($conn, $farmId, $userId, 'crop_stage_updated', (string)$crop['crop_name'] . ' moved to ' . $stage);
+        $_SESSION['crops_flash'] = $crop['crop_name'] . ' moved to ' . ucwords(str_replace('_', ' ', $stage)) . '.';
+        $back($farmId);
+    }
+
     if ($action === 'update_season') {
         // Optional season data: variety, acreage, harvest window, target yield.
         $cropId = (int)($_POST['crop_id'] ?? 0);

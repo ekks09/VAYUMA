@@ -52,7 +52,7 @@ $role = strtolower((string)($_SESSION['role'] ?? ''));
 $action = trim((string)($_POST['action'] ?? ''));
 $syncKey = vayuma_sync_key($_POST);
 
-if (!in_array($action, ['advance_stage', 'log_livestock', 'community_follow', 'community_comment', 'community_inquiry'], true)) {
+if (!in_array($action, ['advance_stage', 'set_stage', 'log_livestock', 'community_follow', 'community_comment', 'community_inquiry'], true)) {
     vayuma_field_json(400, ['ok' => false, 'error' => 'Unknown action.']);
 }
 if (vayuma_sync_seen($conn, $userId, $syncKey)) {
@@ -64,6 +64,37 @@ $record = static function () use ($conn, $userId, $syncKey, $action): void {
 $eatToday = static fn(): string => (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
 
 try {
+    if ($action === 'set_stage') {
+        if ($role !== 'farmer') vayuma_field_json(403, ['ok' => false, 'error' => 'Farmer accounts only.']);
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        $next = trim((string)($_POST['stage'] ?? ''));
+        if ($cropId < 1) vayuma_field_json(422, ['ok' => false, 'error' => 'Invalid crop.']);
+        $stmt = $conn->prepare('SELECT fc.* FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE fc.id = ? AND f.user_id = ? AND f.status = "active" LIMIT 1');
+        if (!$stmt) vayuma_field_json(500, ['ok' => false, 'error' => 'Service unavailable.']);
+        $stmt->bind_param('ii', $cropId, $userId);
+        $stmt->execute();
+        $crop = $stmt->get_result()->fetch_assoc() ?: null;
+        $stmt->close();
+        if (!is_array($crop)) vayuma_field_json(404, ['ok' => false, 'error' => 'Crop not found.']);
+        $livestock = (string)($crop['crop_category'] ?? '') === 'livestock';
+        $order = $livestock ? ['young', 'growing', 'producing', 'sold_closed'] : ['planting', 'emergence', 'vegetative', 'flowering', 'harvest'];
+        if (!in_array($next, $order, true)) vayuma_field_json(422, ['ok' => false, 'error' => 'Invalid stage.']);
+        $stageMap = ['land_prep' => 0, 'planting' => 0, 'emergence' => 1, 'vegetative' => 2, 'flowering' => 3, 'grain_fill' => 4, 'harvest' => 4, 'post_harvest' => 4];
+        $currentKey = (string)($crop['current_stage'] ?? '');
+        $currentIndex = $livestock ? (array_search($currentKey, $order, true) ?: 0) : ($stageMap[$currentKey] ?? 0);
+        $nextIndex = array_search($next, $order, true);
+        if ($nextIndex === false || abs((int)$nextIndex - (int)$currentIndex) !== 1) vayuma_field_json(422, ['ok' => false, 'error' => 'Stage must move one step at a time.']);
+        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
+        if (!$upd) vayuma_field_json(500, ['ok' => false, 'error' => 'Service unavailable.']);
+        $upd->bind_param('si', $next, $cropId);
+        $ok = $upd->execute();
+        $upd->close();
+        if (!$ok) vayuma_field_json(500, ['ok' => false, 'error' => 'Stage update failed.']);
+        vayuma_farm_activity_log($conn, (int)$crop['farm_id'], $userId, 'crop_stage_updated', (string)$crop['crop_name'] . ' moved to ' . $next);
+        $record();
+        vayuma_field_json(200, ['ok' => true, 'stage' => $next]);
+    }
+
     if ($action === 'advance_stage') {
         if ($role !== 'farmer') vayuma_field_json(403, ['ok' => false, 'error' => 'Farmer accounts only.']);
         $cropId = (int)($_POST['crop_id'] ?? 0);

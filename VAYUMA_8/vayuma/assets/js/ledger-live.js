@@ -102,6 +102,8 @@
   function renderLegends(sum) {
     $all('[data-money-sales-val]').forEach(function (e) { e.textContent = 'KES\u00a0' + Math.floor(sum.sales.cents / 100).toLocaleString('en-KE'); });
     $all('[data-money-expenses-val]').forEach(function (e) { e.textContent = 'KES\u00a0' + Math.floor(sum.expenses.cents / 100).toLocaleString('en-KE'); });
+    var dashboardBalance = document.querySelector('[data-money-card][data-ledger-period] [data-money-balance]');
+    if (dashboardBalance) dashboardBalance.textContent = 'KES\u00a0' + Math.floor(sum.net_cents / 100).toLocaleString('en-KE');
     $all('[data-money-recovery]').forEach(function (e) {
       e.textContent = (e.getAttribute('data-pattern') || 'You have earned back %d% of your costs').replace('%d', String(sum.recovery_pct));
     });
@@ -119,6 +121,9 @@
   });
 
   function renderAll(sum) {
+    var cashCard = document.querySelector('[data-money-card][data-ledger-period]');
+    var desiredPeriod = cashCard ? (cashCard.getAttribute('data-ledger-period') || 'all') : 'all';
+    if (cashCard && sum && sum.period && sum.period !== desiredPeriod) { refreshSummary(); return; }
     lastSum = sum;
     if (sum && sum.etag) lastEtag = sum.etag;
     renderGauges(sum);
@@ -166,7 +171,9 @@
   function refreshSummary() {
     if (!window.fetch || summaryRefreshBusy) return Promise.resolve();
     summaryRefreshBusy = true;
-    var url = 'api/ledger/summary.php?period=all' + (window.VAYUMA_FARM_ID ? '&farm_id=' + window.VAYUMA_FARM_ID : '');
+    var cashCard = document.querySelector('[data-money-card][data-ledger-period]');
+    var period = cashCard ? (cashCard.getAttribute('data-ledger-period') || 'all') : 'all';
+    var url = 'api/ledger/summary.php?period=' + encodeURIComponent(period) + (window.VAYUMA_FARM_ID ? '&farm_id=' + window.VAYUMA_FARM_ID : '');
     return fetch(url, { headers: lastEtag ? { 'If-None-Match': lastEtag } : {}, credentials: 'same-origin' })
       .then(function (r) {
         if (r.status === 304) { pageLoadedAt = new Date(); summaryStatus('', false); return { unchanged: true }; }

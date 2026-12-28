@@ -1,0 +1,85 @@
+/* Greeting and seasonal cashbook only. Keep the rest of the dashboard rules
+   in the existing dashboard, weather, calendar, and crop stylesheets. */
+html body .fd-overview-page .fd-overview-hero {
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(52, 211, 153, .2);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 100% 0, rgba(16,185,129,.12), transparent 42%), linear-gradient(145deg, #10251A, #08150F 78%);
+  box-shadow: 0 12px 30px rgba(0,0,0,.16);
+}
+html body .fd-overview-page .fd-overview-hero__main { min-width: 0; }
+html body .fd-overview-page .fd-overview-hero__meta { gap: 7px 10px; margin-top: 5px; color: #8FA69B; }
+html body .fd-overview-page .fd-overview-hero__meta :is(.fd-farm-badge, .fd-eat-date, .fd-overview-hero__locale) { min-width: 0; }
+html body .fd-overview-page .fd-overview-hero__quick-actions.dck-quick3 { margin-top: 2px; gap: 8px; }
+html body .fd-overview-page .fd-overview-hero__quick-actions.dck-quick3 > :is(a,button) {
+  min-width: 0; min-height: 74px; padding: 10px 6px; gap: 7px;
+  border: 1px solid #1C3027; border-radius: 12px; background: #12221B;
+  color: #F3F7F5; font-size: 11px; line-height: 1.2;
+}
+html body .fd-overview-page .fd-overview-hero__quick-actions.dck-quick3 > :is(a,button) .va-icon { width: 21px; height: 21px; color: #A7BEB3; }
+html body .fd-overview-page .fd-overview-hero__quick-actions.dck-quick3 > .dck-quick3__ai { border-color: #10B981; background: #102D22; color: #F3F7F5; }
+html body .fd-overview-page .fd-overview-hero__quick-actions.dck-quick3 > .dck-quick3__ai .va-icon { color: #34D399; }
+html body .fd-overview-page .fd-overview-hero .dck-alert {
+  margin: 0; border-color: rgba(245,158,11,.35); border-radius: 10px;
+  background: rgba(245,158,11,.1); color: #FBBF24;
+}
+html body .fd-overview-page .fd-overview-hero .dck-alert strong { color: #FBBF24; }
+html body .fd-overview-page .fd-overview-hero .dck-alert__cta { color: #FBBF24; }
+html body .fd-overview-page .fd-overview-hero .dck-hero-foot { margin-top: 0; }
+
+html body .fd-overview-page .fd-zone-cash {
+  display: block; min-width: 0; padding: 15px;
+  border: 1px solid #1C3027; border-radius: 16px;
+  background: linear-gradient(150deg, #0D1914, #0B1711);
+}
+html body .fd-overview-page .fd-zone-cash .fd-money__head { gap: 8px; margin-bottom: 12px; }
+html body .fd-overview-page .fd-zone-cash .fd-money__head .card__title { color: #F3F7F5; font-size: 15px; font-weight: 750; }
+html body .fd-overview-page .fd-zone-cash .fd-money__badge {
+  min-height: 25px; padding: 2px 8px; border: 1px solid #1C3027; border-radius: 7px;
+  background: #14261E; color: #A6B8AE; font-size: 10px; font-weight: 600;
+}
+html body .fd-overview-page .fd-zone-cash .fd-money__ledger-link { min-height: 38px; font-size: 12px; }
+html body .fd-overview-page .fd-cashbook-grid {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px;
+  min-width: 0; margin: 0 0 10px;
+}
+html body .fd-overview-page .fd-cashbook-metric {
+  position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  min-width: 0; min-height: 78px; padding: 9px 8px; gap: 4px;
+  border: 1px solid #1C3027; border-radius: 10px; background: #101F18;
+  color: #F3F7F5; text-align: left; text-decoration: none;
+}
+html body .fd-overview-page a.fd-cashbook-metric { transition: background .15s ease, border-color .15s ease; }
+html body .fd-overview-page a.fd-cashbook-metric:hover { border-color: rgba(52,211,153,.4); background: #13281D; }
+html body .fd-overview-page .fd-cashbook-metric > span { color: #8FA69B; font-size: 10px; line-height: 1.25; }
+html body .fd-overview-page .fd-cashbook-metric > strong { max-width: 100%; color: #F3F7F5; font-size: clamp(11px,3.3vw,14px); font-weight: 750; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+html body .fd-overview-page .fd-cashbook-metric > small { max-width: 100%; color: #859A8E; font-size: 9px; line-height: 1.2; overflow-wrap: anywhere; }
+html body .fd-overview-page .fd-cashbook-metric--revenue { border-top: 2px solid #34D399; }
+html body .fd-overview-page .fd-cashbook-metric--revenue > strong { color: #34D399; }
+html body .fd-overview-page .fd-cashbook-metric--expense { border-top: 2px solid #F59E0B; }
+html body .fd-overview-page .fd-cashbook-metric--expense > strong { color: #F59E0B; }
+html body .fd-overview-page .fd-cashbook-metric--net { border-top: 2px solid #A7BEB3; }
+html body .fd-overview-page .fd-cashbook-entry-count {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px; margin: 0; padding: 5px 9px; border: 1px solid #1C3027;
+  border-radius: 8px; background: #12231B; color: #A6B8AE; font-size: 10px;
+}
+html body .fd-overview-page .fd-cashbook-entry-count .va-icon { width: 13px; height: 13px; color: #34D399; }
+html body .fd-overview-page .fd-zone-cash .fd-money__actions { position: relative; z-index: 1; gap: 8px; margin-top: 11px; }
+html body .fd-overview-page .fd-zone-cash .fd-money__actions .btn { min-height: 42px; border-radius: 10px; font-size: 11px; }
+html body .fd-overview-page .fd-zone-cash .fd-money__waiting { position: relative; z-index: 1; margin-top: 8px; }
+
+@media (max-width: 520px) {
+  html body .fd-overview-page .fd-overview-hero { gap: 10px; padding: 14px; border-radius: 16px; }
+  html body .fd-overview-page .fd-overview-hero__quick-actions.dck-quick3 > :is(a,button) { min-height: 68px; padding-inline: 4px; font-size: 10px; }
+  html body .fd-overview-page .fd-zone-cash { padding: 13px; }
+  html body .fd-overview-page .fd-zone-cash .fd-money__head { gap: 6px; }
+  html body .fd-overview-page .fd-zone-cash .fd-money__ledger-link { min-height: 34px; padding-inline: 5px; font-size: 11px; }
+  html body .fd-overview-page .fd-cashbook-grid { gap: 6px; }
+  html body .fd-overview-page .fd-cashbook-metric { min-height: 74px; padding: 8px 6px; }
+  html body .fd-overview-page .fd-cashbook-metric > strong { font-size: clamp(10px,3vw,12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .fd-overview-page .fd-cashbook-metric { transition: none; }
+}
