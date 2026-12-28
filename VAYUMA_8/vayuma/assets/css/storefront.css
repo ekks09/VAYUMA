@@ -2105,3 +2105,11 @@ body main.vayuma-store {
   .vayuma-store .mkt-store-head__cart { width: 34px; height: 34px; flex-basis: 34px; }
   .vayuma-store .mkt-store-head__sell { min-width: 58px; padding-inline: 7px; font-size: 11px; }
 }
+
+.vayuma-store .mkt-store-head__brand { display: inline-flex; align-items: center; gap: 7px; }
+.vayuma-store .mkt-store-head__brand-mark {
+  display: grid; place-items: center; flex: 0 0 30px; width: 30px; height: 30px;
+  border: 1px solid rgba(116,227,179,.28); border-radius: 10px;
+  background: linear-gradient(145deg,#1D5236,#122B1D); color: #9CF0C2;
+}
+.vayuma-store .mkt-store-head__brand-mark svg { display: block; width: 19px; height: 19px; }

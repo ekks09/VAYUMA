@@ -369,7 +369,7 @@ require_once __DIR__ . '/lib/market_store.php';
       ?>
       <!-- 2026-12-13 Kilimall-style sticky search header (user-ordered redesign) -->
       <header class="mkt-store-head">
-        <a class="mkt-store-head__brand" href="market_connect.php" aria-label="<?= vayuma_market_h($current_language === 'sw' ? 'Soko la Vayuma' : 'Vayuma Market') ?>"><?= vayuma_market_h($current_language === 'sw' ? 'Soko la Vayuma' : 'Vayuma Market') ?></a>
+        <a class="mkt-store-head__brand" href="market_connect.php" aria-label="<?= vayuma_market_h($current_language === 'sw' ? 'Soko' : 'Marketplace') ?>"><span class="mkt-store-head__brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-1.2 10H5.2L4 10Z"/><path d="M3 10 5 4h14l2 6M8 10V7m4 3V7m4 3V7M12 4c0-1.3.8-2.2 2.2-2.7"/></svg></span><span><?= vayuma_market_h($current_language === 'sw' ? 'Soko' : 'Marketplace') ?></span></a>
         <form method="GET" action="market_connect.php" class="mkt-store-head__form" aria-label="<?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Tafuta mazao' : 'Search produce') ?>">
           <input type="hidden" name="category_id" value="<?= (int)$categoryId > 0 ? (int)$categoryId : '' ?>">
           <input type="text" name="search" id="mktSearchInput" class="mkt-store-head__search" placeholder="<?= vayuma_market_h(t('mkt_search_crops')) ?>" value="<?= vayuma_market_h($search) ?>" autocomplete="off">

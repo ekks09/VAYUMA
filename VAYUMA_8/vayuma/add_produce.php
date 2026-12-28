@@ -206,7 +206,7 @@ $editStatus = (string)($editListing['status'] ?? 'available');
 
 <title><?= $isEdit ? 'Edit Listing' : 'List Produce' ?> | VAYUMA Agri Store</title>
 
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store3">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261228-listing-mobile-1">
 <style>
 /* Listing form on the storefront design system (same family as the browse
    page). Scoped under .mkt-form so nothing leaks into other pages. */
@@ -291,12 +291,70 @@ select.mkt-input { appearance: none; -webkit-appearance: none; background-image:
 .mkt-status-pill--live { background: rgba(52, 211, 153, 0.14); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.35); }
 .mkt-status-pill--paused { background: rgba(245, 158, 11, 0.14); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.35); }
 .add-produce-page .vayuma-ai-fab, .add-produce-page .vy-ai-fab, body[data-no-ai-fab] .vayuma-ai-fab { display: none !important; }
+/* Mobile form fit: prevent intrinsic input width from escaping the card. */
+html:has(body.add-produce-page), body.add-produce-page { width: 100%; max-width: 100%; overflow-x: clip; }
+body.add-produce-page .mkt-form-page {
+  box-sizing: border-box; width: 100%; max-width: 100%; padding: 0 0 calc(160px + env(safe-area-inset-bottom)) !important;
+}
+body.add-produce-page .mkt-form-wrap { width: 100%; min-width: 0; padding-inline: 12px; box-sizing: border-box; }
+body.add-produce-page .mkt-form-card,
+body.add-produce-page #produceForm,
+body.add-produce-page .mkt-form-grid,
+body.add-produce-page .mkt-stock-fields,
+body.add-produce-page .mkt-field,
+body.add-produce-page .mkt-price-wrap,
+body.add-produce-page .mkt-photos { min-width: 0; max-width: 100%; box-sizing: border-box; }
+body.add-produce-page .mkt-form-card { width: 100%; padding: 16px 14px; }
+body.add-produce-page #produceForm :is(.mkt-input, textarea) {
+  width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+}
+body.add-produce-page .mkt-stock-fields {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; width: 100%;
+}
+body.add-produce-page .mkt-stock-fields .mkt-input { height: 48px; min-height: 48px; }
+body.add-produce-page #unit { padding-right: 34px; }
+body.add-produce-page .mkt-price-wrap { width: 100%; }
+body.add-produce-page .mkt-price-wrap .mkt-input { padding-left: 52px; }
+body.add-produce-page .mkt-photos { width: 100%; }
+body.add-produce-page .mkt-photos input[type="file"][hidden] { display: none !important; }
+body.add-produce-page .mkt-photos__row { min-width: 0; width: 100%; }
+body.add-produce-page .mkt-photos__tap { width: 100%; max-width: 100%; min-width: 0; flex: 1 1 100%; box-sizing: border-box; }
+body.add-produce-page .vy-offline-badge,
+body.add-produce-page .vy-offline-badge--synced {
+  color: #E2F1E8; background: #173D2A; border: 1px solid #3A7252;
+}
+body.add-produce-page .m-nav {
+  left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important;
+  border-radius: 16px 16px 0 0 !important; padding-bottom: env(safe-area-inset-bottom) !important;
+  background: #0D1712 !important; border-color: rgba(207,232,214,.16) !important;
+}
+body.add-produce-page .m-nav .m-nav__label { display: block !important; }
+body.add-produce-page .mkt-store-head {
+  display: grid; grid-template-columns: 36px minmax(0,1fr) 40px auto;
+  align-items: center; gap: 8px; min-width: 0;
+}
+body.add-produce-page .mkt-store-head__back { grid-column: 1; grid-row: 1; }
+body.add-produce-page .mkt-store-head .mkt-cart-title {
+  grid-column: 2; grid-row: 1; min-width: 0; margin: 0; overflow: hidden;
+  font-size: 15px; text-overflow: ellipsis; white-space: nowrap;
+}
+body.add-produce-page .mkt-store-head__sell {
+  grid-column: 3; grid-row: 1; display: inline-flex; width: 38px; height: 38px;
+  align-items: center; justify-content: center; padding: 0; border-radius: 12px;
+}
+body.add-produce-page .mkt-store-head__lang { grid-column: 4; grid-row: 1; }
+@media (max-width: 390px) {
+  body.add-produce-page .mkt-form-card { padding-inline: 12px; }
+  body.add-produce-page .mkt-stock-fields { gap: 8px; }
+  body.add-produce-page .mkt-stock-fields .mkt-input { padding-inline: 10px; }
+  body.add-produce-page #unit { padding-right: 30px; }
+  body.add-produce-page .mkt-store-head { grid-template-columns: 34px minmax(0,1fr) 36px auto; gap: 6px; }
+}
 </style>
 
 </head>
 
 <body class="add-produce-page mkt-store" data-no-ai-fab>
-<?php vayuma_language_selector(); ?>
 
 <main class="va-page-main mkt-form-page" id="va-main-content">
   <div class="va-container mkt-form-wrap">
@@ -487,17 +545,6 @@ select.mkt-input { appearance: none; -webkit-appearance: none; background-image:
             </div>
           </div>
 
-          <div class="mkt-form__full">
-            <button
-                type="submit"
-                class="mkt-submit"
-                data-busy-label="<?= htmlspecialchars($isEdit ? $listingText('Saving changes…', 'Inahifadhi mabadiliko…') : $listingText('Publishing…', 'Inachapisha…'), ENT_QUOTES, 'UTF-8') ?>"
-                <?= ($categoryLoadError || !$categories) ? 'disabled' : '' ?>
-            >
-                <?= htmlspecialchars($isEdit ? $listingText('Save changes', 'Hifadhi mabadiliko') : $listingText('Publish listing', 'Chapisha tangazo'), ENT_QUOTES, 'UTF-8') ?>
-            </button>
-          </div>
-
           <!-- Everything optional lives here; the essentials above never move. -->
           <details class="mkt-more mkt-form__full">
             <summary><?= htmlspecialchars($listingText('+ Add a short note (optional)', '+ Ongeza maelezo mafupi (si lazima)'), ENT_QUOTES, 'UTF-8') ?></summary>
@@ -519,6 +566,17 @@ select.mkt-input { appearance: none; -webkit-appearance: none; background-image:
               </div>
             </div>
           </details>
+
+          <div class="mkt-form__full">
+            <button
+                type="submit"
+                class="mkt-submit"
+                data-busy-label="<?= htmlspecialchars($isEdit ? $listingText('Saving changes…', 'Inahifadhi mabadiliko…') : $listingText('Publishing…', 'Inachapisha…'), ENT_QUOTES, 'UTF-8') ?>"
+                <?= ($categoryLoadError || !$categories) ? 'disabled' : '' ?>
+            >
+                <?= htmlspecialchars($isEdit ? $listingText('Save changes', 'Hifadhi mabadiliko') : $listingText('Publish listing', 'Chapisha tangazo'), ENT_QUOTES, 'UTF-8') ?>
+            </button>
+          </div>
 
         </div>
       </form>
