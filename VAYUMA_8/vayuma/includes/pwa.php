@@ -137,7 +137,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-ratings.css?v=phase-4") ?>">
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-offline.css?v=phase-5") ?>">
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-phase8.css?v=phase-8") ?>">
-<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-weather.css?v=weather-5") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-weather.css?v=weather-6") ?>">
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/components-subscribe.css?v=subscribe-1") ?>">
 <script src="<?= vayuma_asset("assets/js/vayuma-motion.js?v=1") ?>" defer></script>
 <!-- Stale-bundle watchdog: compares this document's identity with the server and

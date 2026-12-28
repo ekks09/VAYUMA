@@ -985,7 +985,7 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="assets/css/farmer-dashboard.css?v=20">
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=7">
       <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=11">
-      <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-5">
+      <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-6">
       <link rel="stylesheet" href="assets/css/dashboard.css?v=4">
       <link rel="stylesheet" href="assets/css/tokens.css?v=1">
       <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">

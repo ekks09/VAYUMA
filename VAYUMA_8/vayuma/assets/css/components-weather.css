@@ -1197,3 +1197,11 @@ html body .fd-zone-wx__icon .wx-scene {
 .td-preview__cond { display: flex; align-items: center; gap: 10px; padding: 2px 2px 6px; }
 .wx-place-search-status{margin:8px 0 0;color:var(--text-muted,#AAB8B0);font-size:13px;line-height:1.45}
 .wx-place-search-status[hidden]{display:none}
+.fd-zone-wx__hourly { margin-top: 14px; padding-top: 13px; border-top: 1px solid rgba(211,230,219,.11); }
+.fd-zone-wx__forecast-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; color: #dce9e1; font-size: 12px; }
+.fd-zone-wx__forecast-heading a { display: inline-flex; align-items: center; gap: 4px; color: #a7d9be; font-size: 11px; font-weight: 700; text-decoration: none; }
+.fd-zone-wx__hourly-list { display: flex !important; flex-flow: row nowrap; align-items: stretch; gap: 8px; width: 100%; overflow-x: auto; overflow-y: hidden; padding: 1px 1px 5px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.fd-zone-wx__hour { display: grid; grid-template-rows: 20px 15px 11px 11px; align-content: space-between; justify-items: center; gap: 2px; flex: 0 0 78px; width: 78px; height: 78px; padding: 6px 4px; border: 1px solid rgba(211,230,219,.12); border-radius: 14px; background: rgba(255,255,255,.035); }
+.fd-zone-wx__hour-icon svg { display: block; width: 20px; height: 20px; }
+.fd-zone-wx__hour time, .fd-zone-wx__hour small { color: #a8b9af; font-size: 9px; line-height: 1.2; }
+.fd-zone-wx__hour strong { color: #f3f6f3; font-size: 15px; line-height: 1; }
