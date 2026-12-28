@@ -121,6 +121,20 @@ function vayuma_subscription_entitlement($conn, int $userId): array {
     }
 }
 
+/**
+ * Billing classification of a plan row. Price drives paid vs free. A plan with
+ * no fixed price is either free or negotiated: Strategic Partner has no fixed
+ * KSh amount and is a negotiated arrangement, never a free account.
+ * Until subscription_plans carries an explicit classification column, this
+ * rule is the single place that decides it.
+ */
+function vayuma_plan_type_for_row(array $row): string
+{
+    if ((float)($row['monthly_price'] ?? 0) > 0) return 'paid';
+    if (($row['role_key'] ?? '') === 'strategic_partner') return 'negotiated';
+    return 'free';
+}
+
 function subscription_plan_for_role($conn, string $role, bool $lock = false): ?array
 {
     $stmt = $conn->prepare('SELECT * FROM subscription_plans WHERE role_key=? AND is_active=1 LIMIT 1' . ($lock ? ' FOR UPDATE' : ''));
@@ -132,7 +146,7 @@ function subscription_plan_for_role($conn, string $role, bool $lock = false): ?a
     if ($plan) {
         // Without a `plan_type` column on subscription_plans in vayuma_db,
         // compute plan type from monthly_price: > 0 = paid, otherwise free.
-        $plan['plan_type'] = (float)($plan['monthly_price'] ?? 0) > 0 ? 'paid' : 'free';
+        $plan['plan_type'] = vayuma_plan_type_for_row($plan);
     }
     return $plan ?: null;
 }
@@ -265,7 +279,7 @@ function subscription_for_user($conn, int $userId): ?array
     if ($row) {
         // Without a `plan_type` column on subscription_plans in vayuma_db,
         // compute plan type from monthly_price: > 0 = paid, otherwise free.
-        $row['plan_type'] = (float)($row['monthly_price'] ?? 0) > 0 ? 'paid' : 'free';
+        $row['plan_type'] = vayuma_plan_type_for_row($row);
         $row['trial_days'] = $row['plan_type'] === 'paid' ? 61 : 0;
     }
     return $row ?: null;
