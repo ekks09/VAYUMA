@@ -23,6 +23,8 @@ require_once __DIR__ . '/lib/agronomy_scheduler.php';
 require_once __DIR__ . '/lib/agronomy_knowledge.php';
 require_once __DIR__ . '/lib/weather_service.php';
 require_once __DIR__ . '/lib/farm_notifications.php';
+require_once __DIR__ . '/lib/farm_intelligence.php';
+require_once __DIR__ . '/lib/farm_weather_live.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: login.php'); exit; }
 if (($_SESSION['role'] ?? '') !== 'farmer') { header('Location: dashboard.php'); exit; }
@@ -49,6 +51,30 @@ $selectedCropId = isset($_GET['crop']) ? (int)$_GET['crop'] : null;
 if ($selectedCropId !== null && $selectedCropId < 1) $selectedCropId = null;
 $selectedCrop = null;
 foreach ($crops as $cropItem) if ($selectedCropId !== null && (int)$cropItem['id'] === $selectedCropId) $selectedCrop = $cropItem;
+
+/* Live weather + follow-up steps for the selected farm. Failures degrade to an
+   honest empty state rather than breaking the page. */
+$intelLive = ['wx' => null, 'coords' => ['lat' => null, 'lon' => null, 'label' => '', 'mode' => 'none', 'approximate' => false]];
+$intelTodos = [];
+$intelProfile = ['experience_level' => 'beginner'];
+if ($selectedFarm && !$dbFailed) {
+    $intelLive = vayuma_livewx_farm_payload($conn, $userId, (int)$selectedFarmId, $selectedFarm);
+    try {
+        $intelProfile = vayuma_intel_profile($conn, $userId);
+        $intelDate = vayuma_intel_today();
+        $intelWx = vayuma_intel_weather_day($conn, $selectedFarm, $intelDate);
+        $intelTodoState = vayuma_intel_ensure_todos($conn, $userId, (int)$selectedFarmId, [
+            'farm' => $selectedFarm, 'crops' => $crops, 'weather' => $intelWx,
+            'date' => $intelDate, 'profile' => $intelProfile,
+            'plan_keys' => [], 'lang' => $current_language ?? null,
+        ]);
+        if (!empty($intelTodoState['ok'])) {
+            $intelTodos = (array)($intelTodoState['todos'] ?? []);
+        }
+    } catch (Throwable $intelError) {
+        error_log('VAYUMA recommendation steps unavailable: ' . get_class($intelError));
+    }
+}
 
 $consentAt = null;
 try {
@@ -203,6 +229,22 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <noscript><button type="submit" class="va-btn va-btn--outline va-btn--sm">Apply</button></noscript>
           </form>
 
+          <?php /* ---- Live weather + follow-up steps (Done per step) ---- */ ?>
+          <?php if ($selectedFarm && !$dbFailed): ?>
+            <div class="m-sec" id="live-weather"><h2>Live weather</h2></div>
+            <div class="m-intel-card">
+              <?= vayuma_livewx_render_card($intelLive['wx'], $intelLive['coords'], $current_language ?? null) ?>
+            </div>
+            <?= vayuma_intel_render_todos($intelTodos, [
+                'force' => true,
+                'persisted' => true,
+                'farm_id' => (int)$selectedFarmId,
+                'csrf' => (string)($_SESSION['vayuma_csrf_token'] ?? ''),
+                'experience' => (string)($intelProfile['experience_level'] ?? 'beginner'),
+                'lang' => $current_language ?? null,
+            ]) ?>
+          <?php endif; ?>
+
           <?php /* ---- Insights & recommendations ---- */ ?>
           <div class="m-sec" id="insights"><h2>Insights &amp; recommendations</h2></div>
           <?php if (!$recommendations): ?>
@@ -320,5 +362,6 @@ require_once __DIR__ . '/includes/ui_simple.php';
   </div>
 </main>
 <?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
+<script src="assets/js/farm-intelligence.js?v=1" defer></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

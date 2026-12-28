@@ -6,6 +6,12 @@
  * through a provider that is not configured — only in-app rows are written.
  */
 
+/** Platform default cap on non-urgent notifications per Nairobi day (target 2–3, hard cap 4). */
+function vayuma_notification_daily_cap(): int
+{
+    return 4;
+}
+
 function vayuma_notification_push($conn, int $userId, string $type, string $title, string $body, string $dedupeKey, ?int $farmId = null, ?int $activityId = null, ?int $recommendationId = null, array $options = []): bool
 {
     // farm_notifications ships with farms_core.sql; never break a page if it is absent.
@@ -28,38 +34,43 @@ function vayuma_notification_push($conn, int $userId, string $type, string $titl
            Missing migration/faults degrade to delivering normally. */
         if ($priority !== 'urgent') {
             try {
+                /* Farm days and quiet hours follow Nairobi time (the farmers' clock),
+                   not the database or server clock. */
+                $nairobi = new DateTimeZone('Africa/Nairobi');
+                $nowLocal = new DateTimeImmutable('now', $nairobi);
                 $prefsStmt = $conn->prepare('SELECT quiet_hours_start, quiet_hours_end, max_per_day FROM ai_notification_prefs WHERE user_id = ? LIMIT 1');
+                $prefs = null;
                 if ($prefsStmt) {
                     $prefsStmt->bind_param('i', $userId);
                     $prefsStmt->execute();
                     $prefs = $prefsStmt->get_result()->fetch_assoc();
                     $prefsStmt->close();
-                    if ($prefs) {
-                        $nowMinutes = (int)date('H') * 60 + (int)date('i');
-                        $startRaw = (string)($prefs['quiet_hours_start'] ?? '');
-                        $endRaw = (string)($prefs['quiet_hours_end'] ?? '');
-                        if ($startRaw !== '' && $endRaw !== '') {
-                            $startParts = array_map('intval', explode(':', $startRaw));
-                            $endParts = array_map('intval', explode(':', $endRaw));
-                            $startMinutes = ($startParts[0] ?? 0) * 60 + ($startParts[1] ?? 0);
-                            $endMinutes = ($endParts[0] ?? 0) * 60 + ($endParts[1] ?? 0);
-                            $inQuiet = $startMinutes <= $endMinutes
-                                ? ($nowMinutes >= $startMinutes && $nowMinutes < $endMinutes)
-                                : ($nowMinutes >= $startMinutes || $nowMinutes < $endMinutes);
-                            if ($inQuiet) return false;
-                        }
-                        $maxPerDay = (int)($prefs['max_per_day'] ?? 0);
-                        if ($maxPerDay > 0) {
-                            $countStmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_notifications WHERE user_id = ? AND created_at >= CURDATE()');
-                            if ($countStmt) {
-                                $countStmt->bind_param('i', $userId);
-                                $countStmt->execute();
-                                $sentToday = (int)($countStmt->get_result()->fetch_assoc()['n'] ?? 0);
-                                $countStmt->close();
-                                if ($sentToday >= $maxPerDay) return false;
-                            }
-                        }
-                    }
+                }
+                $nowMinutes = (int)$nowLocal->format('G') * 60 + (int)$nowLocal->format('i');
+                $startRaw = (string)($prefs['quiet_hours_start'] ?? '');
+                $endRaw = (string)($prefs['quiet_hours_end'] ?? '');
+                if ($startRaw !== '' && $endRaw !== '') {
+                    $startParts = array_map('intval', explode(':', $startRaw));
+                    $endParts = array_map('intval', explode(':', $endRaw));
+                    $startMinutes = ($startParts[0] ?? 0) * 60 + ($startParts[1] ?? 0);
+                    $endMinutes = ($endParts[0] ?? 0) * 60 + ($endParts[1] ?? 0);
+                    $inQuiet = $startMinutes <= $endMinutes
+                        ? ($nowMinutes >= $startMinutes && $nowMinutes < $endMinutes)
+                        : ($nowMinutes >= $startMinutes || $nowMinutes < $endMinutes);
+                    if ($inQuiet) return false;
+                }
+                /* Daily cap always applies: a member's own max_per_day when set,
+                   otherwise the platform default. Counted from Nairobi midnight. */
+                $maxPerDay = (int)($prefs['max_per_day'] ?? 0);
+                if ($maxPerDay < 1) $maxPerDay = vayuma_notification_daily_cap();
+                $dayStartUtc = $nowLocal->setTime(0, 0)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+                $countStmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_notifications WHERE user_id = ? AND created_at >= ?');
+                if ($countStmt) {
+                    $countStmt->bind_param('is', $userId, $dayStartUtc);
+                    $countStmt->execute();
+                    $sentToday = (int)($countStmt->get_result()->fetch_assoc()['n'] ?? 0);
+                    $countStmt->close();
+                    if ($sentToday >= $maxPerDay) return false;
                 }
             } catch (Throwable $prefsError) {
                 // Preferences unavailable: deliver as before.
