@@ -121,6 +121,7 @@ const PUBLIC_FILES = new Map([
   ['assets/css/storefront.css', 'text/css'],
   ['assets/js/store-cart.js', 'javascript'],
   ['assets/js/market-store.js', 'javascript'],
+  ['assets/js/market-premium.js', 'javascript'],
   ['assets/js/market-orders.js', 'javascript'],
   ['assets/js/vayuma-motion.js', 'javascript'],
   ['assets/fonts/plus-jakarta-sans-latin-400-normal.woff2', 'font/woff2'],

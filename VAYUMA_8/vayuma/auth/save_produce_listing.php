@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . '/../includes/language.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 
@@ -15,6 +16,37 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 function vayuma_fail_produce_listing(string $message): void
 {
+    $isSw = function_exists('vayuma_lang_is_sw') && vayuma_lang_is_sw();
+    $translations = [
+        'Your session expired. Refresh the form and try again.' => 'Kipindi chako kimeisha. Pakia upya fomu ujaribu tena.',
+        'Add a location so buyers know where the produce is — your farm county can be saved in Farm Setup.' => 'Weka eneo ili wanunuzi wajue bidhaa ilipo. Unaweza kuhifadhi kaunti ya shamba kwenye Mipangilio ya Shamba.',
+        'Complete all required fields before publishing your listing.' => 'Jaza sehemu zote zinazohitajika kabla ya kuchapisha tangazo.',
+        'Enter a quantity greater than zero with no more than two decimal places.' => 'Weka kiasi zaidi ya sifuri chenye hadi nafasi mbili za desimali.',
+        'Enter a valid price with no more than two decimal places.' => 'Weka bei sahihi yenye hadi nafasi mbili za desimali.',
+        'Choose a valid harvest date.' => 'Chagua tarehe sahihi ya mavuno.',
+        'Choose an active produce category.' => 'Chagua aina ya zao inayopatikana.',
+        'We could not verify the selected category. Please try again.' => 'Hatukuweza kuthibitisha aina ya zao. Tafadhali jaribu tena.',
+        'The image upload is invalid. Choose the file again and retry.' => 'Picha si sahihi. Chagua faili tena ujaribu.',
+        'The image could not be uploaded. Choose it again and retry.' => 'Picha haikuweza kupakiwa. Chagua tena ujaribu.',
+        'The produce image must be 5 MB or smaller.' => 'Picha ya zao lazima iwe MB 5 au ndogo zaidi.',
+        'Use a JPG, PNG, or WEBP image.' => 'Tumia picha ya JPG, PNG au WEBP.',
+        'The image could not be saved right now. Please try again without the image or retry later.' => 'Picha haikuweza kuhifadhiwa sasa. Jaribu tena bila picha au ujaribu baadaye.',
+        'The image could not be saved. Choose it again and retry.' => 'Picha haikuweza kuhifadhiwa. Chagua tena ujaribu.',
+        'That listing was not found on your account.' => 'Tangazo hilo halikupatikana kwenye akaunti yako.',
+        'Your listing could not be saved. Please review the details and try again.' => 'Tangazo halikuweza kuhifadhiwa. Kagua taarifa ujaribu tena.'
+    ];
+    if ($isSw && isset($translations[$message])) $message = $translations[$message];
+    $_SESSION['produce_listing_old'] = [
+        'produce_name' => is_string($_POST['produce_name'] ?? null) ? mb_substr(trim($_POST['produce_name']), 0, 100) : '',
+        'category_id' => is_string($_POST['category_id'] ?? null) ? mb_substr(trim($_POST['category_id']), 0, 12) : '',
+        'quantity' => is_string($_POST['quantity'] ?? null) ? mb_substr(trim($_POST['quantity']), 0, 16) : '',
+        'unit' => is_string($_POST['unit'] ?? null) ? mb_substr(trim($_POST['unit']), 0, 40) : '',
+        'price_per_unit' => is_string($_POST['price_per_unit'] ?? null) ? mb_substr(trim($_POST['price_per_unit']), 0, 16) : '',
+        'location' => is_string($_POST['location'] ?? null) ? mb_substr(trim($_POST['location']), 0, 100) : '',
+        'description' => is_string($_POST['description'] ?? null) ? mb_substr(trim($_POST['description']), 0, 1000) : '',
+        'delivery_option' => is_string($_POST['delivery_option'] ?? null) ? mb_substr(trim($_POST['delivery_option']), 0, 20) : 'pickup',
+        'listing_id' => is_string($_POST['listing_id'] ?? null) ? mb_substr(trim($_POST['listing_id']), 0, 12) : '',
+    ];
     $listBack = (string)($_POST['return_to'] ?? '');
     if (preg_match('/^[a-zA-Z0-9._-]+\.php$/', $listBack)) {
         $_SESSION['drawer_error'] = $message;
@@ -22,7 +54,8 @@ function vayuma_fail_produce_listing(string $message): void
         exit;
     }
     $_SESSION['produce_listing_error'] = $message;
-    header('Location: ../add_produce.php');
+    $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    header('Location: ../add_produce.php' . ($listingId !== false && $listingId !== null ? '?edit=' . (int)$listingId : ''));
     exit;
 }
 
@@ -31,7 +64,6 @@ if (!vayuma_csrf_valid()) {
 }
 
 require_once __DIR__ . '/../lib/farmer_verification.php';
-require_once __DIR__ . '/../includes/language.php';
 // 2026-12-13 user order: verification must never block listing — the identity
 // wall made the marketplace unusable. Any signed-in farmer may list; the
 // Verified badge remains available through profile completion.
@@ -47,10 +79,23 @@ $quantityInput = $postString('quantity');
 $unit = $postString('unit');
 $priceInput = $postString('price_per_unit');
 $location = $postString('location');
-$harvestDate = $postString('harvest_date');
-$description = $postString('description');
+$harvestDate = null; // no longer requested; retain legacy column compatibility.
+try {
+    $harvestColumn = $conn->query("SHOW COLUMNS FROM produce_listings LIKE 'harvest_date'");
+    if ($harvestColumn && ($harvestMeta = $harvestColumn->fetch_assoc()) && strtoupper((string)($harvestMeta['Null'] ?? 'YES')) === 'NO') {
+        $harvestDate = date('Y-m-d');
+    }
+    if ($harvestColumn) $harvestColumn->close();
+} catch (Throwable $e) {
+    // Nullable is the safe default when metadata is not available.
+}
+$description = mb_substr($postString('description'), 0, 1000);
+$deliveryOption = $postString('delivery_option');
+if (!in_array($deliveryOption, ['pickup', 'delivery'], true)) $deliveryOption = 'pickup';
+if ($deliveryOption === 'delivery') $description = '[Delivery: can deliver]' . ($description !== '' ? "\n" . $description : '');
 $availability = $postString('availability');
-if (!in_array($availability, ['ready', 'preharvest', 'bulk'], true)) $availability = 'ready';
+$availabilityWasPosted = in_array($availability, ['ready', 'preharvest', 'bulk'], true);
+if (!$availabilityWasPosted) $availability = 'ready';
 /* Availability column is optional until its migration runs (spec §4.1). */
 $spHasAvail = false;
 try {
@@ -102,17 +147,8 @@ if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $quantityInput) || (float)$quantityInpu
     vayuma_fail_produce_listing('Enter a quantity greater than zero with no more than two decimal places.');
 }
 
-if (!preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $priceInput)) {
+if (!preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $priceInput) || (float)$priceInput <= 0) {
     vayuma_fail_produce_listing('Enter a valid price with no more than two decimal places.');
-}
-
-if ($harvestDate !== '') {
-    $date = DateTime::createFromFormat('!Y-m-d', $harvestDate);
-    if (!$date || $date->format('Y-m-d') !== $harvestDate) {
-        vayuma_fail_produce_listing('Choose a valid harvest date.');
-    }
-} else {
-    $harvestDate = null;
 }
 
 try {
@@ -226,7 +262,8 @@ try {
            the 4-photo cap measured against what already exists. */
         $conn->begin_transaction();
         $listingTxActive = true;
-        $lockStmt = $conn->prepare('SELECT id, image FROM produce_listings WHERE id = ? AND farmer_id = ? LIMIT 1 FOR UPDATE');
+        $lockSql = 'SELECT id, image' . ($spHasAvail ? ', availability' : '') . ' FROM produce_listings WHERE id = ? AND farmer_id = ? LIMIT 1 FOR UPDATE';
+        $lockStmt = $conn->prepare($lockSql);
         if (!$lockStmt) {
             throw new mysqli_sql_exception('Unable to lock the listing for update.');
         }
@@ -237,6 +274,10 @@ try {
         if (!$existingListing) {
             if ($listingTxActive) { $conn->rollback(); $listingTxActive = false; }
             vayuma_fail_produce_listing('That listing was not found on your account.');
+        }
+        if ($spHasAvail && !$availabilityWasPosted) {
+            $existingAvailability = (string)($existingListing['availability'] ?? 'ready');
+            if (in_array($existingAvailability, ['ready', 'preharvest', 'bulk'], true)) $availability = $existingAvailability;
         }
         if ($extraPhotos) {
             $cntStmt = $conn->prepare('SELECT COUNT(*) AS n FROM mp_listing_images WHERE listing_id = ?');
@@ -393,6 +434,25 @@ if ($extraPhotos) {
         if ($giStmt) { $giStmt->close(); }
     } catch (Throwable $e) {
         error_log('VAYUMA extra listing photos not indexed: ' . $e->getMessage());
+    }
+}
+
+if (!$listingWasUpdated) {
+    try {
+        require_once __DIR__ . '/../lib/market_orders.php';
+        $buyerRecipients = $conn->prepare("SELECT id FROM users WHERE LOWER(role) IN ('buyer','consumer','retailer','manufacturer','cooperative') AND id <> ? ORDER BY id DESC LIMIT 100");
+        if ($buyerRecipients) {
+            $buyerRecipients->bind_param('i', $farmerId);
+            $buyerRecipients->execute();
+            $recipientResult = $buyerRecipients->get_result();
+            $freshMessage = 'Fresh listing: ' . $produceName . ' in ' . $location . ' — KES ' . number_format((float)$priceInput, 2);
+            while ($recipient = $recipientResult->fetch_assoc()) {
+                vayuma_mo_notify($conn, (int)$recipient['id'], 'new_listing', $freshMessage, 'market_connect.php?search=' . rawurlencode($produceName));
+            }
+            $buyerRecipients->close();
+        }
+    } catch (Throwable $e) {
+        error_log('VAYUMA new listing notifications unavailable.');
     }
 }
 

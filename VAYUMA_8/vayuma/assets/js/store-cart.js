@@ -6,6 +6,10 @@
   var KEY = 'vayuma_store_cart_v1';
   var SW = String(document.documentElement.lang || '').toLowerCase().indexOf('sw') === 0;
   function copy(en, sw) { return SW ? sw : en; }
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
 
   function readCart() {
     try {
@@ -37,11 +41,62 @@
   function removeFromCart(id) { setQty(id, 0); }
 
   function updateBadges() {
-    var n = readCart().length;
+    var n = readCart().reduce(function (sum, line) { return sum + (Number(line.qty) || 0); }, 0);
+    var label = n > 99 ? '99+' : String(Math.ceil(n));
     var badges = document.querySelectorAll('.mkt-cart-badge');
     for (var i = 0; i < badges.length; i++) {
-      badges[i].textContent = String(n);
+      badges[i].textContent = label;
       badges[i].hidden = n < 1;
+    }
+    syncProductActions();
+  }
+
+  function productQty(id) {
+    var line = readCart().filter(function (x) { return Number(x.id) === Number(id); })[0];
+    return line ? Number(line.qty) || 0 : 0;
+  }
+
+  function syncProductActions() {
+    var controls = document.querySelectorAll('[data-market-add], [data-market-stepper]');
+    for (var i = 0; i < controls.length; i++) {
+      var button = controls[i];
+      var id = Number(button.getAttribute('data-market-add') || button.getAttribute('data-market-stepper'));
+      var qty = productQty(id);
+      var name = button.getAttribute('data-market-name') || copy('Product', 'Bidhaa');
+      if (qty <= 0) {
+        if (button.hasAttribute('data-market-stepper')) {
+          var addButton = document.createElement('button');
+          addButton.type = 'button'; addButton.className = 'mkt-card-order mkt-card-add';
+          addButton.setAttribute('data-market-add', String(id)); addButton.setAttribute('data-market-name', name);
+          addButton.setAttribute('aria-label', copy('Add to Cart: ', 'Ongeza kwenye kapu: ') + name);
+          addButton.textContent = copy('Add to Cart', 'Ongeza kwenye kapu');
+          button.replaceWith(addButton);
+        }
+        continue;
+      }
+      if (button.hasAttribute('data-market-stepper')) {
+        var valueNode = button.querySelector('.mkt-card-stepper__value');
+        if (valueNode) valueNode.textContent = String(qty);
+        continue;
+      }
+      var stepper = document.createElement('div');
+      stepper.className = 'mkt-card-stepper';
+      stepper.setAttribute('data-market-stepper', String(id));
+      stepper.setAttribute('data-market-name', name);
+      stepper.setAttribute('role', 'group');
+      stepper.setAttribute('aria-label', copy('Cart quantity', 'Idadi kwenye kapu'));
+      var minus = document.createElement('button');
+      minus.type = 'button'; minus.className = 'mkt-card-stepper__button';
+      minus.setAttribute('data-market-dec', String(id)); minus.setAttribute('aria-label', copy('Remove one', 'Punguza moja'));
+      minus.textContent = '−';
+      var value = document.createElement('span');
+      value.className = 'mkt-card-stepper__value tnum'; value.textContent = String(qty);
+      var plus = document.createElement('button');
+      plus.type = 'button'; plus.className = 'mkt-card-stepper__button';
+      plus.setAttribute('data-market-inc', String(id)); plus.setAttribute('aria-label', copy('Add one', 'Ongeza moja'));
+      plus.textContent = '+';
+      stepper.appendChild(minus); stepper.appendChild(value); stepper.appendChild(plus);
+      button.replaceWith(stepper);
     }
   }
 
@@ -156,13 +211,13 @@
         var row = document.createElement('div');
         row.className = 'mkt-cart-row';
         if (!it) { row.textContent = 'Loading…'; rowsEl.appendChild(row); return; }
-        var img = it.image ? '<img src="' + it.image.replace(/"/g, '&quot;') + '" alt="" width="64" height="64" loading="lazy">'
+        var img = it.image ? '<img src="' + esc(it.image) + '" alt="" width="64" height="64" loading="lazy">'
           : '<span class="mkt-cart-row__ph" aria-hidden="true"></span>';
         row.innerHTML =
           img +
           '<div class="mkt-cart-row__body">' +
-            '<a class="mkt-cart-row__name" href="produce_details.php?id=' + it.id + '">' + it.produce_name.replace(/</g, '&lt;') + '</a>' +
-            '<div class="mkt-cart-row__meta">' + kes(it.price_per_unit) + ' / ' + it.unit.replace(/</g, '&lt;') + ' · ' + it.location.replace(/</g, '&lt;') + '</div>' +
+            '<a class="mkt-cart-row__name" href="produce_details.php?id=' + Number(it.id) + '">' + esc(it.produce_name) + '</a>' +
+            '<div class="mkt-cart-row__meta">' + kes(it.price_per_unit) + ' / ' + esc(it.unit) + ' · ' + esc(it.location) + '</div>' +
             '<div class="mkt-cart-row__qty">' +
               '<button type="button" class="mkt-mini-btn" data-dec aria-label="Less">−</button>' +
               '<input class="mkt-cart-row__qtyin tnum" type="number" min="0.01" step="0.01" value="' + Number(line.qty) + '" inputmode="decimal" aria-label="Quantity">' +
@@ -322,10 +377,133 @@
     }
   }
 
+  /* Storefront cart drawer is a preview; cart.php remains the secure quote
+     and checkout surface. Prices here are estimates only. */
+  function initCartDrawer() {
+    var drawer = document.getElementById('mktCartDrawer');
+    var trigger = document.querySelector('[data-market-cart-drawer]');
+    var itemsEl = document.getElementById('mktCartDrawerItems');
+    var emptyEl = document.getElementById('mktCartDrawerEmpty');
+    var footEl = document.getElementById('mktCartDrawerFoot');
+    var subtotalEl = document.getElementById('mktCartDrawerSubtotal');
+    if (!drawer || !trigger || !itemsEl) return;
+    var panel = drawer.querySelector('.mkt-cart-drawer__panel');
+    var previousFocus = null;
+    var itemData = {};
+    var renderVersion = 0;
+
+    function close() {
+      drawer.hidden = true; drawer.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      if (previousFocus) previousFocus.focus();
+    }
+    function lineElement(line, item) {
+      var row = document.createElement('article'); row.className = 'mkt-cart-drawer__line';
+      if (item.image) {
+        var image = document.createElement('img'); image.src = item.image; image.alt = ''; image.loading = 'lazy';
+        image.addEventListener('error', function () { var fallback = document.createElement('span'); fallback.className = 'mkt-cart-drawer__image'; image.replaceWith(fallback); }, { once: true });
+        row.appendChild(image);
+      } else {
+        var placeholder = document.createElement('span'); placeholder.className = 'mkt-cart-drawer__image'; row.appendChild(placeholder);
+      }
+      var body = document.createElement('div'); body.className = 'mkt-cart-drawer__line-body';
+      var name = document.createElement('a'); name.href = 'produce_details.php?id=' + Number(item.id); name.textContent = item.produce_name || copy('Produce', 'Mazao');
+      var meta = document.createElement('div'); meta.className = 'mkt-cart-drawer__meta';
+      meta.textContent = kes(item.price_per_unit) + ' / ' + (item.unit || '') + (item.location ? ' · ' + item.location : '');
+      var actions = document.createElement('div'); actions.className = 'mkt-cart-drawer__actions';
+      var minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', copy('Decrease quantity', 'Punguza kiasi')); minus.setAttribute('data-drawer-dec', String(item.id));
+      var quantity = document.createElement('span'); quantity.className = 'tnum'; quantity.textContent = String(line.qty);
+      var plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', copy('Increase quantity', 'Ongeza kiasi')); plus.setAttribute('data-drawer-inc', String(item.id));
+      var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'mkt-cart-drawer__remove'; remove.textContent = copy('Remove', 'Ondoa'); remove.setAttribute('data-drawer-remove', String(item.id));
+      actions.appendChild(minus); actions.appendChild(quantity); actions.appendChild(plus); actions.appendChild(remove);
+      body.appendChild(name); body.appendChild(meta); body.appendChild(actions); row.appendChild(body);
+      var amount = document.createElement('strong'); amount.className = 'mkt-cart-drawer__line-total tnum';
+      amount.textContent = kes(Number(item.price_per_unit) * Number(line.qty)); row.appendChild(amount);
+      return row;
+    }
+    function render() {
+      var version = ++renderVersion;
+      var lines = readCart();
+      itemsEl.replaceChildren();
+      if (!lines.length) {
+        emptyEl.hidden = false; footEl.hidden = true; subtotalEl.textContent = kes(0); return Promise.resolve();
+      }
+      emptyEl.hidden = true; footEl.hidden = false;
+      var ids = lines.map(function (line) { return Number(line.id); }).join(',');
+      return fetch('api/market/items.php?ids=' + encodeURIComponent(ids), { credentials: 'same-origin' })
+        .then(function (response) { return response.json(); })
+        .then(function (payload) {
+          if (version !== renderVersion || !payload || !payload.ok || !payload.data || !Array.isArray(payload.data.items)) return;
+          itemData = {};
+          payload.data.items.forEach(function (item) { itemData[Number(item.id)] = item; });
+          var subtotal = 0;
+          lines.forEach(function (line) {
+            var item = itemData[Number(line.id)];
+            if (!item) return;
+            subtotal += Number(item.price_per_unit) * Number(line.qty);
+            itemsEl.appendChild(lineElement(line, item));
+          });
+          subtotalEl.textContent = kes(subtotal);
+        }).catch(function () {
+          if (version === renderVersion) itemsEl.textContent = copy('Could not refresh cart items. Open the cart page to retry.', 'Imeshindikana kusasisha kapu. Fungua ukurasa wa kapu ujaribu tena.');
+        });
+    }
+    trigger.addEventListener('click', function (event) {
+      event.preventDefault(); previousFocus = trigger;
+      drawer.hidden = false; drawer.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden'; render().then(function () { var closeButton = drawer.querySelector('.mkt-cart-drawer__close'); if (closeButton) closeButton.focus(); });
+    });
+    drawer.addEventListener('click', function (event) { if (event.target.closest('[data-market-drawer-close]')) close(); });
+    document.addEventListener('keydown', function (event) {
+      if (drawer.hidden) return;
+      if (event.key === 'Escape') { close(); return; }
+      if (event.key === 'Tab') {
+        var focusable = panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]');
+        if (!focusable.length) return;
+        var first = focusable[0]; var last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    });
+    drawer.addEventListener('click', function (event) {
+      var inc = event.target.closest('[data-drawer-inc]');
+      var dec = event.target.closest('[data-drawer-dec]');
+      var remove = event.target.closest('[data-drawer-remove]');
+      var control = inc || dec || remove;
+      if (!control) return;
+      var id = Number(control.getAttribute(inc ? 'data-drawer-inc' : dec ? 'data-drawer-dec' : 'data-drawer-remove'));
+      var current = productQty(id);
+      setQty(id, remove ? 0 : current + (inc ? 1 : -1));
+      render();
+    });
+    window.addEventListener('storage', function (event) { if (event.key === KEY && !drawer.hidden) render(); });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     updateBadges();
     initCartPage();
     initAddButtons();
+    initCartDrawer();
+    document.addEventListener('click', function (event) {
+      var add = event.target.closest && event.target.closest('[data-market-add]');
+      var inc = event.target.closest && event.target.closest('[data-market-inc]');
+      var dec = event.target.closest && event.target.closest('[data-market-dec]');
+      if (add) {
+        var id = Number(add.getAttribute('data-market-add'));
+        var name = add.getAttribute('data-market-name') || copy('Product', 'Bidhaa');
+        addToCart(id, 1);
+        if (window.vayumaToast) window.vayumaToast(copy('Added ', 'Imeongezwa ') + name + copy(' to cart', ' kwenye kapu'), {});
+      } else if (inc || dec) {
+        var control = inc || dec;
+        var productId = Number(control.getAttribute(inc ? 'data-market-inc' : 'data-market-dec'));
+        setQty(productId, productQty(productId) + (inc ? 1 : -1));
+      }
+    });
+    window.addEventListener('storage', function (event) { if (event.key === KEY) updateBadges(); });
+    if (typeof MutationObserver === 'function') {
+      var feed = document.getElementById('mktFeed');
+      if (feed) new MutationObserver(syncProductActions).observe(feed, { childList: true });
+    }
     // 2026-12-14: back routing lives in market-store.js only — a second
     // binding here made one tap skip two pages (user: back misroutes).
   });

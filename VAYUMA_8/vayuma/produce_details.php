@@ -43,6 +43,9 @@ if ($result->num_rows === 0) {
 }
 $produce = $result->fetch_assoc();
 $stmt->close();
+$produceDescription = (string)($produce['description'] ?? '');
+$produceCanDeliver = preg_match('/^\[Delivery: can deliver\]\s*/i', $produceDescription) === 1;
+if ($produceCanDeliver) $produceDescription = preg_replace('/^\[Delivery: can deliver\]\s*/i', '', $produceDescription) ?? $produceDescription;
 
 /** KES display: tabular, no forced decimals (storefront spec §4.1). */
 function vayuma_pd_kes($value): string {
@@ -258,10 +261,6 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
             <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Location</div>
             <div class="va-font-semibold va-text-sm"><?= h($produce['location'] ?? 'Location not specified') ?></div>
           </div>
-          <div>
-            <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Harvest Date</div>
-            <div class="va-font-semibold va-text-sm"><?= h($produce['harvest_date']) ?></div>
-          </div>
           <?php if (($produce['availability'] ?? 'ready') === 'preharvest'): ?>
           <div>
             <div class="va-text-xs va-text-muted va-font-semibold va-text-uppercase">Availability</div>
@@ -295,7 +294,8 @@ $mpShopVerified = $mpShop !== null && (int)($mpShop['is_verified'] ?? 0) === 1;
         <div class="va-mb-6">
           <h3 class="va-font-semibold va-text-primary va-mb-2">About This Produce</h3>
           <div class="va-text-secondary va-text-sm" style="line-height:1.7;background:#f8fafc;padding:var(--va-space-4);border-radius:var(--va-radius);border:1px solid var(--va-border);">
-            <?= nl2br(h($produce['description'] ?? 'No description provided by the farmer.')) ?>
+            <?php if ($produceCanDeliver): ?><strong><?= h(vayuma_lang_is_sw() ? 'Muuzaji anaweza kupeleka' : 'Seller can deliver') ?></strong><?php endif; ?>
+            <?php if ($produceDescription !== ''): ?><?= $produceCanDeliver ? '<br>' : '' ?><?= nl2br(h($produceDescription)) ?><?php elseif (!$produceCanDeliver): ?><?= h(vayuma_lang_is_sw() ? 'Hakuna maelezo ya ziada.' : 'No extra note from the farmer.') ?><?php endif; ?>
           </div>
         </div>
 

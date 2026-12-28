@@ -7,6 +7,7 @@
  * Cart lives in localStorage; the server always re-prices at checkout.
  */
 declare(strict_types=1);
+session_start();
 require_once __DIR__ . '/includes/escape.php';
 require_once __DIR__ . '/includes/language.php';
 require_once __DIR__ . '/includes/csrf.php';
@@ -32,7 +33,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store3">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261228-market-premium">
 </head>
 <body>
 <main class="va-page-main vayuma-store" id="va-main-content">
@@ -102,11 +103,11 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
 
       <!-- success panel -->
       <section class="mkt-cart-success" id="mktCartSuccess" hidden aria-live="polite">
-        <h2 class="mkt-cart-h2">Order placed</h2>
+        <h2 class="mkt-cart-h2">Order placed successfully!</h2>
         <div id="mktCartCodes"></div>
-        <p class="mkt-cart-pay">Each order is pending the seller's confirmation. Track everything under My Orders.</p>
+        <p class="mkt-cart-pay">Your order has been initiated securely through Paystack. An official payment receipt and transaction confirmation have been generated. Track your orders and view digital receipts under My Orders.</p>
         <div class="mkt-product-card__subactions">
-          <a class="mkt-card-order" href="marketplace_orders.php">Track My Orders</a>
+          <a class="mkt-card-order" href="marketplace_orders.php">View My Orders & Receipts</a>
           <a class="mkt-mini-btn" href="market_connect.php">Continue Shopping</a>
         </div>
       </section>
