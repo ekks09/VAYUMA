@@ -286,7 +286,7 @@ $navLinks = [
 $mktCounties = ['Baringo','Bomet','Bungoma','Busia','Elgeyo-Marakwet','Embu','Garissa','Homa Bay','Isiolo','Kajiado','Kakamega','Kericho','Kiambu','Kilifi','Kirinyaga','Kisii','Kisumu','Kitui','Kwale','Laikipia','Lamu','Machakos','Makueni','Mandera','Marsabit','Meru','Migori','Mombasa','Murang\'a','Nairobi','Nakuru','Nandi','Narok','Nyamira','Nyandarua','Nyeri','Samburu','Siaya','Taita-Taveta','Tana River','Tharaka-Nithi','Trans Nzoia','Turkana','Uasin Gishu','Vihiga','Wajir','West Pokot'];
 require_once __DIR__ . '/lib/market_store.php';
 ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261228-market-premium">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261228-market-premium-2">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container<?= $dashboardShell ? ' va-simple-dashboard-grid' : '' ?>">
     <?php if ($dashboardShell): ?>
@@ -369,13 +369,11 @@ require_once __DIR__ . '/lib/market_store.php';
       ?>
       <!-- 2026-12-13 Kilimall-style sticky search header (user-ordered redesign) -->
       <header class="mkt-store-head">
-        <button type="button" class="mkt-store-head__back" id="mktStoreBack" aria-label="Back">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-        </button>
+        <a class="mkt-store-head__brand" href="market_connect.php" aria-label="<?= vayuma_market_h($current_language === 'sw' ? 'Soko la Vayuma' : 'Vayuma Market') ?>"><?= vayuma_market_h($current_language === 'sw' ? 'Soko la Vayuma' : 'Vayuma Market') ?></a>
         <form method="GET" action="market_connect.php" class="mkt-store-head__form" aria-label="<?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Tafuta mazao' : 'Search produce') ?>">
           <input type="hidden" name="category_id" value="<?= (int)$categoryId > 0 ? (int)$categoryId : '' ?>">
           <input type="text" name="search" id="mktSearchInput" class="mkt-store-head__search" placeholder="<?= vayuma_market_h(t('mkt_search_crops')) ?>" value="<?= vayuma_market_h($search) ?>" autocomplete="off">
-          <button type="submit" class="mkt-store-head__go" aria-label="<?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Tafuta' : 'Search') ?>"><?= vayuma_svg_glyph('search') ?></button>
+          <button type="submit" class="mkt-store-head__go" aria-label="<?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Tafuta' : 'Search') ?>"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
           <div class="mkt-suggest" id="mktSuggest" hidden></div>
         </form>
         <a class="mkt-store-head__cart" href="cart.php" data-market-cart-drawer aria-label="My cart"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1.6"/><circle cx="18" cy="21" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/></svg><span class="mkt-cart-badge" hidden>0</span></a>
@@ -450,7 +448,6 @@ require_once __DIR__ . '/lib/market_store.php';
           </div>
           <div class="mkt-bar__row">
               <button type="submit" name="verified" value="1" class="mkt-chip<?= $verifiedOnly ? ' is-active' : '' ?>"><?= vayuma_svg_glyph('star') ?> <?= vayuma_market_h(t('mkt_filter_verified')) ?></button>
-              <span class="mkt-bar__count tnum"><?= number_format($totalListings) ?> <?= vayuma_market_h(t('mkt_listings')) ?></span>
               <a class="mkt-chip mkt-chip--clear" href="market_connect.php"><?= vayuma_market_h(t('mkt_filter_clear')) ?></a>
           </div>
         </div>
@@ -505,7 +502,7 @@ require_once __DIR__ . '/lib/market_store.php';
 
       <!-- feed-first product grid -->
       <?php if ($mktView === 'sale'): ?>
-        <h2 class="va-section--title" id="market-results"><?= vayuma_market_h(t('mkt_fresh_title')) ?></h2>
+        <h2 class="va-section--title" id="market-results"><?= vayuma_market_h(t('mkt_fresh_title')) ?> <span class="mkt-results-count">(<?= number_format($totalListings) ?>)</span></h2>
         <?php if ($msFeedRows): ?>
         <div class="mkt-feed" id="mktFeed" data-offset="<?= count($msFeedRows) ?>">
           <?= vayuma_ms_render_grid($msFeedRows, (($current_language ?? 'en') === 'sw' ? 'sw' : 'en'), $currentUserId, $mktQuotesReady && $currentUserId > 0) ?>

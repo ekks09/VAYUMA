@@ -14,7 +14,7 @@
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(navigator.userAgent);
   const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const sw = () => (document.querySelector('.va-language-selector a[lang="sw"].active') || document.documentElement.lang.toLowerCase().startsWith('sw'));
+  const sw = () => document.documentElement.lang.toLowerCase().startsWith('sw');
   const text = (en, kiswahili) => sw() ? kiswahili : en;
   const dismissed = () => { try { return Number(localStorage.getItem(dismissalKey) || 0) > Date.now(); } catch (_) { return false; } };
   const rememberDismissal = () => { try { localStorage.setItem(dismissalKey, String(Date.now() + 7 * 24 * 60 * 60 * 1000)); } catch (_) {} };

@@ -123,7 +123,7 @@ $translations = [
   'language'=>'Lugha', 'english'=>'Kiingereza', 'swahili'=>'Kiswahili',
   'welcome'=>'Karibu', 'welcome_back'=>'Karibu Tena', 'dashboard'=>'Dashibodi',
   'home'=>'Nyumbani', 'profile'=>'Wasifu', 'settings'=>'Mipangilio', 'logout'=>'Ondoka',
-  'nav:Overview'=>'Muhtasari', 'nav:Dashboard'=>'Muhtasari', 'nav:Enterprises'=>'Mazao na Mifugo',
+  'nav:Overview'=>'Muhtasari', 'nav:Dashboard'=>'Muhtasari', 'nav:Enterprises'=>'Mazao na Mifugo', 'nav:Crops'=>'Mazao',
   'nav:Market'=>'Soko', 'nav:Marketplace'=>'Soko', 'nav:Tasks'=>'Kazi na Dawa', 'nav:Ledger'=>'Leja ya Fedha',
   'nav:Community'=>'Taarifa za Karibu', 'nav:Gov Schemes'=>'Miradi ya Serikali', 'nav:My Farms'=>'Mashamba Yangu',
   'nav:Tasks & Spray'=>'Kazi na Dawa', 'nav:Cashbook'=>'Leja ya Fedha', 'nav:Local Pulse'=>'Taarifa za Karibu', 'nav:+ Log'=>'+ Rekodi', 'nav:Log'=>'+ Rekodi', 'nav:Inbox'=>'Kikasha',
@@ -1148,7 +1148,7 @@ function vayuma_language_selector(bool $compact = false): void {
     .va-language-selector--compact a:focus-visible { outline: 3px solid var(--accent-primary, #10B981); outline-offset: 2px; }
     .va-language-selector--compact + .va-topbar--user { margin-left: 8px; }
     </style>
-        <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-5" defer></script><?php endif;
+        <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-6" defer></script><?php endif;
         return;
     }
     $printAssets = !$assetsPrinted;
@@ -1204,6 +1204,6 @@ function vayuma_language_selector(bool $compact = false): void {
         <a href="<?= htmlspecialchars(vayuma_language_url('en'), ENT_QUOTES, 'UTF-8') ?>" lang="en" hreflang="en" class="<?= $current_language === 'en' ? 'active' : '' ?>"<?= $current_language === 'en' ? ' aria-current="true"' : '' ?>>English</a>
         <a href="<?= htmlspecialchars(vayuma_language_url('sw'), ENT_QUOTES, 'UTF-8') ?>" lang="sw" hreflang="sw" class="<?= $current_language === 'sw' ? 'active' : '' ?>"<?= $current_language === 'sw' ? ' aria-current="true"' : '' ?>>Kiswahili</a>
     </nav>
-    <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-5" defer></script><?php endif; ?>
+    <?php if ($printAssets): ?><script src="assets/js/vayuma-language.js?v=language-6" defer></script><?php endif; ?>
     <?php
 }

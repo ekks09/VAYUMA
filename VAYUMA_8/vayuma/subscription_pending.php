@@ -67,7 +67,7 @@ $failed = in_array($status, ['failed', 'cancelled'], true);
     </div>
   </section>
 </main>
-<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-6" defer></script>
 <?php if ($payment && !$failed): ?>
 <script>
 (function () {

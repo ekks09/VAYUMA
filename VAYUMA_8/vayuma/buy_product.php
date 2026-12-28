@@ -298,7 +298,7 @@ if ((float)$produce["quantity"] <= 0) {
 </div>
 
 
-<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-6" defer></script>
 </body>
 
 </html>

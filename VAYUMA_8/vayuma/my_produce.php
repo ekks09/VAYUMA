@@ -557,7 +557,7 @@ $spH = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
   </div>
 </dialog>
 
-<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-6" defer></script>
 <script src="assets/js/produce-listings.js?v=1" defer></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 </body>

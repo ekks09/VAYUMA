@@ -531,7 +531,7 @@ select.mkt-input { appearance: none; -webkit-appearance: none; background-image:
 </main>
 
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
-<script src="assets/js/vayuma-language.js?v=language-5" defer></script>
+<script src="assets/js/vayuma-language.js?v=language-6" defer></script>
 <script src="assets/js/produce-form.js?v=3" defer></script>
 <?php vayuma_offline_script('add_produce'); ?>
 </body>

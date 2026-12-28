@@ -7,9 +7,14 @@
   if (window.__vayumaLanguageInitialized) return;
   window.__vayumaLanguageInitialized = true;
   // Page-specific strings are rendered server-side through t().
-  const activeLink = document.querySelector('.va-language-selector a.active');
-  const language = activeLink ? (activeLink.getAttribute('lang') === 'sw' ? 'sw' : 'en') : (document.documentElement.lang || 'en');
-  document.documentElement.lang = language;
+  const language = String(document.documentElement.lang || 'en').toLowerCase().startsWith('sw') ? 'sw' : 'en';
+  // The server-rendered document language is canonical for every shared shell.
+  document.querySelectorAll('.va-language-selector a[lang]').forEach(function (link) {
+    const active = link.getAttribute('lang') === language;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  });
   // Persist the choice: localStorage always, DB (users.preferred_lang) via
   // api/preference.php when signed in. Clicks on the toggle fire the POST;
   // normal navigation (session + cookie) still applies.

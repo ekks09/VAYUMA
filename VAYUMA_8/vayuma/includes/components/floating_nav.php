@@ -104,7 +104,8 @@ if (!function_exists('vayuma_floating_nav')) {
             [$href, $iconName] = $item;
             $active = $navCurrent !== '' && $navCurrent === (string)strtok((string)$href, '?');
             $a11y = $h($label((string)$text));
-            $short = $h($shortLabels[(string)$text] ?? $label((string)$text));
+            $shortText = $shortLabels[(string)$text] ?? (string)$text;
+            $short = $h($label($shortText));
             $out .= '<a href="' . $h($href) . '" aria-label="' . $a11y . '" title="' . $a11y . '"' . ($active ? ' class="is-active" aria-current="page"' : '') . '>'
                 . $icon((string)$iconName) . '<span class="m-nav__label">' . $short . '</span></a>';
             $dockIndex++;

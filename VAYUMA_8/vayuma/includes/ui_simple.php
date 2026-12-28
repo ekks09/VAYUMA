@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/language.php';
 /**
  * VAYUMA CLEAN — Shared UI header
  * Minimal top navigation for all pages.
@@ -44,7 +45,6 @@ $bootSkeleton = $bootSkeleton ?? (!empty($dashboardShell) ? 'stakeholder' : 'gen
 <body class="va-page<?= !empty($dashboardShell) ? ' va-simple-dashboard' : '' ?><?= !empty($mobileNav) ? ' m-has-nav' : '' ?><?= !empty($fdShell) ? ' fd-shell' : '' ?>">
   <!-- Skip to content link for keyboard users -->
   <a href="#va-main-content" class="va-skip-link">Skip to main content</a>
-<?php require_once __DIR__ . '/language.php'; ?>
 <?php
 /* Dashboard shells keep the full selector in the sidebar; a page may also opt
    into the compact top-bar switch ($topbarLanguage = 'compact'). */
