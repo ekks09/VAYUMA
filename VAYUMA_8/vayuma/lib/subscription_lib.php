@@ -21,24 +21,19 @@ if (is_file(__DIR__ . '/subscription_commercial.php')) {
  * grace_period_ends_at, payment_due, or expired.
  */
 function vayuma_subscription_exempt($conn, int $userId): bool {
+    // Subscription status (free_account / negotiated_plan) no longer exempts
+    // anyone. Only the admin-designated staff flag does; free and negotiated
+    // members go through the normal entitlement rules.
     if ($userId < 1) return false;
     try {
-        $stmt = $conn->prepare(
-            'SELECT u.is_staff AS is_staff, s.status AS sub_status
-             FROM users u
-             LEFT JOIN user_subscriptions s ON s.user_id = u.id
-             WHERE u.id = ?
-             LIMIT 1'
-        );
+        $stmt = $conn->prepare('SELECT is_staff FROM users WHERE id = ? LIMIT 1');
         if (!$stmt) return false;
         $stmt->bind_param('i', $userId);
         if (!$stmt->execute()) return false;
         $row = $stmt->get_result()->fetch_assoc();
         $stmt->close();
         if (!$row) return false;
-        if ((int)($row['is_staff'] ?? 0) === 1) return true;
-        $status = (string)($row['sub_status'] ?? '');
-        return in_array($status, ['free_account', 'negotiated_plan'], true);
+        return (int)($row['is_staff'] ?? 0) === 1;
     } catch (Throwable $e) {
         error_log('VAYUMA subscription exemption check unavailable: ' . $e->getMessage());
         return false;
@@ -331,6 +326,40 @@ function ensure_user_subscription($conn, int $userId, string $role): ?array
         $current = $result->fetch_assoc();
         $stmt->close();
 
+        // Reconciliation (admin decision): a non-staff free_account member who
+        // now sits on a paid plan returns to that paid plan. The 61 days are
+        // counted from the ORIGINAL free-plan start, so the remaining trial is
+        // the rest of that window. Once it has run out the member is payment_due.
+        // Never re-grants a fresh 61 days. Staff never reach this path.
+        $convertFreeTrialColumns = vayuma_schema_has_column($conn, 'user_subscriptions', 'has_used_trial') && vayuma_schema_has_column($conn, 'user_subscriptions', 'trial_started_at') && vayuma_schema_has_column($conn, 'user_subscriptions', 'trial_ends_at');
+        if ($current
+            && ($current['status'] ?? '') === 'free_account'
+            && $plan['plan_type'] === 'paid'
+            && $convertFreeTrialColumns) {
+            $originParts = [];
+            if (vayuma_schema_has_column($conn, 'user_subscriptions', 'starts_at')) $originParts[] = 'starts_at';
+            if (vayuma_schema_has_column($conn, 'user_subscriptions', 'created_at')) $originParts[] = 'created_at';
+            $origin = $originParts ? 'COALESCE(' . implode(', ', $originParts) . ')' : 'NULL';
+            $convertDays = defined('VAYUMA_TRIAL_DAYS') ? (int)VAYUMA_TRIAL_DAYS : 61;
+            $convert = $conn->prepare(
+                "UPDATE user_subscriptions
+                 SET plan_id=?,
+                     status=CASE WHEN {$origin} IS NOT NULL AND DATE_ADD({$origin}, INTERVAL ? DAY) > NOW() THEN 'trialing' ELSE 'payment_due' END,
+                     has_used_trial=1,
+                     trial_started_at={$origin},
+                     trial_ends_at=CASE WHEN {$origin} IS NULL THEN NULL ELSE DATE_ADD({$origin}, INTERVAL ? DAY) END,
+                     expires_at=NULL,
+                     updated_at=NOW()
+                 WHERE id=? AND status='free_account'"
+            );
+            if (!$convert) throw new RuntimeException('Free-account conversion unavailable');
+            $convertId = (int)$current['id'];
+            $convert->bind_param('iiii', $plan['id'], $convertDays, $convertDays, $convertId);
+            if (!$convert->execute()) throw new RuntimeException('Free-account conversion failed');
+            $convert->close();
+            if (!$conn->commit()) throw new RuntimeException('Free-account conversion commit failed');
+            return subscription_for_user($conn, $userId);
+        }
 
         if ($current && ($current['role_key'] ?? '') === $role) {
             if (!$conn->commit()) throw new RuntimeException('Subscription commit failed');

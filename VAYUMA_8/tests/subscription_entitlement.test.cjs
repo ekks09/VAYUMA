@@ -17,8 +17,9 @@ const commercial = () => read('lib/subscription_commercial.php');
 // ---- R1: only Staff Accounts are exempt, keyed to an authoritative column ----
 test('R1: staff exemption is the authoritative users.is_staff column, never a label', () => {
   const s = lib();
-  assert.ok(s.includes('SELECT u.is_staff AS is_staff'), 'exemption reads users.is_staff');
-  assert.ok(s.includes("in_array($status, ['free_account', 'negotiated_plan'], true)"), 'contract/free statuses preserved');
+  assert.ok(s.includes('SELECT is_staff FROM users WHERE id = ? LIMIT 1'), 'exemption reads users.is_staff');
+  // Subscription status no longer exempts anyone (admin reconciliation decision).
+  assert.ok(!s.includes("in_array($status, ['free_account', 'negotiated_plan'], true)"), 'status-based exemption removed');
   assert.ok(!/\$_(POST|GET|REQUEST)\[['\"]is_staff/.test(s), 'no request-supplied staff flag');
   assert.ok(!/\$_SESSION\[['\"]is_staff/.test(s), 'no session-supplied staff flag');
   // Category edits can never mint the exemption: save_role touches role only.
@@ -142,7 +143,7 @@ test('R4: revoking staff status drops the account back into the normal entitleme
   const s = lib();
   // Exemption is a live query on every evaluation — flipping is_staff=0
   // immediately re-enters ensure/subscription_is_accessible.
-  assert.ok(s.includes('SELECT u.is_staff AS is_staff'), 'live column read, not a cached session flag');
+  assert.ok(s.includes('SELECT is_staff FROM users WHERE id = ? LIMIT 1'), 'live column read, not a cached session flag');
   assert.ok(s.includes('function vayuma_subscription_entitlement'), 'recalculation entry point exists');
   assert.ok(s.includes("case 'trialing':"), 'post-revoke states resolve from persisted deadlines');
   const tick = commercial();

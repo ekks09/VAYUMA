@@ -102,7 +102,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!$schemaReady) throw new DomainException($tr('Run the staff account admin migration first.', 'Endesha uhamishaji wa msimamizi wa akaunti kwanza.'));
             if ($targetId < 1) throw new DomainException($tr('Choose a valid account.', 'Chagua akaunti halali.'));
             $isSelf = $targetId === $staffId;
-            if (!in_array($action, ['edit_details', 'set_role', 'deactivate', 'reactivate', 'set_test', 'save_note', 'delete_account'], true)) {
+            if (!in_array($action, ['edit_details', 'set_role', 'deactivate', 'reactivate', 'set_test', 'set_staff', 'save_note', 'delete_account'], true)) {
                 throw new DomainException($tr('Unknown action.', 'Kitendo kisichojulikana.'));
             }
             if ($isSelf && in_array($action, ['set_role', 'deactivate', 'delete_account', 'set_test'], true)) {
@@ -110,6 +110,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if (!vayuma_account_is_site_admin($staffId)) {
                     throw new DomainException($tr('You cannot do this to your own account.', 'Huwezi kufanya hivi kwa akaunti yako mwenyewe.'));
                 }
+            }
+            if ($isSelf && $action === 'set_staff') {
+                throw new DomainException($tr('You cannot change your own staff exemption.', 'Huwezi kubadilisha msamaha wako mwenyewe wa mfanyakazi.'));
             }
             if (in_array($action, ['deactivate', 'delete_account'], true) && vayuma_account_is_site_admin($targetId)) {
                 throw new DomainException($tr('Site administrator accounts are protected here.', 'Akaunti za wasimamizi wa tovuti zinalindwa hapa.'));
@@ -196,6 +199,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     vayuma_account_set_flags($conn, $targetId, $staffId, ['is_test' => $value]);
                     vayuma_account_audit($conn, $staffId, $targetId, 'set_test', $value ? 'Marked as test account' : 'Unmarked as test account');
                     $message = $value ? $tr('Marked as a test account.', 'Imewekwa kama akaunti ya majaribio.') : $tr('No longer marked as a test account.', 'Haijawekwa tena kama akaunti ya majaribio.');
+                } elseif ($action === 'set_staff') {
+                    if (!vayuma_schema_has_column($conn, 'users', 'is_staff')) throw new DomainException($tr('Run the staff account admin migration first.', 'Endesha uhamishaji wa msimamizi wa akaunti kwanza.'));
+                    $value = ($_POST['is_staff'] ?? '') === '1' ? 1 : 0;
+                    $cur = $conn->prepare('SELECT is_staff FROM users WHERE id=? LIMIT 1 FOR UPDATE');
+                    if (!$cur) throw new RuntimeException('Staff flag unavailable');
+                    $cur->bind_param('i', $targetId); $cur->execute();
+                    $curRow = $cur->get_result()->fetch_assoc(); $cur->close();
+                    if ((int)($curRow['is_staff'] ?? 0) === $value) throw new DomainException($tr('Nothing changed.', 'Hakuna kilichobadilika.'));
+                    $upd = $conn->prepare('UPDATE users SET is_staff=? WHERE id=?');
+                    if (!$upd) throw new RuntimeException('Staff flag unavailable');
+                    $upd->bind_param('ii', $value, $targetId);
+                    if (!$upd->execute()) throw new RuntimeException('Staff flag update failed');
+                    $upd->close();
+                    vayuma_account_audit($conn, $staffId, $targetId, 'set_staff', $value ? 'Granted staff exemption from subscription billing' : 'Removed staff exemption from subscription billing');
+                    $message = $value
+                        ? $tr('Staff exemption granted. This account no longer needs a subscription.', 'Msamaha wa mfanyakazi umetolewa. Akaunti hii haihitaji usajili.')
+                        : $tr('Staff exemption removed. Normal subscription rules apply again.', 'Msamaha wa mfanyakazi umeondolewa. Sheria za kawaida za usajili zinatumika tena.');
                 } elseif ($action === 'save_note') {
                     $note = mb_substr(trim(is_string($_POST['admin_note'] ?? null) ? $_POST['admin_note'] : ''), 0, 255);
                     vayuma_account_set_flags($conn, $targetId, $staffId, ['admin_note' => $note]);
@@ -254,7 +274,8 @@ $page = $searchQuery !== '' ? $searchPage : (ctype_digit($pageText) ? max(1, min
 
 try {
     if ($detailId > 0) {
-        $stmt = $conn->prepare("SELECT u.id, u.full_name, u.phone, u.email, u.role, u.created_at, (u.password LIKE $disabledLike) AS is_deactivated, $flagsCols FROM users u$flagsJoin WHERE u.id=? LIMIT 1");
+        $staffFlagCol = vayuma_schema_has_column($conn, 'users', 'is_staff') ? 'u.is_staff' : '0';
+        $stmt = $conn->prepare("SELECT u.id, u.full_name, u.phone, u.email, u.role, u.created_at, $staffFlagCol AS is_staff, (u.password LIKE $disabledLike) AS is_deactivated, $flagsCols FROM users u$flagsJoin WHERE u.id=? LIMIT 1");
         if (!$stmt) throw new RuntimeException('Account unavailable');
         $stmt->bind_param('i', $detailId); $stmt->execute();
         $detail = $stmt->get_result()->fetch_assoc() ?: null; $stmt->close();
@@ -324,6 +345,7 @@ $actionLabels = [
     'edit_details' => $tr('Edited details', 'Alihariri taarifa'), 'set_role' => $tr('Changed category', 'Alibadilisha aina'),
     'deactivate' => $tr('Deactivated', 'Alizima'), 'reactivate' => $tr('Reactivated', 'Aliwasha'),
     'set_test' => $tr('Test flag', 'Alama ya majaribio'), 'save_note' => $tr('Admin note', 'Dokezo'),
+    'set_staff' => $tr('Staff exemption', 'Msamaha wa mfanyakazi'),
     'admin_unlock' => $tr('Unlocked admin tools', 'Alifungua zana'), 'delete_account' => $tr('Deleted', 'Alifuta'),
 ];
 $badges = static function (array $row) use ($tr, $h): string {
@@ -409,6 +431,14 @@ $badges = static function (array $row) use ($tr, $h): string {
     <form method="post" class="vy-acc-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_test"><input type="hidden" name="user_id" value="<?= (int)$detail['id'] ?>"><input type="hidden" name="is_test" value="<?= $isTest ? '0' : '1' ?>">
       <p class="vy-acc-help"><?= $h($isTest ? $tr('This account is marked as a test account. It can be deleted below.', 'Akaunti hii imewekwa kama ya majaribio. Inaweza kufutwa hapa chini.') : $tr('Mark accounts created for trying the app so they can be filtered out and deleted.', 'Weka alama kwa akaunti zilizoundwa kujaribu programu ili zichujwe na kufutwa.')) ?></p>
       <button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($isTest ? $tr('Unmark as test', 'Ondoa alama ya majaribio') : $tr('Mark as test account', 'Weka kama ya majaribio')) ?></button>
+    </form>
+  </details>
+  <?php endif; ?>
+  <?php if (!$isSelfDetail && vayuma_schema_has_column($conn, 'users', 'is_staff')): $isStaffAcct = (int)($detail['is_staff'] ?? 0) === 1; ?>
+  <details class="vy-acc-panel"><summary><?= $h($tr('Staff exemption', 'Msamaha wa mfanyakazi')) ?></summary>
+    <form method="post" class="vy-acc-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_staff"><input type="hidden" name="user_id" value="<?= (int)$detail['id'] ?>"><input type="hidden" name="is_staff" value="<?= $isStaffAcct ? '0' : '1' ?>">
+      <p class="vy-acc-help"><?= $h($isStaffAcct ? $tr('This account is exempt from subscription billing as staff. Only admins can change this.', 'Akaunti hii imesamehewa usajili kama mfanyakazi. Ni wasimamizi pekee wanaoweza kubadilisha hili.') : $tr('This account pays through its normal subscription. Grant the exemption only for VAYUMA staff.', 'Akaunti hii inalipa kupitia usajili wake wa kawaida. Toa msamaha kwa wafanyakazi wa VAYUMA pekee.')) ?></p>
+      <button type="submit" class="vy-acc-btn <?= $isStaffAcct ? 'vy-acc-btn--ghost' : '' ?>"><?= $h($isStaffAcct ? $tr('Remove staff exemption', 'Ondoa msamaha wa mfanyakazi') : $tr('Grant staff exemption', 'Toa msamaha wa mfanyakazi')) ?></button>
     </form>
   </details>
   <?php endif; ?>
