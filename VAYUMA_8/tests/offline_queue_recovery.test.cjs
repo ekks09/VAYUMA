@@ -16,15 +16,27 @@ function makeHarness() {
   const db = {
     objectStoreNames: { contains: () => true },
     createObjectStore() {},
-    transaction() { return { objectStore: () => store }; }
+    transaction() {
+      // Commit after the queued requests, as IndexedDB does; the queue resolves on commit.
+      const tx = { objectStore: () => store, oncomplete: null, onerror: null, onabort: null };
+      setTimeout(() => { if (tx.oncomplete) tx.oncomplete(); }, 5);
+      return tx;
+    }
   };
   const indexedDB = { open() {
     const req = {};
     setTimeout(() => { req.result = db; req.onupgradeneeded && req.onupgradeneeded(); req.onsuccess && req.onsuccess(); }, 0);
     return req;
   }};
+  // Account scoping: the page is signed in as account 7 with a CSRF token.
+  const meta = { 'vayuma-account-id': '7', 'vayuma-csrf': 'csrf-test' };
   const document = {
     readyState: 'loading', documentElement: { lang: 'en' },
+    querySelector(sel) {
+      const m = /meta\[name="([^"]+)"\]/.exec(sel);
+      const v = m ? meta[m[1]] : undefined;
+      return v === undefined ? null : { getAttribute: () => v, content: v };
+    },
     addEventListener(name, cb) { listeners[name] = cb; },
     getElementById() { return null; },
     dispatchEvent() {}
@@ -35,7 +47,10 @@ function makeHarness() {
     window, document, indexedDB, navigator: { onLine: false },
     URLSearchParams, Uint8Array, Promise, Map, Date, Math, setTimeout, clearTimeout,
     CustomEvent: function CustomEvent(name, init) { this.type = name; this.detail = init && init.detail; },
-    fetch: (...args) => fetchBehavior(...args)
+    // The server session check always confirms account 7 here; replay behaviour is driven by fetchBehavior.
+    fetch: (url, opts) => (url === 'api/session_account.php'
+      ? Promise.resolve({ status: 200, ok: true, redirected: false, type: 'basic', json: () => Promise.resolve({ ok: true, account_id: 7 }) })
+      : fetchBehavior(url, opts))
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../vayuma/assets/js/vayuma-offline-queue.js'), 'utf8'), context);
   return {
@@ -59,7 +74,7 @@ test('offline changes survive reconnect, failed/auth responses and clear only af
   assert.equal(await h.queue.flush(), 0, 'authentication failure is not treated as sent');
   assert.equal(await h.queue.pending(), 1, 'private action remains queued through session expiry');
 
-  h.setFetch(() => Promise.resolve({ status: 200, ok: true, json: () => Promise.resolve({ ok: true }) }));
+  h.setFetch(() => Promise.resolve({ status: 200, ok: true, redirected: false, type: 'basic', text: () => Promise.resolve('{"ok":true}'), json: () => Promise.resolve({ ok: true }) }));
   assert.equal(await h.queue.flush(), 1, 'server confirmation completes the queued action');
   assert.equal(await h.queue.pending(), 0);
 });

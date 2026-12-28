@@ -43,9 +43,13 @@
 
     var btn = form.querySelector('button[type="submit"], button:not([type])');
     function queue() {
-      window.VayumaQueue.enqueue(ENDPOINT, fields);
-      if (action === 'community_follow') flipFollow(form);
-      if (btn) { btn.disabled = true; btn.textContent = window.VayumaQueue.queuedText(); }
+      // Without a signed-in account nothing is stored, so do not claim it was saved.
+      if (!window.VayumaQueue.canQueue()) { if (btn) btn.disabled = false; return; }
+      window.VayumaQueue.enqueue(ENDPOINT, fields).then(function (key) {
+        if (!key) { if (btn) btn.disabled = false; return; }
+        if (action === 'community_follow') flipFollow(form);
+        if (btn) { btn.disabled = true; btn.textContent = window.VayumaQueue.queuedText(); }
+      });
     }
 
     if (!navigator.onLine) { queue(); return; }

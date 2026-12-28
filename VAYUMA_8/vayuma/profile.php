@@ -109,8 +109,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && isset($_GET['id']) && (in
     </details>
   </div>
 </main>
-<script src="assets/js/vayuma-offline-queue.js?v=2" defer></script>
-<script src="assets/js/field-actions.js?v=2" defer></script>
+<script src="assets/js/vayuma-offline-queue.js?v=3" defer></script>
+<script src="assets/js/field-actions.js?v=3" defer></script>
 </body>
 </html>
         <?php

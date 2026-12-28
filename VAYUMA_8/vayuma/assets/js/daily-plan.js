@@ -115,13 +115,16 @@
   function queueToggle(mod, li, done) {
     // Offline path: keep the optimistic tick, persist the mutation in the
     // IndexedDB sync queue, and tell the farmer it will sync.
-    if (!window.VayumaQueue) return false;
+    // Needs a signed-in account on the page; otherwise the caller shows its failure path.
+    if (!window.VayumaQueue || !VayumaQueue.canQueue()) return false;
     li.classList.remove('is-saving');
     VayumaQueue.enqueue('api/daily_plan.php', {
       csrf_token: mod.getAttribute('data-csrf') || '',
       action: 'toggle',
       item_id: li.getAttribute('data-item'),
       done: done ? '1' : '0'
+    }).then(function (key) {
+      if (!key) status(mod, mod.getAttribute('data-msg-fail') || '');
     });
     status(mod, mod.getAttribute('data-msg-queued') || VayumaQueue.queuedText());
     return true;

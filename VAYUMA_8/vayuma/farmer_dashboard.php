@@ -1613,7 +1613,7 @@ unset($_SESSION['livestock_flash']);
           }
           ?>
           <script src="assets/js/quick-drawers.js?v=3" defer></script>
-          <script src="assets/js/daily-plan.js?v=2" defer></script>
+          <script src="assets/js/daily-plan.js?v=3" defer></script>
         </div>
       <?php endif; ?>
 
@@ -1631,9 +1631,9 @@ unset($_SESSION['livestock_flash']);
 
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=2" defer></script>
-<script src="assets/js/vayuma-offline-queue.js?v=2" defer></script>
+<script src="assets/js/vayuma-offline-queue.js?v=3" defer></script>
 <script src="assets/js/fd-setup-strip.js?v=1" defer></script>
-<script src="assets/js/field-actions.js?v=2" defer></script>
+<script src="assets/js/field-actions.js?v=3" defer></script>
 <script src="assets/js/farmer-focus.js?v=5" defer></script>
 <script>window.VAYUMA_FARM_ID = <?= (int)$farmId ?>;</script>
 <script src="assets/js/ledger-live.js?v=3" defer></script>

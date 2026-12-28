@@ -63,12 +63,14 @@
 
   function queueTodo(scope, todoId, nextStatus) {
     // Offline path: persist the status change in the IndexedDB sync queue.
-    if (!window.VayumaQueue || !scope) return false;
+    if (!window.VayumaQueue || !scope || !VayumaQueue.canQueue()) return false;
     VayumaQueue.enqueue('api/farm_intelligence.php', {
       csrf_token: scope.getAttribute('data-csrf') || '',
       action: 'todo_status',
       todo_id: todoId,
       status: nextStatus
+    }).then(function (key) {
+      if (!key) statusFor(scope, scope.getAttribute('data-msg-fail') || '');
     });
     statusFor(scope, scope.getAttribute('data-msg-queued') || VayumaQueue.queuedText());
     return true;

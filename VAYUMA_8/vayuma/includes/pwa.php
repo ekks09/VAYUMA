@@ -114,6 +114,8 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <?php if (($_SESSION['logged_in'] ?? false) === true): ?>
 <meta name="vayuma-authenticated" content="1">
 <?php if (isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] > 0): ?><meta name="vayuma-account-id" content="<?= (int)$_SESSION['user_id'] ?>"><?php endif; ?>
+<?php require_once __DIR__ . '/csrf.php'; ?>
+<meta name="vayuma-csrf" content="<?= htmlspecialchars((string)($_SESSION['vayuma_csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
 <?php endif; ?>
 <link rel="apple-touch-icon" href="<?= vayuma_asset("assets/images/brand/apple-touch-icon.png?v=brand-2") ?>">
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/vayuma-ui.css?v=5") ?>">
