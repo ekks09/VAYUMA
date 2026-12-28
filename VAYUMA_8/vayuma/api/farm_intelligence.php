@@ -174,11 +174,17 @@ try {
         $stageRows = vayuma_intel_stage_rows($conn, $farmId);
         $built = vayuma_intel_build_nudges($conn, $userId, $farm, $crops, $wx, $date, $profile, vayuma_intel_lang());
 
-        $pushed = vayuma_intel_push_nudge_notifications(
+        $todoState = vayuma_intel_ensure_todos($conn, $userId, $farmId, [
+            'farm' => $farm, 'crops' => $crops, 'weather' => $wx,
+            'date' => $date, 'profile' => $profile, 'plan_keys' => [],
+            'lang' => vayuma_intel_lang(),
+        ]);
+        $pushed = vayuma_intel_push_daily(
             $conn,
             $userId,
             $farmId,
             array_merge($built['check_out'], $built['explore']),
+            !empty($todoState['ok']) ? (array)($todoState['todos'] ?? []) : [],
             $date
         );
 

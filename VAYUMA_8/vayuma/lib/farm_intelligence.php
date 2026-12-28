@@ -896,6 +896,72 @@ function vayuma_intel_build_nudges($conn, int $userId, array $farm, array $crops
  * Only nudges with priority_rank <= 30 are promoted (urgent/high). Lower
  * priority nudges remain visible only on the dashboard intelligence strip.
  */
+/** Daily Intelligence notification budget: at least 2 and at most 3 per farmer per Nairobi day. */
+const VAYUMA_INTEL_DAILY_MIN = 2;
+const VAYUMA_INTEL_DAILY_MAX = 3;
+
+/** Intelligence notifications already sent to this user today (keys carry the day). */
+function vayuma_intel_day_count($conn, int $userId, string $today): int
+{
+    try {
+        $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_notifications WHERE user_id = ? AND dedupe_key LIKE ?');
+        if (!$stmt) return 0;
+        $pattern = 'intel%:' . $userId . ':' . $today . ':%';
+        $stmt->bind_param('is', $userId, $pattern);
+        $stmt->execute();
+        $n = (int)($stmt->get_result()->fetch_assoc()['n'] ?? 0);
+        $stmt->close();
+        return $n;
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/** All in-app notifications already created for this member on the Nairobi day. */
+function vayuma_intel_total_day_count($conn, int $userId, string $today): int
+{
+    try {
+        $nairobi = new DateTimeZone('Africa/Nairobi');
+        $dayStartUtc = (new DateTimeImmutable($today . ' 00:00:00', $nairobi))
+            ->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        $stmt = $conn->prepare('SELECT COUNT(*) AS n FROM farm_notifications WHERE user_id = ? AND created_at >= ?');
+        if (!$stmt) return 0;
+        $stmt->bind_param('is', $userId, $dayStartUtc);
+        $stmt->execute();
+        $n = (int)($stmt->get_result()->fetch_assoc()['n'] ?? 0);
+        $stmt->close();
+        return $n;
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/**
+ * Remaining Intelligence notifications allowed today. Limited by the target
+ * maximum (3 per day) and by the platform hard cap (4 per Nairobi day across
+ * all notifications, which a member's own max_per_day cannot raise).
+ */
+function vayuma_intel_day_budget($conn, int $userId, string $today): int
+{
+    require_once __DIR__ . '/farm_notifications.php';
+    $intelLeft = VAYUMA_INTEL_DAILY_MAX - vayuma_intel_day_count($conn, $userId, $today);
+    $hardLeft = vayuma_notification_daily_cap() - vayuma_intel_total_day_count($conn, $userId, $today);
+    return max(0, min($intelLeft, $hardLeft));
+}
+
+/** Deep link into the recommendations screen for one farm (multi-farm safe). */
+function vayuma_intel_recommend_route(int $farmId): string
+{
+    return $farmId > 0 ? 'intelligence.php?farm=' . $farmId . '#insights' : 'intelligence.php#insights';
+}
+
+/**
+ * Push today's intelligence nudges as in-app notifications (bell + centre).
+ * Ordered by priority rank; stops at the daily budget. Quiet hours and the
+ * platform cap still apply (vayuma_notification_push). Priority is 'high',
+ * never 'urgent', so nudges cannot bypass quiet hours. Dedupe is per day, so a
+ * standing nudge can return on a later day but never twice in one day.
+ */
 function vayuma_intel_push_nudge_notifications(
     $conn,
     int $userId,
@@ -909,62 +975,102 @@ function vayuma_intel_push_nudge_notifications(
     }
     require_once __DIR__ . '/farm_notifications.php';
 
-    /* Cadence: aim for 2–3 nudges a day, never more than the platform cap
-       (vayuma_notification_daily_cap). Top-ranked nudges go first; if fewer than
-       the minimum qualify, lower-ranked nudges fill up to the minimum. Priority is
-       'high' (never 'urgent'), so quiet hours and the daily cap still apply. */
-    $minDaily = 2;
-    $pushed = 0;
-    $attempted = [];
+    $budget = vayuma_intel_day_budget($conn, $userId, $today);
+    if ($budget <= 0) {
+        return 0;
+    }
     $nudges = array_values(array_filter($nudges, static fn($n) => is_array($n)));
     usort($nudges, static fn($a, $b) => (int)($a['priority_rank'] ?? 50) <=> (int)($b['priority_rank'] ?? 50));
-    foreach ([30, 50] as $rankCeiling) {
-        foreach ($nudges as $nudge) {
-            if ($pushed >= ($rankCeiling === 30 ? PHP_INT_MAX : $minDaily)) break;
-            $rank = (int)($nudge['priority_rank'] ?? 50);
-            if ($rank > $rankCeiling) continue;
-            $nudgeKey = (string)($nudge['nudge_key'] ?? '');
-            if (isset($attempted[$nudgeKey])) continue;
-            $title = (string)($nudge['title'] ?? '');
-            $body = (string)($nudge['body'] ?? '');
-            if ($nudgeKey === '' || $title === '' || $body === '') {
-                continue;
-            }
-            $attempted[$nudgeKey] = true;
-            /* Dedupe per day so a standing nudge can reappear on a later day,
-               while never repeating the same nudge twice in one day. */
-            $dedupe = 'intel_nudge:' . $userId . ':' . $today . ':' . $nudgeKey;
-            $route = (string)($nudge['target_route'] ?? 'intelligence.php');
-            // Only allow same-site relative routes (defense in depth).
-            if (!preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $route)) {
-                $route = 'intelligence.php';
-            }
-            // Deep link lands on the recommendation page's to-do section.
-            if (strpos($route, '#') === false && $route === 'intelligence.php') {
-                $route .= '#vy-intel';
-            }
-            $ok = vayuma_notification_push(
-                $conn,
-                $userId,
-                'ai_insight', // type → category 'ai' → red bell tone
-                $title,
-                $body,
-                $dedupe,
-                $farmId,
-                null,
-                null,
-                [
-                    'priority' => 'high',
-                    'action_url' => $route,
-                    'expires_at' => $today . ' 23:59:59',
-                ]
-            );
-            if ($ok) {
-                $pushed++;
-            }
+
+    $pushed = 0;
+    foreach ($nudges as $nudge) {
+        if ($pushed >= $budget) break;
+        if ((int)($nudge['priority_rank'] ?? 50) > 50) continue; // dashboard-only
+        $nudgeKey = (string)($nudge['nudge_key'] ?? '');
+        $title = (string)($nudge['title'] ?? '');
+        $body = (string)($nudge['body'] ?? '');
+        if ($nudgeKey === '' || $title === '' || $body === '') continue;
+
+        $dedupe = 'intel_nudge:' . $userId . ':' . $today . ':' . $nudgeKey;
+        $route = (string)($nudge['target_route'] ?? 'intelligence.php');
+        // Only allow same-site relative routes (defense in depth).
+        if (!preg_match('#^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.-]*)?(\#[A-Za-z0-9_-]+)?$#', $route)) {
+            $route = vayuma_intel_recommend_route($farmId);
         }
+        $ok = vayuma_notification_push(
+            $conn, $userId, 'ai_insight', $title, $body, $dedupe, $farmId, null, null,
+            [
+                'priority' => 'high',
+                'action_url' => $route,
+                'expires_at' => $today . ' 23:59:59',
+            ]
+        );
+        if ($ok) $pushed++;
     }
     return $pushed;
+}
+
+/**
+ * Push today's open follow-up steps (daily_farm_todos) as in-app notifications.
+ * Each step is a "Next step" card that opens the recommendations screen, where
+ * it can be marked done. Same budget and quiet-hour rules as nudges.
+ */
+function vayuma_intel_push_todo_notifications($conn, int $userId, int $farmId, array $todos, string $today): int
+{
+    if ($userId < 1 || empty($todos)) {
+        return 0;
+    }
+    require_once __DIR__ . '/farm_notifications.php';
+
+    $budget = vayuma_intel_day_budget($conn, $userId, $today);
+    if ($budget <= 0) {
+        return 0;
+    }
+    $pushed = 0;
+    foreach ($todos as $todo) {
+        if ($pushed >= $budget) break;
+        if (!is_array($todo)) continue;
+        $todoId = (int)($todo['id'] ?? 0);
+        if ($todoId < 1) continue; // only persisted steps can be marked done
+        if (in_array((string)($todo['status'] ?? 'pending'), ['completed', 'snoozed'], true)) continue;
+        $title = trim((string)($todo['title'] ?? ''));
+        if ($title === '') continue;
+        $body = trim((string)($todo['description'] ?? ''));
+        if ($body === '') $body = trim((string)($todo['why_today'] ?? ''));
+        if ($body === '') $body = 'Open your recommendations to see this step and mark it done.';
+
+        $dedupe = 'intel_todo:' . $userId . ':' . $today . ':' . $todoId;
+        $ok = vayuma_notification_push(
+            $conn, $userId, 'ai_insight', $title, $body, $dedupe, $farmId, null, null,
+            [
+                'priority' => 'normal',
+                'action_url' => vayuma_intel_recommend_route($farmId),
+                'expires_at' => $today . ' 23:59:59',
+            ]
+        );
+        if ($ok) $pushed++;
+    }
+    return $pushed;
+}
+
+/**
+ * Daily pusher used by the recommendations page, dashboard and API. Sends
+ * today's high-priority nudges first, then open follow-up steps, never more
+ * than the day budget (target 2–3, hard cap 4). Dedupe is per day, so calling
+ * it repeatedly in one day never duplicates a notification. Returns the count
+ * pushed; the 2-per-day floor is reached only when enough distinct items exist.
+ */
+function vayuma_intel_push_daily($conn, int $userId, int $farmId, array $nudges, array $todos, string $today): int
+{
+    if ($userId < 1 || $farmId < 1) return 0;
+    try {
+        $pushed = vayuma_intel_push_nudge_notifications($conn, $userId, $farmId, $nudges, $today);
+        $pushed += vayuma_intel_push_todo_notifications($conn, $userId, $farmId, $todos, $today);
+        return $pushed;
+    } catch (Throwable $e) {
+        error_log('VAYUMA intelligence daily push skipped: ' . get_class($e));
+        return 0;
+    }
 }
 
 /**
