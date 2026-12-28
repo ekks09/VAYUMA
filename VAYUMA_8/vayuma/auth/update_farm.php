@@ -11,6 +11,7 @@ require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
 require_once __DIR__ . '/../includes/dashboard_sync.php';
+require_once __DIR__ . '/../includes/setup_lifecycle.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../my_farms.php'); exit; }
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: ../login.php'); exit; }
@@ -77,9 +78,11 @@ try {
      * are present they pin the farm: the county → sub-county → ward chain may
      * then be partial (any chosen level is still validated against its
      * parent), exactly like the setup wizard. "Remove location" clears them. */
-    $clearCoords = isset($_POST['clear_coordinates']) || $locationMethod === 'area';
-    $latInput = $locationMethod === 'gps' ? trim((string)($_POST['latitude'] ?? '')) : '';
-    $lonInput = $locationMethod === 'gps' ? trim((string)($_POST['longitude'] ?? '')) : '';
+    // Choosing the area fields should not silently discard a previously
+    // captured pin. Only the explicit Remove location control clears GPS.
+    $clearCoords = isset($_POST['clear_coordinates']);
+    $latInput = trim((string)($_POST['latitude'] ?? ''));
+    $lonInput = trim((string)($_POST['longitude'] ?? ''));
     $lat = null; $lon = null;
     if (!$clearCoords && ($latInput !== '' || $lonInput !== '')) {
         if (vayuma_kenya_coordinates_valid($latInput, $lonInput)) {
@@ -90,9 +93,6 @@ try {
         }
     }
     $hasGps = $lat !== null;
-    if (isset($_POST['save_precise_location']) && !$hasGps) {
-        $errors['latitude'] = 'Pin the precise farm location on the map before saving it.';
-    }
     $old['latitude'] = $hasGps ? (string)$lat : '';
     $old['longitude'] = $hasGps ? (string)$lon : '';
 
@@ -239,7 +239,7 @@ try {
     $stmt->close();
 
     vayuma_farm_activity_log($conn, $farmId, $userId, 'farm_location_updated', 'Farm location updated for ' . $farmName);
-    $activeFarmStmt = $conn->prepare('UPDATE farmer_onboarding_progress SET active_farm_id=? WHERE user_id=?');
+    $activeFarmStmt = $conn->prepare("UPDATE farmer_onboarding_progress SET active_farm_id=?, identity_done=1, location_done=1, current_step=IF(review_done=1, 'done', 'baseline') WHERE user_id=?");
     if ($activeFarmStmt) {
         $activeFarmStmt->bind_param('ii', $farmId, $userId);
         if (!$activeFarmStmt->execute()) { $activeFarmStmt->close(); throw new RuntimeException('Active farm sync failed'); }
@@ -272,9 +272,34 @@ try {
     } catch (Throwable $weatherCacheError) {
         error_log('VAYUMA farm weather refresh queued for next dashboard visit.');
     }
+    $setupCompletionStatus = 'unavailable';
+    try {
+        if ($conn->begin_transaction()) {
+            $setupCompletion = vayuma_complete_farmer_setup($conn, $userId, $farmId);
+            $setupCompletionStatus = (string)($setupCompletion['status'] ?? 'unavailable');
+            if ($setupCompletionStatus === 'synced') {
+                $finishProgress = $conn->prepare("UPDATE farmer_onboarding_progress SET current_step='done', identity_done=1, location_done=1, baseline_done=1, review_done=1, active_farm_id=? WHERE user_id=?");
+                if (!$finishProgress) throw new RuntimeException('Setup status update unavailable');
+                $finishProgress->bind_param('ii', $farmId, $userId);
+                if (!$finishProgress->execute()) { $finishProgress->close(); throw new RuntimeException('Setup status update unavailable'); }
+                $finishProgress->close();
+            }
+            if (!$conn->commit()) throw new RuntimeException('Setup completion commit unavailable');
+        }
+    } catch (Throwable $setupError) {
+        try { $conn->rollback(); } catch (Throwable $ignored) {}
+        error_log('VAYUMA farm edit setup completion deferred.');
+        $setupCompletionStatus = 'unavailable';
+    }
     unset($_SESSION['farm_edit_errors'], $_SESSION['farm_edit_old']);
-    $_SESSION['fd_save_flash'] = ['ok', 'Farm details and location saved — weather and advisories now target this farm.'];
-    header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . '&location_saved=1');
+    $_SESSION['fd_save_flash'] = ['ok', $setupCompletionStatus === 'synced'
+        ? 'Farm setup complete — your details and location are saved.'
+        : 'Farm details and location saved — weather and advisories now target this farm.'];
+    if ($setupCompletionStatus === 'requirements_missing') {
+        header('Location: ../farm_setup.php?step=baseline&farm_id=' . $farmId . '&saved=1#add-crop');
+    } else {
+        header('Location: ../farmer_dashboard.php?farm_id=' . $farmId . ($setupCompletionStatus === 'synced' ? '&setup=done' : '&location_saved=1'));
+    }
     exit;
 } catch (Throwable $e) {
     try { $conn->rollback(); } catch (Throwable $ignored) {}

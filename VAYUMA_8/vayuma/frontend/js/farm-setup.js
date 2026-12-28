@@ -20,10 +20,12 @@
     form.dataset.vayumaSubmitLock = '1';
     var busy = false;
     var submitButtons = Array.prototype.slice.call(form.querySelectorAll('button[type="submit"], input[type="submit"]'));
+    var saveStatus = form.querySelector('[data-save-status]');
     var original = submitButtons.map(function (button) { return { disabled: button.disabled, text: button.tagName === 'BUTTON' ? button.textContent : button.value }; });
     form.addEventListener('vayuma:save-unlocked', function () {
       busy = false;
       form.removeAttribute('aria-busy');
+      if (saveStatus) { saveStatus.hidden = true; saveStatus.textContent = ''; }
       form.querySelectorAll('input[data-submitter-proxy="1"]').forEach(function (proxy) { proxy.remove(); });
       submitButtons.forEach(function (button, index) {
         button.disabled = original[index].disabled;
@@ -40,6 +42,10 @@
         proxy.dataset.submitterProxy = '1'; form.appendChild(proxy);
       }
       form.setAttribute('aria-busy', 'true');
+      if (saveStatus) {
+        saveStatus.textContent = 'Saving farm details and location…';
+        saveStatus.hidden = false;
+      }
       submitButtons.forEach(function (button) {
         button.disabled = true;
         if (button.tagName === 'BUTTON') {
@@ -51,6 +57,7 @@
     window.addEventListener('pageshow', function () {
       busy = false;
       form.removeAttribute('aria-busy');
+      if (saveStatus) { saveStatus.hidden = true; saveStatus.textContent = ''; }
       form.querySelectorAll('input[data-submitter-proxy="1"]').forEach(function (proxy) { proxy.remove(); });
       submitButtons.forEach(function (button, index) {
         button.disabled = original[index].disabled;
@@ -86,6 +93,7 @@
   var countySel = document.getElementById('county_id');
   var manualCountySel = document.getElementById('county_name');
   var pendingCountyKey = '';
+  var applyGpsLocation = null;
 
   function selectCountyByKey(key) {
     if (!key) return false;
@@ -199,6 +207,36 @@
         .then(function () { delete countySel.dataset.loading; });
     };
 
+    applyGpsLocation = function (lat, lon) {
+      if (!lat || !lon) return;
+      fetch('api/location_options.php?resolve=1&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data || !data.success || !data.matched || !(parseInt(data.county_unit_id, 10) > 0)) {
+            setState('ok', 'GPS saved. ' + ((data && data.message) || 'Choose the county, sub-county and ward from the official list before saving.'));
+            return;
+          }
+          prefill = {
+            c: parseInt(data.county_unit_id, 10) || 0,
+            s: parseInt(data.sub_county_unit_id, 10) || 0,
+            w: parseInt(data.ward_unit_id, 10) || 0
+          };
+          pendingCountyKey = countyKey(data.county || '');
+          setMode('catalogue');
+          if (countySel.dataset.loaded) {
+            countySel.value = String(prefill.c);
+            loadChildren(countySel, subSel, 'sub_county', prefill.s);
+          } else {
+            loadCounties();
+          }
+          var matchedArea = [data.ward, data.sub_county, data.county].filter(Boolean).join(', ');
+          setState('ok', 'GPS matched to ' + matchedArea + '. Review the selected areas, then save farm details.');
+        })
+        .catch(function () {
+          setState('ok', 'GPS saved. We could not match the county, sub-county and ward automatically; choose them from the official list before saving.');
+        });
+    };
+
     countySel.addEventListener('change', function () { prefill.s = 0; prefill.w = 0; loadChildren(countySel, subSel, 'sub_county', 0); });
     subSel.addEventListener('change', function () { prefill.w = 0; loadChildren(subSel, wardSel, 'ward', 0); });
     document.querySelectorAll('.fs-mode').forEach(function (b) {
@@ -277,6 +315,10 @@
       var msg = parts.join(' · ');
       if (isFinite(acc) && acc > 1500) msg += '. ' + (S.low || '');
       setState(isFinite(acc) && acc > 1500 ? 'low' : 'ok', msg);
+      if (applyGpsLocation) {
+        setState('locating', 'GPS captured. Finding the county, sub-county and ward…');
+        applyGpsLocation(lat.toFixed(6), lon.toFixed(6));
+      }
     };
 
     var onError = function (err) {
@@ -303,6 +345,15 @@
     };
 
     btn.addEventListener('click', capture);
+    window.addEventListener('vayuma:location-fix', function (event) {
+      var detail = event && event.detail ? event.detail : {};
+      if (!detail.lat || !detail.lon) return;
+      latIn.value = String(detail.lat);
+      lonIn.value = String(detail.lon);
+      if (clearFlag) clearFlag.disabled = true;
+      setState('locating', 'GPS captured. Finding the county, sub-county and ward…');
+      if (applyGpsLocation) applyGpsLocation(String(detail.lat), String(detail.lon));
+    });
     clearBtn.addEventListener('click', function () {
       latIn.value = ''; lonIn.value = '';
       if (clearFlag) clearFlag.disabled = false;
@@ -315,6 +366,11 @@
       navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
         if (p && p.state === 'granted') capture();
       }).catch(function () { /* permissions API unavailable: wait for the tap */ });
+    }
+    if (latIn.value && lonIn.value && applyGpsLocation && modeInput.value !== 'manual'
+      && (!prefill.c || !prefill.s || !prefill.w)) {
+      setState('locating', 'Checking your saved GPS for the county, sub-county and ward…');
+      applyGpsLocation(latIn.value, lonIn.value);
     }
   }
 

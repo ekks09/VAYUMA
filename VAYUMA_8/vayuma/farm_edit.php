@@ -77,7 +77,7 @@ $countiesStatic = vayuma_kenya_counties_static();
 
     <section class="fs-card">
         <h1 class="fs-title">Edit “<?= htmlspecialchars((string)$farm['farm_name'], ENT_QUOTES, 'UTF-8') ?>”</h1>
-        <p class="fs-lead">Changes are saved to your account immediately after you press Save.</p>
+        <p class="fs-lead">Update your farm details and location, then save everything once. If crop setup or consent is still missing, we’ll take you to that step; otherwise you’ll return to your dashboard.</p>
 
         <?= vayuma_setup_strip_for_page($conn, $userId, (int)($farmId ?? 0), null) ?>
         <form method="POST" action="auth/update_farm.php" novalidate data-offline-queue="update_farm">
@@ -174,8 +174,7 @@ $countiesStatic = vayuma_kenya_counties_static();
                     <button type="button" class="fs-gps__clear" id="gpsClear" <?= $editHasGps ? '' : 'hidden' ?>><?= $hh(t('fs_gps_remove')) ?></button>
                 </div>
                 <div id="farmMapPin" class="fs-gps__map" style="height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--border-subtle);margin-top:10px;" aria-label="Farm map: tap or drag the pin to set the farm GPS"></div>
-                <p class="fs-gps__privacy">Tap the map or drag the pin to pin the farm point, or use the Pin Farm GPS button above. The pin is saved when you press Save changes.</p>
-                <button type="submit" class="fs-btn fs-btn--primary fs-save-location" data-busy-label="Saving location…" name="save_precise_location" value="1">Save precise location</button>
+                <p class="fs-gps__privacy">Capture your farm’s GPS or move the map pin. VAYUMA will fill the closest county, sub-county and ward for you to review. Save all details once at the bottom of this page.</p>
                 <input type="hidden" name="latitude" id="latitude" value="<?= $hh($editHasGps ? $editLat : '') ?>">
                 <input type="hidden" name="longitude" id="longitude" value="<?= $hh($editHasGps ? $editLon : '') ?>">
                 <input type="hidden" name="clear_coordinates" id="gpsClearFlag" value="1" disabled>
@@ -244,13 +243,14 @@ $countiesStatic = vayuma_kenya_counties_static();
 
             <div class="fs-actions">
                 <a class="fs-btn fs-btn--ghost" href="farm.php?id=<?= (int)$farm['id'] ?>">Cancel</a>
-                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving…">Save changes <span aria-hidden="true"><?= vayuma_svg_glyph('checkmark') ?></span></button>
+                <button type="submit" class="fs-btn fs-btn--primary" data-busy-label="Saving farm details…">Save farm details <span aria-hidden="true"><?= vayuma_svg_glyph('checkmark') ?></span></button>
             </div>
+            <p class="fs-note fs-save-progress" data-save-status role="status" aria-live="polite" hidden></p>
         </form>
     </section>
 </main>
 
-<script src="frontend/js/farm-setup.js?v=4" defer></script>
+<script src="frontend/js/farm-setup.js?v=5" defer></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="frontend/js/farm-map-pin.js?v=5" defer></script>
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>

@@ -28,18 +28,28 @@ if (($_GET['resolve'] ?? '') === '1') {
     // Squared degree distance is accurate enough within Kenya (cos ~1 near the
     // equator); weight longitude lightly by the mean latitude cosine.
     $cos = max(0.8, cos(deg2rad($lat)));
-    $best = ['score' => null, 'row' => null];
+    $nearestByType = [];
     foreach ($rows as $r) {
         $dLat = ((float)$r['latitude']) - $lat;
         $dLon = (((float)$r['longitude']) - $lon) * $cos;
         $score = $dLat * $dLat + $dLon * $dLon;
-        $rank = $r['unit_type'] === 'ward' ? 0 : ($r['unit_type'] === 'sub_county' ? 1 : 2);
-        if ($best['score'] === null || $score < $best['score'] || ($score == $best['score'] && $rank < $best['rank'])) {
-            $best = ['score' => $score, 'row' => $r, 'rank' => $rank];
+        $type = (string)$r['unit_type'];
+        if (!isset($nearestByType[$type]) || $score < $nearestByType[$type]['score']) {
+            $nearestByType[$type] = ['score' => $score, 'row' => $r];
         }
     }
     // ~0.35 degrees (~35 km): beyond that there is no meaningful ward match.
-    if ($best['row'] === null || $best['score'] > 0.1225) {
+    // Prefer the nearest ward whenever one is available in range. A county
+    // centroid can be closer than its wards and must not prevent the more
+    // useful county → sub-county → ward chain from being filled.
+    $best = null;
+    foreach (['ward', 'sub_county', 'county'] as $preferredType) {
+        if (isset($nearestByType[$preferredType]) && $nearestByType[$preferredType]['score'] <= 0.1225) {
+            $best = $nearestByType[$preferredType];
+            break;
+        }
+    }
+    if ($best === null) {
         echo json_encode(['success' => true, 'matched' => false, 'message' => 'No Kenyan ward matches these coordinates. Type the county, sub-county and ward manually.']);
         exit;
     }

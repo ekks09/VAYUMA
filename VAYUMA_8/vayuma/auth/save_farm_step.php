@@ -209,8 +209,10 @@ try {
         $countyName = trim((string)($_POST['county_name'] ?? ''));
         $subCountyName = trim((string)($_POST['sub_county_name'] ?? ''));
         $wardName = trim((string)($_POST['ward_name'] ?? ''));
-        $latRaw = $locationMethod === 'gps' ? trim((string)($_POST['latitude'] ?? '')) : '';
-        $lonRaw = $locationMethod === 'gps' ? trim((string)($_POST['longitude'] ?? '')) : '';
+        // Area entry can refine a captured pin; switching to the area panel
+        // must not erase GPS unless the farmer actually clears the coordinates.
+        $latRaw = trim((string)($_POST['latitude'] ?? ''));
+        $lonRaw = trim((string)($_POST['longitude'] ?? ''));
 
         $old = ['location_mode' => $manualMode ? 'manual' : 'catalogue', 'county_id' => $countyId,
             'sub_county_id' => $subCountyId, 'ward_id' => $wardId, 'village' => $village,
