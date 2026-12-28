@@ -70,6 +70,7 @@ if ($selectedFarm && !$dbFailed) {
         ]);
         if (!empty($intelTodoState['ok'])) {
             $intelTodos = (array)($intelTodoState['todos'] ?? []);
+            vayuma_intel_push_daily($conn, $userId, (int)$selectedFarmId, [], $intelTodos, $intelDate);
         }
     } catch (Throwable $intelError) {
         error_log('VAYUMA recommendation steps unavailable: ' . get_class($intelError));

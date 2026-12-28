@@ -551,6 +551,7 @@ try {
         ]);
         if (!empty($intelTodoState['ok'])) {
             $intelTodos = (array)($intelTodoState['todos'] ?? []);
+            vayuma_intel_push_daily($conn, $userId, $farmId, [], $intelTodos, $intelDate);
         }
     }
 } catch (Throwable $e) {
