@@ -60,13 +60,14 @@ foreach ($recsFarms as $recsFarm) {
 }
 require_once __DIR__ . '/../lib/ai/enabled.php';
 $recsAiEnabled = vayuma_ai_external_enabled();
+$isCropAdvisorPage = basename((string)($_SERVER['PHP_SELF'] ?? '')) === 'crops_enterprises.php';
 $recsReturn = basename($_SERVER['PHP_SELF']) . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '');
 ?>
 <?php if (empty($hideRecsFab)): ?>
 <a href="calendar.php?recs=1#va-recs-section" class="va-recs-fab" data-recs-open
-   aria-label="Open suggestions<?= $recsPendingCount ? ', ' . $recsPendingCount . ' pending' : '' ?>">
+   aria-label="<?= $isCropAdvisorPage ? 'Ask the crop advisor' : 'Open suggestions' ?><?= $recsPendingCount ? ', ' . $recsPendingCount . ' pending' : '' ?>">
   <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261218#va-icon-ai"/></svg>
-  <span class="va-recs-fab--label">Suggestions</span>
+  <span class="va-recs-fab--label"><?= $isCropAdvisorPage ? 'Ask Crop Advisor' : 'Suggestions' ?></span>
   <?php if ($recsPendingCount): ?><span class="va-recs-badge"><?= (int)$recsPendingCount ?></span><?php endif; ?>
 </a>
 <?php endif; ?>
@@ -75,7 +76,7 @@ $recsReturn = basename($_SERVER['PHP_SELF']) . (!empty($_SERVER['QUERY_STRING'])
   <div class="va-recs-drawer--head">
     <h2 id="va-recs-title" class="va-text-base va-font-semibold">
       <svg class="va-icon" width="18" height="18" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261218#va-icon-ai"/></svg>
-      Suggestions &amp; recommendations
+      <?= $isCropAdvisorPage ? 'Ask Crop Advisor' : 'Suggestions &amp; recommendations' ?>
       <?php if ($recsPendingCount): ?><span class="va-recs-badge"><?= (int)$recsPendingCount ?> pending</span><?php endif; ?>
     </h2>
     <button type="button" class="va-btn va-btn--outline va-btn--sm" data-recs-close aria-label="Close suggestions">Close</button>
@@ -84,7 +85,7 @@ $recsReturn = basename($_SERVER['PHP_SELF']) . (!empty($_SERVER['QUERY_STRING'])
   <div class="va-recs-drawer--body">
     <?php if ($recsAiEnabled && $recsFarms): ?>
       <section class="va-recs-ask" aria-label="Ask the farm advisor">
-        <h3 class="va-text-sm va-font-semibold">Ask about your farm</h3>
+        <h3 class="va-text-sm va-font-semibold"><?= $isCropAdvisorPage ? 'Get practical crop advice' : 'Ask about your farm' ?></h3>
         <form method="post" action="ai_recommendation_api.php" data-recs-ask>
           <input type="hidden" name="action" value="ask">
           <input type="hidden" name="csrf_token" value="<?= h($_SESSION['vayuma_csrf_token']) ?>">
@@ -101,7 +102,14 @@ $recsReturn = basename($_SERVER['PHP_SELF']) . (!empty($_SERVER['QUERY_STRING'])
             <select id="va-recs-lang" name="language"><option value="en">EN</option><option value="sw">SW</option></select>
           </div>
           <label class="sr-only" for="va-recs-question">Your question</label>
-          <textarea id="va-recs-question" name="question" rows="2" maxlength="800" required placeholder="e.g. What should I check on my crop this week?"></textarea>
+          <textarea id="va-recs-question" name="question" rows="<?= $isCropAdvisorPage ? '3' : '2' ?>" maxlength="800" required placeholder="<?= $isCropAdvisorPage ? 'Ask a question (e.g. When should I top-dress my maize?)' : 'e.g. What should I check on my crop this week?' ?>"></textarea>
+          <?php if ($isCropAdvisorPage): ?>
+          <div class="va-recs-prompts" aria-label="Quick questions">
+            <button type="button" data-recs-prompt="What pest or disease signs should I check on this crop?">Check pests</button>
+            <button type="button" data-recs-prompt="When is the right time to apply fertilizer to this crop?">Fertilizer timing</button>
+            <button type="button" data-recs-prompt="How can I tell whether this crop is ready to harvest?">Harvest readiness</button>
+          </div>
+          <?php endif; ?>
           <button type="submit" class="va-btn va-btn--primary va-btn--sm" data-recs-ask-btn>Ask the advisor</button>
           <p class="va-recs-inline-error" data-recs-error role="alert" hidden></p>
         </form>
@@ -200,6 +208,14 @@ $recsReturn = basename($_SERVER['PHP_SELF']) . (!empty($_SERVER['QUERY_STRING'])
     });
   }
   if (farmSelect) { fillCrops(); farmSelect.addEventListener('change', fillCrops); }
+  drawer.querySelectorAll('[data-recs-prompt]').forEach(function (prompt) {
+    prompt.addEventListener('click', function () {
+      var question = drawer.querySelector('#va-recs-question');
+      if (!question) return;
+      question.value = prompt.getAttribute('data-recs-prompt') || '';
+      question.focus();
+    });
+  });
 
   // Ask the advisor (fetch; falls back to normal POST when fetch unavailable)
   var askForm = drawer.querySelector('[data-recs-ask]');

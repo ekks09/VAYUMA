@@ -40,6 +40,30 @@
     });
   });
 
+  /* Crop action menus are mobile bottom sheets; keep one open and dismiss it
+     with Escape or a tap outside the sheet. Native details remain the fallback. */
+  var cropPage = document.querySelector('.fw-crops-page');
+  if (cropPage) {
+    var cropMenus = Array.prototype.slice.call(cropPage.querySelectorAll('.fw-ent-menu'));
+    cropMenus.forEach(function (menu) {
+      var trigger = menu.querySelector('.fw-ent-menu__btn');
+      if (!trigger) return;
+      trigger.addEventListener('click', function () {
+        window.setTimeout(function () {
+          if (!menu.open) return;
+          cropMenus.forEach(function (other) { if (other !== menu) other.open = false; });
+        }, 0);
+      });
+      menu.addEventListener('click', function (event) {
+        if (event.target === menu) menu.open = false;
+      });
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      cropMenus.forEach(function (menu) { menu.open = false; });
+    });
+  }
+
   /* ---------- Enterprise form: conditional fields from the shared catalogue ---------- */
   var cropSel = document.getElementById('fwCropSelect');
   if (cropSel) {

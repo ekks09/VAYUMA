@@ -111,7 +111,7 @@ $oldCropName = (string)($cropOld['crop_name'] ?? '');
 require_once __DIR__ . '/includes/ui_simple.php';
 ?>
 
-<main class="va-page-main" id="va-main-content">
+<main class="va-page-main fw-crops-page" id="va-main-content">
   <div class="va-container va-simple-dashboard-grid">
     <?php if ($userId > 0): ?>
     <?php $dashboardIconPartial = 'dashboard_farmer_icon.php'; require __DIR__ . '/includes/dashboard_sidebar.php'; ?>
@@ -119,6 +119,8 @@ require_once __DIR__ . '/includes/ui_simple.php';
 
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
+      <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=4">
+      <link rel="stylesheet" href="frontend/css/crops-enterprises.css?v=1">
 
       <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
@@ -129,7 +131,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
       <?php if ($saved && $flash === ''): ?><div class="fw-savednote" role="status">Saved to your account ✓</div><?php endif; ?>
 
       <header class="fw-header va-mb-4">
-        <h1 class="fw-greet">Crops &amp; livestock</h1>
+        <h1 class="fw-greet">Crops &amp; Livestock</h1>
         <?= vayuma_setup_strip_for_page($conn, $userId, (int)($farmId ?? 0), null) ?>
         <p class="fw-greet-sub">What each of your farms grows or keeps. The main crop or livestock drives your farm's recommendations and completeness.</p>
       </header>
@@ -183,15 +185,36 @@ require_once __DIR__ . '/includes/ui_simple.php';
           </div>
           <div class="fw-entlist">
             <?php foreach ($crops as $c): ?>
+            <?php
+              $entLife = vayuma_fh_lifecycle($c, date('Y-m-d'));
+              $entCropName = (string)($c['crop_name'] ?? '');
+              $entIsLivestock = (string)($c['crop_category'] ?? '') === 'livestock';
+              $entStageNames = ['Planted', 'Sprouting', 'Growing', 'Flowering', 'Ready to harvest'];
+              $entStageIndexFor = static function (?string $key): ?int {
+                  if ($key === null || $key === '') return null;
+                  return match ($key) {
+                      'land_prep', 'planting' => 0,
+                      'emergence' => 1,
+                      'vegetative' => 2,
+                      'flowering' => 3,
+                      'grain_fill', 'harvest', 'post_harvest' => 4,
+                      default => null,
+                  };
+              };
+              $entStageIndex = !$entIsLivestock ? $entStageIndexFor($entLife['key'] ?? null) : null;
+              $entNextIndex = !$entIsLivestock ? $entStageIndexFor($entLife['next_key'] ?? null) : null;
+              $entIcon = vayuma_enterprise_icon($entCropName, (string)($c['crop_category'] ?? 'crop'));
+              if (strtolower(trim($entCropName)) === 'maize') $entIcon = 'crops';
+            ?>
             <div class="fw-ent">
-              <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261218#va-icon-<?= htmlspecialchars(vayuma_enterprise_icon((string)$c['crop_name'], (string)$c['crop_category']), ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
+              <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261218#va-icon-<?= htmlspecialchars($entIcon, ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
               <div class="fw-ent--body">
                 <strong><?= htmlspecialchars((string)$c['crop_name'], ENT_QUOTES, 'UTF-8') ?></strong>
                 <?php if ((int)$c['is_primary'] === 1): ?><span class="fw-tag">Main</span><?php endif; ?>
                 <span>
                   <?= $c['crop_category'] === 'livestock' ? 'Livestock' : ($c['production_type'] === 'perennial' ? 'Perennial crop' : 'Seasonal crop') ?>
                   <?= $c['plantation_type'] ? ' · ' . htmlspecialchars((string)$c['plantation_type'], ENT_QUOTES, 'UTF-8') : '' ?>
-                  <?= !empty($c['planting_date']) ? ' · planted ' . htmlspecialchars((string)$c['planting_date'], ENT_QUOTES, 'UTF-8') : '' ?>
+                  <?= !empty($c['planting_date']) ? ' · planted ' . htmlspecialchars(date('j M Y', strtotime((string)$c['planting_date'])), ENT_QUOTES, 'UTF-8') : '' ?>
                   <?= !empty($c['establishment_date']) ? ' · established ' . htmlspecialchars((string)$c['establishment_date'], ENT_QUOTES, 'UTF-8') : '' ?>
                   <?= !empty($c['variety']) ? ' · ' . htmlspecialchars((string)$c['variety'], ENT_QUOTES, 'UTF-8') : '' ?>
                   <?= !empty($c['acreage']) ? ' · ' . rtrim(rtrim((string)(float)$c['acreage'], '0'), '.') . ' acres' : '' ?>
@@ -207,8 +230,14 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php if ($seasonBits): ?>
                 <span class="fw-season"><?= htmlspecialchars(implode(' · ', $seasonBits), ENT_QUOTES, 'UTF-8') ?></span>
                 <?php endif; ?>
-                <?php if (!empty($c['current_stage'])): ?>
-                <span class="fw-ent-stage"><span class="fw-tag fw-tag--stage"><?= htmlspecialchars(ucwords(str_replace('_', ' ', (string)$c['current_stage'])), ENT_QUOTES, 'UTF-8') ?></span></span>
+                <?php if ($entStageIndex !== null): ?>
+                <div class="fw-growth" role="img" aria-label="Stage <?= $entStageIndex + 1 ?> of 5: <?= htmlspecialchars($entStageNames[$entStageIndex], ENT_QUOTES, 'UTF-8') ?>">
+                  <div class="fw-growth__head"><strong><?= htmlspecialchars($entStageNames[$entStageIndex], ENT_QUOTES, 'UTF-8') ?></strong><span>Stage <?= $entStageIndex + 1 ?> of 5</span></div>
+                  <div class="fw-growth__track" aria-hidden="true">
+                    <?php for ($entStep = 0; $entStep < 5; $entStep++): ?><i class="<?= $entStep < $entStageIndex ? 'is-done' : ($entStep === $entStageIndex ? 'is-active' : '') ?>"></i><?php endfor; ?>
+                  </div>
+                  <div class="fw-growth__labels" aria-hidden="true"><span>Planted</span><span>Sprouting</span><span>Growing</span><span>Flowering</span><span>Harvest</span></div>
+                </div>
                 <?php endif; ?>
                 <?php if ($targetQty > 0 && $harvestedQty > 0): $entPct = min(100, (int)round($harvestedQty / $targetQty * 100)); ?>
                 <span class="fw-ent-progress" role="img" aria-label="Harvested <?= $entPct ?> percent of target"><span class="fw-ent-progress__bar" style="width: <?= $entPct ?>%"></span></span>
@@ -216,13 +245,13 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 <?php endif; ?>
               </div>
               <div class="fw-ent--side">
-                <?php $entLife = vayuma_fh_lifecycle($c, date('Y-m-d')); if (!empty($entLife['next_key'])): ?>
+                <?php if (!empty($entLife['next_key']) && $entStageIndex !== null && $entStageIndex < 4 && $entNextIndex !== null): ?>
                 <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" style="display:inline;">
                   <?= vayuma_csrf_field() ?>
                   <input type="hidden" name="action" value="advance_stage">
                   <input type="hidden" name="farm_id" value="<?= $farmId ?>">
                   <input type="hidden" name="crop_id" value="<?= (int)$c['id'] ?>">
-                  <button type="submit" class="va-btn va-btn--outline va-btn--sm" aria-label="Advance <?= htmlspecialchars((string)$c['crop_name'], ENT_QUOTES, 'UTF-8') ?> to the next stage">Advance to <?= htmlspecialchars(ucwords(str_replace('_', ' ', (string)$entLife['next_key'])), ENT_QUOTES, 'UTF-8') ?></button>
+                  <button type="submit" class="va-btn va-btn--outline va-btn--sm" aria-label="Advance <?= htmlspecialchars($entCropName, ENT_QUOTES, 'UTF-8') ?> to the next stage">Next: <?= htmlspecialchars($entNextIndex === 4 ? 'Harvest' : ($entNextIndex !== null ? $entStageNames[$entNextIndex] : 'Growing'), ENT_QUOTES, 'UTF-8') ?> &rarr;</button>
                 </form>
                 <?php endif; ?>
                 <details class="fw-anchor-edit">
@@ -430,7 +459,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 </main>
 
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
-<script src="frontend/js/farm-workspace.js?v=1" defer></script>
+<script src="frontend/js/farm-workspace.js?v=2" defer></script>
 <?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>
