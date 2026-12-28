@@ -431,7 +431,6 @@ function buildCard(post) {
     if (post.body.length > 160) card.appendChild(more);
   }
   const sourceAttribution = communitySourceAttribution(post);
-  if (sourceAttribution) card.appendChild(el('div', 'cm-source-row', sourceAttribution));
 
   // image frame §4.5
   if (post.image && post.image.url) {
@@ -462,6 +461,9 @@ function buildCard(post) {
       card.appendChild(frame);
     }
   }
+
+  // Source credit sits at the bottom of the card, below text and image.
+  if (sourceAttribution) card.appendChild(el('div', 'cm-source-row', sourceAttribution));
 
   // Publisher cards are attribution-only, not VAYUMA-authored posts: they have
   // no VAYUMA vote/comment record and therefore expose no misleading actions.
