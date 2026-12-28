@@ -332,3 +332,66 @@ html body .fd-overview-page .va-icon {
 }
 html body .fd-ledger__go .va-icon { width: 14px; height: 14px; }
 html body .dck-ai__mark .va-icon { width: 100%; height: 100%; }
+
+/* Compact welcome and cashbook summary for the farmer overview. */
+html body .fd-overview-page .fd-overview-hero {
+  gap: 16px;
+  padding: clamp(18px, 3vw, 26px);
+  border: 1px solid rgba(193, 221, 187, .16);
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 100% 0%, rgba(16,185,129,.14), transparent 38%), linear-gradient(135deg, #14271D, #0D1B14 72%);
+  box-shadow: 0 18px 42px rgba(0,0,0,.18);
+}
+html body .fd-overview-page .fd-overview-hero__main { min-width: 0; }
+html body .fd-overview-page .fd-overview-hero__meta { gap: 8px 14px; }
+html body .fd-overview-page .fd-overview-hero__quick-actions > :is(a,button) {
+  min-width: 0; min-height: 54px; border-radius: 14px;
+  border: 1px solid rgba(185,215,194,.14); background: rgba(8,22,14,.64);
+}
+html body .fd-overview-page .fd-overview-hero__quick-actions > :is(a,button):hover {
+  border-color: rgba(110,231,183,.4); background: rgba(16,185,129,.12);
+}
+html body .fd-overview-page .fd-overview-hero__quick-actions .dck-quick3__ai {
+  border-color: rgba(245,158,11,.3); background: linear-gradient(145deg,rgba(245,158,11,.12),rgba(8,22,14,.72));
+}
+html body .fd-overview-page .dck-alert {
+  border-color: rgba(245,158,11,.34); background: rgba(99,65,12,.2); color: #F8E6B8;
+}
+html body .fd-overview-page .fd-money-summary {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px;
+  min-width: 0; margin: 14px 0 0;
+}
+html body .fd-overview-page .fd-money-summary__metric {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-width: 0; min-height: 98px; padding: 12px 13px; gap: 5px;
+  border: 1px solid rgba(193,221,187,.12); border-radius: 15px;
+  background: rgba(5,17,11,.48); color: inherit; text-decoration: none;
+}
+html body .fd-overview-page a.fd-money-summary__metric { transition: border-color .16s ease, background .16s ease, transform .16s ease; }
+html body .fd-overview-page a.fd-money-summary__metric:hover { transform: translateY(-1px); border-color: rgba(110,231,183,.32); background: rgba(16,185,129,.08); }
+html body .fd-overview-page .fd-money-summary__metric--revenue { border-top: 2px solid #10B981; }
+html body .fd-overview-page .fd-money-summary__metric--expense { border-top: 2px solid #F59E0B; }
+html body .fd-overview-page .fd-money-summary__metric--net { border-top: 2px solid #6EE7B7; background: linear-gradient(145deg,rgba(16,185,129,.1),rgba(5,17,11,.5)); }
+html body .fd-overview-page .fd-money-summary__label { color: #AFC2B5; font-size: 11px; font-weight: 750; line-height: 1.25; }
+html body .fd-overview-page .fd-money-summary__value { display: block; max-width: 100%; color: #F2F6F2; font-size: clamp(15px,2.3vw,21px); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; }
+html body .fd-overview-page .fd-money-summary__count { color: #89A294; font-size: 10px; line-height: 1.25; }
+html body .fd-overview-page .fd-money-summary + .fd-money__recovery { margin: 10px 0 0; color: #AFC2B5; font-size: 11px; }
+html body .fd-overview-page .fd-money__actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+html body .fd-overview-page .fd-money__actions .btn { flex: 1 1 130px; justify-content: center; min-height: 44px; border-radius: 12px; }
+html body .fd-overview-page .fd-money__ledger-link { min-height: 40px; padding: 0 12px; border: 1px solid rgba(110,231,183,.18); border-radius: 11px; background: rgba(16,185,129,.07); }
+@media (max-width: 520px) {
+  html body .fd-overview-page .fd-overview-hero { gap: 13px; padding: 17px 15px; border-radius: 20px; }
+  html body .fd-overview-page .fd-overview-hero__quick-actions { gap: 7px; }
+  html body .fd-overview-page .fd-overview-hero__quick-actions > :is(a,button) { min-height: 52px; padding: 8px 6px; font-size: 11px; }
+  html body .fd-overview-page .fd-overview-hero__quick-actions svg { width: 18px; height: 18px; }
+  html body .fd-overview-page .fd-money-summary { gap: 7px; }
+  html body .fd-overview-page .fd-money-summary__metric { min-height: 88px; padding: 10px 9px; border-radius: 12px; }
+  html body .fd-overview-page .fd-money-summary__value { font-size: clamp(13px,3.7vw,17px); }
+  html body .fd-overview-page .fd-money-summary__label { font-size: 10px; }
+  html body .fd-overview-page .fd-money-summary__count { font-size: 9px; }
+}
+@media (max-width: 360px) {
+  html body .fd-overview-page .fd-money-summary { gap: 5px; }
+  html body .fd-overview-page .fd-money-summary__metric { padding-inline: 7px; }
+  html body .fd-overview-page .fd-money-summary__value { font-size: 12px; }
+}

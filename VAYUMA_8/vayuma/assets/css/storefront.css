@@ -2130,3 +2130,48 @@ body main.vayuma-store {
   html body main.vayuma-store .va-main--content { width:100%; max-width:100%; min-width:0; padding-inline:0; }
   html body main.vayuma-store .mkt-feed { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Cart gets a deliberately simple, single-line header and balanced item rows. */
+.vayuma-store:has(#mktCartApp) .mkt-store-head {
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 62px;
+  padding: 8px clamp(14px,3vw,22px);
+}
+.vayuma-store:has(#mktCartApp) .mkt-store-head__back {
+  grid-column: 1; grid-row: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; min-width: 42px;
+  border: 1px solid rgba(186,217,196,.18); border-radius: 14px;
+  color: #E8F3EE; background: #14231B;
+}
+.vayuma-store:has(#mktCartApp) .mkt-cart-title {
+  grid-column: 2; grid-row: 1; min-width: 0;
+  color: #F1F5F3; font-size: clamp(19px,4.8vw,23px); line-height: 1.2;
+}
+.vayuma-store:has(#mktCartApp) .mkt-store-head__lang {
+  grid-column: 3; grid-row: 1; justify-self: end; min-width: 0;
+}
+.vayuma-store:has(#mktCartApp) .mkt-cart-rows { padding: 14px clamp(12px,3vw,20px); }
+.vayuma-store:has(#mktCartApp) .mkt-cart-row {
+  align-items: center; min-width: 0; width: 100%; box-sizing: border-box;
+  gap: 13px; padding: 13px;
+}
+.vayuma-store:has(#mktCartApp) .mkt-cart-row__body { min-width: 0; }
+.vayuma-store:has(#mktCartApp) .mkt-cart-row__name { display: inline-block; max-width: 100%; line-height: 1.35; overflow-wrap: anywhere; }
+.vayuma-store:has(#mktCartApp) .mkt-cart-row__meta { line-height: 1.45; overflow-wrap: anywhere; }
+.vayuma-store:has(#mktCartApp) .mkt-cart-row__qty { align-items: center; }
+.vayuma-store:has(#mktCartApp) .mkt-cart-checkout,
+.vayuma-store:has(#mktCartApp) .mkt-cart-success { width: calc(100% - 24px); box-sizing: border-box; }
+@media (max-width: 520px) {
+  .vayuma-store:has(#mktCartApp) .mkt-store-head { grid-template-columns: 40px minmax(0,1fr) auto; gap: 8px; min-height: 58px; padding-inline: 12px; }
+  .vayuma-store:has(#mktCartApp) .mkt-store-head__back { width: 40px; height: 40px; min-width: 40px; }
+  .vayuma-store:has(#mktCartApp) .mkt-store-head__lang .va-language-selector--compact a { min-width: 31px; padding-inline: 7px; }
+  .vayuma-store:has(#mktCartApp) .mkt-cart-rows { padding: 11px 10px; gap: 10px; }
+  .vayuma-store:has(#mktCartApp) .mkt-cart-row { gap: 10px; padding: 10px; border-radius: 15px; }
+  .vayuma-store:has(#mktCartApp) .mkt-cart-row img,
+  .vayuma-store:has(#mktCartApp) .mkt-cart-row__ph { width: 58px; height: 58px; flex-basis: 58px; }
+  .vayuma-store:has(#mktCartApp) .mkt-cart-row__qty { gap: 6px; }
+}

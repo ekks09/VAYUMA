@@ -985,7 +985,7 @@ unset($_SESSION['livestock_flash']);
       <link rel="stylesheet" href="assets/css/four-zone-overview.css?v=7">
       <link rel="stylesheet" href="assets/css/farmer-dashboard-redesign.css?v=11">
       <link rel="stylesheet" href="assets/css/components-weather.css?v=weather-6">
-      <link rel="stylesheet" href="assets/css/dashboard.css?v=4">
+      <link rel="stylesheet" href="assets/css/dashboard.css?v=5">
       <link rel="stylesheet" href="assets/css/tokens.css?v=1">
       <link rel="stylesheet" href="assets/css/dashboard-pwa.css?v=1">
       <link rel="stylesheet" href="assets/css/ledger.css?v=4">
@@ -1190,39 +1190,35 @@ unset($_SESSION['livestock_flash']);
             <p class="ledger-refresh-status" data-ledger-refresh-status hidden></p>
             <?php /* Balance hero — the account balance is readable BEFORE the
                card is opened (T63). Honest zeros until records exist. */ ?>
-            <div class="fd-money__balance-block">
+            <?php if (!$fdLedgerAvailable): ?><div class="fd-money__balance-block">
               <p class="fd-money__balance-label"><?= $h(vayuma_fd_tr('fd_money_balance', $fdLang)) ?></p>
               <p class="fd-money__balance tnum" data-money-balance><?= $fdLedgerAvailable ? $h(vayuma_ledger_kes((int)($fdLedgerSum['net_cents'] ?? 0), true)) : '—' ?></p>
               <span class="fd-money__chip"><?= $h($fdMoneyStateWord) ?></span>
-            </div>
+            </div><?php endif; ?>
             <?php if (!$fdLedgerAvailable): ?>
               <p class="fd-money__empty-copy" role="status"><?= $h(($fdLang ?? 'en') === 'sw' ? 'Muhtasari wa fedha haupatikani kwa muda. Jaribu tena baadaye.' : 'Ledger summary is temporarily unavailable. Please try again later.') ?></p>
               <div class="fd-money__actions"><a class="btn btn--tonal" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId : '' ?>"><?= $h(vayuma_fd_tr('fd_ledger_go', $fdLang)) ?></a></div>
-            <?php elseif (!$fdLedgerHas): ?>
-              <p class="fd-money__empty-copy"><?= $h(vayuma_fd_tr('fd_money_empty', $fdLang)) ?></p>
-              <div class="fd-money__actions">
-                <button type="button" class="btn btn--tonal" data-entry-open="expense">&minus; <?= $h(vayuma_fd_tr('fd_money_expense', $fdLang)) ?></button>
-                <button type="button" class="btn btn--gold" data-entry-open="sale">+ <?= $h(vayuma_fd_tr('fd_money_sale', $fdLang)) ?></button>
-              </div>
             <?php else: ?>
-              <div class="fd-money__grid">
-                <?= vayuma_ledger_gauge_markup($fdLedgerSum, 132, true, $fdLang) ?>
-                <div class="fd-money__legend">
-                  <a class="fd-money__legend-row" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId . '&' : '?' ?>type=sale" data-ledger-filter="sale">
-                    <?= $fdMoneyIcon('arrow-down-left') ?><span class="lbl"><?= $h(vayuma_fd_tr('fd_money_revenue', $fdLang)) ?></span>
-                    <span><span class="val tnum" data-money-sales-val><?= $h(vayuma_ledger_kes((int)$fdLedgerSum['sales']['cents'])) ?></span>
-                    <span class="meta tnum"><?= $h(sprintf(vayuma_fd_tr('fd_zone_sale_records', $fdLang), (int)$fdLedgerSum['sales']['count'])) ?></span></span>
-                  </a>
-                  <a class="fd-money__legend-row" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId . '&' : '?' ?>type=expense" data-ledger-filter="expense">
-                    <?= $fdMoneyIcon('arrow-up-right') ?><span class="lbl"><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></span>
-                    <span><span class="val tnum" data-money-expenses-val><?= $h(vayuma_ledger_kes((int)$fdLedgerSum['expenses']['cents'])) ?></span>
-                    <span class="meta tnum"><?= $h(sprintf(vayuma_fd_tr('fd_zone_expense_records', $fdLang), (int)$fdLedgerSum['expenses']['count'])) ?></span></span>
-                  </a>
-                  <p class="fd-money__recovery"><?= $h(vayuma_fd_tr('fd_zone_cashflow_formula', $fdLang)) ?></p>
-                  <p class="fd-money__recovery" data-money-recovery data-pattern="<?= $h(vayuma_fd_tr('fd_money_recovered', $fdLang)) ?>"><?= $h(sprintf(vayuma_fd_tr('fd_money_recovered', $fdLang), (int)$fdLedgerSum['recovery_pct'])) ?></p>
-                  <button type="button" class="fd-money__waiting" data-money-waiting hidden><?= $fdMoneyIcon('clock') ?><span data-money-waiting-count>0</span>&nbsp;<?= $h(vayuma_fd_tr('fd_money_waiting', $fdLang)) ?></button>
+              <?php if (!$fdLedgerHas): ?><p class="fd-money__empty-copy"><?= $h(vayuma_fd_tr('fd_money_empty', $fdLang)) ?></p><?php endif; ?>
+              <div class="fd-money-summary" aria-label="<?= $h($fdLang === 'sw' ? 'Muhtasari wa mapato, matumizi na salio' : 'Revenue, expenses and balance summary') ?>">
+                <a class="fd-money-summary__metric fd-money-summary__metric--revenue" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId . '&' : '?' ?>type=sale" data-ledger-filter="sale">
+                  <span class="fd-money-summary__label"><?= $h(vayuma_fd_tr('fd_money_revenue', $fdLang)) ?></span>
+                  <strong class="fd-money-summary__value tnum" data-money-sales-val><?= $h(vayuma_ledger_kes((int)($fdLedgerSum['sales']['cents'] ?? 0))) ?></strong>
+                  <span class="fd-money-summary__count"><?= $h(sprintf(vayuma_fd_tr('fd_zone_sale_records', $fdLang), (int)($fdLedgerSum['sales']['count'] ?? 0))) ?></span>
+                </a>
+                <a class="fd-money-summary__metric fd-money-summary__metric--expense" href="expenses.php<?= $farmId > 0 ? '?farm=' . (int)$farmId . '&' : '?' ?>type=expense" data-ledger-filter="expense">
+                  <span class="fd-money-summary__label"><?= $h(vayuma_fd_tr('fd_zone_expenses', $fdLang)) ?></span>
+                  <strong class="fd-money-summary__value tnum" data-money-expenses-val><?= $h(vayuma_ledger_kes((int)($fdLedgerSum['expenses']['cents'] ?? 0))) ?></strong>
+                  <span class="fd-money-summary__count"><?= $h(sprintf(vayuma_fd_tr('fd_zone_expense_records', $fdLang), (int)($fdLedgerSum['expenses']['count'] ?? 0))) ?></span>
+                </a>
+                <div class="fd-money-summary__metric fd-money-summary__metric--net">
+                  <span class="fd-money-summary__label"><?= $h(vayuma_fd_tr('fd_money_balance', $fdLang)) ?></span>
+                  <strong class="fd-money-summary__value tnum" data-money-balance><?= $h(vayuma_ledger_kes((int)($fdLedgerSum['net_cents'] ?? 0), true)) ?></strong>
+                  <span class="fd-money-summary__count"><?= $h($fdMoneyStateWord) ?></span>
                 </div>
               </div>
+              <p class="fd-money__recovery" data-money-recovery data-pattern="<?= $h(vayuma_fd_tr('fd_money_recovered', $fdLang)) ?>"><?= $h(sprintf(vayuma_fd_tr('fd_money_recovered', $fdLang), (int)($fdLedgerSum['recovery_pct'] ?? 0))) ?></p>
+              <button type="button" class="fd-money__waiting" data-money-waiting hidden><?= $fdMoneyIcon('clock') ?><span data-money-waiting-count>0</span>&nbsp;<?= $h(vayuma_fd_tr('fd_money_waiting', $fdLang)) ?></button>
               <div class="fd-money__actions">
                 <button type="button" class="btn btn--gold" data-entry-open="sale">+ <?= $h(vayuma_fd_tr('fd_money_sale', $fdLang)) ?></button>
                 <button type="button" class="btn btn--tonal" data-entry-open="expense">&minus; <?= $h(vayuma_fd_tr('fd_money_expense', $fdLang)) ?></button>

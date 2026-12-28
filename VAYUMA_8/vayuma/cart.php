@@ -33,7 +33,7 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
 <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['vayuma_csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 <?php require __DIR__ . '/includes/pwa.php'; ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261228-market-premium-4">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261228-market-premium-5">
 </head>
 <body>
 <main class="va-page-main vayuma-store" id="va-main-content">
@@ -43,7 +43,6 @@ $pageTitle = 'My Cart · VAYUMA Agri Store';
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
       </a>
       <h1 class="mkt-cart-title">My Cart</h1>
-      <a class="mkt-store-head__sell" href="market_connect.php">+ Sell</a>
       <div class="mkt-store-head__lang"><?php vayuma_language_selector(true); ?></div>
     </header>
 
