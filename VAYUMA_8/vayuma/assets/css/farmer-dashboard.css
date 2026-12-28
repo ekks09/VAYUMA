@@ -403,6 +403,11 @@ html body .va-sidebar--farmer .va-nav-item[aria-current="page"] .va-action-symbo
 html body .va-sidebar--farmer .va-nav-item[href="add_produce.php"]:not(.va-nav-item--active):not([aria-current="page"]) .va-action-symbol { background:rgba(245,158,11,.13); color:#f59e0b; }
 html body .va-sidebar--farmer .va-sidebar--bottom { border-top:1px solid #1a2922; }
 html body .va-sidebar--farmer .va-sidebar--bottom .va-logout-item { color:#c2d0c8; }
+html body .va-sidebar--farmer .va-sidebar--nav :is(.va-nav-item,.va-category-link,.va-personal-details-link) { display:flex; align-items:center; gap:12px; min-height:44px; padding:8px 14px; }
+html body .va-sidebar--farmer .va-sidebar--nav :is(.va-nav-item,.va-category-link,.va-personal-details-link) > span:not(.va-action-symbol) { display:flex; align-items:center; min-width:0; margin:0; padding:0; line-height:1.25; }
+html body .va-sidebar--farmer .va-sidebar--nav .va-action-symbol { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin:0; padding:0; }
+html body .va-sidebar--farmer .va-sidebar--nav .va-action-symbol > svg,
+html body .va-sidebar--farmer .va-sidebar--nav .va-action-symbol > .va-icon { display:block; width:24px; height:24px; margin:0; padding:0; vertical-align:middle; }
 @media (max-width:1023px) {
   html body .va-simple-dashboard-grid > .va-sidebar--farmer { top:0; bottom:0; height:100dvh; z-index:1201; isolation:isolate; overflow-x:hidden; background:#0b1310; box-shadow:18px 0 44px rgba(0,0,0,.38); }
   html body .va-simple-dashboard-grid > .va-sidebar--farmer .va-sidebar--logo { position:sticky; top:0; z-index:3; }

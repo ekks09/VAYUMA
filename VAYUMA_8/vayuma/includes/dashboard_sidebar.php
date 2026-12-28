@@ -56,8 +56,8 @@
       <span><?= htmlspecialchars(function_exists('t') && t('install_app') !== 'install_app' ? t('install_app') : 'Install app', ENT_QUOTES, 'UTF-8') ?></span>
     </button>
     <?php if (empty($hideSidebarSubscriptionBtn)): ?>
-    <a href="subscription.php" class="va-btn va-btn--outline va-btn--sm va-mb-3" style="width:auto;">Subscription</a>
+    <a href="subscription.php" class="va-btn va-btn--outline va-btn--sm va-mb-3" style="width:auto;"><span>Subscription</span></a>
     <?php endif; ?>
-    <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-logout"/></svg> <?= htmlspecialchars(function_exists('t') && t('logout') !== 'logout' ? t('logout') : 'Logout', ENT_QUOTES, 'UTF-8') ?></a>
+    <a href="auth/logout.php" class="va-logout-item"><svg class="va-icon" aria-hidden="true" focusable="false"><use href="frontend/images/icons.svg?v=20261218#va-icon-logout"/></svg><span><?= htmlspecialchars(function_exists('t') && t('logout') !== 'logout' ? t('logout') : 'Logout', ENT_QUOTES, 'UTF-8') ?></span></a>
   </div>
 </aside>

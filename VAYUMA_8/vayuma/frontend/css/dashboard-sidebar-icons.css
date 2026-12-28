@@ -3,7 +3,8 @@ html body .va-sidebar--visual :is(.va-nav-item,.va-dash-sidebar--nav-item,.va-lo
   display:flex;
   align-items:center;
   gap:12px;
-  min-height:46px;
+  min-height:44px;
+  padding:8px 14px;
 }
 html body .va-sidebar--visual .va-action-symbol {
   display:inline-grid;
@@ -22,8 +23,20 @@ html body .va-sidebar--visual .va-action-symbol svg,
 html body .va-sidebar--visual .va-action-symbol .va-icon {
   display:block;
   flex:none;
-  width:19px;
-  height:19px;
+  width:24px;
+  height:24px;
+  margin:0;
+  padding:0;
+  vertical-align:middle;
+}
+html body .va-sidebar--visual .va-action-symbol { margin:0; padding:0; }
+html body .va-sidebar--visual :is(.va-nav-item,.va-dash-sidebar--nav-item,.va-logout-item,.va-install-entry,.va-sidebar--bottom>a[href="subscription.php"]) > span:not(.va-action-symbol) {
+  display:flex;
+  align-items:center;
+  min-width:0;
+  margin:0;
+  padding:0;
+  line-height:1.25;
 }
 html body .va-sidebar--visual .va-action-symbol--home { color:#69d9aa; background:rgba(24,185,125,.12); }
 html body .va-sidebar--visual .va-action-symbol--category { color:#92b9ff; background:rgba(89,139,239,.12); }

@@ -124,7 +124,7 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <link rel="stylesheet" href="<?= vayuma_asset("frontend/css/user-menu.css?v=5") ?>">
 <script src="<?= vayuma_asset("frontend/js/user-menu.js?v=1") ?>" defer></script>
 <script src="<?= vayuma_asset("frontend/js/feedback.js?v=1") ?>" defer></script>
-<link rel="stylesheet" href="<?= vayuma_asset("frontend/css/dashboard-sidebar-icons.css?v=3") ?>">
+<link rel="stylesheet" href="<?= vayuma_asset("frontend/css/dashboard-sidebar-icons.css?v=4") ?>">
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/dashboard-sidebar.css?v=1") ?>">
 <script src="<?= vayuma_asset("frontend/js/dashboard-sidebar-icons.js?v=5") ?>" defer></script>
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/vayuma-tokens.css?v=6") ?>">
