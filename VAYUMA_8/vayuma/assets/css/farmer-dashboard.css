@@ -378,6 +378,37 @@ html:has(body.fd-shell) {
 .va-sidebar--bottom { margin-top: auto; padding: 12px; border-top: 1px solid var(--border-subtle); display: grid; gap: 8px; }
 .va-sidebar--bottom .va-logout-item { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: .875rem; font-weight: 700; text-decoration: none; border-radius: var(--radius-control); padding: 6px 10px; }
 .va-sidebar--bottom .va-logout-item:hover { background: rgba(255, 255, 255, .06); color: var(--text-primary); }
+/* Farmer navigation: a clean forest drawer with fixed icon rails and harvest accents. */
+html body .va-sidebar--farmer { background:#0b1310; border-right:1px solid #1e2e26; color:#f1f5f3; }
+html body .va-sidebar--farmer .va-sidebar--logo { box-sizing:border-box; width:100%; min-height:64px; height:auto; padding:8px 12px 8px 16px; gap:10px; background:#0b1310; border-bottom:1px solid #1a2922; }
+html body .va-sidebar--farmer .va-sidebar--logo > a { flex:1 1 auto; min-width:0; gap:9px; }
+html body .va-sidebar--farmer .va-sidebar--logo > a img { width:34px; height:34px; flex:0 0 34px; }
+html body .va-sidebar--farmer .va-sidebar--logo strong { color:#f1f5f3; }
+html body .va-sidebar--farmer .va-sidebar--logo small { color:#91a69b; }
+html body .va-sidebar--farmer .va-sidebar--logo .va-sidebar-close { position:static; z-index:auto; flex:0 0 36px; width:36px; min-width:36px; height:36px; min-height:36px; padding:0; border:1px solid #294036; border-radius:10px; background:#14221c; color:#e5eee9; }
+html body .va-sidebar--farmer .va-sidebar--logo .va-sidebar-close:hover { background:#1b3026; border-color:#3b5948; }
+html body .va-sidebar--farmer .va-sidebar--group-title { color:#6b8578; }
+html body .va-sidebar--farmer .va-sidebar--nav a.va-nav-item { box-sizing:border-box; min-height:44px; align-items:center; color:#c2d0c8; }
+html body .va-sidebar--farmer .va-sidebar--nav a.va-nav-item:hover { background:#14221c; color:#f1f5f3; }
+html body .va-sidebar--farmer .va-sidebar--nav a.va-nav-item:not(.va-nav-item--active):not([aria-current="page"]) { box-shadow:none; }
+html body .va-sidebar--farmer .va-sidebar--nav a.va-nav-item--active,
+html body .va-sidebar--farmer .va-sidebar--nav a[aria-current="page"] { background:rgba(16,185,129,.15); color:#fff; box-shadow:inset 3px 0 0 #10b981; }
+html body .va-sidebar--farmer .va-action-symbol { box-sizing:border-box; width:36px; min-width:36px; max-width:36px; height:36px; min-height:36px; max-height:36px; flex:0 0 36px; border:0; border-radius:10px; background:#14221c; color:#8ca398; }
+html body .va-sidebar--farmer .va-action-symbol--home { color:#10b981; background:rgba(16,185,129,.12); }
+html body .va-sidebar--farmer .va-action-symbol--category { color:#7eb8ff; background:rgba(80,145,232,.13); }
+html body .va-sidebar--farmer .va-action-symbol--profile { color:#c3a4ff; background:rgba(140,99,218,.14); }
+html body .va-sidebar--farmer .va-action-symbol--sell { color:#f59e0b; background:rgba(245,158,11,.13); }
+html body .va-sidebar--farmer .va-nav-item--active .va-action-symbol,
+html body .va-sidebar--farmer .va-nav-item[aria-current="page"] .va-action-symbol { border:0; background:transparent; color:#10b981; }
+html body .va-sidebar--farmer .va-nav-item[href="add_produce.php"]:not(.va-nav-item--active):not([aria-current="page"]) .va-action-symbol { background:rgba(245,158,11,.13); color:#f59e0b; }
+html body .va-sidebar--farmer .va-sidebar--bottom { border-top:1px solid #1a2922; }
+html body .va-sidebar--farmer .va-sidebar--bottom .va-logout-item { color:#c2d0c8; }
+@media (max-width:1023px) {
+  html body .va-simple-dashboard-grid > .va-sidebar--farmer { top:0; bottom:0; height:100dvh; z-index:1201; isolation:isolate; overflow-x:hidden; background:#0b1310; box-shadow:18px 0 44px rgba(0,0,0,.38); }
+  html body .va-simple-dashboard-grid > .va-sidebar--farmer .va-sidebar--logo { position:sticky; top:0; z-index:3; }
+  html body .va-simple-dashboard-grid > .va-sidebar--farmer .va-sidebar-close { display:inline-flex; align-items:center; justify-content:center; }
+  html body .va-sidebar-overlay--active { z-index:1200; }
+}
 /* Slide-over drawer + bottom nav below 1024px (drawer mechanics are global). */
 @media (max-width: 1023px) {
   .va-simple-dashboard-grid { grid-template-columns: minmax(0, 1fr); }

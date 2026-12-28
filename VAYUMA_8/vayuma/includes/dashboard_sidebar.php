@@ -8,6 +8,9 @@
       <img src="assets/images/brand/app-icon-192.png" alt="">
       <div><strong>VAYUMA TRIX</strong><small>Agritech Innovations Kenya</small></div>
     </a>
+    <?php if (basename((string)($dashboardIconPartial ?? '')) === 'dashboard_farmer_icon.php'): ?>
+      <button type="button" class="va-sidebar-close" aria-label="Close navigation"><span aria-hidden="true">&times;</span></button>
+    <?php endif; ?>
   </div>
   <nav class="va-sidebar--nav">
     <?php $categoryLinkStyle = 'simple'; require __DIR__ . '/dashboard_category_link.php'; ?>

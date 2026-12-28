@@ -11,7 +11,7 @@
 $farmerIconByPath = [
     'farmer_dashboard.php' => 'dashboard', 'dashboard' => 'dashboard',
     'my_farms.php' => 'farm', 'farm.php' => 'farm', 'farm_log.php' => 'sprout',
-    'crops_enterprises.php' => 'maize', 'livestock.php' => 'livestock',
+    'crops_enterprises.php' => 'crops', 'livestock.php' => 'livestock',
     'calendar.php' => 'calendar-days', 'farm_calendar.php' => 'calendar-days',
     'crop_health.php' => 'diseases',
     'market_connect.php' => 'marketplace', 'category.php' => 'marketplace',

@@ -32,6 +32,7 @@
     if(el.classList.contains('va-category-link')) return 'category';
     if(el.classList.contains('va-personal-details-link')) return 'profile';
     if(el.classList.contains('va-install-entry')) return 'download';
+    if(/add_produce|list produce|tangaza mazao/.test(value)) return 'sell';
     if(/logout|sign out/.test(value)) return 'exit';
     if(/dashboard|dashibodi/.test(value)) return 'home';
     if(/subscription|billing|usajili/.test(value)) return 'card';
