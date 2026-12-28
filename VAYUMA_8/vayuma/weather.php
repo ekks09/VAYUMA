@@ -256,20 +256,32 @@ require_once __DIR__ . '/includes/ui_simple.php';
             $feelsLike = isset($cur['feels_like_c']) && is_numeric($cur['feels_like_c']) ? (int)round((float)$cur['feels_like_c']) : $tempNow;
             $highToday = isset($cur['high_c']) && is_numeric($cur['high_c']) ? (int)round((float)$cur['high_c']) : null;
             $lowToday = isset($cur['low_c']) && is_numeric($cur['low_c']) ? (int)round((float)$cur['low_c']) : null;
-            $wmoNow = is_numeric($cur['weather_code'] ?? null) ? (int)$cur['weather_code'] : 0;
+            $wmoNow = is_numeric($cur['weather_code'] ?? null)
+                ? (int)$cur['weather_code']
+                : (isset($hourly24[0]['weather_code']) && is_numeric($hourly24[0]['weather_code']) ? (int)$hourly24[0]['weather_code'] : -1);
             $currentPrecipRaw = $cur['precipitation_mm'] ?? $cur['rain_mm'] ?? null;
             $currentPrecipMm = is_numeric($currentPrecipRaw) ? (float)$currentPrecipRaw : null;
+            $currentRainProb = is_numeric($cur['rain_prob_pct'] ?? null)
+                ? (int)round((float)$cur['rain_prob_pct'])
+                : (isset($hourly24[0]['rain_prob_pct']) && is_numeric($hourly24[0]['rain_prob_pct'])
+                    ? (int)round((float)$hourly24[0]['rain_prob_pct']) : 0);
             $groundVerified = !empty($cur['is_ground_verified']);
             $groundRainObserved = array_key_exists('ground_rain_observed', $cur) ? (bool)$cur['ground_rain_observed'] : null;
             $currentCondition = vayuma_classify_weather(
                 $wmoNow, $currentPrecipMm,
-                is_numeric($cur['rain_prob_pct'] ?? null) ? (int)$cur['rain_prob_pct'] : 0,
+                $currentRainProb,
                 isset($cur['wind_kmh']) && is_numeric($cur['wind_kmh']) ? (float)$cur['wind_kmh'] : null,
                 isset($cur['wind_gusts_kmh']) && is_numeric($cur['wind_gusts_kmh']) ? (float)$cur['wind_gusts_kmh'] : null,
                 isset($cur['soil_temp_0cm_c']) && is_numeric($cur['soil_temp_0cm_c']) ? (float)$cur['soil_temp_0cm_c'] : null,
                 $groundVerified, $groundRainObserved
             );
             $condNow = (string)$currentCondition['label'];
+            $wmoDisplayNow = $wmoNow;
+            if (in_array($wmoNow, [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99], true)
+                && $currentCondition['badge_tone'] === 'dry') {
+                $wmoDisplayNow = 3;
+            }
+            if ($wmoDisplayNow < 0) $wmoDisplayNow = 3;
             if (function_exists('vayuma_lang_is_sw') && vayuma_lang_is_sw()) {
                 $condNow = vayuma_classify_weather_sw($condNow);
             }
@@ -303,6 +315,18 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 }
             }
             $weekSpan = max(1.0, $weekMax - $weekMin);
+            $hourlyDisplayCodes = [];
+            foreach ($hourly24 as $hourIndex => $hourSlot) {
+                $hourCode = is_numeric($hourSlot['weather_code'] ?? null) ? (int)$hourSlot['weather_code'] : 3;
+                $hourCondition = vayuma_classify_weather(
+                    $hourCode,
+                    isset($hourSlot['rain_mm']) && is_numeric($hourSlot['rain_mm']) ? (float)$hourSlot['rain_mm'] : null,
+                    isset($hourSlot['rain_prob_pct']) && is_numeric($hourSlot['rain_prob_pct']) ? (int)round((float)$hourSlot['rain_prob_pct']) : 0
+                );
+                $hourlyDisplayCodes[$hourIndex] = $hourCondition['badge_tone'] === 'dry'
+                    && in_array($hourCode, [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99], true)
+                    ? 3 : $hourCode;
+            }
             ?>
 
             <script type="application/json" id="wxInitialBundle"><?= json_encode($bundle, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
@@ -352,7 +376,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   <div class="wx-hero__temp-row" data-wx-open-week role="button" tabindex="0" aria-expanded="false" aria-controls="wxWeekPanel" title="Open the full week forecast">
                     <div class="wx-hero__temp"><?= $tempNow !== null ? $tempNow : '—' ?><span class="wx-hero__temp-unit">°C</span></div>
                     <div class="wx-hero__glyph">
-                      <?= vayuma_wx_dimensional_glyph($wmoNow, false, ($solarProgress <= 0.03 || $solarProgress >= 0.97), $windNow !== null ? (float)$windNow : null) ?>
+                      <?= vayuma_wx_dimensional_glyph($wmoDisplayNow, false, ($solarProgress <= 0.03 || $solarProgress >= 0.97), $windNow !== null ? (float)$windNow : null) ?>
                     </div>
                   </div>
 
@@ -373,31 +397,6 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     </a>
                   </div>
 
-                  <div class="wx-hero-hours" aria-label="Today hour by hour">
-                    <div class="wx-hero-hours__head">
-                      <span class="wx-hero-hours__title">Today, hour by hour</span>
-                      <div class="wx-hero-seg" role="group" aria-label="Forecast view">
-                        <button type="button" class="wx-hero-seg__btn is-active" data-wx-view="hourly">Hourly</button>
-                        <button type="button" class="wx-hero-seg__btn" data-wx-open-week aria-expanded="false" aria-controls="wxWeekPanel">Full week</button>
-                      </div>
-                    </div>
-                    <div class="wx-hero-hours__track" role="list">
-                      <?php foreach (array_slice($hourly24, 0, 10) as $hSlot): ?>
-                        <?php
-                          $hLabel = !empty($hSlot['is_now']) ? 'Now' : date('g A', strtotime((string)$hSlot['time']));
-                          $hTemp = isset($hSlot['temp_c']) && is_numeric($hSlot['temp_c']) ? (int)round((float)$hSlot['temp_c']) : null;
-                          $hPop = isset($hSlot['rain_prob_pct']) && is_numeric($hSlot['rain_prob_pct']) ? (int)round((float)$hSlot['rain_prob_pct']) : null;
-                        ?>
-                        <div class="wx-hero-hour<?= !empty($hSlot['is_now']) ? ' is-now' : '' ?>" role="listitem">
-                          <span class="wx-hero-hour__t"><?= h($hLabel) ?></span>
-                          <?= vayuma_wx_dimensional_glyph((int)($hSlot['weather_code'] ?? 0), true) ?>
-                          <span class="wx-hero-hour__temp"><?= $hTemp !== null ? $hTemp . '°C' : '—' ?></span>
-                          <span class="wx-hero-hour__pop"><?= $hPop !== null ? $hPop . '%' : '' ?></span>
-                        </div>
-                      <?php endforeach; ?>
-                    </div>
-                    <p class="wx-hero-hours__hint">Tap the temperature or “Full week” to open the 7-day forecast below.</p>
-                  </div>
                 </div>
 
                 <?php if (!empty($bundle['crops'])): ?>
@@ -586,7 +585,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                 </div>
 
                 <div class="wx-hourly-track" role="list" aria-label="Next 24 hours">
-                  <?php foreach ($hourly24 as $hSlot): ?>
+                  <?php foreach ($hourly24 as $idx => $hSlot): ?>
                     <?php
                     $isNow = !empty($hSlot['is_now']);
                     $slotTimeLabel = $isNow ? 'Now' : date('g A', strtotime((string)$hSlot['time']));
@@ -596,7 +595,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     ?>
                     <div class="wx-hour-slot<?= $isNow ? ' wx-hour-slot--now' : '' ?>" role="listitem">
                       <span class="wx-hour-slot__time"><?= h($slotTimeLabel) ?></span>
-                      <span class="wx-hour-slot__icon"><?= vayuma_wx_dimensional_glyph((int)($hSlot['weather_code'] ?? 0), true) ?></span>
+                      <span class="wx-hour-slot__icon"><?= vayuma_wx_dimensional_glyph($hourlyDisplayCodes[$idx] ?? 3, true) ?></span>
                       <span class="wx-hour-slot__temp"><?= h($slotTemp) ?></span>
                       <span class="wx-hour-slot__pop"><?= $slotPop !== null ? $slotPop . '%' : '0%' ?></span>
                       <?php if ($slotMm > 0): ?>
@@ -932,14 +931,11 @@ require_once __DIR__ . '/includes/ui_simple.php';
   var panel = document.getElementById('wxWeekPanel');
   if (!panel) return;
   var triggers = document.querySelectorAll('[data-wx-open-week]');
-  var segHourly = document.querySelector('[data-wx-view="hourly"]');
   function setOpen(open) {
     panel.hidden = !open;
     triggers.forEach(function (el) {
       el.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (el.classList.contains('wx-hero-seg__btn')) el.classList.toggle('is-active', open);
     });
-    if (segHourly) segHourly.classList.toggle('is-active', !open);
     if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   triggers.forEach(function (el) {

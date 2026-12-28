@@ -743,10 +743,20 @@ foreach ((array)($fdZoneWx['hourly'] ?? []) as $fdZoneHourRow) {
         $fdZoneHourAt = new DateTimeImmutable(str_replace('T', ' ', $fdZoneHourRow['time']), new DateTimeZone((string)($fdZoneWx['timezone'] ?? 'Africa/Nairobi')));
     } catch (Throwable $fdZoneHourError) { continue; }
     if ($fdZoneHourAt < $fdZoneNow) continue;
+    $fdZoneHourCode = isset($fdZoneHourRow['code']) && is_numeric($fdZoneHourRow['code']) ? (int)$fdZoneHourRow['code'] : 3;
+    $fdZoneHourCondition = vayuma_classify_weather(
+        $fdZoneHourCode,
+        isset($fdZoneHourRow['precip']) && is_numeric($fdZoneHourRow['precip']) ? (float)$fdZoneHourRow['precip'] : null,
+        isset($fdZoneHourRow['rain_prob']) && is_numeric($fdZoneHourRow['rain_prob']) ? (int)round((float)$fdZoneHourRow['rain_prob']) : 0
+    );
+    $fdZoneHourDisplayCode = $fdZoneHourCondition['badge_tone'] === 'dry'
+        && in_array($fdZoneHourCode, [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99], true)
+        ? 3 : $fdZoneHourCode;
     $fdZoneHourly[] = [
         'time' => $fdZoneHourAt->setTimezone(new DateTimeZone('Africa/Nairobi'))->format('H:i'),
         'temp' => isset($fdZoneHourRow['temp']) && is_numeric($fdZoneHourRow['temp']) ? (float)$fdZoneHourRow['temp'] : null,
         'rain' => isset($fdZoneHourRow['rain_prob']) && is_numeric($fdZoneHourRow['rain_prob']) ? (float)$fdZoneHourRow['rain_prob'] : null,
+        'display_code' => $fdZoneHourDisplayCode,
     ];
     if (count($fdZoneHourly) >= 6) break;
 }
@@ -1261,7 +1271,7 @@ unset($_SESSION['livestock_flash']);
                 <div class="fd-zone-wx__forecast-heading"><strong><?= $h($fdLang === 'sw' ? 'Saa zijazo' : 'Next hours') ?></strong><a href="<?= $h($fdZoneWeatherHref) ?>"><?= $h($fdLang === 'sw' ? 'Utabiri wote' : 'Full forecast') ?><?= $fdZoneArrowIcon ?></a></div>
                 <div class="fd-zone-wx__hourly-list">
                   <?php foreach ($fdZoneHourly as $fdZoneHour): ?>
-                    <div class="fd-zone-wx__hour"><time><?= $h($fdZoneHour['time']) ?></time><strong class="tnum"><?= $h($fdZoneHour['temp'] === null ? '—' : number_format($fdZoneHour['temp'], 0) . '°') ?></strong><small><?= $h($fdZoneHour['rain'] === null ? '—' : number_format($fdZoneHour['rain'], 0) . '% ' . ($fdLang === 'sw' ? 'mvua' : 'rain')) ?></small></div>
+                    <div class="fd-zone-wx__hour"><span class="fd-zone-wx__hour-icon" aria-hidden="true"><?= vayuma_wx_dimensional_glyph($fdZoneHour['display_code'], true) ?></span><strong class="tnum"><?= $h($fdZoneHour['temp'] === null ? '—' : number_format($fdZoneHour['temp'], 0) . '°') ?></strong><small><?= $h($fdZoneHour['rain'] === null ? '—' : number_format($fdZoneHour['rain'], 0) . '% ' . ($fdLang === 'sw' ? 'mvua' : 'rain')) ?></small><time><?= $h($fdZoneHour['time']) ?></time></div>
                   <?php endforeach; ?>
                 </div>
               </div>

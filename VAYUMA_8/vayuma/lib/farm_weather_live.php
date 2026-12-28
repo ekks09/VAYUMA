@@ -101,6 +101,7 @@ function vayuma_livewx_from_service_bundle(array $bundle): ?array
             'time' => (string)($row['time'] ?? ''),
             'temp' => vayuma_livewx_num($row['temp_c'] ?? null),
             'rain_prob' => vayuma_livewx_num($row['rain_prob_pct'] ?? null),
+            'precip' => vayuma_livewx_num($row['rain_mm'] ?? null),
             'code' => is_numeric($row['weather_code'] ?? null) ? (int)$row['weather_code'] : null,
             'wind' => vayuma_livewx_num($row['wind_kmh'] ?? null),
             'humidity' => vayuma_livewx_num($row['humidity_pct'] ?? null),
