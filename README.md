@@ -51,4 +51,4 @@ Operators deploying their own instance should review the `render.yaml` Blueprint
 
 PHP · TiDB Cloud (MySQL-compatible, TLS) · Apache · Render · HTML, CSS and JavaScript · Progressive Web App
 
-See the [application README](VAYUMA_8/README.md) for setup details. Keep credentials, local configuration, uploads and backups out of the repository. Licensed under the [MIT License](LICENSE).
+See the [application README](VAYUMA_8/README.md) for setup details. Keep credentials, local configuration, uploads and backups out of the repository. Licensed under the [Apache-2.0 License](LICENSE).
