@@ -12,6 +12,7 @@ require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
 require_once __DIR__ . '/../lib/farm_season.php';
 require_once __DIR__ . '/../lib/farmer_hub_intelligence.php';
+require_once __DIR__ . '/../lib/crop_stage_service.php';
 require_once __DIR__ . '/../includes/dashboard_sync.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../crops_enterprises.php'); exit; }
@@ -45,6 +46,7 @@ try {
     }
     $farmId = (int)$farm['id'];
     vayuma_season_ensure_crop_columns($conn);
+    vayuma_crop_stage_ensure_columns($conn);
 
     if ($action === 'add') {
         $catalogueName = trim((string)($_POST['crop_name'] ?? ''));
@@ -316,19 +318,20 @@ try {
             $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
             $back($farmId);
         }
+        if (!empty($crop['stage_locked_at'])) {
+            $_SESSION['crops_flash'] = $crop['crop_name'] . ' is locked. Contact the VAYUMA Administrator for stage changes.';
+            $back($farmId);
+        }
         $life = vayuma_fh_lifecycle($crop, date('Y-m-d'));
         $next = (string)($life['next_key'] ?? '');
         if ($next === '' || vayuma_fh_stage_index($next) === null) {
             $_SESSION['crops_flash'] = $crop['crop_name'] . ' is already at its final stage.';
             $back($farmId);
         }
-        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
-        if (!$upd) throw new RuntimeException('Stage tracking is not available yet.');
-        $upd->bind_param('si', $next, $cropId);
-        if (!$upd->execute()) throw new RuntimeException('Save failed');
-        $upd->close();
-        vayuma_farm_activity_log($conn, $farmId, $userId, 'crop_stage_advanced', 'Crop stage advanced to ' . $next . ' for ' . (string)$crop['crop_name']);
-        $_SESSION['crops_flash'] = $crop['crop_name'] . ' moved to ' . ucwords(str_replace('_', ' ', $next)) . '.';
+        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $next, (string)($crop['current_stage'] ?? ''), date('Y-m-d'));
+        $_SESSION['crops_flash'] = $res['ok']
+            ? $crop['crop_name'] . ' moved to ' . ucwords(str_replace('_', ' ', $next)) . '.'
+            : $res['error'];
         $back($farmId);
     }
 
@@ -339,42 +342,22 @@ try {
         $cropId = (int)($_POST['crop_id'] ?? 0);
         $stage = trim((string)($_POST['stage'] ?? ''));
         if ($cropId < 1) $back($farmId);
-        $get = $conn->prepare('SELECT * FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
-        if (!$get) throw new RuntimeException('Save unavailable');
-        $get->bind_param('ii', $cropId, $farmId);
-        $get->execute();
-        $crop = $get->get_result()->fetch_assoc();
-        $get->close();
-        if (!$crop) {
-            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
-            $back($farmId);
-        }
-        $livestock = (string)($crop['crop_category'] ?? '') === 'livestock';
-        $cropKeys = array_column(vayuma_fh_stages(), 'key');
-        $allowedStages = $livestock ? ['young', 'growing', 'producing', 'sold_closed'] : $cropKeys;
-        if (!in_array($stage, $allowedStages, true)) {
-            $_SESSION['crops_flash'] = 'Choose a valid crop stage.';
-            $back($farmId);
-        }
-        if (!$livestock) {
-            $plantedTs = !empty($crop['planting_date']) ? strtotime((string)$crop['planting_date']) : false;
-            $planted = $plantedTs !== false && $plantedTs <= time();
-            if (!$planted) {
-                $currentIndex = (int)(array_search((string)($crop['current_stage'] ?? ''), $cropKeys, true) ?: 0);
-                $targetIndex = (int)array_search($stage, $cropKeys, true);
-                if (abs($targetIndex - $currentIndex) > 1) {
-                    $_SESSION['crops_flash'] = 'Before planting, a stage can only move one step at a time.';
-                    $back($farmId);
-                }
-            }
-        }
-        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
-        if (!$upd) throw new RuntimeException('Stage tracking is not available yet.');
-        $upd->bind_param('si', $stage, $cropId);
-        if (!$upd->execute()) throw new RuntimeException('Save failed');
-        $upd->close();
-        vayuma_farm_activity_log($conn, $farmId, $userId, 'crop_stage_updated', (string)$crop['crop_name'] . ' moved to ' . $stage);
-        $_SESSION['crops_flash'] = $crop['crop_name'] . ' moved to ' . ucwords(str_replace('_', ' ', $stage)) . '. Recommendations updated.';
+        $expected = isset($_POST['expected_stage']) ? trim((string)$_POST['expected_stage']) : null;
+        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $stage, $expected, date('Y-m-d'));
+        $_SESSION['crops_flash'] = $res['ok']
+            ? 'Stage saved. Recommendations updated.'
+            : $res['error'];
+        $back($farmId);
+    }
+
+    /* Explicit, audited lock of the current stage (per crop, never automatic). */
+    if ($action === 'lock_stage') {
+        $cropId = (int)($_POST['crop_id'] ?? 0);
+        if ($cropId < 1) $back($farmId);
+        $res = vayuma_crop_stage_lock($conn, $userId, $cropId);
+        $_SESSION['crops_flash'] = $res['ok']
+            ? 'Growth stage locked. VAYUMA Agricultural Intelligence now manages this crop\'s stage progression.'
+            : $res['error'];
         $back($farmId);
     }
 
@@ -390,6 +373,11 @@ try {
         $get->close();
         if (!$crop) {
             $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        $lockedRow = vayuma_crop_stage_load_owned($conn, $userId, $cropId, false);
+        if ($lockedRow && !empty($lockedRow['stage_locked_at'])) {
+            $_SESSION['crops_flash'] = $crop['crop_name'] . ' is locked. Contact the VAYUMA Administrator for stage changes.';
             $back($farmId);
         }
         $upd = $conn->prepare('UPDATE farm_crops SET current_stage = NULL, stage_updated_at = NULL WHERE id = ?');

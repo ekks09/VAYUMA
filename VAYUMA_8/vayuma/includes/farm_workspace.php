@@ -99,7 +99,7 @@ function vayuma_farm_crops($conn, int $farmId): array {
         /* mysqli throws on an unknown column under strict reporting, so the
            fallback is caught here rather than by the outer handler. */
         try {
-            $stmt = $conn->prepare($base . 'current_stage, stage_updated_at, created_at' . $tail);
+            $stmt = $conn->prepare($base . 'current_stage, stage_updated_at, stage_locked_at, created_at' . $tail);
         } catch (Throwable $missingStage) {
             $stmt = $conn->prepare($base . 'created_at' . $tail);
         }

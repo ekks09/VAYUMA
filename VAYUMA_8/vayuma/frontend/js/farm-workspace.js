@@ -83,13 +83,32 @@
       });
     });
 
+    /* Stage saves are server-confirmed: the card only changes after the
+       server confirms the write. A failed or stale save keeps the last
+       confirmed stage, shows the reason, and never advances the farmer. */
     var toast = cropPage.querySelector('[data-stage-toast]');
     var toastTimer = 0;
+    function showToast(text, isError) {
+      if (!toast) return;
+      window.clearTimeout(toastTimer);
+      toast.replaceChildren(document.createTextNode(text));
+      toast.classList.toggle('is-error', !!isError);
+      toast.hidden = false;
+      toastTimer = window.setTimeout(function () { toast.hidden = true; }, isError ? 8000 : 4000);
+    }
+    function parseCard(card) {
+      try {
+        return { labels: JSON.parse(card.getAttribute('data-stage-labels') || '[]'), keys: JSON.parse(card.getAttribute('data-stage-keys') || '[]') };
+      } catch (error) { return null; }
+    }
     function updateCard(card, index) {
-      var labels, keys;
-      try { labels = JSON.parse(card.getAttribute('data-stage-labels') || '[]'); keys = JSON.parse(card.getAttribute('data-stage-keys') || '[]'); } catch (error) { return; }
+      var parsed = parseCard(card);
+      if (!parsed) return;
+      var labels = parsed.labels, keys = parsed.keys;
       index = Math.max(0, Math.min(labels.length - 1, index));
       card.dataset.stageIndex = String(index);
+      var locked = card.dataset.locked === '1';
+      var busy = card.dataset.pending === '1';
       var current = card.querySelector('[data-stage-current]');
       var count = card.querySelector('[data-stage-count]');
       if (current) current.textContent = labels[index];
@@ -103,42 +122,65 @@
       var next = card.querySelector('[data-stage-next]');
       var backForm = card.querySelector('[data-stage-direction="back"] input[name="stage"]');
       var nextForm = card.querySelector('[data-stage-direction="next"] input[name="stage"]');
-      if (back) back.disabled = index === 0;
+      if (back) back.disabled = index === 0 || locked || busy;
       if (next) {
-        next.disabled = index >= labels.length - 1;
-        next.textContent = next.disabled ? '✓ Complete' : 'Next: ' + labels[index + 1] + ' →';
+        next.disabled = index >= labels.length - 1 || locked || busy;
+        next.textContent = 'Next';
       }
       if (backForm) backForm.value = index > 0 ? keys[index - 1] : '';
       if (nextForm) nextForm.value = index < keys.length - 1 ? keys[index + 1] : '';
+      card.setAttribute('aria-busy', busy ? 'true' : 'false');
     }
     function makeKey() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'crop-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12); }
-    function announce(card, oldIndex, newIndex, undoStage) {
-      if (!toast) return;
-      window.clearTimeout(toastTimer);
-      toast.replaceChildren();
-      toast.hidden = false;
-      toast.appendChild(document.createTextNode(card.dataset.cropName + ' moved to ' + JSON.parse(card.dataset.stageLabels)[newIndex]));
-      if (undoStage) {
-        var undo = document.createElement('button'); undo.type = 'button'; undo.textContent = 'Undo';
-        undo.addEventListener('click', function () { stageRequest(card, newIndex, oldIndex, false); });
-        toast.appendChild(undo);
+    function stageRequest(card, targetIndex) {
+      var parsed = parseCard(card);
+      if (!parsed) return;
+      if (card.dataset.locked === '1') {
+        showToast('This crop\'s growth stage is locked. VAYUMA manages it. Contact the VAYUMA Administrator for changes.', true);
+        return;
       }
-      toastTimer = window.setTimeout(function () { toast.hidden = true; }, 5000);
-    }
-    function stageRequest(card, oldIndex, newIndex, allowUndo) {
-      var keys;
-      try { keys = JSON.parse(card.dataset.stageKeys || '[]'); } catch (error) { return; }
-      if (newIndex < 0 || newIndex >= keys.length) return;
-      var stage = keys[newIndex];
-      var form = card.querySelector('[data-stage-direction="next"]');
+      /* One save at a time per crop: rapid clicks cannot race or double-apply. */
+      if (card.dataset.pending === '1') return;
+      if (targetIndex < 0 || targetIndex >= parsed.keys.length) return;
+      var form = card.querySelector('[data-stage-direction="next"]') || card.querySelector('[data-stage-direction="back"]');
       if (!form) return;
       var body = new FormData(form);
-      body.set('action', 'set_stage'); body.set('stage', stage); body.set('idempotency_key', makeKey());
-      updateCard(card, newIndex);
-      announce(card, oldIndex, newIndex, allowUndo);
+      body.set('action', 'set_stage');
+      body.set('stage', parsed.keys[targetIndex]);
+      body.set('expected_stage', card.dataset.storedStage || '');
+      body.set('idempotency_key', makeKey());
+      card.dataset.pending = '1';
+      updateCard(card, parseInt(card.dataset.stageIndex || '0', 10));
+      showToast('Saving ' + (card.dataset.cropName || 'crop') + '…', false);
       fetch('api/field_action.php', { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-        .then(function (response) { return response.json().then(function (data) { if (!response.ok || !data.ok) throw new Error(data.error || 'Stage update failed.'); }); })
-        .catch(function () { updateCard(card, oldIndex); if (toast) { toast.textContent = 'Could not save the stage change. Please try again.'; toast.hidden = false; } });
+        .then(function (response) {
+          return response.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; })
+            .then(function (data) { return { status: response.status, data: data }; });
+        })
+        .then(function (res) {
+          var data = res.data || {};
+          if (data.ok) {
+            card.dataset.storedStage = parsed.keys[targetIndex];
+            updateCard(card, targetIndex);
+            showToast((card.dataset.cropName || 'Crop') + ' moved to ' + parsed.labels[targetIndex] + '. Saved.', false);
+            return;
+          }
+          if (res.status === 409 || res.status === 423) {
+            /* Resync to what the server actually stores. */
+            if (typeof data.stage === 'string') card.dataset.storedStage = data.stage;
+            if (res.status === 423) card.dataset.locked = '1';
+            var idx = parsed.keys.indexOf(typeof data.stage === 'string' ? data.stage : '');
+            if (idx >= 0) updateCard(card, idx);
+          }
+          showToast(data.error || 'Could not save the stage change. Your previous stage is unchanged.', true);
+        })
+        .catch(function () {
+          showToast('Could not save. Check your connection and try again. Your previous stage is unchanged.', true);
+        })
+        .then(function () {
+          card.dataset.pending = '0';
+          updateCard(card, parseInt(card.dataset.stageIndex || '0', 10));
+        });
     }
     cropPage.querySelectorAll('[data-stage-form]').forEach(function (form) {
       form.addEventListener('submit', function (event) {
@@ -149,7 +191,23 @@
         if (!card) return;
         var oldIndex = parseInt(card.dataset.stageIndex || '0', 10);
         var nextIndex = form.dataset.stageDirection === 'back' ? oldIndex - 1 : oldIndex + 1;
-        stageRequest(card, oldIndex, nextIndex, form.dataset.stageDirection === 'next');
+        stageRequest(card, nextIndex);
+      });
+    });
+
+    /* Explicit lock: confirmation dialog with Cancel / Confirm & Lock. */
+    cropPage.querySelectorAll('[data-lock-open]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var dialog = button.parentNode && button.parentNode.querySelector('[data-lock-dialog]');
+        if (!dialog) return;
+        if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+      });
+    });
+    cropPage.querySelectorAll('[data-lock-cancel]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var dialog = button.closest('[data-lock-dialog]');
+        if (!dialog) return;
+        if (typeof dialog.close === 'function') dialog.close(); else dialog.removeAttribute('open');
       });
     });
   }
