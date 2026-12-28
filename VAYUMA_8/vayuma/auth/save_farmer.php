@@ -11,6 +11,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) 
 if (($_SESSION['role'] ?? '') !== 'farmer') { http_response_code(403); exit('Access denied.'); }
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../profile_setup.php'); exit; }
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../lib/crop_stage_service.php';
 require_once __DIR__ . '/../includes/farmer_identity.php';
 require_once __DIR__ . '/../includes/onboarding_config.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
@@ -226,11 +227,19 @@ try {
                 $cropName = $cropInfo['name'] ?? $cropName;
                 $cropCategory = $cropInfo['crop_category'] ?? 'crop';
                 $productionType = $cropInfo['production_type'] ?? 'seasonal';
-                $primaryCrop = $conn->prepare('SELECT id FROM farm_crops WHERE farm_id=? AND is_primary=1 ORDER BY id LIMIT 1 FOR UPDATE');
+                $primaryCrop = $conn->prepare('SELECT id' . vayuma_crop_stage_lock_select($conn) . ' FROM farm_crops WHERE farm_id=? AND is_primary=1 ORDER BY id LIMIT 1 FOR UPDATE');
                 if (!$primaryCrop) throw new RuntimeException('Crop sync unavailable');
                 $primaryCrop->bind_param('i', $canonicalFarmId); $primaryCrop->execute();
-                $primaryCropId = (int)($primaryCrop->get_result()->fetch_assoc()['id'] ?? 0); $primaryCrop->close();
-                if ($primaryCropId > 0) {
+                $primaryRow = $primaryCrop->get_result()->fetch_assoc() ?: [];
+                $primaryCrop->close();
+                $primaryCropId = (int)($primaryRow['id'] ?? 0);
+                /* A locked crop keeps its enterprise identity; the profile never renames it. */
+                $primaryLockedRename = $primaryCropId > 0 && !empty($primaryRow['stage_locked_at'])
+                    && strcasecmp(trim((string)($primaryRow['crop_name'] ?? '')), $cropName) !== 0;
+                if ($primaryLockedRename) {
+                    error_log('VAYUMA profile sync: primary crop is locked; enterprise name left unchanged.');
+                    $cropSave = null;
+                } elseif ($primaryCropId > 0) {
                     $cropSave = $conn->prepare('UPDATE farm_crops SET crop_name=?,crop_category=?,production_type=? WHERE id=? AND farm_id=?');
                     if (!$cropSave) throw new RuntimeException('Crop sync unavailable');
                     $cropSave->bind_param('sssii', $cropName, $cropCategory, $productionType, $primaryCropId, $canonicalFarmId);
@@ -240,8 +249,10 @@ try {
                     if (!$cropSave) throw new RuntimeException('Crop sync unavailable');
                     $cropSave->bind_param('isssisss', $canonicalFarmId, $cropName, $cropCategory, $productionType, $isPrimary, $nullDate, $nullPlantation, $nullDate);
                 }
-                if (!$cropSave->execute()) { $cropSave->close(); throw new RuntimeException('Crop sync failed'); }
-                $cropSave->close();
+                if ($cropSave !== null) {
+                    if (!$cropSave->execute()) { $cropSave->close(); throw new RuntimeException('Crop sync failed'); }
+                    $cropSave->close();
+                }
             }
         } catch (Throwable $syncError) {
             $conn->query('ROLLBACK TO SAVEPOINT vayuma_profile_farm_sync');

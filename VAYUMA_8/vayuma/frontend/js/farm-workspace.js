@@ -148,7 +148,23 @@
       body.set('action', 'set_stage');
       body.set('stage', parsed.keys[targetIndex]);
       body.set('expected_stage', card.dataset.storedStage || '');
-      body.set('idempotency_key', makeKey());
+      var key = makeKey();
+      body.set('idempotency_key', key);
+      var queue = window.vayumaOfflineQueue;
+      var queueable = !!(queue && typeof queue.enqueueForm === 'function');
+      /* One outcome per tap: queued (one toast) or sent online (one toast). Never both. */
+      var queueIt = function (reason) {
+        var payload = {};
+        body.forEach(function (v, k) { if (typeof v === 'string') payload[k] = v; });
+        payload.client_request_uuid = key;
+        var saved = queue.enqueueForm(form, payload);
+        card.dataset.pending = '0';
+        updateCard(card, parseInt(card.dataset.stageIndex || '0', 10));
+        if (saved) showToast(reason + ' Saved on this device. It will sync when you reconnect.', false);
+        else showToast('Could not save this stage change on this device. Your previous stage is unchanged.', true);
+        return saved;
+      };
+      if (navigator.onLine === false && queueable) { queueIt('You are offline.'); return; }
       card.dataset.pending = '1';
       updateCard(card, parseInt(card.dataset.stageIndex || '0', 10));
       showToast('Saving ' + (card.dataset.cropName || 'crop') + '…', false);
@@ -175,6 +191,9 @@
           showToast(data.error || 'Could not save the stage change. Your previous stage is unchanged.', true);
         })
         .catch(function () {
+          /* Network failure after the request was sent: the queue replays it with the same key,
+             so the server applies it at most once. */
+          if (queueable) { queueIt('The connection dropped.'); return; }
           showToast('Could not save. Check your connection and try again. Your previous stage is unchanged.', true);
         })
         .then(function () {
@@ -182,6 +201,13 @@
           updateCard(card, parseInt(card.dataset.stageIndex || '0', 10));
         });
     }
+    /* Replay results from the canonical queue. */
+    document.addEventListener('vayuma:offline-queue-replayed', function (event) {
+      var d = (event && event.detail) || {};
+      if (d.needs_attention > 0) showToast(d.needs_attention + ' saved crop change(s) were not applied and need review. Refresh the page to see the current stages.', true);
+      else if (d.synced > 0) showToast(d.synced + ' saved crop change(s) synced. Refresh the page to see the current stages.', false);
+    });
+
     cropPage.querySelectorAll('[data-stage-form]').forEach(function (form) {
       form.addEventListener('submit', function (event) {
         if (!window.fetch) return;

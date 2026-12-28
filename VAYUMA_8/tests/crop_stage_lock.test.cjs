@@ -42,7 +42,10 @@ test('locked crops: manual stage controls are disabled server-side and client-si
   assert.match(page, /stage_locked_at/);
   const svc = read('lib/crop_stage_service.php');
   assert.match(svc, /stage_locked_at/);
-  assert.match(read('auth/update_farm_crops.php'), /lockedRow/);
+  const handler = read('auth/update_farm_crops.php');
+  assert.match(handler, /stage_locked_at/);
+  assert.match(handler, /vayuma_crop_stage_set\(/);
+  assert.match(handler, /vayuma_crop_stage_clear\(/);
 });
 
 test('client: card changes only after server confirmation; no optimistic update; in-flight guard', () => {
@@ -67,8 +70,12 @@ test('styles exist for the locked notice, dialog and error toast (dark theme, sc
   assert.match(css, /\[data-stage-toast\]\.is-error/);
 });
 
-test('migration-free: lock columns are additive and ensured at runtime', () => {
-  assert.match(read('lib/crop_stage_service.php'), /ADD COLUMN `stage_locked_at` DATETIME NULL/);
-  assert.match(read('lib/crop_stage_service.php'), /ADD COLUMN `stage_locked_by` INT NULL/);
-  assert.doesNotMatch(read('lib/crop_stage_service.php'), /DROP |DELETE FROM/i);
+test('versioned migration owns the lock columns; request path runs no DDL', () => {
+  const mig = read('database/migrations/2026_12_crop_stage_lock.sql');
+  assert.match(mig, /ADD COLUMN `?stage_locked_at`? DATETIME NULL/i);
+  assert.match(mig, /ADD COLUMN `?stage_locked_by`? INT NULL/i);
+  assert.doesNotMatch(mig, /DROP |DELETE FROM/i);
+  assert.doesNotMatch(read('lib/crop_stage_service.php'), /ALTER TABLE|ADD COLUMN/i);
+  assert.doesNotMatch(read('crops_enterprises.php'), /vayuma_crop_stage_ensure_columns/);
+  assert.doesNotMatch(read('auth/update_farm_crops.php'), /vayuma_crop_stage_ensure_columns/);
 });

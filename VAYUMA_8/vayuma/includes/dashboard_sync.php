@@ -37,6 +37,8 @@ declare(strict_types=1);
 /* ------------------------------------------------------------------ EAT -- */
 
 /** Current moment on the Africa/Nairobi calendar (never the server zone). */
+require_once __DIR__ . '/../lib/crop_stage_service.php';
+
 function vayuma_sync_now_eat(): DateTimeImmutable
 {
     return new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi'));
@@ -756,6 +758,8 @@ function vayuma_sync_set_primary_enterprise(
     $existing = $rowStmt->get_result()->fetch_assoc() ?: null;
     $rowStmt->close();
     if ($existing) {
+        /* A locked crop keeps its enterprise identity: profile sync never renames it into another crop. */
+        if (!empty($existing['stage_locked_at']) && strcasecmp(trim((string)$existing['crop_name']), $cropName) !== 0) return null;
         $existingId = (int)$existing['id'];
         $upd = $conn->prepare('UPDATE farm_crops SET crop_name=?, crop_category=?, production_type=?, is_primary=1 WHERE id=? AND farm_id=?');
         if (!$upd) return null;

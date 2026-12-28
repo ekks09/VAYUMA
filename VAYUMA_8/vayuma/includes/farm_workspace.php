@@ -96,13 +96,11 @@ function vayuma_farm_crops($conn, int $farmId): array {
            column has not been migrated yet, so crops still load. */
         $base = 'SELECT id, crop_name, crop_category, production_type, is_primary, planting_date, plantation_type, establishment_date, variety, acreage, harvest_start, harvest_end, target_yield, target_yield_unit, ';
         $tail = ' FROM farm_crops WHERE farm_id=? ORDER BY is_primary DESC, id ASC';
-        /* mysqli throws on an unknown column under strict reporting, so the
-           fallback is caught here rather than by the outer handler. */
-        try {
-            $stmt = $conn->prepare($base . 'current_stage, stage_updated_at, stage_locked_at, created_at' . $tail);
-        } catch (Throwable $missingStage) {
-            $stmt = $conn->prepare($base . 'created_at' . $tail);
-        }
+        /* The lock column is read only when the migration has added it (read-only
+           information_schema check). The stage columns are always selected, so a
+           deployment that has not run the migration still shows every stage. */
+        if (!function_exists('vayuma_crop_stage_lock_select')) require_once __DIR__ . '/../lib/crop_stage_service.php';
+        $stmt = $conn->prepare($base . 'current_stage, stage_updated_at' . vayuma_crop_stage_lock_select($conn) . ', created_at' . $tail);
         if (!$stmt) return [];
         $stmt->bind_param('i', $farmId);
         $stmt->execute();
