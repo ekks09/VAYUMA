@@ -58,6 +58,7 @@ $stageReply = static function (array $res, string $okFlash, int $farmId) use ($w
     if ($wantsJson) {
         $payload = ['ok' => (bool)$res['ok'], 'stage' => $res['stage'] ?? null, 'error' => $res['error'] ?? null];
         if (!empty($res['replayed'])) $payload['replayed'] = true;
+        if (!empty($res['retryable'])) $payload['retryable'] = true;
         $jsonOut($res['ok'] ? 200 : (int)($res['status'] ?? 500), $payload);
     }
     $_SESSION['crops_flash'] = $res['ok'] ? $okFlash : (string)($res['error'] ?? 'The stage could not be saved.');
@@ -382,13 +383,11 @@ try {
         $stage = trim((string)($_POST['stage'] ?? ''));
         if ($cropId < 1) $stageReply(['ok' => false, 'status' => 422, 'error' => 'Invalid crop.', 'stage' => null], '', $farmId);
         $expected = isset($_POST['expected_stage']) ? trim((string)$_POST['expected_stage']) : null;
-        /* Exactly-once: a retried queue item carries the same client UUID. */
+        /* Exactly-once: the claim, the stage change and its record commit together
+           inside the shared service. A retried queue item carries the same key. */
         $syncKey = vayuma_sync_key(['idempotency_key' => (string)($_POST['idempotency_key'] ?? ($_POST['client_request_uuid'] ?? ''))]);
-        if ($syncKey !== '' && vayuma_sync_seen($conn, $userId, $syncKey)) {
-            $stageReply(['ok' => true, 'status' => 200, 'stage' => $stage, 'replayed' => true], 'Stage saved.', $farmId);
-        }
-        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $stage, $expected, date('Y-m-d'));
-        if ($res['ok'] && $syncKey !== '') vayuma_sync_record($conn, $userId, $syncKey, 'update_farm_crops:set_stage');
+        $eatDay = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
+        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $stage, $expected, $eatDay, $syncKey !== '' ? $syncKey : null);
         $stageReply($res, 'Stage saved. Recommendations updated.', $farmId);
     }
 

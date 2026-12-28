@@ -153,3 +153,109 @@ test('replay: sends the replay header and the same idempotency key on retry', as
   assert.equal(seen[0].opts.headers['X-Vayuma-Offline-Replay'], '1');
   assert.match(seen[0].opts.body, /client_request_uuid=uuid-/);
 });
+
+/* ---------- Recovery API (final pass) ---------- */
+
+test('classify: each rejection maps to one farmer-facing category', () => {
+  const env = makeEnv();
+  const c = (status) => env.api.classify({ attention_status: status });
+  assert.equal(c(409), 'stale');
+  assert.equal(c(423), 'locked');
+  assert.equal(c(422), 'invalid');
+  assert.equal(c(403), 'auth');
+  assert.equal(c(200), 'unconfirmed');
+  assert.equal(c(undefined), 'unconfirmed');
+});
+
+test('replay: a retryable 409 (transaction conflict) stays pending, not needs_attention', async () => {
+  const env = makeEnv({ fetchImpl: async () => jsonResponse(409, { ok: false, retryable: true, error: 'x' }) });
+  env.api.enqueueForm(formStub(), { action: 'set_stage', crop_id: '1', stage: 'sowing', expected_stage: '' });
+  await env.api.replay();
+  const items = env.api.load();
+  assert.equal(items.length, 1);
+  assert.ok(!items[0].needs_attention, 'retry later, not a farmer decision');
+});
+
+test('replay: stale 409 records the server stage and the display labels', async () => {
+  const env = makeEnv({ fetchImpl: async () => jsonResponse(409, { ok: false, stage: 'germination', error: 'secret server text' }) });
+  env.api.enqueueForm(formStub(), { action: 'set_stage', crop_id: '1', stage: 'vegetative', expected_stage: 'sowing' }, { crop_name: 'Maize', from_label: 'Sowing', to_label: 'Vegetative' });
+  await env.api.replay();
+  const item = env.api.attention()[0];
+  assert.equal(item.attention_stage, 'germination');
+  assert.equal(item.meta.crop_name, 'Maize');
+  assert.equal(item.meta.to_label, 'Vegetative');
+  assert.ok(!('error' in item), 'raw server error text is not stored');
+});
+
+test('attention(): only this account, only items needing review', async () => {
+  const env = makeEnv({ fetchImpl: async () => jsonResponse(422, { ok: false }) });
+  env.api.enqueueForm(formStub(), { action: 'set_stage', crop_id: '1', stage: 'sowing', expected_stage: '' });
+  await env.api.replay();
+  const stored = env.api.load();
+  stored.push(Object.assign({}, stored[0], { account_id: '99', client_request_uuid: 'other-acct-uuid-1', needs_attention: true }));
+  env.store.set('vayuma_offline_queue_v1', JSON.stringify(stored));
+  const mine = env.api.attention();
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].account_id, '7');
+});
+
+test('discard: removes only the chosen item and sends nothing', async () => {
+  let calls = 0;
+  const env = makeEnv({ fetchImpl: async () => { calls++; return jsonResponse(423, { ok: false }); } });
+  env.api.enqueueForm(formStub(), { action: 'set_stage', crop_id: '1', stage: 'sowing', expected_stage: '' });
+  env.api.enqueueForm(formStub(), { action: 'set_stage', crop_id: '2', stage: 'sowing', expected_stage: '' });
+  await env.api.replay();
+  const [first] = env.api.attention();
+  const callsBefore = calls;
+  assert.equal(env.api.discard(env.api.keyOf(first)), true);
+  assert.equal(env.api.load().length, 1, 'other item kept');
+  assert.equal(calls, callsBefore, 'discard never calls the server');
+  assert.equal(env.api.discard(env.api.keyOf(first)), false, 'second discard is a no-op');
+});
+
+test('requeue: replaces the item with a fresh key and the farmer-confirmed expected stage', async () => {
+  const env = makeEnv({ fetchImpl: async () => jsonResponse(409, { ok: false, stage: 'germination' }) });
+  env.api.enqueueForm(formStub(), { action: 'set_stage', crop_id: '1', stage: 'vegetative', expected_stage: 'sowing' }, { crop_name: 'Maize' });
+  await env.api.replay();
+  const [old] = env.api.attention();
+  const oldKey = env.api.keyOf(old);
+  const ok = env.api.requeue(oldKey, Object.assign({}, old.payload, { expected_stage: 'germination', csrf_token: 'fresh' }), old.meta);
+  assert.equal(ok, true);
+  const items = env.api.load();
+  assert.equal(items.length, 1);
+  assert.ok(!items[0].needs_attention, 'back to pending');
+  assert.notEqual(items[0].client_request_uuid, old.client_request_uuid, 'new idempotency key');
+  assert.equal(items[0].payload.expected_stage, 'germination');
+  assert.equal(items[0].payload.csrf_token, 'fresh');
+  assert.equal(items[0].meta.crop_name, 'Maize', 'display labels kept');
+});
+
+test('update: a locked answer is recorded on the item without resending it', async () => {
+  let calls = 0;
+  const env = makeEnv({ fetchImpl: async () => { calls++; return jsonResponse(422, { ok: false }); } });
+  env.api.enqueueForm(formStub(), { action: 'set_stage', crop_id: '1', stage: 'sowing', expected_stage: '' });
+  await env.api.replay();
+  const [item] = env.api.attention();
+  env.api.update(env.api.keyOf(item), { attention_status: 423 });
+  assert.equal(env.api.classify(env.api.attention()[0]), 'locked');
+  assert.equal(calls, 1, 'update does not call the server');
+});
+
+test('collapse keeps the latest display labels for the same crop', () => {
+  const env = makeEnv();
+  const form = formStub();
+  env.api.enqueueForm(form, { action: 'set_stage', crop_id: '5', stage: 'germination', expected_stage: 'sowing' }, { crop_name: 'Beans', to_label: 'Germination' });
+  env.api.enqueueForm(form, { action: 'set_stage', crop_id: '5', stage: 'vegetative', expected_stage: 'germination' }, { crop_name: 'Beans', to_label: 'Vegetative' });
+  const [item] = env.api.load();
+  assert.equal(item.meta.to_label, 'Vegetative');
+  assert.equal(item.payload.expected_stage, 'sowing');
+});
+
+test('sanitizeMeta: only short display strings are stored', () => {
+  const env = makeEnv();
+  env.api.enqueueForm(formStub(), { action: 'set_stage', crop_id: '6', stage: 'sowing', expected_stage: '' }, { crop_name: 'x'.repeat(200), evil: '<img src=x>', to_label: 42 });
+  const [item] = env.api.load();
+  assert.equal(item.meta.crop_name.length, 80);
+  assert.ok(!('evil' in item.meta));
+  assert.ok(!('to_label' in item.meta), 'non-string values dropped');
+});

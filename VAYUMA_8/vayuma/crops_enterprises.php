@@ -122,7 +122,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
       <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=4">
-      <link rel="stylesheet" href="frontend/css/crops-enterprises.css?v=3">
+      <link rel="stylesheet" href="frontend/css/crops-enterprises.css?v=4">
 
       <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
@@ -180,6 +180,13 @@ require_once __DIR__ . '/includes/ui_simple.php';
             </ul>
           </div>
         <?php else: ?>
+        <section class="fw-section fw-recovery" data-recovery aria-labelledby="fwRecoveryTitle" hidden>
+          <div class="fw-section--head">
+            <div><h2 id="fwRecoveryTitle">Saved changes need attention</h2><p class="fw-recovery__count" data-recovery-count></p></div>
+          </div>
+          <p class="fw-recovery__intro">These stage changes were saved on this device but were not applied as entered. Nothing is applied again until you confirm it.</p>
+          <ul class="fw-recovery__list" data-recovery-list></ul>
+        </section>
         <section class="fw-section">
           <div class="fw-section--head">
             <div><h2>On <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?> (<?= count($crops) ?>)</h2></div>
@@ -309,7 +316,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     </div>
                   </form>
                   <?php if ($stageLocked && !$cropLocked): ?>
-                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" class="fw-stage__unlock">
+                  <form method="POST" action="auth/update_farm_crops.php" class="fw-stage__unlock">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="clear_stage">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
@@ -319,7 +326,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                   <?php endif; ?>
                   <?php if ($cropLocked): ?>
                   <div class="fw-stage__locked" role="status">
-                    <strong>🔒 Locked · VAYUMA manages this stage</strong>
+                    <strong>🔒 Locked · stage saved</strong>
                     <p>Manual stage changes are turned off for this crop, and its planting and establishment dates are locked too. The Intelligence Engine uses this saved stage for recommendations. Automated stage progression for locked crops is not available yet. For further assistance or changes, please contact the VAYUMA Administrator.</p>
                   </div>
                   <?php elseif ($stageLocked): ?>
@@ -331,7 +338,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
                       <input type="hidden" name="farm_id" value="<?= $farmId ?>">
                       <input type="hidden" name="crop_id" value="<?= $entId ?>">
                       <h3 id="fwLockTitle<?= $entId ?>">Lock <?= $entTitle ?> at <?= htmlspecialchars($entCurrentLabel, ENT_QUOTES, 'UTF-8') ?>?</h3>
-                      <p>Once you lock this crop's growth stage, VAYUMA Agricultural Intelligence takes over the management of its growth-stage progression. You will no longer be able to change this stage manually. For further assistance or changes, please contact the VAYUMA Administrator.</p>
+                      <p>Once locked, you will no longer be able to change this crop's growth stage manually. VAYUMA will retain the recorded stage and use available agricultural intelligence to provide relevant guidance. Automated stage progression is not currently available. For assistance with changing a locked crop, contact the VAYUMA Administrator.</p>
                       <div class="fw-lock-dialog__actions">
                         <button type="button" class="va-btn va-btn--outline va-btn--sm" data-lock-cancel>Cancel</button>
                         <button type="submit" class="va-btn va-btn--primary va-btn--sm">Confirm &amp; Lock</button>
@@ -476,7 +483,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 </main>
 
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
-<script src="frontend/js/farm-workspace.js?v=4" defer></script>
+<script src="frontend/js/farm-workspace.js?v=5" defer></script>
 <?php $hideRecsFab = true; ?>
 <?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>

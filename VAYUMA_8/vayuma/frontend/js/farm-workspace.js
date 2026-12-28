@@ -136,7 +136,7 @@
       var parsed = parseCard(card);
       if (!parsed) return;
       if (card.dataset.locked === '1') {
-        showToast('This crop\'s growth stage is locked. VAYUMA manages it. Contact the VAYUMA Administrator for changes.', true);
+        showToast('This crop\'s growth stage is locked, so it cannot be changed here. Contact the VAYUMA Administrator for changes.', true);
         return;
       }
       /* One save at a time per crop: rapid clicks cannot race or double-apply. */
@@ -150,6 +150,9 @@
       body.set('expected_stage', card.dataset.storedStage || '');
       var key = makeKey();
       body.set('idempotency_key', key);
+      /* Display labels only, for the recovery panel if this change is later rejected. */
+      var fromIndex = parseInt(card.dataset.stageIndex || '0', 10);
+      var meta = { crop_name: card.dataset.cropName || '', from_label: parsed.labels[fromIndex] || '', to_label: parsed.labels[targetIndex] || '' };
       var queue = window.vayumaOfflineQueue;
       var queueable = !!(queue && typeof queue.enqueueForm === 'function');
       /* One outcome per tap: queued (one toast) or sent online (one toast). Never both. */
@@ -157,7 +160,7 @@
         var payload = {};
         body.forEach(function (v, k) { if (typeof v === 'string') payload[k] = v; });
         payload.client_request_uuid = key;
-        var saved = queue.enqueueForm(form, payload);
+        var saved = queue.enqueueForm(form, payload, meta);
         card.dataset.pending = '0';
         updateCard(card, parseInt(card.dataset.stageIndex || '0', 10));
         if (saved) showToast(reason + ' Saved on this device. It will sync when you reconnect.', false);
@@ -201,9 +204,164 @@
           updateCard(card, parseInt(card.dataset.stageIndex || '0', 10));
         });
     }
+    /* ---------- Recovery for rejected stage saves ----------
+     * Rejected changes stay in the canonical queue (needs_attention). The farmer
+     * sees why each one was not applied and chooses: check the crop again, or
+     * discard. A retry never happens without a fresh server check and an explicit
+     * confirmation. Locks are never bypassed: a locked crop offers discard only. */
+    var recovery = cropPage.querySelector('[data-recovery]');
+    var recoveryList = recovery ? recovery.querySelector('[data-recovery-list]') : null;
+    var recoveryCount = recovery ? recovery.querySelector('[data-recovery-count]') : null;
+    var queue = window.vayumaOfflineQueue;
+    var REASONS = {
+      stale: "The crop's stage changed elsewhere, so this change was not applied.",
+      locked: 'This crop is locked at its growth stage, so this change cannot be saved.',
+      invalid: "This change does not fit the crop's current stage, so it was not applied.",
+      auth: 'Your sign-in expired, so this change was not saved.',
+      unconfirmed: "We could not confirm whether this change was saved. Check the crop's current stage before you try again."
+    };
+    var CAN_CHECK = { stale: true, auth: true, unconfirmed: true };
+    function isStageOp(item) {
+      return item.endpoint === 'update_farm_crops' && !!item.payload && item.payload.action === 'set_stage';
+    }
+    function el(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+    function button(text, className, onClick) {
+      var b = el('button', className, text);
+      b.type = 'button';
+      b.addEventListener('click', onClick);
+      return b;
+    }
+    function countText(n) { return n === 1 ? '1 change needs attention' : n + ' changes need attention'; }
+    function renderRecovery() {
+      if (!recovery || !queue || !recoveryList) return;
+      var items = queue.attention().filter(isStageOp);
+      recoveryList.replaceChildren();
+      recovery.hidden = items.length === 0;
+      if (recoveryCount) recoveryCount.textContent = countText(items.length);
+      items.forEach(function (item) { recoveryList.appendChild(renderItem(item)); });
+    }
+    function renderItem(item) {
+      var key = queue.keyOf(item);
+      var meta = item.meta || {};
+      var cat = queue.classify(item);
+      var li = el('li', 'fw-recovery__item');
+      li.setAttribute('data-recovery-key', key);
+      li.appendChild(el('strong', 'fw-recovery__title', meta.crop_name || 'Crop'));
+      var change = meta.from_label && meta.to_label
+        ? 'Planned change: ' + meta.from_label + ' → ' + meta.to_label
+        : 'Planned stage: ' + (meta.to_label || 'unknown');
+      li.appendChild(el('p', 'fw-recovery__change', change));
+      li.appendChild(el('p', 'fw-recovery__reason', REASONS[cat] || REASONS.unconfirmed));
+      var status = el('p', 'fw-recovery__status');
+      status.setAttribute('role', 'status');
+      li.appendChild(status);
+      var detail = el('div', 'fw-recovery__detail');
+      li.appendChild(detail);
+      var actions = el('div', 'fw-recovery__actions');
+      if (CAN_CHECK[cat]) actions.appendChild(button('Check and try again', 'va-btn va-btn--outline va-btn--sm', function () { checkCurrent(item, li); }));
+      actions.appendChild(button('Discard change', 'va-btn va-btn--outline va-btn--sm fw-recovery__discard', function () { confirmDiscard(item, li); }));
+      li.appendChild(actions);
+      return li;
+    }
+    function setItemStatus(li, text) {
+      var status = li.querySelector('.fw-recovery__status');
+      if (status) status.textContent = text || '';
+    }
+    function setBusy(li, busy) {
+      li.querySelectorAll('button').forEach(function (b) { b.disabled = busy; });
+    }
+    function confirmDiscard(item, li) {
+      var detail = li.querySelector('.fw-recovery__detail');
+      detail.replaceChildren();
+      detail.appendChild(el('p', 'fw-recovery__confirm', 'Discard this change? The crop keeps the stage it has now.'));
+      var row = el('div', 'fw-recovery__actions');
+      row.appendChild(button('Yes, discard', 'va-btn va-btn--primary va-btn--sm', function () {
+        if (queue.discard(queue.keyOf(item))) {
+          renderRecovery();
+          showToast('Change discarded.', false);
+        } else {
+          setItemStatus(li, 'This change was already resolved. Refresh the page.');
+        }
+      }));
+      row.appendChild(button('Keep it', 'va-btn va-btn--outline va-btn--sm', function () { detail.replaceChildren(); }));
+      detail.appendChild(row);
+    }
+    function checkCurrent(item, li) {
+      var key = queue.keyOf(item);
+      var farmId = String((item.payload && item.payload.farm_id) || '');
+      var cropId = String((item.payload && item.payload.crop_id) || '');
+      setBusy(li, true);
+      setItemStatus(li, 'Checking the current stage…');
+      fetch('crops_enterprises.php?farm_id=' + encodeURIComponent(farmId), {
+        credentials: 'same-origin', redirect: 'follow', headers: { 'Accept': 'text/html' }
+      }).then(function (response) {
+        if (!response.ok || /login\.php/i.test(response.url || '')) throw new Error('signed-out');
+        return response.text();
+      }).then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var card = doc.querySelector('[data-crop-card][data-crop-id="' + cropId.replace(/[^0-9]/g, '') + '"]');
+        var csrf = doc.querySelector('input[name="csrf_token"]');
+        if (!card || !csrf || !csrf.value) {
+          queue.update(key, { attention_status: 422 });
+          setBusy(li, false);
+          renderRecovery();
+          return;
+        }
+        var stored = card.dataset.storedStage || '';
+        var labels = [];
+        var keys = [];
+        try {
+          labels = JSON.parse(card.getAttribute('data-stage-labels') || '[]');
+          keys = JSON.parse(card.getAttribute('data-stage-keys') || '[]');
+        } catch (error) { labels = []; keys = []; }
+        var labelOf = function (k) { var i = keys.indexOf(k); return i >= 0 ? labels[i] : (k || 'not set yet'); };
+        if (card.dataset.locked === '1') {
+          queue.update(key, { attention_status: 423, attention_stage: stored });
+          setBusy(li, false);
+          renderRecovery();
+          return;
+        }
+        if (stored === item.payload.stage) {
+          // The server already holds the farmer's chosen stage: nothing to apply.
+          queue.discard(key);
+          renderRecovery();
+          showToast((item.meta && item.meta.crop_name ? item.meta.crop_name : 'Crop') + ' is already at that stage.', false);
+          return;
+        }
+        var detail = li.querySelector('.fw-recovery__detail');
+        detail.replaceChildren();
+        detail.appendChild(el('p', 'fw-recovery__confirm', 'Current stage: ' + labelOf(stored) + '. Your change will move the crop to ' + ((item.meta && item.meta.to_label) || labelOf(item.payload.stage)) + '.'));
+        var row = el('div', 'fw-recovery__actions');
+        row.appendChild(button('Apply my change', 'va-btn va-btn--primary va-btn--sm', function () {
+          var payload = Object.assign({}, item.payload, { expected_stage: stored, csrf_token: csrf.value });
+          if (queue.requeue(key, payload, item.meta)) {
+            setItemStatus(li, 'Sending…');
+            queue.replay().then(renderRecovery);
+          }
+        }));
+        row.appendChild(button('Discard change', 'va-btn va-btn--outline va-btn--sm fw-recovery__discard', function () { confirmDiscard(item, li); }));
+        detail.appendChild(row);
+        setItemStatus(li, '');
+        setBusy(li, false);
+        li.querySelectorAll('.fw-recovery__actions')[0].hidden = true;
+      }).catch(function (error) {
+        setBusy(li, false);
+        setItemStatus(li, error && error.message === 'signed-out'
+          ? 'Sign in again to check this change. It is still kept on this device.'
+          : 'Could not check the crop right now. Your change is still kept on this device.');
+      });
+    }
+    renderRecovery();
+
     /* Replay results from the canonical queue. */
     document.addEventListener('vayuma:offline-queue-replayed', function (event) {
       var d = (event && event.detail) || {};
+      renderRecovery();
       if (d.needs_attention > 0) showToast(d.needs_attention + ' saved crop change(s) were not applied and need review. Refresh the page to see the current stages.', true);
       else if (d.synced > 0) showToast(d.synced + ' saved crop change(s) synced. Refresh the page to see the current stages.', false);
     });

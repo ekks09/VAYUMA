@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/farmer_hub_intelligence.php';
+require_once __DIR__ . '/../includes/sync_idempotency.php';
+require_once __DIR__ . '/../includes/farm_workspace.php';
 /**
  * VAYUMA — Crop growth-stage service (single write path).
  *
@@ -160,33 +162,54 @@ if (!function_exists('vayuma_crop_stage_load_owned')) {
 if (!function_exists('vayuma_crop_stage_set')) {
     /**
      * Persist one farmer-confirmed stage. Returns:
-     *   ['ok'=>true,'status'=>200,'stage'=>...]
-     *   ['ok'=>false,'status'=>int,'error'=>string,'stage'=>?string]
-     * Status: 404 not found / not owned / farm inactive, 409 stale or
-     * transaction conflict, 422 invalid, 423 locked, 500 unexpected failure.
+     *   ['ok'=>true,'status'=>200,'stage'=>...,'replayed'=>bool]
+     *   ['ok'=>false,'status'=>int,'error'=>string,'stage'=>?string,'retryable'=>bool]
+     * Status: 404 not found / not owned / farm inactive, 409 stale (not retryable)
+     * or transaction conflict (retryable), 422 invalid or key reused for another
+     * change, 423 locked, 503 idempotency migration not applied, 500 unexpected.
+     *
+     * With $idemKey, the stage change and its idempotency record commit or roll
+     * back together. An identical replay returns the original result; a key reused
+     * for a different operation is refused.
      */
-    function vayuma_crop_stage_set($conn, int $userId, int $cropId, string $stage, ?string $expectedStage, string $today): array
+    function vayuma_crop_stage_set($conn, int $userId, int $cropId, string $stage, ?string $expectedStage, string $today, ?string $idemKey = null): array
     {
+        if ($idemKey !== null && !vayuma_sync_ready($conn)) {
+            return ['ok' => false, 'status' => 503, 'error' => 'Saving is not available until the database update has run. Contact the VAYUMA Administrator.', 'stage' => null, 'retryable' => false];
+        }
+        $fingerprint = vayuma_sync_fingerprint(['op' => 'set_stage', 'crop' => $cropId, 'stage' => $stage, 'expected' => $expectedStage]);
         try {
             if (!$conn->begin_transaction()) throw new RuntimeException('no transaction');
+            if ($idemKey !== null) {
+                $claim = vayuma_sync_claim($conn, $userId, $idemKey, 'stage:set_stage', $fingerprint);
+                if ($claim['state'] === 'reused') {
+                    $conn->rollback();
+                    return ['ok' => false, 'status' => 422, 'error' => 'This saved change conflicts with an earlier one and was not applied. Refresh the page to see the current stage.', 'stage' => null, 'retryable' => false];
+                }
+                if ($claim['state'] === 'replay') {
+                    $conn->rollback();
+                    $done = is_array($claim['result']) ? $claim['result'] : [];
+                    return ['ok' => true, 'status' => 200, 'stage' => $done['stage'] ?? null, 'replayed' => true, 'retryable' => false];
+                }
+            }
             $crop = vayuma_crop_stage_load_owned($conn, $userId, $cropId, true);
             if ($crop === null) {
                 $conn->rollback();
-                return ['ok' => false, 'status' => 404, 'error' => 'That crop was not found on an active farm of your account.', 'stage' => null];
+                return ['ok' => false, 'status' => 404, 'error' => 'That crop was not found on an active farm of your account.', 'stage' => null, 'retryable' => false];
             }
             $stored = (string)($crop['current_stage'] ?? '');
             if (!empty($crop['stage_locked_at'])) {
                 $conn->rollback();
-                return ['ok' => false, 'status' => 423, 'error' => 'This crop\'s growth stage is locked. Manual stage changes are turned off. Contact the VAYUMA Administrator for changes.', 'stage' => $stored];
+                return ['ok' => false, 'status' => 423, 'error' => 'This crop\'s growth stage is locked. Manual stage changes are turned off. Contact the VAYUMA Administrator for changes.', 'stage' => $stored, 'retryable' => false];
             }
             if ($expectedStage !== null && $expectedStage !== $stored) {
                 $conn->rollback();
-                return ['ok' => false, 'status' => 409, 'error' => 'This crop was updated elsewhere. The latest saved stage is shown and your change was not applied.', 'stage' => $stored];
+                return ['ok' => false, 'status' => 409, 'error' => 'This crop was updated elsewhere. The latest saved stage is shown and your change was not applied.', 'stage' => $stored, 'retryable' => false];
             }
             $err = vayuma_crop_stage_validate($crop, $stage, $today);
             if ($err !== null) {
                 $conn->rollback();
-                return ['ok' => false, 'status' => 422, 'error' => $err, 'stage' => $stored];
+                return ['ok' => false, 'status' => 422, 'error' => $err, 'stage' => $stored, 'retryable' => false];
             }
             $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
             if (!$upd) throw new RuntimeException('stage update unavailable');
@@ -194,18 +217,21 @@ if (!function_exists('vayuma_crop_stage_set')) {
             $ok = $upd->execute();
             $upd->close();
             if (!$ok) throw new RuntimeException('stage update failed');
+            if ($idemKey !== null) vayuma_sync_finish($conn, $userId, $idemKey, ['stage' => $stage]);
+            // Audit row is part of the same change: it commits or rolls back with it.
+            vayuma_farm_activity_log($conn, (int)$crop['farm_id'], $userId, 'crop_stage_updated', 'Stage set manually: ' . (string)$crop['crop_name'] . ' moved to ' . $stage);
             $conn->commit();
         } catch (Throwable $e) {
             try { $conn->rollback(); } catch (Throwable $ignored) {}
-            if (vayuma_crop_stage_is_conflict($e)) {
-                error_log('VAYUMA crop stage save conflict: ' . $e->getMessage());
-                return ['ok' => false, 'status' => 409, 'error' => 'This crop was being changed at the same time. Your change was not saved. Try again.', 'stage' => null];
+            if (vayuma_crop_stage_is_conflict($e) || (int)$e->getCode() === 1062) {
+                // Nothing was applied: the farmer's change can be retried safely.
+                error_log('VAYUMA crop stage save conflict: ' . get_class($e));
+                return ['ok' => false, 'status' => 409, 'error' => 'This crop was being changed at the same time. Your change was not saved. Try again.', 'stage' => null, 'retryable' => true];
             }
             error_log('VAYUMA crop stage save failed: ' . get_class($e));
-            return ['ok' => false, 'status' => 500, 'error' => 'The stage could not be saved. Your previous stage is unchanged. Please try again.', 'stage' => null];
+            return ['ok' => false, 'status' => 500, 'error' => 'The stage could not be saved. Your previous stage is unchanged. Please try again.', 'stage' => null, 'retryable' => false];
         }
-        vayuma_farm_activity_log($conn, (int)$crop['farm_id'], $userId, 'crop_stage_updated', 'Stage set manually: ' . (string)$crop['crop_name'] . ' moved to ' . $stage);
-        return ['ok' => true, 'status' => 200, 'stage' => $stage];
+        return ['ok' => true, 'status' => 200, 'stage' => $stage, 'replayed' => false, 'retryable' => false];
     }
 }
 

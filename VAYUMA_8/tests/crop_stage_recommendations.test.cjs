@@ -122,7 +122,7 @@ test('Stage panel lists all 8 stages and saves/locks through set_stage; unlock u
   const crops = read('crops_enterprises.php');
   assert.match(crops, /foreach \((vayuma_fh_stages\(\)|\$entCropStages) as \$stageOpt\)/, 'every stage rendered');
   assert.match(crops, /name="action" value="set_stage"/);
-  assert.match(crops, /Save &amp; lock stage/);
+  assert.match(crops, /Lock Current Growth Stage/, 'approved button label');
   assert.match(crops, /name="action" value="clear_stage"/);
   const upd = read('auth/update_farm_crops.php');
   const at = upd.indexOf("if ($action === 'clear_stage')");

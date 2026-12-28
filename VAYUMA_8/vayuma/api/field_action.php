@@ -56,7 +56,8 @@ $syncKey = vayuma_sync_key($_POST);
 if (!in_array($action, ['advance_stage', 'set_stage', 'log_livestock', 'community_follow', 'community_comment', 'community_inquiry'], true)) {
     vayuma_field_json(400, ['ok' => false, 'error' => 'Unknown action.']);
 }
-if (vayuma_sync_seen($conn, $userId, $syncKey)) {
+/* set_stage is claimed atomically inside the stage service (see below). */
+if ($action !== 'set_stage' && vayuma_sync_seen($conn, $userId, $syncKey)) {
     vayuma_field_json(200, ['ok' => true, 'replayed' => true]);
 }
 $record = static function () use ($conn, $userId, $syncKey, $action): void {
@@ -72,12 +73,11 @@ try {
         if ($cropId < 1) vayuma_field_json(422, ['ok' => false, 'error' => 'Invalid crop.']);
         /* expected_stage: the stored stage the farmer saw. Absent = no check. */
         $expected = isset($_POST['expected_stage']) ? trim((string)$_POST['expected_stage']) : null;
-        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $next, $expected, $eatToday());
+        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $next, $expected, $eatToday(), $syncKey !== '' ? $syncKey : null);
         if (!$res['ok']) {
-            vayuma_field_json((int)$res['status'], ['ok' => false, 'error' => $res['error'], 'stage' => $res['stage']]);
+            vayuma_field_json((int)$res['status'], ['ok' => false, 'error' => $res['error'], 'stage' => $res['stage'], 'retryable' => !empty($res['retryable'])]);
         }
-        $record();
-        vayuma_field_json(200, ['ok' => true, 'stage' => $res['stage']]);
+        vayuma_field_json(200, ['ok' => true, 'stage' => $res['stage'], 'replayed' => !empty($res['replayed'])]);
     }
 
     if ($action === 'advance_stage') {
