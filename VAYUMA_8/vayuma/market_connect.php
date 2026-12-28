@@ -176,10 +176,12 @@ $sql = "
         pl.unit, pl.price_per_unit, pl.location, pl.harvest_date,
         pl.description, pl.image, pl.status, pl.created_at,
         " . ($mktHasCategoryId ? 'pl.category_id AS category_id,' : 'NULL AS category_id,') . "
+        " . ($mktHasCategoryId ? 'pc.name AS category_name,' : 'NULL AS category_name,') . "
         " . ($mktHasAvail ? 'pl.availability AS availability,' : 'NULL AS availability,') . "
         u.full_name AS farmer_name, u.role AS farmer_role,
         " . ($mktHasProfileVerification ? 'sp.verification_status AS farmer_verification' : "'unverified' AS farmer_verification") . "
     FROM produce_listings pl
+    " . ($mktHasCategoryId ? 'LEFT JOIN produce_categories pc ON pc.id = pl.category_id' : '') . "
     LEFT JOIN users u ON pl.farmer_id = u.id
     " . ($mktHasProfileVerification ? 'LEFT JOIN stakeholder_profiles sp ON sp.user_id = pl.farmer_id' : '') . "
     WHERE pl.status = 'available'
@@ -188,10 +190,11 @@ $params = [];
 $types = '';
 
 if ($search !== '') {
-    $sql .= " AND (pl.produce_name LIKE ? OR pl.category LIKE ? OR pl.location LIKE ? OR pl.description LIKE ?)";
+    $sql .= " AND (pl.produce_name LIKE ? OR pl.category LIKE ? OR pl.location LIKE ? OR pl.description LIKE ?" . ($mktHasCategoryId ? " OR pc.name LIKE ?" : '') . ")";
     $st = "%" . $search . "%";
     $params[] = $st; $params[] = $st; $params[] = $st; $params[] = $st;
     $types .= 'ssss';
+    if ($mktHasCategoryId) { $params[] = $st; $types .= 's'; }
 }
 if ($categoryId > 0) {
     $sql .= " AND pl.category_id = ?";
@@ -231,8 +234,8 @@ $totalListings = 0; $totalCategories = 0; $result = null;
 try {
 $whereStart = strpos($sql, "WHERE pl.status = 'available'");
 $whereEnd = strpos($sql, " ORDER BY");
-// The filters only reference pl.* columns, so the count needs no join.
-$countSql = "SELECT COUNT(*) AS n FROM produce_listings pl " . substr($sql, $whereStart, $whereEnd - $whereStart);
+// Mirror the optional category join so category-name searches count correctly.
+$countSql = "SELECT COUNT(*) AS n FROM produce_listings pl " . ($mktHasCategoryId ? 'LEFT JOIN produce_categories pc ON pc.id = pl.category_id ' : '') . substr($sql, $whereStart, $whereEnd - $whereStart);
 $countStmt = $conn->prepare($countSql);
 if ($params) {
     $countStmt->bind_param($types, ...$params);
@@ -283,7 +286,7 @@ $navLinks = [
 $mktCounties = ['Baringo','Bomet','Bungoma','Busia','Elgeyo-Marakwet','Embu','Garissa','Homa Bay','Isiolo','Kajiado','Kakamega','Kericho','Kiambu','Kilifi','Kirinyaga','Kisii','Kisumu','Kitui','Kwale','Laikipia','Lamu','Machakos','Makueni','Mandera','Marsabit','Meru','Migori','Mombasa','Murang\'a','Nairobi','Nakuru','Nandi','Narok','Nyamira','Nyandarua','Nyeri','Samburu','Siaya','Taita-Taveta','Tana River','Tharaka-Nithi','Trans Nzoia','Turkana','Uasin Gishu','Vihiga','Wajir','West Pokot'];
 require_once __DIR__ . '/lib/market_store.php';
 ?>
-<link rel="stylesheet" href="assets/css/storefront.css?v=20261226-store3">
+<link rel="stylesheet" href="assets/css/storefront.css?v=20261228-market-premium">
 <main class="va-page-main vayuma-store" id="va-main-content">
   <div class="va-container<?= $dashboardShell ? ' va-simple-dashboard-grid' : '' ?>">
     <?php if ($dashboardShell): ?>
@@ -324,27 +327,23 @@ require_once __DIR__ . '/lib/market_store.php';
           $msFeedRows[$msIndex]['viewer_fav'] = isset($msSavedIds[(int)($msRow['id'] ?? 0)]);
       }
       $msCats = vayuma_ms_fetch_categories($conn);
-      // 2026-12-13 Kilimall redesign (user order): the 26-tile grid is gone —
-      // one 4-col x 2-row icon grid of exactly 8 quick categories, no counters.
-      // 2026-12-13 UI audit: every tile gets a real icon on one uniform
-      // #13221C squircle — no colored frames, no letter squares (user order).
+      // Compact, predictable category navigation: icons use the same visual
+      // language and each tile targets a catalog category when it exists.
       $marketCatMap = [];
       $mktCatCounts = [];
       foreach ($msCats as $msCat) {
           $marketCatMap[(int)$msCat['id']] = ['name' => (string)$msCat['name'], 'color_hex' => (string)$msCat['color_hex']];
           $mktCatCounts[(int)$msCat['id']] = (int)$msCat['listing_count'];
       }
-      // 2026-12-15 user: zero text truncation in the tiles — the DISPLAY name
-      // is short while 'label' stays the matching/search token.
       $mktQuickDefs = [
-          ['label' => 'Cereals', 'name' => t('mkt_cat_cereals'), 'match' => ['cereals', 'maize', 'grain'], 'img' => 'assets/images/agro/crop-maize.webp', 'tint' => '#13221C'],
-          ['label' => 'Vegetables', 'name' => t('mkt_cat_veggies'), 'match' => ['vegetable', 'sukuma'], 'img' => 'assets/images/agro/crop-kale.webp', 'tint' => '#13221C'],
-          ['label' => 'Fruits', 'name' => t('mkt_cat_fruits'), 'match' => ['fruit'], 'img' => 'assets/images/agro/crop-banana.webp', 'tint' => '#13221C'],
-          ['label' => 'Dairy', 'name' => t('mkt_cat_dairy'), 'match' => ['dairy', 'egg', 'poultry'], 'img' => 'assets/images/agro/icon-dairy.png', 'tint' => '#13221C'],
-          ['label' => 'Livestock', 'name' => t('mkt_cat_animals'), 'match' => ['livestock', 'animal'], 'img' => 'assets/images/agro/icon-livestock.png', 'tint' => '#13221C'],
-          ['label' => 'Seeds', 'name' => t('mkt_cat_seeds'), 'match' => ['seed'], 'img' => 'assets/images/agro/crop-beans.webp', 'tint' => '#13221C'],
-          ['label' => 'Fertilizer', 'name' => t('mkt_cat_inputs'), 'match' => ['fertiliz', 'farm input', 'soil', 'compost'], 'img' => 'assets/images/agro/icon-fertilizer.png', 'tint' => '#13221C'],
-          ['label' => 'All Items', 'name' => t('mkt_cat_all'), 'match' => [], 'img' => 'assets/images/agro/icon-allitems.png', 'tint' => '#13221C'],
+          ['label' => 'Cereals', 'name' => t('mkt_cat_cereals'), 'match' => ['cereal', 'grain', 'maize'], 'icon' => 'grain'],
+          ['label' => 'Vegetables', 'name' => t('mkt_cat_veggies'), 'match' => ['vegetable'], 'icon' => 'leaf'],
+          ['label' => 'Fruits', 'name' => t('mkt_cat_fruits'), 'match' => ['fruit'], 'icon' => 'fruit'],
+          ['label' => 'Dairy', 'name' => t('mkt_cat_dairy'), 'match' => ['dairy'], 'icon' => 'dairy'],
+          ['label' => 'Livestock', 'name' => t('mkt_cat_animals'), 'match' => ['livestock'], 'icon' => 'livestock'],
+          ['label' => 'Seeds', 'name' => t('mkt_cat_seeds'), 'match' => ['seed'], 'icon' => 'seed'],
+          ['label' => 'Farm inputs', 'name' => t('mkt_cat_inputs'), 'match' => ['fertiliz', 'input', 'soil', 'compost'], 'icon' => 'inputs'],
+          ['label' => 'All items', 'name' => t('mkt_cat_all'), 'match' => [], 'icon' => 'all'],
       ];
       $mktQuickCats = [];
       foreach ($mktQuickDefs as $mktQd) {
@@ -359,13 +358,13 @@ require_once __DIR__ . '/lib/market_store.php';
                   }
               }
           }
-          if ($mktQd['label'] === 'All Items') {
+          if ($mktQd['icon'] === 'all') {
               $mktQHref = 'market_connect.php';
           } elseif ($mktQId > 0) {
               $mktQHref = 'market_connect.php?category_id=' . $mktQId;
           }
-          $mktQuickCats[] = ['label' => ($mktQd['name'] ?? $mktQd['label']), 'img' => $mktQd['img'], 'tint' => $mktQd['tint'],
-              'href' => $mktQHref, 'active' => ($mktQId > 0 && $categoryId === $mktQId) || ($mktQd['label'] === 'All Items' && $categoryId === 0)];
+          $mktQuickCats[] = ['label' => ($mktQd['name'] ?? $mktQd['label']), 'icon' => $mktQd['icon'],
+              'href' => $mktQHref, 'active' => ($mktQId > 0 && $categoryId === $mktQId) || ($mktQd['icon'] === 'all' && $categoryId === 0)];
       }
       ?>
       <!-- 2026-12-13 Kilimall-style sticky search header (user-ordered redesign) -->
@@ -373,16 +372,43 @@ require_once __DIR__ . '/lib/market_store.php';
         <button type="button" class="mkt-store-head__back" id="mktStoreBack" aria-label="Back">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
         </button>
-        <form method="GET" action="market_connect.php" class="mkt-store-head__form" aria-label="Search produce">
+        <form method="GET" action="market_connect.php" class="mkt-store-head__form" aria-label="<?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Tafuta mazao' : 'Search produce') ?>">
           <input type="hidden" name="category_id" value="<?= (int)$categoryId > 0 ? (int)$categoryId : '' ?>">
           <input type="text" name="search" id="mktSearchInput" class="mkt-store-head__search" placeholder="<?= vayuma_market_h(t('mkt_search_crops')) ?>" value="<?= vayuma_market_h($search) ?>" autocomplete="off">
-          <button type="submit" class="mkt-store-head__go" aria-label="Search"><?= vayuma_svg_glyph('search') ?></button>
+          <button type="submit" class="mkt-store-head__go" aria-label="<?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Tafuta' : 'Search') ?>"><?= vayuma_svg_glyph('search') ?></button>
           <div class="mkt-suggest" id="mktSuggest" hidden></div>
         </form>
-        <a class="mkt-store-head__cart" href="cart.php" aria-label="My cart"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1.6"/><circle cx="18" cy="21" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/></svg><span class="mkt-cart-badge" hidden>0</span></a>
+        <a class="mkt-store-head__cart" href="cart.php" data-market-cart-drawer aria-label="My cart"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1.6"/><circle cx="18" cy="21" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/></svg><span class="mkt-cart-badge" hidden>0</span></a>
+        <?php if ($currentUserId > 0): ?>
+        <a class="mkt-store-head__notify" href="notifications.php" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+          <span class="mkt-notify-badge" data-market-notify-badge hidden></span>
+        </a>
+        <?php endif; ?>
         <a class="mkt-store-head__sell" href="add_produce.php"><?= vayuma_market_h(t('mkt_sell')) ?></a>
         <div class="mkt-store-head__lang"><?php vayuma_language_selector(true); ?></div>
       </header>
+
+      <section class="mkt-cart-drawer" id="mktCartDrawer" hidden aria-hidden="true">
+        <button class="mkt-cart-drawer__backdrop" type="button" data-market-drawer-close aria-label="Close cart"></button>
+        <div class="mkt-cart-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="mktCartDrawerTitle" tabindex="-1">
+          <header class="mkt-cart-drawer__head">
+            <h2 id="mktCartDrawerTitle"><?= vayuma_market_h($current_language === 'sw' ? 'Kapu lako' : 'Your cart') ?></h2>
+            <button type="button" class="mkt-cart-drawer__close" data-market-drawer-close aria-label="Close cart">×</button>
+          </header>
+          <div class="mkt-cart-drawer__items" id="mktCartDrawerItems" aria-live="polite"></div>
+          <div class="mkt-cart-drawer__empty" id="mktCartDrawerEmpty" hidden>
+            <span class="mkt-cart-drawer__empty-icon" aria-hidden="true">＋</span>
+            <strong><?= vayuma_market_h($current_language === 'sw' ? 'Kapu lako ni tupu' : 'Your cart is empty') ?></strong>
+            <a href="market_connect.php"><?= vayuma_market_h($current_language === 'sw' ? 'Vinjari sokoni' : 'Browse marketplace') ?></a>
+          </div>
+          <footer class="mkt-cart-drawer__foot" id="mktCartDrawerFoot">
+            <div class="mkt-cart-drawer__subtotal"><span><?= vayuma_market_h($current_language === 'sw' ? 'Makadirio ya bidhaa' : 'Estimated subtotal') ?></span><strong id="mktCartDrawerSubtotal">KES 0</strong></div>
+            <p><?= vayuma_market_h($current_language === 'sw' ? 'Bei na upatikanaji huthibitishwa tena kabla ya malipo.' : 'Prices and stock are checked again before payment.') ?></p>
+            <a class="mkt-cart-drawer__checkout" href="cart.php"><?= vayuma_market_h($current_language === 'sw' ? 'Endelea kwenye malipo' : 'Continue to checkout') ?></a>
+          </footer>
+        </div>
+      </section>
 
       <!-- 2026-12-13: slim sticky filter strip (was the bulky mkt-bar row) -->
       <form method="GET" action="market_connect.php" class="mkt-bar" aria-label="Filter listings">
@@ -439,12 +465,18 @@ require_once __DIR__ . '/lib/market_store.php';
 
       <!-- 2026-12-13: 96px emerald promo banner (was 26-tile category grid) -->
       <?php if ($mktView === 'sale'): ?>
-      <section class="mkt-promo" aria-label="Direct farm-to-buyer market">
+      <section class="mkt-promo mkt-shop-hero" aria-label="<?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Soko la mazao' : 'VAYUMA produce marketplace') ?>">
+        <div class="mkt-shop-hero__eyebrow"><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'SOKO LA VAYUMA' : 'VAYUMA FARM MARKET') ?></div>
         <div class="mkt-promo__copy">
-          <strong><?= vayuma_market_h(t('mkt_promo_title')) ?></strong>
-          <span><?= vayuma_market_h(t('mkt_promo_sub')) ?></span>
+          <strong><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Mazao mazuri kutoka mashambani, karibu nawe.' : 'Good produce, straight from farms near you.') ?></strong>
+          <span><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Angalia stoki na bei kwa uwazi. Weka unachohitaji kwenye kapu.' : 'See real stock and clear prices. Add what you need to your cart.') ?></span>
         </div>
-        <a class="mkt-promo__cta" href="add_produce.php"><?= vayuma_market_h(t('mkt_list_produce')) ?> <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <div class="mkt-shop-hero__trust" aria-label="Shopping benefits">
+          <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 6 2v5c0 4-2.5 7-6 9-3.5-2-6-5-6-9V4l6-2Zm-3 7 2 2 4-4"/></svg><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Wakulima halisi' : 'Real farmers') ?></span>
+          <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h10M3 15h7"/><circle cx="15" cy="14" r="3"/><path d="M15 12v2l1.5 1"/></svg><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Stoki ya sasa' : 'Current stock') ?></span>
+          <span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M2 8h16m-12 4h3"/></svg><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Malipo ya Paystack' : 'Paystack checkout') ?></span>
+        </div>
+        <a class="mkt-promo__cta" href="#market-results"><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Angalia mazao' : 'Shop fresh produce') ?> <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       </section>
 
       <!-- exactly 8 quick categories: 4 cols x 2 rows (no 0 counters — user order) -->
@@ -452,16 +484,55 @@ require_once __DIR__ . '/lib/market_store.php';
         <?php foreach ($mktQuickCats as $mktQc): ?>
         <a class="mkt-cat-tile<?= $mktQc['active'] ? ' is-active' : '' ?>" href="<?= vayuma_market_h($mktQc['href']) ?>">
           <span class="mkt-cat-tile__badge" aria-hidden="true">
-            <img src="<?= vayuma_market_h($mktQc['img']) ?>" alt="" width="30" height="30" loading="lazy">
+            <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <?php switch ($mktQc['icon']):
+                case 'grain': ?><path d="M16 27V7M16 12c-5 0-7-3-7-6 5 0 7 2 7 6Zm0 5c5 0 7-3 7-6-5 0-7 2-7 6Zm0 5c-4 0-6-2-6-5 4 0 6 2 6 5Zm0-9c-4 0-6-2-6-5 4 0 6 2 6 5Z"/><?php break;
+                case 'leaf': ?><path d="M26 6C15 6 7 10 7 19c0 5 4 8 8 7 8-1 11-9 11-20ZM6 27c4-6 8-10 14-14"/><?php break;
+                case 'fruit': ?><path d="M16 11c-6-6-13 0-10 8 2 6 7 9 10 6 3 3 8 0 10-6 3-8-4-14-10-8Zm0 0c0-4 2-6 6-7"/><path d="M17 5c3-2 6-1 7 1-3 2-5 2-7-1Z"/><?php break;
+                case 'dairy': ?><path d="M11 5h10l3 5v16H8V10l3-5Z"/><path d="M8 11h16M12 5l-2 6m10-6 2 6M12 17h8"/><?php break;
+                case 'livestock': ?><path d="M7 13 4 9l6 1 3-3h6l3 3 6-1-3 4v9H9v-9Z"/><path d="M12 17h.01M20 17h.01M14 22v2m4-2v2"/><?php break;
+                case 'seed': ?><path d="M16 27V16m0 4c-6 0-9-3-9-8 6 0 9 3 9 8Zm0-4c0-6 3-9 9-9 0 6-3 9-9 9Z"/><path d="M11 27h10"/><?php break;
+                case 'inputs': ?><path d="M9 5h14v5H9zM11 10v15h10V10M14 15h4m-4 4h4"/><path d="M7 25h18"/><?php break;
+                default: ?><path d="M5 7h9v8H5zM18 7h9v8h-9zM5 18h9v8H5zM18 18h9v8h-9z"/><?php endswitch; ?>
+            </svg>
           </span>
           <span class="mkt-cat-tile__name"><?= vayuma_market_h($mktQc['label']) ?></span>
         </a>
         <?php endforeach; ?>
       </nav>
 
-      <!-- 2026-12-14: curated field guides (real photos, credited sources)
-           integrated into the marketplace — tap opens the community circle. -->
-      <nav class="mkt-guides" aria-label="<?= vayuma_market_h(t('mkt_field_guides')) ?>">
+      <?php endif; ?>
+
+      <!-- feed-first product grid -->
+      <?php if ($mktView === 'sale'): ?>
+        <h2 class="va-section--title" id="market-results"><?= vayuma_market_h(t('mkt_fresh_title')) ?></h2>
+        <?php if ($msFeedRows): ?>
+        <div class="mkt-feed" id="mktFeed" data-offset="<?= count($msFeedRows) ?>">
+          <?= vayuma_ms_render_grid($msFeedRows, (($current_language ?? 'en') === 'sw' ? 'sw' : 'en'), $currentUserId, $mktQuotesReady && $currentUserId > 0) ?>
+        </div>
+        <div id="mktFeedSentinel" aria-hidden="true"></div>
+        <button type="button" class="mkt-load-more" id="mktLoadMore" data-busy-label="Loading..."<?= count($msFeedRows) < VAYUMA_MS_PAGE_SIZE ? ' hidden' : '' ?>><?= vayuma_market_h(t('mkt_load_more')) ?></button>
+        <?php elseif ($totalListings < 1): ?>
+        <!-- 2026-12-15 user: ONE unified empty state, one List Produce CTA -->
+        <div class="va-empty mkt-ready mkt-empty-card">
+          <div class="va-empty--title"><?= vayuma_market_h(t('mkt_empty_title')) ?></div>
+          <div class="va-empty--desc"><?= vayuma_market_h(t('mkt_empty_desc')) ?></div>
+          <a href="add_produce.php" class="va-btn va-btn--primary va-btn--sm"><?= vayuma_market_h(t('mkt_list_produce')) ?></a>
+        </div>
+        <?php else: ?>
+        <div class="mkt-empty mkt-empty--filtered" role="status">
+          <span class="mkt-empty--filtered__mark" aria-hidden="true">⌕</span>
+          <h3><?= vayuma_market_h(t('mkt_empty_search')) ?></h3>
+          <?php if ($search !== ''): ?><p><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Umetafuta: ' : 'Search: ') ?><strong><?= vayuma_market_h($search) ?></strong></p><?php endif; ?>
+          <a class="mkt-empty--filtered__link" href="market_connect.php"><?= vayuma_market_h(($current_language ?? 'en') === 'sw' ? 'Ondoa vichujio na uone mazao yote' : 'Clear filters and browse all produce') ?></a>
+        </div>
+        <?php endif; ?>
+      <?php endif; ?>
+
+      <?php if ($mktView === 'sale' && $msFeedRows): ?>
+      <!-- Field guides stay available after the listings, so shopping remains
+           the primary task when buyers first open the market. -->
+      <nav class="mkt-guides mkt-guides--after-feed" aria-label="<?= vayuma_market_h(t('mkt_field_guides')) ?>">
         <h2 class="mkt-guides__title"><?= vayuma_market_h(t('mkt_field_guides')) ?></h2>
         <div class="mkt-guides__row">
           <?php
@@ -480,27 +551,6 @@ require_once __DIR__ . '/lib/market_store.php';
           <?php endforeach; ?>
         </div>
       </nav>
-      <?php endif; ?>
-
-      <!-- feed-first product grid -->
-      <?php if ($mktView === 'sale'): ?>
-        <h2 class="va-section--title"><?= vayuma_market_h(t('mkt_fresh_title')) ?></h2>
-        <?php if ($msFeedRows): ?>
-        <div class="mkt-feed" id="mktFeed" data-offset="<?= count($msFeedRows) ?>">
-          <?= vayuma_ms_render_grid($msFeedRows, (($current_language ?? 'en') === 'sw' ? 'sw' : 'en'), $currentUserId, $mktQuotesReady && $currentUserId > 0) ?>
-        </div>
-        <div id="mktFeedSentinel" aria-hidden="true"></div>
-        <button type="button" class="mkt-load-more" id="mktLoadMore" data-busy-label="Loading..."<?= count($msFeedRows) < VAYUMA_MS_PAGE_SIZE ? ' hidden' : '' ?>><?= vayuma_market_h(t('mkt_load_more')) ?></button>
-        <?php elseif ($totalListings < 1): ?>
-        <!-- 2026-12-15 user: ONE unified empty state, one List Produce CTA -->
-        <div class="va-empty mkt-ready mkt-empty-card">
-          <div class="va-empty--title"><?= vayuma_market_h(t('mkt_empty_title')) ?></div>
-          <div class="va-empty--desc"><?= vayuma_market_h(t('mkt_empty_desc')) ?></div>
-          <a href="add_produce.php" class="va-btn va-btn--primary va-btn--sm"><?= vayuma_market_h(t('mkt_list_produce')) ?></a>
-        </div>
-        <?php else: ?>
-        <p class="mkt-empty-line"><?= vayuma_market_h(t('mkt_empty_search')) ?></p>
-        <?php endif; ?>
       <?php endif; ?>
 
       <?php if ($mktView === 'wanted'): ?>

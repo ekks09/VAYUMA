@@ -11,6 +11,19 @@
 (function () {
   'use strict';
 
+  // Missing listing photos get the same branded tile as listings without a
+  // photo. Keep the product link, badge, and card geometry intact.
+  document.addEventListener('error', function (event) {
+    var image = event.target;
+    if (!image || image.tagName !== 'IMG' || !image.hasAttribute('data-market-image-fallback')) return;
+    image.removeAttribute('data-market-image-fallback');
+    var fallback = document.createElement('span');
+    fallback.className = 'mkt-image-fallback';
+    fallback.setAttribute('aria-hidden', 'true');
+    fallback.innerHTML = '<svg viewBox="0 0 48 48" focusable="false"><path d="M37 9C23 9 12 14 10 25c-1 7 4 12 11 11 11-2 16-13 16-27ZM11 37c5-8 11-14 19-20"/></svg>';
+    image.replaceWith(fallback);
+  }, true);
+
   function qsa(sel, root) {
     return Array.prototype.slice.call((root || document).querySelectorAll(sel));
   }
@@ -34,19 +47,23 @@
 
   function renderSuggest(data) {
     if (!suggestBox) { return; }
+    var isSwahili = document.documentElement.lang.toLowerCase().indexOf('sw') === 0;
+    var labels = isSwahili
+      ? { categories: 'Makundi', products: 'Bidhaa', category: 'Kundi', product: 'Bidhaa' }
+      : { categories: 'Categories', products: 'Products', category: 'Category', product: 'Product' };
     var html = '';
     if (data.categories && data.categories.length) {
-      html += '<div class="mkt-suggest__label">Categories</div>';
+      html += '<div class="mkt-suggest__label">' + labels.categories + '</div>';
       data.categories.forEach(function (c) {
         html += '<a class="mkt-suggest__item" href="market_connect.php?category_id=' + encodeURIComponent(c.id) + '">' +
-          '<span class="mkt-suggest__kind">Category</span>' + escHtml(c.name) + '</a>';
+          '<span class="mkt-suggest__kind">' + labels.category + '</span>' + escHtml(c.name) + '</a>';
       });
     }
     if (data.products && data.products.length) {
-      html += '<div class="mkt-suggest__label">Products</div>';
+      html += '<div class="mkt-suggest__label">' + labels.products + '</div>';
       data.products.forEach(function (p) {
         html += '<a class="mkt-suggest__item" href="produce_details.php?id=' + encodeURIComponent(p.id) + '">' +
-          '<span class="mkt-suggest__kind">Product</span>' + escHtml(p.produce_name) + '</a>';
+          '<span class="mkt-suggest__kind">' + labels.product + '</span>' + escHtml(p.produce_name) + '</a>';
       });
     }
     if (html === '') {

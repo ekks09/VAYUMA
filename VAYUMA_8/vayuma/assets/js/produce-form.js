@@ -9,6 +9,38 @@
   var MAX_BYTES = 5 * 1024 * 1024;
   var OK_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   var MAX_EXTRA = 4;
+  var photoProcessing = false;
+  var SW = String(document.documentElement.lang || '').toLowerCase().indexOf('sw') === 0;
+  function copy(en, sw) { return SW ? sw : en; }
+
+  function compressPhoto(file) {
+    if (!file || !/^image\//i.test(file.type)) return Promise.reject(new Error('image'));
+    var source = typeof createImageBitmap === 'function'
+      ? createImageBitmap(file)
+      : new Promise(function (resolve, reject) {
+          var image = new Image(); var url = URL.createObjectURL(file);
+          image.onload = function () { URL.revokeObjectURL(url); resolve(image); };
+          image.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+          image.src = url;
+        });
+    return source.then(function (bitmap) {
+      var scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      var context = canvas.getContext('2d');
+      if (!context) throw new Error('canvas');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      if (bitmap.close) bitmap.close();
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) {
+          if (!blob || blob.size > MAX_BYTES) { reject(new Error('size')); return; }
+          var base = file.name.replace(/\.[^.]+$/, '') || 'produce-photo';
+          resolve(new File([blob], base + '.jpg', { type: 'image/jpeg', lastModified: Date.now() }));
+        }, 'image/jpeg', 0.84);
+      });
+    });
+  }
 
   function validFile(file) {
     return !!file && OK_TYPES.indexOf(file.type) !== -1 && file.size <= MAX_BYTES && file.size > 0;
@@ -39,7 +71,7 @@
       var parts = [];
       if (mainInput && mainInput.files && mainInput.files[0]) parts.push('1 main');
       if (extraInput && extraInput.files && extraInput.files.length) parts.push(extraInput.files.length + ' extra');
-      countEl.textContent = parts.length ? parts.join(' + ') + ' photo(s) ready to upload' : (mainThumbTagged ? 'Replace the main photo above, or add gallery photos.' : 'JPG, PNG or WEBP · up to 5 MB each');
+      countEl.textContent = parts.length ? copy('Photo ready to upload', 'Picha iko tayari kupakiwa') : (mainThumbTagged ? copy('Take a new photo to replace the current one, or keep it as is.', 'Piga picha mpya kubadilisha ya sasa, au uiache kama ilivyo.') : copy('Take a photo or choose one from your gallery. Photo is optional.', 'Piga picha au chagua kutoka kwenye simu. Picha si lazima.'));
     }
     function removeMain() {
       if (!mainInput) return;
@@ -68,8 +100,7 @@
       var mainFile = mainInput && mainInput.files && mainInput.files[0];
       if (mainFile) {
         if (!validFile(mainFile)) {
-          mainInput.value = '';
-          showError('The main photo must be a JPG, PNG or WEBP image up to 5MB.');
+          showError(copy('Choose a photo under 5 MB.', 'Chagua picha isiyozidi MB 5.'));
         } else {
           var fig = document.createElement('figure');
           fig.className = 'mkt-photo-thumb';
@@ -124,7 +155,26 @@
       }
       updateCount();
     }
-    if (mainInput) mainInput.addEventListener('change', renderThumbs);
+    if (mainInput) mainInput.addEventListener('change', function () {
+      var selected = mainInput.files && mainInput.files[0];
+      if (!selected) { renderThumbs(); return; }
+      clearError();
+      if (!/^image\//i.test(selected.type)) { showError(copy('Choose an image file.', 'Chagua faili ya picha.')); return; }
+      photoProcessing = true;
+      var trigger = strip.querySelector('[data-photo-trigger]');
+      if (trigger) trigger.setAttribute('aria-busy', 'true');
+      compressPhoto(selected).then(function (compressed) {
+        try {
+          var transfer = new DataTransfer(); transfer.items.add(compressed); mainInput.files = transfer.files;
+          renderThumbs();
+        } catch (e) {
+          if (compressed.size <= MAX_BYTES && OK_TYPES.indexOf(compressed.type) !== -1) renderThumbs();
+          else showError(copy('This phone could not prepare the photo. Choose a smaller JPG, PNG, or WEBP image.', 'Simu haikuweza kuandaa picha. Chagua picha ndogo ya JPG, PNG au WEBP.'));
+        }
+      }).catch(function () {
+        showError(copy('Could not prepare that photo. Choose a JPG, PNG, or WEBP image under 5 MB.', 'Picha haikuweza kuandaliwa. Chagua picha ya JPG, PNG au WEBP isiyozidi MB 5.'));
+      }).then(function () { photoProcessing = false; if (trigger) trigger.removeAttribute('aria-busy'); });
+    });
     if (extraInput) extraInput.addEventListener('change', renderThumbs);
   }
 
@@ -216,5 +266,71 @@
   });
   if (unitSelect) {
     unitSelect.addEventListener('change', function () { clearPressed(unitGroup); });
+  }
+
+  var form = document.getElementById('produceForm');
+  var priceInput = document.getElementById('price_per_unit');
+  var preview = document.querySelector('[data-price-preview]');
+  function refreshPricePreview() {
+    if (!preview) return;
+    var price = Number(priceInput && priceInput.value);
+    var unit = unitSelect && unitSelect.value ? unitSelect.options[unitSelect.selectedIndex].text : copy('unit', 'kipimo');
+    preview.textContent = price > 0
+      ? copy('Buyers pay: ', 'Wanunuzi hulipa: ') + 'KES ' + price.toLocaleString('en-KE') + ' / ' + unit
+      : copy('Buyers pay the price you set for each unit.', 'Wanunuzi hulipa bei uliyoweka kwa kila kipimo.');
+  }
+  if (priceInput) priceInput.addEventListener('input', refreshPricePreview);
+  if (unitSelect) unitSelect.addEventListener('change', refreshPricePreview);
+  refreshPricePreview();
+
+  if (form) {
+    var requiredFields = ['produce_name', 'category_id', 'quantity', 'unit', 'price_per_unit', 'location'];
+    function validateField(name) {
+      var field = form.elements[name];
+      if (!field) return true;
+      var value = String(field.value || '').trim();
+      var valid = value !== '';
+      if (name === 'quantity' || name === 'price_per_unit') valid = valid && Number(value) > 0;
+      var error = form.querySelector('[data-error-for="' + name + '"]');
+      if (!valid) {
+        field.setAttribute('aria-invalid', 'true');
+        if (error) {
+          var messages = {
+            produce_name: copy('Enter the produce name.', 'Andika jina la zao.'),
+            category_id: copy('Choose a category.', 'Chagua aina ya zao.'),
+            quantity: copy('Enter how much stock you have.', 'Weka kiasi cha bidhaa ulicho nacho.'),
+            unit: copy('Choose a unit for your stock.', 'Chagua kipimo cha bidhaa.'),
+            price_per_unit: copy('Enter a price greater than zero.', 'Weka bei iliyo zaidi ya sifuri.'),
+            location: copy('Add a pickup county or location.', 'Weka kaunti au eneo la kuchukulia bidhaa.')
+          };
+          error.textContent = messages[name]; error.hidden = false;
+        }
+        return false;
+      }
+      field.removeAttribute('aria-invalid');
+      if (error) { error.textContent = ''; error.hidden = true; }
+      return true;
+    }
+    requiredFields.forEach(function (name) {
+      var field = form.elements[name];
+      if (field) field.addEventListener(field.tagName === 'SELECT' ? 'change' : 'input', function () { validateField(name); });
+    });
+    form.addEventListener('submit', function (event) {
+      var valid = true; var firstInvalid = null;
+      requiredFields.forEach(function (name) {
+        if (!validateField(name)) { valid = false; if (!firstInvalid) firstInvalid = form.elements[name]; }
+      });
+      if (!valid || photoProcessing) {
+        event.preventDefault();
+        if (firstInvalid) firstInvalid.focus();
+        return;
+      }
+      var submit = form.querySelector('.mkt-submit');
+      if (submit) {
+        submit.disabled = true;
+        submit.setAttribute('aria-busy', 'true');
+        submit.textContent = submit.getAttribute('data-busy-label') || copy('Publishing…', 'Inachapisha…');
+      }
+    });
   }
 })();

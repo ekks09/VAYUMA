@@ -49,6 +49,24 @@
   }
   window.vayumaToast = toast;
 
+  /* Marketplace notification count uses the existing authenticated endpoint. */
+  var noticeBadge = document.querySelector('[data-market-notify-badge]');
+  if (noticeBadge) {
+    function refreshMarketNoticeCount() {
+      fetch('api/market/notifications.php', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (payload) {
+          var count = payload && payload.ok && payload.data ? Number(payload.data.unread) || 0 : 0;
+          noticeBadge.textContent = count > 99 ? '99+' : String(count);
+          noticeBadge.hidden = count < 1;
+          var link = noticeBadge.closest('a');
+          if (link) link.setAttribute('aria-label', count ? copy('Notifications, ', 'Arifa, ') + count + copy(' unread', ' hazijasomwa') : copy('Notifications', 'Arifa'));
+        }).catch(function () { /* Keep the notification link usable offline. */ });
+    }
+    refreshMarketNoticeCount();
+    window.setInterval(refreshMarketNoticeCount, 60000);
+  }
+
   /* ---------- full-screen lightbox ---------- */
   var lightbox = null;
   function openLightbox(srcs, index) {

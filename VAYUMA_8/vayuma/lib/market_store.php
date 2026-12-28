@@ -165,11 +165,8 @@ if (!function_exists('vayuma_ms_fetch_feed')) {
 
 if (!function_exists('vayuma_ms_render_card')) {
     /**
-     * Compact store product card: square image, title link to the product
-     * page, KES price, negotiable/verified micro-badges, seller + location,
-     * and one small action row (details / order / message). Owners get the
-     * listing-management links; signed-in buyers get the compact request
-     * quote form. Mobile-first — no big button designs.
+     * Store product card: listing photo, clear unit price and current stock,
+     * a cart-first buyer action, and a simple path to seller details.
      */
     function vayuma_ms_render_card(array $product, string $lang = 'en', int $viewerId = 0, bool $canQuote = false): string
     {
@@ -181,7 +178,6 @@ if (!function_exists('vayuma_ms_render_card')) {
         $unit = trim((string)($product['unit'] ?? ''));
         $image = trim((string)($product['image'] ?? ''));
         $location = trim((string)($product['location'] ?? ''));
-        $seller = trim((string)($product['farmer_name'] ?? ''));
         $negotiable = true;
         // Truth-in-advertising: the Verified badge fires only on an actual
         // verified verification record, never just because the listing is live.
@@ -189,16 +185,10 @@ if (!function_exists('vayuma_ms_render_card')) {
 
         $detailsLabel = $lang === 'sw' ? 'Maelezo' : 'Details';
         $orderLabel = $lang === 'sw' ? 'Agiza' : 'Order';
-        $messageLabel = $lang === 'sw' ? 'Ujumbe' : 'Message';
-        $sellerLabel = $lang === 'sw' ? 'Muuza' : 'Seller';
-        $yoursLabel = $lang === 'sw' ? 'Orodha Yako' : 'Your listing';
         $manageLabel = $lang === 'sw' ? 'Simamia' : 'Manage';
         if (function_exists('t')) {
             $detailsLabel = t('mkt_view_details');
             $orderLabel = t('mkt_order_reserve');
-            $messageLabel = t('mkt_message_seller');
-            $sellerLabel = t('mkt_seller');
-            $yoursLabel = t('mkt_your_listing');
             $manageLabel = t('mkt_manage_listing');
         }
 
@@ -220,9 +210,9 @@ if (!function_exists('vayuma_ms_render_card')) {
             $html .= '<span class="mkt-avail-badge">' . $h($lang === 'sw' ? 'KABLA YA MAVUNO' : 'PRE-HARVEST') . '</span>';
         }
         if ($image !== '') {
-            $html .= '<img class="mkt-product-card__image" src="' . $h($image) . '" alt="" loading="lazy" decoding="async">';
+            $html .= '<img class="mkt-product-card__image" src="' . $h($image) . '" alt="" loading="lazy" decoding="async" data-market-image-fallback>';
         } else {
-            $html .= '<span class="mkt-product-card__placeholder" aria-hidden="true"></span>';
+            $html .= '<span class="mkt-product-card__placeholder" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path d="M37 9C23 9 12 14 10 25c-1 7 4 12 11 11 11-2 16-13 16-27ZM11 37c5-8 11-14 19-20"/></svg></span>';
         }
         $html .= '</a>';
         if (!$isSold) {
@@ -238,19 +228,13 @@ if (!function_exists('vayuma_ms_render_card')) {
             $html .= ' <span class="mkt-product-card__unit">/ ' . $h($unit) . '</span>';
         }
         $html .= '</div>';
-        // seller & stock line: "✓ Verified Farmer • 20 bags left"
+        // Keep stock and trust facts short, visible and tied to real listing data.
         $mktStockLine = '';
         if ($verified) {
             $mktStockLine .= '<span class="mkt-product-card__tick">' . ($lang === 'sw' ? '✓ Mkulima Aliyethibitishwa' : '✓ Verified Farmer') . '</span>';
-        } elseif ($seller !== '') {
-            $mktSellerId = (int)($product['farmer_id'] ?? 0);
-            $mktSellerHtml = $mktSellerId > 0
-                ? '<a href="marketplace_shop.php?id=' . $mktSellerId . '" style="color:inherit">' . $h($seller) . '</a>'
-                : $h($seller);
-            $mktStockLine .= '<span>' . $h($sellerLabel) . ': ' . $mktSellerHtml . '</span>';
         }
         if ($qty > 0) {
-            $mktStockLine .= '<span>' . (int)$qty . ' ' . ($unit !== '' ? $h($unit) : ($lang === 'sw' ? 'vipimo' : 'units')) . ' left</span>';
+            $mktStockLine .= '<span>' . ($lang === 'sw' ? 'Stoki: ' : 'In stock: ') . (int)$qty . ' ' . ($unit !== '' ? $h($unit) : ($lang === 'sw' ? 'vipimo' : 'units')) . '</span>';
         }
         if ($availabilityState === 'preharvest') {
             $mktStockLine .= '<span>' . $h($lang === 'sw' ? 'Inakubali bookings' : 'Accepting bookings before harvest') . '</span>';
@@ -270,12 +254,19 @@ if (!function_exists('vayuma_ms_render_card')) {
             $html .= '<span class="mkt-pill is-verified">' . $h($lang === 'sw' ? 'Imethibitishwa' : 'Verified') . '</span>';
         }
         $html .= '</div>';
-        // full-width action button + compact secondary actions
+        // Quick cart action integrates with the existing server-repriced
+        // checkout while keeping the complete listing and contact path available.
         $html .= '<div class="mkt-product-card__actions">';
-        $html .= '<a class="mkt-card-order" href="' . $url . '#request-produce">' . $h($orderLabel) . ' / WhatsApp</a>';
+        if (!$isSold && ($viewerId < 1 || $farmerId !== $viewerId)) {
+            $cartLabel = $lang === 'sw' ? 'Ongeza kwenye kapu' : 'Add to Cart';
+            $html .= '<button type="button" class="mkt-card-order mkt-card-add" data-market-add="' . $id . '" data-market-name="' . $h($name) . '" aria-label="' . $h($cartLabel . ': ' . $name) . '">' . $h($cartLabel) . '</button>';
+        } elseif ($farmerId === $viewerId && $viewerId > 0) {
+            $html .= '<a class="mkt-card-order" href="my_produce.php">' . $h($manageLabel) . '</a>';
+        } else {
+            $html .= '<a class="mkt-card-order" href="' . $url . '#request-produce">' . $h($orderLabel) . ' / WhatsApp</a>';
+        }
         $html .= '</div><div class="mkt-product-card__subactions">';
         $html .= '<a class="mkt-mini-btn" href="' . $url . '">' . $h($detailsLabel) . '</a>';
-        $html .= '<a class="mkt-mini-btn" href="' . $url . '#message-seller">' . $h($messageLabel) . '</a>';
         if ($viewerId > 0 && $farmerId === $viewerId) {
             $html .= '<a class="mkt-mini-btn" href="my_produce.php">' . $h($manageLabel) . '</a>';
         }
