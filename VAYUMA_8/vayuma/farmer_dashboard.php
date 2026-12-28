@@ -20,6 +20,7 @@ require_once __DIR__ . '/lib/trial_reminders.php';
 require_once __DIR__ . '/lib/ai/evaluators.php';
 require_once __DIR__ . '/lib/ai/marketplace_signals.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
+require_once __DIR__ . '/lib/crop_stage_service.php';
 require_once __DIR__ . '/includes/workspace_components.php';
 require_once __DIR__ . '/includes/weather_anim.php';
 require_once __DIR__ . '/includes/weather_classifier.php';
@@ -170,13 +171,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_POST['fd_action'
                 $fdStageToday = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
                 $fdStageNext = (string)(vayuma_fh_lifecycle($fdStageCrop, $fdStageToday)['next_key'] ?? '');
                 if ($fdStageNext !== '' && vayuma_fh_stage_index($fdStageNext) !== null) {
-                    $fdUpd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
-                    if (!$fdUpd) throw new RuntimeException('stage column unavailable');
-                    $fdUpd->bind_param('si', $fdStageNext, $fdStageCropId);
-                    if (!$fdUpd->execute()) throw new RuntimeException('stage update failed');
-                    $fdUpd->close();
-                    vayuma_farm_activity_log($conn, $fdStageFarmId, $userId, 'crop_stage_advanced', 'Crop stage advanced to ' . $fdStageNext . ' for ' . (string)$fdStageCrop['crop_name']);
-                    $_SESSION['stage_flash'] = 'saved';
+                    /* Same write path as the Crops page: ownership, active farm,
+                       lock, one-step rule and transaction all live in the service. */
+                    $fdRes = vayuma_crop_stage_set($conn, $userId, $fdStageCropId, $fdStageNext, (string)($fdStageCrop['current_stage'] ?? ''), $fdStageToday);
+                    $_SESSION['stage_flash'] = $fdRes['ok'] ? 'saved' : 'error';
                 } else {
                     $_SESSION['stage_flash'] = 'error';
                 }
@@ -1615,7 +1613,7 @@ unset($_SESSION['livestock_flash']);
           }
           ?>
           <script src="assets/js/quick-drawers.js?v=3" defer></script>
-          <script src="assets/js/daily-plan.js?v=2" defer></script>
+          <script src="assets/js/daily-plan.js?v=3" defer></script>
         </div>
       <?php endif; ?>
 
@@ -1633,9 +1631,9 @@ unset($_SESSION['livestock_flash']);
 
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
 <script src="frontend/js/farm-workspace.js?v=2" defer></script>
-<script src="assets/js/vayuma-offline-queue.js?v=2" defer></script>
+<script src="assets/js/vayuma-offline-queue.js?v=3" defer></script>
 <script src="assets/js/fd-setup-strip.js?v=1" defer></script>
-<script src="assets/js/field-actions.js?v=2" defer></script>
+<script src="assets/js/field-actions.js?v=3" defer></script>
 <script src="assets/js/farmer-focus.js?v=5" defer></script>
 <script>window.VAYUMA_FARM_ID = <?= (int)$farmId ?>;</script>
 <script src="assets/js/ledger-live.js?v=3" defer></script>

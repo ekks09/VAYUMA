@@ -134,3 +134,39 @@ body:has(.fw-crops-page) .va-recs-empty,body:has(.fw-crops-page) .va-recs-drawer
 .fw-crops-page .fw-stage__note{margin:0;color:#7F9488;font-size:10.5px;line-height:1.45;overflow-wrap:anywhere}
 @media (min-width:480px){.fw-crops-page .fw-stage__opts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (min-width:900px){.fw-crops-page .fw-stage__opts{grid-template-columns:repeat(8,minmax(0,1fr))}}
+
+/* Explicit stage lock: locked notice, lock button and confirmation dialog.
+   Dark theme only, scoped to .fw-crops-page; wraps on narrow screens. */
+.fw-crops-page .fw-stage__locked{margin:0;min-width:0;padding:10px 11px;border:1px solid #2F6B4F;border-radius:10px;background:rgba(16,185,129,.1);color:#CDEBDD}
+.fw-crops-page .fw-stage__locked strong{display:block;color:#6EE7B7;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.fw-crops-page .fw-stage__locked p{margin:4px 0 0;color:#B9CBBF;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.fw-crops-page .fw-stage__lock-open{max-width:100%;min-height:44px;white-space:normal;text-align:center;border:1px solid #294137;background:#13241D;color:#B9CBBF}
+.fw-crops-page .fw-lock-dialog{box-sizing:border-box;width:min(calc(100vw - 32px),420px);max-width:100%;margin:auto;padding:16px;border:1px solid #223B30;border-radius:16px;background:#0E1C16;color:#F3F7F5;box-shadow:0 18px 55px rgba(0,0,0,.5)}
+.fw-crops-page .fw-lock-dialog::backdrop{background:rgba(0,0,0,.6)}
+.fw-crops-page .fw-lock-dialog h3{margin:0 0 8px;color:#F3F7F5;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.fw-crops-page .fw-lock-dialog p{margin:0 0 14px;color:#B9CBBF;font-size:12.5px;line-height:1.55;overflow-wrap:anywhere}
+.fw-crops-page .fw-lock-dialog__actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.fw-crops-page .fw-lock-dialog__actions .va-btn{min-height:44px;max-width:100%;white-space:normal}
+.fw-crops-page [data-stage-toast].is-error{border-color:#7F1D1D;background:#2A1414;color:#FCA5A5}
+
+/* Recovery for rejected stage saves (offline queue). Dark theme, scoped to
+   .fw-crops-page. Each item states its reason; buttons are at least 44px. */
+.fw-crops-page .fw-recovery{margin-bottom:14px;padding:12px;border:1px solid #6B4E16;border-radius:16px;background:linear-gradient(150deg,#1E1A10,#0D1914 80%);min-width:0;overflow:hidden}
+.fw-crops-page .fw-recovery[hidden]{display:none}
+.fw-crops-page .fw-recovery .fw-section--head h2{color:#F6C66A}
+.fw-crops-page .fw-recovery__count{margin:2px 0 0;color:#F6C66A;font-size:11px;font-weight:700;overflow-wrap:anywhere}
+.fw-crops-page .fw-recovery__intro{margin:0 0 10px;color:#B9CBBF;font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}
+.fw-crops-page .fw-recovery__list{display:grid;gap:8px;margin:0;padding:0;list-style:none;min-width:0}
+.fw-crops-page .fw-recovery__item{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid #3A2F18;border-radius:12px;background:#13241D}
+.fw-crops-page .fw-recovery__title{color:#F3F7F5;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.fw-crops-page .fw-recovery__change{margin:0;color:#91A69A;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.fw-crops-page .fw-recovery__reason{margin:0;color:#F3D9A0;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.fw-crops-page .fw-recovery__status{margin:0;color:#6EE7B7;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.fw-crops-page .fw-recovery__status:empty{display:none}
+.fw-crops-page .fw-recovery__detail:empty{display:none}
+.fw-crops-page .fw-recovery__confirm{margin:0;color:#CDEBDD;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.fw-crops-page .fw-recovery__actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.fw-crops-page .fw-recovery__actions[hidden]{display:none}
+.fw-crops-page .fw-recovery__actions .va-btn{min-height:44px;max-width:100%;white-space:normal;text-align:center}
+.fw-crops-page .fw-recovery__discard{color:#FCA5A5}
+.fw-crops-page .fw-recovery button:disabled{opacity:.6}

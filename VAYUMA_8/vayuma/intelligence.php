@@ -363,6 +363,6 @@ require_once __DIR__ . '/includes/ui_simple.php';
   </div>
 </main>
 <?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
-<script src="assets/js/farm-intelligence.js?v=1" defer></script>
+<script src="assets/js/farm-intelligence.js?v=2" defer></script>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>
 <?php require_once __DIR__ . '/includes/ui_simple_close.php'; ?>

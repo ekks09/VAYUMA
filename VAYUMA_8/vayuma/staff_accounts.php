@@ -102,7 +102,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!$schemaReady) throw new DomainException($tr('Run the staff account admin migration first.', 'Endesha uhamishaji wa msimamizi wa akaunti kwanza.'));
             if ($targetId < 1) throw new DomainException($tr('Choose a valid account.', 'Chagua akaunti halali.'));
             $isSelf = $targetId === $staffId;
-            if (!in_array($action, ['edit_details', 'set_role', 'deactivate', 'reactivate', 'set_test', 'save_note', 'delete_account'], true)) {
+            if (!in_array($action, ['edit_details', 'set_role', 'deactivate', 'reactivate', 'set_test', 'set_staff', 'grant_trial_days', 'save_note', 'delete_account'], true)) {
                 throw new DomainException($tr('Unknown action.', 'Kitendo kisichojulikana.'));
             }
             if ($isSelf && in_array($action, ['set_role', 'deactivate', 'delete_account', 'set_test'], true)) {
@@ -110,6 +110,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if (!vayuma_account_is_site_admin($staffId)) {
                     throw new DomainException($tr('You cannot do this to your own account.', 'Huwezi kufanya hivi kwa akaunti yako mwenyewe.'));
                 }
+            }
+            if ($isSelf && $action === 'set_staff') {
+                throw new DomainException($tr('You cannot change your own staff exemption.', 'Huwezi kubadilisha msamaha wako mwenyewe wa mfanyakazi.'));
             }
             if (in_array($action, ['deactivate', 'delete_account'], true) && vayuma_account_is_site_admin($targetId)) {
                 throw new DomainException($tr('Site administrator accounts are protected here.', 'Akaunti za wasimamizi wa tovuti zinalindwa hapa.'));
@@ -196,6 +199,67 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     vayuma_account_set_flags($conn, $targetId, $staffId, ['is_test' => $value]);
                     vayuma_account_audit($conn, $staffId, $targetId, 'set_test', $value ? 'Marked as test account' : 'Unmarked as test account');
                     $message = $value ? $tr('Marked as a test account.', 'Imewekwa kama akaunti ya majaribio.') : $tr('No longer marked as a test account.', 'Haijawekwa tena kama akaunti ya majaribio.');
+                } elseif ($action === 'set_staff') {
+                    if (!vayuma_schema_has_column($conn, 'users', 'is_staff')) throw new DomainException($tr('Run the staff account admin migration first.', 'Endesha uhamishaji wa msimamizi wa akaunti kwanza.'));
+                    $value = ($_POST['is_staff'] ?? '') === '1' ? 1 : 0;
+                    $cur = $conn->prepare('SELECT is_staff FROM users WHERE id=? LIMIT 1 FOR UPDATE');
+                    if (!$cur) throw new RuntimeException('Staff flag unavailable');
+                    $cur->bind_param('i', $targetId); $cur->execute();
+                    $curRow = $cur->get_result()->fetch_assoc(); $cur->close();
+                    if ((int)($curRow['is_staff'] ?? 0) === $value) throw new DomainException($tr('Nothing changed.', 'Hakuna kilichobadilika.'));
+                    $upd = $conn->prepare('UPDATE users SET is_staff=? WHERE id=?');
+                    if (!$upd) throw new RuntimeException('Staff flag unavailable');
+                    $upd->bind_param('ii', $value, $targetId);
+                    if (!$upd->execute()) throw new RuntimeException('Staff flag update failed');
+                    $upd->close();
+                    vayuma_account_audit($conn, $staffId, $targetId, 'set_staff', $value ? 'Granted staff exemption from subscription billing' : 'Removed staff exemption from subscription billing');
+                    $message = $value
+                        ? $tr('Staff exemption granted. This account no longer needs a subscription.', 'Msamaha wa mfanyakazi umetolewa. Akaunti hii haihitaji usajili.')
+                        : $tr('Staff exemption removed. Normal subscription rules apply again.', 'Msamaha wa mfanyakazi umeondolewa. Sheria za kawaida za usajili zinatumika tena.');
+                } elseif ($action === 'grant_trial_days') {
+                    if (!vayuma_schema_has_table($conn, 'user_subscriptions') || !vayuma_schema_has_column($conn, 'user_subscriptions', 'trial_ends_at')) throw new DomainException($tr('Run the subscription migrations first.', 'Endesha uhamishaji wa usajili kwanza.'));
+                    $mode = ($_POST['mode'] ?? '') === 'restart' ? 'restart' : 'extend';
+                    $daysText = is_string($_POST['days'] ?? null) ? trim($_POST['days']) : '';
+                    $days = ctype_digit($daysText) ? (int)$daysText : 0;
+                    if ($days < 1 || $days > 365) throw new DomainException($tr('Enter between 1 and 365 days.', 'Weka siku kati ya 1 na 365.'));
+                    $reason = mb_substr(trim(is_string($_POST['reason'] ?? null) ? $_POST['reason'] : ''), 0, 255);
+                    if ($reason === '') throw new DomainException($tr('Give a reason. It is kept in the audit log.', 'Toa sababu. Itahifadhiwa kwenye kumbukumbu.'));
+                    $sub = $conn->prepare('SELECT id, status, trial_ends_at, expires_at FROM user_subscriptions WHERE user_id=? LIMIT 1 FOR UPDATE');
+                    if (!$sub) throw new RuntimeException('Subscription unavailable');
+                    $sub->bind_param('i', $targetId); $sub->execute();
+                    $subRow = $sub->get_result()->fetch_assoc(); $sub->close();
+                    if (!$subRow) throw new DomainException($tr('This account has no subscription yet. It needs a stakeholder category first.', 'Akaunti hii bado haina usajili. Inahitaji aina ya mdau kwanza.'));
+                    $oldStatus = (string)$subRow['status'];
+                    if (in_array($oldStatus, ['active', 'suspended', 'free_account', 'negotiated_plan'], true)) {
+                        throw new DomainException($tr('Free days apply to trial, payment-due or expired accounts only. Paid, suspended, free and negotiated accounts are managed elsewhere.', 'Siku za bure zinatumika kwa akaunti za majaribio, malipo yanayodaiwa au zilizoisha pekee.'));
+                    }
+                    $oldEnd = $subRow['trial_ends_at'] ?? null;
+                    if ($mode === 'restart') {
+                        $upd = $conn->prepare("UPDATE user_subscriptions SET status='trialing', has_used_trial=1, trial_started_at=NOW(), trial_ends_at=DATE_ADD(NOW(), INTERVAL ? DAY), grace_period_ends_at=NULL, updated_at=NOW() WHERE id=?");
+                    } else {
+                        $upd = $conn->prepare("UPDATE user_subscriptions SET status='trialing', has_used_trial=1, trial_started_at=COALESCE(trial_started_at, NOW()), trial_ends_at=DATE_ADD(GREATEST(NOW(), COALESCE(trial_ends_at, NOW())), INTERVAL ? DAY), grace_period_ends_at=NULL, updated_at=NOW() WHERE id=?");
+                    }
+                    if (!$upd) throw new RuntimeException('Free-days update unavailable');
+                    $subId = (int)$subRow['id'];
+                    $upd->bind_param('ii', $days, $subId);
+                    if (!$upd->execute() || $upd->affected_rows !== 1) throw new RuntimeException('Free-days update failed');
+                    $upd->close();
+                    $newRow = $conn->prepare('SELECT trial_ends_at FROM user_subscriptions WHERE id=? LIMIT 1');
+                    $newRow->bind_param('i', $subId); $newRow->execute();
+                    $newEnd = (string)($newRow->get_result()->fetch_assoc()['trial_ends_at'] ?? '');
+                    $newRow->close();
+                    if (vayuma_schema_has_table($conn, 'subscription_status_history')) {
+                        $hist = $conn->prepare("INSERT INTO subscription_status_history (user_membership_id, old_status, new_status, reason, source) VALUES (?, ?, 'trialing', ?, 'admin')");
+                        if (!$hist) throw new RuntimeException('History unavailable');
+                        $histReason = ($mode === 'restart' ? 'Free trial restarted' : 'Free days added') . ' (' . $days . ' days) by administrator #' . $staffId . ': ' . $reason;
+                        $hist->bind_param('iss', $subId, $oldStatus, $histReason);
+                        if (!$hist->execute()) throw new RuntimeException('History write failed');
+                        $hist->close();
+                    }
+                    vayuma_account_audit($conn, $staffId, $targetId, 'grant_trial_days', ($mode === 'restart' ? 'Restarted free trial' : 'Added ' . $days . ' free days') . ' (' . $days . ' days). Status ' . $oldStatus . ' to trialing. Ends ' . ($oldEnd ?: 'none') . ' to ' . $newEnd . '. Reason: ' . $reason);
+                    $message = $mode === 'restart'
+                        ? $tr('Free trial restarted for ', 'Jaribio la bure limeanzishwa upya kwa ') . $days . $tr(' days.', ' siku.')
+                        : $tr('Added ', 'Imeongezwa ') . $days . $tr(' free days.', ' siku za bure.');
                 } elseif ($action === 'save_note') {
                     $note = mb_substr(trim(is_string($_POST['admin_note'] ?? null) ? $_POST['admin_note'] : ''), 0, 255);
                     vayuma_account_set_flags($conn, $targetId, $staffId, ['admin_note' => $note]);
@@ -254,11 +318,17 @@ $page = $searchQuery !== '' ? $searchPage : (ctype_digit($pageText) ? max(1, min
 
 try {
     if ($detailId > 0) {
-        $stmt = $conn->prepare("SELECT u.id, u.full_name, u.phone, u.email, u.role, u.created_at, (u.password LIKE $disabledLike) AS is_deactivated, $flagsCols FROM users u$flagsJoin WHERE u.id=? LIMIT 1");
+        $staffFlagCol = vayuma_schema_has_column($conn, 'users', 'is_staff') ? 'u.is_staff' : '0';
+        $stmt = $conn->prepare("SELECT u.id, u.full_name, u.phone, u.email, u.role, u.created_at, $staffFlagCol AS is_staff, (u.password LIKE $disabledLike) AS is_deactivated, $flagsCols FROM users u$flagsJoin WHERE u.id=? LIMIT 1");
         if (!$stmt) throw new RuntimeException('Account unavailable');
         $stmt->bind_param('i', $detailId); $stmt->execute();
         $detail = $stmt->get_result()->fetch_assoc() ?: null; $stmt->close();
         if ($detail) {
+            $detailSub = null;
+            if (vayuma_schema_has_table($conn, 'user_subscriptions') && vayuma_schema_has_column($conn, 'user_subscriptions', 'trial_ends_at')) {
+                $subStmt = $conn->prepare('SELECT id, status, trial_ends_at, expires_at, has_used_trial FROM user_subscriptions WHERE user_id=? LIMIT 1');
+                if ($subStmt) { $subStmt->bind_param('i', $detailId); $subStmt->execute(); $detailSub = $subStmt->get_result()->fetch_assoc() ?: null; $subStmt->close(); }
+            }
             $hasNationalIdColumn = vayuma_schema_has_column($conn, 'onboarding_records', 'farmer_id_ciphertext');
             $nationalIdColumn = vayuma_schema_select($conn, 'onboarding_records', 'r', 'farmer_id_ciphertext', 'NULL');
             $stmt = $conn->prepare("SELECT r.id, r.county, r.stakeholder_role, r.created_at, r.claimed_at, $nationalIdColumn, s.full_name AS staff_name FROM onboarding_records r LEFT JOIN users s ON s.id=r.onboarded_by_user_id WHERE r.claimed_by_user_id=? LIMIT 1");
@@ -324,6 +394,7 @@ $actionLabels = [
     'edit_details' => $tr('Edited details', 'Alihariri taarifa'), 'set_role' => $tr('Changed category', 'Alibadilisha aina'),
     'deactivate' => $tr('Deactivated', 'Alizima'), 'reactivate' => $tr('Reactivated', 'Aliwasha'),
     'set_test' => $tr('Test flag', 'Alama ya majaribio'), 'save_note' => $tr('Admin note', 'Dokezo'),
+    'set_staff' => $tr('Staff exemption', 'Msamaha wa mfanyakazi'), 'grant_trial_days' => $tr('Free days', 'Siku za bure'),
     'admin_unlock' => $tr('Unlocked admin tools', 'Alifungua zana'), 'delete_account' => $tr('Deleted', 'Alifuta'),
 ];
 $badges = static function (array $row) use ($tr, $h): string {
@@ -409,6 +480,26 @@ $badges = static function (array $row) use ($tr, $h): string {
     <form method="post" class="vy-acc-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_test"><input type="hidden" name="user_id" value="<?= (int)$detail['id'] ?>"><input type="hidden" name="is_test" value="<?= $isTest ? '0' : '1' ?>">
       <p class="vy-acc-help"><?= $h($isTest ? $tr('This account is marked as a test account. It can be deleted below.', 'Akaunti hii imewekwa kama ya majaribio. Inaweza kufutwa hapa chini.') : $tr('Mark accounts created for trying the app so they can be filtered out and deleted.', 'Weka alama kwa akaunti zilizoundwa kujaribu programu ili zichujwe na kufutwa.')) ?></p>
       <button type="submit" class="vy-acc-btn vy-acc-btn--ghost"><?= $h($isTest ? $tr('Unmark as test', 'Ondoa alama ya majaribio') : $tr('Mark as test account', 'Weka kama ya majaribio')) ?></button>
+    </form>
+  </details>
+  <?php endif; ?>
+  <?php if (!$isSelfDetail && vayuma_schema_has_column($conn, 'users', 'is_staff')): $isStaffAcct = (int)($detail['is_staff'] ?? 0) === 1; ?>
+  <details class="vy-acc-panel"><summary><?= $h($tr('Staff exemption', 'Msamaha wa mfanyakazi')) ?></summary>
+    <form method="post" class="vy-acc-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_staff"><input type="hidden" name="user_id" value="<?= (int)$detail['id'] ?>"><input type="hidden" name="is_staff" value="<?= $isStaffAcct ? '0' : '1' ?>">
+      <p class="vy-acc-help"><?= $h($isStaffAcct ? $tr('This account is exempt from subscription billing as staff. Only admins can change this.', 'Akaunti hii imesamehewa usajili kama mfanyakazi. Ni wasimamizi pekee wanaoweza kubadilisha hili.') : $tr('This account pays through its normal subscription. Grant the exemption only for VAYUMA staff.', 'Akaunti hii inalipa kupitia usajili wake wa kawaida. Toa msamaha kwa wafanyakazi wa VAYUMA pekee.')) ?></p>
+      <button type="submit" class="vy-acc-btn <?= $isStaffAcct ? 'vy-acc-btn--ghost' : '' ?>"><?= $h($isStaffAcct ? $tr('Remove staff exemption', 'Ondoa msamaha wa mfanyakazi') : $tr('Grant staff exemption', 'Toa msamaha wa mfanyakazi')) ?></button>
+    </form>
+  </details>
+  <?php endif; ?>
+  <?php if (!$isSelfDetail && !empty($detailSub) && !in_array((string)$detailSub['status'], ['active', 'suspended', 'free_account', 'negotiated_plan'], true)): ?>
+  <details class="vy-acc-panel"><summary><?= $h($tr('Free days', 'Siku za bure')) ?></summary>
+    <form method="post" class="vy-acc-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="grant_trial_days"><input type="hidden" name="user_id" value="<?= (int)$detail['id'] ?>">
+      <p class="vy-acc-help"><?= $h($tr('Current status: ', 'Hali ya sasa: ') . (string)$detailSub['status'] . ($detailSub['trial_ends_at'] ? $tr('. Trial ends ', '. Jaribio linaisha ') . substr((string)$detailSub['trial_ends_at'], 0, 10) : '')) ?></p>
+      <label><?= $h($tr('Mode', 'Hali')) ?><select name="mode"><option value="extend"><?= $h($tr('Add days to the current trial', 'Ongeza siku kwenye jaribio la sasa')) ?></option><option value="restart"><?= $h($tr('Restart the free trial from today', 'Anzisha upya jaribio la bure kuanzia leo')) ?></option></select></label>
+      <label><?= $h($tr('Days (1 to 365)', 'Siku (1 hadi 365)')) ?><input name="days" type="number" min="1" max="365" step="1" required value="7"></label>
+      <label><?= $h($tr('Reason (kept in the audit log)', 'Sababu (huhifadhiwa kwenye kumbukumbu)')) ?><input name="reason" maxlength="255" required></label>
+      <p class="vy-acc-help"><?= $h($tr('Use this to recover a free plan or give extra time. It does not take payment and does not change the stakeholder category.', 'Tumia hii kurejesha mpango wa bure au kutoa muda zaidi. Haidai malipo na haibadilishi aina ya mdau.')) ?></p>
+      <button type="submit" class="vy-acc-btn"><?= $h($tr('Apply free days', 'Tekeleza siku za bure')) ?></button>
     </form>
   </details>
   <?php endif; ?>

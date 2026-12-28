@@ -114,13 +114,15 @@ require_once __DIR__ . '/page_fatal_guard.php'; ?>
 <?php if (($_SESSION['logged_in'] ?? false) === true): ?>
 <meta name="vayuma-authenticated" content="1">
 <?php if (isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] > 0): ?><meta name="vayuma-account-id" content="<?= (int)$_SESSION['user_id'] ?>"><?php endif; ?>
+<?php require_once __DIR__ . '/csrf.php'; ?>
+<meta name="vayuma-csrf" content="<?= htmlspecialchars((string)($_SESSION['vayuma_csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
 <?php endif; ?>
 <link rel="apple-touch-icon" href="<?= vayuma_asset("assets/images/brand/apple-touch-icon.png?v=brand-2") ?>">
 <link rel="stylesheet" href="<?= vayuma_asset("assets/css/vayuma-ui.css?v=5") ?>">
 <link rel="stylesheet" href="<?= vayuma_asset("frontend/css/pwa-install.css?v=install-8") ?>">
 <script src="<?= vayuma_asset("frontend/js/pwa.js?v=install-10") ?>" defer></script>
 <script src="<?= vayuma_asset("frontend/js/shell-feedback.js?v=2") ?>" defer></script>
-<script src="<?= vayuma_asset("frontend/js/offline-queue.js?v=1") ?>" defer></script>
+<script src="<?= vayuma_asset("frontend/js/offline-queue.js?v=2") ?>" defer></script>
 <link rel="stylesheet" href="<?= vayuma_asset("frontend/css/user-menu.css?v=5") ?>">
 <script src="<?= vayuma_asset("frontend/js/user-menu.js?v=1") ?>" defer></script>
 <script src="<?= vayuma_asset("frontend/js/feedback.js?v=1") ?>" defer></script>

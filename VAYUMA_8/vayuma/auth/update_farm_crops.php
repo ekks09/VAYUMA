@@ -12,12 +12,36 @@ require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
 require_once __DIR__ . '/../lib/farm_season.php';
 require_once __DIR__ . '/../lib/farmer_hub_intelligence.php';
+require_once __DIR__ . '/../lib/crop_stage_service.php';
 require_once __DIR__ . '/../includes/dashboard_sync.php';
+require_once __DIR__ . '/../includes/sync_idempotency.php';
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Location: ../crops_enterprises.php'); exit; }
-if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: ../login.php'); exit; }
-if (($_SESSION['role'] ?? '') !== 'farmer') { http_response_code(403); exit('Access denied.'); }
+/* JSON mode: the Crops page fetch and the offline queue replay both ask for
+   JSON. Their outcome is then explicit (ok / 401 / 403 / 409 / 422 / 423),
+   never a redirect that a client could mistake for success. */
+$wantsJson = stripos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false
+    || (string)($_SERVER['HTTP_X_VAYUMA_OFFLINE_REPLAY'] ?? '') === '1';
+$jsonOut = static function (int $code, array $payload): void {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: private, no-store, max-age=0');
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+    exit;
+};
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    if ($wantsJson) $jsonOut(405, ['ok' => false, 'error' => 'Method not allowed.']);
+    header('Location: ../crops_enterprises.php'); exit;
+}
+if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) {
+    if ($wantsJson) $jsonOut(401, ['ok' => false, 'error' => 'Your session has expired. Sign in again, then retry this change.']);
+    header('Location: ../login.php'); exit;
+}
+if (($_SESSION['role'] ?? '') !== 'farmer') {
+    if ($wantsJson) $jsonOut(403, ['ok' => false, 'error' => 'Farmer accounts only.']);
+    http_response_code(403); exit('Access denied.');
+}
 if (!vayuma_csrf_valid()) {
+    if ($wantsJson) $jsonOut(403, ['ok' => false, 'error' => 'Your session expired. Sign in again, then retry this change.']);
     $_SESSION['crops_flash'] = 'Your session expired. Refresh the page and try again.';
     header('Location: ../crops_enterprises.php'); exit;
 }
@@ -27,6 +51,18 @@ $farmId = (int)($_POST['farm_id'] ?? 0);
 $action = (string)($_POST['action'] ?? '');
 $back = static function (int $farmId, string $query = '') {
     header('Location: ../crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId . ($query !== '' ? '&' . $query : '') : ($query !== '' ? '?' . $query : '')));
+    exit;
+};
+/* One reply path for stage actions: JSON for fetch/queue clients, flash + redirect for plain forms. */
+$stageReply = static function (array $res, string $okFlash, int $farmId) use ($wantsJson, $jsonOut) {
+    if ($wantsJson) {
+        $payload = ['ok' => (bool)$res['ok'], 'stage' => $res['stage'] ?? null, 'error' => $res['error'] ?? null];
+        if (!empty($res['replayed'])) $payload['replayed'] = true;
+        if (!empty($res['retryable'])) $payload['retryable'] = true;
+        $jsonOut($res['ok'] ? 200 : (int)($res['status'] ?? 500), $payload);
+    }
+    $_SESSION['crops_flash'] = $res['ok'] ? $okFlash : (string)($res['error'] ?? 'The stage could not be saved.');
+    header('Location: ../crops_enterprises.php' . ($farmId > 0 ? '?farm_id=' . $farmId : ''));
     exit;
 };
 /* Success path for record saves: land the farmer on the dashboard with a
@@ -178,6 +214,10 @@ try {
             $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
             $back($farmId);
         }
+        if (!empty($crop['stage_locked_at'])) {
+            $_SESSION['crops_flash'] = $crop['crop_name'] . ' is locked at its growth stage, so its planting or establishment date cannot be changed. Contact the VAYUMA Administrator for changes.';
+            $back($farmId);
+        }
         $isPerennialCrop = $crop['production_type'] === 'perennial';
         $newDate = vayuma_farm_date_valid($_POST['anchor_date'] ?? '');
         if ($newDate === null) {
@@ -224,7 +264,7 @@ try {
         if ($cropId < 1) $back($farmId);
         if (!$conn->begin_transaction()) throw new RuntimeException('Save unavailable');
         // Ownership: the crop must belong to an enterprise row on this owned farm.
-        $get = $conn->prepare('SELECT id, crop_name, is_primary FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
+        $get = $conn->prepare('SELECT id, crop_name, is_primary' . vayuma_crop_stage_lock_select($conn) . ' FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
         if (!$get) throw new RuntimeException('Save unavailable');
         $get->bind_param('ii', $cropId, $farmId);
         $get->execute();
@@ -233,6 +273,11 @@ try {
         if (!$crop) {
             $conn->rollback();
             $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
+            $back($farmId);
+        }
+        if (!empty($crop['stage_locked_at'])) {
+            $conn->rollback();
+            $_SESSION['crops_flash'] = $crop['crop_name'] . ' is locked at its growth stage, so it cannot be removed. Contact the VAYUMA Administrator for changes.';
             $back($farmId);
         }
         $del = $conn->prepare('DELETE FROM farm_crops WHERE id=? AND farm_id=?');
@@ -316,20 +361,18 @@ try {
             $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
             $back($farmId);
         }
+        if (!empty($crop['stage_locked_at'])) {
+            $_SESSION['crops_flash'] = $crop['crop_name'] . ' is locked. Contact the VAYUMA Administrator for stage changes.';
+            $back($farmId);
+        }
         $life = vayuma_fh_lifecycle($crop, date('Y-m-d'));
         $next = (string)($life['next_key'] ?? '');
         if ($next === '' || vayuma_fh_stage_index($next) === null) {
             $_SESSION['crops_flash'] = $crop['crop_name'] . ' is already at its final stage.';
             $back($farmId);
         }
-        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
-        if (!$upd) throw new RuntimeException('Stage tracking is not available yet.');
-        $upd->bind_param('si', $next, $cropId);
-        if (!$upd->execute()) throw new RuntimeException('Save failed');
-        $upd->close();
-        vayuma_farm_activity_log($conn, $farmId, $userId, 'crop_stage_advanced', 'Crop stage advanced to ' . $next . ' for ' . (string)$crop['crop_name']);
-        $_SESSION['crops_flash'] = $crop['crop_name'] . ' moved to ' . ucwords(str_replace('_', ' ', $next)) . '.';
-        $back($farmId);
+        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $next, (string)($crop['current_stage'] ?? ''), date('Y-m-d'));
+        $stageReply($res, $crop['crop_name'] . ' moved to ' . ucwords(str_replace('_', ' ', $next)) . '.', $farmId);
     }
 
     /* Farmer-confirmed stage. Crops: any of the 8 lifecycle stages once planted;
@@ -338,68 +381,30 @@ try {
     if ($action === 'set_stage') {
         $cropId = (int)($_POST['crop_id'] ?? 0);
         $stage = trim((string)($_POST['stage'] ?? ''));
+        if ($cropId < 1) $stageReply(['ok' => false, 'status' => 422, 'error' => 'Invalid crop.', 'stage' => null], '', $farmId);
+        $expected = isset($_POST['expected_stage']) ? trim((string)$_POST['expected_stage']) : null;
+        /* Exactly-once: the claim, the stage change and its record commit together
+           inside the shared service. A retried queue item carries the same key. */
+        $syncKey = vayuma_sync_key(['idempotency_key' => (string)($_POST['idempotency_key'] ?? ($_POST['client_request_uuid'] ?? ''))]);
+        $eatDay = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
+        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $stage, $expected, $eatDay, $syncKey !== '' ? $syncKey : null);
+        $stageReply($res, 'Stage saved. Recommendations updated.', $farmId);
+    }
+
+    /* Explicit, audited lock of the current stage (per crop, never automatic). */
+    if ($action === 'lock_stage') {
+        $cropId = (int)($_POST['crop_id'] ?? 0);
         if ($cropId < 1) $back($farmId);
-        $get = $conn->prepare('SELECT * FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
-        if (!$get) throw new RuntimeException('Save unavailable');
-        $get->bind_param('ii', $cropId, $farmId);
-        $get->execute();
-        $crop = $get->get_result()->fetch_assoc();
-        $get->close();
-        if (!$crop) {
-            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
-            $back($farmId);
-        }
-        $livestock = (string)($crop['crop_category'] ?? '') === 'livestock';
-        $cropKeys = array_column(vayuma_fh_stages(), 'key');
-        $allowedStages = $livestock ? ['young', 'growing', 'producing', 'sold_closed'] : $cropKeys;
-        if (!in_array($stage, $allowedStages, true)) {
-            $_SESSION['crops_flash'] = 'Choose a valid crop stage.';
-            $back($farmId);
-        }
-        if (!$livestock) {
-            $plantedTs = !empty($crop['planting_date']) ? strtotime((string)$crop['planting_date']) : false;
-            $planted = $plantedTs !== false && $plantedTs <= time();
-            if (!$planted) {
-                $currentIndex = (int)(array_search((string)($crop['current_stage'] ?? ''), $cropKeys, true) ?: 0);
-                $targetIndex = (int)array_search($stage, $cropKeys, true);
-                if (abs($targetIndex - $currentIndex) > 1) {
-                    $_SESSION['crops_flash'] = 'Before planting, a stage can only move one step at a time.';
-                    $back($farmId);
-                }
-            }
-        }
-        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
-        if (!$upd) throw new RuntimeException('Stage tracking is not available yet.');
-        $upd->bind_param('si', $stage, $cropId);
-        if (!$upd->execute()) throw new RuntimeException('Save failed');
-        $upd->close();
-        vayuma_farm_activity_log($conn, $farmId, $userId, 'crop_stage_updated', (string)$crop['crop_name'] . ' moved to ' . $stage);
-        $_SESSION['crops_flash'] = $crop['crop_name'] . ' moved to ' . ucwords(str_replace('_', ' ', $stage)) . '. Recommendations updated.';
-        $back($farmId);
+        $res = vayuma_crop_stage_lock($conn, $userId, $cropId);
+        $stageReply($res, 'Growth stage locked. Manual stage changes are now turned off for this crop.', $farmId);
     }
 
     /* Unlock: clear the saved stage so the crop follows its planting dates again. */
     if ($action === 'clear_stage') {
         $cropId = (int)($_POST['crop_id'] ?? 0);
         if ($cropId < 1) $back($farmId);
-        $get = $conn->prepare('SELECT id, crop_name FROM farm_crops WHERE id=? AND farm_id=? LIMIT 1');
-        if (!$get) throw new RuntimeException('Save unavailable');
-        $get->bind_param('ii', $cropId, $farmId);
-        $get->execute();
-        $crop = $get->get_result()->fetch_assoc();
-        $get->close();
-        if (!$crop) {
-            $_SESSION['crops_flash'] = 'That enterprise record was not found on this farm.';
-            $back($farmId);
-        }
-        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = NULL, stage_updated_at = NULL WHERE id = ?');
-        if (!$upd) throw new RuntimeException('Stage tracking is not available yet.');
-        $upd->bind_param('i', $cropId);
-        if (!$upd->execute()) throw new RuntimeException('Save failed');
-        $upd->close();
-        vayuma_farm_activity_log($conn, $farmId, $userId, 'crop_stage_unlocked', 'Crop stage unlocked for ' . (string)$crop['crop_name']);
-        $_SESSION['crops_flash'] = $crop['crop_name'] . ' now follows its planting dates.';
-        $back($farmId);
+        $res = vayuma_crop_stage_clear($conn, $userId, $cropId);
+        $stageReply($res, 'Stage cleared. The crop now follows its planting dates.', $farmId);
     }
 
     if ($action === 'update_season') {

@@ -16,6 +16,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/farm_setup_catalogue.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
+require_once __DIR__ . '/../lib/crop_stage_service.php';
 require_once __DIR__ . '/../includes/dashboard_sync.php';
 require_once __DIR__ . '/../includes/setup_lifecycle.php';
 
@@ -460,14 +461,18 @@ try {
         // Reconcile in place (upsert by name) instead of delete + insert, so a
         // re-save keeps crop ids — and the calendar rows that cascade from them.
         $existing = [];
-        $cur = $conn->prepare('SELECT id, crop_name, planting_date, establishment_date FROM farm_crops WHERE farm_id=? FOR UPDATE');
+        $cur = $conn->prepare('SELECT id, crop_name, planting_date, establishment_date' . vayuma_crop_stage_lock_select($conn) . ' FROM farm_crops WHERE farm_id=? FOR UPDATE');
         if (!$cur) throw new RuntimeException('Crop save unavailable');
         $cur->bind_param('i', $farmId); $cur->execute();
         $curRes = $cur->get_result();
         while ($r = $curRes->fetch_assoc()) {
             $k = mb_strtolower(trim((string)$r['crop_name']), 'UTF-8');
-            if (isset($existing[$k])) { $existing[$k]['dupes'][] = (int)$r['id']; continue; }
-            $existing[$k] = ['id' => (int)$r['id'], 'planting' => $r['planting_date'], 'established' => $r['establishment_date'], 'dupes' => []];
+            if (isset($existing[$k])) {
+                $existing[$k]['dupes'][] = (int)$r['id'];
+                if (!empty($r['stage_locked_at'])) $existing[$k]['dupe_locked'] = true;
+                continue;
+            }
+            $existing[$k] = ['id' => (int)$r['id'], 'name' => (string)$r['crop_name'], 'planting' => $r['planting_date'], 'established' => $r['establishment_date'], 'locked' => !empty($r['stage_locked_at']), 'dupes' => []];
         }
         $cur->close();
 
@@ -479,6 +484,11 @@ try {
         foreach ($desired as $key => $row) {
             if (isset($existing[$key])) {
                 $id = $existing[$key]['id'];
+                /* Locked crops keep their planting / establishment dates. */
+                $anchorMoved = vayuma_crop_anchor_changed($existing[$key]['planting'], $existing[$key]['established'], $row['planting'], $row['established']);
+                $lockErr = vayuma_crop_lock_reconcile_error($row['name'], !empty($existing[$key]['locked']), false, $anchorMoved);
+                if ($lockErr !== null) { $conn->rollback(); farm_setup_fail($step, ['primary_crop' => $lockErr], $old, $farmId); }
+                if (!empty($existing[$key]['dupe_locked'])) { $conn->rollback(); farm_setup_fail($step, ['primary_crop' => vayuma_crop_lock_reconcile_error($row['name'], true, true, false)], $old, $farmId); }
                 $upd->bind_param('sssisssii', $row['name'], $row['category'], $row['type'], $row['primary'], $row['planting'], $row['plantation'], $row['established'], $id, $farmId);
                 if (!$upd->execute()) throw new RuntimeException('Crop save failed');
                 $oldAnchor = $row['type'] === 'perennial' ? $existing[$key]['established'] : $existing[$key]['planting'];
@@ -497,6 +507,9 @@ try {
         foreach ($existing as $ex) {
             foreach (array_merge([$ex['id']], $ex['dupes']) as $exId) {
                 if (isset($keepIds[$exId])) continue;
+                /* A locked crop is never deleted (or recreated unlocked) by re-saving the farm. */
+                $lockErr = vayuma_crop_lock_reconcile_error((string)($ex['name'] ?? ''), !empty($ex['locked']) || !empty($ex['dupe_locked']), true, false);
+                if ($lockErr !== null) { $conn->rollback(); farm_setup_fail($step, ['primary_crop' => $lockErr], $old, $farmId); }
                 $del->bind_param('ii', $exId, $farmId);
                 if (!$del->execute()) throw new RuntimeException('Crop save failed');
             }

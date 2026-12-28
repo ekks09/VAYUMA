@@ -58,10 +58,37 @@
     if (submitter && submitter.name) payload[submitter.name] = String(submitter.value || '');
     return payload;
   }
+  function currentAccount() {
+    var meta = document.querySelector('meta[name="vayuma-account-id"]');
+    return meta && /^\d{1,12}$/.test(meta.content) && Number(meta.content) > 0 ? String(Number(meta.content)) : '';
+  }
+  /* Display-only labels for the recovery panel. Never carries raw server text. */
+  function sanitizeMeta(meta) {
+    if (!meta || typeof meta !== 'object') return null;
+    var out = {};
+    ['crop_name', 'from_label', 'to_label'].forEach(function (k) {
+      if (typeof meta[k] === 'string') out[k] = meta[k].slice(0, 80);
+    });
+    return out;
+  }
+  /* Why a replay was refused. Only the category is used by the UI, never the text. */
+  function classify(item) {
+    var status = Number(item && item.attention_status);
+    if (status === 409) return 'stale';
+    if (status === 423) return 'locked';
+    if (status === 422) return 'invalid';
+    if (status === 403) return 'auth';
+    return 'unconfirmed';
+  }
+  function failureDetail(response) {
+    var type = response.headers.get('content-type') || '';
+    if (type.indexOf('application/json') === -1) return Promise.resolve(null);
+    return response.clone().json().catch(function () { return null; });
+  }
   function queueKey(item) {
     return String(item.account_id || '') + ':' + String(item.client_request_uuid || '') + ':' + String(item.endpoint || '');
   }
-  function enqueue(form, payload) {
+  function enqueue(form, payload, meta) {
     var account = accountId(form);
     if (!account) {
       say(form, isSwahili() ? 'Hifadhi imeshindikana. Ingia tena kisha ujaribu.' : 'Could not save this change locally. Sign in and try again.', 'error');
@@ -78,6 +105,32 @@
       payload: payload,
       queued_at: new Date().toISOString()
     };
+    if (String(payload.action || '') === 'set_stage') {
+      // Several queued taps on one crop collapse into a single pending change.
+      // The first tap's expected_stage is the value the server last confirmed.
+      var sameCrop = items.findIndex(function (existing) {
+        return existing.account_id === item.account_id && existing.endpoint === item.endpoint
+          && !existing.needs_attention && existing.payload && existing.payload.action === 'set_stage'
+          && String(existing.payload.crop_id) === String(payload.crop_id);
+      });
+      if (sameCrop >= 0) {
+        var previous = items[sameCrop];
+        payload.client_request_uuid = previous.client_request_uuid;
+        payload.idempotency_key = previous.client_request_uuid;
+        if (Object.prototype.hasOwnProperty.call(previous.payload, 'expected_stage')) payload.expected_stage = previous.payload.expected_stage;
+        item.payload = payload;
+        item.client_request_uuid = previous.client_request_uuid;
+        item.meta = sanitizeMeta(meta) || previous.meta || null;
+        items[sameCrop] = item;
+        if (!save(items)) {
+          say(form, isSwahili() ? 'Hifadhi ya kifaa haipatikani. Usifunge ukurasa; jaribu tena ukiwa mtandaoni.' : 'Device storage is unavailable. Keep this page open and retry when connected.', 'error');
+          return false;
+        }
+        say(form, isSwahili() ? 'Imehifadhiwa kwenye kifaa hiki — itasawazishwa mtandao ukirudi.' : 'Saved on this device, not yet on the server. It will sync when you reconnect.', 'pending');
+        return true;
+      }
+    }
+    item.meta = sanitizeMeta(meta);
     if (!items.some(function (existing) { return queueKey(existing) === queueKey(item); })) {
       if (items.length >= 100) {
         say(form, isSwahili() ? 'Foleni imejaa; unganisha mtandao na usawazishe kwanza.' : 'The offline queue is full. Reconnect and sync before adding another save.', 'error');
@@ -129,7 +182,9 @@
     if (/^setup_wizard_step_[123]$/.test(String(item.endpoint || '')) || item.endpoint === 'save_farm_step') {
       return setupRedirectIsSuccess(item, response);
     }
-    return !/login\.php/i.test(response.url || '');
+    // Non-setup endpoints must answer with explicit JSON. A redirect (even to
+    // the same page) or HTML is not proof that the change was saved.
+    return false;
   }
   function submitSetupOnline(form, payload) {
     var account = accountId(form);
@@ -183,9 +238,21 @@
             var applied = await expectedSuccess(item, response);
             if (applied) completed.add(queueKey(item));
             else {
-              var updated = Object.assign({}, item, { needs_attention: true });
-              attention.set(queueKey(item), updated);
-              if (response.status >= 500 || response.status === 0) retry.add(queueKey(item));
+              var detail = await failureDetail(response);
+              if (response.status === 401 || response.status >= 500 || (detail && detail.retryable === true)) {
+                // Signed out, server down, or a transient transaction conflict:
+                // nothing was applied. Keep the item untouched, stop, and retry later.
+                retry.add(queueKey(item));
+                break;
+              }
+              // 403 (session/CSRF), 409 (stale stage), 423 (locked), 422 (invalid), or an
+              // unconfirmed reply: keep the item for the farmer to resolve. Never drop it.
+              attention.set(queueKey(item), Object.assign({}, item, {
+                needs_attention: true,
+                attention_status: response.status,
+                attention_stage: detail && typeof detail.stage === 'string' ? detail.stage : null,
+                attention_at: new Date().toISOString()
+              }));
             }
           } catch (e) {
             retry.add(queueKey(item));
@@ -211,7 +278,13 @@
           }
         });
         save(result);
-        document.dispatchEvent(new CustomEvent('vayuma:offline-queue-replayed', { detail: { account_id: account, synced: completed.size, pending: result.filter(function (item) { return String(item.account_id || '') === account; }).length } }));
+        var accountItems = result.filter(function (item) { return String(item.account_id || '') === account; });
+        document.dispatchEvent(new CustomEvent('vayuma:offline-queue-replayed', { detail: {
+          account_id: account,
+          synced: completed.size,
+          needs_attention: accountItems.filter(function (item) { return item.needs_attention; }).length,
+          pending: accountItems.filter(function (item) { return !item.needs_attention; }).length
+        } }));
       } finally { replaying = false; }
     })();
   }
@@ -219,6 +292,7 @@
   document.addEventListener('submit', function (e) {
     var form = e.target;
     if (!form || form.tagName !== 'FORM' || !form.hasAttribute('data-offline-queue')) return;
+    if (e.defaultPrevented && !(/^setup_wizard_step_[123]$/.test(form.getAttribute('data-offline-queue') || '') || form.getAttribute('data-offline-queue') === 'save_farm_step')) return;
     var account = accountId(form);
     if (!account) { e.preventDefault(); say(form, 'Sign in again before saving this change.', 'error'); unlock(form); return; }
     // Setup forms use fetch so a connection loss during an online POST is also
@@ -254,5 +328,47 @@
   window.addEventListener('pageshow', function () { if (navigator.onLine !== false) replay(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { if (navigator.onLine !== false) replay(); });
   else if (navigator.onLine !== false) replay();
-  window.vayumaOfflineQueue = { load: load, replay: replay };
+  window.vayumaOfflineQueue = {
+    load: load,
+    replay: replay,
+    classify: classify,
+    keyOf: queueKey,
+    accountId: currentAccount,
+    /* Queue a save from a page script that already prevented its own submit. */
+    enqueueForm: function (form, payload, meta) { return enqueue(form, payload, meta); },
+    /* Items the farmer must resolve, for this signed-in account only. */
+    attention: function () {
+      var account = currentAccount();
+      return load().filter(function (item) { return item.needs_attention && String(item.account_id || '') === account; });
+    },
+    /* Explicit discard. The change is removed; nothing is sent. */
+    discard: function (key) {
+      var items = load();
+      var next = items.filter(function (item) { return queueKey(item) !== key; });
+      return next.length !== items.length && save(next);
+    },
+    /* Record a fresh server answer on a rejected item (e.g. the crop is now locked). */
+    update: function (key, fields) {
+      var items = load();
+      var index = items.findIndex(function (item) { return queueKey(item) === key; });
+      if (index < 0) return false;
+      items[index] = Object.assign({}, items[index], fields);
+      return save(items);
+    },
+    /* Replace a rejected item with a freshly checked one (new idempotency key). */
+    requeue: function (key, payload, meta) {
+      var items = load();
+      var index = items.findIndex(function (item) { return queueKey(item) === key; });
+      if (index < 0) return false;
+      var old = items[index];
+      payload.client_request_uuid = uuid();
+      payload.idempotency_key = payload.client_request_uuid;
+      items[index] = {
+        action: old.action, endpoint: old.endpoint, account_id: old.account_id,
+        client_request_uuid: payload.client_request_uuid, payload: payload,
+        meta: sanitizeMeta(meta) || old.meta || null, queued_at: new Date().toISOString()
+      };
+      return save(items);
+    }
+  };
 })();

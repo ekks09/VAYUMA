@@ -22,6 +22,7 @@ require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
 require_once __DIR__ . '/lib/farm_season.php';
 require_once __DIR__ . '/lib/farmer_hub_intelligence.php';
+require_once __DIR__ . '/lib/crop_stage_service.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['logged_in'] ?? false) !== true) { header('Location: login.php'); exit; }
 if (($_SESSION['role'] ?? '') !== 'farmer') { header('Location: dashboard.php'); exit; }
@@ -121,7 +122,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
     <div class="va-main--content" style="min-width:0;">
       <link rel="stylesheet" href="frontend/css/farm-workspace.css?v=4">
       <link rel="stylesheet" href="frontend/css/farm-calendar.css?v=4">
-      <link rel="stylesheet" href="frontend/css/crops-enterprises.css?v=2">
+      <link rel="stylesheet" href="frontend/css/crops-enterprises.css?v=4">
 
       <?php /* No in-content subnav: the sidebar + mobile dock already link every workspace section. */ ?>
 
@@ -179,6 +180,13 @@ require_once __DIR__ . '/includes/ui_simple.php';
             </ul>
           </div>
         <?php else: ?>
+        <section class="fw-section fw-recovery" data-recovery aria-labelledby="fwRecoveryTitle" hidden>
+          <div class="fw-section--head">
+            <div><h2 id="fwRecoveryTitle">Saved changes need attention</h2><p class="fw-recovery__count" data-recovery-count></p></div>
+          </div>
+          <p class="fw-recovery__intro">These stage changes were saved on this device but were not applied as entered. Nothing is applied again until you confirm it.</p>
+          <ul class="fw-recovery__list" data-recovery-list></ul>
+        </section>
         <section class="fw-section">
           <div class="fw-section--head">
             <div><h2>On <?= htmlspecialchars((string)($selectedFarm['farm_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?> (<?= count($crops) ?>)</h2></div>
@@ -219,7 +227,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
               $harvestedQty = ($targetQty > 0 && $targetUnit !== '') ? (float)($harvestTotals[$entId][$targetUnit] ?? 0) : 0.0;
               $entHarvestRows = array_slice(array_values(array_filter($harvestLogs, static fn($row) => (int)($row['crop_id'] ?? 0) === $entId)), 0, 3);
             ?>
-            <article class="fw-ent" data-crop-card data-crop-id="<?= $entId ?>" data-crop-name="<?= $entTitle ?>" data-stage-index="<?= $entStageIndex ?>" data-stage-count="<?= count($entShownStages) ?>" data-stage-keys="<?= htmlspecialchars(json_encode($entStageKeys), ENT_QUOTES, 'UTF-8') ?>" data-stage-labels="<?= htmlspecialchars(json_encode($entShownStages, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>">
+            <article class="fw-ent" data-crop-card data-stored-stage="<?= htmlspecialchars((string)($c['current_stage'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-locked="<?= !empty($c['stage_locked_at']) ? '1' : '0' ?>" data-crop-id="<?= $entId ?>" data-crop-name="<?= $entTitle ?>" data-stage-index="<?= $entStageIndex ?>" data-stage-count="<?= count($entShownStages) ?>" data-stage-keys="<?= htmlspecialchars(json_encode($entStageKeys), ENT_QUOTES, 'UTF-8') ?>" data-stage-labels="<?= htmlspecialchars(json_encode($entShownStages, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>">
               <div class="fw-ent__top">
                 <span class="fw-ent--icon"><svg class="va-icon" aria-hidden="true"><use href="frontend/images/icons.svg?v=20261218#va-icon-<?= htmlspecialchars($entIcon, ENT_QUOTES, 'UTF-8') ?>"/></svg></span>
                 <div class="fw-ent__identity">
@@ -239,12 +247,12 @@ require_once __DIR__ . '/includes/ui_simple.php';
               <?php if ($targetQty > 0 && $harvestedQty > 0): $entPct = min(100, (int)round($harvestedQty / $targetQty * 100)); ?><div class="fw-ent__harvest-progress"><span style="width:<?= $entPct ?>%"></span></div><p class="fw-ent__season">Harvested <?= htmlspecialchars(rtrim(rtrim((string)$harvestedQty, '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($targetUnit, ENT_QUOTES, 'UTF-8') ?> of <?= htmlspecialchars(rtrim(rtrim((string)$targetQty, '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($targetUnit, ENT_QUOTES, 'UTF-8') ?> (<?= $entPct ?>%)</p><?php endif; ?>
               <div class="fw-ent__actions">
                 <form method="post" action="auth/update_farm_crops.php" data-stage-form data-stage-direction="back" data-offline-queue="update_farm_crops">
-                  <?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_stage"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><input type="hidden" name="stage" value="<?= htmlspecialchars($entPrevKey, ENT_QUOTES, 'UTF-8') ?>">
-                  <button type="submit" class="fw-stage-back" <?= $entPrevKey === '' ? 'disabled aria-disabled="true"' : '' ?> aria-label="Move <?= $entTitle ?> to the previous stage">←</button>
+                  <?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_stage"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><input type="hidden" name="expected_stage" value="<?= htmlspecialchars((string)($c['current_stage'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="stage" value="<?= htmlspecialchars($entPrevKey, ENT_QUOTES, 'UTF-8') ?>">
+                  <button type="submit" class="fw-stage-back" <?= ($entPrevKey === '' || !empty($c['stage_locked_at'])) ? 'disabled aria-disabled="true"' : '' ?> aria-label="Move <?= $entTitle ?> to the previous stage">←</button>
                 </form>
                 <form method="post" action="auth/update_farm_crops.php" data-stage-form data-stage-direction="next" data-offline-queue="update_farm_crops">
-                  <?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_stage"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><input type="hidden" name="stage" value="<?= htmlspecialchars($entTargetKey, ENT_QUOTES, 'UTF-8') ?>">
-                  <button type="submit" class="fw-stage-next" <?= $entTargetKey === '' ? 'disabled aria-disabled="true"' : '' ?> data-stage-next><?= $entTargetKey === '' ? '✓ Complete' : 'Next: ' . htmlspecialchars($entNextLabel, ENT_QUOTES, 'UTF-8') . ' →' ?></button>
+                  <?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_stage"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><input type="hidden" name="expected_stage" value="<?= htmlspecialchars((string)($c['current_stage'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="stage" value="<?= htmlspecialchars($entTargetKey, ENT_QUOTES, 'UTF-8') ?>">
+                  <button type="submit" class="fw-stage-next" <?= ($entTargetKey === '' || !empty($c['stage_locked_at'])) ? 'disabled aria-disabled="true"' : '' ?> data-stage-next>Next</button>
                 </form>
                 <button type="button" class="fw-harvest-open" data-sheet-open="harvest-<?= $entId ?>">Log harvest</button>
               </div>
@@ -261,7 +269,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
             <dialog class="fw-sheet" id="crop-options-<?= $entId ?>" aria-labelledby="crop-options-title-<?= $entId ?>">
               <div class="fw-sheet__head"><h2 id="crop-options-title-<?= $entId ?>"><?= $entTitle ?> options</h2><button type="button" class="fw-sheet__close" data-sheet-close aria-label="Close">×</button></div>
               <div class="fw-sheet__actions">
-                <?php if ($entStageIndex > 0): ?><form method="post" action="auth/update_farm_crops.php" data-stage-form data-stage-direction="back" data-crop-card-id="<?= $entId ?>" data-offline-queue="update_farm_crops"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_stage"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><input type="hidden" name="stage" value="<?= htmlspecialchars($entPrevKey, ENT_QUOTES, 'UTF-8') ?>"><button type="submit">← Go back to previous stage</button></form><?php endif; ?>
+                <?php if ($entStageIndex > 0): ?><form method="post" action="auth/update_farm_crops.php" data-stage-form data-stage-direction="back" data-crop-card-id="<?= $entId ?>" data-offline-queue="update_farm_crops"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_stage"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><input type="hidden" name="expected_stage" value="<?= htmlspecialchars((string)($c['current_stage'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="stage" value="<?= htmlspecialchars($entPrevKey, ENT_QUOTES, 'UTF-8') ?>"><button type="submit">← Go back to previous stage</button></form><?php endif; ?>
                 <?php if (!$entIsLivestock): ?><form method="post" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" class="fw-sheet__inline-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="anchor"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><label><?= $c['production_type'] === 'perennial' ? 'Establishment date' : 'Planting date' ?><input type="date" name="anchor_date" value="<?= htmlspecialchars((string)($c['production_type'] === 'perennial' ? ($c['establishment_date'] ?? '') : ($c['planting_date'] ?? '')), ENT_QUOTES, 'UTF-8') ?>" required></label><button type="submit">Save date</button></form>
                 <form method="post" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" class="fw-sheet__inline-form"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="update_season"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><label>Variety (optional)<input type="text" name="variety" maxlength="120" value="<?= htmlspecialchars((string)($c['variety'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. H614"></label><label>Farm area in acres (optional)<input type="number" name="acreage" min="0" step="0.01" value="<?= htmlspecialchars((string)($c['acreage'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"></label><div class="fw-sheet__row"><label>Harvest from<input type="date" name="harvest_start" value="<?= htmlspecialchars((string)($c['harvest_start'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"></label><label>Harvest until<input type="date" name="harvest_end" value="<?= htmlspecialchars((string)($c['harvest_end'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"></label></div><div class="fw-sheet__row"><label>Target yield<input type="number" name="target_yield" min="0" step="0.01" value="<?= htmlspecialchars((string)($c['target_yield'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"></label><label>Yield unit<select name="target_yield_unit"><option value="">Choose</option><?php foreach (vayuma_season_units() as $u): ?><option value="<?= htmlspecialchars($u, ENT_QUOTES, 'UTF-8') ?>" <?= ($c['target_yield_unit'] ?? '') === $u ? 'selected' : '' ?>><?= htmlspecialchars($u, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></label></div><button type="submit">Save season details</button></form><?php endif; ?>
                 <?php if ((int)$c['is_primary'] !== 1): ?><form method="post" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops"><?= vayuma_csrf_field() ?><input type="hidden" name="action" value="set_primary"><input type="hidden" name="farm_id" value="<?= $farmId ?>"><input type="hidden" name="crop_id" value="<?= $entId ?>"><button type="submit">☆ Set as main crop</button></form><?php endif; ?>
@@ -274,11 +282,14 @@ require_once __DIR__ . '/includes/ui_simple.php';
                       if ($stageTs) $stageSince = date('j M Y', $stageTs);
                   }
                   $stageNowKey = $entIdx >= 0 && isset($entStageKeys[$entIdx]) ? $entStageKeys[$entIdx] : '';
+                  $cropLocked = !empty($c['stage_locked_at']);
                 ?>
                 <div class="fw-stage" data-stage-panel>
                   <p class="fw-stage__status">
-                    <?php if ($stageLocked): ?>
-                      Locked at <strong><?= htmlspecialchars($entCurrentLabel, ENT_QUOTES, 'UTF-8') ?></strong><?= $stageSince !== '' ? ' · saved ' . htmlspecialchars($stageSince, ENT_QUOTES, 'UTF-8') : '' ?>
+                    <?php if ($cropLocked): ?>
+                      🔒 Locked at <strong><?= htmlspecialchars($entCurrentLabel, ENT_QUOTES, 'UTF-8') ?></strong><?= $stageSince !== '' ? ' · saved ' . htmlspecialchars($stageSince, ENT_QUOTES, 'UTF-8') : '' ?>
+                    <?php elseif ($stageLocked): ?>
+                      Saved at <strong><?= htmlspecialchars($entCurrentLabel, ENT_QUOTES, 'UTF-8') ?></strong><?= $stageSince !== '' ? ' · saved ' . htmlspecialchars($stageSince, ENT_QUOTES, 'UTF-8') : '' ?>
                     <?php elseif ($stageNowKey !== ''): ?>
                       Following planting dates: <strong><?= htmlspecialchars($entCurrentLabel, ENT_QUOTES, 'UTF-8') ?></strong>
                     <?php else: ?>
@@ -290,27 +301,50 @@ require_once __DIR__ . '/includes/ui_simple.php';
                     <input type="hidden" name="action" value="set_stage">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
                     <input type="hidden" name="crop_id" value="<?= $entId ?>">
+                    <input type="hidden" name="expected_stage" value="<?= htmlspecialchars((string)($c['current_stage'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                     <fieldset class="fw-stage__opts">
                       <legend class="fw-stage__legend">Crop stage</legend>
                       <?php foreach ($entCropStages as $stageOpt): ?>
                         <label class="fw-stage__opt<?= $stageOpt['key'] === $stageNowKey ? ' is-current' : '' ?>">
-                          <input type="radio" name="stage" value="<?= htmlspecialchars($stageOpt['key'], ENT_QUOTES, 'UTF-8') ?>"<?= $stageOpt['key'] === $stageNowKey ? ' checked' : '' ?>>
+                          <input type="radio" name="stage" value="<?= htmlspecialchars($stageOpt['key'], ENT_QUOTES, 'UTF-8') ?>"<?= $stageOpt['key'] === $stageNowKey ? ' checked' : '' ?><?= $cropLocked ? ' disabled' : '' ?>>
                           <span><?= htmlspecialchars(vayuma_fh_tr($stageOpt['label_key']), ENT_QUOTES, 'UTF-8') ?></span>
                         </label>
                       <?php endforeach; ?>
                     </fieldset>
                     <div class="fw-stage__actions">
-                      <button type="submit" class="va-btn va-btn--primary va-btn--sm">Save &amp; lock stage</button>
+                      <button type="submit" class="va-btn va-btn--primary va-btn--sm"<?= $cropLocked ? ' disabled' : '' ?>>Save stage</button>
                     </div>
                   </form>
-                  <?php if ($stageLocked): ?>
-                  <form method="POST" action="auth/update_farm_crops.php" data-offline-queue="update_farm_crops" class="fw-stage__unlock">
+                  <?php if ($stageLocked && !$cropLocked): ?>
+                  <form method="POST" action="auth/update_farm_crops.php" class="fw-stage__unlock">
                     <?= vayuma_csrf_field() ?>
                     <input type="hidden" name="action" value="clear_stage">
                     <input type="hidden" name="farm_id" value="<?= $farmId ?>">
                     <input type="hidden" name="crop_id" value="<?= $entId ?>">
                     <button type="submit" class="va-btn va-btn--outline va-btn--sm">Use planting dates instead</button>
                   </form>
+                  <?php endif; ?>
+                  <?php if ($cropLocked): ?>
+                  <div class="fw-stage__locked" role="status">
+                    <strong>🔒 Locked · stage saved</strong>
+                    <p>Manual stage changes are turned off for this crop, and its planting and establishment dates are locked too. The Intelligence Engine uses this saved stage for recommendations. Automated stage progression for locked crops is not available yet. For further assistance or changes, please contact the VAYUMA Administrator.</p>
+                  </div>
+                  <?php elseif ($stageLocked): ?>
+                  <button type="button" class="va-btn va-btn--outline va-btn--sm fw-stage__lock-open" data-lock-open aria-haspopup="dialog">Lock Current Growth Stage</button>
+                  <dialog class="fw-lock-dialog" data-lock-dialog aria-labelledby="fwLockTitle<?= $entId ?>">
+                    <form method="POST" action="auth/update_farm_crops.php" class="fw-lock-dialog__form">
+                      <?= vayuma_csrf_field() ?>
+                      <input type="hidden" name="action" value="lock_stage">
+                      <input type="hidden" name="farm_id" value="<?= $farmId ?>">
+                      <input type="hidden" name="crop_id" value="<?= $entId ?>">
+                      <h3 id="fwLockTitle<?= $entId ?>">Lock <?= $entTitle ?> at <?= htmlspecialchars($entCurrentLabel, ENT_QUOTES, 'UTF-8') ?>?</h3>
+                      <p>Once locked, you will no longer be able to change this crop's growth stage manually. VAYUMA will retain the recorded stage and use available agricultural intelligence to provide relevant guidance. Automated stage progression is not currently available. For assistance with changing a locked crop, contact the VAYUMA Administrator.</p>
+                      <div class="fw-lock-dialog__actions">
+                        <button type="button" class="va-btn va-btn--outline va-btn--sm" data-lock-cancel>Cancel</button>
+                        <button type="submit" class="va-btn va-btn--primary va-btn--sm">Confirm &amp; Lock</button>
+                      </div>
+                    </form>
+                  </dialog>
                   <?php endif; ?>
                   <p class="fw-stage__note">The Intelligence Engine uses this stage for recommendations and growth actions.</p>
                 </div>
@@ -449,7 +483,7 @@ require_once __DIR__ . '/includes/ui_simple.php';
 </main>
 
 <div class="va-netstatus" id="vaNetStatus" role="status" aria-live="polite"></div>
-<script src="frontend/js/farm-workspace.js?v=3" defer></script>
+<script src="frontend/js/farm-workspace.js?v=5" defer></script>
 <?php $hideRecsFab = true; ?>
 <?php require __DIR__ . '/includes/recommendations_drawer.php'; ?>
 <?php require __DIR__ . '/includes/mobile_bottom_nav.php'; ?>

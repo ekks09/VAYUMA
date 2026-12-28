@@ -64,7 +64,7 @@ test('lifecycle stages, countdowns and server-side advance', () => {
   assert.match(dash, /fd_action.*advance_stage/);
   assert.match(dash, /hash_equals\(\$fdStageToken/);
   assert.match(dash, /f\.user_id = \?/, 'advance verifies ownership');
-  assert.match(dash, /UPDATE farm_crops SET current_stage = \?/);
+  assert.match(dash, /vayuma_crop_stage_set\(/, 'advance writes through the shared stage service (lock and ownership enforced there)');
   assert.match(dash, /vayuma_fh_lifecycle\(\$fdStageCrop/, 'next stage computed server-side');
   const lib = read('lib/farmer_dashboard.php');
   assert.match(lib, /vayuma_fh_render_lifecycle\(/);

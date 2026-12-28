@@ -12,8 +12,9 @@ const read = (p) => fs.readFileSync(path.join(app, p), 'utf8');
 
 test('farm_crops rows carry the farmer-confirmed stage, with a missing-column fallback', () => {
   const ws = read('includes/farm_workspace.php');
-  assert.match(ws, /current_stage, stage_updated_at, created_at/, 'current_stage selected');
-  assert.match(ws, /catch \(Throwable \$missingStage\)/, 'legacy select when the column is absent');
+  assert.match(ws, /current_stage, stage_updated_at/, 'current_stage selected');
+  assert.match(ws, /vayuma_crop_stage_lock_select\(\$conn\)/, 'lock column read only once the migration has added it');
+  assert.doesNotMatch(ws, /'created_at' \. \$tail/, 'no legacy fallback that drops the stage columns');
 });
 
 test('Intelligence Engine reads the manual stage before the date-derived stage', () => {
@@ -36,10 +37,12 @@ test('Crops offers a stage picker that saves through set_stage with ownership ch
   const at = upd.indexOf("if ($action === 'set_stage')");
   assert.ok(at > 0, 'set_stage handler exists');
   const handler = upd.slice(at, upd.indexOf("if ($action === 'update_season')", at));
-  assert.match(handler, /array_column\(vayuma_fh_stages\(\), \'key\'\)|cropKeys = array_column/, 'stage validated against the 8 keys');
-  assert.match(handler, /in_array\(\$stage, \$allowedStages, true\)/, 'stage must be an allowed key');
-  assert.match(handler, /WHERE id=\? AND farm_id=\?/, 'crop must belong to the farm');
-  assert.match(handler, /UPDATE farm_crops SET current_stage = \?, stage_updated_at = NOW\(\)/, 'persists stage');
+  assert.match(handler, /vayuma_crop_stage_set\(/, 'handler delegates to the shared service');
+  const svc = read('lib/crop_stage_service.php');
+  assert.match(svc, /vayuma_crop_stage_allowed_keys\(/, 'service validates against the allowed keys');
+  assert.match(svc, /in_array\(\$stage, vayuma_crop_stage_allowed_keys\(\$crop\), true\)|in_array\(\$stage, \$allowed, true\)/, 'stage must be an allowed key');
+  assert.match(svc, /f\.user_id = \? AND f\.status = 'active'/, 'ownership and active farm enforced in the service');
+  assert.match(svc, /UPDATE farm_crops SET current_stage = \?, stage_updated_at = NOW\(\)/, 'persists stage in the service');
 });
 
 test('notifications: cap always applies (default 4), Nairobi day, quiet hours in Nairobi time', () => {
@@ -119,14 +122,17 @@ test('Stage panel lists all 8 stages and saves/locks through set_stage; unlock u
   const crops = read('crops_enterprises.php');
   assert.match(crops, /foreach \((vayuma_fh_stages\(\)|\$entCropStages) as \$stageOpt\)/, 'every stage rendered');
   assert.match(crops, /name="action" value="set_stage"/);
-  assert.match(crops, /Save &amp; lock stage/);
+  assert.match(crops, /Lock Current Growth Stage/, 'approved button label');
   assert.match(crops, /name="action" value="clear_stage"/);
   const upd = read('auth/update_farm_crops.php');
   const at = upd.indexOf("if ($action === 'clear_stage')");
   assert.ok(at > 0, 'clear_stage handler exists');
   const handler = upd.slice(at, upd.indexOf("if ($action === 'update_season')", at));
-  assert.match(handler, /WHERE id=\? AND farm_id=\?/, 'ownership check');
-  assert.match(handler, /current_stage = NULL, stage_updated_at = NULL/, 'clears the lock');
+  assert.match(handler, /vayuma_crop_stage_clear\(/, 'handler delegates to the shared service');
+  const clearSvc = read('lib/crop_stage_service.php');
+  assert.match(clearSvc, /function vayuma_crop_stage_clear[\s\S]*vayuma_crop_stage_load_owned\(/, 'ownership check in the service');
+  assert.match(clearSvc, /current_stage = NULL, stage_updated_at = NULL/, 'clears the stage');
+  assert.match(clearSvc, /stage_locked_at'\]\)\)[\s\S]{0,120}423/, 'locked crops are refused');
 });
 
 test('Stage grid is fluid (2/4/8 columns) with no fixed-width stage controls', () => {

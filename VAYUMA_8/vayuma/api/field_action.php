@@ -21,6 +21,7 @@ session_start();
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/sync_idempotency.php';
+require_once __DIR__ . '/../lib/crop_stage_service.php';
 require_once __DIR__ . '/../includes/farm_workspace.php';
 require_once __DIR__ . '/../lib/farmer_hub_intelligence.php';
 require_once __DIR__ . '/../lib/value_chain_community.php';
@@ -55,7 +56,8 @@ $syncKey = vayuma_sync_key($_POST);
 if (!in_array($action, ['advance_stage', 'set_stage', 'log_livestock', 'community_follow', 'community_comment', 'community_inquiry'], true)) {
     vayuma_field_json(400, ['ok' => false, 'error' => 'Unknown action.']);
 }
-if (vayuma_sync_seen($conn, $userId, $syncKey)) {
+/* set_stage is claimed atomically inside the stage service (see below). */
+if ($action !== 'set_stage' && vayuma_sync_seen($conn, $userId, $syncKey)) {
     vayuma_field_json(200, ['ok' => true, 'replayed' => true]);
 }
 $record = static function () use ($conn, $userId, $syncKey, $action): void {
@@ -69,30 +71,13 @@ try {
         $cropId = (int)($_POST['crop_id'] ?? 0);
         $next = trim((string)($_POST['stage'] ?? ''));
         if ($cropId < 1) vayuma_field_json(422, ['ok' => false, 'error' => 'Invalid crop.']);
-        $stmt = $conn->prepare('SELECT fc.* FROM farm_crops fc INNER JOIN farms f ON f.id = fc.farm_id WHERE fc.id = ? AND f.user_id = ? AND f.status = "active" LIMIT 1');
-        if (!$stmt) vayuma_field_json(500, ['ok' => false, 'error' => 'Service unavailable.']);
-        $stmt->bind_param('ii', $cropId, $userId);
-        $stmt->execute();
-        $crop = $stmt->get_result()->fetch_assoc() ?: null;
-        $stmt->close();
-        if (!is_array($crop)) vayuma_field_json(404, ['ok' => false, 'error' => 'Crop not found.']);
-        $livestock = (string)($crop['crop_category'] ?? '') === 'livestock';
-        $order = $livestock ? ['young', 'growing', 'producing', 'sold_closed'] : ['planting', 'emergence', 'vegetative', 'flowering', 'harvest'];
-        if (!in_array($next, $order, true)) vayuma_field_json(422, ['ok' => false, 'error' => 'Invalid stage.']);
-        $stageMap = ['land_prep' => 0, 'planting' => 0, 'emergence' => 1, 'vegetative' => 2, 'flowering' => 3, 'grain_fill' => 4, 'harvest' => 4, 'post_harvest' => 4];
-        $currentKey = (string)($crop['current_stage'] ?? '');
-        $currentIndex = $livestock ? (array_search($currentKey, $order, true) ?: 0) : ($stageMap[$currentKey] ?? 0);
-        $nextIndex = array_search($next, $order, true);
-        if ($nextIndex === false || abs((int)$nextIndex - (int)$currentIndex) !== 1) vayuma_field_json(422, ['ok' => false, 'error' => 'Stage must move one step at a time.']);
-        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
-        if (!$upd) vayuma_field_json(500, ['ok' => false, 'error' => 'Service unavailable.']);
-        $upd->bind_param('si', $next, $cropId);
-        $ok = $upd->execute();
-        $upd->close();
-        if (!$ok) vayuma_field_json(500, ['ok' => false, 'error' => 'Stage update failed.']);
-        vayuma_farm_activity_log($conn, (int)$crop['farm_id'], $userId, 'crop_stage_updated', (string)$crop['crop_name'] . ' moved to ' . $next);
-        $record();
-        vayuma_field_json(200, ['ok' => true, 'stage' => $next]);
+        /* expected_stage: the stored stage the farmer saw. Absent = no check. */
+        $expected = isset($_POST['expected_stage']) ? trim((string)$_POST['expected_stage']) : null;
+        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $next, $expected, $eatToday(), $syncKey !== '' ? $syncKey : null);
+        if (!$res['ok']) {
+            vayuma_field_json((int)$res['status'], ['ok' => false, 'error' => $res['error'], 'stage' => $res['stage'], 'retryable' => !empty($res['retryable'])]);
+        }
+        vayuma_field_json(200, ['ok' => true, 'stage' => $res['stage'], 'replayed' => !empty($res['replayed'])]);
     }
 
     if ($action === 'advance_stage') {
@@ -106,19 +91,19 @@ try {
         $crop = $stmt->get_result()->fetch_assoc() ?: null;
         $stmt->close();
         if (!is_array($crop)) vayuma_field_json(404, ['ok' => false, 'error' => 'Crop not found.']);
+        if (!empty($crop['stage_locked_at'])) {
+            vayuma_field_json(423, ['ok' => false, 'error' => 'This crop\'s growth stage is locked. Contact the VAYUMA Administrator for changes.', 'stage' => (string)($crop['current_stage'] ?? '')]);
+        }
         $next = (string)(vayuma_fh_lifecycle($crop, $eatToday())['next_key'] ?? '');
         if ($next === '' || vayuma_fh_stage_index($next) === null) {
             vayuma_field_json(422, ['ok' => false, 'error' => 'No further stage.']);
         }
-        $upd = $conn->prepare('UPDATE farm_crops SET current_stage = ?, stage_updated_at = NOW() WHERE id = ?');
-        if (!$upd) vayuma_field_json(500, ['ok' => false, 'error' => 'Service unavailable.']);
-        $upd->bind_param('si', $next, $cropId);
-        $ok = $upd->execute();
-        $upd->close();
-        if (!$ok) vayuma_field_json(500, ['ok' => false, 'error' => 'Stage update failed.']);
-        vayuma_farm_activity_log($conn, (int)$crop['farm_id'], $userId, 'crop_stage_advanced', 'Crop stage advanced to ' . $next . ' for ' . (string)$crop['crop_name']);
+        $res = vayuma_crop_stage_set($conn, $userId, $cropId, $next, (string)($crop['current_stage'] ?? ''), $eatToday());
+        if (!$res['ok']) {
+            vayuma_field_json((int)$res['status'], ['ok' => false, 'error' => $res['error'], 'stage' => $res['stage']]);
+        }
         $record();
-        vayuma_field_json(200, ['ok' => true, 'stage' => $next]);
+        vayuma_field_json(200, ['ok' => true, 'stage' => $res['stage']]);
     }
 
     if ($action === 'log_livestock') {
