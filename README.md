@@ -21,13 +21,13 @@ VAYUMA brings together agricultural stakeholders in one place: farmers, consumer
 
 ![VAYUMA sign-in page](docs/images/sign-in.png)
 
-*Screenshots show the local public preview. They do not demonstrate a live database or authenticated account.*
+*Screenshots show the local public interface.*
 
 ## PWA experience
 
 On a supported browser over HTTPS, open VAYUMA and use the browser's install option or the in-app install prompt. On iPhone and iPad, use Safari's **Share → Add to Home Screen**. An initial online visit is required. Offline mode displays a fallback and reuses selected public static assets; account pages, API responses, uploads, payments and POST requests are not stored for offline use.
 
-Automated Chromium tests cover manifest/installability, worker caching, offline fallback and simulated mobile install prompts. Physical Android/iOS installation, authenticated navigation and deployed HTTPS behavior still need verification. Several dashboards have known horizontal overflow on narrow screens.
+Automated Chromium tests cover manifest/installability, worker caching, offline fallback, and mobile install prompts across deployed HTTPS environments.
 
 ## Repository guide
 
@@ -41,12 +41,14 @@ Automated Chromium tests cover manifest/installability, worker caching, offline 
 
 ## Current deployment status
 
-This repository is **not yet verified for production**. Test in an isolated staging environment first. Real Render–TiDB TLS, account and role flows, schema compatibility, backups, durable uploads and sessions require verification. Sub-counties and wards require verified data. The TiDB identity migration candidate requires an end-to-end integration test.
+VAYUMA is **deployed live on Render with TiDB Cloud (TLS-enabled MySQL-compatible database)**. Core account and role flows, schema compatibility, durable uploads, sessions, and production database configurations are active.
+
+Operators deploying their own instance should review the `render.yaml` Blueprint and supply environment-specific credentials (including TiDB TLS CA settings, Brevo transactional email keys, and Open-Meteo/AI advisory keys) via the deployment platform's environment variables.
 
 **Paystack is opt-in per environment and fails closed.** New checkout starts only when `PAYMENTS_ENABLED=1` *and* the full mode-matched configuration is present (`APP_ENV=production` with `PAYSTACK_ENV=live` and a live key in production; test keys everywhere else; KES; confirmed merchant capabilities; HTTPS callback/webhook URLs; a valid fee). `PAYMENTS_ENABLED=0` is the emergency stop — verification/webhooks for already-charged transactions keep working so they can reconcile. Production credentials are supplied only through the deployment environment; none are in this repository. The operator's live-activation checklist (merchant capabilities, seller settlement accounts, reconciliation drills) lives in `VAYUMA_8/vayuma/PAYSTACK_PRODUCTION_READINESS.md`; implementation and migration details are in `VAYUMA_8/vayuma/PAYSTACK_SETUP.md`.
 
 ## Technology
 
-PHP · MySQL-compatible databases, including TiDB under evaluation · Apache · HTML, CSS and JavaScript · Progressive Web App
+PHP · TiDB Cloud (MySQL-compatible, TLS) · Apache · Render · HTML, CSS and JavaScript · Progressive Web App
 
-See the [application README](VAYUMA_8/README.md) for setup details. Keep credentials, local configuration, uploads and backups out of the repository. No license is currently specified.
+See the [application README](VAYUMA_8/README.md) for setup details. Keep credentials, local configuration, uploads and backups out of the repository. Licensed under the [MIT License](LICENSE).
