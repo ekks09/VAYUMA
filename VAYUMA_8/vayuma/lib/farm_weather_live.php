@@ -101,14 +101,20 @@ function vayuma_livewx_from_service_bundle(array $bundle): ?array
             'time' => (string)($row['time'] ?? ''),
             'temp' => vayuma_livewx_num($row['temp_c'] ?? null),
             'rain_prob' => vayuma_livewx_num($row['rain_prob_pct'] ?? null),
+            'code' => is_numeric($row['weather_code'] ?? null) ? (int)$row['weather_code'] : null,
             'wind' => vayuma_livewx_num($row['wind_kmh'] ?? null),
             'humidity' => vayuma_livewx_num($row['humidity_pct'] ?? null),
         ];
     }
 
-    $code = is_numeric($current['weather_code'] ?? null)
-        ? (int)$current['weather_code']
-        : (is_numeric($dailyRows[0]['weather_code'] ?? null) ? (int)$dailyRows[0]['weather_code'] : null);
+    // A daily code describes the day's overall forecast, not the current sky.
+    // Never use it to fill a missing current condition.
+    $code = is_numeric($current['weather_code'] ?? null) ? (int)$current['weather_code'] : null;
+    $currentRainProbability = null;
+    if ($hourly !== []) {
+        $code ??= is_numeric($hourly[0]['code'] ?? null) ? (int)$hourly[0]['code'] : null;
+        $currentRainProbability = $hourly[0]['rain_prob'] ?? null;
+    }
     $temp = vayuma_livewx_num($current['temp_c'] ?? null);
     if ($daily === [] || ($temp === null && $code === null)) return null;
 
@@ -118,6 +124,7 @@ function vayuma_livewx_from_service_bundle(array $bundle): ?array
         'dew_point' => vayuma_livewx_num($current['dew_point_c'] ?? null),
         'humidity' => vayuma_livewx_num($current['humidity_pct'] ?? null),
         'precip' => vayuma_livewx_num($current['precipitation_mm'] ?? null),
+        'rain_prob' => $currentRainProbability,
         'code' => $code,
         'wind' => vayuma_livewx_num($current['wind_kmh'] ?? null),
         'wind_compass' => is_string($current['wind_compass'] ?? null) ? $current['wind_compass'] : null,

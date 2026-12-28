@@ -261,7 +261,10 @@ final class OpenMeteoProvider implements WeatherProviderInterface
         }
 
         $curRaw = is_array($raw['current'] ?? null) ? $raw['current'] : [];
-        $curCode = self::intOrNull($curRaw['weather_code'] ?? null) ?? ($daily[0]['weather_code'] ?? 0);
+        // Daily weather describes any conditions during the whole day. Keep a
+        // missing current code unknown instead of displaying a day's rain as
+        // the current weather.
+        $curCode = self::intOrNull($curRaw['weather_code'] ?? null);
         $curWindDeg = self::intOrNull($curRaw['wind_direction_10m'] ?? null) ?? ($daily[0]['wind_dir_deg'] ?? null);
 
         // Locate nearest hourly slot to extract live soil_temperature_0cm & soil_moisture
@@ -300,7 +303,7 @@ final class OpenMeteoProvider implements WeatherProviderInterface
             'dew_point_c' => $dewPointC,
             'precipitation_mm' => self::num($curRaw['precipitation'] ?? null),
             'weather_code' => $curCode,
-            'condition' => self::conditionLabel((int)$curCode),
+            'condition' => $curCode === null ? null : self::conditionLabel($curCode),
             'wind_kmh' => self::num($curRaw['wind_speed_10m'] ?? null),
             'wind_gusts_kmh' => self::num($curRaw['wind_gusts_10m'] ?? null),
             'wind_dir_deg' => $curWindDeg,

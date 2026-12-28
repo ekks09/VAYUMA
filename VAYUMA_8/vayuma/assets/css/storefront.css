@@ -2106,10 +2106,16 @@ body main.vayuma-store {
   .vayuma-store .mkt-store-head__sell { min-width: 58px; padding-inline: 7px; font-size: 11px; }
 }
 
-.vayuma-store .mkt-store-head__brand { display: inline-flex; align-items: center; gap: 7px; }
-.vayuma-store .mkt-store-head__brand-mark {
-  display: grid; place-items: center; flex: 0 0 30px; width: 30px; height: 30px;
-  border: 1px solid rgba(116,227,179,.28); border-radius: 10px;
-  background: linear-gradient(145deg,#1D5236,#122B1D); color: #9CF0C2;
+.vayuma-store .mkt-store-head__brand {
+  color: #E8BD62;
+  font-family: var(--font-sans, "Plus Jakarta Sans", sans-serif);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+  white-space: nowrap;
 }
-.vayuma-store .mkt-store-head__brand-mark svg { display: block; width: 19px; height: 19px; }
+
+@media (max-width: 390px) {
+  .vayuma-store .mkt-store-head__brand { font-size: 16px; }
+}

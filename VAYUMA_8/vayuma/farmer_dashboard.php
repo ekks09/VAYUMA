@@ -22,6 +22,7 @@ require_once __DIR__ . '/lib/ai/marketplace_signals.php';
 require_once __DIR__ . '/includes/farm_workspace.php';
 require_once __DIR__ . '/includes/workspace_components.php';
 require_once __DIR__ . '/includes/weather_anim.php';
+require_once __DIR__ . '/includes/weather_classifier.php';
 require_once __DIR__ . '/lib/farmer_dashboard.php';
 require_once __DIR__ . '/lib/ledger.php';
 require_once __DIR__ . '/includes/components/ledger_sheets.php';
@@ -654,12 +655,14 @@ $fdZoneTone = 'info';
 $fdZoneUpdated = '';
 if ($fdZoneWx !== null) {
     try {
-        if (function_exists('vayuma_livewx_condition')) {
-            $fdZoneCondKey = vayuma_livewx_condition(isset($fdZoneWx['code']) && is_numeric($fdZoneWx['code']) ? (int)$fdZoneWx['code'] : null);
-            $fdZoneCond = function_exists('vayuma_aip_tr')
-                ? vayuma_aip_tr('aip_cond_' . $fdZoneCondKey, $fdLang)
-                : ucfirst(str_replace('_', ' ', $fdZoneCondKey));
-        }
+        $fdZoneCurrentWeather = vayuma_classify_weather(
+            isset($fdZoneWx['code']) && is_numeric($fdZoneWx['code']) ? (int)$fdZoneWx['code'] : -1,
+            isset($fdZoneWx['precip']) && is_numeric($fdZoneWx['precip']) ? (float)$fdZoneWx['precip'] : null,
+            isset($fdZoneWx['rain_prob']) && is_numeric($fdZoneWx['rain_prob']) ? (int)round((float)$fdZoneWx['rain_prob']) : 0,
+            isset($fdZoneWx['wind']) && is_numeric($fdZoneWx['wind']) ? (float)$fdZoneWx['wind'] : null
+        );
+        $fdZoneCond = (string)$fdZoneCurrentWeather['label'];
+        if ($fdLang === 'sw') $fdZoneCond = vayuma_classify_weather_sw($fdZoneCond);
     } catch (Throwable $e) { $fdZoneCond = ''; }
     $fdZoneTemp = isset($fdZoneWx['temp']) && is_numeric($fdZoneWx['temp']) ? (float)$fdZoneWx['temp'] : null;
     $fdZoneFeelsLike = isset($fdZoneWx['feels_like']) && is_numeric($fdZoneWx['feels_like']) ? (float)$fdZoneWx['feels_like'] : null;
@@ -718,13 +721,35 @@ $fdZoneHumidityText = $fdZoneHumidity === null ? '—' : number_format($fdZoneHu
 $fdZoneWindText = $fdZoneWind === null ? '—' : number_format($fdZoneWind, 0) . ' km/h' . ($fdZoneWindCompass !== '' ? ' ' . $fdZoneWindCompass : '');
 $fdZoneSoilMoistureText = $fdZoneSoilPercent === null ? '—' : $fdZoneSoilPercent . '%';
 $fdZoneWeatherHref = 'weather.php' . ($farmId > 0 ? '?farm_id=' . (int)$farmId : '');
+$fdZoneCurrCode = isset($fdZoneWx['code']) && is_numeric($fdZoneWx['code']) ? (int)$fdZoneWx['code'] : -1;
+$fdZoneCurrentTone = (string)($fdZoneCurrentWeather['badge_tone'] ?? 'dry');
+$fdZoneIsRaining = in_array($fdZoneCurrentTone, ['caution', 'wet'], true);
+$fdZoneDisplayCode = $fdZoneCurrCode;
+if (!$fdZoneIsRaining && in_array($fdZoneCurrCode, [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99], true)) {
+    $fdZoneDisplayCode = 3;
+}
 $fdZoneWeatherMood = $fdZoneWx === null ? 'is-unavailable'
-    : (in_array((int)($fdZoneWx['code'] ?? -1), [0, 1], true) ? 'is-clear'
-        : (($fdZoneRain !== null && $fdZoneRain >= 55) || in_array((int)($fdZoneWx['code'] ?? -1), [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99], true) ? 'is-wet' : 'is-calm'));
+    : (in_array($fdZoneDisplayCode, [0, 1], true) ? 'is-clear'
+        : ($fdZoneIsRaining ? 'is-wet' : 'is-calm'));
 
 /* The compact outlook reuses the same normalized WeatherService payload as
    the full forecast. Missing values stay missing; no seasonal estimates. */
 $fdZoneOutlook = [];
+$fdZoneHourly = [];
+$fdZoneNow = new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi'));
+foreach ((array)($fdZoneWx['hourly'] ?? []) as $fdZoneHourRow) {
+    if (!is_array($fdZoneHourRow) || !is_string($fdZoneHourRow['time'] ?? null)) continue;
+    try {
+        $fdZoneHourAt = new DateTimeImmutable(str_replace('T', ' ', $fdZoneHourRow['time']), new DateTimeZone((string)($fdZoneWx['timezone'] ?? 'Africa/Nairobi')));
+    } catch (Throwable $fdZoneHourError) { continue; }
+    if ($fdZoneHourAt < $fdZoneNow) continue;
+    $fdZoneHourly[] = [
+        'time' => $fdZoneHourAt->setTimezone(new DateTimeZone('Africa/Nairobi'))->format('H:i'),
+        'temp' => isset($fdZoneHourRow['temp']) && is_numeric($fdZoneHourRow['temp']) ? (float)$fdZoneHourRow['temp'] : null,
+        'rain' => isset($fdZoneHourRow['rain_prob']) && is_numeric($fdZoneHourRow['rain_prob']) ? (float)$fdZoneHourRow['rain_prob'] : null,
+    ];
+    if (count($fdZoneHourly) >= 6) break;
+}
 $fdZoneTodayIso = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
 foreach ((array)($fdZoneWx['daily'] ?? []) as $fdZoneDayRow) {
     if (!is_array($fdZoneDayRow)) continue;
@@ -737,7 +762,7 @@ foreach ((array)($fdZoneWx['daily'] ?? []) as $fdZoneDayRow) {
     // D15: days are keyed by their Nairobi date — past days drop out and
     // "Today" is today's date, never "index 0 of a possibly stale cache".
     if ($fdZoneDayDate < $fdZoneTodayIso) continue;
-    if (count($fdZoneOutlook) >= 3) break;
+    if (count($fdZoneOutlook) >= 5) break;
     $fdZoneIsTodayRow = $fdZoneDayDate === $fdZoneTodayIso;
     $fdZoneDayLabel = $fdZoneIsTodayRow
         ? vayuma_fd_tr('fd_weather_today', $fdLang)
@@ -1198,8 +1223,8 @@ unset($_SESSION['livestock_flash']);
           </section>
           <section class="fd-zone-wx <?= $fdZoneWeatherMood ?><?= $fdZoneStale ? ' is-stale' : '' ?>" aria-labelledby="fd-weather-title">
             <div class="fd-zone-wx__lead">
-              <span class="fd-zone-wx__icon" aria-hidden="true"><?= ($fdZoneWx !== null && isset($fdZoneWx['code']) && is_numeric($fdZoneWx['code']))
-                ? vayuma_wx_dimensional_glyph((int)$fdZoneWx['code'], true, null, $fdZoneWind)
+              <span class="fd-zone-wx__icon" aria-hidden="true"><?= ($fdZoneWx !== null && $fdZoneDisplayCode >= 0)
+                ? vayuma_wx_dimensional_glyph($fdZoneDisplayCode, true, null, $fdZoneWind)
                 : $fdZoneMoneyIcon('weather') ?></span>
               <div>
                 <p class="fd-zone-wx__kicker" id="fd-weather-title"><?= $h(vayuma_fd_tr('fd_weather_title', $fdLang)) ?></p>
@@ -1231,6 +1256,16 @@ unset($_SESSION['livestock_flash']);
                 <a class="fd-zone-wx__action" href="<?= $farmId < 1 ? 'farm_setup.php?step=identity&start=1' : ((($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'farm_setup.php?step=location' : 'farmer_dashboard.php?farm_id=' . (int)$farmId) ?>"><?= $h(vayuma_fd_tr($farmId < 1 || (($liveWxPayload['coords']['mode'] ?? 'none') === 'none') ? 'fd_zone_wx_setup' : 'fd_zone_wx_retry', $fdLang)) ?></a>
               <?php endif; ?>
             </div>
+            <?php if ($fdZoneHourly): ?>
+              <div class="fd-zone-wx__hourly" aria-label="<?= $h($fdLang === 'sw' ? 'Utabiri wa saa zijazo' : 'Hourly forecast') ?>">
+                <div class="fd-zone-wx__forecast-heading"><strong><?= $h($fdLang === 'sw' ? 'Saa zijazo' : 'Next hours') ?></strong><a href="<?= $h($fdZoneWeatherHref) ?>"><?= $h($fdLang === 'sw' ? 'Utabiri wote' : 'Full forecast') ?><?= $fdZoneArrowIcon ?></a></div>
+                <div class="fd-zone-wx__hourly-list">
+                  <?php foreach ($fdZoneHourly as $fdZoneHour): ?>
+                    <div class="fd-zone-wx__hour"><time><?= $h($fdZoneHour['time']) ?></time><strong class="tnum"><?= $h($fdZoneHour['temp'] === null ? '—' : number_format($fdZoneHour['temp'], 0) . '°') ?></strong><small><?= $h($fdZoneHour['rain'] === null ? '—' : number_format($fdZoneHour['rain'], 0) . '% ' . ($fdLang === 'sw' ? 'mvua' : 'rain')) ?></small></div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            <?php endif; ?>
             <?php if ($fdZoneOutlook): ?>
               <div class="fd-zone-wx__outlook forecast" aria-label="<?= $h(vayuma_fd_tr('fd_weather_outlook', $fdLang)) ?>">
                 <?php foreach ($fdZoneOutlook as $fdZoneOutlookDay): ?>
