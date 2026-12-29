@@ -15,8 +15,20 @@ if (PHP_SAPI !== 'cli') {
     exit('CLI only.');
 }
 require_once dirname(__DIR__) . '/lib/community/ingest.php';
+require_once dirname(__DIR__) . '/lib/community/cron_feed_guard.php';
 
-$result = vayuma_community_run_ingestion();
-$summary = vayuma_community_ingestion_summary($result);
+// Same lock as every HTTP trigger, so a CLI run never overlaps a web run.
+// No cooldown here: an operator running the CLI deliberately must not be blocked.
+$lock = vayuma_community_ingest_lock_acquire(vayuma_community_ingest_lock_path());
+if ($lock === null) {
+    fwrite(STDERR, 'Another community feed ingestion is already running; exiting without changes.' . PHP_EOL);
+    exit(2);
+}
+try {
+    $result = vayuma_community_run_ingestion();
+    $summary = vayuma_community_ingestion_summary($result);
+} finally {
+    vayuma_community_ingest_unlock($lock);
+}
 echo json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), PHP_EOL;
 exit($result['ok'] ? 0 : 1);

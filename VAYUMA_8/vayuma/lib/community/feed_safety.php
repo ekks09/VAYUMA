@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/research_image.php';
+
 /** Decode common nested encodings only for detection/sanitization. */
 function vayuma_cm_decode_link_encodings(string $value): string
 {
@@ -81,6 +83,40 @@ function vayuma_cm_is_local_resource_reference(string $reference): bool
     return true;
 }
 
+/**
+ * Where the source manifest may be. Must match the ingestion resolver in
+ * lib/community/ingest.php: in the production image the pipeline lives at
+ * /opt/vayuma/community_seed_pipeline, which the old lookup never checked. A
+ * missed manifest made every approved publisher URL look external, and the
+ * zero-link assertion then failed the whole feed with a 500.
+ *
+ * @return list<string>
+ */
+function vayuma_cm_publisher_manifest_candidates(): array
+{
+    $candidates = [];
+    $env = trim((string)(getenv('VAYUMA_FEED_PIPELINE_DIR') ?: ''));
+    if ($env !== '') {
+        $candidates[] = $env . '/sources.json';
+    }
+    $candidates[] = '/opt/vayuma/community_seed_pipeline/sources.json';
+    $candidates[] = dirname(__DIR__, 4) . '/scripts/community_seed_pipeline/sources.json';
+    return array_values(array_unique($candidates));
+}
+
+/** The first readable publisher manifest, or null. */
+function vayuma_cm_publisher_manifest(): ?array
+{
+    foreach (vayuma_cm_publisher_manifest_candidates() as $file) {
+        if (!is_file($file) || !is_readable($file)) {
+            continue;
+        }
+        $manifest = json_decode((string)@file_get_contents($file), true);
+        return is_array($manifest) ? $manifest : null;
+    }
+    return null;
+}
+
 /** True only for an HTTPS attribution URL on an enabled manifest publisher host. */
 function vayuma_cm_is_approved_publisher_url(string $url): bool
 {
@@ -88,18 +124,23 @@ function vayuma_cm_is_approved_publisher_url(string $url): bool
     if (!is_array($parts) || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
         || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) return false;
     $host = strtolower((string)$parts['host']);
-    $pipeline = trim((string)(getenv('VAYUMA_FEED_PIPELINE_DIR') ?: ''));
-    $candidates = array_filter([$pipeline . '/sources.json', dirname(__DIR__, 4) . '/scripts/community_seed_pipeline/sources.json']);
-    foreach ($candidates as $file) {
-        $manifest = json_decode((string)@file_get_contents($file), true);
-        foreach (($manifest['sources'] ?? []) as $source) {
-            if (empty($source['enabled']) || empty($source['public_feed_eligible'])) continue;
-            foreach ((array)($source['allowed_hosts'] ?? []) as $allowed) {
-                if ($host === strtolower((string)$allowed)) return true;
-            }
+    $manifest = vayuma_cm_publisher_manifest();
+    foreach (($manifest['sources'] ?? []) as $source) {
+        if (empty($source['enabled']) || empty($source['public_feed_eligible'])) continue;
+        foreach ((array)($source['allowed_hosts'] ?? []) as $allowed) {
+            if ($host === strtolower((string)$allowed)) return true;
         }
     }
     return false;
+}
+
+/**
+ * True only for the exact image URL of a currently verified research grant.
+ * Used for `image.url` only. Re-checked on every feed response.
+ */
+function vayuma_cm_is_approved_research_image_url(string $url): bool
+{
+    return vayuma_research_grant_for_url($url, vayuma_research_source_grants(vayuma_cm_publisher_manifest() ?? [])) !== null;
 }
 
 /** True only for the pipeline's first-party community media namespace. */
@@ -129,6 +170,13 @@ function vayuma_cm_sanitize_response_data(mixed $value, string $parentKey = ''):
                 $clean[$key] = trim($child);
                 continue;
             }
+            // The verified image object carries exactly one external URL: image.url,
+            // and only when it matches a current per-image grant.
+            if ($keyText === 'url' && $parentKey === 'image' && is_string($child)
+                && vayuma_cm_is_approved_research_image_url($child)) {
+                $clean[$key] = trim($child);
+                continue;
+            }
             if ($keyText !== '' && preg_match('/(?:url|link|href|src|image_path)$/i', $keyText)) {
                 if (is_string($child) && vayuma_cm_is_local_resource_reference($child)) {
                     $clean[$key] = trim(vayuma_cm_decode_link_encodings($child));
@@ -152,6 +200,8 @@ function vayuma_cm_contains_prohibited_reference(mixed $value, string $parentKey
         foreach ($value as $key => $child) {
             if (is_string($key) && $key === 'url' && $parentKey === 'source'
                 && is_string($child) && vayuma_cm_is_approved_publisher_url($child)) continue;
+            if (is_string($key) && $key === 'url' && $parentKey === 'image'
+                && is_string($child) && vayuma_cm_is_approved_research_image_url($child)) continue;
             if (is_string($key) && (preg_match('/(?:^|_)(?:source|external)_?(?:url|link)(?:$|_)/i', $key)
                 || vayuma_cm_contains_prohibited_reference($key))) {
                 return true;

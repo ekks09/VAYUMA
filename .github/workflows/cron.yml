@@ -41,8 +41,6 @@ jobs:
           curl -fsS --max-time 120 \
             -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
             "${{ secrets.VAYUMA_APP_URL }}/api/cron/paystack_reconcile.php"
-      - name: Run community feed refresh
-        run: |
-          curl -fsS --max-time 120 \
-            -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
-            "${{ secrets.VAYUMA_APP_URL }}/api/cron/community_feed.php"
+      # Community feed ingestion is NOT scheduled here. The Community Feed Refresh workflow
+      # (.github/workflows/community-feed-refresh.yml) is the single scheduled owner. It runs the
+      # same ingestion (lib/community/ingest.php) under one lock, so two schedulers cannot race.

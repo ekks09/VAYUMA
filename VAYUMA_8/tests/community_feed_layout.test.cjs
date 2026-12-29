@@ -65,7 +65,10 @@ assert.ok(js.includes("window.addEventListener('offline'"), 'offline event shows
 // ---------------- community: labeled Me chip + dock clearance ----------------
 const page = read('community.php');
 assert.ok(!page.includes('cm-avatar cm-avatar--32" id="cmMeBtn"'), 'blank avatar placeholder gone');
-assert.ok(page.includes('id="cmMeBtn"'), 'Me access kept (labeled chip)');
+// 2026-12-28 spec: the toolbar Me button is removed; Me remains reachable as the
+// feed-strip Me tab (community.js addPill(t('me'), ... switchTab('me'))).
+assert.ok(!page.includes('id="cmMeBtn"'), 'toolbar Me button removed (spec 2026-12-28)');
+assert.ok(read('assets/js/community.js').includes("addPill(t('me')"), 'Me access kept via the feed-strip Me tab');
 const css = read('assets/css/community.css');
 assert.match(css, /html:has\(body\.community-route\) \{[\s\S]*?overflow-x: clip;[\s\S]*?overflow-y: auto !important;/,
   'document root owns vertical scrolling while clipping intentional horizontal category-strip overflow');

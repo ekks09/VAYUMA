@@ -10,7 +10,9 @@ vayuma_cm_method('POST');
 vayuma_cm_require_csrf();
 $conn->set_charset('utf8mb4');
 $profile = vayuma_cm_profile($conn, true);
-$pid = (int)$profile['id'];
+// community_profiles.id is BIGINT UNSIGNED: keep it a validated decimal string end-to-end (never (int)).
+$pid = trim((string)($profile['id'] ?? ''));
+if (!preg_match('/^[1-9][0-9]{0,19}$/D', $pid)) { vayuma_cm_fail('server', 'Could not update saved post.', 503); }
 $userId = (int)($profile['user_id'] ?? 0);
 $in = array_merge($_POST, vayuma_cm_body_json());
 $postKey = strtolower(trim((string)($in['post_key'] ?? '')));
@@ -32,7 +34,7 @@ if ($postKey !== '') {
         ? $conn->prepare('INSERT IGNORE INTO community_bookmarks (profile_id, post_id) VALUES (?,?)')
         : $conn->prepare('DELETE FROM community_bookmarks WHERE profile_id = ? AND post_id = ?');
     if (!$stmt) vayuma_cm_fail('server', 'Could not update saved post.', 503);
-    $stmt->bind_param('ii', $pid, $postId);
+    $stmt->bind_param('si', $pid, $postId);
 }
 if (!$stmt->execute()) { $stmt->close(); vayuma_cm_fail('server', 'Could not update saved post.', 503); }
 $stmt->close();
@@ -50,7 +52,7 @@ if ($postKey !== '' && strlen($postKey) === 16) {
             ? $conn->prepare('INSERT IGNORE INTO community_bookmarks (profile_id, post_id) VALUES (?,?)')
             : $conn->prepare('DELETE FROM community_bookmarks WHERE profile_id = ? AND post_id = ?');
         if ($legacy) {
-            $legacy->bind_param('ii', $pid, $legacyId);
+            $legacy->bind_param('si', $pid, $legacyId);
             $legacy->execute();
             $legacy->close();
         }

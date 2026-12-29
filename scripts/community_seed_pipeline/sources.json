@@ -78,7 +78,11 @@
         "auth": "none",
         "rate_limits": "none documented"
       },
-      "primary_category": "research"
+      "primary_category": "research",
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     },
     {
       "id": "fao_news_en",
@@ -150,7 +154,12 @@
         "auth": "none",
         "rate_limits": "none documented"
       },
-      "primary_category": "research"
+      "primary_category": "research",
+      "terms_status": "reviewed_allowed",
+      "auto_publish": false,
+      "terms_basis": "https://www.fao.org/contact-us/terms/en/ (news releases: no formal permission needed; acknowledgement of FAO required; photographs and other content not covered)",
+      "image_rights": "not_provided",
+      "auto_publish_note": "Manifest flag is informational. Publication requires an editorial decision recorded in community_research_sources."
     },
     {
       "id": "cgiar_news",
@@ -221,7 +230,11 @@
         "auth": "none",
         "rate_limits": "none documented"
       },
-      "primary_category": "research"
+      "primary_category": "research",
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     },
     {
       "id": "ilri_news",
@@ -285,7 +298,11 @@
         "auth": "none",
         "rate_limits": "none documented"
       },
-      "primary_category": "research"
+      "primary_category": "research",
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     },
     {
       "id": "reliefweb_kenya_agriculture",
@@ -358,7 +375,11 @@
         "auth": "appname query parameter — pre-approved appname required (registration with ReliefWeb)",
         "rate_limits": "1000 calls/day documented"
       },
-      "disabled_reason": "Live canary 2026-12-19: HTTP 403 Forbidden from api.reliefweb.int/v2/reports — a pre-approved appname is required (apidoc.reliefweb.int, since 2025-11-01). Disabled pending ReliefWeb appname registration; v1 is decommissioned (410)."
+      "disabled_reason": "Live canary 2026-12-19: HTTP 403 Forbidden from api.reliefweb.int/v2/reports — a pre-approved appname is required (apidoc.reliefweb.int, since 2025-11-01). Disabled pending ReliefWeb appname registration; v1 is decommissioned (410).",
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     },
     {
       "id": "kamis_market_bulletins",
@@ -410,7 +431,11 @@
         "reuse": "unclear — disabled rather than ingested",
         "auth": "unknown",
         "rate_limits": "unknown"
-      }
+      },
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     },
     {
       "id": "kilimo_news",
@@ -480,7 +505,11 @@
         "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
         "auth": "none",
         "rate_limits": "none documented"
-      }
+      },
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     },
     {
       "id": "safic_strathmore_news",
@@ -551,7 +580,11 @@
         "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
         "auth": "none",
         "rate_limits": "none documented"
-      }
+      },
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     },
     {
       "id": "asareca_news",
@@ -621,7 +654,11 @@
         "reuse": "Headline and summary excerpts with attribution and a link to the original item; no full-text republication.",
         "auth": "none",
         "rate_limits": "none documented"
-      }
+      },
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     },
     {
       "id": "kmd_cap_alerts",
@@ -683,7 +720,11 @@
         "auth": "none",
         "rate_limits": "none documented"
       },
-      "verification_note": "Feed metadata declares \"public domain\"; attribution to KMD is still rendered."
+      "verification_note": "Feed metadata declares \"public domain\"; attribution to KMD is still rendered.",
+      "terms_status": "unknown",
+      "auto_publish": false,
+      "terms_basis": "",
+      "image_rights": "not_provided"
     }
   ],
   "circle_slugs": [
@@ -810,5 +851,6 @@
       "outcome": "disabled",
       "reason": "Canonical v2 endpoint verified reachable but rejected our client with HTTP 403 (pre-approved appname required). Source disabled with evidence; re-enable only after ReliefWeb approves an appname and a live fetch succeeds."
     }
-  ]
+  ],
+  "publication_authority": "Publication is decided by the PHP editorial gate (lib/community/research_policy.php, api/admin/community/review_source.php). Fields auto_publish and public_feed_eligible in this file never publish content on their own."
 }

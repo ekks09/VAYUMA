@@ -49,10 +49,9 @@ require_once dirname(__DIR__) . '/lib/community/ingest.php';
 // Cross-process non-blocking lock: filesystem state belongs to the application
 // worker, not TiDB. A second trigger receives 429 rather than racing artifact
 // publication. The OS releases the lock if PHP exits or the worker restarts.
-$lockPath = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'vayuma-community-ingest.lock';
-$ingestLock = @fopen($lockPath, 'c');
-if (!$ingestLock || !@flock($ingestLock, LOCK_EX | LOCK_NB)) {
-    if (is_resource($ingestLock)) { fclose($ingestLock); }
+require_once dirname(__DIR__) . '/lib/community/cron_feed_guard.php';
+$ingestLock = vayuma_community_ingest_lock_acquire(vayuma_community_ingest_lock_path());
+if ($ingestLock === null) {
     vayuma_ingest_response(429, ['ok' => false, 'error' => 'ingestion_already_running', 'retry_after_sec' => 60]);
 }
 

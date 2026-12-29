@@ -411,6 +411,69 @@ def _allowed_language(source: dict[str, Any], lang_value: str = "") -> str:
     return detected if detected in supported else ""
 
 
+# --- Primary image discovery -------------------------------------------------
+# Only a primary content image is kept. Logos, icons, avatars, tracking pixels
+# and channel-level images are never candidates. A candidate is still only a
+# candidate: the PHP staging writer keeps it only when the source's image rights
+# are verified_reusable, and it must sit on the source's own allowed host.
+_IMAGE_EXTENSION = re.compile(r"\.(?:jpe?g|png|webp|gif)(?:[?#]|$)", re.IGNORECASE)
+_NON_PRIMARY_IMAGE = re.compile(r"(?:^|[/._-])(?:logo|logos|icon|icons|favicon|avatar|sprite|placeholder|spacer|pixel|badge|emoji)(?:[/._-]|$)", re.IGNORECASE)
+_IMG_SRC = re.compile(r"<img\b[^>]*?\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
+_MIN_IMAGE_WIDTH = 200
+
+
+def _usable_image_url(url: str) -> str:
+    url = (url or "").strip()
+    if not url or url.lower().startswith("data:"):
+        return ""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme.lower() != "https" or not parts.netloc:
+        return ""
+    if _NON_PRIMARY_IMAGE.search(parts.path or ""):
+        return ""
+    return url
+
+
+def _small_image(attrs: Any) -> bool:
+    width = str(attrs.get("width", "") or "").strip()
+    return width.isdigit() and int(width) < _MIN_IMAGE_WIDTH
+
+
+def _entry_image_candidates(entry: ET.Element) -> list[tuple[str, str]]:
+    """Ordered (source_kind, url) candidates from one RSS item or Atom entry."""
+    media: list[tuple[str, str]] = []
+    enclosures: list[tuple[str, str]] = []
+    inline: list[tuple[str, str]] = []
+    for child in list(entry):
+        name = _local_name(child.tag)
+        attrs = child.attrib
+        url = attrs.get("url", "") or ""
+        mime = (attrs.get("type", "") or "").lower()
+        if name in {"content", "thumbnail"} and url and not _small_image(attrs):
+            medium = (attrs.get("medium", "") or "").lower()
+            if name == "thumbnail" or mime.startswith("image/") or medium == "image" or _IMAGE_EXTENSION.search(url):
+                media.append(("media_" + name, url))
+        elif name == "enclosure" and url and (mime.startswith("image/") or (not mime and _IMAGE_EXTENSION.search(url))):
+            enclosures.append(("enclosure", url))
+        elif name == "link" and (attrs.get("rel", "") or "").lower() == "enclosure" and attrs.get("href") and mime.startswith("image/"):
+            enclosures.append(("atom_enclosure", attrs["href"]))
+        elif name in {"description", "summary", "content"}:
+            # Escaped HTML arrives as text; real child markup arrives as elements.
+            raw = (child.text or "") + "".join(ET.tostring(sub, encoding="unicode") for sub in child)
+            for match in _IMG_SRC.finditer(raw):
+                inline.append(("inline_img", html.unescape(match.group(1))))
+    return media + enclosures + inline
+
+
+def _pick_entry_image(entry: ET.Element) -> tuple[str, str]:
+    """First usable primary image for one entry, with the candidate kind; ('', '') when none."""
+    for kind, url in _entry_image_candidates(entry):
+        usable = _usable_image_url(url)
+        if usable:
+            return usable, kind
+    return "", ""
+
+
 def parse_feed_xml(payload: bytes, source: dict[str, Any] | str) -> list[dict[str, Any]]:
     """Parse RSS 2.0 and Atom metadata, preserving supported source language."""
     if isinstance(source, str):
@@ -447,12 +510,14 @@ def parse_feed_xml(payload: bytes, source: dict[str, Any] | str) -> list[dict[st
         if not title:
             continue
         published_raw = next(iter(values.get("pubdate", []) or values.get("published", []) or values.get("updated", []) or []), "")
+        image_url, image_kind = _pick_entry_image(entry)
         record = {
             "external_id": sha256_text(link), "canonical_content_id": sha256_text(link),
             "_source_id": source["id"], "source_name": source["name"],
             "source_url": link, "title": title, "excerpt": excerpt,
             "published_at": parse_date(published_raw), "harvested_at": utc_now(),
-            "image_url": "", "source_type": source.get("type", "rss"),
+            "image_url": image_url, "image_candidate_kind": image_kind,
+            "source_type": source.get("type", "rss"),
             "language": language,
             "category": classify_source_category(source, title, excerpt),
             "circle_slug": source.get("circle_slug", "general"),
