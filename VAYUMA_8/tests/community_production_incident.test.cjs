@@ -115,6 +115,10 @@ test('database fallback preserves For You routing, cursor contract, deduplicatio
   const harness = `
     class TestFeedConnection extends mysqli { public function __construct() {} }
     const VAYUMA_CM_PAGE_DEFAULT = 15;
+    // Pure research-merge rules (first page only, Not Interested filter) are loaded from the
+    // real file. Only the database read is stubbed: this harness has no database.
+    require_once ${JSON.stringify(path.join(__dirname, '..', 'vayuma', 'lib', 'community', 'mixed_feed.php'))};
+    function vayuma_mf_hidden_research_keys($conn, $profileId) { return []; }
     function vayuma_cm_json($ok, $payload, $status = 200): never {
       echo json_encode(['ok'=>$ok,'status'=>$status,'payload'=>$payload,'probe'=>$GLOBALS['routeCall'] ?? null]); exit;
     }

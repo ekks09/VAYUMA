@@ -7,8 +7,12 @@
 # application host with the VAYUMA_COMMUNITY_INGEST_TOKEN repository secret.
 # The Python pipeline runs there and atomically republishes
 # assets/community-feed/ in place — original publisher timestamps preserved,
-# existing artifacts untouched on failure, and external feed sources are
-# never stored in the database.
+# existing artifacts untouched on failure. Publisher metadata is then staged
+# into the TiDB table community_research_sources as metadata only (title,
+# excerpt, attribution link, date). Staged items are never public until an
+# editorial decision and the publication rules in
+# lib/community/research_policy.php allow them. Farmer posts are never written
+# by ingestion. This workflow is the ONLY scheduled Community ingestion owner.
 #
 # The repository secret is REQUIRED, not optional. When it is missing the job
 # fails immediately with instructions instead of pretending a runner-side fetch
@@ -46,13 +50,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      APP_BASE_URL: ${{ vars.VAYUMA_APP_BASE_URL || 'https://vayuma-app.onrender.com' }}
+      # Public origin of the Render service that runs the app (VAYUMA_APP_URL secret, same name as
+      # cron.yml). No default: a guessed hostname would trigger ingestion on the wrong service.
+      APP_BASE_URL: ${{ secrets.VAYUMA_APP_URL }}
       # Runner-side verification must resolve the repository app tree, not
       # the image path (/var/www/html/vayuma) baked in as the production
       # default. Server-side ingestion sets its own root explicitly.
       VAYUMA_FEED_APP_ROOT: ${{ github.workspace }}/VAYUMA_8/vayuma
     steps:
       - uses: actions/checkout@v7
+
+      - name: Validate the application URL secret
+        env:
+          RAW_APP_URL: ${{ secrets.VAYUMA_APP_URL }}
+        run: |
+          set -euo pipefail
+          # The value is validated, never printed: it is a deployment address, but the check
+          # only reports the failure class.
+          if [ -z "${RAW_APP_URL:-}" ]; then
+            echo "::error title=VAYUMA_APP_URL is not configured::Add the repository secret VAYUMA_APP_URL with the public https origin of the intended Render service (for example the service's onrender.com address shown on its dashboard). Nothing is guessed; the scheduled refresh stops until this is set."
+            exit 1
+          fi
+          if ! printf '%s' "$RAW_APP_URL" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'; then
+            echo "::error title=VAYUMA_APP_URL is malformed::The secret must be an https origin only: scheme and host, optional port, no path, no trailing slash, no spaces. Re-enter it under Settings, Secrets and variables, Actions."
+            exit 1
+          fi
+          echo "::notice::VAYUMA_APP_URL is configured and well formed."
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -103,6 +126,14 @@ jobs:
           if [ "${code:-000}" = "200" ] && grep -q '"ok":true' "$RUNNER_TEMP/server_ingest.json"; then
             echo "performed=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Server-side ingestion completed on the application host (cache refreshed in place)."
+          elif [ "${code:-000}" = "429" ]; then
+            # 429 is a deliberate skip, not a failure: a run finished under 60 seconds ago
+            # (min_interval) or another trigger holds the ingestion lock (ingestion_already_running).
+            # The run that holds the lock or finished last publishes the cache.
+            echo "performed=false" >> "$GITHUB_OUTPUT"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            echo "reason=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("error") or "unknown")' "$RUNNER_TEMP/server_ingest.json" 2>/dev/null || echo unreadable)" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Ingestion skipped::Application host returned HTTP 429 (cooldown or run in progress). No duplicate run was started; the other run owns this refresh."
           else
             echo "performed=false" >> "$GITHUB_OUTPUT"
             echo "reason=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("error") or "unknown")' "$RUNNER_TEMP/server_ingest.json" 2>/dev/null || echo unreadable)" >> "$GITHUB_OUTPUT"
@@ -110,7 +141,7 @@ jobs:
           fi
 
       - name: Runner-side ingestion fallback
-        if: steps.server_ingest.outputs.performed != 'true'
+        if: steps.server_ingest.outputs.performed != 'true' && steps.server_ingest.outputs.skipped != 'true'
         run: |
           set -uo pipefail
           HEALTH="VAYUMA_8/vayuma/assets/community-feed/community_feed_source_health.json"

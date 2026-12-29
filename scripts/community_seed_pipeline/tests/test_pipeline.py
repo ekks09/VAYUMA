@@ -1357,5 +1357,22 @@ class CommunityTlsPolicyTests(unittest.TestCase):
         requirements = (PIPELINE / "requirements.txt").read_text(encoding="utf-8")
         self.assertIn("certifi", requirements)
 
+    def test_manifest_cannot_independently_authorise_publication(self):
+        """Release 2026-12-28: the Python manifest's auto_publish flag never publishes content.
+
+        Publication is decided only by the PHP editorial gate. This pins the manifest so an
+        auto_publish: true flag cannot be re-added without a reviewed policy change.
+        """
+        manifest = json.loads((PIPELINE / "sources.json").read_text(encoding="utf-8"))
+        self.assertIn("publication_authority", manifest)
+        self.assertIn("editorial gate", manifest["publication_authority"])
+        for source in manifest["sources"]:
+            self.assertIsNot(source.get("auto_publish"), True,
+                             f"{source['id']} must not declare auto_publish: true")
+        fao = {s["id"]: s for s in manifest["sources"]}["fao_news_en"]
+        self.assertIs(fao.get("auto_publish"), False)
+        self.assertEqual("reviewed_allowed", fao.get("terms_status"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -62,7 +62,7 @@ test('artifact feed preserves HMAC jitter, session nonce, MMR spacing and explor
   // image-proxy fallback + floating New posts control — cache bump community-9.
   // Pin override 2026-12-19 (Community feed scrolling fix): pull-to-refresh
   // no longer cancels touch events — cache bump community-19.
-  assert.ok(read('community.php').includes('community.js?v=community-19'), 'cache-busted client');
+  assert.ok(read('community.php').includes('community.js?v=community-25'), 'cache-busted client');
 });
 
 // Pin override (2026-12-15 fresh start (user): file corpus retired — community content ships as TiDB SQL): the gz payload + CLI loader are retired;

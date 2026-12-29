@@ -1,0 +1,295 @@
+/* =============================================================================
+   VAYUMA Community — premium layer (premium-1).
+   Community-scoped. Loaded after community.css and only restyles the existing
+   class contract (no markup or behaviour is owned here). The global theme,
+   tokens and the shared PWA dock are not changed.
+   Palette: base #090D0B · surface #111A14 · elevated #17221B · hover #202E25 ·
+   deep emerald #064E3B · emerald #10B981 · secondary emerald #34D399 ·
+   text #E8F2EB / #A6B6AA / #7E9083 · border #26392D · gold #F59E0B.
+   ========================================================================== */
+.vy-community{
+  --cmp-base:#090D0B; --cmp-surface:#111A14; --cmp-elev:#17221B; --cmp-hover:#202E25;
+  --cmp-deep:#064E3B; --cmp-em:#10B981; --cmp-em2:#34D399; --cmp-tx:#E8F2EB; --cmp-tx2:#A6B6AA;
+  --cmp-tx3:#7E9083; --cmp-line:#26392D; --cmp-gold:#F59E0B;
+  --cmp-dock:calc(64px + env(safe-area-inset-bottom,0px));
+  --cmp-rail-l:236px; --cmp-rail-r:272px; --cmp-centre:680px;
+  background:var(--cmp-base); color:var(--cmp-tx);
+}
+.vy-community :focus-visible{outline:2px solid var(--cmp-em2);outline-offset:2px;border-radius:8px}
+
+/* ---- shell: single column on mobile, three columns on desktop -------------- */
+.vy-community .cm-shell{display:block;min-height:100dvh}
+.vy-community .cm-centre{min-width:0;width:100%}
+.vy-community .cm-rail{display:none}
+
+/* ---- sticky three-level header (mobile) ------------------------------------ */
+.vy-community .cm-topstack{position:sticky;top:0;z-index:var(--z-hdr);background:var(--cmp-base);
+  border-bottom:1px solid var(--cmp-line);box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.vy-community .cm-header{min-height:52px;height:auto;padding:6px 12px;background:var(--cmp-base);gap:4px}
+.vy-community .cm-title{font:700 18px/24px var(--font-sans);letter-spacing:-.01em;color:var(--cmp-tx);margin-right:auto}
+.vy-community .cm-iconbtn,.vy-community .cm-sortbtn{min-width:44px;min-height:44px}
+.vy-community .cm-postbtn{background:var(--cmp-em);color:#04130D;border-radius:999px;min-height:40px;font-weight:700;display:none}
+.vy-community .cm-strip{background:var(--cmp-base);padding:0 12px;min-height:44px;gap:6px;align-items:center}
+.vy-community .cm-pill{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--cmp-line);
+  background:var(--cmp-surface);color:var(--cmp-tx2);font-weight:600;white-space:nowrap}
+.vy-community .cm-pill.is-active{background:var(--cmp-deep);border-color:var(--cmp-em);color:var(--cmp-tx)}
+.vy-community .cm-pill[aria-pressed="true"]{box-shadow:inset 0 -2px 0 var(--cmp-em2)}
+.vy-community .cm-strip__rule{width:1px;align-self:stretch;margin:8px 4px;background:var(--cmp-line);flex:0 0 1px}
+.vy-community .cm-toolbar{background:var(--cmp-base);min-height:44px;padding:0 12px 8px;gap:8px}
+.vy-community .cm-sortbtn{background:var(--cmp-surface);border:1px solid var(--cmp-line);border-radius:12px;color:var(--cmp-tx2)}
+.vy-community .cm-sortbtn:hover{background:var(--cmp-hover)}
+/* 36px visual, 44px touch area: the hit area extends 4px beyond the box so the toolbar still fits at 320px. */
+.vy-community .cm-sortbtn{position:relative}
+.vy-community .cm-sortbtn::after{content:"";position:absolute;inset:-4px}
+
+/* ---- feed column ----------------------------------------------------------- */
+.vy-community .cm-feedwrap{padding:12px 12px calc(var(--cmp-dock) + 92px);display:flex;flex-direction:column;gap:12px}
+.vy-community .cm-feedwrap>#cmFeed{display:flex;flex-direction:column;gap:12px}
+
+/* ---- cards ----------------------------------------------------------------- */
+.vy-community .cm-card{background:var(--cmp-surface);border:1px solid var(--cmp-line);border-radius:18px;
+  padding:14px 14px 10px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 24px rgba(0,0,0,.25);
+  display:flex;flex-direction:column;gap:10px;transition:background .15s ease,border-color .15s ease}
+.vy-community .cm-card:hover{background:var(--cmp-elev)}
+.vy-community .cm-meta{display:flex;align-items:flex-start;gap:10px}
+.vy-community .cm-meta__avatar,.vy-community .cm-meta img{width:40px;height:40px;border-radius:999px}
+.vy-community .cm-who__top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}
+.vy-community .cm-name{font-weight:700;color:var(--cmp-tx)}
+.vy-community .cm-time,.vy-community .cm-dot{color:var(--cmp-tx3);font-size:13px}
+.vy-community .cm-who__sub{color:var(--cmp-tx3);font-size:13px;display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.vy-community .cm-circle-link,.vy-community .cm-handle-link{color:var(--cmp-em2);display:inline-block;padding:4px 0;line-height:16px}
+.vy-community .cm-meta .cm-iconbtn{color:var(--cmp-tx2)}
+.vy-community .cm-card-title{font:700 17px/23px var(--font-sans);color:var(--cmp-tx);letter-spacing:-.01em}
+.vy-community .cm-card-body{color:var(--cmp-tx2);font-size:15px;line-height:22px}
+.vy-community .cm-more{color:var(--cmp-em2);font-weight:600;min-height:44px;text-align:left}
+.vy-community .cm-chips{display:flex;flex-wrap:wrap;gap:6px}
+.vy-community .cm-chips .cm-chip{display:inline-flex;align-items:center;box-sizing:border-box;min-height:24px;height:auto;padding:4px 10px;border:1px solid var(--cmp-line);border-radius:999px;font:600 12px/16px var(--font-sans);white-space:normal;max-width:100%;background:var(--cmp-hover);color:var(--cmp-tx2)}
+.vy-community .cm-chips .cm-chip--question{color:var(--accent-info);background:var(--accent-info-soft);border-color:transparent}
+.vy-community .cm-chips .cm-chip--guide,.vy-community .cm-chips .cm-chip--tip{color:var(--accent-emerald);background:var(--accent-emerald-soft);border-color:transparent}
+.vy-community .cm-chips .cm-chip--alert,.vy-community .cm-chips .cm-chip--success,.vy-community .cm-chips .cm-chip--market{color:var(--accent-gold);background:var(--accent-gold-soft);border-color:transparent}
+.vy-community .cm-chips .cm-chip--recap{color:var(--text-secondary);background:var(--bg-surface-elevated);border-color:transparent}
+.vy-community .cm-chips .cm-chip--research{background:rgba(245,158,11,.12);color:var(--cmp-gold);border-color:rgba(245,158,11,.4)}
+.vy-community .cm-county{color:var(--cmp-tx3);font-size:12px}
+
+/* Farmer card: emerald accent on the actions only. */
+.vy-community .cm-card--farmer .cm-card-title{color:var(--cmp-tx)}
+
+/* Research card: distinct surface, gold rule, attribution-first. */
+.vy-community .cm-card--research{background:linear-gradient(180deg,rgba(245,158,11,.06),var(--cmp-surface) 46%);
+  border-color:rgba(245,158,11,.28);border-left:3px solid var(--cmp-gold);padding-left:12px}
+.vy-community .cm-card--research .cm-meta__avatar{border-radius:10px}
+.vy-community .cm-card--research .cm-card-title{font-size:16px;line-height:22px}
+.vy-community .cm-card--research .cm-source-row{color:var(--cmp-tx3);font-size:12px;line-height:17px;
+  border-top:1px solid var(--cmp-line);padding-top:8px}
+.vy-community .cm-card--research a.cm-source-row{color:var(--cmp-gold);font-weight:600;min-height:44px;display:flex;align-items:center}
+
+/* Image frame: never an empty box (the JS only builds the frame when a URL exists). */
+.vy-community .cm-imgframe{position:relative;border-radius:14px;overflow:hidden;background:var(--cmp-elev);
+  border:1px solid var(--cmp-line);max-height:min(62dvh,520px)}
+.vy-community .cm-imgframe img{width:100%;height:auto;max-height:min(62dvh,520px);object-fit:cover}
+.vy-community .cm-credit{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);
+  background:rgba(9,13,11,.78);color:var(--cmp-tx2);border-radius:999px;padding:4px 10px;font-size:12px;
+  min-height:32px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vy-community .cm-datasaver{border:1px dashed var(--cmp-line);border-radius:14px;min-height:88px;
+  display:flex;align-items:center;justify-content:center;gap:8px;color:var(--cmp-tx2)}
+
+/* Action row: 44px targets, clear labels, no hover-only state. */
+.vy-community .cm-actions{display:flex;align-items:center;gap:6px;border-top:1px solid var(--cmp-line);
+  padding-top:4px;margin:0 -6px}
+.vy-community .cm-actions button,.vy-community .cm-actions .cm-vote button{min-width:44px;min-height:44px;color:var(--cmp-tx2);border-radius:12px}
+.vy-community .cm-actions button:hover{background:var(--cmp-hover);color:var(--cmp-tx)}
+.vy-community .cm-cmt-pill{display:inline-flex;align-items:center;gap:6px;padding:0 10px}
+.vy-community .cm-right{margin-left:auto;display:flex;gap:2px}
+.vy-community button.is-saved{color:var(--cmp-gold)}
+.vy-community .cm-card button[aria-pressed="true"]{color:var(--cmp-em2)}
+
+/* ---- Create Post (mobile floating action, above the shared dock) ---------- */
+.vy-community .cm-postfab{position:fixed;right:16px;bottom:calc(var(--cmp-dock) + 12px);z-index:var(--z-nav);
+  height:54px;min-height:54px;max-height:56px;min-width:54px;padding:0 20px;line-height:1;border-radius:999px;background:var(--cmp-em);color:#04130D;
+  font-weight:700;font-size:15px;box-shadow:0 12px 28px rgba(16,185,129,.28),0 2px 6px rgba(0,0,0,.4)}
+.vy-community .cm-postfab:hover{background:var(--cmp-em2)}
+.vy-community .cm-postfab.cm-fab-hidden{opacity:0;pointer-events:none}
+
+/* ---- See new posts (floating, below the sticky header, never reorders cards) */
+.vy-community .cm-newposts{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--hdr-h) + 104px);
+  z-index:var(--z-toast);min-height:44px;padding:0 18px;border-radius:999px;background:var(--cmp-deep);
+  color:var(--cmp-tx);border:1px solid var(--cmp-em);font-weight:700;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+
+/* ---- pull to refresh indicator (custom, Community scroll only) ------------- */
+.vy-community .cm-pullhint{color:var(--cmp-tx2)}
+
+/* ---- sheets: dark elevated panels with a clear drag handle ---------------- */
+.vy-community .cm-sheet__panel{background:var(--cmp-elev);border:1px solid var(--cmp-line);color:var(--cmp-tx)}
+
+/* ---- left and right rails (desktop) ---------------------------------------- */
+.vy-community .cm-rail__brand{font:700 20px/26px var(--font-sans);color:var(--cmp-tx);padding:4px 12px 14px}
+.vy-community .cm-rail__label{font:600 12px/16px var(--font-sans);color:var(--cmp-tx3);text-transform:uppercase;letter-spacing:.08em;padding:14px 12px 6px}
+.vy-community .cm-rail__nav{display:flex;flex-direction:column;gap:2px}
+.vy-community .cm-rail__link{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;
+  color:var(--cmp-tx2);font-weight:600;text-align:left;width:100%}
+.vy-community .cm-rail__link:hover{background:var(--cmp-hover);color:var(--cmp-tx)}
+.vy-community .cm-rail__link.is-active,.vy-community .cm-rail__link[aria-pressed="true"]{background:var(--cmp-deep);color:var(--cmp-tx);box-shadow:inset 3px 0 0 var(--cmp-em)}
+.vy-community .cm-rail__post{margin:18px 12px 0;min-height:48px;border-radius:14px;background:var(--cmp-em);color:#04130D;font-weight:700}
+.vy-community .cm-rail__card{background:var(--cmp-surface);border:1px solid var(--cmp-line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.vy-community .cm-rail__card p{color:var(--cmp-tx2);font-size:13px;line-height:19px}
+.vy-community .cm-rail__card .cm-rail__link{padding:0 10px;margin-top:4px;justify-content:center;border:1px solid var(--cmp-line)}
+.vy-community .cm-rail__title{font:700 14px/20px var(--font-sans);color:var(--cmp-tx)}
+
+/* Tablet (768–1023): sidebars simplified away; the feed keeps a readable centre column. */
+@media (min-width:768px){
+  .vy-community .cm-centre{max-width:var(--cmp-centre);margin:0 auto}
+  .vy-community .cm-feedwrap{padding-left:16px;padding-right:16px}
+  .vy-community .cm-topstack{padding:0 0}
+}
+
+/* Desktop (≥1024): three columns. Feed has the greatest emphasis. */
+@media (min-width:1024px){
+  .vy-community .cm-shell{display:grid;grid-template-columns:var(--cmp-rail-l) minmax(0,var(--cmp-centre)) var(--cmp-rail-r);
+    gap:28px;justify-content:center;align-items:start;max-width:calc(var(--cmp-rail-l) + var(--cmp-centre) + var(--cmp-rail-r) + 56px);
+    margin:0 auto;padding:0 20px}
+  .vy-community .cm-rail{display:flex;flex-direction:column;gap:12px;position:sticky;top:20px;max-height:calc(100dvh - 40px);overflow:auto;padding:12px 0}
+  .vy-community .cm-rail--left{padding-top:16px}
+  .vy-community .cm-rail--right{padding-top:16px}
+  .vy-community .cm-centre{width:100%;max-width:var(--cmp-centre)}
+  .vy-community .cm-topstack{border-radius:0 0 18px 18px}
+  .vy-community .cm-feedwrap{padding-bottom:48px}
+  .vy-community .cm-postfab{display:none}
+  .vy-community .cm-postbtn{display:inline-flex}
+  .vy-community .cm-newposts{top:calc(var(--hdr-h) + 112px)}
+  .vy-community .cm-card{padding:16px 16px 12px}
+}
+@media (min-width:1280px){
+  .vy-community .cm-shell{gap:36px}
+}
+@media (prefers-reduced-motion:reduce){
+  .vy-community .cm-card,.vy-community .cm-pill{transition:none}
+}
+
+/* Sort hierarchy: primary Latest/Trending segments; Best/Top under More. */
+.vy-community .cm-sortseg{display:inline-flex;align-items:center;gap:4px;padding:3px;min-height:44px;box-sizing:border-box;border-radius:14px;background:var(--cmp-surface);border:1px solid var(--cmp-line)}
+.vy-community .cm-sortseg__btn{border:0;background:transparent;min-width:44px;min-height:44px;padding:0 12px;border-radius:10px;font-weight:600}
+.vy-community .cm-sortseg__btn[aria-pressed="true"],.vy-community .cm-sortseg__btn.is-active{background:var(--cmp-deep);color:var(--cmp-tx)}
+.vy-community #cmSortBtn.is-active{background:var(--cmp-deep);color:var(--cmp-tx)}
+
+/* ===================================================================
+   Phase: composer, comments sheet, lightbox, states, New Posts.
+   Mobile = bottom sheet sitting above the shared dock (never under it).
+   Desktop (>=900px) = centred modal. Keyboard: container follows --cm-vvh.
+   =================================================================== */
+.vy-community .cm-modal{position:fixed;left:0;right:0;top:0;z-index:var(--z-sheet);display:flex;align-items:flex-end;justify-content:center;
+  --cm-sheet-offset:calc(var(--dock-height,66px) + var(--dock-gap,14px) + var(--safe-b,0px));
+  height:calc(var(--cm-vvh,100dvh) - var(--cm-sheet-offset));}
+.vy-community .cm-modal[hidden]{display:none !important}
+.vy-community .cm-modal .cm-scrim{position:absolute;inset:0;z-index:0;background:rgba(3,8,5,.62)}
+.vy-community .cm-modal__panel{position:relative;z-index:1;box-sizing:border-box;width:100%;max-height:100%;min-height:0;display:flex;flex-direction:column;
+  background:var(--cmp-surface);color:var(--cmp-tx);border:1px solid var(--cmp-line);border-bottom:0;border-radius:20px 20px 0 0;overflow:hidden;box-shadow:0 -14px 40px rgba(0,0,0,.45)}
+.vy-community .cm-drag{width:44px;height:5px;border-radius:3px;background:var(--cmp-line);margin:8px auto 0;flex:0 0 auto}
+.vy-community .cm-modal__head{display:flex;align-items:center;gap:8px;min-height:56px;padding:6px 10px 6px 12px;flex:0 0 auto;border-bottom:1px solid var(--cmp-line);box-sizing:border-box}
+.vy-community .cm-modal__title{flex:1 1 auto;min-width:0;margin:0;font-size:17px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vy-community .cm-modal__close{flex:0 0 auto;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--cmp-tx);display:inline-flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer}
+.vy-community .cm-modal__close:empty::before{content:"\00d7"}
+.vy-community .cm-modal__close:not(:empty)::before{content:none}
+.vy-community .cm-modal__close:focus-visible,.vy-community .cm-modal__action:focus-visible{outline:2px solid var(--cmp-em);outline-offset:2px}
+.vy-community .cm-modal__action{flex:0 0 auto;width:auto;margin:0;min-width:96px;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--cmp-em);color:#04130C;font-size:15px;font-weight:700;cursor:pointer}
+.vy-community .cm-modal__action:disabled{opacity:.45;cursor:not-allowed}
+.vy-community .cm-modal__body{flex:1 1 auto;min-height:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:14px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+.vy-community .cm-input{width:100%;min-height:44px;box-sizing:border-box;font-size:16px}
+.vy-community .cm-composer__label{margin:0;font-size:13px;font-weight:600;color:var(--cmp-tx);opacity:.9}
+.vy-community .cm-composer__opt{font-weight:400;opacity:.7}
+.vy-community .cm-composer__author{display:flex;align-items:center;gap:10px;min-width:0}
+.vy-community .cm-composer__who{display:flex;flex-direction:column;min-width:0}
+.vy-community .cm-composer__name{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vy-community .cm-composer__handle{font-size:13px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vy-community .cm-composer__cats{border:0;margin:0;padding:0;min-width:0}
+.vy-community .cm-composer__cats legend{padding:0;margin:0 0 6px}
+.vy-community .cm-chiprow{display:flex;flex-wrap:wrap;gap:8px}
+.vy-community .cm-chiprow .cm-chip,.vy-community .cm-comment__reasons .cm-chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--cmp-line);background:var(--cmp-surface);color:var(--cmp-tx);font-size:14px;font-weight:600;cursor:pointer}
+.vy-community .cm-chiprow .cm-chip.is-on{background:var(--cmp-deep);border-color:var(--cmp-em);color:var(--cmp-tx)}
+.vy-community .cm-chiprow .cm-chip:focus-visible{outline:2px solid var(--cmp-em);outline-offset:2px}
+.vy-community #cmComposerBody{min-height:112px;max-height:200px;resize:none}
+.vy-community .cm-counter{text-align:right;font-size:12px;color:var(--cmp-tx2);margin-top:-6px}
+.vy-community .cm-composer-media{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;min-width:0;margin:0}
+.vy-community .cm-composer__photo-row{display:flex;gap:8px;width:100%;min-width:0}
+.vy-community .cm-composer__photo-row[hidden]{display:none !important}
+.vy-community .cm-photo-btn{flex:1 1 0;min-width:0;min-height:44px;border-radius:12px;border:1px dashed var(--cmp-line);background:var(--cmp-surface);color:var(--cmp-tx);font-size:14px;font-weight:600;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vy-community .cm-preview{position:relative;border-radius:14px;overflow:hidden;background:#050806;border:1px solid var(--cmp-line)}
+.vy-community .cm-preview[hidden]{display:none !important}
+.vy-community .cm-preview img{display:block;width:100%;max-height:240px;object-fit:contain}
+.vy-community .cm-preview-x{position:absolute;top:8px;right:8px;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px;border:0;background:rgba(9,13,11,.85);color:var(--cmp-tx)}
+.vy-community .cm-preview-size{position:absolute;left:8px;bottom:8px;font-size:12px;padding:4px 8px;border-radius:8px;background:rgba(9,13,11,.85)}
+.vy-community .cm-composer__status{margin:0;font-size:14px;color:var(--cmp-em)}
+.vy-community .cm-composer__status[hidden],.vy-community .cm-hint[hidden]{display:none !important}
+.vy-community #cmComposerError,.vy-community #cmCommentsError,.vy-community .cm-comments__error{margin:0;padding:10px 12px;border-radius:12px;background:rgba(127,29,29,.28);border:1px solid #7F1D1D;color:#FECACA;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.vy-community .cm-safety{margin:0;font-size:13px;padding:10px 12px;border-radius:12px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--cmp-tx)}
+.vy-community .cm-safety[hidden]{display:none !important}
+
+/* Comments sheet */
+.vy-community .cm-comments-panel{max-height:100%}
+.vy-community .cm-comments__list{flex:1 1 auto;min-height:140px;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 8px;display:flex;flex-direction:column}
+.vy-community .cm-comment{padding:12px 0;border-bottom:1px solid var(--cmp-line);min-width:0}
+.vy-community .cm-comment[data-level="1"]{margin-left:38px;padding-left:12px;border-left:2px solid var(--cmp-line)}
+.vy-community .cm-comment__head{display:flex;align-items:center;gap:10px;min-width:0}
+.vy-community .cm-comment__who{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;font-size:13px}
+.vy-community .cm-comment__name{font-weight:700;overflow-wrap:anywhere}
+.vy-community .cm-comment__time{opacity:.7;font-size:12px}
+.vy-community .cm-comment__replyto-note{font-size:12px;opacity:.75;margin-top:4px}
+.vy-community .cm-comment__body{margin:6px 0 0;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.vy-community .cm-comment__body.is-removed{font-style:italic;opacity:.6}
+.vy-community .cm-comment__actions{display:flex;flex-wrap:wrap;gap:0;margin-top:2px}
+.vy-community .cm-comment__act{min-width:44px;min-height:44px;padding:0 12px;border:0;background:transparent;color:var(--cmp-em);font-size:13px;font-weight:600;cursor:pointer}
+.vy-community .cm-comment__reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vy-community .cm-comment__reasons .cm-chip{min-height:44px;font-size:13px;text-transform:capitalize}
+.vy-community .cm-comment__reportstatus{font-size:13px;margin:6px 0 0;color:var(--cmp-em)}
+.vy-community .cm-comments__foot{flex:0 0 auto;box-sizing:border-box;border-top:1px solid var(--cmp-line);padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--cmp-surface)}
+.vy-community .cm-comments__more{width:100%;min-height:44px;margin-bottom:8px}
+.vy-community .cm-comments__more[hidden]{display:none !important}
+.vy-community .cm-comments__replyto{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:8px;color:var(--cmp-em);min-width:0}
+.vy-community .cm-comments__replyto span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vy-community .cm-comments__replyto[hidden]{display:none !important}
+.vy-community .cm-comments__replyclear{flex:0 0 auto;min-width:44px;min-height:44px;background:transparent;border:0;color:var(--cmp-tx);font-size:22px;cursor:pointer}
+.vy-community .cm-comments__row{display:flex;align-items:flex-end;gap:8px}
+.vy-community .cm-comments__row textarea{flex:1 1 auto;min-width:0;max-height:120px;resize:none}
+.vy-community .cm-comments__row .cm-send{flex:0 0 auto;min-width:44px;min-height:44px}
+.vy-community .cm-state{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 12px;text-align:center;font-size:14px;line-height:1.45}
+.vy-community .cm-state--error{color:#FECACA}
+.vy-community .cm-state__action{min-height:44px;padding:0 16px}
+.vy-community .cm-menu-note{margin:0;padding:8px 16px;font-size:12px;opacity:.8}
+.vy-community .cm-detail-comments{width:100%;min-height:44px;margin:12px 0}
+.vy-community .cm-commentbar__open{width:100%;min-height:44px}
+
+/* Lightbox: proportions preserved (contain), 44px close target, loading/failure text */
+.vy-community .cm-lightbox{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:rgba(3,8,5,.97)}
+.vy-community .cm-lightbox[hidden]{display:none !important}
+body.vy-community .cm-lightbox .cm-lightbox-cap{position:static;left:auto;right:auto;bottom:auto}
+body.vy-community .cm-lightbox .cm-lightbox-x{position:absolute;top:max(8px,env(safe-area-inset-top,0px));left:auto;right:8px;z-index:2;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:12px;border:1px solid var(--cmp-line);background:rgba(17,26,20,.9);color:var(--cmp-tx);display:inline-flex;align-items:center;justify-content:center}
+.vy-community .cm-lightbox-x:focus-visible{outline:2px solid var(--cmp-em);outline-offset:2px}
+.vy-community .cm-lightbox__stage{flex:1 1 auto;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:64px 12px 12px;box-sizing:border-box}
+.vy-community .cm-lightbox__stage img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transition:transform .2s ease;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.vy-community .cm-lightbox__stage img.is-zoomed{transform:scale(2);cursor:zoom-out}
+.vy-community .cm-lightbox__status{margin:0;font-size:15px;color:var(--cmp-tx);text-align:center}
+.vy-community .cm-lightbox__status.is-error{color:#FECACA}
+.vy-community .cm-lightbox__status[hidden]{display:none !important}
+.vy-community .cm-lightbox-cap{flex:0 0 auto;box-sizing:border-box;padding:8px 16px calc(12px + env(safe-area-inset-bottom,0px));font-size:14px;color:var(--cmp-tx);text-align:center;overflow-wrap:anywhere}
+
+/* New Posts pill: stays inside the feed column; wraps instead of clipping */
+.vy-community .cm-newposts{max-width:min(calc(100vw - 32px),var(--cmp-centre));min-height:44px;white-space:normal;text-align:center;box-sizing:border-box;padding:10px 18px}
+
+/* Desktop: centred modal */
+@media (min-width: 900px){
+  .vy-community .cm-modal{align-items:center;height:100dvh;padding:24px;box-sizing:border-box;--cm-sheet-offset:0px}
+  .vy-community .cm-modal__panel{width:min(600px,100%);max-height:min(86dvh,860px);border-radius:18px;border-bottom:1px solid var(--cmp-line)}
+  .vy-community .cm-drag{display:none}
+}
+
+/* Scroll lock while a modal layer is open (overrides the community-route overflow rule). */
+html.cm-modal-open,html.cm-modal-open:has(body.community-route){overflow:hidden !important}
+
+/* Community options popover (header trigger). Fixed to the viewport, positioned by
+   community.js from the trigger's rectangle, so it is never clipped by the header. */
+body.vy-community .cm-iconbtn.cm-options-btn{width:44px;height:44px;min-width:44px;min-height:44px;color:var(--cmp-tx)}
+.vy-community .cm-options-menu{position:fixed;z-index:var(--z-sheet);top:56px;right:8px;box-sizing:border-box;width:min(288px,calc(100vw - 16px));max-width:calc(100vw - 16px);padding:6px;overflow-y:auto;overscroll-behavior:contain;background:var(--cmp-elev,var(--cmp-surface));border:1px solid var(--cmp-line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.vy-community .cm-options-menu[hidden]{display:none}
+.vy-community .cm-options-item{width:100%;min-height:44px;height:auto;padding:10px 12px;box-sizing:border-box;border-radius:10px;font:500 15px/20px var(--font-sans);color:var(--cmp-tx);overflow-wrap:anywhere}
+.vy-community .cm-options-item:hover{background:var(--cmp-hover)}
+.vy-community .cm-options-item:focus-visible{outline:2px solid var(--cmp-gold,#D4A017);outline-offset:-2px;background:var(--cmp-hover)}

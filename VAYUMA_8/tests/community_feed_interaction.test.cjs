@@ -80,8 +80,8 @@ test('manual and pull refresh preserve the reader, and the new-post control does
   assert.match(js, /if \(state\.fabNewCount > 0\) \{\s*\/\/ Explicit retrieval[\s\S]*?await showNewPosts\(\)/);
   assert.match(js, /\$\('#cmRefreshBtn'\)\.addEventListener\('click', refreshFeedManually\)/,
     'the toolbar refresh remains a feed-only update control');
-  assert.match(js, /function enablePullDownRefresh\(\)[\s\S]*?distance >= 72/);
-  assert.match(js, /const shouldRefresh = tracking && distance >= 72 && atTop\(\)[\s\S]*?if \(shouldRefresh\) refreshFeedManually\(\)/,
+  assert.match(js, /function enablePullDownRefresh\(\)[\s\S]*?distance >= 75/);
+  assert.match(js, /const shouldRefresh = tracking && distance >= 75 && atTop\(\)[\s\S]*?if \(shouldRefresh\) refreshFeedManually\(\)/,
     'a deliberate mobile pull checks for new posts without navigating or losing the reader position');
   assert.match(js, /if \(state\.loading\) \{\s*manualRefreshBusy = false/,
     'manual toolbar refresh handles concurrent feed work rather than racing its cursor');

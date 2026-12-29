@@ -18,6 +18,7 @@
  */
 
 require_once __DIR__ . '/core.php';
+require_once __DIR__ . '/research_feed.php';
 
 /** Largest-remainder allocation of $slots across $weights (spec §7.3.3). */
 function vayuma_cf_allocate(int $slots, array $weights): array
@@ -1296,12 +1297,6 @@ function vayuma_cf_refill(mysqli $conn, int $pid, array $haveIds, int $need): ar
     return $rows;
 }
 
-/**
- * Approved mirrored/external posts from social sources (research lane).
- * Staged by the ingestion pipeline, approved by admins, and served when the
- * artifact lane is unavailable. Returns rows in vayuma_cm_post_object shape
- * with synthetic negative ids (id <= 0 skips dedupe in union_fetch).
- */
 function vayuma_cm_fetch_approved_research_posts(mysqli $conn, ?string $circle = null): array
 {
     if (!vayuma_cm_table_exists($conn, 'community_research_sources')) {
@@ -1326,7 +1321,9 @@ function vayuma_cm_fetch_approved_research_posts(mysqli $conn, ?string $circle =
         }
     }
     $sql = "SELECT external_id, source_name, source_url, title, excerpt,
-                   published_at, category, harvested_at
+                   published_at, category, harvested_at,
+                   content_format, source_image_url, image_rights_status, image_width, image_height,
+                   image_attribution, image_licence, image_kind
             FROM community_research_sources {$where}
             ORDER BY COALESCE(published_at, harvested_at) DESC, external_id DESC
             LIMIT 200";
@@ -1345,14 +1342,35 @@ function vayuma_cm_fetch_approved_research_posts(mysqli $conn, ?string $circle =
         'crops' => 'maize', 'livestock' => 'livestock',
         'markets' => 'market', 'weather' => 'weather',
     ];
+    // Self-contained by design: tests/community_feed_research_sources.test.cjs extracts this
+    // function verbatim and runs it with only vayuma_cm_table_exists and vayuma_cm_display_time
+    // available. Base fields mirror vayuma_cm_research_db_post_from_row() in research_feed.php
+    // (drift-guarded by tests/research_feed_mixed_tests.php). The image object is produced by
+    // the shared vayuma_research_image_output() and only when a row carries image data.
+    $grants = function_exists('vayuma_research_source_grants') && function_exists('vayuma_cm_publisher_manifest')
+        ? vayuma_research_source_grants(vayuma_cm_publisher_manifest() ?? [])
+        : [];
+    $displayTime = 'vayuma_cm_display_time';
     while ($res && ($item = $res->fetch_assoc())) {
         $category = strtolower((string)($item['category'] ?? ''));
         $researchCircle = $categoryToCircle[$category] ?? 'general';
         $pubAt = (string)($item['published_at'] ?: $item['harvested_at']);
         $researchType = $category === 'markets' ? 'vc_market' : 'vc_guide';
+        $image = (!empty($item['source_image_url']) && function_exists('vayuma_research_image_output'))
+            ? vayuma_research_image_output($item, $grants)
+            : null;
+        $researchSourceName = (string)($item['source_name'] ?? '');
         $posts[] = [
             'id' => $counter--,
             'post_key' => (string)$item['external_id'],
+            'content_type' => 'research',
+            // Projection keys read by the serializer (api/community/feed.php): research is
+            // recognised by the 'research:' source_id prefix, and the attribution link and
+            // verified image are only emitted for that shape.
+            'source_id' => 'research:' . (string)$item['external_id'],
+            'source_type' => 'publisher_metadata',
+            'source_name' => $researchSourceName,
+            'desk_label' => $researchSourceName,
             'type' => $researchType,
             'post_type' => $researchType,
             'flair' => ($category === 'markets' ? 'market' : 'guide'),
@@ -1364,27 +1382,28 @@ function vayuma_cm_fetch_approved_research_posts(mysqli $conn, ?string $circle =
             'author' => [
                 'id' => 0,
                 'handle' => '',
-                'display_name' => (string)($item['source_name'] ?? ''),
+                'display_name' => $researchSourceName,
                 'is_official' => false,
                 'is_following' => false,
+                'is_external' => true,
             ],
-            'county' => null,
             'title' => (string)($item['title'] ?? ''),
-            'body' => (string)($item['excerpt'] ?? ''),
-            'image' => null,
+            'body' => trim((string)($item['excerpt'] ?? '')),
+            'source_url' => (string)($item['source_url'] ?? ''),
+            'image' => $image,
             'source' => [
-                'name' => (string)($item['source_name'] ?? ''),
-                'title' => (string)($item['title'] ?? null),
-                'url' => (string)($item['source_url'] ?? null),
-                'license' => null,
+                'name' => $researchSourceName,
+                'title' => (string)($item['title'] ?? ''),
+                'url' => (string)($item['source_url'] ?? ''),
+                'license' => $image !== null ? (string)$image['license'] : null,
                 'year' => null,
             ],
             'score' => 0,
             'my_vote' => 0,
             'comment_count' => 0,
             'saved' => false,
-            'display_time' => vayuma_cm_display_time($researchType, $pubAt),
-            'created_at' => $pubAt,
+            'display_time' => $pubAt !== '' ? $displayTime($researchType, $pubAt) : '',
+            'created_at' => $pubAt !== '' ? str_replace(' ', 'T', $pubAt) . '+00:00' : '',
             'risk_tier' => 'A',
             'badges' => [],
         ];

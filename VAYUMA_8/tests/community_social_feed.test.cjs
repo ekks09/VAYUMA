@@ -76,7 +76,10 @@ test('T66 feed behaviour fixes (2026-12-15 user): rotation, own-post visibility,
   // Boot page runs the shuffle with a per-login screen nonce and hands it to
   // the client so page 2+ stays on the same deck.
   assert.ok(page.includes("$bootScreen = bin2hex(random_bytes(4))"), 'per-login boot screen');
-  assert.ok(page.includes("vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT, null, '', '', 'new', 'all', false, true)"), 'boot feed starts from the complete chronological archive');
+  // 2026-12-28 release: the boot page is the canonical For You page (same provider as the API),
+  // not the farmer-only chronological archive. The old call is asserted absent so it cannot return.
+  assert.ok(page.includes("vayuma_cm_foryou_merged_page($conn, $feedProfile, '', $bootScreen)"), 'boot feed is the canonical For You page');
+  assert.ok(!page.includes("vayuma_cf_recent($conn, $feedProfile, null, VAYUMA_CM_PAGE_DEFAULT, null, '', '', 'new', 'all', false, true)"), 'boot feed no longer starts from the farmer-only chronological archive');
   assert.ok(page.includes("'screenNonce' => $bootScreen"), 'screen nonce in boot payload');
 
   const js = read('vayuma/assets/js/community.js');
@@ -111,7 +114,7 @@ test('T68 endless feed + stationary header + market/ledger fixes stay in place',
   assert.ok(js.includes('cm-postbtn-away'), 'header Post swaps out while FAB is up (one + Post at a time)');
   const page = read('vayuma/community.php');
   assert.ok(page.includes('class="cm-topstack"'), 'header + tabs + toolbar stick together');
-  assert.ok(page.includes('community.css?v=community-20') && page.includes('community.js?v=community-19'), 'cache-busted merged community assets');
+  assert.ok(page.includes('community.css?v=community-21') && page.includes('community.js?v=community-25'), 'cache-busted merged community assets');
   const css = read('vayuma/assets/css/community.css');
   assert.ok(css.includes('.cm-topstack') && css.includes('.cm-fab-hidden'), 'topstack + fab hide-state styled');
   const store = read('vayuma/assets/css/storefront.css');
