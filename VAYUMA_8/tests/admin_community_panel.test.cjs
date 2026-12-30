@@ -9,7 +9,8 @@
  *  - the source card rendered one `never_run · HTTP — · received 0` line per
  *    publisher, mixing disabled sources into active monitoring;
  *  - GitHub Actions reported VAYUMA_COMMUNITY_INGEST_TOKEN as unset, fell back
- *    to runner-side fetching, and only failed at the end of the job;
+ *    to runner-side fetching, and only failed at the end of the job. The
+ *    scheduler now reuses its guarded cron trigger when that token is absent;
  *  - safic_strathmore_news died on CERTIFICATE_VERIFY_FAILED (publisher serves
  *    an incomplete chain) and actions/checkout@v4 + actions/setup-python@v5
  *    logged a Node.js 20 deprecation.
@@ -129,15 +130,14 @@ test('ingestion endpoints answer with a sentence and a tone, never a bare error 
   assert.ok(dashboard.includes('data-community-sync'), 'the UI targets the guarded control by data attribute');
 });
 
-test('refresh workflow fails immediately when the ingestion secret is missing', () => {
-  assert.ok(workflow.includes('Require the server-side ingestion secret'), 'explicit gate step exists');
-  assert.ok(workflow.includes('VAYUMA_COMMUNITY_INGEST_TOKEN is not configured'), 'names the missing secret');
-  assert.ok(workflow.includes('Settings → Secrets and variables → Actions'), 'names where to add it');
-  assert.ok(workflow.includes('::error title=VAYUMA_COMMUNITY_INGEST_TOKEN is not configured::'),
-    'surfaces as an actionable annotation, not a notice');
-  const gate = workflow.slice(workflow.indexOf('Require the server-side ingestion secret'));
-  assert.ok(gate.includes('exit 1'), 'the job fails instead of falling back');
-  assert.ok(workflow.includes("echo \"present=true\" >> \"$GITHUB_OUTPUT\""), 'gate reports presence downstream');
+test('refresh workflow falls back to the guarded cron credential, but not to runner-only publication', () => {
+  assert.ok(workflow.includes('Select a server-side ingestion credential'), 'explicit credential gate exists');
+  assert.ok(workflow.includes('secrets.VAYUMA_COMMUNITY_INGEST_TOKEN'), 'dedicated secret remains preferred');
+  assert.ok(workflow.includes('secrets.VAYUMA_CRON_SECRET'), 'existing cron credential can unblock the scheduler');
+  assert.ok(workflow.includes("echo 'mode=dedicated' >> \"$GITHUB_OUTPUT\""));
+  assert.ok(workflow.includes("echo 'mode=cron' >> \"$GITHUB_OUTPUT\""));
+  assert.ok(workflow.includes('::error title=No server-side refresh credential::'),
+    'missing both secrets remains an actionable error');
   assert.ok(workflow.includes('Runner-side ingestion fallback'), 'diagnostics remain available when the host refuses');
   assert.ok(workflow.includes('cannot publish to the deployed Community API'), 'runner output is still never success');
 });

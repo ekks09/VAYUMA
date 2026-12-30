@@ -6,41 +6,73 @@ on:
     - cron: '*/15 * * * *'
   workflow_dispatch:  # Allow manual trigger from the GitHub Actions tab
 
+permissions:
+  contents: read
+
+# Do not overlap slow ticks (and never cancel a worker part-way through a write).
+concurrency:
+  group: vayuma-cron-production
+  cancel-in-progress: false
+
 jobs:
   cron:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      APP_BASE_URL: ${{ secrets.VAYUMA_APP_URL }}
+      CRON_TOKEN: ${{ secrets.VAYUMA_CRON_SECRET }}
     steps:
+      - name: Check scheduler configuration
+        id: preflight
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$APP_BASE_URL" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'; then
+            echo '::error title=VAYUMA_APP_URL invalid::Set the Actions secret to the https origin (without a path or trailing slash) of the deployed application.'
+            exit 1
+          fi
+          if [ -z "$CRON_TOKEN" ]; then
+            echo '::error title=VAYUMA_CRON_SECRET missing::Configure the Actions secret to match VAYUMA_CRON_SECRET on the application host.'
+            exit 1
+          fi
+
       - name: Run AI triggers tick
+        if: ${{ steps.preflight.outcome == 'success' }}
         run: |
-          curl -fsS --max-time 120 \
-            -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
-            "${{ secrets.VAYUMA_APP_URL }}/api/cron/ai_triggers.php"
+          curl --fail-with-body -sS --max-time 120 \
+            -H "X-CRON-SECRET: $CRON_TOKEN" \
+            "$APP_BASE_URL/api/cron/ai_triggers.php"
+      # The remaining jobs must still run if one tick fails. The overall job
+      # remains red, and each endpoint returns a safe JSON failure code.
       - name: Run reminders + digests
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
         run: |
-          curl -fsS --max-time 120 \
-            -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
-            "${{ secrets.VAYUMA_APP_URL }}/api/cron/reminders_digests.php"
+          curl --fail-with-body -sS --max-time 120 \
+            -H "X-CRON-SECRET: $CRON_TOKEN" \
+            "$APP_BASE_URL/api/cron/reminders_digests.php"
       - name: Run farm calendar tick
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
         run: |
-          curl -fsS --max-time 120 \
-            -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
-            "${{ secrets.VAYUMA_APP_URL }}/api/cron/farm_calendar.php"
+          curl --fail-with-body -sS --max-time 120 \
+            -H "X-CRON-SECRET: $CRON_TOKEN" \
+            "$APP_BASE_URL/api/cron/farm_calendar.php"
       - name: Run daily plan tick
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
         run: |
-          curl -fsS --max-time 120 \
-            -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
-            "${{ secrets.VAYUMA_APP_URL }}/api/cron/daily_plan.php"
+          curl --fail-with-body -sS --max-time 120 \
+            -H "X-CRON-SECRET: $CRON_TOKEN" \
+            "$APP_BASE_URL/api/cron/daily_plan.php"
       - name: Run subscription tick
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
         run: |
-          curl -fsS --max-time 120 \
-            -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
-            "${{ secrets.VAYUMA_APP_URL }}/api/cron/subscription_tick.php"
+          curl --fail-with-body -sS --max-time 120 \
+            -H "X-CRON-SECRET: $CRON_TOKEN" \
+            "$APP_BASE_URL/api/cron/subscription_tick.php"
       - name: Run Paystack reconciliation
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
         run: |
-          curl -fsS --max-time 120 \
-            -H "X-CRON-SECRET: ${{ secrets.VAYUMA_CRON_SECRET }}" \
-            "${{ secrets.VAYUMA_APP_URL }}/api/cron/paystack_reconcile.php"
-      # Community feed ingestion is NOT scheduled here. The Community Feed Refresh workflow
-      # (.github/workflows/community-feed-refresh.yml) is the single scheduled owner. It runs the
-      # same ingestion (lib/community/ingest.php) under one lock, so two schedulers cannot race.
+          curl --fail-with-body -sS --max-time 120 \
+            -H "X-CRON-SECRET: $CRON_TOKEN" \
+            "$APP_BASE_URL/api/cron/paystack_reconcile.php"
+      # Community ingestion is NOT scheduled here. Community Feed Refresh
+      # (.github/workflows/community-feed-refresh.yml) is the sole owner of its
+      # api/cron/community_feed.php trigger and shared ingestion lock.
