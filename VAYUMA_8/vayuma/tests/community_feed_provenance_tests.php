@@ -410,12 +410,14 @@ ok($callers === [], '27. reevaluation: no runtime caller exists (dormant by deci
 // --- 28. Workflow consolidation -------------------------------------------------------
 $cronYml = (string)file_get_contents($repoRoot . '/.github/workflows/cron.yml');
 $refreshYml = (string)file_get_contents($repoRoot . '/.github/workflows/community-feed-refresh.yml');
-ok(!str_contains($cronYml, 'community_feed.php') && str_contains($cronYml, 'paystack_reconcile.php') && str_contains($cronYml, 'subscription_tick.php'),
+ok(!str_contains($cronYml, '"$APP_BASE_URL/api/cron/community_feed.php"')
+    && str_contains($cronYml, 'paystack_reconcile.php') && str_contains($cronYml, 'subscription_tick.php'),
     '28. schedule: the general cron no longer invokes Community ingestion, and its other tasks remain');
 ok(str_contains($refreshYml, '"429"') && str_contains($refreshYml, "steps.server_ingest.outputs.skipped != 'true'"),
     '28. schedule: a 429 (cooldown or lock held) is a recorded skip and never starts a duplicate run');
-ok(str_contains($refreshYml, 'VAYUMA_COMMUNITY_INGEST_TOKEN') && str_contains($refreshYml, '/cron/community_ingest.php'),
-    '28. schedule: the owner uses the ingest token against cron/community_ingest.php');
+ok(str_contains($refreshYml, 'VAYUMA_COMMUNITY_INGEST_TOKEN') && str_contains($refreshYml, '/cron/community_ingest.php')
+    && str_contains($refreshYml, 'VAYUMA_CRON_SECRET') && str_contains($refreshYml, '/api/cron/community_feed.php'),
+    '28. schedule: the owner prefers the dedicated trigger but supports the existing cron-authenticated trigger');
 ok(!str_contains($refreshYml, 'external feed sources are\n# never stored'),
     '28. docs: the misleading "never stored in the database" claim is removed');
 

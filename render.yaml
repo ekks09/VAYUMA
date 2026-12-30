@@ -103,9 +103,14 @@ services:
       ## Optional Paystack public key; when set it must match the secret key's mode.
       - key: PAYSTACK_PUBLIC_KEY
         sync: false
-      ## Community server-side ingestion trigger. MUST equal the GitHub
-      ## Actions secret of the same name, or the scheduled feed refresh
-      ## fails closed (503 trigger_not_configured / unauthorized).
+      ## HTTP cron endpoints require this secret to match the GitHub Actions
+      ## VAYUMA_CRON_SECRET. The Community scheduler can use the guarded
+      ## api/cron/community_feed.php endpoint with it as a fallback.
+      - key: VAYUMA_CRON_SECRET
+        sync: false
+      ## Dedicated Community trigger for cron/community_ingest.php and the
+      ## admin refresh button. If configured in Actions too, the Community
+      ## scheduler prefers it; otherwise it uses the cron credential above.
       - key: VAYUMA_COMMUNITY_INGEST_TOKEN
         sync: false
       ## Auth diagnostics are a staging debug aid only; never enable in prod.

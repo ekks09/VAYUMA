@@ -70,3 +70,13 @@ jobs:
         run: |
           docker run --rm vayuma-render:ci \
             python3 /opt/vayuma/community_seed_pipeline/verify_packaged_artifacts.py --offline
+      - name: Check cron endpoints and CLI supervision in the production image
+        run: |
+          docker run --rm vayuma-render:ci sh -ec '
+            for file in /var/www/html/vayuma/api/cron/*.php \
+                        /var/www/html/vayuma/lib/cron/http_runner.php \
+                        /var/www/html/vayuma/config/db.php; do
+              php -l "$file" >/dev/null
+            done
+            php /var/www/html/vayuma/tests/cron_http_runner_tests.php
+          '

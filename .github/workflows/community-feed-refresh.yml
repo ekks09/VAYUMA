@@ -3,8 +3,11 @@
 # providers; this workflow is the scheduler that refreshes the runtime cache
 # after deployment.
 #
-# Preferred path (server-side): POST cron/community_ingest.php on the
-# application host with the VAYUMA_COMMUNITY_INGEST_TOKEN repository secret.
+# Server-side path: prefer POST cron/community_ingest.php with the dedicated
+# VAYUMA_COMMUNITY_INGEST_TOKEN. If that Actions secret is absent, use the
+# existing VAYUMA_CRON_SECRET with POST api/cron/community_feed.php instead.
+# Both endpoints are guarded, run the same ingestion code on the app host and
+# share the same lock/cooldown; cron.yml does NOT schedule Community ingestion.
 # The Python pipeline runs there and atomically republishes
 # assets/community-feed/ in place — original publisher timestamps preserved,
 # existing artifacts untouched on failure. Publisher metadata is then staged
@@ -14,13 +17,12 @@
 # lib/community/research_policy.php allow them. Farmer posts are never written
 # by ingestion. This workflow is the ONLY scheduled Community ingestion owner.
 #
-# The repository secret is REQUIRED, not optional. When it is missing the job
-# fails immediately with instructions instead of pretending a runner-side fetch
-# refreshed anything: code checked out on the runner writes to the runner's
-# filesystem, which the deployed application never reads.
+# At least one server-side credential is REQUIRED. When both secrets are absent
+# the job fails immediately instead of pretending a runner-side fetch refreshed
+# anything: the deployed application never reads the runner's filesystem.
 #
-# Diagnostic fallback (runner-side): when the secret IS configured but the
-# application host refuses or fails the refresh, run source diagnostics to make
+# Diagnostic fallback (runner-side): when the application host refuses or fails
+# the refresh, run source diagnostics to make
 # the outage diagnosable, then still fail — runner output is never the deployed
 # feed.
 #
@@ -77,6 +79,26 @@ jobs:
           fi
           echo "::notice::VAYUMA_APP_URL is configured and well formed."
 
+      - name: Select a server-side ingestion credential
+        id: ingest_auth
+        env:
+          INGEST_TOKEN: ${{ secrets.VAYUMA_COMMUNITY_INGEST_TOKEN }}
+          CRON_TOKEN: ${{ secrets.VAYUMA_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INGEST_TOKEN:-}" ]; then
+            echo 'mode=dedicated' >> "$GITHUB_OUTPUT"
+            echo '::notice::Using the dedicated, token-guarded server-side ingestion endpoint.'
+          elif [ -n "${CRON_TOKEN:-}" ]; then
+            # The cron secret already authorises api/cron/community_feed.php.
+            # Never copy a secret into a job output or into the repository.
+            echo 'mode=cron' >> "$GITHUB_OUTPUT"
+            echo '::notice::Dedicated ingestion token absent; using the existing cron-authenticated endpoint on the application host.'
+          else
+            echo "::error title=No server-side refresh credential::Configure VAYUMA_CRON_SECRET in GitHub Actions and the Render service, OR configure VAYUMA_COMMUNITY_INGEST_TOKEN in both. The values must match on both sides. Runner-side fetching cannot publish to the deployed Community API."
+            exit 1
+          fi
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -93,37 +115,31 @@ jobs:
             -r scripts/community_seed_pipeline/requirements.txt
           python3 -c "import certifi; print('certifi CA bundle:', certifi.where())"
 
-      - name: Require the server-side ingestion secret
-        id: ingest_secret
-        env:
-          INGEST_TOKEN: ${{ secrets.VAYUMA_COMMUNITY_INGEST_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${INGEST_TOKEN:-}" ]; then
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::error title=VAYUMA_COMMUNITY_INGEST_TOKEN is not configured::Add the repository secret VAYUMA_COMMUNITY_INGEST_TOKEN under Settings → Secrets and variables → Actions (New repository secret), using the SAME value as VAYUMA_COMMUNITY_INGEST_TOKEN in the Render service environment, then re-run this workflow. Server-side ingestion on the deployed app host is the only path that can refresh the public Community feed."
-            echo "::notice title=Why this fails::Runner-side fetching writes to the runner checkout only; the deployed Community API never reads it, so a runner fetch can never satisfy a scheduled production refresh."
-            exit 1
-          fi
-          echo "present=true" >> "$GITHUB_OUTPUT"
-
-      - name: Trigger server-side ingestion (preferred)
+      - name: Trigger server-side ingestion
         id: server_ingest
         env:
           INGEST_TOKEN: ${{ secrets.VAYUMA_COMMUNITY_INGEST_TOKEN }}
+          CRON_TOKEN: ${{ secrets.VAYUMA_CRON_SECRET }}
+          AUTH_MODE: ${{ steps.ingest_auth.outputs.mode }}
         run: |
           set -euo pipefail
-          if [ -z "${INGEST_TOKEN:-}" ]; then
-            echo "::error title=VAYUMA_COMMUNITY_INGEST_TOKEN is not configured::Set it under Settings → Secrets and variables → Actions; server-side ingestion cannot run without it."
+          # Keep the token out of the URL and out of workflow outputs. Only one
+          # guarded endpoint is called per run; both share the same lock.
+          if [ "$AUTH_MODE" = 'dedicated' ]; then
+            endpoint="$APP_BASE_URL/cron/community_ingest.php"
+            header="X-Ingest-Token: $INGEST_TOKEN"
+          elif [ "$AUTH_MODE" = 'cron' ]; then
+            endpoint="$APP_BASE_URL/api/cron/community_feed.php"
+            header="X-CRON-SECRET: $CRON_TOKEN"
+          else
+            echo '::error::No ingestion credential was selected.'
             exit 1
           fi
           code="$(curl -sS -o "$RUNNER_TEMP/server_ingest.json" -w '%{http_code}' \
-            -X POST "$APP_BASE_URL/cron/community_ingest.php" \
-            -H "X-Ingest-Token: $INGEST_TOKEN" \
-            -H 'Accept: application/json' \
+            -X POST "$endpoint" -H "$header" -H 'Accept: application/json' \
             --max-time 900 || true)"
           echo "http_code=${code:-000}" >> "$GITHUB_OUTPUT"
-          if [ "${code:-000}" = "200" ] && grep -q '"ok":true' "$RUNNER_TEMP/server_ingest.json"; then
+          if [ "${code:-000}" = "200" ] && jq -e '.ok == true' "$RUNNER_TEMP/server_ingest.json" >/dev/null 2>&1; then
             echo "performed=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Server-side ingestion completed on the application host (cache refreshed in place)."
           elif [ "${code:-000}" = "429" ]; then
@@ -132,16 +148,19 @@ jobs:
             # The run that holds the lock or finished last publishes the cache.
             echo "performed=false" >> "$GITHUB_OUTPUT"
             echo "skipped=true" >> "$GITHUB_OUTPUT"
-            echo "reason=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("error") or "unknown")' "$RUNNER_TEMP/server_ingest.json" 2>/dev/null || echo unreadable)" >> "$GITHUB_OUTPUT"
+            echo "reason=$(python3 -c 'import json,sys,re;d=json.load(open(sys.argv[1]));print(re.sub(r"[^A-Za-z0-9_-]", "", str(d.get("error") or (d.get("summary") or {}).get("error") or "unknown"))[:80] or "unknown")' "$RUNNER_TEMP/server_ingest.json" 2>/dev/null || echo unreadable)" >> "$GITHUB_OUTPUT"
             echo "::notice title=Ingestion skipped::Application host returned HTTP 429 (cooldown or run in progress). No duplicate run was started; the other run owns this refresh."
           else
             echo "performed=false" >> "$GITHUB_OUTPUT"
-            echo "reason=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("error") or "unknown")' "$RUNNER_TEMP/server_ingest.json" 2>/dev/null || echo unreadable)" >> "$GITHUB_OUTPUT"
+            echo "reason=$(python3 -c 'import json,sys,re;d=json.load(open(sys.argv[1]));print(re.sub(r"[^A-Za-z0-9_-]", "", str(d.get("error") or (d.get("summary") or {}).get("error") or "unknown"))[:80] or "unknown")' "$RUNNER_TEMP/server_ingest.json" 2>/dev/null || echo unreadable)" >> "$GITHUB_OUTPUT"
             echo "::warning::Server-side ingestion did not publish (HTTP ${code:-000}) — running runner-side source diagnostics to identify the failing publisher."
           fi
 
       - name: Runner-side ingestion fallback
         if: steps.server_ingest.outputs.performed != 'true' && steps.server_ingest.outputs.skipped != 'true'
+        env:
+          HOST_ERROR: ${{ steps.server_ingest.outputs.reason }}
+          HOST_STATUS: ${{ steps.server_ingest.outputs.http_code }}
         run: |
           set -uo pipefail
           HEALTH="VAYUMA_8/vayuma/assets/community-feed/community_feed_source_health.json"
@@ -200,14 +219,19 @@ jobs:
             '{path: "runner_diagnostic_only", sources: (.sources // []), overall: (.overall // "unknown"),
               generated_at: .generated_at, artifact_posts: $posts, tls_policy: (.tls_policy // {})}' \
             "$HEALTH" > "$RUNNER_TEMP/community-summary.json"
-          echo "::error title=Server-side ingestion required::Runner-side fetching cannot publish to the deployed Community API. Server-side ingestion must succeed for this scheduled run to pass. The application host reported: ${{ steps.server_ingest.outputs.reason }} (HTTP ${{ steps.server_ingest.outputs.http_code }})."
+          echo "::error title=Server-side ingestion required::Runner-side fetching cannot publish to the deployed Community API. Server-side ingestion must succeed for this scheduled run to pass. The application host reported: $HOST_ERROR (HTTP $HOST_STATUS)."
           exit 1
 
       - name: Normalise server-side summary
         if: steps.server_ingest.outputs.performed == 'true'
+        env:
+          AUTH_MODE: ${{ steps.ingest_auth.outputs.mode }}
         run: |
           set -euo pipefail
-          jq -c '{path: "server", sources: (.sources // []), overall: (.overall // "unknown"),
+          # The dedicated endpoint returns the summary at top level; the
+          # cron-authenticated endpoint wraps the same summary under .summary.
+          jq -c --arg mode "$AUTH_MODE" '(.summary // .) |
+                 {path: "server", auth_mode: $mode, sources: (.sources // []), overall: (.overall // "unknown"),
                   generated_at: .generated_at, artifact_posts: (.artifact_posts // 0),
                   tls_policy: (.tls_policy // {}), message: (.message // "")}' \
             "$RUNNER_TEMP/server_ingest.json" > "$RUNNER_TEMP/community-summary.json"
@@ -221,9 +245,9 @@ jobs:
           summary_path = pathlib.Path(sys.argv[1])
           if not summary_path.is_file():
               print("## Community feed refresh")
-              print("No summary was produced (ingestion did not run — usually the "
-                    "VAYUMA_COMMUNITY_INGEST_TOKEN repository secret is missing or the "
-                    "application host refused the trigger).")
+              print("No summary was produced (ingestion did not run — check the "
+                    "server-side credential gate or whether the application host "
+                    "refused the trigger).")
               raise SystemExit(0)
           data = json.loads(summary_path.read_text(encoding="utf-8"))
           rows = data.get("sources") or []
@@ -232,6 +256,8 @@ jobs:
           tls = data.get("tls_policy") or {}
           print("## Community feed refresh")
           print(f"- Ingestion path: **{data.get('path', 'unknown')}**")
+          if data.get('auth_mode'):
+              print(f"- Server credential: **{data['auth_mode']}**")
           print(f"- Overall: **{data.get('overall', 'unknown')}**")
           print(f"- Cache published: {data.get('generated_at') or 'not published'} "
                 f"({data.get('artifact_posts', 0)} external updates)")

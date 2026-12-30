@@ -93,6 +93,13 @@ try {
     if (($vayumaDbReadinessProbe ?? false) === true) {
         return false;
     }
+    if (PHP_SAPI === 'cli') {
+        // A CLI cron must not report success when the database bootstrap exits.
+        // exit('message') would use status 0, causing its HTTP scheduler to mark
+        // a skipped tick as completed. Keep the diagnostic generic in both modes.
+        fwrite(STDERR, "VAYUMA database unavailable.\n");
+        exit(1);
+    }
     http_response_code(503);
     exit('VAYUMA is temporarily unavailable. Please try again later.');
 }

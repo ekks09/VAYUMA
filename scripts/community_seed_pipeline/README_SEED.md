@@ -37,11 +37,11 @@ Refreshes targeting the same current artifact serialize through a process lock. 
 
 Both published artifacts are JSON objects with `posts`, `count`, and `pool_meta`; `community_feed_pool.json` is read/written as JSON. The refresh reader can read legacy JSONL pool data for migration/testing, but the publisher writes JSON. The PHP feed currently loads only `community_feed_current.json`; no PHP consumer of `community_feed_pool.json` was found.
 
-`refresh_feed.py` writes current, pool, and source-health JSON by default to `VAYUMA_8/vayuma/assets/community-feed/`; mirrored WebP is under `VAYUMA_8/vayuma/assets/community-media/`. The PHP loader checks `VAYUMA_COMMUNITY_FEED_ARTIFACT` first, then the app-local current JSON, the legacy current path, and finally the paired pool artifact as a degraded fallback. `render.yaml` uses repository-root Docker context (`.`). The Docker build runs `refresh_feed.py --public-feed-only` against the explicitly public-feed-approved sources, then requires a valid non-fixture current/pool pair; it fails rather than publishing an image guaranteed to return HTTP 503 when the source pipeline or artifact validation fails. The fixture marker is rejected during image creation. Do not bake the locally generated fixture output into an image.
+`refresh_feed.py` writes current, pool, and source-health JSON by default to `VAYUMA_8/vayuma/assets/community-feed/`; mirrored WebP is under `VAYUMA_8/vayuma/assets/community-media/`. The PHP loader checks `VAYUMA_COMMUNITY_FEED_ARTIFACT` first, then the app-local current JSON, the legacy current path, and finally the paired pool artifact as a degraded fallback. `render.yaml` uses repository-root Docker context (`.`). The Docker build verifies the packaged source manifest and fixture catalogue **offline**. It does not fetch publishers or package a harvested feed pair. The runtime scheduler refreshes the cache on the deployed host after each push and on a 15-minute schedule. Do not bake a locally generated fixture or machine-local harvest into an image.
 
-Generated JSON/WebP are gitignored intentionally. The Docker build now creates its own non-fixture artifact pair inside the image build instead of relying on ignored local files or production DB writes. Render's configured container has no persistent disk; each deployment refreshes the public-feed artifact from the configured public sources and packages matching local assets. If no configured agricultural source can produce a buildable artifact (fetch failures, rate limits, zero eligible records), the build fails visibly and the previous release remains in place rather than silently launching a web image whose Community feed always returns `503 migrate`. Weather model data (Open-Meteo) is served exclusively by the app's weather features and is never a Community post source.
+Generated JSON/WebP are gitignored intentionally. A provider failure during ingestion preserves any previous published artifact pair on that host, but it cannot populate a newly deployed or restarted container that has no cache. In that case the runtime refresh and health report must show a real successful fetch before external updates can be displayed. Weather model data (Open-Meteo) is served exclusively by the app's weather features and is never a Community post source.
 
-Render's container filesystem is ephemeral across deploys/restarts unless a persistent disk is explicitly attached and mounted. Do not treat a mirrored image written to the container as durable. The deterministic circle SVGs are local, regenerable fallbacks; for durable mirrored media, either mount a persistent disk and point the pipeline at its media directory, or regenerate/ship media with each artifact build. Keep artifact publication atomic and deploy matching feed JSON and media as one release. The free Render service configuration in this repository does not declare a persistent disk, so deployment must currently assume feed artifacts and WebP media are replaced on each build/restart.
+Render's container filesystem is ephemeral across deploys/restarts unless a persistent disk is explicitly attached and mounted. Do not treat a mirrored image written to the container as durable. The deterministic circle SVGs are local, regenerable fallbacks; for durable mirrored media, either mount a persistent disk and point the pipeline at its media directory, or regenerate media with each runtime refresh. The free Render service configuration in this repository does not declare a persistent disk, so deployment and restarts must assume feed artifacts and WebP media need a new successful refresh.
 
 ## Source status and policy
 
@@ -131,12 +131,22 @@ source-health table with disabled sources folded into a collapsed section.
 Server-side ingestion writes the cache **on the application host**. A run that
 falls back to fetching on the GitHub runner writes into the runner's checkout,
 which the deployed app never reads — that is why the workflow fails in that mode
-instead of reporting success. Two separate settings must both hold:
+instead of reporting success.
 
-1. Render service environment: `VAYUMA_COMMUNITY_INGEST_TOKEN` (the app accepts
-   the trigger; the panel reports this as *configured*).
-2. GitHub: **Settings → Secrets and variables → Actions →
-   `VAYUMA_COMMUNITY_INGEST_TOKEN`** with the same value (Actions can then call
-   the app host). Missing half #2 is exactly the reported failure; the workflow
-   now stops with that instruction instead of silently fetching on the runner.
+Community Feed Refresh uses one guarded server-side endpoint per run:
+
+1. Preferred: set `VAYUMA_COMMUNITY_INGEST_TOKEN` to the **same value** on the
+   Render service and in GitHub **Settings → Secrets and variables → Actions**.
+   This calls `POST /cron/community_ingest.php` and also enables the admin
+   refresh control (the panel reports whether this *dedicated* token is set).
+2. If the GitHub dedicated secret is absent, the workflow uses the existing
+   `VAYUMA_CRON_SECRET` (also the **same value** on Render and in Actions) with
+   `POST /api/cron/community_feed.php`. This endpoint invokes the same ingestion
+   and lock/cooldown, but the admin refresh control still requires its own
+   dedicated token. The general cron workflow does **not** schedule this path.
+
+If neither credential is set in GitHub, the workflow fails closed without
+claiming runner-side output is the deployed feed. A 401/503 on the chosen
+endpoint still fails: check Render's matching secret and runtime diagnostics;
+there is no automatic retry with a different credential after a host rejection.
 
